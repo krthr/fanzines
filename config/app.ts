@@ -42,6 +42,12 @@ export const http = defineConfig({
   },
 
   /**
+   * Trust reverse-proxy headers (X-Forwarded-Proto, X-Forwarded-For) from
+   * local and private Docker networks (e.g., Coolify's Traefik proxy).
+   */
+  trustProxy: ['loopback', 'linklocal', 'uniquelocal'],
+
+  /**
    * Manage cookies configuration. The settings for the session id cookie are
    * defined inside the "config/session.ts" file.
    */

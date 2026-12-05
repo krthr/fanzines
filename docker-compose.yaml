@@ -1,0 +1,33 @@
+services:
+  app:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    restart: unless-stopped
+    expose:
+      - '3333'
+    environment:
+      TZ: ${TZ:-UTC}
+      LOG_LEVEL: ${LOG_LEVEL:-info}
+      APP_NAME: ${APP_NAME:-fanzines}
+      APP_KEY: ${APP_KEY:-${SERVICE_BASE64_64_APPKEY}}
+      APP_URL: ${SERVICE_URL_APP_3333:-http://localhost:3333}
+      SESSION_DRIVER: ${SESSION_DRIVER:-cookie}
+      DB_DATABASE: ${DB_DATABASE:-/data/db.sqlite3}
+    volumes:
+      - sqlite_data:/data
+    healthcheck:
+      test:
+        [
+          'CMD',
+          'node',
+          '-e',
+          "fetch('http://127.0.0.1:' + (process.env.PORT || 3333) + '/health').then((r) => process.exit(r.ok ? 0 : 1)).catch(() => process.exit(1))",
+        ]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+      start_period: 15s
+
+volumes:
+  sqlite_data:
