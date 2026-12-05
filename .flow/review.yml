@@ -1,3 +1,4 @@
+agent: codex
 maxFindings: 10
 maxParallel: 4
 lenses:
