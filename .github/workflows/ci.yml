@@ -1,0 +1,39 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+jobs:
+  ci:
+    runs-on: ubuntu-latest
+
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 26
+          cache: npm
+          registry-url: https://plus.adonisjs.com/registry/
+          scope: '@adonisplus'
+
+      - run: npm ci
+        env:
+          NODE_AUTH_TOKEN: ${{ secrets.ADONISJS_PLUS_TOKEN }}
+
+      - name: Lint
+        run: npm run lint
+
+      - name: Typecheck
+        run: npm run typecheck
+
+      - name: Test
+        run: |
+          cp .env.example .env
+          node ace generate:key --force
+          npm test
+
+      - name: Build
+        run: npm run build

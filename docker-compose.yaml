@@ -3,6 +3,8 @@ services:
     build:
       context: .
       dockerfile: Dockerfile
+      secrets:
+        - ADONISJS_PLUS_TOKEN
     restart: unless-stopped
     expose:
       - '3333'
@@ -31,3 +33,7 @@ services:
 
 volumes:
   sqlite_data:
+
+secrets:
+  ADONISJS_PLUS_TOKEN:
+    environment: ADONISJS_PLUS_TOKEN

@@ -5,13 +5,19 @@ WORKDIR /app
 
 # Install all dependencies for building assets and TypeScript
 FROM base AS deps
-COPY package.json package-lock.json ./
-RUN npm ci
+COPY package.json package-lock.json .npmrc ./
+RUN --mount=type=secret,id=ADONISJS_PLUS_TOKEN \
+    printf '\n//plus.adonisjs.com/registry/:_authToken=%s\n' "$(cat /run/secrets/ADONISJS_PLUS_TOKEN)" >> .npmrc \
+    && npm ci \
+    && rm -f .npmrc
 
 # Install production-only dependencies
 FROM base AS production-deps
-COPY package.json package-lock.json ./
-RUN npm ci --omit=dev
+COPY package.json package-lock.json .npmrc ./
+RUN --mount=type=secret,id=ADONISJS_PLUS_TOKEN \
+    printf '\n//plus.adonisjs.com/registry/:_authToken=%s\n' "$(cat /run/secrets/ADONISJS_PLUS_TOKEN)" >> .npmrc \
+    && npm ci --omit=dev \
+    && rm -f .npmrc
 
 # Build Vite assets and compile TypeScript via AdonisJS
 FROM base AS build
