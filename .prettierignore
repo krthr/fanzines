@@ -5,3 +5,7 @@ database/schema.ts
 package-lock.json
 pnpm-lock.yaml
 yarn.lock
+.flow/docs/
+.flow/lenses/
+.agents/skills/flow-*
+.codex/agents/flow-*
