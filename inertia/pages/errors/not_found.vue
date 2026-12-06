@@ -1,24 +1,10 @@
 <script setup lang="ts">
-import MarketingLayout from '~/layouts/marketing.vue'
+import FanzinesLayout from '~/layouts/fanzines.vue'
+import ErrorView from '~/components/error_view.vue'
 
-defineOptions({ layout: MarketingLayout })
+defineOptions({ layout: FanzinesLayout })
 </script>
 
 <template>
-  <div class="home">
-    <article class="prose-card">
-      <div class="pc-top">
-        <span class="pc-status mono tag" :style="{ color: 'var(--subtle)' }">
-          <span class="dot" /> 404
-        </span>
-      </div>
-      <div class="pc-lead">
-        <span>Not found.</span>
-        <em>That route hasn't been built yet.</em>
-      </div>
-      <p class="pc-para">
-        The page you tried to reach doesn't exist. Check the URL or head back home.
-      </p>
-    </article>
-  </div>
+  <ErrorView kind="notFound" :status="404" />
 </template>

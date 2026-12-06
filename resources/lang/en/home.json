@@ -1,0 +1,100 @@
+{
+  "seo": {
+    "title": "Make and print an A4 zine",
+    "description": "Fanzines is an editor for laying out a foldable zine on a single A4 sheet: add text and images, then export it as a PDF.",
+    "socialDescription": "A simple editor to design, preview, print and fold your own zine.",
+    "imageAlt": "A folded zine and the editing tools in Fanzines"
+  },
+  "anchors": {
+    "content": "content",
+    "how": "how-it-works",
+    "print": "print",
+    "faq": "questions"
+  },
+  "skip": "Skip to content",
+  "nav": {
+    "label": "Sections",
+    "how": "How it works",
+    "print": "Print",
+    "editor": "Open editor"
+  },
+  "hero": {
+    "tag": "Free · No sign-up · 1 A4 sheet",
+    "title": "One sheet.\nEight pages.\nYour zine.",
+    "lede": "Lay out all eight pages in your browser and export a PDF ready to print. Make one cut down the middle, fold it up, and you have a pocket zine.",
+    "cta": "Make my zine",
+    "more": "See how it prints",
+    "foldedAlt": "An unfolded zine on a table",
+    "handAlt": "A small zine held open in one hand",
+    "sticker": "made from a single sheet"
+  },
+  "how": {
+    "title": "From the browser\nto the table.",
+    "intro": "The editor arranges the pages on the A4 sheet automatically, including the upside-down top row.",
+    "sheetLabel": "A4 sheet · it prints like this",
+    "sheetAlt": "A4 sheet: on top, pages 6, 5, 4 and 3 upside down; below, back cover, front cover, 1 and 2.",
+    "sheetNote": "the top row prints upside down · cut only the center line",
+    "steps": {
+      "design": {
+        "title": "Design each panel",
+        "text": "Upload photos, write, and move, rotate or scale each piece right on the page."
+      },
+      "download": {
+        "title": "Download the PDF",
+        "text": "All eight pages come out in order on a landscape A4 sheet, with cut and fold guides."
+      },
+      "print": {
+        "title": "Print, cut, fold",
+        "text": "Any standard A4 printer works. Print at 100%, cut the center line, and fold it into a booklet."
+      }
+    }
+  },
+  "feature": {
+    "eyebrow": "The editor",
+    "title": "Built for a single\nA4 sheet.",
+    "intro": "All eight pages in view, measurements in millimeters and a sheet review before you download.",
+    "shotAlt": "The Fanzines editor: the eight pages as thumbnails on the left, the front cover on the canvas and the options of the selected image on the right",
+    "list": {
+      "guides": "Cut and fold guides",
+      "collage": "Photos, text and free-form collage",
+      "pdf": "Print-ready PDF",
+      "noAccount": "No accounts, nothing to install"
+    }
+  },
+  "faq": {
+    "title": "Before\nyou start.",
+    "sticker": "5 questions, 5 answers",
+    "items": {
+      "need": {
+        "question": "What do I need?",
+        "answer": "An A4 printer (at home or at a print shop), a sheet of paper, and a pair of scissors."
+      },
+      "account": {
+        "question": "Do I have to create an account?",
+        "answer": "No. Open the editor and start designing."
+      },
+      "blackAndWhite": {
+        "question": "Can I print it in black and white?",
+        "answer": "Yes. The PDF prints cleanly in both color and black and white."
+      },
+      "fold": {
+        "question": "How do I fold it?",
+        "answer": "The PDF comes with cut and fold guides. Fold it lengthwise, cut the center line and close it like a book."
+      },
+      "origin": {
+        "question": "Where does this fold come from?",
+        "answer": "It's a traditional single-sheet fold that zine makers have used for decades. {pocketmod} brought it to the web years ago, and {bookbinder} includes it alongside other formats. To make the pages read in order after folding, half of them have to be placed upside down on the sheet (called imposition), which Fanzines handles automatically."
+      }
+    }
+  },
+  "cta": {
+    "title": "Start with a cover\nand one image.",
+    "button": "Make a zine for free",
+    "note": "Free, in your browser, no account needed.",
+    "photoAlt": "A worktable with printed photos, a craft knife, a ruler and scissors"
+  },
+  "footer": {
+    "by": "By Wilson Tovar",
+    "repo": "Open source on GitHub"
+  }
+}

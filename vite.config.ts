@@ -4,7 +4,13 @@ import adonisjs from '@adonisjs/vite/client'
 
 export default defineConfig({
   plugins: [
-    vue(),
+    vue({
+      template: {
+        transformAssetUrls: {
+          includeAbsolute: false,
+        },
+      },
+    }),
     adonisjs({
       entryPoints: ['inertia/app.ts'],
       serverEntryPoints: ['inertia/ssr.ts'],
@@ -17,6 +23,25 @@ export default defineConfig({
       '~/': `${import.meta.dirname}/inertia/`,
       '@generated': `${import.meta.dirname}/.adonisjs/client/`,
     },
+  },
+
+  optimizeDeps: {
+    include: [
+      'vue-konva',
+      'vue-konva/core',
+      'jspdf',
+      'konva',
+      'konva/lib/Group',
+      'konva/lib/Layer',
+      'konva/lib/Stage',
+      'konva/lib/Shape',
+      'konva/lib/shapes/Image',
+      'konva/lib/shapes/Rect',
+      'konva/lib/shapes/Text',
+      'konva/lib/shapes/Transformer',
+      'gsap',
+      'gsap/ScrollTrigger',
+    ],
   },
 
   server: {

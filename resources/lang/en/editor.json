@@ -1,0 +1,326 @@
+{
+  "brand": {
+    "title": "Zine editor",
+    "status": "A4 sheet · 8 pages"
+  },
+  "steps": {
+    "label": "Steps to print",
+    "design": "Design",
+    "review": "Review",
+    "print": "Print and fold"
+  },
+  "topbar": {
+    "addText": "Text",
+    "addImage": "Image",
+    "addShape": "Shape",
+    "progress": "{filled} of {total} pages",
+    "progressLabel": "{filled} of {total} pages have content",
+    "guides": "Guides",
+    "review": "Review",
+    "reviewAndPrint": "Review and print",
+    "backToDesign": "Back to editing",
+    "download": "Download PDF"
+  },
+  "canvas": {
+    "label": "Page",
+    "previousPage": "Previous page",
+    "nextPage": "Next page",
+    "facing": "Next to {page}",
+    "frontCoverAlone": "The front cover stands alone",
+    "backCoverAlone": "The back cover stands alone",
+    "position": "{current} of {total}",
+    "viewLabel": "Canvas view",
+    "viewPage": "Page",
+    "viewSpread": "Spread",
+    "noSpread": "The covers have no facing page",
+    "editPage": "Edit {page}",
+    "editing": "editing",
+    "clickToEdit": "click to edit it",
+    "editText": "Edit the zine text",
+    "defaultText": "Type here"
+  },
+  "empty": {
+    "title": "Drop your photos",
+    "upTo": "Up to {count} at once: one goes on each page",
+    "lastPage": "One goes here: it's the last page",
+    "choose": "Choose photos",
+    "orWrite": "or start by typing the title"
+  },
+  "hints": {
+    "deleteKey": "Del",
+    "delete": "delete",
+    "deselect": "deselect",
+    "cancel": "cancel",
+    "finish": "finish"
+  },
+  "actions": {
+    "label": "Selection actions",
+    "fill": "Fill",
+    "fit": "Fit",
+    "fillPaperHint": "Cover the whole page, edge to edge",
+    "fitPaperHint": "Fit inside the 5 mm safe margin",
+    "forward": "Forward",
+    "backward": "Backward",
+    "delete": "Delete",
+    "deleteShort": "Delete",
+    "settings": "Settings",
+    "addText": "+ Text",
+    "addPhoto": "+ Photo",
+    "addShape": "+ Shape",
+    "layouts": "Layouts"
+  },
+  "settings": {
+    "title": "Settings",
+    "description": "Options for the selected element",
+    "layoutsDescription": "Page layouts to add to the open page"
+  },
+  "sidebar": {
+    "label": "Zine pages",
+    "title": "Pages",
+    "reset": "Reset zine",
+    "resetConfirm": "Reset the zine and delete every element?",
+    "orderLabel": "Page order",
+    "reading": "Reading",
+    "sheet": "Sheet",
+    "empty": "empty",
+    "addPhoto": "+ photo",
+    "addLayout": "+ layout"
+  },
+  "drop": {
+    "onlyImages": "Only images can be added",
+    "title": "{count, plural, one {Drop the photo} other {Drop the # photos}}",
+    "titleUnknown": "Drop your photos",
+    "ruleTitle": "One on each page",
+    "ruleUnknown": "Starts on {start} and fills pages in reading order.",
+    "ruleOne": "Will be placed on {start}.",
+    "ruleMany": "Starts on {start} and fills in order: {order}.",
+    "ruleOverflow": "They start on {start} and continue in order: {order}. {fit}; the rest won't be added.",
+    "fit": "{count, plural, one {Only 1 fits} other {Only # fit}}",
+    "hint": "{count, plural, one {Drop it on another thumbnail to put it on that page.} other {Drop them on another thumbnail to start from that page.}}"
+  },
+  "inspector": {
+    "empty": "Select a photo, text, or shape on the page to edit its options here.",
+    "image": "Image",
+    "text": "Text",
+    "selected": "selected",
+    "fitToPage": "Fit to the page",
+    "font": "Font",
+    "size": "Size",
+    "style": "Style",
+    "styles": {
+      "normal": "Regular",
+      "bold": "Bold",
+      "italic": "Italic"
+    },
+    "align": "Alignment",
+    "alignLabel": "Text alignment",
+    "alignLeft": "Align left",
+    "alignCenter": "Center text",
+    "alignRight": "Align right",
+    "color": "Color",
+    "colorLabel": "Text color",
+    "colors": {
+      "black": "Black",
+      "white": "White",
+      "orange": "Orange",
+      "acid": "Acid yellow",
+      "blue": "Blue",
+      "custom": "Custom color",
+      "customSelected": "Custom color {hex}, selected"
+    },
+    "hex": "Hex code",
+    "fill": "Fill",
+    "fillLabel": "Shape fill",
+    "noFill": "No fill",
+    "border": "Border",
+    "borderLabel": "Border color",
+    "noBorder": "No border",
+    "lineColorLabel": "Line color",
+    "patternColorLabel": "Pattern color",
+    "thickness": "Thickness",
+    "dotSize": "Dot size",
+    "length": "Length",
+    "spacing": "Spacing",
+    "paper": "Type",
+    "paperLabel": "Kind of paper",
+    "patterns": {
+      "lined": "Lined",
+      "dot-grid": "Dot grid",
+      "square-grid": "Graph paper"
+    },
+    "lineStyles": {
+      "solid": "Solid",
+      "dashed": "Dashed",
+      "dotted": "Dotted"
+    },
+    "opacity": "Opacity",
+    "rotation": "Rotation",
+    "measures": "Exact measurements",
+    "width": "Width",
+    "height": "Height",
+    "position": "Position on the page",
+    "horizontal": "Horizontal",
+    "horizontalLabel": "Align horizontally on the page",
+    "pageLeft": "Snap to the left of the page",
+    "pageCenter": "Center horizontally",
+    "pageRight": "Snap to the right of the page",
+    "vertical": "Vertical",
+    "verticalLabel": "Align vertically on the page",
+    "pageTop": "Snap to the top of the page",
+    "pageMiddle": "Center vertically",
+    "pageBottom": "Snap to the bottom of the page"
+  },
+  "shapes": {
+    "rect": "Rectangle",
+    "circle": "Circle",
+    "line": "Line",
+    "pattern": "Paper"
+  },
+  "layouts": {
+    "title": "Layouts",
+    "intro": "Click one to add it to {page}, or drag it onto any page.",
+    "introTouch": "Tap one to add it to {page}.",
+    "add": "Add {layout} to {page}",
+    "added": "Layout added",
+    "addedTo": "Added “{layout}” to {page}.",
+    "undo": "Undo",
+    "remove": "Remove “{layout}”",
+    "categories": {
+      "covers": "Covers",
+      "editorial": "Text",
+      "structured": "Print and write",
+      "paper": "Paper"
+    },
+    "names": {
+      "cover-classic": "Classic cover",
+      "cover-issue": "Issue cover",
+      "cover-framed": "Framed cover",
+      "cover-notebook": "Notebook cover",
+      "cover-planner": "Planner cover",
+      "title-body": "Title and text",
+      "pull-quote": "Quote",
+      "two-part": "Two sections",
+      "colophon": "Colophon",
+      "story-page": "Story page",
+      "story-back": "Story ending",
+      "checklist": "Checklist",
+      "daily-schedule": "Daily schedule",
+      "priorities-notes": "Top 3 and notes",
+      "tomorrow-back": "Tomorrow",
+      "lined": "Lined",
+      "dot-grid": "Dot grid"
+    },
+    "copy": {
+      "cover-classic": {
+        "title": "ZINE TITLE",
+        "subtitle": "A short subtitle goes here",
+        "byline": "BY YOUR NAME · {year}"
+      },
+      "cover-issue": {
+        "issue": "NO. 01",
+        "date": "{month}",
+        "title": "POCKET\nNOTES",
+        "deck": "Notes, drawings and\nshort pieces.",
+        "footer": "FREE COPY · PRINT & FOLD"
+      },
+      "cover-framed": {
+        "title": "MY STORY",
+        "by": "By"
+      },
+      "cover-notebook": {
+        "title": "NOTES",
+        "edition": "POCKET EDITION"
+      },
+      "cover-planner": {
+        "kicker": "POCKET PLANNER",
+        "title": "DAILY",
+        "date": "DATE",
+        "focus": "MAIN FOCUS"
+      },
+      "title-body": {
+        "title": "Chapter title",
+        "body": "Double-click to edit this text. You can resize the block, change the font, or move it anywhere on the page.\n\nAdd another paragraph or drop a photo next to it.",
+        "folio": "01"
+      },
+      "pull-quote": {
+        "quote": "Make things on\none sheet of paper\nand hand them to\nyour friends.",
+        "credit": "— WHO SAID IT"
+      },
+      "two-part": {
+        "firstTitle": "01 · First topic",
+        "firstBody": "Add your text for the top half of the page here.",
+        "secondTitle": "02 · Second topic",
+        "secondBody": "Use the bottom half for a second topic, notes, or a follow-up."
+      },
+      "colophon": {
+        "title": "THANKS FOR READING",
+        "credits": "Printed & folded on 1 A4 sheet\nEdition of 20 · Your city\n@yourhandle"
+      },
+      "story-back": {
+        "title": "THE END",
+        "about": "ABOUT THE AUTHOR"
+      },
+      "checklist": {
+        "title": "TO DO"
+      },
+      "daily-schedule": {
+        "title": "TODAY",
+        "date": "___ / ___",
+        "morning": "MORNING",
+        "afternoon": "AFTERNOON",
+        "evening": "EVENING"
+      },
+      "priorities-notes": {
+        "title": "TOP 3",
+        "notes": "NOTES"
+      },
+      "tomorrow-back": {
+        "title": "TOMORROW",
+        "later": "LATER"
+      }
+    }
+  },
+  "review": {
+    "label": "Sheet review",
+    "heading": "Review before you download",
+    "format": "A4 landscape · 297 × 210 mm",
+    "title": "Review",
+    "filled": "{filled} of {total} pages have content",
+    "order": "Print order is correct",
+    "options": "PDF options",
+    "guides": "Cut and fold guides",
+    "guidesHelp": "Thin lines that show where to cut.",
+    "safeMargin": "5 mm safe margin",
+    "safeMarginHelp": "Keeps the printer from cropping your content.",
+    "sheetAlt": "Preview of the zine's A4 sheet",
+    "cut": "cut"
+  },
+  "export": {
+    "failed": "The PDF could not be generated. Check the images you uploaded and try again."
+  },
+  "ready": {
+    "title": "Your zine\nis ready.",
+    "dialogTitle": "Your zine is ready",
+    "dialogDescription": "The PDF has been downloaded. Print it at actual size, cut it and fold it.",
+    "guideAlt": "Hand-drawn instructions for folding, cutting and opening the zine",
+    "sticker": "PDF downloaded",
+    "printTitle": "Print at actual size (100%)",
+    "printText": "Turn off “Fit to page”. If the sheet is scaled down, the pages won't line up when you fold.",
+    "stepFold": "Fold it lengthwise and cut only the red center line.",
+    "stepOpen": "Open it, push toward the center and fold it like a book.",
+    "downloadAgain": "Download again",
+    "back": "Back to the editor",
+    "close": "Close"
+  },
+  "import": {
+    "unnamedFile": "Unnamed file",
+    "andMore": "{names} and {count} more",
+    "skipped": "{count, plural, one {1 file was skipped} other {# files were skipped}}",
+    "failedTitle": "{count, plural, one {Image not loaded} other {Some images did not load}}",
+    "failedText": "{skipped}: {files}.",
+    "overflowTitle": "Not all the images fit",
+    "overflowText": "{skipped} because there were no pages left.",
+    "largeTitle": "{count, plural, one {Large image} other {Large images}}",
+    "largeText": "{count, plural, one {The image is large; if the editor feels slow, try a smaller version.} other {# images are large; if the editor feels slow, try smaller versions.}}"
+  }
+}

@@ -1,0 +1,630 @@
+/* Minimal preflight matching Tailwind v4 base resets used by Fanzines. */
+*,
+*::before,
+*::after {
+  box-sizing: border-box;
+}
+
+h1,
+h2,
+h3,
+h4,
+h5,
+h6,
+p,
+figure,
+dl,
+dd,
+ol,
+ul {
+  margin: 0;
+}
+
+ol,
+ul {
+  padding: 0;
+  list-style: none;
+}
+
+a {
+  color: inherit;
+  text-decoration: inherit;
+}
+
+img,
+svg,
+canvas {
+  display: block;
+  max-width: 100%;
+}
+
+button,
+input,
+textarea,
+select {
+  font: inherit;
+  color: inherit;
+}
+
+.hidden {
+  display: none !important;
+}
+
+.sr-only {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  padding: 0;
+  margin: -1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+  border: 0;
+}
+
+/* Brand tokens, defined once for the landing, the error page and the editor. */
+:root {
+  --bg: #0b0a09;
+  --ink: #ede7da;
+  --muted: #a8a196;
+  --line: #2a2724;
+  --orange: #d25a36;
+  --orange-deep: #8e3a22;
+  --acid: #e9ff5c;
+  --paper: #f4f0e8;
+  --ink-dark: #0b0a09;
+  --text-dark: #3a3631;
+  --panel-num: #b5aea2;
+  --font-display: Anton, Impact, 'Arial Narrow Bold', sans-serif;
+  --font-body: Outfit, system-ui, -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
+  --font-type: 'Special Elite', 'Courier New', monospace;
+
+  /* Editor-only neutrals that sit between the brand tokens. They live here because
+     the drawer and the dialog are teleported outside the editor shell. */
+  --ed-canvas: #100e0d;
+  --ed-raised: #1f1c19;
+  --ed-dim: #5a554e;
+  --ed-faint: #6b655c;
+  --ed-label: #8a8378;
+  --ed-hairline: rgb(11 10 9 / 20%);
+  --ed-focus: var(--acid);
+}
+
+html,
+body,
+#app {
+  min-height: 100%;
+}
+
+body {
+  margin: 0;
+  background: var(--bg);
+  color: var(--ink);
+  font-family: var(--font-body);
+}
+
+/* ───────────────────────── Editor shell ───────────────────────── */
+
+.ed-shell {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  height: 100dvh;
+  min-width: 320px;
+  overflow: hidden;
+  background: var(--bg);
+  color: var(--ink);
+  font-family: var(--font-body);
+  font-size: 13px;
+  line-height: 1.25;
+}
+
+/* Cream surfaces: the focus ring flips to dark ink. */
+.ed-light {
+  --ed-focus: var(--ink-dark);
+  background: var(--ink);
+  color: var(--ink-dark);
+}
+
+.ed-shell button,
+.ed-light button {
+  cursor: pointer;
+}
+
+.ed-shell button:disabled,
+.ed-light button:disabled {
+  cursor: default;
+}
+
+.ed-shell :focus-visible,
+.ed-light :focus-visible {
+  outline: 2px solid var(--ed-focus);
+  outline-offset: 2px;
+}
+
+.ed-display {
+  margin: 0;
+  font-family: var(--font-display);
+  font-size: 18px;
+  font-weight: 400;
+  letter-spacing: 1px;
+  line-height: 27px;
+  text-transform: uppercase;
+}
+
+/* Top bar and brand: shared with the SSR fallback in pages/editor.vue. */
+
+.ed-topbar {
+  display: flex;
+  flex: none;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  height: 64px;
+  padding: 0 20px;
+  border-bottom: 1px solid var(--line);
+}
+
+.ed-brand {
+  display: flex;
+  min-width: 0;
+  align-items: center;
+  gap: 16px;
+}
+
+.ed-brand-mark {
+  display: grid;
+  flex: none;
+  place-items: center;
+  color: var(--orange);
+  line-height: 0;
+}
+
+.ed-brand-mark:focus-visible {
+  outline: 2px solid var(--acid);
+  outline-offset: 4px;
+}
+
+.ed-brand-icon {
+  width: 22px;
+  height: 22px;
+}
+
+.ed-brand-text {
+  display: flex;
+  min-width: 0;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.ed-brand-name {
+  margin: 0;
+  overflow: hidden;
+  color: var(--ink);
+  font-size: 16px;
+  font-weight: 700;
+  line-height: 20px;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.ed-brand-status {
+  margin: 0;
+  overflow: hidden;
+  color: var(--muted);
+  font-size: 13px;
+  line-height: 16px;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+@media (max-width: 1023.98px) {
+  .ed-topbar {
+    height: 56px;
+    padding: 0 12px;
+  }
+
+  .ed-brand {
+    gap: 10px;
+  }
+
+  .ed-brand-icon {
+    width: 20px;
+    height: 20px;
+  }
+
+  .ed-brand-name {
+    font-size: 15px;
+    line-height: 19px;
+  }
+
+  .ed-brand-status {
+    display: none;
+  }
+}
+
+/* Buttons */
+
+.ed-btn-primary {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  gap: 10px;
+  padding: 12px 20px;
+  border: 0;
+  background: var(--orange);
+  box-shadow: 4px 4px 0 var(--orange-deep);
+  color: var(--ink-dark);
+  font-size: 15px;
+  font-weight: 700;
+  line-height: 19px;
+  transition:
+    transform 180ms ease,
+    box-shadow 180ms ease,
+    opacity 180ms ease;
+}
+
+.ed-btn-primary:hover:not(:disabled) {
+  transform: translate(-2px, -2px);
+  box-shadow: 6px 6px 0 var(--orange-deep);
+}
+
+.ed-btn-primary:active:not(:disabled) {
+  transform: translate(4px, 4px);
+  box-shadow: 0 0 0 var(--orange-deep);
+}
+
+.ed-btn-primary:disabled {
+  opacity: 0.6;
+}
+
+/* Still works, just not asking for attention yet. */
+.ed-btn-primary.is-quiet {
+  opacity: 0.4;
+}
+
+.ed-btn-primary.is-quiet:hover,
+.ed-btn-primary.is-quiet:focus-visible {
+  opacity: 1;
+}
+
+.ed-btn-primary .iconify {
+  width: 18px;
+  height: 18px;
+}
+
+.ed-btn-primary.is-tall {
+  padding-block: 14px;
+}
+
+.ed-btn-primary.is-small {
+  gap: 6px;
+  padding: 9px 12px;
+  font-size: 14px;
+  line-height: 18px;
+}
+
+.ed-btn-primary.is-small .iconify {
+  width: 16px;
+  height: 16px;
+}
+
+.ed-btn-outline {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  gap: 8px;
+  padding: 10px 16px;
+  border: 0;
+  background: transparent;
+  /* A 1.5px border would snap to 1px on standard-density screens. */
+  box-shadow: inset 0 0 0 1.5px var(--ink);
+  color: var(--ink);
+  font-size: 15px;
+  font-weight: 600;
+  line-height: 19px;
+  transition:
+    background 180ms ease,
+    color 180ms ease;
+}
+
+.ed-btn-outline:hover {
+  background: var(--ink);
+  color: var(--ink-dark);
+}
+
+.ed-btn-outline .iconify {
+  width: 16px;
+  height: 16px;
+}
+
+/* Bordered action on cream: icon + label. */
+.ed-btn-line {
+  display: inline-flex;
+  min-width: 0;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  padding: 10px 9px;
+  border: 1px solid var(--ink-dark);
+  background: transparent;
+  color: var(--ink-dark);
+  font-size: 13px;
+  font-weight: 600;
+  line-height: 16px;
+  transition:
+    background 180ms ease,
+    color 180ms ease;
+}
+
+.ed-btn-line:hover:not(:disabled) {
+  background: var(--ink-dark);
+  color: var(--ink);
+}
+
+.ed-btn-line .iconify {
+  flex: none;
+  width: 16px;
+  height: 16px;
+}
+
+.ed-btn-line.is-danger {
+  color: var(--orange-deep);
+}
+
+.ed-btn-line.is-danger:hover {
+  border-color: var(--orange-deep);
+  background: var(--orange-deep);
+  color: var(--ink);
+}
+
+/* Segmented switch */
+
+.ed-segment {
+  display: flex;
+  align-items: center;
+  gap: 2px;
+  padding: 2px;
+  border: 1px solid var(--line);
+}
+
+.ed-segment-item {
+  display: inline-flex;
+  flex: 1 1 0;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  padding: 8px 0;
+  border: 0;
+  background: transparent;
+  color: var(--muted);
+  font-size: 13px;
+  font-weight: 600;
+  line-height: 16px;
+  white-space: nowrap;
+  transition:
+    background 180ms ease,
+    color 180ms ease;
+}
+
+.ed-segment-item .iconify {
+  width: 14px;
+  height: 14px;
+}
+
+.ed-segment-item:hover:not(:disabled):not(.is-active) {
+  color: var(--ink);
+}
+
+.ed-segment-item.is-active {
+  background: var(--ink);
+  color: var(--ink-dark);
+}
+
+.ed-segment-item:disabled {
+  opacity: 0.45;
+}
+
+/* Toggle */
+
+.ed-toggle {
+  --toggle-off: var(--text-dark);
+  --toggle-off-knob: var(--muted);
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: inherit;
+  font-size: 14px;
+  line-height: 18px;
+  text-align: left;
+}
+
+.ed-light .ed-toggle {
+  --toggle-off: transparent;
+  --toggle-off-knob: var(--ink-dark);
+  font-size: 15px;
+  font-weight: 600;
+  line-height: 19px;
+}
+
+.ed-toggle-track {
+  position: relative;
+  flex: none;
+  width: 40px;
+  height: 22px;
+  border: 2px solid var(--ink-dark);
+  border-radius: 11px;
+  background: var(--toggle-off);
+  transition: background 180ms ease;
+}
+
+.ed-toggle-knob {
+  position: absolute;
+  top: 1px;
+  left: 0;
+  width: 16px;
+  height: 16px;
+  border-radius: 50%;
+  background: var(--toggle-off-knob);
+  transition:
+    transform 180ms ease,
+    background 180ms ease;
+}
+
+.ed-toggle[aria-checked='true'] .ed-toggle-track {
+  background: var(--acid);
+}
+
+.ed-toggle[aria-checked='true'] .ed-toggle-knob {
+  background: var(--ink-dark);
+  transform: translateX(20px);
+}
+
+/* Range slider: 3px track, square acid knob. */
+
+.ed-range {
+  --fill: 50%;
+  width: 100%;
+  height: 14px;
+  margin: 0;
+  background: transparent;
+  cursor: pointer;
+  appearance: none;
+}
+
+.ed-range::-webkit-slider-runnable-track {
+  height: 3px;
+  background: linear-gradient(
+    to right,
+    var(--ink-dark) var(--fill),
+    var(--ed-hairline) var(--fill)
+  );
+}
+
+.ed-range::-moz-range-track {
+  height: 3px;
+  background: linear-gradient(
+    to right,
+    var(--ink-dark) var(--fill),
+    var(--ed-hairline) var(--fill)
+  );
+}
+
+.ed-range::-webkit-slider-thumb {
+  width: 14px;
+  height: 14px;
+  margin-top: -5.5px;
+  border: 2px solid var(--ink-dark);
+  border-radius: 0;
+  background: var(--acid);
+  appearance: none;
+}
+
+.ed-range::-moz-range-thumb {
+  box-sizing: border-box;
+  width: 14px;
+  height: 14px;
+  border: 2px solid var(--ink-dark);
+  border-radius: 0;
+  background: var(--acid);
+}
+
+/* Field: grey label on the left, value on the right, in a white box. */
+
+.ed-field {
+  display: flex;
+  min-width: 0;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  height: 36px;
+  padding: 0 10px;
+  border: 1px solid var(--ed-hairline);
+  background: #fff;
+  color: var(--ink-dark);
+  font-size: 14px;
+  font-weight: 500;
+}
+
+.ed-field:focus-within {
+  border-color: var(--ink-dark);
+}
+
+.ed-field-label {
+  flex: none;
+  color: var(--ed-label);
+  font-size: 13px;
+  font-weight: 700;
+}
+
+.ed-field-value {
+  display: flex;
+  min-width: 0;
+  flex: 1;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 4px;
+}
+
+.ed-field input,
+.ed-field select {
+  min-width: 0;
+  width: 100%;
+  padding: 0;
+  border: 0;
+  outline: 0;
+  background: transparent;
+  color: inherit;
+  font-weight: 500;
+  text-align: right;
+}
+
+.ed-field select {
+  cursor: pointer;
+  appearance: none;
+  text-align-last: right;
+}
+
+/* Type the value or step it with the arrow keys; the box stays as clean as a label. */
+.ed-field input[type='number'] {
+  appearance: textfield;
+}
+
+.ed-field input[type='number']::-webkit-inner-spin-button,
+.ed-field input[type='number']::-webkit-outer-spin-button {
+  margin: 0;
+  appearance: none;
+}
+
+/* Keyboard hint */
+
+.ed-key {
+  padding: 1px 5px;
+  border: 1px solid var(--line);
+  color: var(--ink);
+  font-family: var(--font-type);
+  font-size: 13px;
+  line-height: 13px;
+}
+
+/* Thin scrollbars inside the panels */
+
+.ed-scroll {
+  scrollbar-width: thin;
+  scrollbar-color: var(--ed-dim) transparent;
+}
+
+.ed-light .ed-scroll,
+.ed-light.ed-scroll {
+  scrollbar-color: rgb(11 10 9 / 30%) transparent;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .ed-shell *,
+  .ed-light * {
+    transition-duration: 0ms !important;
+  }
+}

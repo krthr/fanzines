@@ -1,0 +1,211 @@
+<script setup lang="ts">
+import { Head } from '@inertiajs/vue3'
+import { useI18n } from '~/composables/use_i18n'
+import LocalizedLink from '~/components/localized_link.vue'
+import Icon from '~/components/ui/icon.vue'
+import { toLines } from '~/utils/text_lines'
+
+defineProps<{
+  kind: 'notFound' | 'generic'
+  status: number
+}>()
+
+const { t } = useI18n()
+</script>
+
+<template>
+  <Head :title="t(`error.${kind}.headTitle`)">
+    <meta name="robots" content="noindex, nofollow" />
+  </Head>
+
+  <div class="error-page">
+    <header class="site-header band">
+      <LocalizedLink to="home" class="brand" :aria-label="t('app.homeLabel')">
+        <Icon class="brand-icon" name="i-lucide-scissors" aria-hidden="true" />
+        <span>Fanzines</span>
+      </LocalizedLink>
+    </header>
+
+    <main class="error-main band">
+      <p class="error-tag">{{ t(`error.${kind}.tag`, { status }) }}</p>
+      <h1 class="display error-title">
+        <span v-for="line in toLines(t(`error.${kind}.title`))" :key="line">{{ line }}</span>
+      </h1>
+      <p class="error-text">{{ t(`error.${kind}.text`) }}</p>
+      <div class="error-actions">
+        <LocalizedLink to="editor" class="button button-primary">
+          {{ t('error.create') }}
+          <Icon class="button-icon" name="i-lucide-arrow-right" aria-hidden="true" />
+        </LocalizedLink>
+        <LocalizedLink to="home" class="button button-paper">
+          {{ t('error.home') }}
+        </LocalizedLink>
+      </div>
+    </main>
+  </div>
+</template>
+
+<style scoped>
+.error-page {
+  --content: 1200px;
+  --gutter: 48px;
+  display: flex;
+  flex-direction: column;
+  min-width: 320px;
+  min-height: 100dvh;
+  overflow-x: clip;
+  background: var(--bg);
+  color: var(--ink);
+  font-family: var(--font-body);
+}
+
+.error-page a:focus-visible {
+  outline: 3px solid var(--acid);
+  outline-offset: 4px;
+}
+
+.band {
+  padding-inline: max(var(--gutter), calc((100% - var(--content)) / 2));
+}
+
+.display {
+  margin: 0;
+  font-family: var(--font-display);
+  font-weight: 400;
+  letter-spacing: 0;
+  text-transform: uppercase;
+}
+
+.display span {
+  display: block;
+}
+
+.site-header {
+  padding-block: 28px;
+}
+
+.brand {
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+  font-family: var(--font-display);
+  font-size: 22px;
+  letter-spacing: 1px;
+  line-height: 1.5;
+  text-transform: uppercase;
+}
+
+.brand-icon {
+  width: 20px;
+  height: 20px;
+  color: var(--orange);
+}
+
+.error-main {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  align-items: flex-start;
+  justify-content: center;
+  gap: 32px;
+  padding-block: 48px 96px;
+}
+
+.error-tag {
+  margin: 0;
+  padding: 6px 12px;
+  background: var(--acid);
+  color: var(--ink-dark);
+  font-family: var(--font-type);
+  font-size: 15px;
+  line-height: 1.2;
+  transform: rotate(-2deg);
+}
+
+.error-title {
+  font-size: clamp(3.5rem, 9vw, 6.5rem);
+  line-height: 0.95;
+}
+
+.error-text {
+  max-width: 520px;
+  margin: 0;
+  color: var(--muted);
+  font-size: 20px;
+  line-height: 1.5;
+}
+
+.error-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 20px;
+}
+
+.button {
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+  padding: 18px 28px;
+  font-size: 17px;
+  font-weight: 700;
+  line-height: 1.25;
+  transition:
+    transform 180ms ease,
+    box-shadow 180ms ease;
+}
+
+.button:hover {
+  transform: translate(-3px, -3px);
+  box-shadow: 4px 4px 0 var(--orange-deep);
+}
+
+.button:active {
+  transform: translate(0, 0);
+  box-shadow: 0 0 0 var(--orange-deep);
+}
+
+.button-icon {
+  width: 18px;
+  height: 18px;
+}
+
+.button-primary {
+  background: var(--orange);
+  color: var(--ink-dark);
+}
+
+.button-paper {
+  background: var(--ink);
+  color: var(--ink-dark);
+}
+
+@media (max-width: 760px) {
+  .error-page {
+    --gutter: 18px;
+  }
+
+  .site-header {
+    padding-block: 20px;
+  }
+
+  .error-main {
+    gap: 28px;
+    padding-block: 24px 72px;
+  }
+
+  .error-text {
+    font-size: 18px;
+  }
+
+  .error-actions {
+    flex-direction: column;
+    align-items: stretch;
+    width: 100%;
+  }
+
+  .button {
+    justify-content: center;
+  }
+}
+</style>

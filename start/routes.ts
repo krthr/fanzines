@@ -7,27 +7,17 @@
 |
 */
 
-import { middleware } from '#start/kernel'
-import { controllers } from '#generated/controllers'
 import router from '@adonisjs/core/services/router'
 
 router.get('/health', ({ response }) => response.ok({ status: 'ok' })).as('health')
 
 router.on('/').renderInertia('home', {}).as('home')
+router.on('/editor').renderInertia('editor', {}).as('editor')
 
 router
   .group(() => {
-    router.get('signup', [controllers.NewAccount, 'create'])
-    router.post('signup', [controllers.NewAccount, 'store'])
-
-    router.get('login', [controllers.Session, 'create'])
-    router.post('login', [controllers.Session, 'store'])
+    router.on('/').renderInertia('home', {}).as('home')
+    router.on('/editor').renderInertia('editor', {}).as('editor')
   })
-  .use(middleware.guest())
-
-router
-  .group(() => {
-    router.on('/dashboard').renderInertia('dashboard', {}).as('dashboard')
-    router.post('logout', [controllers.Session, 'destroy'])
-  })
-  .use(middleware.auth())
+  .prefix('/en')
+  .as('en')

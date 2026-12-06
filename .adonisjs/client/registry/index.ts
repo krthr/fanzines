@@ -20,41 +20,23 @@ const routes = {
     tokens: [[0,"/"]],
     types: placeholder as Registry['home']['types'],
   },
-  'new_account.create': {
+  'editor': {
     methods: ["GET","HEAD"],
-    pattern: '/signup',
-    tokens: [[0,"signup"]],
-    types: placeholder as Registry['new_account.create']['types'],
+    pattern: '/editor',
+    tokens: [[0,"editor"]],
+    types: placeholder as Registry['editor']['types'],
   },
-  'new_account.store': {
-    methods: ["POST"],
-    pattern: '/signup',
-    tokens: [[0,"signup"]],
-    types: placeholder as Registry['new_account.store']['types'],
-  },
-  'session.create': {
+  'en.home': {
     methods: ["GET","HEAD"],
-    pattern: '/login',
-    tokens: [[0,"login"]],
-    types: placeholder as Registry['session.create']['types'],
+    pattern: '/en',
+    tokens: [[0,"en"]],
+    types: placeholder as Registry['en.home']['types'],
   },
-  'session.store': {
-    methods: ["POST"],
-    pattern: '/login',
-    tokens: [[0,"login"]],
-    types: placeholder as Registry['session.store']['types'],
-  },
-  'dashboard': {
+  'en.editor': {
     methods: ["GET","HEAD"],
-    pattern: '/dashboard',
-    tokens: [[0,"dashboard"]],
-    types: placeholder as Registry['dashboard']['types'],
-  },
-  'session.destroy': {
-    methods: ["POST"],
-    pattern: '/logout',
-    tokens: [[0,"logout"]],
-    types: placeholder as Registry['session.destroy']['types'],
+    pattern: '/en/editor',
+    tokens: [[0,"en"],[0,"editor"]],
+    types: placeholder as Registry['en.editor']['types'],
   },
 } as const satisfies Record<string, AdonisEndpoint>
 

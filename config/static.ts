@@ -18,7 +18,15 @@ const staticServerConfig = defineConfig({
    * skips the filesystem and goes to your routes. Add the path of each
    * file or folder that you put in the "public" directory.
    */
-  prefixes: ['/assets', '/favicon.ico', '/robots.txt'],
+  prefixes: [
+    '/assets',
+    '/images',
+    '/favicon.ico',
+    '/favicon.svg',
+    '/robots.txt',
+    '/sitemap.xml',
+    '/llms.txt',
+  ],
 
   /**
    * Generate ETag headers for client/proxy caching.
@@ -34,6 +42,20 @@ const staticServerConfig = defineConfig({
    * Policy for files starting with a dot.
    */
   dotFiles: 'ignore',
+
+  /**
+   * Default 1-day cache for root static files; longer lifetimes for hashed assets and images.
+   */
+  maxAge: '1d',
+  headers(filePath) {
+    if (filePath.includes('/assets/') || filePath.includes('\\assets\\')) {
+      return { 'Cache-Control': 'public, max-age=31536000, immutable' }
+    }
+    if (filePath.includes('/images/') || filePath.includes('\\images\\')) {
+      return { 'Cache-Control': 'public, max-age=2592000' }
+    }
+    return {}
+  },
 })
 
 export default staticServerConfig

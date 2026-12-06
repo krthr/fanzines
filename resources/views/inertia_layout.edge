@@ -1,15 +1,91 @@
+@let(isEnglish = i18n.locale === 'en')
+@let(lang = isEnglish ? 'en-US' : 'es-CO')
+@let(isErrorPage = page.component.startsWith('errors/'))
+@let(isEditorPage = page.component === 'editor')
+@let(siteUrl = 'https://fanzines.app')
+@let(siteOriginUrl = isEnglish ? `${siteUrl}/en` : `${siteUrl}/`)
+@let(websiteId = isEnglish ? `${siteUrl}/en#website` : `${siteUrl}/#website`)
+@let(pageUrl = isEditorPage ? (isEnglish ? `${siteUrl}/en/editor` : `${siteUrl}/editor`) : siteOriginUrl)
+@let(pageTitle = isEditorPage ? i18n.t('editorPage.seo.title') : i18n.t('home.seo.title'))
+@let(pageDescription = isEditorPage ? i18n.t('editorPage.seo.description') : i18n.t('home.seo.description'))
+@let(fontsHref = 'https://fonts.googleapis.com/css2?family=Anton&family=Outfit:wght@400;500;600;700;800;900&family=Special+Elite&display=swap')
+@let(jsonLd = JSON.stringify({
+  '@context': 'https://schema.org',
+  '@type': 'WebApplication',
+  'name': 'Fanzines',
+  'url': siteUrl,
+  'image': `${siteUrl}/images/og-fanzines.webp`,
+  'author': {
+    '@type': 'Person',
+    'name': 'Wilson Tovar',
+    'url': 'https://krthr.co',
+    'sameAs': ['https://krthr.co', 'https://www.instagram.com/wilson__tovar/'],
+  },
+  'creator': {
+    '@type': 'Person',
+    'name': 'Wilson Tovar',
+    'url': 'https://krthr.co',
+    'sameAs': ['https://krthr.co', 'https://www.instagram.com/wilson__tovar/'],
+  },
+  'copyrightHolder': {
+    '@type': 'Person',
+    'name': 'Wilson Tovar',
+    'url': 'https://krthr.co',
+    'sameAs': ['https://krthr.co', 'https://www.instagram.com/wilson__tovar/'],
+  },
+  'applicationCategory': 'DesignApplication',
+  'operatingSystem': 'Web',
+  'inLanguage': lang,
+  'description': i18n.t('app.description'),
+}))
+@let(graphJsonLd = JSON.stringify({
+  '@context': 'https://schema.org',
+  '@graph': [
+    {
+      '@id': websiteId,
+      '@type': 'WebSite',
+      'name': 'Fanzines',
+      'url': siteOriginUrl,
+      'inLanguage': lang,
+      'description': i18n.t('app.description'),
+      ...(isEnglish
+        ? { translationOfWork: { '@id': `${siteUrl}/#website` } }
+        : { workTranslation: { '@id': `${siteUrl}/en#website` } }),
+    },
+    {
+      '@id': `${pageUrl}#webpage`,
+      '@type': 'WebPage',
+      'name': pageTitle,
+      'description': pageDescription,
+      'url': pageUrl,
+      'inLanguage': lang,
+      'isPartOf': { '@id': websiteId },
+      'potentialAction': [{ '@type': 'ReadAction', 'target': [pageUrl] }],
+    },
+  ],
+}))
 <!DOCTYPE html>
-<html data-theme="{{ request.plainCookie('app_theme', { defaultValue: 'light', encoded: false }) }}">
+<html dir="ltr" lang="{{ lang }}">
   <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <link rel="icon" type="image/x-icon" sizes="any" href="/favicon.ico" />
+    <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
+    <link rel="describedby" href="/llms.txt" />
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link rel="stylesheet" href="{{ fontsHref }}" />
+    @if(!isErrorPage)
+      <script id="fanzines-jsonld" type="application/ld+json">{{{ jsonLd }}}</script>
+      <script id="fanzines-graph-jsonld" type="application/ld+json">{{{ graphJsonLd }}}</script>
+    @end
     @if(!page.ssrHead)
       <title data-inertia>
-        AdonisJS
+        Fanzines
       </title>
     @end
 
-    @vite(['inertia/app.ts'])
+    @vite(['inertia/app.ts', `inertia/pages/${page.component}.vue`])
     @inertiaHead()
     @stack('dumper')
   </head>

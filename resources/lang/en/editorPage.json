@@ -1,0 +1,10 @@
+{
+  "seo": {
+    "title": "A4 zine editor",
+    "description": "Design an eight-panel zine in your browser, check the A4 sheet and export a PDF that is ready to print and fold.",
+    "imageAlt": "The Fanzines editor with an A4 sheet and zine panels"
+  },
+  "free": "It's free and you don't need an account.",
+  "loading": "Loading editor…",
+  "howItWorks": "See how Fanzines works"
+}
