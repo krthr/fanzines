@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import '~/css/app.css'
 import { usePage } from '@inertiajs/vue3'
 import { Link } from '@adonisjs/inertia/vue'
 import Logo from '~/components/logo.vue'
@@ -9,21 +10,23 @@ const page = usePage()
 </script>
 
 <template>
-  <header class="header header--floating">
-    <div class="header__inner">
-      <Logo :size="28" />
-      <div class="header__right">
-        <ThemeToggle />
-        <template v-if="page.props.user">
-          <Link route="dashboard" class="btn btn--primary btn--sm">Dashboard</Link>
-        </template>
-        <template v-else>
-          <Link route="session.create" class="btn btn--ghost btn--sm">Sign in</Link>
-          <Link route="new_account.create" class="btn btn--primary btn--sm">Get started</Link>
-        </template>
+  <div class="starter-shell">
+    <header class="header header--floating">
+      <div class="header__inner">
+        <Logo :size="28" />
+        <div class="header__right">
+          <ThemeToggle />
+          <template v-if="page.props.user">
+            <Link route="dashboard" class="btn btn--primary btn--sm">Dashboard</Link>
+          </template>
+          <template v-else>
+            <Link route="session.create" class="btn btn--ghost btn--sm">Sign in</Link>
+            <Link route="new_account.create" class="btn btn--primary btn--sm">Get started</Link>
+          </template>
+        </div>
       </div>
-    </div>
-  </header>
-  <slot />
-  <FlashToasts />
+    </header>
+    <slot />
+    <FlashToasts />
+  </div>
 </template>

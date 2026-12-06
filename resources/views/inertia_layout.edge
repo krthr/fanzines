@@ -1,5 +1,6 @@
 @let(isEnglish = request.url() === '/en' || request.url().startsWith('/en/'))
 @let(lang = isEnglish ? 'en-US' : 'es-CO')
+@let(isErrorPage = page.component.startsWith('errors/'))
 @let(jsonLd = JSON.stringify({
   '@context': 'https://schema.org',
   '@type': 'WebApplication',
@@ -44,7 +45,9 @@
       rel="stylesheet"
       href="https://fonts.googleapis.com/css2?family=Anton&family=Coming+Soon&family=Outfit:wght@400;500;600;700;800;900&family=Special+Elite&display=swap"
     />
-    <script type="application/ld+json">{{{ jsonLd }}}</script>
+    @if(!isErrorPage)
+      <script id="fanzines-jsonld" type="application/ld+json">{{{ jsonLd }}}</script>
+    @end
     @if(!page.ssrHead)
       <title data-inertia>
         Fanzines

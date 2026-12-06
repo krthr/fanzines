@@ -31,7 +31,20 @@ createInertiaApp({
       if (i18n.global.locale.value !== nextLocale) {
         i18n.global.locale.value = nextLocale
       }
-      document.documentElement.lang = getLocaleMeta(nextLocale).language
+      const language = getLocaleMeta(nextLocale).language
+      document.documentElement.lang = language
+
+      const jsonLdElement = document.getElementById('fanzines-jsonld')
+      if (!jsonLdElement?.textContent) return
+
+      try {
+        const data = JSON.parse(jsonLdElement.textContent)
+        data.inLanguage = language
+        data.description = i18n.global.t('app.description')
+        jsonLdElement.textContent = JSON.stringify(data)
+      } catch {
+        // Leave existing JSON-LD intact if parsing fails.
+      }
     })
 
     initZineAnalytics()

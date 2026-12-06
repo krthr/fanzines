@@ -9,6 +9,8 @@ import { toLines } from '~/utils/text_lines'
 
 defineOptions({ layout: FanzinesLayout })
 
+const props = withDefaults(defineProps<{ status?: number }>(), { status: 500 })
+
 const { t, locale } = useI18n()
 const isEnglish = computed(() => locale.value === 'en')
 </script>
@@ -31,7 +33,7 @@ const isEnglish = computed(() => locale.value === 'en')
     </header>
 
     <main class="error-main band">
-      <p class="error-tag">{{ t('error.generic.tag', { status: 500 }) }}</p>
+      <p class="error-tag">{{ t('error.generic.tag', { status: props.status }) }}</p>
       <h1 class="display error-title">
         <span v-for="line in toLines(t('error.generic.title'))" :key="line">{{ line }}</span>
       </h1>

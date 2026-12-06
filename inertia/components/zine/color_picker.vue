@@ -423,7 +423,6 @@ function closeCustom(event: KeyboardEvent) {
 
 .picker :deep([data-slot='trackThumb']) {
   left: -1px;
-  translate: 0 -50%;
 }
 
 .custom .ed-field input {

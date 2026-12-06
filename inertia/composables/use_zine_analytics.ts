@@ -106,9 +106,27 @@ export function initZineAnalytics() {
     .catch(() => null)
 }
 
+function withPostHog(callback: (client: PostHog) => void) {
+  if (typeof window === 'undefined' || !getApiKey()) return
+
+  if (posthogClient) {
+    callback(posthogClient)
+    return
+  }
+
+  if (!initPromise) {
+    initZineAnalytics()
+  }
+
+  void initPromise?.then((client) => {
+    if (client) callback(client)
+  })
+}
+
 export function captureZineException(error: unknown, properties: ZineAnalyticsProperties = {}) {
   if (!getApiKey() || shouldSkipError(error)) return
 
+  const normalized = normalizeException(error)
   const payload = cleanProperties({
     app: 'fanzines',
     surface: 'zine_editor',
@@ -116,7 +134,9 @@ export function captureZineException(error: unknown, properties: ZineAnalyticsPr
     ...properties,
   })
 
-  posthogClient?.captureException(normalizeException(error), payload)
+  withPostHog((client) => {
+    client.captureException(normalized, payload)
+  })
 }
 
 export function useZineAnalytics() {
@@ -127,7 +147,7 @@ export function useZineAnalytics() {
     return cleanProperties({
       app: 'fanzines',
       surface: 'zine_editor',
-      route_path: page.url,
+      route_path: page.url.split('?')[0],
       locale: locale.value,
       page_id: properties.page_id as PageId | undefined,
       ...properties,
@@ -136,12 +156,19 @@ export function useZineAnalytics() {
 
   function trackZineEvent(event: ZineAnalyticsEvent, properties: ZineAnalyticsProperties = {}) {
     if (!getApiKey()) return
-    posthogClient?.capture(event, sharedProperties(properties))
+    const payload = sharedProperties(properties)
+    withPostHog((client) => {
+      client.capture(event, payload)
+    })
   }
 
   function trackZineException(error: unknown, properties: ZineAnalyticsProperties = {}) {
     if (!getApiKey()) return
-    posthogClient?.captureException(normalizeException(error), sharedProperties(properties))
+    const normalized = normalizeException(error)
+    const payload = sharedProperties(properties)
+    withPostHog((client) => {
+      client.captureException(normalized, payload)
+    })
   }
 
   return {

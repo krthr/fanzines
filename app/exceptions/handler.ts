@@ -25,9 +25,13 @@ export default class HttpExceptionHandler extends ExceptionHandler {
       response.header('X-Robots-Tag', 'noindex, nofollow')
       return inertia.render('errors/not_found', {})
     },
-    '500..599': (_, { inertia, response }) => {
+    '500..599': (error, { inertia, response }) => {
       response.header('X-Robots-Tag', 'noindex, nofollow')
-      return inertia.render('errors/server_error', {})
+      const status =
+        typeof (error as { status?: unknown })?.status === 'number'
+          ? (error as { status: number }).status
+          : 500
+      return inertia.render('errors/server_error', { status })
     },
   }
 

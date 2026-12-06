@@ -1,4 +1,5 @@
 import { test } from '@japa/runner'
+import app from '@adonisjs/core/services/app'
 
 test.group('Fanzines landing and locale switching', () => {
   test('renders the Spanish landing page at / and switches to English at /en', async ({
@@ -28,6 +29,37 @@ test.group('Fanzines landing and locale switching', () => {
     await page.assertPath(route('en.editor'))
     await page.assertVisible(page.getByRole('heading', { name: 'Zine editor', exact: true }))
   })
+
+  test('serves the localized XML sitemap with hreflang alternates', async ({
+    visit,
+    route,
+    assert,
+  }) => {
+    const page = await visit(route('home'))
+    const response = await page.context().request.get(route('sitemap'))
+    const body = await response.text()
+
+    assert.equal(response.status(), 200)
+    assert.include(response.headers()['content-type'] ?? '', 'application/xml')
+    assert.include(body, '<urlset')
+    assert.include(body, 'hreflang="es-CO"')
+    assert.include(body, 'hreflang="en-US"')
+    assert.include(body, '/editor</loc>')
+    assert.include(body, '/en/editor</loc>')
+  })
+
+  test('renders the starter-kit login page cleanly alongside Fanzines routes', async ({
+    visit,
+    route,
+  }) => {
+    const page = await visit(route('session.create'))
+
+    await page.assertPath(route('session.create'))
+    await page.assertVisible(page.getByRole('button', { name: 'Sign in', exact: true }))
+
+    await page.goto(route('home'))
+    await page.assertVisible(page.getByRole('link', { name: 'Crear mi fanzine', exact: true }))
+  })
 })
 
 test.group('Fanzines editor', () => {
@@ -42,10 +74,29 @@ test.group('Fanzines editor', () => {
     await textInput.fill('Hello Zine')
     await textInput.press('Control+Enter')
 
+    await page.assertNotVisible(textInput)
     await page.assertVisible(page.getByText('1 of 8 pages', { exact: true }))
   })
 
-  test('adds a shape from the shape menu and deletes it with the keyboard', async ({
+  test('cancels inline text editing on Escape and keeps the text element selected', async ({
+    visit,
+    route,
+  }) => {
+    const page = await visit(route('en.editor'))
+
+    await page.getByRole('button', { name: 'Text', exact: true }).click()
+
+    const textInput = page.getByLabel('Edit the zine text', { exact: true })
+    await page.assertVisible(textInput)
+    await textInput.fill('Uncommitted draft')
+    await textInput.press('Escape')
+
+    await page.assertNotVisible(textInput)
+    await page.assertVisible(page.getByRole('heading', { name: 'Text', exact: true }))
+    await page.assertVisible(page.getByText('1 of 8 pages', { exact: true }))
+  })
+
+  test('adds a shape, sets a custom hex color, and deletes it with the keyboard', async ({
     visit,
     route,
   }) => {
@@ -57,7 +108,40 @@ test.group('Fanzines editor', () => {
     await page.assertVisible(page.getByRole('heading', { name: 'Rectangle', exact: true }))
     await page.assertVisible(page.getByText('1 of 8 pages', { exact: true }))
 
+    const customFillButton = page.getByRole('button', { name: 'Custom color', exact: true }).first()
+    await customFillButton.click()
+
+    const hexInput = page.getByLabel('Hex code', { exact: true })
+    await page.assertVisible(hexInput)
+    await hexInput.fill('#112233')
+    await hexInput.press('Enter')
+
+    await page.assertVisible(
+      page.getByRole('button', { name: 'Custom color #112233, selected', exact: true })
+    )
+
+    await hexInput.press('Escape')
+    await page.assertNotVisible(hexInput)
+
     await page.keyboard.press('Delete')
+    await page.assertVisible(page.getByText('0 of 8 pages', { exact: true }))
+  })
+
+  test('uploads an image file and resets the zine after confirmation', async ({ visit, route }) => {
+    const page = await visit(route('en.editor'))
+    const fixturePath = app.makePath('tests/fixtures/blue-600x300.png')
+
+    const fileChooserPromise = page.waitForEvent('filechooser')
+    await page.getByRole('button', { name: 'Image', exact: true }).click()
+    const fileChooser = await fileChooserPromise
+    await fileChooser.setFiles(fixturePath)
+
+    await page.assertVisible(page.getByRole('heading', { name: 'Image', exact: true }))
+    await page.assertVisible(page.getByText('1 of 8 pages', { exact: true }))
+
+    page.once('dialog', (dialog) => dialog.accept())
+    await page.getByRole('button', { name: 'Reset zine', exact: true }).click()
+
     await page.assertVisible(page.getByText('0 of 8 pages', { exact: true }))
   })
 
@@ -87,6 +171,32 @@ test.group('Fanzines editor', () => {
       page.getByRole('heading', { name: 'Review before you download', exact: true })
     )
     await page.assertVisible(page.getByTestId('sheet-preview'))
+  })
+
+  test('opens the mobile shape menu and layouts drawer on a 360px viewport', async ({
+    visit,
+    route,
+  }) => {
+    const page = await visit(route('en.editor'))
+    await page.setViewportSize({ width: 360, height: 700 })
+
+    const shapeTrigger = page.getByRole('button', { name: '+ Shape', exact: true })
+    await page.assertVisible(shapeTrigger)
+    await shapeTrigger.click()
+
+    const circleItem = page.getByRole('menuitem', { name: 'Circle', exact: true })
+    await page.assertVisible(circleItem)
+    await circleItem.click()
+
+    await page.assertVisible(page.getByText('Circle', { exact: true }))
+    await page.getByRole('button', { name: 'Delete', exact: true }).click()
+
+    await page.getByRole('button', { name: 'Layouts', exact: true }).click()
+    const layoutsDialog = page.getByRole('dialog', { name: 'Layouts', exact: true })
+    await page.assertVisible(layoutsDialog)
+
+    await page.keyboard.press('Escape')
+    await page.assertNotVisible(layoutsDialog)
   })
 
   test('switches language inside the editor', async ({ visit, route }) => {
