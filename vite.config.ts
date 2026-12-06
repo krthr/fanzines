@@ -5,7 +5,11 @@ import adonisjs from '@adonisjs/vite/client'
 export default defineConfig({
   plugins: [
     vue(),
-    adonisjs({ entryPoints: ['inertia/app.ts'], reload: ['resources/views/**/*.edge'] }),
+    adonisjs({
+      entryPoints: ['inertia/app.ts'],
+      serverEntryPoints: ['inertia/ssr.ts'],
+      reload: ['resources/views/**/*.edge'],
+    }),
   ],
 
   resolve: {

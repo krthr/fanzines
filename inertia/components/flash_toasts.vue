@@ -1,24 +1,30 @@
 <script setup lang="ts">
-import { watch } from 'vue'
+import { onMounted, onUnmounted, watch } from 'vue'
 import { usePage } from '@inertiajs/vue3'
 import { toast, Toaster } from 'vue-sonner'
 import { CircleAlert, CircleCheck } from '@lucide/vue'
 
 const page = usePage()
 
+let stopFlashWatcher: (() => void) | undefined
+
 watch(
   () => page.url,
   () => toast.dismiss()
 )
 
-watch(
-  () => page.flash,
-  (flash) => {
-    if (flash.error) toast.error(flash.error, { id: 'flash' })
-    if (flash.success) toast.success(flash.success, { id: 'flash' })
-  },
-  { immediate: true }
-)
+onMounted(() => {
+  stopFlashWatcher = watch(
+    () => page.flash,
+    (flash) => {
+      if (flash.error) toast.error(flash.error, { id: 'flash' })
+      if (flash.success) toast.success(flash.success, { id: 'flash' })
+    },
+    { immediate: true }
+  )
+})
+
+onUnmounted(() => stopFlashWatcher?.())
 </script>
 
 <template>
