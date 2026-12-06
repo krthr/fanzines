@@ -87,7 +87,7 @@ export default defineConfig({
   tests: {
     suites: [
       {
-        files: ['tests/unit/**/*.spec.{ts,js}'],
+        files: ['tests/unit/**/*.spec.{ts,js}', 'inertia/tests/**/*.spec.{ts,js}'],
         name: 'unit',
         timeout: 2000,
       },

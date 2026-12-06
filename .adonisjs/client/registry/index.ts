@@ -14,11 +14,35 @@ const routes = {
     tokens: [[0,"health"]],
     types: placeholder as Registry['health']['types'],
   },
+  'sitemap': {
+    methods: ["GET","HEAD"],
+    pattern: '/sitemap.xml',
+    tokens: [[0,"sitemap.xml"]],
+    types: placeholder as Registry['sitemap']['types'],
+  },
   'home': {
     methods: ["GET","HEAD"],
     pattern: '/',
     tokens: [[0,"/"]],
     types: placeholder as Registry['home']['types'],
+  },
+  'editor': {
+    methods: ["GET","HEAD"],
+    pattern: '/editor',
+    tokens: [[0,"editor"]],
+    types: placeholder as Registry['editor']['types'],
+  },
+  'en.home': {
+    methods: ["GET","HEAD"],
+    pattern: '/en',
+    tokens: [[0,"en"]],
+    types: placeholder as Registry['en.home']['types'],
+  },
+  'en.editor': {
+    methods: ["GET","HEAD"],
+    pattern: '/en/editor',
+    tokens: [[0,"en"],[0,"editor"]],
+    types: placeholder as Registry['en.editor']['types'],
   },
   'new_account.create': {
     methods: ["GET","HEAD"],

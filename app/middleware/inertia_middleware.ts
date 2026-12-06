@@ -15,6 +15,9 @@ export default class InertiaMiddleware extends BaseInertiaMiddleware {
      */
     const { auth, request } = ctx as Partial<HttpContext>
 
+    const url = request?.url() ?? '/'
+    const locale: 'es' | 'en' = url === '/en' || url.startsWith('/en/') ? 'en' : 'es'
+
     const theme: 'light' | 'dark' =
       request?.plainCookie('app_theme', {
         defaultValue: 'light',
@@ -29,6 +32,7 @@ export default class InertiaMiddleware extends BaseInertiaMiddleware {
       errors: ctx.inertia.always(this.getValidationErrors(ctx)),
       user: ctx.inertia.always(auth?.user ? UserTransformer.transform(auth.user) : undefined),
       preferences: ctx.inertia.always({ theme }),
+      locale: ctx.inertia.always(locale),
     }
   }
 

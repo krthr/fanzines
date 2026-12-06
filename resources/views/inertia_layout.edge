@@ -1,11 +1,53 @@
+@let(isEnglish = request.url() === '/en' || request.url().startsWith('/en/'))
+@let(lang = isEnglish ? 'en-US' : 'es-CO')
+@let(jsonLd = JSON.stringify({
+  '@context': 'https://schema.org',
+  '@type': 'WebApplication',
+  'name': 'Fanzines',
+  'url': 'https://fanzines.app',
+  'image': 'https://fanzines.app/images/og-fanzines.webp',
+  'author': {
+    '@type': 'Person',
+    'name': 'Wilson Tovar',
+    'url': 'https://krthr.co',
+    'sameAs': ['https://krthr.co', 'https://www.instagram.com/wilson__tovar/'],
+  },
+  'creator': {
+    '@type': 'Person',
+    'name': 'Wilson Tovar',
+    'url': 'https://krthr.co',
+    'sameAs': ['https://krthr.co', 'https://www.instagram.com/wilson__tovar/'],
+  },
+  'copyrightHolder': {
+    '@type': 'Person',
+    'name': 'Wilson Tovar',
+    'url': 'https://krthr.co',
+    'sameAs': ['https://krthr.co', 'https://www.instagram.com/wilson__tovar/'],
+  },
+  'applicationCategory': 'DesignApplication',
+  'operatingSystem': 'Web',
+  'inLanguage': lang,
+  'description': isEnglish
+    ? 'A browser-based editor to design the eight panels of a foldable A4 zine and export it as a print-ready PDF.'
+    : 'Editor en el navegador para diseñar ocho paneles de un fanzine A4 plegable y exportarlo como PDF listo para imprimir.',
+}))
 <!DOCTYPE html>
-<html data-theme="{{ request.plainCookie('app_theme', { defaultValue: 'light', encoded: false }) }}">
+<html lang="{{ lang }}" data-theme="{{ request.plainCookie('app_theme', { defaultValue: 'light', encoded: false }) }}">
   <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <link rel="icon" type="image/x-icon" sizes="any" href="/favicon.ico" />
+    <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link
+      rel="stylesheet"
+      href="https://fonts.googleapis.com/css2?family=Anton&family=Coming+Soon&family=Outfit:wght@400;500;600;700;800;900&family=Special+Elite&display=swap"
+    />
+    <script type="application/ld+json">{{{ jsonLd }}}</script>
     @if(!page.ssrHead)
       <title data-inertia>
-        AdonisJS
+        Fanzines
       </title>
     @end
 

@@ -1,0 +1,957 @@
+<script setup lang="ts">
+import { computed, nextTick, onBeforeUnmount, onMounted, ref } from 'vue'
+import { useI18n } from 'vue-i18n'
+import LocaleSwitch from '~/components/locale_switch.vue'
+import DropOverlay from '~/components/zine/drop_overlay.vue'
+import EditorBrand from '~/components/zine/editor_brand.vue'
+import ElementInspector from '~/components/zine/element_inspector.vue'
+import FlowSteps from '~/components/zine/flow_steps.vue'
+import MobileBar from '~/components/zine/mobile_bar.vue'
+import PageCanvas from '~/components/zine/page_canvas.vue'
+import PageStrip from '~/components/zine/page_strip.vue'
+import PagesSidebar from '~/components/zine/pages_sidebar.vue'
+import PdfReadyDialog from '~/components/zine/pdf_ready_dialog.vue'
+import ReviewPanel from '~/components/zine/review_panel.vue'
+import SheetPreview from '~/components/zine/sheet_preview.vue'
+import ZineToggle from '~/components/zine/zine_toggle.vue'
+import AddShapeMenu from '~/components/zine/add_shape_menu.vue'
+import Icon from '~/components/ui/icon.vue'
+import Drawer from '~/components/ui/drawer.vue'
+import { PAGE_IDS, type ShapeKind } from '~/types/zine'
+import { PANEL_SIZE_LABEL } from '~/utils/zine_layout'
+import { useZineStore } from '~/composables/use_zine_store'
+import { useZineAnalytics } from '~/composables/use_zine_analytics'
+import { useZineImageImport, type ImageInputMethod } from '~/composables/use_zine_image_import'
+import { useZineDragState } from '~/composables/use_zine_drag_state'
+import { useZineEditorView } from '~/composables/use_zine_editor_view'
+import { useZineElementActions } from '~/composables/use_zine_element_actions'
+import { useZineExport, type ExportInputMethod } from '~/composables/use_zine_export'
+import { useTrackedZinePageSelection } from '~/composables/use_tracked_zine_page_selection'
+import { useZinePageLabels } from '~/composables/use_zine_page_labels'
+import { usePageLayouts } from '~/composables/use_page_layouts'
+
+type TextInputMethod = 'top_bar' | 'empty_state_link' | 'mobile_bar'
+type ShapeInputMethod = 'top_bar' | 'mobile_bar'
+
+const {
+  state,
+  elementCount,
+  selectedElement,
+  addTextElement,
+  addShapeElement,
+  selectElement,
+  resetZine,
+} = useZineStore()
+
+const { t } = useI18n()
+const { pageLabel, pagePlace } = useZinePageLabels()
+const { trackZineEvent } = useZineAnalytics()
+const { processImageFiles } = useZineImageImport()
+const { isDragActive, markDragEnter, markDragLeave, resetDrag } = useZineDragState()
+const { removeSelected } = useZineElementActions()
+const { isExporting, exportError, exportPdf } = useZineExport()
+const { selectTrackedPage } = useTrackedZinePageSelection()
+const { forgetLayouts } = usePageLayouts()
+const {
+  mode,
+  prefersSpread,
+  isPdfReadyOpen,
+  isEditingText,
+  pageIndex,
+  previousPageId,
+  nextPageId,
+  facingPageId,
+  canShowSpread,
+  showsSpread,
+  filledPageIds,
+  resetView,
+} = useZineEditorView()
+
+const fileInput = ref<HTMLInputElement | null>(null)
+const pageCanvasRef = ref<InstanceType<typeof PageCanvas> | null>(null)
+const mobileToolsOpen = ref(false)
+const isDesktopLayout = ref(
+  typeof window !== 'undefined' ? window.matchMedia('(min-width: 1024px)').matches : false
+)
+const commitKeyLabel =
+  typeof window !== 'undefined' && /Mac|iPhone|iPad/.test(navigator.platform)
+    ? '⌘ Enter'
+    : 'Ctrl Enter'
+
+let pickerInputMethod: ImageInputMethod = 'file_picker'
+let desktopMediaQuery: MediaQueryList | null = null
+let removeDesktopMediaQueryListener: (() => void) | null = null
+
+const pageTitle = computed(() => pageLabel(state.value.selectedPageId))
+
+const pageMeta = computed(() => {
+  const facing = facingPageId.value
+  const pairing = facing
+    ? t('editor.canvas.facing', { page: pagePlace(facing) })
+    : state.value.selectedPageId === 'front-cover'
+      ? t('editor.canvas.frontCoverAlone')
+      : t('editor.canvas.backCoverAlone')
+
+  return `${pairing} · ${PANEL_SIZE_LABEL}`
+})
+
+// Eight ticks in reading order; a tick fills when its page holds an element.
+const pageTicks = computed(() => PAGE_IDS.map((pageId) => filledPageIds.value.includes(pageId)))
+
+// Only shortcuts that exist are listed.
+const hints = computed(() => {
+  if (isEditingText.value) {
+    return [
+      { key: 'Esc', label: t('editor.hints.cancel') },
+      { key: commitKeyLabel, label: t('editor.hints.finish') },
+    ]
+  }
+
+  if (selectedElement.value) {
+    return [
+      { key: t('editor.hints.deleteKey'), label: t('editor.hints.delete') },
+      { key: 'Esc', label: t('editor.hints.deselect') },
+    ]
+  }
+
+  return []
+})
+
+function isFileDrag(event: DragEvent): boolean {
+  return Boolean(event.dataTransfer?.types.includes('Files'))
+}
+
+function openFilePicker(inputMethod: ImageInputMethod = 'file_picker') {
+  pickerInputMethod = inputMethod
+  fileInput.value?.click()
+}
+
+async function handleFileChange(event: Event) {
+  const input = event.target as HTMLInputElement
+  const files = Array.from(input.files ?? [])
+  input.value = ''
+
+  if (files.length === 0) return
+
+  await processImageFiles(files, { inputMethod: pickerInputMethod })
+}
+
+async function handleAddTextElement(inputMethod: TextInputMethod) {
+  const pageId = state.value.selectedPageId
+
+  const elementId = addTextElement(t('editor.canvas.defaultText'))
+  trackZineEvent('zine_text_element_added', {
+    page_id: pageId,
+    element_count: elementCount.value,
+    input_method: inputMethod,
+  })
+
+  await nextTick()
+  await pageCanvasRef.value?.startTextEditing(elementId, { selectAll: true })
+}
+
+function handleAddShapeElement(kind: ShapeKind, inputMethod: ShapeInputMethod) {
+  const pageId = state.value.selectedPageId
+
+  addShapeElement(kind)
+  trackZineEvent('zine_shape_element_added', {
+    page_id: pageId,
+    shape: kind,
+    element_count: elementCount.value,
+    input_method: inputMethod,
+  })
+}
+
+function goToPage(pageId: (typeof PAGE_IDS)[number] | null) {
+  if (pageId) selectTrackedPage(pageId, { input_method: 'page_arrows' })
+}
+
+function openReview() {
+  selectElement(null)
+  mobileToolsOpen.value = false
+  exportError.value = ''
+  mode.value = 'review'
+}
+
+function backToDesign() {
+  isPdfReadyOpen.value = false
+  mode.value = 'design'
+}
+
+async function downloadPdf(inputMethod: ExportInputMethod) {
+  const exported = await exportPdf(inputMethod)
+
+  // The export takes a moment. If the person left review meanwhile, the file still
+  // downloads but the dialog stays out of their way; a download started from the
+  // dialog leaves it as it is, open or closed.
+  if (exported && inputMethod === 'review' && mode.value === 'review') {
+    isPdfReadyOpen.value = true
+  }
+}
+
+function handleShellDragEnter(event: DragEvent) {
+  if (!isFileDrag(event)) return
+  markDragEnter(event)
+}
+
+function handleShellDragOver(event: DragEvent) {
+  if (!isFileDrag(event)) return
+  event.preventDefault()
+}
+
+function handleShellDragLeave(event: DragEvent) {
+  if (!isFileDrag(event)) return
+  markDragLeave()
+}
+
+function handleShellDrop(event: DragEvent) {
+  if (!isFileDrag(event)) return
+  event.preventDefault()
+  resetDrag()
+  const files = Array.from(event.dataTransfer?.files ?? [])
+  void processImageFiles(files, { inputMethod: 'drag_drop', dropTarget: 'shell' })
+}
+
+function preventDefaultFileDragOver(event: DragEvent) {
+  if (event.dataTransfer?.types.includes('Files')) event.preventDefault()
+}
+
+function preventDefaultFileDrop(event: DragEvent) {
+  if (event.dataTransfer?.types.includes('Files')) event.preventDefault()
+}
+
+function confirmReset() {
+  if (!window.confirm(t('editor.sidebar.resetConfirm'))) return
+
+  const previousElementCount = elementCount.value
+  resetZine()
+  forgetLayouts()
+  trackZineEvent('zine_reset_confirmed', {
+    previous_element_count: previousElementCount,
+    element_count: elementCount.value,
+  })
+}
+
+function handleKeydown(event: KeyboardEvent) {
+  const target = event.target as HTMLElement | null
+  // Radios and sliders are inputs, but nobody types in them.
+  const isTyping = target?.matches(
+    'textarea, select, [contenteditable="true"], input:not([type="radio"], [type="range"])'
+  )
+
+  // The canvas is not on screen in review and is covered by the drawer on mobile, so
+  // its shortcuts are off there: Esc closes the drawer without dropping the selection.
+  // An open menu ("+ Shape") has the keyboard: Esc closes it and Delete does nothing.
+  const inMenu = Boolean(target?.closest('[role="menu"]'))
+
+  if (isTyping || inMenu || mode.value !== 'design' || mobileToolsOpen.value) return
+
+  if (event.key === 'Escape') {
+    selectElement(null)
+  }
+
+  if ((event.key === 'Delete' || event.key === 'Backspace') && selectedElement.value) {
+    event.preventDefault()
+    removeSelected('keyboard')
+  }
+}
+
+onMounted(() => {
+  resetView()
+  desktopMediaQuery = window.matchMedia('(min-width: 1024px)')
+  const syncDesktopLayout = () => {
+    isDesktopLayout.value = Boolean(desktopMediaQuery?.matches)
+    if (isDesktopLayout.value) mobileToolsOpen.value = false
+  }
+
+  syncDesktopLayout()
+  desktopMediaQuery.addEventListener('change', syncDesktopLayout)
+  removeDesktopMediaQueryListener = () =>
+    desktopMediaQuery?.removeEventListener('change', syncDesktopLayout)
+  window.addEventListener('keydown', handleKeydown)
+  window.addEventListener('dragover', preventDefaultFileDragOver)
+  window.addEventListener('drop', preventDefaultFileDrop)
+  trackZineEvent('zine_editor_opened', {
+    layout: isDesktopLayout.value ? 'desktop' : 'mobile',
+    initial_page_id: state.value.selectedPageId,
+    page_count: Object.keys(state.value.pageElementIds).length,
+    element_count: elementCount.value,
+  })
+})
+
+onBeforeUnmount(() => {
+  removeDesktopMediaQueryListener?.()
+  window.removeEventListener('keydown', handleKeydown)
+  window.removeEventListener('dragover', preventDefaultFileDragOver)
+  window.removeEventListener('drop', preventDefaultFileDrop)
+  resetDrag()
+})
+</script>
+
+<template>
+  <div
+    class="ed-shell"
+    :class="[isDesktopLayout ? 'is-desktop' : 'is-mobile', `is-${mode}`]"
+    @dragenter="handleShellDragEnter"
+    @dragover="handleShellDragOver"
+    @dragleave="handleShellDragLeave"
+    @drop="handleShellDrop"
+  >
+    <input
+      ref="fileInput"
+      class="hidden"
+      type="file"
+      accept="image/*"
+      multiple
+      @change="handleFileChange"
+    />
+
+    <header class="ed-topbar">
+      <EditorBrand />
+
+      <template v-if="mode === 'design'">
+        <div v-if="isDesktopLayout" class="add">
+          <button type="button" class="ed-btn-outline" @click="handleAddTextElement('top_bar')">
+            <Icon name="i-lucide-plus" aria-hidden="true" />
+            {{ t('editor.topbar.addText') }}
+          </button>
+          <button type="button" class="ed-btn-outline" @click="openFilePicker('file_picker')">
+            <Icon name="i-lucide-plus" aria-hidden="true" />
+            {{ t('editor.topbar.addImage') }}
+          </button>
+          <AddShapeMenu @add="handleAddShapeElement($event, 'top_bar')">
+            <button type="button" class="ed-btn-outline">
+              <Icon name="i-lucide-plus" aria-hidden="true" />
+              {{ t('editor.topbar.addShape') }}
+              <Icon name="i-lucide-chevron-down" class="add-caret" aria-hidden="true" />
+            </button>
+          </AddShapeMenu>
+        </div>
+
+        <div class="topbar-right">
+          <LocaleSwitch class="lang" short />
+          <div
+            v-if="isDesktopLayout"
+            class="progress"
+            role="img"
+            :aria-label="
+              t('editor.topbar.progressLabel', {
+                filled: filledPageIds.length,
+                total: PAGE_IDS.length,
+              })
+            "
+          >
+            <span class="ticks">
+              <span
+                v-for="(filled, index) in pageTicks"
+                :key="index"
+                class="tick"
+                :class="{ 'is-on': filled }"
+              />
+            </span>
+            <span>{{
+              t('editor.topbar.progress', { filled: filledPageIds.length, total: PAGE_IDS.length })
+            }}</span>
+          </div>
+          <ZineToggle v-else v-model="state.previewGuides" class="guides-tablet">
+            {{ t('editor.topbar.guides') }}
+          </ZineToggle>
+
+          <button
+            type="button"
+            class="ed-btn-primary"
+            :class="{ 'is-quiet': filledPageIds.length === 0, 'is-small': !isDesktopLayout }"
+            @click="openReview"
+          >
+            {{ isDesktopLayout ? t('editor.topbar.reviewAndPrint') : t('editor.topbar.review') }}
+            <Icon name="i-lucide-arrow-right" aria-hidden="true" />
+          </button>
+        </div>
+      </template>
+
+      <template v-else>
+        <FlowSteps v-if="isDesktopLayout" :current="isPdfReadyOpen ? 3 : 2" />
+
+        <div class="topbar-right">
+          <button v-if="isDesktopLayout" type="button" class="back" @click="backToDesign">
+            <Icon name="i-lucide-arrow-left" aria-hidden="true" />
+            {{ t('editor.topbar.backToDesign') }}
+          </button>
+          <button
+            type="button"
+            class="ed-btn-primary"
+            :class="{ 'is-small': !isDesktopLayout }"
+            :disabled="isExporting"
+            @click="downloadPdf('review')"
+          >
+            {{ t('editor.topbar.download') }}
+            <Icon
+              :name="isExporting ? 'i-lucide-loader-circle' : 'i-lucide-download'"
+              :class="{ spinning: isExporting }"
+              aria-hidden="true"
+            />
+          </button>
+        </div>
+      </template>
+    </header>
+
+    <div class="body">
+      <PagesSidebar v-if="isDesktopLayout" class="pages-col" @reset="confirmReset" />
+
+      <!-- Design -->
+      <section v-if="mode === 'design'" class="canvas-area" :aria-label="t('editor.canvas.label')">
+        <div v-if="isDesktopLayout" class="canvas-head">
+          <div class="page-nav">
+            <button
+              type="button"
+              class="nav-arrow"
+              :aria-label="t('editor.canvas.previousPage')"
+              :disabled="!previousPageId"
+              @click="goToPage(previousPageId)"
+            >
+              <Icon name="i-lucide-chevron-left" aria-hidden="true" />
+            </button>
+            <div class="page-title">
+              <h2>{{ pageTitle }}</h2>
+              <p>{{ pageMeta }}</p>
+            </div>
+            <button
+              type="button"
+              class="nav-arrow"
+              :aria-label="t('editor.canvas.nextPage')"
+              :disabled="!nextPageId"
+              @click="goToPage(nextPageId)"
+            >
+              <Icon name="i-lucide-chevron-right" aria-hidden="true" />
+            </button>
+          </div>
+
+          <div class="view-controls">
+            <div class="ed-segment is-fit" role="group" :aria-label="t('editor.canvas.viewLabel')">
+              <button
+                type="button"
+                class="ed-segment-item"
+                :class="{ 'is-active': !showsSpread }"
+                :aria-pressed="!showsSpread"
+                @click="prefersSpread = false"
+              >
+                <Icon name="i-lucide-file" aria-hidden="true" />
+                <span class="view-label">{{ t('editor.canvas.viewPage') }}</span>
+              </button>
+              <button
+                type="button"
+                class="ed-segment-item"
+                :class="{ 'is-active': showsSpread }"
+                :aria-pressed="showsSpread"
+                :disabled="!canShowSpread"
+                :title="canShowSpread ? undefined : t('editor.canvas.noSpread')"
+                @click="prefersSpread = true"
+              >
+                <Icon name="i-lucide-book-open" aria-hidden="true" />
+                <span class="view-label">{{ t('editor.canvas.viewSpread') }}</span>
+              </button>
+            </div>
+            <ZineToggle v-model="state.previewGuides">
+              {{ t('editor.topbar.guides') }}
+            </ZineToggle>
+          </div>
+        </div>
+
+        <div v-else class="page-head">
+          <button
+            type="button"
+            class="nav-arrow"
+            :aria-label="t('editor.canvas.previousPage')"
+            :disabled="!previousPageId"
+            @click="goToPage(previousPageId)"
+          >
+            <Icon name="i-lucide-chevron-left" aria-hidden="true" />
+          </button>
+          <div class="page-title">
+            <h2>{{ pageTitle }}</h2>
+            <p>
+              {{ t('editor.canvas.position', { current: pageIndex + 1, total: PAGE_IDS.length }) }}
+            </p>
+          </div>
+          <button
+            type="button"
+            class="nav-arrow"
+            :aria-label="t('editor.canvas.nextPage')"
+            :disabled="!nextPageId"
+            @click="goToPage(nextPageId)"
+          >
+            <Icon name="i-lucide-chevron-right" aria-hidden="true" />
+          </button>
+        </div>
+
+        <div class="stage">
+          <PageCanvas
+            ref="pageCanvasRef"
+            :spread="isDesktopLayout && showsSpread"
+            :compact="!isDesktopLayout"
+            @request-upload="openFilePicker"
+            @add-text="handleAddTextElement('empty_state_link')"
+          />
+          <DropOverlay v-if="isDragActive" />
+        </div>
+
+        <!-- The row keeps its height when empty so the page does not jump on select. -->
+        <div v-if="isDesktopLayout" class="hints" :class="{ 'is-hidden': isDragActive }">
+          <p v-for="hint in hints" :key="hint.label" class="hint">
+            <kbd class="ed-key">{{ hint.key }}</kbd>
+            {{ hint.label }}
+          </p>
+        </div>
+      </section>
+
+      <!-- Review -->
+      <section
+        v-else
+        class="canvas-area is-review ed-scroll"
+        :aria-label="t('editor.review.label')"
+      >
+        <div v-if="!isDesktopLayout" class="review-nav">
+          <button type="button" class="back" @click="backToDesign">
+            <Icon name="i-lucide-arrow-left" aria-hidden="true" />
+            {{ t('editor.topbar.backToDesign') }}
+          </button>
+          <FlowSteps :current="isPdfReadyOpen ? 3 : 2" />
+        </div>
+
+        <div class="canvas-head">
+          <div class="page-title">
+            <h2>{{ t('editor.review.heading') }}</h2>
+            <p>{{ t('editor.review.format') }}</p>
+          </div>
+        </div>
+
+        <div class="stage is-sheet">
+          <div class="sheet-wrap">
+            <SheetPreview review @select="backToDesign" />
+          </div>
+          <DropOverlay v-if="isDragActive" />
+        </div>
+
+        <div v-if="!isDesktopLayout" class="review-options ed-light">
+          <ReviewPanel />
+        </div>
+      </section>
+
+      <aside v-if="isDesktopLayout" class="inspector ed-light ed-scroll">
+        <ElementInspector v-if="mode === 'design'" />
+        <ReviewPanel v-else />
+      </aside>
+
+      <template v-else>
+        <MobileBar
+          v-if="mode === 'design'"
+          @add-text="handleAddTextElement('mobile_bar')"
+          @add-image="openFilePicker('mobile_bar')"
+          @add-shape="handleAddShapeElement($event, 'mobile_bar')"
+          @open-settings="mobileToolsOpen = true"
+          @open-layouts="mobileToolsOpen = true"
+        />
+        <PageStrip />
+      </template>
+    </div>
+
+    <Drawer
+      v-model:open="mobileToolsOpen"
+      :title="selectedElement ? t('editor.settings.title') : t('editor.layouts.title')"
+      :description="
+        selectedElement ? t('editor.settings.description') : t('editor.settings.layoutsDescription')
+      "
+      overlay-class="ed-drawer-overlay"
+      content-class="ed-drawer ed-light"
+    >
+      <ElementInspector @layout-applied="mobileToolsOpen = false" />
+    </Drawer>
+
+    <PdfReadyDialog
+      v-model:open="isPdfReadyOpen"
+      @download-again="downloadPdf('pdf_ready_dialog')"
+      @back-to-editor="backToDesign"
+    />
+  </div>
+</template>
+
+<style scoped>
+/* Top bar */
+
+.add {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.add .ed-btn-outline .add-caret {
+  width: 14px;
+  height: 14px;
+  margin-left: -2px;
+}
+
+.topbar-right {
+  display: flex;
+  flex: none;
+  align-items: center;
+  gap: 16px;
+}
+
+.progress {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  color: var(--muted);
+  font-size: 13px;
+  line-height: 16px;
+  white-space: nowrap;
+}
+
+.ticks {
+  display: flex;
+  gap: 3px;
+}
+
+.tick {
+  width: 7px;
+  height: 10px;
+  background: var(--text-dark);
+  transition: background 180ms ease;
+}
+
+.tick.is-on {
+  background: var(--ink);
+}
+
+.lang {
+  color: var(--muted);
+  font-size: 13px;
+  font-weight: 600;
+  line-height: 16px;
+  text-underline-offset: 4px;
+  transition: color 180ms ease;
+}
+
+.lang:hover {
+  color: var(--ink);
+  text-decoration: underline;
+}
+
+/* On the narrowest phones the language link would otherwise clip the editor's name. */
+@media (max-width: 359.98px) {
+  .topbar-right {
+    gap: 10px;
+  }
+}
+
+.back {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: var(--ink);
+  font-size: 15px;
+  font-weight: 600;
+  line-height: 19px;
+  text-underline-offset: 5px;
+}
+
+.back:hover {
+  text-decoration: underline;
+}
+
+.back .iconify {
+  width: 16px;
+  height: 16px;
+}
+
+.spinning {
+  animation: ed-spin 900ms linear infinite;
+}
+
+@keyframes ed-spin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+/* The previewGuides toggle lives in the canvas header on desktop. Tablets keep
+   it in the top bar, where it was before; phones never had it. */
+.guides-tablet {
+  display: none;
+}
+
+@media (min-width: 768px) {
+  .guides-tablet {
+    display: inline-flex;
+  }
+}
+
+/* Body */
+
+.body {
+  display: flex;
+  min-height: 0;
+  flex: 1;
+}
+
+.is-mobile .body {
+  flex-direction: column;
+}
+
+.pages-col {
+  flex: none;
+  width: 272px;
+}
+
+.inspector {
+  flex: none;
+  width: 320px;
+  padding: 20px;
+  overflow-y: auto;
+}
+
+.canvas-area {
+  display: flex;
+  min-width: 0;
+  min-height: 0;
+  flex: 1;
+  flex-direction: column;
+  background: var(--ed-canvas);
+  container-type: inline-size;
+}
+
+.canvas-head {
+  display: flex;
+  flex: none;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  height: 68px;
+  padding: 0 24px;
+}
+
+.is-review .canvas-head {
+  height: 66px;
+}
+
+.page-nav {
+  display: flex;
+  min-width: 0;
+  align-items: center;
+  gap: 12px;
+}
+
+.nav-arrow {
+  display: grid;
+  flex: none;
+  width: 40px;
+  height: 40px;
+  place-items: center;
+  border: 1px solid var(--line);
+  background: transparent;
+  color: var(--ink);
+  transition: border-color 180ms ease;
+}
+
+.nav-arrow:hover:not(:disabled) {
+  border-color: var(--ink);
+}
+
+.nav-arrow:disabled {
+  color: var(--ed-dim);
+}
+
+.nav-arrow .iconify {
+  width: 18px;
+  height: 18px;
+}
+
+.page-title {
+  display: flex;
+  min-width: 0;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.page-title h2 {
+  margin: 0;
+  overflow: hidden;
+  color: var(--ink);
+  font-size: 16px;
+  font-weight: 700;
+  line-height: 20px;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.page-title p {
+  margin: 0;
+  overflow: hidden;
+  color: var(--muted);
+  font-size: 13px;
+  line-height: 16px;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.view-controls {
+  display: flex;
+  flex: none;
+  align-items: center;
+  gap: 16px;
+}
+
+.ed-segment.is-fit .ed-segment-item {
+  flex: none;
+  padding: 7px 10px;
+}
+
+/* Small laptops: the view switch keeps its icons and drops the words. */
+@container (max-width: 620px) {
+  .view-label {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+    white-space: nowrap;
+  }
+
+  .ed-segment.is-fit .ed-segment-item {
+    padding: 8px 10px;
+  }
+}
+
+.stage {
+  position: relative;
+  min-height: 0;
+  flex: 1;
+}
+
+.hints {
+  display: flex;
+  flex: none;
+  align-items: center;
+  justify-content: center;
+  gap: 24px;
+  height: 41px;
+  padding: 0 24px;
+}
+
+.hints.is-hidden {
+  visibility: hidden;
+}
+
+.hint {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin: 0;
+  color: var(--muted);
+  font-size: 13px;
+  line-height: 16px;
+}
+
+/* Review: the sheet, large */
+
+.stage.is-sheet {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 24px;
+}
+
+/* As wide as the column allows, without growing taller than the space under the headers. */
+.sheet-wrap {
+  width: min(100%, (100dvh - 178px) * 297 / 210);
+}
+
+/* Mobile */
+
+.page-head {
+  display: flex;
+  flex: none;
+  align-items: center;
+  justify-content: space-between;
+  height: 44px;
+  padding: 0 12px;
+}
+
+.page-head .nav-arrow {
+  width: 36px;
+  height: 36px;
+  border: 0;
+}
+
+.page-head .nav-arrow .iconify {
+  width: 20px;
+  height: 20px;
+}
+
+.page-head .page-title {
+  flex-direction: row;
+  align-items: center;
+  gap: 8px;
+}
+
+.page-head .page-title h2 {
+  font-size: 15px;
+  line-height: 19px;
+}
+
+.is-mobile .canvas-area.is-review {
+  overflow-y: auto;
+}
+
+.is-mobile .canvas-area.is-review .canvas-head {
+  height: auto;
+  padding: 4px 12px 12px;
+}
+
+.is-mobile .stage.is-sheet {
+  flex: none;
+  padding: 0 20px 26px 12px;
+}
+
+.is-mobile .sheet-wrap {
+  width: 100%;
+}
+
+.review-nav {
+  display: flex;
+  flex: none;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 14px;
+  padding: 14px 12px 16px;
+}
+
+.review-nav .back {
+  font-size: 14px;
+  line-height: 18px;
+}
+
+.review-options {
+  flex: none;
+  padding: 20px 12px 24px;
+}
+</style>
+
+<style>
+/* The drawer is teleported to <body>, outside the editor shell and this component's scope. */
+.ed-drawer-overlay {
+  background: rgb(11 10 9 / 80%);
+}
+
+.ed-drawer {
+  border-top: 2px solid var(--ink-dark);
+  border-radius: 0;
+  box-shadow: none;
+  font-family: var(--font-body);
+  font-size: 13px;
+  line-height: 1.25;
+}
+</style>
