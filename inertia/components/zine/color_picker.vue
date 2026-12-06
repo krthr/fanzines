@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { computed, nextTick, ref, useId, watch } from 'vue'
-import { useI18n } from 'vue-i18n'
+import { useI18n } from '~/composables/use_i18n'
 import { NO_PAINT, TEXT_COLOR_OPTIONS } from '~/types/zine'
 import Icon from '~/components/ui/icon.vue'
 import ColorWheel from '~/components/ui/color_wheel.vue'

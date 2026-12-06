@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { computed } from 'vue'
-import { useI18n } from 'vue-i18n'
+import { useI18n } from '~/composables/use_i18n'
 import { PAGE_IDS } from '~/types/zine'
 import { useZineStore } from '~/composables/use_zine_store'
 import { useZineEditorView } from '~/composables/use_zine_editor_view'

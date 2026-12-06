@@ -1,5 +1,5 @@
 import { ref } from 'vue'
-import { useI18n } from 'vue-i18n'
+import { useI18n } from '~/composables/use_i18n'
 import { useZineStore } from '~/composables/use_zine_store'
 import { useZineAnalytics } from '~/composables/use_zine_analytics'
 

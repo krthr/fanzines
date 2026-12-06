@@ -1,0 +1,10 @@
+{
+  "seo": {
+    "title": "Editor de fanzines A4",
+    "description": "Diseña un fanzine de ocho paneles en el navegador, revisa el pliego A4 y exporta un PDF listo para imprimir y doblar.",
+    "imageAlt": "Editor de Fanzines con pliego A4 y paneles de fanzine"
+  },
+  "free": "Es gratis y no necesitas cuenta.",
+  "loading": "Cargando editor…",
+  "howItWorks": "Ver cómo funciona Fanzines"
+}

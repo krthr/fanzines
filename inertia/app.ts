@@ -1,7 +1,7 @@
 import './css/fanzines.css'
 import 'vue-sonner/style.css'
 import { client } from '~/client'
-import { createAppI18n, getLocaleMeta, type AppLocale } from '~/i18n'
+import { getLocaleMeta, type AppLocale } from '~/i18n'
 import { createInertiaApp, router } from '@inertiajs/vue3'
 import { TuyauProvider } from '@adonisjs/inertia/vue'
 import { createApp, createSSRApp, type DefineComponent, h } from 'vue'
@@ -23,24 +23,26 @@ createInertiaApp({
     )
   },
   setup({ el, App, props, plugin }) {
-    const initialLocale = resolveLocale(props.initialPage.props.locale)
-    const i18n = createAppI18n(initialLocale)
+    let currentLocale: AppLocale = resolveLocale(props.initialPage.props.locale)
 
     router.on('navigate', (event) => {
-      const nextLocale = resolveLocale(event.detail.page.props.locale)
-      if (i18n.global.locale.value !== nextLocale) {
-        i18n.global.locale.value = nextLocale
-      }
-      const language = getLocaleMeta(nextLocale).language
+      currentLocale = resolveLocale(event.detail.page.props.locale)
+      const language = getLocaleMeta(currentLocale).language
       document.documentElement.lang = language
 
       const jsonLdElement = document.getElementById('fanzines-jsonld')
       if (!jsonLdElement?.textContent) return
 
+      const translations = event.detail.page.props.translations as
+        Record<string, string> | undefined
+      const description = translations?.['app.description']
+
       try {
         const data = JSON.parse(jsonLdElement.textContent)
         data.inLanguage = language
-        data.description = i18n.global.t('app.description')
+        if (description) {
+          data.description = description
+        }
         jsonLdElement.textContent = JSON.stringify(data)
       } catch {
         // Leave existing JSON-LD intact if parsing fails.
@@ -59,7 +61,7 @@ createInertiaApp({
       captureZineException(error, {
         error_source: 'vue_error_handler',
         vue_info: info,
-        locale: i18n.global.locale.value,
+        locale: currentLocale,
       })
       if (existingErrorHandler) {
         existingErrorHandler(error, instance, info)
@@ -68,7 +70,7 @@ createInertiaApp({
       }
     }
 
-    vueApp.use(plugin).use(i18n).mount(el)
+    vueApp.use(plugin).mount(el)
   },
   progress: {
     color: '#d25a36',

@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { useI18n } from 'vue-i18n'
+import { useI18n } from '~/composables/use_i18n'
 import Icon from '~/components/ui/icon.vue'
 
 // Diseñar → Revisar → Imprimir y doblar. Step 3 is current while the

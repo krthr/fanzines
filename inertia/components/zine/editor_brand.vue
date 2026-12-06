@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { useI18n } from 'vue-i18n'
+import { useI18n } from '~/composables/use_i18n'
 import { Link } from '@adonisjs/inertia/vue'
 import Icon from '~/components/ui/icon.vue'
 

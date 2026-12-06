@@ -1,6 +1,4 @@
-import { createI18n } from 'vue-i18n'
-import enUS from '~/i18n/locales/en-US.json'
-import esCO from '~/i18n/locales/es-CO.json'
+import { IntlMessageFormat } from 'intl-messageformat'
 
 export type AppLocale = 'es' | 'en'
 
@@ -19,14 +17,32 @@ export function getLocaleMeta(code: AppLocale): LocaleMeta {
   return LOCALES.find((item) => item.code === code) ?? LOCALES[0]
 }
 
-export function createAppI18n(locale: AppLocale = 'es') {
-  return createI18n({
-    legacy: false,
-    locale,
-    fallbackLocale: 'es',
-    messages: {
-      es: esCO,
-      en: enUS,
-    },
-  })
+const formatterCache = new Map<string, IntlMessageFormat>()
+
+export type I18nParams = Record<string, string | number | boolean | null | undefined>
+
+export function formatI18nMessage(
+  translations: Record<string, string>,
+  locale: AppLocale,
+  key: string,
+  data?: I18nParams | number
+): string {
+  const raw = translations[key]
+  if (raw === undefined) return key
+
+  if (data === undefined && !raw.includes('{')) {
+    return raw
+  }
+
+  const language = getLocaleMeta(locale).language
+  const cacheKey = `${language}\0${raw}`
+  let formatter = formatterCache.get(cacheKey)
+
+  if (!formatter) {
+    formatter = new IntlMessageFormat(raw, language, undefined, { ignoreTag: true })
+    formatterCache.set(cacheKey, formatter)
+  }
+
+  const params = typeof data === 'number' ? { count: data } : data
+  return String(formatter.format(params ?? {}))
 }

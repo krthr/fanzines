@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { computed } from 'vue'
-import { useI18n } from 'vue-i18n'
+import { useI18n } from '~/composables/use_i18n'
 import type { ShapeKind } from '~/types/zine'
 import { PANEL_SIZE_LABEL, formatElementSize } from '~/utils/zine_layout'
 import { useZineStore } from '~/composables/use_zine_store'

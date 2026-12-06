@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { computed, useId } from 'vue'
-import { useI18n } from 'vue-i18n'
+import { useI18n } from '~/composables/use_i18n'
 import { PAGE_LAYOUTS, PAGE_LAYOUT_CATEGORIES, type PageLayoutId } from '~/utils/page_layouts'
 import { useZineStore } from '~/composables/use_zine_store'
 import { usePageLayouts } from '~/composables/use_page_layouts'

@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { useI18n } from 'vue-i18n'
+import { useI18n } from '~/composables/use_i18n'
 import ClientOnly from '~/components/ui/client_only.vue'
 import Icon from '~/components/ui/icon.vue'
 import { useZineToast, type ZineToastAction } from '~/composables/use_zine_toast'

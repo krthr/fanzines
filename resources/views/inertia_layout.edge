@@ -1,5 +1,4 @@
-@let(isEnglish = request.url() === '/en' || request.url().startsWith('/en/'))
-@let(lang = isEnglish ? 'en-US' : 'es-CO')
+@let(lang = i18n.locale === 'en' ? 'en-US' : 'es-CO')
 @let(isErrorPage = page.component.startsWith('errors/'))
 @let(jsonLd = JSON.stringify({
   '@context': 'https://schema.org',
@@ -28,9 +27,7 @@
   'applicationCategory': 'DesignApplication',
   'operatingSystem': 'Web',
   'inLanguage': lang,
-  'description': isEnglish
-    ? 'A browser-based editor to design the eight panels of a foldable A4 zine and export it as a print-ready PDF.'
-    : 'Editor en el navegador para diseñar ocho paneles de un fanzine A4 plegable y exportarlo como PDF listo para imprimir.',
+  'description': i18n.t('app.description'),
 }))
 <!DOCTYPE html>
 <html lang="{{ lang }}" data-theme="{{ request.plainCookie('app_theme', { defaultValue: 'light', encoded: false }) }}">

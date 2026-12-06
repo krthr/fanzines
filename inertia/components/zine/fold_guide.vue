@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { computed } from 'vue'
-import { useI18n } from 'vue-i18n'
+import { useI18n } from '~/composables/use_i18n'
 import { getPageNumber } from '~/types/zine'
 import { useLocalizedImage } from '~/composables/use_localized_image'
 import { useZinePageLabels } from '~/composables/use_zine_page_labels'

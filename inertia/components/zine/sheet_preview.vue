@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import type { CSSProperties } from 'vue'
-import { useI18n } from 'vue-i18n'
+import { useI18n } from '~/composables/use_i18n'
 import { getPageNumber, type PageId } from '~/types/zine'
 import { useZineStore } from '~/composables/use_zine_store'
 import { useTrackedZinePageSelection } from '~/composables/use_tracked_zine_page_selection'

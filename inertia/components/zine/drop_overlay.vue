@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { computed } from 'vue'
-import { useI18n } from 'vue-i18n'
+import { useI18n } from '~/composables/use_i18n'
 import { getLocaleMeta, type AppLocale } from '~/i18n'
 import { PAGE_IDS, getPageNumber, type PageId } from '~/types/zine'
 import { useZineDragState } from '~/composables/use_zine_drag_state'

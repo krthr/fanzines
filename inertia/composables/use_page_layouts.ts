@@ -1,5 +1,5 @@
 import { computed, ref } from 'vue'
-import { useI18n } from 'vue-i18n'
+import { useI18n } from '~/composables/use_i18n'
 import type { PageId, ZineElementDraft } from '~/types/zine'
 import { getPageLayout, type PageLayoutCopy, type PageLayoutId } from '~/utils/page_layouts'
 import { fitTextHeight } from '~/utils/render_zine'

@@ -1,0 +1,100 @@
+{
+  "seo": {
+    "title": "Crea y exporta un fanzine A4",
+    "description": "Fanzines es un editor para montar una publicación plegable en una hoja A4, añadir texto e imágenes, y exportarla como PDF.",
+    "socialDescription": "Un editor sencillo para diseñar, previsualizar, imprimir y doblar tu propio fanzine.",
+    "imageAlt": "Fanzine plegable y herramientas de edición en Fanzines"
+  },
+  "anchors": {
+    "content": "contenido",
+    "how": "como-se-hace",
+    "print": "imprimir",
+    "faq": "preguntas"
+  },
+  "skip": "Saltar al contenido",
+  "nav": {
+    "label": "Secciones",
+    "how": "Cómo funciona",
+    "print": "Imprimir",
+    "editor": "Abrir editor"
+  },
+  "hero": {
+    "tag": "Gratis · Sin registro · 1 hoja A4",
+    "title": "Una hoja.\nOcho páginas.\nTu fanzine.",
+    "lede": "Diseña las ocho páginas en el navegador y exporta un PDF listo para imprimir. Haz un solo corte en el centro, dobla la hoja y ya tienes un fanzine de bolsillo.",
+    "cta": "Crear mi fanzine",
+    "more": "Ver cómo se imprime",
+    "foldedAlt": "Fanzine desplegado sobre una mesa",
+    "handAlt": "Fanzine pequeño abierto en una mano",
+    "sticker": "hecho con una sola hoja"
+  },
+  "how": {
+    "title": "Del navegador\na la mesa.",
+    "intro": "El editor acomoda las páginas en la hoja A4 automáticamente, incluida la fila superior al revés.",
+    "sheetLabel": "Pliego A4 · se imprime así",
+    "sheetAlt": "Pliego A4: arriba, las páginas 6, 5, 4 y 3 al revés; abajo, contraportada, portada, 1 y 2.",
+    "sheetNote": "la fila de arriba se imprime al revés · corta solo la línea central",
+    "steps": {
+      "design": {
+        "title": "Diseña cada panel",
+        "text": "Sube fotos, escribe y mueve, gira o escala cada pieza directamente sobre la página."
+      },
+      "download": {
+        "title": "Descarga el PDF",
+        "text": "Las ocho caras salen ordenadas en una hoja A4 horizontal, con guías de corte y doblez."
+      },
+      "print": {
+        "title": "Imprime, corta, dobla",
+        "text": "Sirve cualquier impresora A4. Imprime al 100%, corta la línea central y dobla la hoja como un cuadernillo."
+      }
+    }
+  },
+  "feature": {
+    "eyebrow": "El editor",
+    "title": "Pensado para una\nsola hoja A4.",
+    "intro": "Las ocho páginas a la vista, medidas en milímetros y una revisión del pliego antes de descargar.",
+    "shotAlt": "Editor de Fanzines: las ocho páginas en miniatura a la izquierda, la portada en el lienzo y los paneles de imagen y capas a la derecha",
+    "list": {
+      "guides": "Guías de corte y doblez",
+      "collage": "Fotos, textos y collage libre",
+      "pdf": "PDF listo para imprimir",
+      "noAccount": "Sin cuentas ni instalaciones"
+    }
+  },
+  "faq": {
+    "title": "Antes de\nempezar.",
+    "sticker": "5 dudas, 5 respuestas",
+    "items": {
+      "need": {
+        "question": "¿Qué necesito?",
+        "answer": "Una impresora A4 (en casa o en un centro de impresión), una hoja y unas tijeras."
+      },
+      "account": {
+        "question": "¿Tengo que crear una cuenta?",
+        "answer": "No. Abres el editor y empiezas a diseñar."
+      },
+      "blackAndWhite": {
+        "question": "¿Se puede imprimir en blanco y negro?",
+        "answer": "Sí. El PDF se imprime bien tanto en color como en blanco y negro."
+      },
+      "fold": {
+        "question": "¿Cómo se dobla?",
+        "answer": "El PDF trae guías de corte y doblez. Doblas a lo largo, cortas la línea central y cierras como un libro."
+      },
+      "origin": {
+        "question": "¿De dónde viene este doblez?",
+        "answer": "Es un doblez tradicional de una sola hoja que se usa en fanzines desde hace décadas. {pocketmod} lo llevó a la web hace años y {bookbinder} también lo incluye entre otros formatos. Para que las páginas queden en orden al doblar la hoja, la mitad debe colocarse al revés en el pliego (lo que en imprenta se llama imposición), y Fanzines lo hace automáticamente."
+      }
+    }
+  },
+  "cta": {
+    "title": "Empieza con una portada\ny una imagen.",
+    "button": "Crear fanzine gratis",
+    "note": "Gratis, en el navegador y sin crear cuenta.",
+    "photoAlt": "Mesa de trabajo con fotos impresas, cutter, regla y tijeras"
+  },
+  "footer": {
+    "by": "Por Wilson Tovar",
+    "repo": "Código abierto en GitHub"
+  }
+}

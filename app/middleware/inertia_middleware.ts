@@ -1,5 +1,6 @@
 import type { HttpContext } from '@adonisjs/core/http'
 import type { NextFn } from '@adonisjs/core/types/http'
+import i18nManager from '@adonisjs/i18n/services/main'
 import UserTransformer from '#transformers/user_transformer'
 import BaseInertiaMiddleware from '@adonisjs/inertia/inertia_middleware'
 
@@ -13,10 +14,14 @@ export default class InertiaMiddleware extends BaseInertiaMiddleware {
      * In that case, we must always assume that HttpContext is not fully hydrated
      * with all the properties
      */
-    const { auth, request } = ctx as Partial<HttpContext>
+    const { auth, request, i18n } = ctx as Partial<HttpContext>
 
-    const url = request?.url() ?? '/'
-    const locale: 'es' | 'en' = url === '/en' || url.startsWith('/en/') ? 'en' : 'es'
+    const activeI18n = i18n ?? i18nManager.locale()
+    const locale: 'es' | 'en' = activeI18n.locale === 'en' ? 'en' : 'es'
+    const translations: Record<string, string> = {
+      ...activeI18n.fallbackTranslations,
+      ...activeI18n.localeTranslations,
+    }
 
     const theme: 'light' | 'dark' =
       request?.plainCookie('app_theme', {
@@ -33,6 +38,7 @@ export default class InertiaMiddleware extends BaseInertiaMiddleware {
       user: ctx.inertia.always(auth?.user ? UserTransformer.transform(auth.user) : undefined),
       preferences: ctx.inertia.always({ theme }),
       locale: ctx.inertia.always(locale),
+      translations: ctx.inertia.always(translations),
     }
   }
 

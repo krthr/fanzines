@@ -2,7 +2,7 @@
 import { computed } from 'vue'
 import { usePage } from '@inertiajs/vue3'
 import { Link } from '@adonisjs/inertia/vue'
-import { useI18n } from 'vue-i18n'
+import { useI18n } from '~/composables/use_i18n'
 import { LOCALES } from '~/i18n'
 
 // A link to the page you are on in the other language. With two locales a menu would

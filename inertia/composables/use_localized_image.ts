@@ -1,4 +1,4 @@
-import { useI18n } from 'vue-i18n'
+import { useI18n } from '~/composables/use_i18n'
 
 // Images with lettering in them (the editor screenshot, the fold guide, the social card)
 // have an English twin next to the Spanish original, named with an -en suffix.

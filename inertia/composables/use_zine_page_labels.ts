@@ -1,4 +1,4 @@
-import { useI18n } from 'vue-i18n'
+import { useI18n } from '~/composables/use_i18n'
 import { getPageNumber, type PageId } from '~/types/zine'
 
 type PageNameForm = 'label' | 'name' | 'place'

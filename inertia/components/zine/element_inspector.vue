@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { computed, ref, useId } from 'vue'
 import type { CSSProperties } from 'vue'
-import { useI18n } from 'vue-i18n'
+import { useI18n } from '~/composables/use_i18n'
 import { FONT_OPTIONS, type PatternKind, type ZineElement } from '~/types/zine'
 import {
   PAGE_H,

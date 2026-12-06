@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { useI18n } from 'vue-i18n'
+import { useI18n } from '~/composables/use_i18n'
 import FoldGuide from '~/components/zine/fold_guide.vue'
 import { useZineExport } from '~/composables/use_zine_export'
 import { toLines } from '~/utils/text_lines'

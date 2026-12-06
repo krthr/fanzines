@@ -2,7 +2,7 @@
 import { computed } from 'vue'
 import { Head } from '@inertiajs/vue3'
 import { Link } from '@adonisjs/inertia/vue'
-import { useI18n } from 'vue-i18n'
+import { useI18n } from '~/composables/use_i18n'
 import FanzinesLayout from '~/layouts/fanzines.vue'
 import Icon from '~/components/ui/icon.vue'
 import { toLines } from '~/utils/text_lines'

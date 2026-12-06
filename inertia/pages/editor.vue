@@ -2,7 +2,7 @@
 import { computed, defineAsyncComponent } from 'vue'
 import { Head } from '@inertiajs/vue3'
 import { Link } from '@adonisjs/inertia/vue'
-import { useI18n } from 'vue-i18n'
+import { useI18n } from '~/composables/use_i18n'
 import FanzinesLayout from '~/layouts/fanzines.vue'
 import ClientOnly from '~/components/ui/client_only.vue'
 import EditorBrand from '~/components/zine/editor_brand.vue'

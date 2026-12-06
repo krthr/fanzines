@@ -10,7 +10,7 @@ import {
   watch,
 } from 'vue'
 import type { CSSProperties } from 'vue'
-import { useI18n } from 'vue-i18n'
+import { useI18n } from '~/composables/use_i18n'
 import 'konva/lib/shapes/Image'
 import 'konva/lib/shapes/Rect'
 import 'konva/lib/shapes/Text'

@@ -2,7 +2,7 @@
 import { computed, nextTick, onBeforeUnmount, onMounted } from 'vue'
 import { Head } from '@inertiajs/vue3'
 import { Link } from '@adonisjs/inertia/vue'
-import { useI18n } from 'vue-i18n'
+import { useI18n } from '~/composables/use_i18n'
 import FanzinesLayout from '~/layouts/fanzines.vue'
 import LocaleSwitch from '~/components/locale_switch.vue'
 import Icon from '~/components/ui/icon.vue'
@@ -46,6 +46,17 @@ const features = [
 ] as const
 
 const faqs = ['need', 'account', 'blackAndWhite', 'fold', 'origin'] as const
+
+const POCKETMOD_TOKEN = '__POCKETMOD__'
+const BOOKBINDER_TOKEN = '__BOOKBINDER__'
+
+function faqAnswerParts(faq: (typeof faqs)[number]) {
+  const answer = t(`home.faq.items.${faq}.answer`, {
+    pocketmod: POCKETMOD_TOKEN,
+    bookbinder: BOOKBINDER_TOKEN,
+  })
+  return answer.split(new RegExp(`(${POCKETMOD_TOKEN}|${BOOKBINDER_TOKEN})`))
+}
 
 let animationContext: { revert: () => void } | null = null
 
@@ -304,20 +315,23 @@ onBeforeUnmount(() => {
           <div v-for="faq in faqs" :key="faq" class="faq-item reveal">
             <dt class="faq-question">{{ t(`home.faq.items.${faq}.question`) }}</dt>
             <dd class="faq-answer">
-              <!-- Only the `origin` answer has these placeholders; the rest render as plain text. -->
-              <i18n-t :keypath="`home.faq.items.${faq}.answer`" scope="global">
-                <template #pocketmod>
-                  <a href="https://pocketmod.com/" target="_blank" rel="noopener">PocketMod</a>
-                </template>
-                <template #bookbinder>
-                  <a
-                    href="https://momijizukamori.github.io/bookbinder-js/"
-                    target="_blank"
-                    rel="noopener"
-                    >Bookbinder JS</a
-                  >
-                </template>
-              </i18n-t>
+              <template v-for="(part, index) in faqAnswerParts(faq)" :key="index">
+                <a
+                  v-if="part === POCKETMOD_TOKEN"
+                  href="https://pocketmod.com/"
+                  target="_blank"
+                  rel="noopener"
+                  >PocketMod</a
+                >
+                <a
+                  v-else-if="part === BOOKBINDER_TOKEN"
+                  href="https://momijizukamori.github.io/bookbinder-js/"
+                  target="_blank"
+                  rel="noopener"
+                  >Bookbinder JS</a
+                >
+                <template v-else>{{ part }}</template>
+              </template>
             </dd>
           </div>
         </dl>

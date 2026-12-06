@@ -1,5 +1,5 @@
 import { usePage } from '@inertiajs/vue3'
-import { useI18n } from 'vue-i18n'
+import { useI18n } from '~/composables/use_i18n'
 import type { PostHog } from 'posthog-js'
 import type { PageId } from '~/types/zine'
 
