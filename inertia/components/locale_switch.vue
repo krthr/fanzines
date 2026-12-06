@@ -12,12 +12,11 @@ const props = defineProps<{
   short?: boolean
 }>()
 
-const { locale } = useI18n()
+const { locale, isEnglish } = useI18n()
 const page = usePage()
 
 const other = computed(() => LOCALES.find((item) => item.code !== locale.value))
 const isEditor = computed(() => page.component === 'editor')
-const isEnglish = computed(() => locale.value === 'en')
 const label = computed(() => {
   if (!other.value) return ''
   return props.short ? other.value.code.toUpperCase() : other.value.name

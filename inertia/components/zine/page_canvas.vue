@@ -61,6 +61,7 @@ import {
   rectNodeConfig,
 } from '~/utils/zine_shapes'
 import { fitTextHeight } from '~/utils/render_zine'
+import { loadCachedHtmlImage } from '~/utils/zine_image_cache'
 import ZinePageRender from '~/components/zine/zine_page_render.vue'
 import Icon from '~/components/ui/icon.vue'
 
@@ -125,7 +126,7 @@ const ORANGE = cssToken('--orange', '#d25a36')
 const ORANGE_DEEP = cssToken('--orange-deep', '#8e3a22')
 const INK = cssToken('--ink', '#ede7da')
 
-const { state, currentPageElements, selectElement, updateElement } = useZineStore()
+const { state, currentPageElements, selectElement, updateElement, deleteElement } = useZineStore()
 
 const { processImageFiles } = useZineImageImport()
 const { isDragActive, resetDrag } = useZineDragState()
@@ -877,12 +878,16 @@ function commitTextEdit() {
   if (element) {
     const text = editingTextValue.value
 
-    // A click on another element selects it before this edit ends, so the box is fitted
-    // here rather than left to the watcher on the selected text.
-    updateElement(element.id, {
-      text,
-      height: Math.max(element.height, fitTextHeight({ ...element, text })),
-    })
+    if (text.trim().length === 0) {
+      deleteElement(element.id)
+    } else {
+      // A click on another element selects it before this edit ends, so the box is fitted
+      // here rather than left to the watcher on the selected text.
+      updateElement(element.id, {
+        text,
+        height: Math.max(element.height, fitTextHeight({ ...element, text })),
+      })
+    }
   }
 
   editingTextId.value = null
@@ -970,20 +975,22 @@ function loadCanvasImages() {
   )
 
   for (const element of images) {
-    if (loadedImages.has(element.src) || failedImages.has(element.src)) continue
+    const src = element.src
+    if (loadedImages.has(src) || failedImages.has(src)) continue
 
-    const image = new Image()
-    image.onload = () => {
-      loadedImages.set(element.src, image)
-      failedImages.delete(element.src)
-      updateTransformer()
-      stageRef.value?.getNode().batchDraw()
-    }
-    image.onerror = () => {
-      failedImages.add(element.src)
-      updateTransformer()
-    }
-    image.src = element.src
+    loadCachedHtmlImage(src)
+      .then((image) => {
+        if (!activeImageSources.value.has(src)) return
+        loadedImages.set(src, image)
+        failedImages.delete(src)
+        updateTransformer()
+        stageRef.value?.getNode().batchDraw()
+      })
+      .catch(() => {
+        if (!activeImageSources.value.has(src)) return
+        failedImages.add(src)
+        updateTransformer()
+      })
   }
 }
 

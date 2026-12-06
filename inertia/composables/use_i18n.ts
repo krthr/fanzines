@@ -7,6 +7,7 @@ export function useI18n() {
   const page = usePage<Data.SharedProps>()
 
   const locale = computed<AppLocale>(() => (page.props.locale === 'en' ? 'en' : 'es'))
+  const isEnglish = computed(() => locale.value === 'en')
 
   function t(key: string, data?: I18nParams | number): string {
     return formatI18nMessage(page.props.translations ?? {}, locale.value, key, data)
@@ -14,6 +15,7 @@ export function useI18n() {
 
   return {
     locale,
+    isEnglish,
     t,
   }
 }

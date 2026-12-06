@@ -1,28 +1,16 @@
 <script setup lang="ts">
 import { computed, nextTick, onBeforeUnmount, onMounted } from 'vue'
-import { Head } from '@inertiajs/vue3'
-import { Link } from '@adonisjs/inertia/vue'
 import { useI18n } from '~/composables/use_i18n'
 import FanzinesLayout from '~/layouts/fanzines.vue'
+import SeoHead from '~/components/seo_head.vue'
+import LocalizedLink from '~/components/localized_link.vue'
 import LocaleSwitch from '~/components/locale_switch.vue'
 import Icon from '~/components/ui/icon.vue'
-import { useLocalizedImage } from '~/composables/use_localized_image'
 import { toLines } from '~/utils/text_lines'
-import { getLocaleMeta, type AppLocale } from '~/i18n'
 
 defineOptions({ layout: FanzinesLayout })
 
-const SITE_URL = 'https://fanzines.app'
-
-const { t, locale } = useI18n()
-const localizedImage = useLocalizedImage()
-
-const isEnglish = computed(() => locale.value === 'en')
-const canonicalUrl = computed(() => (isEnglish.value ? `${SITE_URL}/en` : `${SITE_URL}/`))
-const ogLocale = computed(() => getLocaleMeta(locale.value as AppLocale).language.replace('-', '_'))
-const ogAlternateLocale = computed(() => (isEnglish.value ? 'es_CO' : 'en_US'))
-const socialImage = computed(() => localizedImage(`${SITE_URL}/images/og-fanzines.webp`))
-const socialTitle = computed(() => `Fanzines | ${t('home.seo.title')}`)
+const { t, isEnglish } = useI18n()
 
 const foldedZineSrcset =
   '/images/folded-zine-300.webp 300w, /images/folded-zine-460.webp 460w, /images/folded-zine-600.webp 600w, /images/folded-zine-920.webp 920w'
@@ -77,6 +65,7 @@ function faqAnswerParts(faq: (typeof faqs)[number]) {
 }
 
 let animationContext: { revert: () => void } | null = null
+let unmounted = false
 
 onMounted(async () => {
   if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) {
@@ -88,8 +77,12 @@ onMounted(async () => {
     import('gsap/ScrollTrigger'),
   ])
 
+  if (unmounted) return
+
   gsap.registerPlugin(ScrollTrigger)
   await nextTick()
+
+  if (unmounted) return
 
   const root = document.querySelector('.home-page')
 
@@ -141,16 +134,21 @@ onMounted(async () => {
 })
 
 onBeforeUnmount(() => {
+  unmounted = true
   animationContext?.revert()
   animationContext = null
 })
 </script>
 
 <template>
-  <Head :title="t('home.seo.title')">
-    <meta name="description" :content="t('home.seo.description')" />
-    <meta name="robots" content="index, follow" />
-    <link rel="canonical" :href="canonicalUrl" />
+  <SeoHead
+    path="/"
+    :title="t('home.seo.title')"
+    :social-title="`Fanzines | ${t('home.seo.title')}`"
+    :description="t('home.seo.description')"
+    :social-description="t('home.seo.socialDescription')"
+    :image-alt="t('home.seo.imageAlt')"
+  >
     <link
       rel="preload"
       as="image"
@@ -159,45 +157,22 @@ onBeforeUnmount(() => {
       :imagesizes="foldedZineSizes"
       fetchpriority="high"
     />
-    <link rel="alternate" hreflang="es" :href="`${SITE_URL}/`" />
-    <link rel="alternate" hreflang="es-CO" :href="`${SITE_URL}/`" />
-    <link rel="alternate" hreflang="en" :href="`${SITE_URL}/en`" />
-    <link rel="alternate" hreflang="en-US" :href="`${SITE_URL}/en`" />
-    <link rel="alternate" hreflang="x-default" :href="`${SITE_URL}/`" />
-    <meta property="og:title" :content="socialTitle" />
-    <meta property="og:description" :content="t('home.seo.socialDescription')" />
-    <meta property="og:type" content="website" />
-    <meta property="og:site_name" content="Fanzines" />
-    <meta property="og:url" :content="canonicalUrl" />
-    <meta property="og:locale" :content="ogLocale" />
-    <meta property="og:locale:alternate" :content="ogAlternateLocale" />
-    <meta property="og:image" :content="socialImage" />
-    <meta property="og:image:alt" :content="t('home.seo.imageAlt')" />
-    <meta name="twitter:card" content="summary_large_image" />
-    <meta name="twitter:title" :content="socialTitle" />
-    <meta name="twitter:description" :content="t('home.seo.socialDescription')" />
-    <meta name="twitter:image" :content="socialImage" />
-  </Head>
+  </SeoHead>
 
   <div class="home-page">
     <a class="skip-link" :href="`#${t('home.anchors.content')}`">{{ t('home.skip') }}</a>
 
     <header class="site-header band">
-      <Link v-if="isEnglish" class="brand" route="en.home" :aria-label="t('app.homeLabel')">
+      <LocalizedLink to="home" class="brand" :aria-label="t('app.homeLabel')">
         <Icon class="brand-icon" name="i-lucide-scissors" aria-hidden="true" />
         <span>Fanzines</span>
-      </Link>
-      <Link v-else class="brand" route="home" :aria-label="t('app.homeLabel')">
-        <Icon class="brand-icon" name="i-lucide-scissors" aria-hidden="true" />
-        <span>Fanzines</span>
-      </Link>
+      </LocalizedLink>
 
       <nav class="site-nav" :aria-label="t('home.nav.label')">
         <a class="nav-link" :href="`#${t('home.anchors.how')}`">{{ t('home.nav.how') }}</a>
         <a class="nav-link" :href="`#${t('home.anchors.print')}`">{{ t('home.nav.print') }}</a>
         <LocaleSwitch class="nav-lang" short />
-        <Link v-if="isEnglish" class="nav-cta" route="en.editor">{{ t('home.nav.editor') }}</Link>
-        <Link v-else class="nav-cta" route="editor">{{ t('home.nav.editor') }}</Link>
+        <LocalizedLink to="editor" class="nav-cta">{{ t('home.nav.editor') }}</LocalizedLink>
       </nav>
     </header>
 
@@ -212,14 +187,10 @@ onBeforeUnmount(() => {
             {{ t('home.hero.lede') }}
           </p>
           <div class="hero-actions">
-            <Link v-if="isEnglish" class="button button-primary" route="en.editor">
+            <LocalizedLink to="editor" class="button button-primary">
               {{ t('home.hero.cta') }}
               <Icon class="button-icon" name="i-lucide-arrow-right" aria-hidden="true" />
-            </Link>
-            <Link v-else class="button button-primary" route="editor">
-              {{ t('home.hero.cta') }}
-              <Icon class="button-icon" name="i-lucide-arrow-right" aria-hidden="true" />
-            </Link>
+            </LocalizedLink>
             <a class="text-link" :href="`#${t('home.anchors.how')}`">
               {{ t('home.hero.more') }}
               <Icon class="text-link-icon" name="i-lucide-arrow-down" aria-hidden="true" />
@@ -378,14 +349,10 @@ onBeforeUnmount(() => {
             <span v-for="line in toLines(t('home.cta.title'))" :key="line">{{ line }}</span>
           </h2>
           <div class="cta-row reveal">
-            <Link v-if="isEnglish" class="button button-dark" route="en.editor">
+            <LocalizedLink to="editor" class="button button-dark">
               {{ t('home.cta.button') }}
               <Icon class="button-icon" name="i-lucide-arrow-right" aria-hidden="true" />
-            </Link>
-            <Link v-else class="button button-dark" route="editor">
-              {{ t('home.cta.button') }}
-              <Icon class="button-icon" name="i-lucide-arrow-right" aria-hidden="true" />
-            </Link>
+            </LocalizedLink>
             <p class="cta-note">{{ t('home.cta.note') }}</p>
           </div>
         </div>

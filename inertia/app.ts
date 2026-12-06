@@ -26,70 +26,7 @@ createInertiaApp({
 
     router.on('navigate', (event) => {
       currentLocale = resolveLocale(event.detail.page.props.locale)
-      const isEnglish = currentLocale === 'en'
-      const language = getLocaleMeta(currentLocale).language
-      document.documentElement.lang = language
-
-      const translations = event.detail.page.props.translations as
-        Record<string, string> | undefined
-      const description = translations?.['app.description']
-
-      const jsonLdElement = document.getElementById('fanzines-jsonld')
-      if (jsonLdElement?.textContent) {
-        try {
-          const data = JSON.parse(jsonLdElement.textContent)
-          data.inLanguage = language
-          if (description) {
-            data.description = description
-          }
-          jsonLdElement.textContent = JSON.stringify(data)
-        } catch {
-          // Leave existing JSON-LD intact if parsing fails.
-        }
-      }
-
-      const graphElement = document.getElementById('fanzines-graph-jsonld')
-      if (graphElement?.textContent && translations) {
-        const siteUrl = 'https://fanzines.app'
-        const isEditor = event.detail.page.component === 'editor'
-        const siteOriginUrl = isEnglish ? `${siteUrl}/en` : `${siteUrl}/`
-        const websiteId = isEnglish ? `${siteUrl}/en#website` : `${siteUrl}/#website`
-        const pageUrl = isEditor
-          ? isEnglish
-            ? `${siteUrl}/en/editor`
-            : `${siteUrl}/editor`
-          : siteOriginUrl
-        const pageTitle = translations[isEditor ? 'editorPage.seo.title' : 'home.seo.title']
-        const pageDescription =
-          translations[isEditor ? 'editorPage.seo.description' : 'home.seo.description']
-
-        graphElement.textContent = JSON.stringify({
-          '@context': 'https://schema.org',
-          '@graph': [
-            {
-              '@id': websiteId,
-              '@type': 'WebSite',
-              'name': 'Fanzines',
-              'url': siteOriginUrl,
-              'inLanguage': language,
-              'description': description,
-              ...(isEnglish
-                ? { translationOfWork: { '@id': `${siteUrl}/#website` } }
-                : { workTranslation: { '@id': `${siteUrl}/en#website` } }),
-            },
-            {
-              '@id': `${pageUrl}#webpage`,
-              '@type': 'WebPage',
-              'name': pageTitle,
-              'description': pageDescription,
-              'url': pageUrl,
-              'inLanguage': language,
-              'isPartOf': { '@id': websiteId },
-              'potentialAction': [{ '@type': 'ReadAction', 'target': [pageUrl] }],
-            },
-          ],
-        })
-      }
+      document.documentElement.lang = getLocaleMeta(currentLocale).language
     })
 
     initZineAnalytics()

@@ -1,3 +1,4 @@
+import { statSync } from 'node:fs'
 import { test } from '@japa/runner'
 import app from '@adonisjs/core/services/app'
 
@@ -145,6 +146,21 @@ test.group('Fanzines editor', () => {
     await page.assertVisible(page.getByText('1 of 8 pages', { exact: true }))
   })
 
+  test('removes an empty text element when cleared and blurred', async ({ visit, route }) => {
+    const page = await visit(route('en.editor'))
+
+    await page.getByRole('button', { name: 'Text', exact: true }).click()
+
+    const textInput = page.getByLabel('Edit the zine text', { exact: true })
+    await page.assertVisible(textInput)
+    await textInput.fill('   ')
+    await page.getByRole('heading', { name: 'Front cover', exact: true }).click()
+
+    await page.assertNotVisible(textInput)
+    await page.assertVisible(page.getByText('0 of 8 pages', { exact: true }))
+    await page.assertVisible(page.getByText('Drop your photos', { exact: true }))
+  })
+
   test('adds a shape, sets a custom hex color, and deletes it with the keyboard', async ({
     visit,
     route,
@@ -222,7 +238,32 @@ test.group('Fanzines editor', () => {
     await page.assertVisible(page.getByTestId('sheet-preview'))
   })
 
-  test('opens the mobile shape menu and layouts drawer on a 360px viewport', async ({
+  test('downloads a non-empty A4 PDF and opens the fold-guide dialog', async ({
+    visit,
+    route,
+    assert,
+  }) => {
+    const page = await visit(route('en.editor'))
+
+    await page
+      .getByRole('button', { name: 'Add Classic cover to the front cover', exact: true })
+      .click()
+    await page.getByRole('button', { name: 'Review and print', exact: true }).click()
+    await page.assertVisible(page.getByTestId('sheet-preview'))
+
+    const downloadPromise = page.waitForEvent('download')
+    await page.getByRole('button', { name: 'Download PDF', exact: true }).click()
+    const download = await downloadPromise
+    const downloadPath = await download.path()
+
+    assert.equal(download.suggestedFilename(), 'fanzine-a4.pdf')
+    assert.isNotNull(downloadPath)
+    assert.isAbove(statSync(downloadPath!).size, 1000)
+
+    await page.assertVisible(page.getByRole('dialog', { name: 'Your zine is ready', exact: true }))
+  })
+
+  test('opens mobile menus, preserves drawer on inner Escape, and closes drawer cleanly', async ({
     visit,
     route,
   }) => {
@@ -238,6 +279,22 @@ test.group('Fanzines editor', () => {
     await circleItem.click()
 
     await page.assertVisible(page.getByText('Circle', { exact: true }))
+
+    await page.getByRole('button', { name: 'Settings', exact: true }).click()
+    const settingsDialog = page.getByRole('dialog', { name: 'Settings', exact: true })
+    await page.assertVisible(settingsDialog)
+
+    await settingsDialog.getByRole('button', { name: 'Custom color', exact: true }).first().click()
+    const hexInput = settingsDialog.getByLabel('Hex code', { exact: true })
+    await page.assertVisible(hexInput)
+
+    await hexInput.press('Escape')
+    await page.assertNotVisible(hexInput)
+    await page.assertVisible(settingsDialog)
+
+    await page.keyboard.press('Escape')
+    await page.assertNotVisible(settingsDialog)
+
     await page.getByRole('button', { name: 'Delete', exact: true }).click()
 
     await page.getByRole('button', { name: 'Layouts', exact: true }).click()

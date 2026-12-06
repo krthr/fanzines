@@ -8,9 +8,7 @@
 @let(pageUrl = isEditorPage ? (isEnglish ? `${siteUrl}/en/editor` : `${siteUrl}/editor`) : siteOriginUrl)
 @let(pageTitle = isEditorPage ? i18n.t('editorPage.seo.title') : i18n.t('home.seo.title'))
 @let(pageDescription = isEditorPage ? i18n.t('editorPage.seo.description') : i18n.t('home.seo.description'))
-@let(fontsHref = isEditorPage
-  ? 'https://fonts.googleapis.com/css2?family=Anton&family=Coming+Soon&family=Outfit:wght@400;500;600;700;800;900&family=Special+Elite&display=swap'
-  : 'https://fonts.googleapis.com/css2?family=Anton&family=Outfit:wght@400;500;600;700;800;900&family=Special+Elite&display=swap')
+@let(fontsHref = 'https://fonts.googleapis.com/css2?family=Anton&family=Outfit:wght@400;500;600;700;800;900&family=Special+Elite&display=swap')
 @let(jsonLd = JSON.stringify({
   '@context': 'https://schema.org',
   '@type': 'WebApplication',

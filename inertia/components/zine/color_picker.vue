@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, nextTick, ref, useId, watch } from 'vue'
+import { computed, nextTick, ref, useId } from 'vue'
 import { useI18n } from '~/composables/use_i18n'
 import { NO_PAINT, TEXT_COLOR_OPTIONS } from '~/types/zine'
 import Icon from '~/components/ui/icon.vue'
@@ -89,26 +89,13 @@ const customOnDark = computed(
     luminance(currentHex.value) < DARK_COLOR_LUMINANCE
 )
 
-const pickerKey = ref(0)
-let pickedColor: string | null = null
-
-watch(
-  () => color.value.toLowerCase(),
-  (value) => {
-    if (value !== pickedColor) pickerKey.value++
-  }
-)
-
 function choose(value: string) {
   if (value !== color.value) color.value = value
 }
 
 function pick(value: string | undefined) {
   const hex = value ? parseHex(value) : null
-  if (!hex) return
-
-  pickedColor = hex
-  choose(hex)
+  if (hex) choose(hex)
 }
 
 function presetLabel(preset: PresetColor) {
@@ -225,12 +212,10 @@ function closeCustom(event: KeyboardEvent) {
       class="custom"
       role="group"
       :aria-label="t('editor.inspector.colors.custom')"
-      data-vaul-no-drag
       @keydown.esc="closeCustom"
     >
       <!-- Pointer and touch only: the hex field below is the keyboard's way in. -->
       <ColorWheel
-        :key="pickerKey"
         class="picker"
         :model-value="currentHex ?? FALLBACK_HEX"
         @update:model-value="pick"

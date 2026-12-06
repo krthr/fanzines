@@ -108,7 +108,7 @@ async function createDownsampledImageUrl(image: HTMLImageElement, file: File) {
   canvas.height = height
   context.drawImage(image, 0, 0, width, height)
 
-  const mimeType = file.type === 'image/png' ? 'image/png' : 'image/jpeg'
+  const mimeType = file.type === 'image/jpeg' ? 'image/jpeg' : 'image/png'
   const blob = await createCanvasBlob(canvas, mimeType, mimeType === 'image/jpeg' ? 0.9 : undefined)
 
   return URL.createObjectURL(blob)
