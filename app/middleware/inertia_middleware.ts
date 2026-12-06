@@ -14,7 +14,7 @@ export default class InertiaMiddleware extends BaseInertiaMiddleware {
      * In that case, we must always assume that HttpContext is not fully hydrated
      * with all the properties
      */
-    const { auth, request, i18n } = ctx as Partial<HttpContext>
+    const { auth, i18n } = ctx as Partial<HttpContext>
 
     const activeI18n = i18n ?? i18nManager.locale()
     const locale: 'es' | 'en' = activeI18n.locale === 'en' ? 'en' : 'es'
@@ -23,12 +23,6 @@ export default class InertiaMiddleware extends BaseInertiaMiddleware {
       ...activeI18n.localeTranslations,
     }
 
-    const theme: 'light' | 'dark' =
-      request?.plainCookie('app_theme', {
-        defaultValue: 'light',
-        encoded: false,
-      }) ?? 'light'
-
     /**
      * Data shared with all Inertia pages. Make sure you are using
      * transformers for rich data-types like Models.
@@ -36,7 +30,6 @@ export default class InertiaMiddleware extends BaseInertiaMiddleware {
     return {
       errors: ctx.inertia.always(this.getValidationErrors(ctx)),
       user: ctx.inertia.always(auth?.user ? UserTransformer.transform(auth.user) : undefined),
-      preferences: ctx.inertia.always({ theme }),
       locale: ctx.inertia.always(locale),
       translations: ctx.inertia.always(translations),
     }

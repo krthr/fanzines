@@ -7,14 +7,7 @@ test.group('Fanzines landing and locale switching', () => {
     route,
     assert,
   }) => {
-    const routesToCheck = [
-      route('home'),
-      route('en.home'),
-      route('editor'),
-      route('en.editor'),
-      route('session.create'),
-      route('new_account.create'),
-    ]
+    const routesToCheck = [route('home'), route('en.home'), route('editor'), route('en.editor')]
 
     const warnings: string[] = []
     for (const target of routesToCheck) {
@@ -64,35 +57,57 @@ test.group('Fanzines landing and locale switching', () => {
     await page.assertVisible(page.getByRole('heading', { name: 'Zine editor', exact: true }))
   })
 
-  test('serves the localized XML sitemap with hreflang alternates', async ({
+  test('serves static SEO files and omits removed starter-kit auth routes', async ({
     visit,
     route,
     assert,
   }) => {
     const page = await visit(route('home'))
-    const response = await page.context().request.get(route('sitemap'))
-    const body = await response.text()
+    const sitemapResponse = await page.context().request.get('/sitemap.xml')
+    const sitemapBody = await sitemapResponse.text()
 
-    assert.equal(response.status(), 200)
-    assert.include(response.headers()['content-type'] ?? '', 'application/xml')
-    assert.include(body, '<urlset')
-    assert.include(body, 'hreflang="es-CO"')
-    assert.include(body, 'hreflang="en-US"')
-    assert.include(body, '/editor</loc>')
-    assert.include(body, '/en/editor</loc>')
+    assert.equal(sitemapResponse.status(), 200)
+    assert.include(sitemapResponse.headers()['content-type'] ?? '', 'xml')
+    assert.include(sitemapBody, '<urlset')
+    assert.include(sitemapBody, 'hreflang="es-CO"')
+    assert.include(sitemapBody, 'hreflang="en-US"')
+    assert.include(sitemapBody, '/editor</loc>')
+    assert.include(sitemapBody, '/en/editor</loc>')
+
+    const robotsResponse = await page.context().request.get('/robots.txt')
+    const robotsBody = await robotsResponse.text()
+    assert.equal(robotsResponse.status(), 200)
+    assert.include(robotsBody, 'Disallow: /health')
+    assert.include(robotsBody, 'Sitemap: https://fanzines.app/sitemap.xml')
+
+    const llmsResponse = await page.context().request.get('/llms.txt')
+    const llmsBody = await llmsResponse.text()
+    assert.equal(llmsResponse.status(), 200)
+    assert.include(llmsBody, '# Fanzines')
+
+    for (const removedPath of ['/login', '/signup', '/dashboard']) {
+      const removedResponse = await page.context().request.get(removedPath)
+      assert.equal(removedResponse.status(), 404)
+    }
   })
 
-  test('renders the starter-kit login page cleanly alongside Fanzines routes', async ({
+  test('renders full localized SEO metadata and JSON-LD graphs on landing pages', async ({
     visit,
     route,
+    assert,
   }) => {
-    const page = await visit(route('session.create'))
+    const page = await visit(route('home'))
+    const html = await page.content()
 
-    await page.assertPath(route('session.create'))
-    await page.assertVisible(page.getByRole('button', { name: 'Sign in', exact: true }))
-
-    await page.goto(route('home'))
-    await page.assertVisible(page.getByRole('link', { name: 'Crear mi fanzine', exact: true }))
+    assert.include(html, 'dir="ltr"')
+    assert.include(html, 'lang="es-CO"')
+    assert.include(html, 'hreflang="es"')
+    assert.include(html, 'hreflang="en"')
+    assert.include(html, 'og:locale:alternate" content="en_US"')
+    assert.include(html, 'rel="describedby" href="/llms.txt"')
+    assert.include(html, '"@type":"WebApplication"')
+    assert.include(html, '"@type":"WebSite"')
+    assert.include(html, '"@type":"WebPage"')
   })
 })
 

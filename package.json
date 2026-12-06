@@ -89,8 +89,7 @@
     "posthog-js": "^1.457.11",
     "reflect-metadata": "^0.2.2",
     "vue": "^3.5.46",
-    "vue-konva": "^4.0.1",
-    "vue-sonner": "^2.0.9"
+    "vue-konva": "^4.0.1"
   },
   "hotHook": {
     "boundaries": [

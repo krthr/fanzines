@@ -1,4 +1,7 @@
-User-Agent: *
+User-agent: *
 Allow: /
+Allow: /en
+Disallow: /health
+Content-Signal: search=yes, ai-input=yes
 
 Sitemap: https://fanzines.app/sitemap.xml

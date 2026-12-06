@@ -23,6 +23,7 @@ const canonicalUrl = computed(() =>
   isEnglish.value ? `${SITE_URL}/en/editor` : `${SITE_URL}/editor`
 )
 const ogLocale = computed(() => getLocaleMeta(locale.value as AppLocale).language.replace('-', '_'))
+const ogAlternateLocale = computed(() => (isEnglish.value ? 'es_CO' : 'en_US'))
 const socialImage = computed(() => localizedImage(`${SITE_URL}/images/og-fanzines.webp`))
 const socialTitle = computed(() => `${t('editorPage.seo.title')} | Fanzines`)
 </script>
@@ -32,7 +33,9 @@ const socialTitle = computed(() => `${t('editorPage.seo.title')} | Fanzines`)
     <meta name="description" :content="t('editorPage.seo.description')" />
     <meta name="robots" content="index, follow" />
     <link rel="canonical" :href="canonicalUrl" />
+    <link rel="alternate" hreflang="es" :href="`${SITE_URL}/editor`" />
     <link rel="alternate" hreflang="es-CO" :href="`${SITE_URL}/editor`" />
+    <link rel="alternate" hreflang="en" :href="`${SITE_URL}/en/editor`" />
     <link rel="alternate" hreflang="en-US" :href="`${SITE_URL}/en/editor`" />
     <link rel="alternate" hreflang="x-default" :href="`${SITE_URL}/editor`" />
     <meta property="og:title" :content="socialTitle" />
@@ -41,6 +44,7 @@ const socialTitle = computed(() => `${t('editorPage.seo.title')} | Fanzines`)
     <meta property="og:site_name" content="Fanzines" />
     <meta property="og:url" :content="canonicalUrl" />
     <meta property="og:locale" :content="ogLocale" />
+    <meta property="og:locale:alternate" :content="ogAlternateLocale" />
     <meta property="og:image" :content="socialImage" />
     <meta property="og:image:alt" :content="t('editorPage.seo.imageAlt')" />
     <meta name="twitter:card" content="summary_large_image" />

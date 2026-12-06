@@ -1,0 +1,20 @@
+# Fanzines
+
+> Editor en el navegador para crear, imprimir y exportar fanzines A4 plegables. A browser-based editor to make, print and export foldable A4 zines.
+
+Canonical Origin: https://fanzines.app/
+
+## Resources
+
+- [sitemap.xml](https://fanzines.app/sitemap.xml): XML sitemap for search engines and crawlers.
+- [robots.txt](https://fanzines.app/robots.txt): Crawler rules and permissions.
+
+## Pages (Español · es-CO)
+
+- [Crea y exporta un fanzine A4 | Fanzines](https://fanzines.app/): Fanzines es un editor para montar una publicación plegable en una hoja A4, añadir texto e imágenes, y exportarla como PDF.
+- [Editor de fanzines A4 | Fanzines](https://fanzines.app/editor): Diseña un fanzine de ocho paneles en el navegador, revisa el pliego A4 y exporta un PDF listo para imprimir y doblar.
+
+## Pages (English · en-US)
+
+- [Make and print an A4 zine | Fanzines](https://fanzines.app/en): Fanzines is an editor for laying out a foldable zine on a single A4 sheet: add text and images, then export it as a PDF.
+- [A4 zine editor | Fanzines](https://fanzines.app/en/editor): Design an eight-panel zine in your browser, check the A4 sheet and export a PDF that is ready to print and fold.
