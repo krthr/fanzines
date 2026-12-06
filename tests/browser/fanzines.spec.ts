@@ -2,6 +2,40 @@ import { test } from '@japa/runner'
 import app from '@adonisjs/core/services/app'
 
 test.group('Fanzines landing and locale switching', () => {
+  test('hydrates pages without Vue hydration mismatches', async ({
+    browserContext,
+    route,
+    assert,
+  }) => {
+    const routesToCheck = [
+      route('home'),
+      route('en.home'),
+      route('editor'),
+      route('en.editor'),
+      route('session.create'),
+      route('new_account.create'),
+    ]
+
+    const warnings: string[] = []
+    for (const target of routesToCheck) {
+      const page = await browserContext.newPage()
+      page.on('console', (msg) => {
+        const text = msg.text()
+        if (text.includes('Hydration') || text.includes('[Vue warn]') || msg.type() === 'error') {
+          warnings.push(`[${target}] (${msg.type()}) ${text}`)
+        }
+      })
+      page.on('pageerror', (err) => {
+        warnings.push(`[${target}] (pageerror) ${err.message}`)
+      })
+      await page.goto(target)
+      await page.waitForLoadState('networkidle')
+      await page.close()
+    }
+
+    assert.deepEqual(warnings, [])
+  })
+
   test('renders the Spanish landing page at / and switches to English at /en', async ({
     visit,
     route,

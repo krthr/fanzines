@@ -161,9 +161,8 @@ onBeforeUnmount(() => {
       <slot />
     </div>
 
-    <Teleport to="body">
+    <Teleport v-if="open" to="body">
       <div
-        v-if="open"
         ref="menuRef"
         class="ui-dropdown-menu"
         :style="menuStyle"

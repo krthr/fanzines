@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { useI18n } from 'vue-i18n'
+import ClientOnly from '~/components/ui/client_only.vue'
 import Icon from '~/components/ui/icon.vue'
 import { useZineToast, type ZineToastAction } from '~/composables/use_zine_toast'
 
@@ -13,36 +14,38 @@ function runAction(toastId: number, action: ZineToastAction) {
 </script>
 
 <template>
-  <Teleport to="body">
-    <div v-if="toasts.length > 0" class="zine-toaster" aria-live="polite">
-      <div v-for="item in toasts" :key="item.id" class="zine-toast ed-light" role="status">
-        <div class="zine-toast-body">
-          <p class="zine-toast-title">{{ item.title }}</p>
-          <p v-if="item.description" class="zine-toast-desc">{{ item.description }}</p>
-          <div v-if="item.actions?.length" class="zine-toast-actions">
-            <button
-              v-for="action in item.actions"
-              :key="action.label"
-              type="button"
-              class="zine-toast-action"
-              @click="runAction(item.id, action)"
-            >
-              <Icon v-if="action.icon" :name="action.icon" aria-hidden="true" />
-              <span>{{ action.label }}</span>
-            </button>
+  <ClientOnly>
+    <Teleport v-if="toasts.length > 0" to="body">
+      <div class="zine-toaster" aria-live="polite">
+        <div v-for="item in toasts" :key="item.id" class="zine-toast ed-light" role="status">
+          <div class="zine-toast-body">
+            <p class="zine-toast-title">{{ item.title }}</p>
+            <p v-if="item.description" class="zine-toast-desc">{{ item.description }}</p>
+            <div v-if="item.actions?.length" class="zine-toast-actions">
+              <button
+                v-for="action in item.actions"
+                :key="action.label"
+                type="button"
+                class="zine-toast-action"
+                @click="runAction(item.id, action)"
+              >
+                <Icon v-if="action.icon" :name="action.icon" aria-hidden="true" />
+                <span>{{ action.label }}</span>
+              </button>
+            </div>
           </div>
+          <button
+            type="button"
+            class="zine-toast-close"
+            :aria-label="t('editor.ready.close')"
+            @click="remove(item.id)"
+          >
+            <Icon name="i-lucide-x" aria-hidden="true" />
+          </button>
         </div>
-        <button
-          type="button"
-          class="zine-toast-close"
-          :aria-label="t('editor.ready.close')"
-          @click="remove(item.id)"
-        >
-          <Icon name="i-lucide-x" aria-hidden="true" />
-        </button>
       </div>
-    </div>
-  </Teleport>
+    </Teleport>
+  </ClientOnly>
 </template>
 
 <style scoped>

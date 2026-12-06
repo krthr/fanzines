@@ -96,8 +96,8 @@ onBeforeUnmount(() => {
 </script>
 
 <template>
-  <Teleport to="body">
-    <div v-if="open" class="ui-drawer-root">
+  <Teleport v-if="open" to="body">
+    <div class="ui-drawer-root">
       <div class="ui-drawer-overlay" :class="overlayClass" @click="open = false" />
       <div
         ref="contentRef"

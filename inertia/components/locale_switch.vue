@@ -25,46 +25,44 @@ const label = computed(() => {
 </script>
 
 <template>
-  <template v-if="other">
-    <Link
-      v-if="isEditor && isEnglish"
-      route="editor"
-      :hreflang="other.language"
-      :lang="other.language"
-      :aria-label="short ? other.name : undefined"
-      :title="short ? other.name : undefined"
-    >
-      {{ label }}
-    </Link>
-    <Link
-      v-else-if="isEditor"
-      route="en.editor"
-      :hreflang="other.language"
-      :lang="other.language"
-      :aria-label="short ? other.name : undefined"
-      :title="short ? other.name : undefined"
-    >
-      {{ label }}
-    </Link>
-    <Link
-      v-else-if="isEnglish"
-      route="home"
-      :hreflang="other.language"
-      :lang="other.language"
-      :aria-label="short ? other.name : undefined"
-      :title="short ? other.name : undefined"
-    >
-      {{ label }}
-    </Link>
-    <Link
-      v-else
-      route="en.home"
-      :hreflang="other.language"
-      :lang="other.language"
-      :aria-label="short ? other.name : undefined"
-      :title="short ? other.name : undefined"
-    >
-      {{ label }}
-    </Link>
-  </template>
+  <Link
+    v-if="other && isEditor && isEnglish"
+    route="editor"
+    :hreflang="other.language"
+    :lang="other.language"
+    :aria-label="short ? other.name : undefined"
+    :title="short ? other.name : undefined"
+  >
+    {{ label }}
+  </Link>
+  <Link
+    v-else-if="other && isEditor"
+    route="en.editor"
+    :hreflang="other.language"
+    :lang="other.language"
+    :aria-label="short ? other.name : undefined"
+    :title="short ? other.name : undefined"
+  >
+    {{ label }}
+  </Link>
+  <Link
+    v-else-if="other && isEnglish"
+    route="home"
+    :hreflang="other.language"
+    :lang="other.language"
+    :aria-label="short ? other.name : undefined"
+    :title="short ? other.name : undefined"
+  >
+    {{ label }}
+  </Link>
+  <Link
+    v-else-if="other"
+    route="en.home"
+    :hreflang="other.language"
+    :lang="other.language"
+    :aria-label="short ? other.name : undefined"
+    :title="short ? other.name : undefined"
+  >
+    {{ label }}
+  </Link>
 </template>
