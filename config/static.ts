@@ -34,6 +34,20 @@ const staticServerConfig = defineConfig({
    * Policy for files starting with a dot.
    */
   dotFiles: 'ignore',
+
+  /**
+   * Apply long-lived cache lifetimes for hashed Vite assets and static images.
+   */
+  cacheControl: false,
+  headers(filePath) {
+    if (filePath.includes('/assets/') || filePath.includes('\\assets\\')) {
+      return { 'Cache-Control': 'public, max-age=31536000, immutable' }
+    }
+    if (filePath.includes('/images/') || filePath.includes('\\images\\')) {
+      return { 'Cache-Control': 'public, max-age=2592000' }
+    }
+    return { 'Cache-Control': 'public, max-age=86400' }
+  },
 })
 
 export default staticServerConfig

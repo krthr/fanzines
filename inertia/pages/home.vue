@@ -23,6 +23,23 @@ const ogLocale = computed(() => getLocaleMeta(locale.value as AppLocale).languag
 const socialImage = computed(() => localizedImage(`${SITE_URL}/images/og-fanzines.webp`))
 const socialTitle = computed(() => `Fanzines | ${t('home.seo.title')}`)
 
+const foldedZineSrcset =
+  '/images/folded-zine-300.webp 300w, /images/folded-zine-460.webp 460w, /images/folded-zine-600.webp 600w, /images/folded-zine-920.webp 920w'
+const foldedZineSizes = '(max-width: 499px) 300px, 460px'
+const handZineSrcset =
+  '/images/hand-zine-230.webp 230w, /images/hand-zine-320.webp 320w, /images/hand-zine-460.webp 460w'
+const handZineSizes = '(max-width: 499px) 160px, 230px'
+const makingTableSrcset = '/images/making-table-250.webp 250w, /images/making-table-500.webp 500w'
+const editorShotBase = computed(() =>
+  isEnglish.value ? '/images/editor-shot-en' : '/images/editor-shot'
+)
+const editorShotSrcset = computed(
+  () =>
+    `${editorShotBase.value}-480.webp 480w, ${editorShotBase.value}-800.webp 800w, ${editorShotBase.value}-1200.webp 1200w, ${editorShotBase.value}.webp 2400w`
+)
+const editorShotSizes =
+  '(max-width: 499px) 360px, (max-width: 759px) 520px, (max-width: 1039px) 720px, (max-width: 1239px) 980px, 1200px'
+
 // Mirrors IMPOSITION_SLOTS in utils/zine_layout.ts: top row prints upside down.
 const sheetPanels = computed(() => [
   { label: '6', flipped: true },
@@ -133,6 +150,14 @@ onBeforeUnmount(() => {
     <meta name="description" :content="t('home.seo.description')" />
     <meta name="robots" content="index, follow" />
     <link rel="canonical" :href="canonicalUrl" />
+    <link
+      rel="preload"
+      as="image"
+      href="/images/folded-zine-460.webp"
+      :imagesrcset="foldedZineSrcset"
+      :imagesizes="foldedZineSizes"
+      fetchpriority="high"
+    />
     <link rel="alternate" hreflang="es-CO" :href="`${SITE_URL}/`" />
     <link rel="alternate" hreflang="en-US" :href="`${SITE_URL}/en`" />
     <link rel="alternate" hreflang="x-default" :href="`${SITE_URL}/`" />
@@ -201,7 +226,9 @@ onBeforeUnmount(() => {
         <div class="hero-collage">
           <div class="photo shot-folded">
             <img
-              src="/images/folded-zine.webp"
+              src="/images/folded-zine-460.webp"
+              :srcset="foldedZineSrcset"
+              :sizes="foldedZineSizes"
               :alt="t('home.hero.foldedAlt')"
               width="460"
               height="360"
@@ -212,7 +239,9 @@ onBeforeUnmount(() => {
           </div>
           <div class="photo shot-hand">
             <img
-              src="/images/hand-zine.webp"
+              src="/images/hand-zine-230.webp"
+              :srcset="handZineSrcset"
+              :sizes="handZineSizes"
               :alt="t('home.hero.handAlt')"
               width="230"
               height="340"
@@ -286,7 +315,9 @@ onBeforeUnmount(() => {
 
         <figure class="editor-shot reveal">
           <img
-            :src="localizedImage('/images/editor-shot.webp')"
+            :src="`${editorShotBase}-1200.webp`"
+            :srcset="editorShotSrcset"
+            :sizes="editorShotSizes"
             :alt="t('home.feature.shotAlt')"
             width="1200"
             height="750"
@@ -356,7 +387,9 @@ onBeforeUnmount(() => {
         </div>
         <figure class="cta-photo reveal">
           <img
-            src="/images/making-table.webp"
+            src="/images/making-table-250.webp"
+            :srcset="makingTableSrcset"
+            sizes="250px"
             :alt="t('home.cta.photoAlt')"
             width="250"
             height="320"

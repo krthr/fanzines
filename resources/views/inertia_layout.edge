@@ -1,5 +1,9 @@
 @let(lang = i18n.locale === 'en' ? 'en-US' : 'es-CO')
 @let(isErrorPage = page.component.startsWith('errors/'))
+@let(isEditorPage = page.component === 'editor')
+@let(fontsHref = isEditorPage
+  ? 'https://fonts.googleapis.com/css2?family=Anton&family=Coming+Soon&family=Outfit:wght@400;500;600;700;800;900&family=Special+Elite&display=swap'
+  : 'https://fonts.googleapis.com/css2?family=Anton&family=Outfit:wght@400;500;600;700;800;900&family=Special+Elite&display=swap')
 @let(jsonLd = JSON.stringify({
   '@context': 'https://schema.org',
   '@type': 'WebApplication',
@@ -38,10 +42,7 @@
     <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
     <link rel="preconnect" href="https://fonts.googleapis.com" />
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
-    <link
-      rel="stylesheet"
-      href="https://fonts.googleapis.com/css2?family=Anton&family=Coming+Soon&family=Outfit:wght@400;500;600;700;800;900&family=Special+Elite&display=swap"
-    />
+    <link rel="stylesheet" href="{{ fontsHref }}" />
     @if(!isErrorPage)
       <script id="fanzines-jsonld" type="application/ld+json">{{{ jsonLd }}}</script>
     @end
@@ -51,7 +52,7 @@
       </title>
     @end
 
-    @vite(['inertia/app.ts'])
+    @vite(['inertia/app.ts', `inertia/pages/${page.component}.vue`])
     @inertiaHead()
     @stack('dumper')
   </head>

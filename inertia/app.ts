@@ -1,5 +1,4 @@
 import './css/fanzines.css'
-import 'vue-sonner/style.css'
 import { client } from '~/client'
 import { getLocaleMeta, type AppLocale } from '~/i18n'
 import { createInertiaApp, router } from '@inertiajs/vue3'
