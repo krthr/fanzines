@@ -1,0 +1,326 @@
+{
+  "brand": {
+    "title": "Éditeur de fanzine",
+    "status": "Feuille A4 · 8 pages"
+  },
+  "steps": {
+    "label": "Étapes pour imprimer",
+    "design": "Créer",
+    "review": "Vérifier",
+    "print": "Imprimer et plier"
+  },
+  "topbar": {
+    "addText": "Texte",
+    "addImage": "Image",
+    "addShape": "Forme",
+    "progress": "{filled} sur {total} pages",
+    "progressLabel": "{filled} sur {total} pages contiennent du contenu",
+    "guides": "Repères",
+    "review": "Vérifier",
+    "reviewAndPrint": "Vérifier et imprimer",
+    "backToDesign": "Retour à l'édition",
+    "download": "Télécharger le PDF"
+  },
+  "canvas": {
+    "label": "Page",
+    "previousPage": "Page précédente",
+    "nextPage": "Page suivante",
+    "facing": "Face à {page}",
+    "frontCoverAlone": "La couverture est seule",
+    "backCoverAlone": "La quatrième de couverture est seule",
+    "position": "{current} sur {total}",
+    "viewLabel": "Vue du plan de travail",
+    "viewPage": "Page",
+    "viewSpread": "Double",
+    "noSpread": "Les couvertures n'ont pas de page en vis-à-vis",
+    "editPage": "Modifier {page}",
+    "editing": "en cours",
+    "clickToEdit": "cliquez pour modifier",
+    "editText": "Modifier le texte du fanzine",
+    "defaultText": "Écrivez ici"
+  },
+  "empty": {
+    "title": "Déposez vos photos",
+    "upTo": "Jusqu'à {count} à la fois : une par page",
+    "lastPage": "Une ici : c'est la dernière page",
+    "choose": "Choisir des photos",
+    "orWrite": "ou commencez en écrivant le titre"
+  },
+  "hints": {
+    "deleteKey": "Suppr",
+    "delete": "supprimer",
+    "deselect": "désélectionner",
+    "cancel": "annuler",
+    "finish": "terminer"
+  },
+  "actions": {
+    "label": "Actions de la sélection",
+    "fill": "Remplir",
+    "fit": "Ajuster",
+    "fillPaperHint": "Couvrir toute la page, bord à bord",
+    "fitPaperHint": "Ajuster dans la marge de sécurité de 5 mm",
+    "forward": "Avancer",
+    "backward": "Reculer",
+    "delete": "Supprimer",
+    "deleteShort": "Suppr.",
+    "settings": "Réglages",
+    "addText": "+ Texte",
+    "addPhoto": "+ Photo",
+    "addShape": "+ Forme",
+    "layouts": "Modèles"
+  },
+  "settings": {
+    "title": "Réglages",
+    "description": "Options de l'élément sélectionné",
+    "layoutsDescription": "Modèles de page à ajouter à la page ouverte"
+  },
+  "sidebar": {
+    "label": "Pages du fanzine",
+    "title": "Pages",
+    "reset": "Réinitialiser le fanzine",
+    "resetConfirm": "Réinitialiser le fanzine et supprimer tous les éléments ?",
+    "orderLabel": "Ordre des pages",
+    "reading": "Lecture",
+    "sheet": "Planche",
+    "empty": "vide",
+    "addPhoto": "+ photo",
+    "addLayout": "+ modèle"
+  },
+  "drop": {
+    "onlyImages": "Seules les images peuvent être ajoutées",
+    "title": "{count, plural, =1 {Déposez la photo} other {Déposez les # photos}}",
+    "titleUnknown": "Déposez vos photos",
+    "ruleTitle": "Une par page",
+    "ruleUnknown": "Commence sur {start} et remplit les pages dans l'ordre de lecture.",
+    "ruleOne": "Sera placée sur {start}.",
+    "ruleMany": "Commence sur {start} et suit l'ordre : {order}.",
+    "ruleOverflow": "Elles commencent sur {start} et suivent l'ordre : {order}. {fit} ; les autres ne seront pas ajoutées.",
+    "fit": "{count, plural, =1 {1 seule tient} other {Seules # tiennent}}",
+    "hint": "{count, plural, =1 {Déposez-la sur une autre miniature pour la placer sur cette page.} other {Déposez-les sur une autre miniature pour commencer à partir de cette page.}}"
+  },
+  "inspector": {
+    "empty": "Sélectionnez une photo, un texte ou une forme sur la page pour modifier ses options ici.",
+    "image": "Image",
+    "text": "Texte",
+    "selected": "sélectionné",
+    "fitToPage": "Ajuster à la page",
+    "font": "Police",
+    "size": "Taille",
+    "style": "Style",
+    "styles": {
+      "normal": "Normal",
+      "bold": "Gras",
+      "italic": "Italique"
+    },
+    "align": "Alignement",
+    "alignLabel": "Alignement du texte",
+    "alignLeft": "Aligner à gauche",
+    "alignCenter": "Centrer le texte",
+    "alignRight": "Aligner à droite",
+    "color": "Couleur",
+    "colorLabel": "Couleur du texte",
+    "colors": {
+      "black": "Noir",
+      "white": "Blanc",
+      "orange": "Orange",
+      "acid": "Jaune acide",
+      "blue": "Bleu",
+      "custom": "Couleur personnalisée",
+      "customSelected": "Couleur personnalisée {hex}, sélectionnée"
+    },
+    "hex": "Code hex",
+    "fill": "Remplissage",
+    "fillLabel": "Remplissage de la forme",
+    "noFill": "Aucun remplissage",
+    "border": "Bordure",
+    "borderLabel": "Couleur de bordure",
+    "noBorder": "Aucune bordure",
+    "lineColorLabel": "Couleur de la ligne",
+    "patternColorLabel": "Couleur du motif",
+    "thickness": "Épaisseur",
+    "dotSize": "Point",
+    "length": "Longueur",
+    "spacing": "Espacement",
+    "paper": "Type",
+    "paperLabel": "Type de papier",
+    "patterns": {
+      "lined": "Ligné",
+      "dot-grid": "Pointillé",
+      "square-grid": "Quadrillé"
+    },
+    "lineStyles": {
+      "solid": "Pleine",
+      "dashed": "Tirets",
+      "dotted": "Points"
+    },
+    "opacity": "Opacité",
+    "rotation": "Rotation",
+    "measures": "Mesures exactes",
+    "width": "Largeur",
+    "height": "Hauteur",
+    "position": "Position sur la page",
+    "horizontal": "Horizontal",
+    "horizontalLabel": "Aligner horizontalement sur la page",
+    "pageLeft": "Caler à gauche de la page",
+    "pageCenter": "Centrer horizontalement",
+    "pageRight": "Caler à droite de la page",
+    "vertical": "Vertical",
+    "verticalLabel": "Aligner verticalement sur la page",
+    "pageTop": "Caler en haut de la page",
+    "pageMiddle": "Centrer verticalement",
+    "pageBottom": "Caler en bas de la page"
+  },
+  "shapes": {
+    "rect": "Rectangle",
+    "circle": "Cercle",
+    "line": "Ligne",
+    "pattern": "Papier"
+  },
+  "layouts": {
+    "title": "Modèles",
+    "intro": "Cliquez pour ajouter à {page}, ou glissez sur n'importe quelle page.",
+    "introTouch": "Touchez un modèle pour l'ajouter à {page}.",
+    "add": "Ajouter {layout} à {page}",
+    "added": "Modèle ajouté",
+    "addedTo": "« {layout} » ajouté à {page}.",
+    "undo": "Annuler",
+    "remove": "Retirer « {layout} »",
+    "categories": {
+      "covers": "Couvertures",
+      "editorial": "Texte",
+      "structured": "Imprimer et écrire",
+      "paper": "Papier"
+    },
+    "names": {
+      "cover-classic": "Couverture classique",
+      "cover-issue": "Couverture de numéro",
+      "cover-framed": "Couverture encadrée",
+      "cover-notebook": "Couverture de carnet",
+      "cover-planner": "Couverture d'agenda",
+      "title-body": "Titre et texte",
+      "pull-quote": "Citation",
+      "two-part": "Deux sections",
+      "colophon": "Colophon",
+      "story-page": "Page de récit",
+      "story-back": "Fin du récit",
+      "checklist": "Liste de tâches",
+      "daily-schedule": "Programme du jour",
+      "priorities-notes": "Top 3 et notes",
+      "tomorrow-back": "Pour demain",
+      "lined": "Ligné",
+      "dot-grid": "Pointillé"
+    },
+    "copy": {
+      "cover-classic": {
+        "title": "VOTRE TITRE",
+        "subtitle": "Un court sous-titre ici",
+        "byline": "PAR VOTRE NOM · {year}"
+      },
+      "cover-issue": {
+        "issue": "N° 01",
+        "date": "{month}",
+        "title": "NOTES DE\nPOCHE",
+        "deck": "Notes, dessins et\ntextes courts.",
+        "footer": "GRATUIT · IMPRIMEZ & PLIEZ"
+      },
+      "cover-framed": {
+        "title": "MON RÉCIT",
+        "by": "Par"
+      },
+      "cover-notebook": {
+        "title": "NOTES",
+        "edition": "ÉDITION DE POCHE"
+      },
+      "cover-planner": {
+        "kicker": "AGENDA DE POCHE",
+        "title": "DU JOUR",
+        "date": "DATE",
+        "focus": "PRIORITÉ"
+      },
+      "title-body": {
+        "title": "Titre du chapitre",
+        "body": "Double-cliquez pour modifier ce texte. Vous pouvez changer sa taille, sa police ou le déplacer librement sur la page.\n\nAjoutez un paragraphe ou glissez une photo à côté.",
+        "folio": "01"
+      },
+      "pull-quote": {
+        "quote": "Créez des objets sur\nune seule feuille\net offrez-les à\nvos amis.",
+        "credit": "— QUI L'A DIT"
+      },
+      "two-part": {
+        "firstTitle": "01 · Premier sujet",
+        "firstBody": "Ajoutez ici le texte pour la moitié supérieure de la page.",
+        "secondTitle": "02 · Deuxième sujet",
+        "secondBody": "Utilisez la moitié inférieure pour un second sujet, des notes ou une suite."
+      },
+      "colophon": {
+        "title": "MERCI POUR LA LECTURE",
+        "credits": "Imprimé et plié sur 1 feuille A4\nTirage de 20 · Votre ville\n@votrecompte"
+      },
+      "story-back": {
+        "title": "FIN",
+        "about": "À PROPOS DE L'AUTEUR"
+      },
+      "checklist": {
+        "title": "À FAIRE"
+      },
+      "daily-schedule": {
+        "title": "AUJOURD'HUI",
+        "date": "___ / ___",
+        "morning": "MATIN",
+        "afternoon": "APRÈS-MIDI",
+        "evening": "SOIR"
+      },
+      "priorities-notes": {
+        "title": "TOP 3",
+        "notes": "NOTES"
+      },
+      "tomorrow-back": {
+        "title": "DEMAIN",
+        "later": "PLUS TARD"
+      }
+    }
+  },
+  "review": {
+    "label": "Vérification de la planche",
+    "heading": "Vérifiez avant de télécharger",
+    "format": "A4 paysage · 297 × 210 mm",
+    "title": "Vérification",
+    "filled": "{filled} sur {total} pages contiennent du contenu",
+    "order": "L'ordre d'impression est correct",
+    "options": "Options du PDF",
+    "guides": "Repères de coupe et de pliage",
+    "guidesHelp": "Lignes fines indiquant où couper.",
+    "safeMargin": "Marge de sécurité de 5 mm",
+    "safeMarginHelp": "Évite que l'imprimante rogne votre contenu.",
+    "sheetAlt": "Aperçu de la feuille A4 du fanzine",
+    "cut": "couper"
+  },
+  "export": {
+    "failed": "Impossible de générer le PDF. Vérifiez les images importées et réessayez."
+  },
+  "ready": {
+    "title": "Votre fanzine\nest prêt.",
+    "dialogTitle": "Votre fanzine est prêt",
+    "dialogDescription": "Le PDF a été téléchargé. Imprimez-le à taille réelle, coupez et pliez.",
+    "guideAlt": "Instructions dessinées à la main pour plier, couper et ouvrir le fanzine",
+    "sticker": "PDF téléchargé",
+    "printTitle": "Imprimez à taille réelle (100 %)",
+    "printText": "Désactivez « Ajuster à la page ». Si la feuille est réduite, les pages ne s'aligneront pas au pliage.",
+    "stepFold": "Pliez dans la longueur et coupez uniquement la ligne rouge centrale.",
+    "stepOpen": "Ouvrez, poussez vers le centre et pliez comme un livre.",
+    "downloadAgain": "Télécharger à nouveau",
+    "back": "Retour à l'éditeur",
+    "close": "Fermer"
+  },
+  "import": {
+    "unnamedFile": "Fichier sans nom",
+    "andMore": "{names} et {count} de plus",
+    "skipped": "{count, plural, =1 {1 fichier a été ignoré} other {# fichiers ont été ignorés}}",
+    "failedTitle": "{count, plural, =1 {Image non chargée} other {Certaines images n'ont pas chargé}}",
+    "failedText": "{skipped} : {files}.",
+    "overflowTitle": "Toutes les images ne tiennent pas",
+    "overflowText": "{skipped} car il ne restait plus de pages disponibles.",
+    "largeTitle": "{count, plural, =1 {Image volumineuse} other {Images volumineuses}}",
+    "largeText": "{count, plural, =1 {L'image est volumineuse ; si l'éditeur ralentit, essayez une version plus petite.} other {# images sont volumineuses ; si l'éditeur ralentit, essayez des versions plus petites.}}"
+  }
+}

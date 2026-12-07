@@ -2,6 +2,7 @@ import type { HttpContext } from '@adonisjs/core/http'
 import type { NextFn } from '@adonisjs/core/types/http'
 import i18nManager from '@adonisjs/i18n/services/main'
 import BaseInertiaMiddleware from '@adonisjs/inertia/inertia_middleware'
+import { DEFAULT_LOCALE, LOCALES, LOCALE_BY_CODE, type AppLocale } from '#values/locales'
 
 export default class InertiaMiddleware extends BaseInertiaMiddleware {
   share(ctx: HttpContext) {
@@ -16,7 +17,8 @@ export default class InertiaMiddleware extends BaseInertiaMiddleware {
     const { i18n } = ctx as Partial<HttpContext>
 
     const activeI18n = i18n ?? i18nManager.locale()
-    const locale: 'es' | 'en' = activeI18n.locale === 'en' ? 'en' : 'es'
+    const locale: AppLocale =
+      activeI18n.locale in LOCALE_BY_CODE ? (activeI18n.locale as AppLocale) : DEFAULT_LOCALE
     const translations: Record<string, string> = {
       ...activeI18n.fallbackTranslations,
       ...activeI18n.localeTranslations,
@@ -28,6 +30,7 @@ export default class InertiaMiddleware extends BaseInertiaMiddleware {
     return {
       errors: ctx.inertia.always(this.getValidationErrors(ctx)),
       locale: ctx.inertia.always(locale),
+      locales: ctx.inertia.once(() => [...LOCALES]),
       translations: ctx.inertia.always(translations),
     }
   }

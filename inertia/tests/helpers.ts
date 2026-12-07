@@ -1,4 +1,4 @@
-import { readFileSync } from 'node:fs'
+import { readdirSync, readFileSync } from 'node:fs'
 import type {} from '@japa/assert'
 
 export type LocaleLayouts = {
@@ -7,26 +7,28 @@ export type LocaleLayouts = {
   copy: Record<string, Record<string, string>>
 }
 
+export function listLocaleCodes(): string[] {
+  return readdirSync(new URL('../../resources/lang', import.meta.url), { withFileTypes: true })
+    .filter((entry) => entry.isDirectory())
+    .map((entry) => entry.name)
+    .sort()
+}
+
 export function loadLocaleLayouts() {
-  const esEditor = JSON.parse(
-    readFileSync(new URL('../../resources/lang/es/editor.json', import.meta.url), 'utf-8')
-  ) as { layouts: LocaleLayouts }
+  return listLocaleCodes().map((code) => {
+    const editor = JSON.parse(
+      readFileSync(new URL(`../../resources/lang/${code}/editor.json`, import.meta.url), 'utf-8')
+    ) as { layouts: LocaleLayouts }
 
-  const enEditor = JSON.parse(
-    readFileSync(new URL('../../resources/lang/en/editor.json', import.meta.url), 'utf-8')
-  ) as { layouts: LocaleLayouts }
-
-  return [
-    { localeName: 'es', localeLayouts: esEditor.layouts },
-    { localeName: 'en', localeLayouts: enEditor.layouts },
-  ]
+    return { localeName: code, localeLayouts: editor.layouts }
+  })
 }
 
 export function interpolateSampleCopy(message: string) {
   return message.replaceAll('{year}', '2026').replaceAll('{month}', 'NOV 2026')
 }
 
-export function loadFlattenedLocale(locale: 'es' | 'en'): Record<string, string> {
+export function loadFlattenedLocale(locale: string): Record<string, string> {
   const sections = ['app', 'pages', 'home', 'editorPage', 'editor', 'error'] as const
   const result: Record<string, string> = {}
 

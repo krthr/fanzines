@@ -1,20 +1,22 @@
-@let(isEnglish = i18n.locale === 'en')
-@let(lang = isEnglish ? 'en-US' : 'es-CO')
+@let(lang = locale.language)
+@let(localePrefix = locale.isDefault ? '' : `/${locale.code}`)
 @let(isErrorPage = page.component.startsWith('errors/'))
 @let(isEditorPage = page.component === 'editor')
 @let(siteUrl = 'https://fanzines.app')
-@let(siteOriginUrl = isEnglish ? `${siteUrl}/en` : `${siteUrl}/`)
-@let(websiteId = isEnglish ? `${siteUrl}/en#website` : `${siteUrl}/#website`)
-@let(pageUrl = isEditorPage ? (isEnglish ? `${siteUrl}/en/editor` : `${siteUrl}/editor`) : siteOriginUrl)
-@let(pageTitle = isEditorPage ? i18n.t('editorPage.seo.title') : i18n.t('home.seo.title'))
-@let(pageDescription = isEditorPage ? i18n.t('editorPage.seo.description') : i18n.t('home.seo.description'))
+@let(siteOriginUrl = locale.isDefault ? `${siteUrl}/` : `${siteUrl}${localePrefix}`)
+@let(websiteId = `${siteOriginUrl}#website`)
+@let(pageUrl = isEditorPage ? `${siteUrl}${localePrefix}/editor` : siteOriginUrl)
+@let(pageTitle = isEditorPage ? t('editorPage.seo.title') : t('home.seo.title'))
+@let(pageDescription = isEditorPage ? t('editorPage.seo.description') : t('home.seo.description'))
+@let(ogImage = locale.imageVariant === 'en' ? `${siteUrl}/images/og-fanzines-en.webp` : `${siteUrl}/images/og-fanzines.webp`)
+@let(workTranslations = locales.filter((item) => !item.isDefault).map((item) => ({ '@id': `${siteUrl}/${item.code}#website` })))
 @let(fontsHref = 'https://fonts.googleapis.com/css2?family=Anton&family=Outfit:wght@400;500;600;700;800;900&family=Special+Elite&display=swap')
 @let(jsonLd = JSON.stringify({
   '@context': 'https://schema.org',
   '@type': 'WebApplication',
   'name': 'Fanzines',
   'url': siteUrl,
-  'image': `${siteUrl}/images/og-fanzines.webp`,
+  'image': ogImage,
   'author': {
     '@type': 'Person',
     'name': 'Wilson Tovar',
@@ -36,7 +38,7 @@
   'applicationCategory': 'DesignApplication',
   'operatingSystem': 'Web',
   'inLanguage': lang,
-  'description': i18n.t('app.description'),
+  'description': t('app.description'),
 }))
 @let(graphJsonLd = JSON.stringify({
   '@context': 'https://schema.org',
@@ -47,10 +49,10 @@
       'name': 'Fanzines',
       'url': siteOriginUrl,
       'inLanguage': lang,
-      'description': i18n.t('app.description'),
-      ...(isEnglish
-        ? { translationOfWork: { '@id': `${siteUrl}/#website` } }
-        : { workTranslation: { '@id': `${siteUrl}/en#website` } }),
+      'description': t('app.description'),
+      ...(locale.isDefault
+        ? { workTranslation: workTranslations }
+        : { translationOfWork: { '@id': `${siteUrl}/#website` } }),
     },
     {
       '@id': `${pageUrl}#webpage`,

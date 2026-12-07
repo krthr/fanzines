@@ -5,6 +5,8 @@ import Icon from '~/components/ui/icon.vue'
 export type DropdownItem = {
   label: string
   icon?: string
+  lang?: string
+  active?: boolean
   onSelect: () => void
 }
 
@@ -175,12 +177,21 @@ onBeforeUnmount(() => {
           type="button"
           role="menuitem"
           class="ui-dropdown-item"
+          :class="{ 'is-active': item.active }"
+          :lang="item.lang"
+          :aria-current="item.active ? 'true' : undefined"
           :tabindex="index === activeIndex ? 0 : -1"
           @mouseenter="activeIndex = index"
           @click="selectItem(item)"
         >
           <Icon v-if="item.icon" :name="item.icon" class="ui-dropdown-icon" aria-hidden="true" />
           <span>{{ item.label }}</span>
+          <Icon
+            v-if="item.active"
+            name="i-lucide-check"
+            class="ui-dropdown-check"
+            aria-hidden="true"
+          />
         </button>
       </div>
     </Teleport>
@@ -238,6 +249,14 @@ onBeforeUnmount(() => {
   flex: none;
   width: 16px;
   height: 16px;
+  color: var(--ink-dark);
+}
+
+.ui-dropdown-check {
+  flex: none;
+  width: 15px;
+  height: 15px;
+  margin-left: auto;
   color: var(--ink-dark);
 }
 </style>

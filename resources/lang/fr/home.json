@@ -1,0 +1,100 @@
+{
+  "seo": {
+    "title": "Créez et imprimez un fanzine A4",
+    "description": "Fanzines est un éditeur pour mettre en page un fanzine pliable sur une seule feuille A4 : ajoutez textes et images, puis exportez-le en PDF.",
+    "socialDescription": "Un éditeur simple pour concevoir, prévisualiser, imprimer et plier votre propre fanzine.",
+    "imageAlt": "Un fanzine plié et les outils d'édition dans Fanzines"
+  },
+  "anchors": {
+    "content": "contenu",
+    "how": "comment-ca-marche",
+    "print": "imprimer",
+    "faq": "questions"
+  },
+  "skip": "Aller au contenu",
+  "nav": {
+    "label": "Sections",
+    "how": "Comment ça marche",
+    "print": "Imprimer",
+    "editor": "Ouvrir l'éditeur"
+  },
+  "hero": {
+    "tag": "Gratuit · Sans inscription · 1 feuille A4",
+    "title": "Une feuille.\nHuit pages.\nVotre fanzine.",
+    "lede": "Mettez en page les huit volets dans votre navigateur et exportez un PDF prêt à imprimer. Une seule entaille au milieu, quelques plis, et votre fanzine de poche est prêt.",
+    "cta": "Créer mon fanzine",
+    "more": "Voir comment l'imprimer",
+    "foldedAlt": "Un fanzine déplié sur une table",
+    "handAlt": "Un petit fanzine ouvert dans une main",
+    "sticker": "fait avec une seule feuille"
+  },
+  "how": {
+    "title": "Du navigateur\nà la table.",
+    "intro": "L'éditeur place automatiquement les pages sur la feuille A4, y compris la rangée du haut à l'envers.",
+    "sheetLabel": "Feuille A4 · elle s'imprime ainsi",
+    "sheetAlt": "Feuille A4 : en haut, les pages 6, 5, 4 et 3 à l'envers ; en bas, quatrième de couverture, couverture, 1 et 2.",
+    "sheetNote": "la rangée du haut s'imprime à l'envers · coupez seulement la ligne centrale",
+    "steps": {
+      "design": {
+        "title": "Composez chaque page",
+        "text": "Importez des photos, écrivez et déplacez, pivotez ou redimensionnez chaque élément directement sur la page."
+      },
+      "download": {
+        "title": "Téléchargez le PDF",
+        "text": "Les huit pages sortent dans le bon ordre sur une feuille A4 paysage, avec repères de coupe et de pliage."
+      },
+      "print": {
+        "title": "Imprimez, coupez, pliez",
+        "text": "N'importe quelle imprimante A4 convient. Imprimez à 100 %, coupez la ligne centrale et pliez en petit livret."
+      }
+    }
+  },
+  "feature": {
+    "eyebrow": "L'éditeur",
+    "title": "Pensé pour une\nseule feuille A4.",
+    "intro": "Les huit pages en un coup d'œil, des mesures en millimètres et une vue d'ensemble de la planche avant le téléchargement.",
+    "shotAlt": "L'éditeur Fanzines : les huit pages en miniatures à gauche, la couverture sur le plan de travail et les options de l'image sélectionnée à droite",
+    "list": {
+      "guides": "Repères de coupe et de pliage",
+      "collage": "Photos, texte et collage libre",
+      "pdf": "PDF prêt à imprimer",
+      "noAccount": "Sans compte, rien à installer"
+    }
+  },
+  "faq": {
+    "title": "Avant de\ncommencer.",
+    "sticker": "5 questions, 5 réponses",
+    "items": {
+      "need": {
+        "question": "De quoi ai-je besoin ?",
+        "answer": "D'une imprimante A4 (chez vous ou en imprimerie), d'une feuille de papier et d'une paire de ciseaux."
+      },
+      "account": {
+        "question": "Dois-je créer un compte ?",
+        "answer": "Non. Ouvrez l'éditeur et commencez à créer."
+      },
+      "blackAndWhite": {
+        "question": "Puis-je l'imprimer en noir et blanc ?",
+        "answer": "Oui. Le PDF s'imprime proprement aussi bien en couleur qu'en noir et blanc."
+      },
+      "fold": {
+        "question": "Comment le plier ?",
+        "answer": "Le PDF inclut des repères de coupe et de pliage. Pliez dans la longueur, coupez la ligne centrale et refermez comme un livre."
+      },
+      "origin": {
+        "question": "D'où vient ce pliage ?",
+        "answer": "C'est un pliage traditionnel sur une seule feuille utilisé par les créateurs de fanzines depuis des décennies. {pocketmod} l'a fait connaître sur le web il y a des années, et {bookbinder} le propose parmi d'autres formats. Pour que les pages se lisent dans l'ordre une fois pliées, la moitié doit être placée à l'envers sur la feuille (c'est l'imposition), ce que Fanzines gère automatiquement."
+      }
+    }
+  },
+  "cta": {
+    "title": "Commencez par une\ncouverture et une image.",
+    "button": "Créer un fanzine gratuitement",
+    "note": "Gratuit, dans votre navigateur, sans compte.",
+    "photoAlt": "Une table de travail avec des photos imprimées, un cutter, une règle et des ciseaux"
+  },
+  "footer": {
+    "by": "Par Wilson Tovar",
+    "repo": "Open source sur GitHub"
+  }
+}

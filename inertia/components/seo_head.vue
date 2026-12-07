@@ -3,7 +3,6 @@ import { computed } from 'vue'
 import { Head } from '@inertiajs/vue3'
 import { useI18n } from '~/composables/use_i18n'
 import { useLocalizedImage } from '~/composables/use_localized_image'
-import { getLocaleMeta } from '~/i18n'
 
 const props = defineProps<{
   path: '/' | '/editor'
@@ -16,16 +15,40 @@ const props = defineProps<{
 
 const SITE_URL = 'https://fanzines.app'
 
-const { locale, isEnglish } = useI18n()
+const { locales, currentLocale } = useI18n()
 const localizedImage = useLocalizedImage()
 
-const esUrl = computed(() => `${SITE_URL}${props.path}`)
-const enUrl = computed(() =>
-  props.path === '/' ? `${SITE_URL}/en` : `${SITE_URL}/en${props.path}`
+function urlForLocale(code: string, isDefault: boolean): string {
+  if (isDefault) return `${SITE_URL}${props.path}`
+  return props.path === '/' ? `${SITE_URL}/${code}` : `${SITE_URL}/${code}${props.path}`
+}
+
+const defaultLocale = computed(
+  () => locales.value.find((item) => item.isDefault) ?? locales.value[0]
 )
-const canonicalUrl = computed(() => (isEnglish.value ? enUrl.value : esUrl.value))
-const ogLocale = computed(() => getLocaleMeta(locale.value).language.replace('-', '_'))
-const ogAlternateLocale = computed(() => (isEnglish.value ? 'es_CO' : 'en_US'))
+const defaultUrl = computed(() =>
+  defaultLocale.value ? urlForLocale(defaultLocale.value.code, true) : `${SITE_URL}${props.path}`
+)
+const canonicalUrl = computed(() =>
+  currentLocale.value
+    ? urlForLocale(currentLocale.value.code, currentLocale.value.isDefault)
+    : defaultUrl.value
+)
+const alternates = computed(() =>
+  locales.value.flatMap((item) => {
+    const href = urlForLocale(item.code, item.isDefault)
+    return [
+      { hreflang: item.baseLanguage, href },
+      { hreflang: item.language, href },
+    ]
+  })
+)
+const ogLocale = computed(() => (currentLocale.value?.language ?? 'es-CO').replace('-', '_'))
+const ogAlternateLocales = computed(() =>
+  locales.value
+    .filter((item) => item.code !== currentLocale.value?.code)
+    .map((item) => item.language.replace('-', '_'))
+)
 const ogDescription = computed(() => props.socialDescription ?? props.description)
 const socialImage = computed(() => localizedImage(`${SITE_URL}/images/og-fanzines.webp`))
 </script>
@@ -35,11 +58,14 @@ const socialImage = computed(() => localizedImage(`${SITE_URL}/images/og-fanzine
     <meta name="description" :content="description" />
     <meta name="robots" content="index, follow" />
     <link rel="canonical" :href="canonicalUrl" />
-    <link rel="alternate" hreflang="es" :href="esUrl" />
-    <link rel="alternate" hreflang="es-CO" :href="esUrl" />
-    <link rel="alternate" hreflang="en" :href="enUrl" />
-    <link rel="alternate" hreflang="en-US" :href="enUrl" />
-    <link rel="alternate" hreflang="x-default" :href="esUrl" />
+    <link
+      v-for="alt in alternates"
+      :key="alt.hreflang"
+      rel="alternate"
+      :hreflang="alt.hreflang"
+      :href="alt.href"
+    />
+    <link rel="alternate" hreflang="x-default" :href="defaultUrl" />
     <slot />
     <meta property="og:title" :content="socialTitle" />
     <meta property="og:description" :content="ogDescription" />
@@ -47,7 +73,12 @@ const socialImage = computed(() => localizedImage(`${SITE_URL}/images/og-fanzine
     <meta property="og:site_name" content="Fanzines" />
     <meta property="og:url" :content="canonicalUrl" />
     <meta property="og:locale" :content="ogLocale" />
-    <meta property="og:locale:alternate" :content="ogAlternateLocale" />
+    <meta
+      v-for="altLocale in ogAlternateLocales"
+      :key="altLocale"
+      property="og:locale:alternate"
+      :content="altLocale"
+    />
     <meta property="og:image" :content="socialImage" />
     <meta property="og:image:alt" :content="imageAlt" />
     <meta name="twitter:card" content="summary_large_image" />

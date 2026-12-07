@@ -8,7 +8,16 @@ test.group('Fanzines landing and locale switching', () => {
     route,
     assert,
   }) => {
-    const routesToCheck = [route('home'), route('en.home'), route('editor'), route('en.editor')]
+    const routesToCheck = [
+      route('home'),
+      route('editor'),
+      route('localized.home', { locale: 'en' }),
+      route('localized.editor', { locale: 'en' }),
+      route('localized.home', { locale: 'fr' }),
+      route('localized.editor', { locale: 'fr' }),
+      route('localized.home', { locale: 'pt-br' }),
+      route('localized.editor', { locale: 'pt-br' }),
+    ]
 
     const warnings: string[] = []
     for (const target of routesToCheck) {
@@ -30,7 +39,7 @@ test.group('Fanzines landing and locale switching', () => {
     assert.deepEqual(warnings, [])
   })
 
-  test('renders the Spanish landing page at / and switches to English at /en', async ({
+  test('renders the Spanish landing page at / and switches across supported languages', async ({
     visit,
     route,
   }) => {
@@ -40,21 +49,36 @@ test.group('Fanzines landing and locale switching', () => {
     await page.assertTitleContains('Crea y exporta un fanzine A4')
     await page.assertVisible(page.getByRole('link', { name: 'Crear mi fanzine', exact: true }))
 
-    await page.getByRole('link', { name: 'English', exact: true }).first().click()
+    await page.getByRole('button', { name: 'Idioma: Español', exact: true }).first().click()
+    await page.getByRole('menuitem', { name: 'English', exact: true }).click()
 
-    await page.assertPath(route('en.home'))
+    await page.assertPath(route('localized.home', { locale: 'en' }))
     await page.assertTitleContains('Make and print an A4 zine')
     await page.assertVisible(page.getByRole('link', { name: 'Make my zine', exact: true }))
+
+    await page.getByRole('button', { name: 'Language: English', exact: true }).first().click()
+    await page.getByRole('menuitem', { name: 'Français', exact: true }).click()
+
+    await page.assertPath(route('localized.home', { locale: 'fr' }))
+    await page.assertTitleContains('Créez et imprimez un fanzine A4')
+    await page.assertVisible(page.getByRole('link', { name: 'Créer mon fanzine', exact: true }))
+
+    await page.getByRole('button', { name: 'Langue: Français', exact: true }).first().click()
+    await page.getByRole('menuitem', { name: 'Português (Brasil)', exact: true }).click()
+
+    await page.assertPath(route('localized.home', { locale: 'pt-br' }))
+    await page.assertTitleContains('Crie e imprima um fanzine A4')
+    await page.assertVisible(page.getByRole('link', { name: 'Criar meu fanzine', exact: true }))
   })
 
   test('navigates from the landing page to the editor in the current language', async ({
     visit,
     route,
   }) => {
-    const page = await visit(route('en.home'))
+    const page = await visit(route('localized.home', { locale: 'en' }))
     await page.getByRole('link', { name: 'Open editor', exact: true }).click()
 
-    await page.assertPath(route('en.editor'))
+    await page.assertPath(route('localized.editor', { locale: 'en' }))
     await page.assertVisible(page.getByRole('heading', { name: 'Zine editor', exact: true }))
   })
 
@@ -72,8 +96,12 @@ test.group('Fanzines landing and locale switching', () => {
     assert.include(sitemapBody, '<urlset')
     assert.include(sitemapBody, 'hreflang="es-CO"')
     assert.include(sitemapBody, 'hreflang="en-US"')
+    assert.include(sitemapBody, 'hreflang="fr-FR"')
+    assert.include(sitemapBody, 'hreflang="pt-BR"')
     assert.include(sitemapBody, '/editor</loc>')
     assert.include(sitemapBody, '/en/editor</loc>')
+    assert.include(sitemapBody, '/fr/editor</loc>')
+    assert.include(sitemapBody, '/pt-br/editor</loc>')
 
     const robotsResponse = await page.context().request.get('/robots.txt')
     const robotsBody = await robotsResponse.text()
@@ -104,7 +132,11 @@ test.group('Fanzines landing and locale switching', () => {
     assert.include(html, 'lang="es-CO"')
     assert.include(html, 'hreflang="es"')
     assert.include(html, 'hreflang="en"')
+    assert.include(html, 'hreflang="fr"')
+    assert.include(html, 'hreflang="pt-BR"')
     assert.include(html, 'og:locale:alternate" content="en_US"')
+    assert.include(html, 'og:locale:alternate" content="fr_FR"')
+    assert.include(html, 'og:locale:alternate" content="pt_BR"')
     assert.include(html, 'rel="describedby" href="/llms.txt"')
     assert.include(html, '"@type":"WebApplication"')
     assert.include(html, '"@type":"WebSite"')
@@ -114,7 +146,7 @@ test.group('Fanzines landing and locale switching', () => {
 
 test.group('Fanzines editor', () => {
   test('adds text and updates the filled page counter', async ({ visit, route }) => {
-    const page = await visit(route('en.editor'))
+    const page = await visit(route('localized.editor', { locale: 'en' }))
 
     await page.assertVisible(page.getByRole('button', { name: 'Text', exact: true }))
     await page.getByRole('button', { name: 'Text', exact: true }).click()
@@ -132,7 +164,7 @@ test.group('Fanzines editor', () => {
     visit,
     route,
   }) => {
-    const page = await visit(route('en.editor'))
+    const page = await visit(route('localized.editor', { locale: 'en' }))
 
     await page.getByRole('button', { name: 'Text', exact: true }).click()
 
@@ -147,7 +179,7 @@ test.group('Fanzines editor', () => {
   })
 
   test('removes an empty text element when cleared and blurred', async ({ visit, route }) => {
-    const page = await visit(route('en.editor'))
+    const page = await visit(route('localized.editor', { locale: 'en' }))
 
     await page.getByRole('button', { name: 'Text', exact: true }).click()
 
@@ -165,7 +197,7 @@ test.group('Fanzines editor', () => {
     visit,
     route,
   }) => {
-    const page = await visit(route('en.editor'))
+    const page = await visit(route('localized.editor', { locale: 'en' }))
 
     await page.getByRole('button', { name: 'Shape', exact: true }).click()
     await page.getByRole('menuitem', { name: 'Rectangle', exact: true }).click()
@@ -193,7 +225,7 @@ test.group('Fanzines editor', () => {
   })
 
   test('uploads an image file and resets the zine after confirmation', async ({ visit, route }) => {
-    const page = await visit(route('en.editor'))
+    const page = await visit(route('localized.editor', { locale: 'en' }))
     const fixturePath = app.makePath('tests/fixtures/blue-600x300.png')
 
     const fileChooserPromise = page.waitForEvent('filechooser')
@@ -211,7 +243,7 @@ test.group('Fanzines editor', () => {
   })
 
   test('applies a page layout and undoes it via the toast action', async ({ visit, route }) => {
-    const page = await visit(route('en.editor'))
+    const page = await visit(route('localized.editor', { locale: 'en' }))
 
     await page
       .getByRole('button', { name: 'Add Classic cover to the front cover', exact: true })
@@ -225,7 +257,7 @@ test.group('Fanzines editor', () => {
   })
 
   test('navigates between pages and opens sheet review mode', async ({ visit, route }) => {
-    const page = await visit(route('en.editor'))
+    const page = await visit(route('localized.editor', { locale: 'en' }))
 
     await page.getByTestId('page-tile-p1').click()
     await page.assertVisible(page.getByRole('heading', { name: 'Page 1', exact: true }))
@@ -243,7 +275,7 @@ test.group('Fanzines editor', () => {
     route,
     assert,
   }) => {
-    const page = await visit(route('en.editor'))
+    const page = await visit(route('localized.editor', { locale: 'en' }))
 
     await page
       .getByRole('button', { name: 'Add Classic cover to the front cover', exact: true })
@@ -267,7 +299,7 @@ test.group('Fanzines editor', () => {
     visit,
     route,
   }) => {
-    const page = await visit(route('en.editor'))
+    const page = await visit(route('localized.editor', { locale: 'en' }))
     await page.setViewportSize({ width: 360, height: 700 })
 
     const shapeTrigger = page.getByRole('button', { name: '+ Shape', exact: true })
@@ -309,9 +341,22 @@ test.group('Fanzines editor', () => {
     const page = await visit(route('editor'))
 
     await page.assertVisible(page.getByRole('heading', { name: 'Editor de fanzines', exact: true }))
-    await page.getByRole('link', { name: 'English', exact: true }).click()
+    await page.getByRole('button', { name: 'Idioma: Español', exact: true }).click()
+    await page.getByRole('menuitem', { name: 'English', exact: true }).click()
 
-    await page.assertPath(route('en.editor'))
+    await page.assertPath(route('localized.editor', { locale: 'en' }))
     await page.assertVisible(page.getByRole('heading', { name: 'Zine editor', exact: true }))
+
+    await page.getByRole('button', { name: 'Language: English', exact: true }).click()
+    await page.getByRole('menuitem', { name: 'Français', exact: true }).click()
+
+    await page.assertPath(route('localized.editor', { locale: 'fr' }))
+    await page.assertVisible(page.getByRole('heading', { name: 'Éditeur de fanzine', exact: true }))
+
+    await page.getByRole('button', { name: 'Langue: Français', exact: true }).click()
+    await page.getByRole('menuitem', { name: 'Português (Brasil)', exact: true }).click()
+
+    await page.assertPath(route('localized.editor', { locale: 'pt-br' }))
+    await page.assertVisible(page.getByRole('heading', { name: 'Editor de fanzine', exact: true }))
   })
 })

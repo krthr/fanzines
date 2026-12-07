@@ -1,23 +1,7 @@
-export type AppLocale = 'es' | 'en'
-
-export type LocaleMeta = {
-  code: AppLocale
-  language: string
-  name: string
-}
-
-export const LOCALES: readonly LocaleMeta[] = [
-  { code: 'es', language: 'es-CO', name: 'Español' },
-  { code: 'en', language: 'en-US', name: 'English' },
-] as const
-
-export function getLocaleMeta(code: AppLocale): LocaleMeta {
-  return LOCALES.find((item) => item.code === code) ?? LOCALES[0]
-}
-
 export type I18nParams = Record<string, string | number | boolean | null | undefined>
 
 const pluralRulesCache = new Map<string, Intl.PluralRules>()
+const numberFormatCache = new Map<string, Intl.NumberFormat>()
 
 function getPluralRules(language: string): Intl.PluralRules {
   let rules = pluralRulesCache.get(language)
@@ -26,6 +10,15 @@ function getPluralRules(language: string): Intl.PluralRules {
     pluralRulesCache.set(language, rules)
   }
   return rules
+}
+
+function formatNumber(language: string, value: number): string {
+  let formatter = numberFormatCache.get(language)
+  if (!formatter) {
+    formatter = new Intl.NumberFormat(language)
+    numberFormatCache.set(language, formatter)
+  }
+  return formatter.format(value)
 }
 
 function parsePluralOptions(body: string): Record<string, string> {
@@ -70,7 +63,7 @@ function interpolateTemplate(
   while (index < template.length) {
     const ch = template[index]
     if (ch === '#' && pluralCount !== undefined) {
-      result += String(pluralCount)
+      result += formatNumber(language, pluralCount)
       index++
       continue
     }
@@ -118,7 +111,7 @@ function interpolateTemplate(
 
 export function formatI18nMessage(
   translations: Record<string, string>,
-  locale: AppLocale,
+  language: string,
   key: string,
   data?: I18nParams | number
 ): string {
@@ -129,7 +122,6 @@ export function formatI18nMessage(
     return raw
   }
 
-  const language = getLocaleMeta(locale).language
   const params: I18nParams = typeof data === 'number' ? { count: data } : (data ?? {})
   return interpolateTemplate(raw, language, params)
 }

@@ -47,26 +47,26 @@ export interface Registry {
       rawResponse: ExtractRawResponse<unknown>
     }
   }
-  'en.home': {
+  'localized.home': {
     methods: ["GET","HEAD"]
-    pattern: '/en'
+    pattern: '/:locale'
     types: {
       body: {}
-      paramsTuple: []
-      params: {}
+      paramsTuple: [ParamValue]
+      params: { locale: ParamValue }
       query: {}
       response: unknown
       errorResponse: unknown
       rawResponse: ExtractRawResponse<unknown>
     }
   }
-  'en.editor': {
+  'localized.editor': {
     methods: ["GET","HEAD"]
-    pattern: '/en/editor'
+    pattern: '/:locale/editor'
     types: {
       body: {}
-      paramsTuple: []
-      params: {}
+      paramsTuple: [ParamValue]
+      params: { locale: ParamValue }
       query: {}
       response: unknown
       errorResponse: unknown
