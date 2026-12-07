@@ -16,7 +16,7 @@ export default class InertiaMiddleware extends BaseInertiaMiddleware {
      * In that case, we must always assume that HttpContext is not fully hydrated
      * with all the properties
      */
-    const { auth, i18n } = ctx as Partial<HttpContext>
+    const { auth, i18n, request } = ctx as Partial<HttpContext>
 
     const activeI18n = i18n ?? i18nManager.locale()
     const locale: AppLocale =
@@ -31,6 +31,9 @@ export default class InertiaMiddleware extends BaseInertiaMiddleware {
      */
     return {
       errors: ctx.inertia.always(this.getValidationErrors(ctx)),
+      lastLoginMethod: ctx.inertia.always(
+        request?.cookie('last_login_method') as string | undefined
+      ),
       locale: ctx.inertia.always(locale),
       locales: ctx.inertia.once(() => [...LOCALES]),
       translations: ctx.inertia.always(translations),

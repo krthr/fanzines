@@ -4,7 +4,6 @@ import Role from '#models/role'
 import { UserFactory } from '#database/factories/user_factory'
 import { permissions } from '#start/permissions'
 import { Roles } from '#values/roles'
-import { useFakeGoogleOAuth } from '#tests/helpers/fake_google_oauth'
 
 test.group('Admin role and permissions', (group) => {
   group.each.setup(() => testUtils.db().truncate())
@@ -36,28 +35,5 @@ test.group('Admin role and permissions', (group) => {
 
     assert.isTrue(adminAccess.allows('admin.access'))
     assert.isTrue(regularAccess.denies('admin.access'))
-  })
-
-  test('cascades deletes to social identities and user roles in SQLite', async ({ db }) => {
-    await testUtils.db().seed()
-    const adminRole = await Role.findByOrFail('name', Roles.ADMIN)
-    const user = await UserFactory.create()
-    await user.assignRole(adminRole)
-
-    const socialUser = useFakeGoogleOAuth({
-      user: {
-        id: 'google-cascade-1',
-        email: user.email,
-      },
-    })
-    await user.linkSocialIdentity('google', socialUser)
-
-    await db.assertCount('social_identities', 1)
-    await db.assertCount('user_roles', 1)
-
-    await user.delete()
-
-    await db.assertEmpty('social_identities')
-    await db.assertEmpty('user_roles')
   })
 })

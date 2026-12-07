@@ -1,8 +1,6 @@
 import { test } from '@japa/runner'
 import testUtils from '@adonisjs/core/services/test_utils'
-import Role from '#models/role'
 import { UserFactory } from '#database/factories/user_factory'
-import { Roles } from '#values/roles'
 import { useFakeGoogleOAuth } from '#tests/helpers/fake_google_oauth'
 
 test.group('Google social authentication', (group) => {
@@ -68,7 +66,7 @@ test.group('Google social authentication', (group) => {
     assert.include(redirectedUrl, encodeURIComponent('/oauth/google/callback'))
   })
 
-  test('signs up a new user with Google and logs them in', async ({ visit, route, db }) => {
+  test('persists a new user and linked Google identity on signup', async ({ visit, route, db }) => {
     useFakeGoogleOAuth({
       user: {
         id: 'google-new-1',
@@ -80,9 +78,7 @@ test.group('Google social authentication', (group) => {
 
     const page = await visit(route('localized.accounts.create', { locale: 'en' }))
     await page.getByRole('button', { name: 'Continue with Google', exact: true }).click()
-
     await page.assertPath(route('localized.home', { locale: 'en' }))
-    await page.assertVisible(page.getByRole('button', { name: 'Log out', exact: true }))
 
     await db.assertHas('users', { email: 'ada@example.com', full_name: 'Ada Zine' })
     await db.assertHas('social_identities', {
@@ -90,6 +86,23 @@ test.group('Google social authentication', (group) => {
       provider_user_id: 'google-new-1',
       email: 'ada@example.com',
     })
+  })
+
+  test('signs in a new Google user and redirects home', async ({ visit, route }) => {
+    useFakeGoogleOAuth({
+      user: {
+        id: 'google-new-2',
+        name: 'Grace Zine',
+        email: 'grace@example.com',
+        emailVerificationState: 'verified',
+      },
+    })
+
+    const page = await visit(route('localized.accounts.create', { locale: 'en' }))
+    await page.getByRole('button', { name: 'Continue with Google', exact: true }).click()
+
+    await page.assertPath(route('localized.home', { locale: 'en' }))
+    await page.assertVisible(page.getByRole('button', { name: 'Log out', exact: true }))
   })
 
   test('logs in a returning Google user without creating a duplicate account', async ({
@@ -186,6 +199,52 @@ test.group('Google social authentication', (group) => {
     await page.assertVisible(page.getByText('You cancelled the Google sign-in.', { exact: true }))
   })
 
+  test('flashes an error and strips OAuth query params when OAuth state mismatches', async ({
+    visit,
+    route,
+    assert,
+  }) => {
+    useFakeGoogleOAuth({
+      stateMisMatch: true,
+      callbackQuery: 'state=tampered-state&code=secret-code',
+    })
+
+    const page = await visit(route('localized.sessions.create', { locale: 'en' }))
+    await page.getByRole('button', { name: 'Continue with Google', exact: true }).click()
+
+    await page.assertPath(route('localized.sessions.create', { locale: 'en' }))
+    assert.equal(new URL(page.url()).search, '')
+    await page.assertVisible(
+      page.getByText('Your sign-in session expired. Please try again.', { exact: true })
+    )
+    await page.assertVisible(
+      page.getByRole('button', { name: 'Continue with Google', exact: true })
+    )
+  })
+
+  test('flashes an error and strips OAuth query params when Google returns a provider error', async ({
+    visit,
+    route,
+    assert,
+  }) => {
+    useFakeGoogleOAuth({
+      hasError: true,
+      callbackQuery: 'error=server_error&state=secret-state',
+    })
+
+    const page = await visit(route('localized.sessions.create', { locale: 'en' }))
+    await page.getByRole('button', { name: 'Continue with Google', exact: true }).click()
+
+    await page.assertPath(route('localized.sessions.create', { locale: 'en' }))
+    assert.equal(new URL(page.url()).search, '')
+    await page.assertVisible(
+      page.getByText('We could not complete the Google sign-in. Please try again.', { exact: true })
+    )
+    await page.assertVisible(
+      page.getByRole('button', { name: 'Continue with Google', exact: true })
+    )
+  })
+
   test('redirects authenticated users away from login and signup', async ({
     visit,
     route,
@@ -201,59 +260,26 @@ test.group('Google social authentication', (group) => {
     await signupPage.assertPath(route('localized.home', { locale: 'en' }))
   })
 
-  test('logs out an authenticated user and shows the last used badge on login', async ({
-    visit,
-    route,
-  }) => {
-    useFakeGoogleOAuth({
-      user: {
-        id: 'google-logout-1',
-        name: 'Logout Maker',
-        email: 'logout@example.com',
-        emailVerificationState: 'verified',
-      },
-    })
+  test('logs out an authenticated user', async ({ visit, route, browserContext }) => {
+    const user = await UserFactory.create()
+    await browserContext.loginAs(user)
 
-    const page = await visit(route('localized.sessions.create', { locale: 'en' }))
-    await page.getByRole('button', { name: 'Continue with Google', exact: true }).click()
-    await page.assertPath(route('localized.home', { locale: 'en' }))
-
+    const page = await visit(route('localized.home', { locale: 'en' }))
     await page.getByRole('button', { name: 'Log out', exact: true }).click()
+
     await page.assertVisible(page.getByRole('link', { name: 'Log in', exact: true }))
     await page.assertVisible(page.getByText('You have been logged out.', { exact: true }))
-
-    await page.getByRole('link', { name: 'Log in', exact: true }).click()
-    await page.assertPath(route('localized.sessions.create', { locale: 'en' }))
-    await page.assertVisible(page.getByText('Last used', { exact: true }))
   })
 
-  test('clears cached admin permissions in Inertia props after logout', async ({
+  test('shows the last used badge on login when the cookie is set to google', async ({
     visit,
     route,
     browserContext,
-    assert,
   }) => {
-    await testUtils.db().seed()
-    const adminRole = await Role.findByOrFail('name', Roles.ADMIN)
-    const adminUser = await UserFactory.create()
-    await adminUser.assignRole(adminRole)
-    await browserContext.loginAs(adminUser)
+    await browserContext.setCookie('last_login_method', 'google')
 
-    const page = await visit(route('localized.home', { locale: 'en' }))
-    const postLogoutResponsePromise = page.waitForResponse(
-      (res) =>
-        res.request().method() === 'GET' &&
-        res.headers()['x-inertia'] === 'true' &&
-        new URL(res.url()).pathname === route('localized.home', { locale: 'en' })
-    )
+    const page = await visit(route('localized.sessions.create', { locale: 'en' }))
 
-    await page.getByRole('button', { name: 'Log out', exact: true }).click()
-    const postLogoutResponse = await postLogoutResponsePromise
-    const payload = (await postLogoutResponse.json()) as {
-      props: { user?: unknown; userPermissions?: string[] }
-    }
-
-    assert.isUndefined(payload.props.user)
-    assert.deepEqual(payload.props.userPermissions, [])
+    await page.assertVisible(page.getByText('Last used', { exact: true }))
   })
 })

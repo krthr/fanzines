@@ -9,7 +9,7 @@ const props = defineProps<{
   match?: 'all'
 }>()
 
-const page = usePage<{ userPermissions?: string[] }>()
+const page = usePage()
 const allowed = computed(() => hasAccess(page.props.userPermissions ?? [], props.for, props.match))
 </script>
 

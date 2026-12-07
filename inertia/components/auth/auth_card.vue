@@ -1,5 +1,6 @@
 <script setup lang="ts">
-import { Head } from '@inertiajs/vue3'
+import { computed } from 'vue'
+import { Head, usePage } from '@inertiajs/vue3'
 import { Form } from '@adonisjs/inertia/vue'
 import { useI18n } from '~/composables/use_i18n'
 import LocalizedLink from '~/components/localized_link.vue'
@@ -9,10 +10,11 @@ import { toLines } from '~/utils/text_lines'
 
 defineProps<{
   mode: 'login' | 'signup'
-  lastLoginMethod?: string
 }>()
 
 const { t } = useI18n()
+const page = usePage()
+const lastLoginMethod = computed(() => page.props.lastLoginMethod)
 </script>
 
 <template>
