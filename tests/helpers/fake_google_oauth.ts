@@ -12,6 +12,7 @@ export function useFakeGoogleOAuth(
     accessDenied?: boolean
     stateMisMatch?: boolean
     hasError?: boolean
+    callbackQuery?: string
     user?: Partial<AllyUserContract<GoogleToken>>
   } = {}
 ) {
@@ -50,7 +51,10 @@ export function useFakeGoogleOAuth(
         use() {
           return {
             async redirect() {
-              const callbackUrl = urlFor('social_auth.callback', { provider: 'google' })
+              const baseUrl = urlFor('social_auth.callback', { provider: 'google' })
+              const callbackUrl = options.callbackQuery
+                ? `${baseUrl}?${options.callbackQuery}`
+                : baseUrl
               if ('inertia' in ctx && ctx.inertia.requestInfo().isInertiaRequest) {
                 ctx.inertia.location(callbackUrl)
                 return

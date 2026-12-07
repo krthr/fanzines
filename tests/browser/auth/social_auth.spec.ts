@@ -1,6 +1,8 @@
 import { test } from '@japa/runner'
 import testUtils from '@adonisjs/core/services/test_utils'
+import Role from '#models/role'
 import { UserFactory } from '#database/factories/user_factory'
+import { Roles } from '#values/roles'
 import { useFakeGoogleOAuth } from '#tests/helpers/fake_google_oauth'
 
 test.group('Google social authentication', (group) => {
@@ -166,13 +168,21 @@ test.group('Google social authentication', (group) => {
     await db.assertEmpty('users')
   })
 
-  test('flashes an error when user cancels Google consent', async ({ visit, route }) => {
-    useFakeGoogleOAuth({ accessDenied: true })
+  test('flashes an error and strips OAuth query params when user cancels Google consent', async ({
+    visit,
+    route,
+    assert,
+  }) => {
+    useFakeGoogleOAuth({
+      accessDenied: true,
+      callbackQuery: 'error=access_denied&state=secret-state&code=secret-code',
+    })
 
     const page = await visit(route('localized.sessions.create', { locale: 'en' }))
     await page.getByRole('button', { name: 'Continue with Google', exact: true }).click()
 
     await page.assertPath(route('localized.sessions.create', { locale: 'en' }))
+    assert.equal(new URL(page.url()).search, '')
     await page.assertVisible(page.getByText('You cancelled the Google sign-in.', { exact: true }))
   })
 
@@ -215,5 +225,35 @@ test.group('Google social authentication', (group) => {
     await page.getByRole('link', { name: 'Log in', exact: true }).click()
     await page.assertPath(route('localized.sessions.create', { locale: 'en' }))
     await page.assertVisible(page.getByText('Last used', { exact: true }))
+  })
+
+  test('clears cached admin permissions in Inertia props after logout', async ({
+    visit,
+    route,
+    browserContext,
+    assert,
+  }) => {
+    await testUtils.db().seed()
+    const adminRole = await Role.findByOrFail('name', Roles.ADMIN)
+    const adminUser = await UserFactory.create()
+    await adminUser.assignRole(adminRole)
+    await browserContext.loginAs(adminUser)
+
+    const page = await visit(route('localized.home', { locale: 'en' }))
+    const postLogoutResponsePromise = page.waitForResponse(
+      (res) =>
+        res.request().method() === 'GET' &&
+        res.headers()['x-inertia'] === 'true' &&
+        new URL(res.url()).pathname === route('localized.home', { locale: 'en' })
+    )
+
+    await page.getByRole('button', { name: 'Log out', exact: true }).click()
+    const postLogoutResponse = await postLogoutResponsePromise
+    const payload = (await postLogoutResponse.json()) as {
+      props: { user?: unknown; userPermissions?: string[] }
+    }
+
+    assert.isUndefined(payload.props.user)
+    assert.deepEqual(payload.props.userPermissions, [])
   })
 })

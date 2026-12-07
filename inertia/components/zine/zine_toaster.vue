@@ -79,6 +79,23 @@ function runAction(toastId: number, action: ZineToastAction) {
   color: var(--ink-dark);
 }
 
+.zine-toast.is-error {
+  border-color: var(--orange);
+  background: var(--ink-dark);
+  box-shadow: 6px 6px 0 var(--acid);
+  color: var(--ink);
+}
+
+.zine-toast.is-error .zine-toast-title,
+.zine-toast.is-error .zine-toast-close:hover {
+  color: var(--ink);
+}
+
+.zine-toast.is-error .zine-toast-desc,
+.zine-toast.is-error .zine-toast-close {
+  color: var(--muted);
+}
+
 .zine-toast-body {
   display: flex;
   min-width: 0;
