@@ -3,4 +3,8 @@
  * DO NOT EDIT manually
  */
 
-export const controllers = {}
+export const controllers = {
+  Accounts: () => import('#controllers/accounts_controller'),
+  Sessions: () => import('#controllers/sessions_controller'),
+  SocialAuth: () => import('#controllers/social_auth_controller'),
+}

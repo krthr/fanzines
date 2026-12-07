@@ -17,7 +17,13 @@ function runAction(toastId: number, action: ZineToastAction) {
   <ClientOnly>
     <Teleport v-if="toasts.length > 0" to="body">
       <div class="zine-toaster" aria-live="polite">
-        <div v-for="item in toasts" :key="item.id" class="zine-toast ed-light" role="status">
+        <div
+          v-for="item in toasts"
+          :key="item.id"
+          class="zine-toast ed-light"
+          :class="{ 'is-error': item.color === 'error' }"
+          :role="item.color === 'error' ? 'alert' : 'status'"
+        >
           <div class="zine-toast-body">
             <p class="zine-toast-title">{{ item.title }}</p>
             <p v-if="item.description" class="zine-toast-desc">{{ item.description }}</p>
@@ -71,6 +77,23 @@ function runAction(toastId: number, action: ZineToastAction) {
   background: var(--ink);
   box-shadow: 6px 6px 0 var(--orange);
   color: var(--ink-dark);
+}
+
+.zine-toast.is-error {
+  border-color: var(--orange);
+  background: var(--ink-dark);
+  box-shadow: 6px 6px 0 var(--acid);
+  color: var(--ink);
+}
+
+.zine-toast.is-error .zine-toast-title,
+.zine-toast.is-error .zine-toast-close:hover {
+  color: var(--ink);
+}
+
+.zine-toast.is-error .zine-toast-desc,
+.zine-toast.is-error .zine-toast-close {
+  color: var(--muted);
 }
 
 .zine-toast-body {

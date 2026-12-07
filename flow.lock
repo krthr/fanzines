@@ -10,7 +10,10 @@
     "@adonisjs/lucid",
     "@adonisjs/session",
     "@vinejs/vine",
-    "edge.js"
+    "edge.js",
+    "@adonisjs/bouncer",
+    "@adonisplus/permissions",
+    "@adonisplus/persona"
   ],
   "exclude": []
 }

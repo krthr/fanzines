@@ -11,12 +11,20 @@ test.group('Fanzines landing and locale switching', () => {
     const routesToCheck = [
       route('home'),
       route('editor'),
+      route('sessions.create'),
+      route('accounts.create'),
       route('localized.home', { locale: 'en' }),
       route('localized.editor', { locale: 'en' }),
+      route('localized.sessions.create', { locale: 'en' }),
+      route('localized.accounts.create', { locale: 'en' }),
       route('localized.home', { locale: 'fr' }),
       route('localized.editor', { locale: 'fr' }),
+      route('localized.sessions.create', { locale: 'fr' }),
+      route('localized.accounts.create', { locale: 'fr' }),
       route('localized.home', { locale: 'pt-br' }),
       route('localized.editor', { locale: 'pt-br' }),
+      route('localized.sessions.create', { locale: 'pt-br' }),
+      route('localized.accounts.create', { locale: 'pt-br' }),
     ]
 
     const warnings: string[] = []
@@ -118,10 +126,8 @@ test.group('Fanzines landing and locale switching', () => {
     assert.equal(llmsResponse.status(), 200)
     assert.include(llmsBody, '# Fanzines')
 
-    for (const removedPath of ['/login', '/signup', '/dashboard']) {
-      const removedResponse = await page.context().request.get(removedPath)
-      assert.equal(removedResponse.status(), 404)
-    }
+    const removedResponse = await page.context().request.get('/dashboard')
+    assert.equal(removedResponse.status(), 404)
   })
 
   test('renders full localized SEO metadata and JSON-LD graphs on landing pages', async ({

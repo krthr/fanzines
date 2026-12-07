@@ -16,6 +16,8 @@ services:
       APP_URL: ${SERVICE_URL_APP_3333:-http://localhost:3333}
       SESSION_DRIVER: ${SESSION_DRIVER:-cookie}
       DB_DATABASE: ${DB_DATABASE:-/data/db.sqlite3}
+      GOOGLE_CLIENT_ID: ${GOOGLE_CLIENT_ID}
+      GOOGLE_CLIENT_SECRET: ${GOOGLE_CLIENT_SECRET}
     volumes:
       - sqlite_data:/data
     healthcheck:
