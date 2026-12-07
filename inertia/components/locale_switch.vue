@@ -1,9 +1,9 @@
 <script setup lang="ts">
 import { computed } from 'vue'
 import { usePage } from '@inertiajs/vue3'
-import { useRouter } from '@adonisjs/inertia/vue'
+import { Link } from '@adonisjs/inertia/vue'
 import { useI18n } from '~/composables/use_i18n'
-import DropdownMenu, { type DropdownItem } from '~/components/ui/dropdown_menu.vue'
+import DropdownMenu from '~/components/ui/dropdown_menu.vue'
 import Icon from '~/components/ui/icon.vue'
 
 const props = withDefaults(
@@ -20,7 +20,6 @@ const props = withDefaults(
 
 const { locale, locales, currentLocale, t } = useI18n()
 const page = usePage()
-const router = useRouter()
 
 const isEditor = computed(() => page.component === 'editor')
 
@@ -34,30 +33,18 @@ const triggerAriaLabel = computed(() => {
   return name ? `${t('app.languageLabel')}: ${name}` : t('app.languageLabel')
 })
 
-const items = computed<DropdownItem[]>(() =>
-  locales.value.map((item) => ({
-    label: item.name,
-    lang: item.language,
-    active: item.code === locale.value,
-    onSelect: () => {
-      if (item.code === locale.value) return
-
-      if (item.isDefault) {
-        router.visit({ route: isEditor.value ? 'editor' : 'home' })
-        return
-      }
-
-      router.visit({
-        route: isEditor.value ? 'localized.editor' : 'localized.home',
-        routeParams: { locale: item.code },
-      })
-    },
-  }))
-)
+function linkAttrs(item: { code: string; language: string }) {
+  return {
+    'role': 'menuitem',
+    'hreflang': item.language,
+    'lang': item.language,
+    'aria-current': item.code === locale.value ? 'page' : undefined,
+  }
+}
 </script>
 
 <template>
-  <DropdownMenu v-if="currentLocale" :items="items" :side="props.side">
+  <DropdownMenu v-if="currentLocale" :side="props.side">
     <button
       type="button"
       class="locale-trigger"
@@ -67,6 +54,77 @@ const items = computed<DropdownItem[]>(() =>
       <span>{{ triggerLabel }}</span>
       <Icon name="i-lucide-chevron-down" class="locale-caret" aria-hidden="true" />
     </button>
+
+    <template #menu="{ close }">
+      <template v-for="item in locales" :key="item.code">
+        <Link
+          v-if="isEditor && item.isDefault"
+          route="editor"
+          class="ui-dropdown-item"
+          :class="{ 'is-active': item.code === locale }"
+          v-bind="linkAttrs(item)"
+          @click="close"
+        >
+          <span>{{ item.name }}</span>
+          <Icon
+            v-if="item.code === locale"
+            name="i-lucide-check"
+            class="ui-dropdown-check"
+            aria-hidden="true"
+          />
+        </Link>
+        <Link
+          v-else-if="isEditor"
+          route="localized.editor"
+          :params="{ locale: item.code }"
+          class="ui-dropdown-item"
+          :class="{ 'is-active': item.code === locale }"
+          v-bind="linkAttrs(item)"
+          @click="close"
+        >
+          <span>{{ item.name }}</span>
+          <Icon
+            v-if="item.code === locale"
+            name="i-lucide-check"
+            class="ui-dropdown-check"
+            aria-hidden="true"
+          />
+        </Link>
+        <Link
+          v-else-if="item.isDefault"
+          route="home"
+          class="ui-dropdown-item"
+          :class="{ 'is-active': item.code === locale }"
+          v-bind="linkAttrs(item)"
+          @click="close"
+        >
+          <span>{{ item.name }}</span>
+          <Icon
+            v-if="item.code === locale"
+            name="i-lucide-check"
+            class="ui-dropdown-check"
+            aria-hidden="true"
+          />
+        </Link>
+        <Link
+          v-else
+          route="localized.home"
+          :params="{ locale: item.code }"
+          class="ui-dropdown-item"
+          :class="{ 'is-active': item.code === locale }"
+          v-bind="linkAttrs(item)"
+          @click="close"
+        >
+          <span>{{ item.name }}</span>
+          <Icon
+            v-if="item.code === locale"
+            name="i-lucide-check"
+            class="ui-dropdown-check"
+            aria-hidden="true"
+          />
+        </Link>
+      </template>
+    </template>
   </DropdownMenu>
 </template>
 

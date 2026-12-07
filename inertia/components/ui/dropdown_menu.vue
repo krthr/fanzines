@@ -5,17 +5,16 @@ import Icon from '~/components/ui/icon.vue'
 export type DropdownItem = {
   label: string
   icon?: string
-  lang?: string
-  active?: boolean
   onSelect: () => void
 }
 
 const props = withDefaults(
   defineProps<{
-    items: DropdownItem[]
+    items?: DropdownItem[]
     side?: 'top' | 'bottom'
   }>(),
   {
+    items: () => [],
     side: 'bottom',
   }
 )
@@ -31,6 +30,10 @@ const menuStyle = ref<CSSProperties>({})
 
 function getTriggerElement(): HTMLElement | null {
   return triggerRef.value?.querySelector<HTMLElement>('button, [tabindex]') ?? triggerRef.value
+}
+
+function getMenuItems(): HTMLElement[] {
+  return Array.from(menuRef.value?.querySelectorAll<HTMLElement>('[role="menuitem"]') ?? [])
 }
 
 function syncTriggerAria() {
@@ -68,9 +71,8 @@ function toggle() {
 function close(restoreFocus = false) {
   if (!open.value) return
   open.value = false
-  if (restoreFocus) {
-    getTriggerElement()?.focus()
-  }
+  if (!restoreFocus) return
+  getTriggerElement()?.focus()
 }
 
 function selectItem(item: DropdownItem) {
@@ -93,19 +95,21 @@ function handleWindowKeydown(event: KeyboardEvent) {
 }
 
 function handleMenuKeydown(event: KeyboardEvent) {
-  if (!open.value || props.items.length === 0) return
+  if (!open.value) return
+  const menuItems = getMenuItems()
+  if (menuItems.length === 0) return
 
   if (event.key === 'ArrowDown') {
     event.preventDefault()
-    activeIndex.value = (activeIndex.value + 1) % props.items.length
-    focusActiveItem()
+    activeIndex.value = (activeIndex.value + 1) % menuItems.length
+    menuItems[activeIndex.value]?.focus()
     return
   }
 
   if (event.key === 'ArrowUp') {
     event.preventDefault()
-    activeIndex.value = (activeIndex.value - 1 + props.items.length) % props.items.length
-    focusActiveItem()
+    activeIndex.value = (activeIndex.value - 1 + menuItems.length) % menuItems.length
+    menuItems[activeIndex.value]?.focus()
     return
   }
 
@@ -115,12 +119,12 @@ function handleMenuKeydown(event: KeyboardEvent) {
 }
 
 function focusActiveItem() {
-  const buttons = menuRef.value?.querySelectorAll<HTMLButtonElement>('[role="menuitem"]')
-  buttons?.[activeIndex.value]?.focus()
+  getMenuItems()[activeIndex.value]?.focus()
 }
 
 function handleViewportChange() {
-  if (open.value) updatePosition()
+  if (!open.value) return
+  updatePosition()
 }
 
 watch(open, async (isOpen) => {
@@ -171,28 +175,21 @@ onBeforeUnmount(() => {
         role="menu"
         @keydown="handleMenuKeydown"
       >
-        <button
-          v-for="(item, index) in items"
-          :key="item.label"
-          type="button"
-          role="menuitem"
-          class="ui-dropdown-item"
-          :class="{ 'is-active': item.active }"
-          :lang="item.lang"
-          :aria-current="item.active ? 'true' : undefined"
-          :tabindex="index === activeIndex ? 0 : -1"
-          @mouseenter="activeIndex = index"
-          @click="selectItem(item)"
-        >
-          <Icon v-if="item.icon" :name="item.icon" class="ui-dropdown-icon" aria-hidden="true" />
-          <span>{{ item.label }}</span>
-          <Icon
-            v-if="item.active"
-            name="i-lucide-check"
-            class="ui-dropdown-check"
-            aria-hidden="true"
-          />
-        </button>
+        <slot name="menu" :close="() => close()">
+          <button
+            v-for="(item, index) in items"
+            :key="item.label"
+            type="button"
+            role="menuitem"
+            class="ui-dropdown-item"
+            :tabindex="index === activeIndex ? 0 : -1"
+            @mouseenter="activeIndex = index"
+            @click="selectItem(item)"
+          >
+            <Icon v-if="item.icon" :name="item.icon" class="ui-dropdown-icon" aria-hidden="true" />
+            <span>{{ item.label }}</span>
+          </button>
+        </slot>
       </div>
     </Teleport>
   </div>

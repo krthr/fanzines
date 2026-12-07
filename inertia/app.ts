@@ -23,9 +23,11 @@ createInertiaApp({
       const pageProps = event.detail.page.props
       currentLocale = pageProps.locale
       const active = pageProps.locales?.find((item) => item.code === currentLocale)
-      if (active) {
-        document.documentElement.lang = active.language
+      if (!active) {
+        return
       }
+
+      document.documentElement.lang = active.language
     })
 
     initZineAnalytics()
