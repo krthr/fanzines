@@ -271,6 +271,28 @@ test.group('Google social authentication', (group) => {
     await page.assertVisible(page.getByText('You have been logged out.', { exact: true }))
   })
 
+  test('records google as the last login method cookie after sign-in', async ({
+    visit,
+    route,
+    browserContext,
+    assert,
+  }) => {
+    useFakeGoogleOAuth({
+      user: {
+        id: 'google-last-used-1',
+        name: 'Cookie Maker',
+        email: 'cookie@example.com',
+        emailVerificationState: 'verified',
+      },
+    })
+
+    const page = await visit(route('localized.sessions.create', { locale: 'en' }))
+    await page.getByRole('button', { name: 'Continue with Google', exact: true }).click()
+
+    await page.assertPath(route('localized.home', { locale: 'en' }))
+    assert.equal(await browserContext.getCookie('last_login_method'), 'google')
+  })
+
   test('shows the last used badge on login when the cookie is set to google', async ({
     visit,
     route,
