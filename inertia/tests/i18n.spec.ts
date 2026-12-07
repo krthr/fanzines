@@ -18,7 +18,10 @@ test.group('formatI18nMessage', () => {
     const fr = loadFlattenedLocale('fr')
     const ptBr = loadFlattenedLocale('pt-br')
 
-    assert.equal(formatI18nMessage(es, 'es-CO', 'home.seo.title'), 'Crea y exporta un fanzine A4')
+    assert.equal(
+      formatI18nMessage(es, 'es-CO', 'home.seo.title'),
+      'Crea tu fanzine digital online gratis en hoja A4'
+    )
     assert.equal(formatI18nMessage(en, 'en-US', 'home.seo.title'), 'Make and print an A4 zine')
     assert.equal(
       formatI18nMessage(fr, 'fr-FR', 'home.seo.title'),

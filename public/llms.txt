@@ -11,7 +11,7 @@ Canonical Origin: https://fanzines.app/
 
 ## Pages (Español · es-CO)
 
-- [Crea y exporta un fanzine A4 | Fanzines](https://fanzines.app/): Fanzines es un editor para montar una publicación plegable en una hoja A4, añadir texto e imágenes, y exportarla como PDF.
+- [Crea tu fanzine digital online gratis en hoja A4 | Fanzines](https://fanzines.app/): Diseña un fanzine digital de 8 páginas online, gratis y sin registro. Añade fotos y texto, y descarga un PDF en hoja A4 listo para imprimir y doblar.
 - [Editor de fanzines A4 | Fanzines](https://fanzines.app/editor): Diseña un fanzine de ocho paneles en el navegador, revisa el pliego A4 y exporta un PDF listo para imprimir y doblar.
 
 ## Pages (English · en-US)

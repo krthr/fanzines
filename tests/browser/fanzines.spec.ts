@@ -46,7 +46,7 @@ test.group('Fanzines landing and locale switching', () => {
     const page = await visit(route('home'))
 
     await page.assertPath(route('home'))
-    await page.assertTitleContains('Crea y exporta un fanzine A4')
+    await page.assertTitleContains('Crea tu fanzine digital online gratis en hoja A4')
     await page.assertVisible(page.getByRole('link', { name: 'Crear mi fanzine', exact: true }))
 
     await page.getByRole('button', { name: 'Idioma: Español', exact: true }).first().click()
@@ -94,9 +94,13 @@ test.group('Fanzines landing and locale switching', () => {
     assert.equal(sitemapResponse.status(), 200)
     assert.include(sitemapResponse.headers()['content-type'] ?? '', 'xml')
     assert.include(sitemapBody, '<urlset')
+    assert.include(sitemapBody, 'hreflang="es"')
     assert.include(sitemapBody, 'hreflang="es-CO"')
+    assert.include(sitemapBody, 'hreflang="en"')
     assert.include(sitemapBody, 'hreflang="en-US"')
+    assert.include(sitemapBody, 'hreflang="fr"')
     assert.include(sitemapBody, 'hreflang="fr-FR"')
+    assert.include(sitemapBody, 'hreflang="pt"')
     assert.include(sitemapBody, 'hreflang="pt-BR"')
     assert.include(sitemapBody, '/editor</loc>')
     assert.include(sitemapBody, '/en/editor</loc>')
@@ -138,10 +142,46 @@ test.group('Fanzines landing and locale switching', () => {
     assert.include(html, 'og:locale:alternate" content="fr_FR"')
     assert.include(html, 'og:locale:alternate" content="pt_BR"')
     assert.include(html, 'rel="describedby" href="/llms.txt"')
+    const graphJsonLd = (await page.locator('#fanzines-graph-jsonld').textContent()) ?? ''
     assert.include(html, '"@type":"WebApplication"')
-    assert.include(html, '"@type":"WebSite"')
-    assert.include(html, '"@type":"WebPage"')
+    assert.include(html, '"isAccessibleForFree":true')
+    assert.include(html, '"@type":"Offer"')
+    assert.include(html, '"price":"0"')
+    assert.include(graphJsonLd, '"@type":"WebSite"')
+    assert.include(graphJsonLd, '"@type":"WebPage"')
+    assert.include(graphJsonLd, '"@type":"FAQPage"')
+    assert.include(graphJsonLd, 'PocketMod')
+    assert.include(graphJsonLd, 'Bookbinder JS')
+    assert.notInclude(graphJsonLd, '{pocketmod}')
+    assert.notInclude(graphJsonLd, '{bookbinder}')
   })
+
+  test('renders WebApplication JSON-LD without FAQPage on the editor page', async ({
+    visit,
+    route,
+    assert,
+  }) => {
+    const page = await visit(route('editor'))
+    const graphJsonLd = (await page.locator('#fanzines-graph-jsonld').textContent()) ?? ''
+
+    assert.include(await page.content(), '"@type":"WebApplication"')
+    assert.notInclude(graphJsonLd, '"@type":"FAQPage"')
+  })
+
+  test('permanently redirects legacy {from} to {to}')
+    .with([
+      { from: '/es', to: '/' },
+      { from: '/es/', to: '/' },
+      { from: '/es/editor', to: '/editor' },
+      { from: '/es/editor/', to: '/editor' },
+      { from: '/es?ref=gsc', to: '/?ref=gsc' },
+    ])
+    .run(async ({ browserContext, assert }, { from, to }) => {
+      const response = await browserContext.request.get(from, { maxRedirects: 0 })
+
+      assert.equal(response.status(), 301)
+      assert.equal(response.headers()['location'], to)
+    })
 })
 
 test.group('Fanzines editor', () => {
