@@ -1,5 +1,7 @@
 <script setup lang="ts">
 import { computed, nextTick, onBeforeUnmount, onMounted } from 'vue'
+import { usePage } from '@inertiajs/vue3'
+import { Form } from '@adonisjs/inertia/vue'
 import { useI18n } from '~/composables/use_i18n'
 import { useLocalizedImage } from '~/composables/use_localized_image'
 import FanzinesLayout from '~/layouts/fanzines.vue'
@@ -11,7 +13,9 @@ import { toLines } from '~/utils/text_lines'
 
 defineOptions({ layout: FanzinesLayout })
 
-const { t } = useI18n()
+const { t, locale, currentLocale } = useI18n()
+const page = usePage()
+const user = computed(() => page.props.user)
 const localizedImage = useLocalizedImage()
 
 const foldedZineSrcset =
@@ -172,6 +176,32 @@ onBeforeUnmount(() => {
         <a class="nav-link" :href="`#${t('home.anchors.how')}`">{{ t('home.nav.how') }}</a>
         <a class="nav-link" :href="`#${t('home.anchors.print')}`">{{ t('home.nav.print') }}</a>
         <LocaleSwitch class="nav-lang" short />
+        <template v-if="user">
+          <Form
+            v-if="currentLocale?.isDefault"
+            v-slot="{ processing }"
+            route="sessions.destroy"
+            class="nav-auth-form"
+          >
+            <button type="submit" class="nav-auth-link" :disabled="processing">
+              {{ t('auth.nav.logout') }}
+            </button>
+          </Form>
+          <Form
+            v-else
+            v-slot="{ processing }"
+            route="localized.sessions.destroy"
+            :params="{ locale }"
+            class="nav-auth-form"
+          >
+            <button type="submit" class="nav-auth-link" :disabled="processing">
+              {{ t('auth.nav.logout') }}
+            </button>
+          </Form>
+        </template>
+        <LocalizedLink v-else to="login" class="nav-auth-link">
+          {{ t('auth.nav.login') }}
+        </LocalizedLink>
         <LocalizedLink to="editor" class="nav-cta">{{ t('home.nav.editor') }}</LocalizedLink>
       </nav>
     </header>
@@ -490,8 +520,29 @@ onBeforeUnmount(() => {
 }
 
 .nav-link:hover,
-.nav-lang:hover {
+.nav-lang:hover,
+.nav-auth-link:hover {
   color: var(--ink);
+}
+
+.nav-auth-form {
+  display: inline-flex;
+}
+
+.nav-auth-link {
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: var(--muted);
+  font-size: 15px;
+  font-weight: 500;
+  cursor: pointer;
+  transition: color 180ms ease;
+}
+
+.nav-auth-link:focus-visible {
+  outline: 3px solid var(--acid);
+  outline-offset: 4px;
 }
 
 /* The language link stays in the header on phones, where the section links are hidden. */

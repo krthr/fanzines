@@ -2,6 +2,8 @@ import type { HttpContext } from '@adonisjs/core/http'
 import type { NextFn } from '@adonisjs/core/types/http'
 import i18nManager from '@adonisjs/i18n/services/main'
 import BaseInertiaMiddleware from '@adonisjs/inertia/inertia_middleware'
+import UserTransformer from '#transformers/user_transformer'
+import { permissions, type PermissionKey } from '#start/permissions'
 import { DEFAULT_LOCALE, LOCALES, LOCALE_BY_CODE, type AppLocale } from '#values/locales'
 
 export default class InertiaMiddleware extends BaseInertiaMiddleware {
@@ -14,7 +16,7 @@ export default class InertiaMiddleware extends BaseInertiaMiddleware {
      * In that case, we must always assume that HttpContext is not fully hydrated
      * with all the properties
      */
-    const { i18n } = ctx as Partial<HttpContext>
+    const { auth, i18n } = ctx as Partial<HttpContext>
 
     const activeI18n = i18n ?? i18nManager.locale()
     const locale: AppLocale =
@@ -32,6 +34,15 @@ export default class InertiaMiddleware extends BaseInertiaMiddleware {
       locale: ctx.inertia.always(locale),
       locales: ctx.inertia.once(() => [...LOCALES]),
       translations: ctx.inertia.always(translations),
+      user: ctx.inertia.always(auth?.user ? UserTransformer.transform(auth.user) : undefined),
+      userPermissions: ctx.inertia.once(async () => {
+        if (!auth?.user) {
+          return [] as PermissionKey[]
+        }
+
+        const access = await permissions.createAccessFor(auth.user)
+        return access.permissions() as PermissionKey[]
+      }),
     }
   }
 
