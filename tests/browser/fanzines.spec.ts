@@ -154,12 +154,18 @@ test.group('Fanzines landing and locale switching', () => {
     assert.include(graphJsonLd, 'Bookbinder JS')
     assert.notInclude(graphJsonLd, '{pocketmod}')
     assert.notInclude(graphJsonLd, '{bookbinder}')
+  })
 
-    const editorPage = await visit(route('editor'))
-    const editorGraphJsonLd =
-      (await editorPage.locator('#fanzines-graph-jsonld').textContent()) ?? ''
-    assert.include(await editorPage.content(), '"@type":"WebApplication"')
-    assert.notInclude(editorGraphJsonLd, '"@type":"FAQPage"')
+  test('renders WebApplication JSON-LD without FAQPage on the editor page', async ({
+    visit,
+    route,
+    assert,
+  }) => {
+    const page = await visit(route('editor'))
+    const graphJsonLd = (await page.locator('#fanzines-graph-jsonld').textContent()) ?? ''
+
+    assert.include(await page.content(), '"@type":"WebApplication"')
+    assert.notInclude(graphJsonLd, '"@type":"FAQPage"')
   })
 
   test('permanently redirects legacy {from} to {to}')
