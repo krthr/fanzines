@@ -2,6 +2,7 @@ import { I18n } from '@adonisjs/i18n'
 import i18nManager from '@adonisjs/i18n/services/main'
 import type { NextFn } from '@adonisjs/core/types/http'
 import { type HttpContext, RequestValidator } from '@adonisjs/core/http'
+import { LOCALES, LOCALE_BY_CODE, type AppLocale } from '#values/locales'
 
 /**
  * The "DetectUserLocaleMiddleware" middleware uses i18n service to share
@@ -19,13 +20,16 @@ export default class DetectUserLocaleMiddleware {
   }
 
   /**
-   * Detects the active locale from the URL prefix: `/en` and `/en/*`
-   * resolve to English, while all other routes default to Spanish.
+   * Detects the active locale from the URL prefix (e.g. `/en`, `/fr`, `/pt-br`),
+   * falling back to the configured default locale for unprefixed routes.
    */
   protected getRequestLocale(ctx: HttpContext) {
-    const url = ctx.request.url()
-    const routeLocale = url === '/en' || url.startsWith('/en/') ? 'en' : 'es'
-    return i18nManager.getSupportedLocaleFor([routeLocale])
+    const segment = ctx.request.url().split('/')[1]?.toLowerCase()
+    if (!segment || segment === i18nManager.defaultLocale) {
+      return i18nManager.defaultLocale
+    }
+
+    return i18nManager.supportedLocales().includes(segment) ? segment : i18nManager.defaultLocale
   }
 
   async handle(ctx: HttpContext, next: NextFn) {
@@ -48,14 +52,15 @@ export default class DetectUserLocaleMiddleware {
     ctx.containerResolver.bindValue(I18n, ctx.i18n)
 
     /**
-     * Sharing request specific instance of i18n with edge
-     * templates.
-     *
-     * Remove the following block of code, if you are not using
-     * edge templates.
+     * Sharing request specific instance of i18n and locale metadata with edge templates.
      */
     if ('view' in ctx) {
-      ctx.view.share({ i18n: ctx.i18n })
+      const activeLocale = LOCALE_BY_CODE[ctx.i18n.locale as AppLocale] ?? LOCALES[0]
+      ctx.view.share({
+        i18n: ctx.i18n,
+        locale: activeLocale,
+        locales: LOCALES,
+      })
     }
 
     return next()

@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { computed, nextTick, onBeforeUnmount, onMounted } from 'vue'
 import { useI18n } from '~/composables/use_i18n'
+import { useLocalizedImage } from '~/composables/use_localized_image'
 import FanzinesLayout from '~/layouts/fanzines.vue'
 import SeoHead from '~/components/seo_head.vue'
 import LocalizedLink from '~/components/localized_link.vue'
@@ -10,7 +11,8 @@ import { toLines } from '~/utils/text_lines'
 
 defineOptions({ layout: FanzinesLayout })
 
-const { t, isEnglish } = useI18n()
+const { t } = useI18n()
+const localizedImage = useLocalizedImage()
 
 const foldedZineSrcset =
   '/images/folded-zine-300.webp 300w, /images/folded-zine-460.webp 460w, /images/folded-zine-600.webp 600w, /images/folded-zine-920.webp 920w'
@@ -19,9 +21,7 @@ const handZineSrcset =
   '/images/hand-zine-230.webp 230w, /images/hand-zine-320.webp 320w, /images/hand-zine-460.webp 460w'
 const handZineSizes = '(max-width: 499px) 160px, 230px'
 const makingTableSrcset = '/images/making-table-250.webp 250w, /images/making-table-500.webp 500w'
-const editorShotBase = computed(() =>
-  isEnglish.value ? '/images/editor-shot-en' : '/images/editor-shot'
-)
+const editorShotBase = computed(() => localizedImage('/images/editor-shot'))
 const editorShotSrcset = computed(
   () =>
     `${editorShotBase.value}-480.webp 480w, ${editorShotBase.value}-800.webp 800w, ${editorShotBase.value}-1200.webp 1200w, ${editorShotBase.value}.webp 2400w`
@@ -392,7 +392,7 @@ onBeforeUnmount(() => {
           <Icon class="footer-repo-icon" name="i-lucide-github" aria-hidden="true" />
           {{ t('home.footer.repo') }}
         </a>
-        <LocaleSwitch />
+        <LocaleSwitch side="top" />
       </div>
     </footer>
   </div>

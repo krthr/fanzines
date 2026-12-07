@@ -1,7 +1,6 @@
 <script setup lang="ts">
 import { computed } from 'vue'
 import { useI18n } from '~/composables/use_i18n'
-import { getLocaleMeta, type AppLocale } from '~/i18n'
 import { PAGE_IDS, getPageNumber, type PageId } from '~/types/zine'
 import { useZineDragState } from '~/composables/use_zine_drag_state'
 import { useZineEditorView } from '~/composables/use_zine_editor_view'
@@ -10,7 +9,7 @@ import { useZinePageLabels } from '~/composables/use_zine_page_labels'
 // Shown over the canvas while files are dragged across the editor. It only
 // states the rule the import already follows: one image per page, from the
 // start page onward, in reading order.
-const { t, locale } = useI18n()
+const { t, locale, currentLocale } = useI18n()
 const { dragFileCount } = useZineDragState()
 const { dropStartPageId, dropTargetPageIds } = useZineEditorView()
 const { pageName, pagePlace } = useZinePageLabels()
@@ -24,8 +23,7 @@ const available = computed(() => PAGE_IDS.length - PAGE_IDS.indexOf(dropStartPag
 
 // "portada, 1, 2 y 3" / "front cover, 1, 2, and 3".
 const listFormat = computed(
-  () =>
-    new Intl.ListFormat(getLocaleMeta(locale.value as AppLocale).language, { type: 'conjunction' })
+  () => new Intl.ListFormat(currentLocale.value?.language ?? locale.value, { type: 'conjunction' })
 )
 
 // In the reading order the inner pages go by their number alone.

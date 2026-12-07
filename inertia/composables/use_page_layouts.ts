@@ -47,7 +47,7 @@ function isPageLayoutId(value: string): value is PageLayoutId {
 
 export function usePageLayouts() {
   const { state, elementCount, addElementDrafts, deleteElements } = useZineStore()
-  const { t, locale } = useI18n()
+  const { t, locale, currentLocale } = useI18n()
   const toast = useZineToast()
   const { trackZineEvent } = useZineAnalytics()
   const { pagePlace } = useZinePageLabels()
@@ -62,7 +62,10 @@ export function usePageLayouts() {
     const now = new Date()
     const params = {
       year: now.getFullYear(),
-      month: new Intl.DateTimeFormat(locale.value, { month: 'short', year: 'numeric' })
+      month: new Intl.DateTimeFormat(currentLocale.value?.language ?? locale.value, {
+        month: 'short',
+        year: 'numeric',
+      })
         .format(now)
         .toUpperCase(),
     }

@@ -1,0 +1,100 @@
+{
+  "seo": {
+    "title": "Crie e imprima um fanzine A4",
+    "description": "Fanzines é um editor para montar um fanzine dobrável em uma única folha A4: adicione textos e imagens e exporte em PDF.",
+    "socialDescription": "Um editor simples para criar, pré-visualizar, imprimir e dobrar o seu próprio fanzine.",
+    "imageAlt": "Um fanzine dobrado e as ferramentas de edição no Fanzines"
+  },
+  "anchors": {
+    "content": "conteudo",
+    "how": "como-funciona",
+    "print": "imprimir",
+    "faq": "perguntas"
+  },
+  "skip": "Ir para o conteúdo",
+  "nav": {
+    "label": "Seções",
+    "how": "Como funciona",
+    "print": "Imprimir",
+    "editor": "Abrir editor"
+  },
+  "hero": {
+    "tag": "Grátis · Sem cadastro · 1 folha A4",
+    "title": "Uma folha.\nOito páginas.\nSeu fanzine.",
+    "lede": "Monte todas as oito páginas no navegador e exporte um PDF pronto para imprimir. Faça um corte no meio, dobre a folha e pronto: você tem um fanzine de bolso.",
+    "cta": "Criar meu fanzine",
+    "more": "Ver como imprimir",
+    "foldedAlt": "Um fanzine aberto sobre uma mesa",
+    "handAlt": "Um pequeno fanzine aberto na mão",
+    "sticker": "feito com uma única folha"
+  },
+  "how": {
+    "title": "Do navegador\npara a mesa.",
+    "intro": "O editor organiza as páginas automaticamente na folha A4, incluindo a fileira de cima de cabeça para baixo.",
+    "sheetLabel": "Folha A4 · sai impressa assim",
+    "sheetAlt": "Folha A4: em cima, páginas 6, 5, 4 e 3 de cabeça para baixo; embaixo, contracapa, capa, 1 e 2.",
+    "sheetNote": "a fileira de cima sai de cabeça para baixo · corte apenas a linha central",
+    "steps": {
+      "design": {
+        "title": "Monte cada página",
+        "text": "Envie fotos, escreva e mova, gire ou redimensione cada elemento diretamente na página."
+      },
+      "download": {
+        "title": "Baixe o PDF",
+        "text": "As oito páginas saem na ordem certa em uma folha A4 na horizontal, com guias de corte e dobra."
+      },
+      "print": {
+        "title": "Imprima, corte, dobre",
+        "text": "Qualquer impressora A4 serve. Imprima em 100%, corte a linha central e dobre como um livrinho."
+      }
+    }
+  },
+  "feature": {
+    "eyebrow": "O editor",
+    "title": "Feito para uma\núnica folha A4.",
+    "intro": "As oito páginas à vista, medidas em milímetros e uma revisão da folha antes de baixar.",
+    "shotAlt": "Editor do Fanzines: as oito páginas em miniatura à esquerda, a capa na área de criação e as opções da imagem selecionada à direita",
+    "list": {
+      "guides": "Guias de corte e dobra",
+      "collage": "Fotos, texto e colagem livre",
+      "pdf": "PDF pronto para imprimir",
+      "noAccount": "Sem conta, nada para instalar"
+    }
+  },
+  "faq": {
+    "title": "Antes de\ncomeçar.",
+    "sticker": "5 dúvidas, 5 respostas",
+    "items": {
+      "need": {
+        "question": "Do que eu preciso?",
+        "answer": "Uma impressora A4 (em casa ou na gráfica), uma folha de papel e uma tesoura."
+      },
+      "account": {
+        "question": "Preciso criar uma conta?",
+        "answer": "Não. Basta abrir o editor e começar a criar."
+      },
+      "blackAndWhite": {
+        "question": "Posso imprimir em preto e branco?",
+        "answer": "Sim. O PDF fica ótimo tanto colorido quanto em preto e branco."
+      },
+      "fold": {
+        "question": "Como dobrar?",
+        "answer": "O PDF vem com guias de corte e dobra. Dobre no sentido do comprimento, corte a linha central e feche como um livro."
+      },
+      "origin": {
+        "question": "De onde vem essa dobra?",
+        "answer": "É uma dobra tradicional de folha única usada por criadores de fanzines há décadas. O {pocketmod} popularizou esse formato na web anos atrás, e o {bookbinder} também o inclui entre outros formatos. Para que as páginas fiquem na ordem certa depois de dobradas, metade delas precisa ir de cabeça para baixo na folha (chamado de imposição), e o Fanzines faz isso automaticamente."
+      }
+    }
+  },
+  "cta": {
+    "title": "Comece com uma capa\ne uma imagem.",
+    "button": "Criar fanzine grátis",
+    "note": "Grátis, no navegador e sem precisar de conta.",
+    "photoAlt": "Mesa de trabalho com fotos impressas, estilete, régua e tesoura"
+  },
+  "footer": {
+    "by": "Por Wilson Tovar",
+    "repo": "Código aberto no GitHub"
+  }
+}

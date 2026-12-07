@@ -26,17 +26,17 @@ const routes = {
     tokens: [[0,"editor"]],
     types: placeholder as Registry['editor']['types'],
   },
-  'en.home': {
+  'localized.home': {
     methods: ["GET","HEAD"],
-    pattern: '/en',
-    tokens: [[0,"en"]],
-    types: placeholder as Registry['en.home']['types'],
+    pattern: '/:locale',
+    tokens: [[1,"locale"]],
+    types: placeholder as Registry['localized.home']['types'],
   },
-  'en.editor': {
+  'localized.editor': {
     methods: ["GET","HEAD"],
-    pattern: '/en/editor',
-    tokens: [[0,"en"],[0,"editor"]],
-    types: placeholder as Registry['en.editor']['types'],
+    pattern: '/:locale/editor',
+    tokens: [[1,"locale"],[0,"editor"]],
+    types: placeholder as Registry['localized.editor']['types'],
   },
 } as const satisfies Record<string, AdonisEndpoint>
 

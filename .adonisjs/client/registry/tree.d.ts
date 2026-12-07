@@ -5,8 +5,8 @@ export interface ApiDefinition {
   health: typeof routes['health']
   home: typeof routes['home']
   editor: typeof routes['editor']
-  en: {
-    home: typeof routes['en.home']
-    editor: typeof routes['en.editor']
+  localized: {
+    home: typeof routes['localized.home']
+    editor: typeof routes['localized.editor']
   }
 }

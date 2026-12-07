@@ -1,4 +1,5 @@
 {
   "description": "A browser-based editor to design the eight panels of a foldable A4 zine and export it as a print-ready PDF.",
-  "homeLabel": "Fanzines home"
+  "homeLabel": "Fanzines home",
+  "languageLabel": "Language"
 }

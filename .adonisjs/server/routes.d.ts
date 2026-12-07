@@ -7,22 +7,22 @@ export type ScannedRoutes = {
     'health': { paramsTuple?: []; params?: {} }
     'home': { paramsTuple?: []; params?: {} }
     'editor': { paramsTuple?: []; params?: {} }
-    'en.home': { paramsTuple?: []; params?: {} }
-    'en.editor': { paramsTuple?: []; params?: {} }
+    'localized.home': { paramsTuple: [ParamValue]; params: {'locale': ParamValue} }
+    'localized.editor': { paramsTuple: [ParamValue]; params: {'locale': ParamValue} }
   }
   GET: {
     'health': { paramsTuple?: []; params?: {} }
     'home': { paramsTuple?: []; params?: {} }
     'editor': { paramsTuple?: []; params?: {} }
-    'en.home': { paramsTuple?: []; params?: {} }
-    'en.editor': { paramsTuple?: []; params?: {} }
+    'localized.home': { paramsTuple: [ParamValue]; params: {'locale': ParamValue} }
+    'localized.editor': { paramsTuple: [ParamValue]; params: {'locale': ParamValue} }
   }
   HEAD: {
     'health': { paramsTuple?: []; params?: {} }
     'home': { paramsTuple?: []; params?: {} }
     'editor': { paramsTuple?: []; params?: {} }
-    'en.home': { paramsTuple?: []; params?: {} }
-    'en.editor': { paramsTuple?: []; params?: {} }
+    'localized.home': { paramsTuple: [ParamValue]; params: {'locale': ParamValue} }
+    'localized.editor': { paramsTuple: [ParamValue]; params: {'locale': ParamValue} }
   }
 }
 declare module '@adonisjs/core/types/http' {

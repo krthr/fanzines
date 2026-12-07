@@ -6,20 +6,20 @@ defineProps<{
   to: 'home' | 'editor'
 }>()
 
-const { isEnglish } = useI18n()
+const { locale, currentLocale } = useI18n()
 </script>
 
 <template>
-  <Link v-if="to === 'home' && isEnglish" route="en.home">
+  <Link v-if="to === 'home' && currentLocale?.isDefault" route="home">
     <slot />
   </Link>
-  <Link v-else-if="to === 'home'" route="home">
+  <Link v-else-if="to === 'home'" route="localized.home" :params="{ locale }">
     <slot />
   </Link>
-  <Link v-else-if="isEnglish" route="en.editor">
+  <Link v-else-if="currentLocale?.isDefault" route="editor">
     <slot />
   </Link>
-  <Link v-else route="editor">
+  <Link v-else route="localized.editor" :params="{ locale }">
     <slot />
   </Link>
 </template>

@@ -5,23 +5,63 @@
     <xhtml:link rel="alternate" hreflang="x-default" href="https://fanzines.app/" />
     <xhtml:link rel="alternate" hreflang="es-CO" href="https://fanzines.app/" />
     <xhtml:link rel="alternate" hreflang="en-US" href="https://fanzines.app/en" />
+    <xhtml:link rel="alternate" hreflang="fr-FR" href="https://fanzines.app/fr" />
+    <xhtml:link rel="alternate" hreflang="pt-BR" href="https://fanzines.app/pt-br" />
   </url>
   <url>
     <loc>https://fanzines.app/editor</loc>
     <xhtml:link rel="alternate" hreflang="x-default" href="https://fanzines.app/editor" />
     <xhtml:link rel="alternate" hreflang="es-CO" href="https://fanzines.app/editor" />
     <xhtml:link rel="alternate" hreflang="en-US" href="https://fanzines.app/en/editor" />
+    <xhtml:link rel="alternate" hreflang="fr-FR" href="https://fanzines.app/fr/editor" />
+    <xhtml:link rel="alternate" hreflang="pt-BR" href="https://fanzines.app/pt-br/editor" />
   </url>
   <url>
     <loc>https://fanzines.app/en</loc>
     <xhtml:link rel="alternate" hreflang="x-default" href="https://fanzines.app/" />
     <xhtml:link rel="alternate" hreflang="es-CO" href="https://fanzines.app/" />
     <xhtml:link rel="alternate" hreflang="en-US" href="https://fanzines.app/en" />
+    <xhtml:link rel="alternate" hreflang="fr-FR" href="https://fanzines.app/fr" />
+    <xhtml:link rel="alternate" hreflang="pt-BR" href="https://fanzines.app/pt-br" />
   </url>
   <url>
     <loc>https://fanzines.app/en/editor</loc>
     <xhtml:link rel="alternate" hreflang="x-default" href="https://fanzines.app/editor" />
     <xhtml:link rel="alternate" hreflang="es-CO" href="https://fanzines.app/editor" />
     <xhtml:link rel="alternate" hreflang="en-US" href="https://fanzines.app/en/editor" />
+    <xhtml:link rel="alternate" hreflang="fr-FR" href="https://fanzines.app/fr/editor" />
+    <xhtml:link rel="alternate" hreflang="pt-BR" href="https://fanzines.app/pt-br/editor" />
+  </url>
+  <url>
+    <loc>https://fanzines.app/fr</loc>
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://fanzines.app/" />
+    <xhtml:link rel="alternate" hreflang="es-CO" href="https://fanzines.app/" />
+    <xhtml:link rel="alternate" hreflang="en-US" href="https://fanzines.app/en" />
+    <xhtml:link rel="alternate" hreflang="fr-FR" href="https://fanzines.app/fr" />
+    <xhtml:link rel="alternate" hreflang="pt-BR" href="https://fanzines.app/pt-br" />
+  </url>
+  <url>
+    <loc>https://fanzines.app/fr/editor</loc>
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://fanzines.app/editor" />
+    <xhtml:link rel="alternate" hreflang="es-CO" href="https://fanzines.app/editor" />
+    <xhtml:link rel="alternate" hreflang="en-US" href="https://fanzines.app/en/editor" />
+    <xhtml:link rel="alternate" hreflang="fr-FR" href="https://fanzines.app/fr/editor" />
+    <xhtml:link rel="alternate" hreflang="pt-BR" href="https://fanzines.app/pt-br/editor" />
+  </url>
+  <url>
+    <loc>https://fanzines.app/pt-br</loc>
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://fanzines.app/" />
+    <xhtml:link rel="alternate" hreflang="es-CO" href="https://fanzines.app/" />
+    <xhtml:link rel="alternate" hreflang="en-US" href="https://fanzines.app/en" />
+    <xhtml:link rel="alternate" hreflang="fr-FR" href="https://fanzines.app/fr" />
+    <xhtml:link rel="alternate" hreflang="pt-BR" href="https://fanzines.app/pt-br" />
+  </url>
+  <url>
+    <loc>https://fanzines.app/pt-br/editor</loc>
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://fanzines.app/editor" />
+    <xhtml:link rel="alternate" hreflang="es-CO" href="https://fanzines.app/editor" />
+    <xhtml:link rel="alternate" hreflang="en-US" href="https://fanzines.app/en/editor" />
+    <xhtml:link rel="alternate" hreflang="fr-FR" href="https://fanzines.app/fr/editor" />
+    <xhtml:link rel="alternate" hreflang="pt-BR" href="https://fanzines.app/pt-br/editor" />
   </url>
 </urlset>
