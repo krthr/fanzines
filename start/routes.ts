@@ -17,6 +17,13 @@ router.on('/editor').renderInertia('editor', {}).as('editor')
 
 router
   .group(() => {
+    router.on('/').redirect('home', {}, { status: 301 })
+    router.on('/editor').redirect('editor', {}, { status: 301 })
+  })
+  .prefix('/es')
+
+router
+  .group(() => {
     router.on('/').renderInertia('home', {}).as('home')
     router.on('/editor').renderInertia('editor', {}).as('editor')
   })

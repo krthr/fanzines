@@ -1,46 +1,78 @@
 @let(lang = locale.language)
 @let(localePrefix = locale.isDefault ? '' : `/${locale.code}`)
 @let(isErrorPage = page.component.startsWith('errors/'))
+@let(isHomePage = page.component === 'home')
 @let(isEditorPage = page.component === 'editor')
 @let(siteUrl = 'https://fanzines.app')
 @let(siteOriginUrl = locale.isDefault ? `${siteUrl}/` : `${siteUrl}${localePrefix}`)
+@let(appId = `${siteOriginUrl}#app`)
 @let(websiteId = `${siteOriginUrl}#website`)
 @let(pageUrl = isEditorPage ? `${siteUrl}${localePrefix}/editor` : siteOriginUrl)
+@let(webpageId = `${pageUrl}#webpage`)
 @let(pageTitle = isEditorPage ? t('editorPage.seo.title') : t('home.seo.title'))
 @let(pageDescription = isEditorPage ? t('editorPage.seo.description') : t('home.seo.description'))
 @let(ogImage = locale.imageVariant === 'en' ? `${siteUrl}/images/og-fanzines-en.webp` : `${siteUrl}/images/og-fanzines.webp`)
+@let(editorShot = locale.imageVariant === 'en' ? `${siteUrl}/images/editor-shot-en-1200.webp` : `${siteUrl}/images/editor-shot-1200.webp`)
 @let(workTranslations = locales.filter((item) => !item.isDefault).map((item) => ({ '@id': `${siteUrl}/${item.code}#website` })))
 @let(fontsHref = 'https://fonts.googleapis.com/css2?family=Anton&family=Outfit:wght@400;500;600;700;800;900&family=Special+Elite&display=swap')
-@let(jsonLd = JSON.stringify({
+@let(serializeJsonLd = (data) => JSON.stringify(data).replace(/</g, '\\u003c'))
+@let(author = {
+  '@type': 'Person',
+  'name': 'Wilson Tovar',
+  'url': 'https://krthr.co',
+  'sameAs': ['https://www.instagram.com/wilson__tovar/'],
+})
+@let(faqKeys = ['need', 'account', 'blackAndWhite', 'fold', 'origin'])
+@let(faqNode = isHomePage
+  ? {
+      '@id': `${pageUrl}#faq`,
+      '@type': 'FAQPage',
+      'url': `${pageUrl}#${t('home.anchors.faq')}`,
+      'inLanguage': lang,
+      'isPartOf': { '@id': webpageId },
+      'mainEntity': faqKeys.map((key) => ({
+        '@type': 'Question',
+        'name': t(`home.faq.items.${key}.question`),
+        'acceptedAnswer': {
+          '@type': 'Answer',
+          'text': t(`home.faq.items.${key}.answer`, {
+            pocketmod: 'PocketMod',
+            bookbinder: 'Bookbinder JS',
+          }),
+        },
+      })),
+    }
+  : null)
+@let(jsonLd = serializeJsonLd({
   '@context': 'https://schema.org',
+  '@id': appId,
   '@type': 'WebApplication',
   'name': 'Fanzines',
-  'url': siteUrl,
+  'url': siteOriginUrl,
   'image': ogImage,
-  'author': {
-    '@type': 'Person',
-    'name': 'Wilson Tovar',
-    'url': 'https://krthr.co',
-    'sameAs': ['https://krthr.co', 'https://www.instagram.com/wilson__tovar/'],
-  },
-  'creator': {
-    '@type': 'Person',
-    'name': 'Wilson Tovar',
-    'url': 'https://krthr.co',
-    'sameAs': ['https://krthr.co', 'https://www.instagram.com/wilson__tovar/'],
-  },
-  'copyrightHolder': {
-    '@type': 'Person',
-    'name': 'Wilson Tovar',
-    'url': 'https://krthr.co',
-    'sameAs': ['https://krthr.co', 'https://www.instagram.com/wilson__tovar/'],
-  },
+  'screenshot': editorShot,
+  'author': author,
+  'creator': author,
+  'copyrightHolder': author,
   'applicationCategory': 'DesignApplication',
   'operatingSystem': 'Web',
+  'browserRequirements': 'Requires JavaScript. Requires HTML5.',
+  'isAccessibleForFree': true,
+  'offers': {
+    '@type': 'Offer',
+    'price': '0',
+    'priceCurrency': 'USD',
+  },
+  'featureList': [
+    t('home.feature.list.guides'),
+    t('home.feature.list.collage'),
+    t('home.feature.list.pdf'),
+    t('home.feature.list.noAccount'),
+  ],
   'inLanguage': lang,
   'description': t('app.description'),
 }))
-@let(graphJsonLd = JSON.stringify({
+@let(graphJsonLd = serializeJsonLd({
   '@context': 'https://schema.org',
   '@graph': [
     {
@@ -55,15 +87,17 @@
         : { translationOfWork: { '@id': `${siteUrl}/#website` } }),
     },
     {
-      '@id': `${pageUrl}#webpage`,
+      '@id': webpageId,
       '@type': 'WebPage',
       'name': pageTitle,
       'description': pageDescription,
       'url': pageUrl,
       'inLanguage': lang,
       'isPartOf': { '@id': websiteId },
+      'about': { '@id': appId },
       'potentialAction': [{ '@type': 'ReadAction', 'target': [pageUrl] }],
     },
+    ...(faqNode ? [faqNode] : []),
   ],
 }))
 <!DOCTYPE html>
