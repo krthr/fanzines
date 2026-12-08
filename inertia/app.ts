@@ -5,8 +5,11 @@ import { TuyauProvider } from '@adonisjs/inertia/vue'
 import { createApp, createSSRApp, type DefineComponent, h } from 'vue'
 import { resolvePageComponent } from '@adonisjs/inertia/helpers'
 import { initZineAnalytics, captureZineException } from '~/composables/use_zine_analytics'
+import { initPwa } from '~/composables/use_pwa'
 
 const appName = import.meta.env.VITE_APP_NAME || 'Fanzines'
+
+initPwa()
 
 createInertiaApp({
   title: (title) => (title ? `${title} | ${appName}` : appName),

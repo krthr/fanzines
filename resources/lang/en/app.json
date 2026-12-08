@@ -1,5 +1,25 @@
 {
   "description": "A browser-based editor to design the eight panels of a foldable A4 zine and export it as a print-ready PDF.",
   "homeLabel": "Fanzines home",
-  "languageLabel": "Language"
+  "languageLabel": "Language",
+  "pwa": {
+    "install": "Install app",
+    "iosBadge": "iPhone & iPad",
+    "iosTitle": "Add Fanzines to your Home Screen",
+    "iosIntro": "Open Fanzines like an app and use it offline in two quick steps:",
+    "iosStepShare": "Tap the Share button in the Safari toolbar.",
+    "iosStepAdd": "Choose \"Add to Home Screen\" and tap Add.",
+    "iosClose": "Got it",
+    "macBadge": "Safari on Mac",
+    "macTitle": "Add Fanzines to your Dock",
+    "macIntro": "Open Fanzines like an app and use it offline in two quick steps:",
+    "macStepShare": "Click the Share button in the Safari toolbar (or File in the menu bar).",
+    "macStepAdd": "Choose \"Add to Dock\" and click Add.",
+    "offlineTitle": "You're offline",
+    "offlineDescription": "You can keep editing and exporting your zine as PDF.",
+    "offlineNavigation": "This page isn't available offline yet.",
+    "updateTitle": "New version available",
+    "updateDescription": "Reload to use the latest version of Fanzines.",
+    "updateAction": "Reload"
+  }
 }

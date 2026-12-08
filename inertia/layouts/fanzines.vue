@@ -1,13 +1,25 @@
 <script setup lang="ts">
 import { onMounted, onUnmounted, watch } from 'vue'
-import { usePage } from '@inertiajs/vue3'
+import { router, usePage } from '@inertiajs/vue3'
+import PwaInstallModal from '~/components/pwa_install_modal.vue'
 import ZineToaster from '~/components/zine/zine_toaster.vue'
+import { useI18n } from '~/composables/use_i18n'
+import { usePwa } from '~/composables/use_pwa'
+import { useZineStore } from '~/composables/use_zine_store'
 import { useZineToast } from '~/composables/use_zine_toast'
 
 const page = usePage()
-const { add } = useZineToast()
+const { t } = useI18n()
+const { add, remove } = useZineToast()
+const { hasContent } = useZineStore()
+const { isOffline, hasUpdate, applyUpdate } = usePwa()
 
 let stopFlashWatcher: (() => void) | undefined
+let stopOfflineWatcher: (() => void) | undefined
+let stopUpdateWatcher: (() => void) | undefined
+let stopNetworkErrorListener: (() => void) | undefined
+let offlineToastId: number | null = null
+let updateToastId: number | null = null
 
 onMounted(() => {
   stopFlashWatcher = watch(
@@ -23,14 +35,90 @@ onMounted(() => {
     },
     { immediate: true }
   )
+
+  stopOfflineWatcher = watch(isOffline, (offline) => {
+    if (!offline) {
+      if (offlineToastId !== null) {
+        remove(offlineToastId)
+        offlineToastId = null
+      }
+      return
+    }
+
+    const item = add({
+      title: t('app.pwa.offlineTitle'),
+      description: t('app.pwa.offlineDescription'),
+      duration: 6000,
+      onDismiss: () => {
+        offlineToastId = null
+      },
+    })
+    offlineToastId = item.id
+  })
+
+  stopUpdateWatcher = watch(
+    [hasUpdate, hasContent],
+    ([available, dirty]) => {
+      if (!available || dirty) {
+        if (updateToastId !== null) {
+          remove(updateToastId)
+          updateToastId = null
+        }
+        return
+      }
+
+      if (updateToastId !== null) {
+        return
+      }
+
+      const item = add({
+        title: t('app.pwa.updateTitle'),
+        description: t('app.pwa.updateDescription'),
+        duration: 0,
+        actions: [
+          {
+            label: t('app.pwa.updateAction'),
+            icon: 'i-lucide-refresh-cw',
+            onClick: () => {
+              if (hasContent.value) {
+                return
+              }
+              applyUpdate()
+            },
+          },
+        ],
+        onDismiss: () => {
+          updateToastId = null
+        },
+      })
+      updateToastId = item.id
+    },
+    { immediate: true }
+  )
+
+  stopNetworkErrorListener = router.on('networkError', (event) => {
+    if (!isOffline.value) {
+      return
+    }
+
+    event.preventDefault()
+    add({
+      title: t('app.pwa.offlineNavigation'),
+      color: 'error',
+    })
+  })
 })
 
 onUnmounted(() => {
   stopFlashWatcher?.()
+  stopOfflineWatcher?.()
+  stopUpdateWatcher?.()
+  stopNetworkErrorListener?.()
 })
 </script>
 
 <template>
   <slot />
+  <PwaInstallModal />
   <ZineToaster />
 </template>

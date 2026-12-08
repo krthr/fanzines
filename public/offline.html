@@ -1,0 +1,212 @@
+<!DOCTYPE html>
+<html dir="ltr" lang="es">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="theme-color" content="#0b0a09" />
+    <meta name="robots" content="noindex, nofollow" />
+    <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
+    <title>Sin conexión | Fanzines</title>
+    <style>
+      :root {
+        --bg: #0b0a09;
+        --ink: #ede7da;
+        --muted: #a8a196;
+        --line: #2a2724;
+        --orange: #d25a36;
+        --orange-deep: #8e3a22;
+        --acid: #e9ff5c;
+        --ink-dark: #0b0a09;
+      }
+
+      * {
+        box-sizing: border-box;
+      }
+
+      html,
+      body {
+        min-height: 100%;
+        margin: 0;
+        background: var(--bg);
+        color: var(--ink);
+        font-family: Outfit, system-ui, -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
+      }
+
+      main {
+        display: grid;
+        min-height: 100dvh;
+        place-items: center;
+        padding: 24px;
+      }
+
+      .card {
+        width: min(460px, 100%);
+        padding: 32px;
+        border: 1px solid var(--line);
+        background: #141210;
+      }
+
+      .brand {
+        display: inline-flex;
+        align-items: center;
+        gap: 10px;
+        margin-bottom: 24px;
+        color: var(--orange);
+        font-weight: 800;
+        letter-spacing: 0.04em;
+        text-transform: uppercase;
+        font-size: 14px;
+      }
+
+      h1 {
+        margin: 0 0 12px;
+        font-size: clamp(28px, 5vw, 36px);
+        line-height: 1.05;
+        letter-spacing: -0.02em;
+      }
+
+      p {
+        margin: 0 0 24px;
+        color: var(--muted);
+        font-size: 15px;
+        line-height: 1.5;
+      }
+
+      .actions {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 12px;
+      }
+
+      .btn-primary,
+      .btn-secondary {
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        padding: 12px 18px;
+        font: inherit;
+        font-size: 14px;
+        font-weight: 700;
+        text-decoration: none;
+        cursor: pointer;
+      }
+
+      .btn-primary {
+        border: 0;
+        background: var(--orange);
+        box-shadow: 4px 4px 0 var(--orange-deep);
+        color: var(--ink-dark);
+      }
+
+      .btn-secondary {
+        border: 1px solid var(--line);
+        background: transparent;
+        color: var(--ink);
+      }
+
+      .btn-primary:focus-visible,
+      .btn-secondary:focus-visible {
+        outline: 2px solid var(--acid);
+        outline-offset: 2px;
+      }
+    </style>
+  </head>
+  <body>
+    <main>
+      <section class="card" aria-labelledby="offline-title">
+        <div class="brand">
+          <svg
+            width="20"
+            height="20"
+            viewBox="0 0 24 24"
+            fill="none"
+            stroke="currentColor"
+            stroke-width="2"
+            stroke-linecap="round"
+            stroke-linejoin="round"
+            aria-hidden="true"
+          >
+            <circle cx="6" cy="6" r="3" />
+            <path d="M8.12 8.12 12 12" />
+            <path d="M20 4 8.12 15.88" />
+            <circle cx="6" cy="18" r="3" />
+            <path d="M14.8 14.8 20 20" />
+          </svg>
+          <span>Fanzines</span>
+        </div>
+        <h1 id="offline-title">Sin conexión</h1>
+        <p id="offline-body">
+          Esta página no está guardada todavía para usarse sin internet. Vuelve a intentarlo cuando
+          tengas señal o abre el editor si ya lo visitaste antes.
+        </p>
+        <div class="actions">
+          <button id="retry-btn" type="button" class="btn-primary">Reintentar</button>
+          <a id="editor-link" href="/editor" class="btn-secondary">Abrir editor</a>
+        </div>
+      </section>
+    </main>
+
+    <script>
+      ;(function () {
+        var copyByLocale = {
+          es: {
+            lang: 'es',
+            title: 'Sin conexión',
+            body: 'Esta página no está guardada todavía para usarse sin internet. Vuelve a intentarlo cuando tengas señal o abre el editor si ya lo visitaste antes.',
+            retry: 'Reintentar',
+            editor: 'Abrir editor',
+            editorHref: '/editor',
+          },
+          en: {
+            lang: 'en',
+            title: "You're offline",
+            body: "This page isn't saved for offline use yet. Try again once you're back online, or open the editor if you've visited it before.",
+            retry: 'Try again',
+            editor: 'Open editor',
+            editorHref: '/en/editor',
+          },
+          fr: {
+            lang: 'fr',
+            title: 'Hors ligne',
+            body: "Cette page n'est pas encore enregistrée pour un usage hors ligne. Réessayez dès que la connexion revient ou ouvrez l'éditeur si vous l'avez déjà visité.",
+            retry: 'Réessayer',
+            editor: "Ouvrir l'éditeur",
+            editorHref: '/fr/editor',
+          },
+          'pt-br': {
+            lang: 'pt-BR',
+            title: 'Sem conexão',
+            body: 'Esta página ainda não está salva para uso offline. Tente novamente quando voltar a conexão ou abra o editor se você já o visitou antes.',
+            retry: 'Tentar novamente',
+            editor: 'Abrir editor',
+            editorHref: '/pt-br/editor',
+          },
+        }
+
+        function detectLocale() {
+          var segment = ((window.location.pathname || '').split('/')[1] || '').toLowerCase()
+          if (segment === 'en' || segment === 'fr' || segment === 'pt-br') return segment
+          return 'es'
+        }
+
+        var copy = copyByLocale[detectLocale()] || copyByLocale.es
+        document.documentElement.lang = copy.lang
+        document.title = copy.title + ' | Fanzines'
+        document.getElementById('offline-title').textContent = copy.title
+        document.getElementById('offline-body').textContent = copy.body
+        document.getElementById('retry-btn').textContent = copy.retry
+        var editorLink = document.getElementById('editor-link')
+        editorLink.textContent = copy.editor
+        editorLink.setAttribute('href', copy.editorHref)
+
+        document.getElementById('retry-btn').addEventListener('click', function () {
+          window.location.reload()
+        })
+
+        window.addEventListener('online', function () {
+          window.location.reload()
+        })
+      })()
+    </script>
+  </body>
+</html>

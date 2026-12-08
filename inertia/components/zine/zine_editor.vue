@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import { useI18n } from '~/composables/use_i18n'
+import { useLocalizedImage } from '~/composables/use_localized_image'
 import LocaleSwitch from '~/components/locale_switch.vue'
 import DropOverlay from '~/components/zine/drop_overlay.vue'
 import EditorBrand from '~/components/zine/editor_brand.vue'
@@ -31,6 +32,7 @@ import { useZineExport, type ExportInputMethod } from '~/composables/use_zine_ex
 import { useTrackedZinePageSelection } from '~/composables/use_tracked_zine_page_selection'
 import { useZinePageLabels } from '~/composables/use_zine_page_labels'
 import { usePageLayouts } from '~/composables/use_page_layouts'
+import { usePwa, warmLoadedAssets } from '~/composables/use_pwa'
 import { useZineTemplates } from '~/composables/use_zine_templates'
 
 type TextInputMethod = 'top_bar' | 'empty_state_link' | 'mobile_bar'
@@ -47,6 +49,8 @@ const {
 } = useZineStore()
 
 const { t } = useI18n()
+const localizedImage = useLocalizedImage()
+const { canInstall, promptInstall } = usePwa()
 const { pageLabel, pagePlace } = useZinePageLabels()
 const { trackZineEvent } = useZineAnalytics()
 const { processImageFiles } = useZineImageImport()
@@ -86,6 +90,7 @@ const commitKeyLabel =
 let pickerInputMethod: ImageInputMethod = 'file_picker'
 let desktopMediaQuery: MediaQueryList | null = null
 let removeDesktopMediaQueryListener: (() => void) | null = null
+let preloadedFoldGuideImage: HTMLImageElement | null = null
 
 const pageTitle = computed(() => pageLabel(state.value.selectedPageId))
 
@@ -176,6 +181,17 @@ function openReview() {
   mobileToolsOpen.value = false
   exportError.value = ''
   mode.value = 'review'
+
+  // Preload and keep a reference to the fold-guide bitmap before the user taps
+  // Download PDF so iOS Safari's blob download navigation cannot abort the fetch.
+  if (typeof window !== 'undefined') {
+    const src = localizedImage('/images/fold-guide.webp')
+    if (preloadedFoldGuideImage?.getAttribute('src') !== src) {
+      const image = new Image()
+      image.src = src
+      preloadedFoldGuideImage = image
+    }
+  }
 }
 
 function backToDesign() {
@@ -303,6 +319,10 @@ onMounted(() => {
   if (template) {
     requestTemplate(template.id, 'url_param')
   }
+
+  if (import.meta.env.PROD && navigator.onLine) {
+    void import('~/utils/export_pdf').then(() => warmLoadedAssets()).catch(() => {})
+  }
 })
 
 onBeforeUnmount(() => {
@@ -357,6 +377,15 @@ onBeforeUnmount(() => {
         </div>
 
         <div class="topbar-right">
+          <button
+            v-if="canInstall && isDesktopLayout"
+            type="button"
+            class="ed-btn-outline"
+            @click="promptInstall"
+          >
+            <Icon name="i-lucide-download" aria-hidden="true" />
+            {{ t('app.pwa.install') }}
+          </button>
           <LocaleSwitch class="lang" short />
           <div
             v-if="isDesktopLayout"

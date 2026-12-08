@@ -21,8 +21,13 @@ const staticServerConfig = defineConfig({
   prefixes: [
     '/assets',
     '/images',
+    '/icons',
     '/favicon.ico',
     '/favicon.svg',
+    '/apple-touch-icon.png',
+    '/manifest.webmanifest',
+    '/sw.js',
+    '/offline.html',
     '/robots.txt',
     '/sitemap.xml',
     '/llms.txt',
@@ -51,7 +56,29 @@ const staticServerConfig = defineConfig({
     if (filePath.includes('/assets/') || filePath.includes('\\assets\\')) {
       return { 'Cache-Control': 'public, max-age=31536000, immutable' }
     }
-    if (filePath.includes('/images/') || filePath.includes('\\images\\')) {
+    if (filePath.endsWith('/sw.js') || filePath.endsWith('\\sw.js')) {
+      return {
+        'Cache-Control': 'no-cache, must-revalidate',
+        'Service-Worker-Allowed': '/',
+      }
+    }
+    if (filePath.endsWith('/manifest.webmanifest') || filePath.endsWith('\\manifest.webmanifest')) {
+      return {
+        'Content-Type': 'application/manifest+json; charset=utf-8',
+        'Cache-Control': 'public, max-age=3600',
+      }
+    }
+    if (filePath.endsWith('/offline.html') || filePath.endsWith('\\offline.html')) {
+      return { 'Cache-Control': 'no-cache' }
+    }
+    if (
+      filePath.includes('/images/') ||
+      filePath.includes('\\images\\') ||
+      filePath.includes('/icons/') ||
+      filePath.includes('\\icons\\') ||
+      filePath.endsWith('/apple-touch-icon.png') ||
+      filePath.endsWith('\\apple-touch-icon.png')
+    ) {
       return { 'Cache-Control': 'public, max-age=2592000' }
     }
     return {}

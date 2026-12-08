@@ -1,3 +1,5 @@
+import { readFile, writeFile } from 'node:fs/promises'
+import { join } from 'node:path'
 import { indexPages } from '@adonisjs/inertia'
 import { indexEntities } from '@adonisjs/core/generators'
 import { defineConfig } from '@adonisjs/core/app'
@@ -148,5 +150,28 @@ export default defineConfig({
       indexPermissions(),
     ],
     buildStarting: [() => import('@adonisjs/vite/build_hook')],
+    buildFinished: [
+      async () => ({
+        default: async () => {
+          const manifestPath = join(import.meta.dirname, 'build/public/assets/.vite/manifest.json')
+          const swPath = join(import.meta.dirname, 'build/public/sw.js')
+          const [manifest, swSource] = await Promise.all([
+            readFile(manifestPath, 'utf8'),
+            readFile(swPath, 'utf8'),
+          ])
+          let hash = 2166136261
+          for (let i = 0; i < manifest.length; i++) {
+            hash ^= manifest.charCodeAt(i)
+            hash = Math.imul(hash, 16777619)
+          }
+          const version = `v-${(hash >>> 0).toString(16).padStart(8, '0')}`
+          await writeFile(
+            swPath,
+            swSource.replace("const CACHE_VERSION = 'v1'", `const CACHE_VERSION = '${version}'`),
+            'utf8'
+          )
+        },
+      }),
+    ],
   },
 })

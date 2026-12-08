@@ -1,5 +1,25 @@
 {
   "description": "Un éditeur dans le navigateur pour concevoir les huit pages d'un fanzine A4 pliable et l'exporter en PDF prêt à imprimer.",
   "homeLabel": "Accueil Fanzines",
-  "languageLabel": "Langue"
+  "languageLabel": "Langue",
+  "pwa": {
+    "install": "Installer l'app",
+    "iosBadge": "iPhone et iPad",
+    "iosTitle": "Ajoutez Fanzines à votre écran d'accueil",
+    "iosIntro": "Ouvrez Fanzines comme une app et utilisez-la hors ligne en deux étapes :",
+    "iosStepShare": "Touchez le bouton Partager dans la barre Safari.",
+    "iosStepAdd": "Choisissez « Sur l'écran d'accueil » puis touchez Ajouter.",
+    "iosClose": "Compris",
+    "macBadge": "Safari sur Mac",
+    "macTitle": "Ajoutez Fanzines au Dock",
+    "macIntro": "Ouvrez Fanzines comme une app et utilisez-la hors ligne en deux étapes :",
+    "macStepShare": "Cliquez sur Partager dans la barre Safari (ou sur Fichier dans la barre de menus).",
+    "macStepAdd": "Choisissez « Ajouter au Dock » puis cliquez sur Ajouter.",
+    "offlineTitle": "Hors ligne",
+    "offlineDescription": "Vous pouvez continuer à éditer et exporter votre fanzine en PDF.",
+    "offlineNavigation": "Cette page n'est pas encore disponible hors ligne.",
+    "updateTitle": "Nouvelle version disponible",
+    "updateDescription": "Rechargez pour utiliser la dernière version de Fanzines.",
+    "updateAction": "Recharger"
+  }
 }
