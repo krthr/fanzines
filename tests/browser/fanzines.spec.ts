@@ -802,4 +802,80 @@ test.group('Fanzines editor', () => {
     await page.assertPath(route('localized.editor', { locale: 'pt-br' }))
     await page.assertVisible(page.getByRole('heading', { name: 'Editor de fanzine', exact: true }))
   })
+
+  test('selects an image filter in the image inspector', async ({ visit, route, assert }) => {
+    const page = await visit(route('localized.editor', { locale: 'en' }))
+    await page.setViewportSize({ width: 1440, height: 900 })
+    const fixturePath = app.makePath('tests/fixtures/blue-600x300.png')
+
+    const fileChooserPromise = page.waitForEvent('filechooser')
+    await page.getByRole('button', { name: 'Image', exact: true }).click()
+    const fileChooser = await fileChooserPromise
+    await fileChooser.setFiles(fixturePath)
+
+    await page.assertVisible(page.getByRole('heading', { name: 'Image', exact: true }))
+
+    const halftoneRadio = page
+      .getByRole('radiogroup', { name: 'Image filter', exact: true })
+      .getByRole('radio', { name: 'Halftone', exact: true })
+    await halftoneRadio.click({ force: true })
+
+    assert.isTrue(await halftoneRadio.isChecked())
+  })
+
+  test('shows Risograph ink swatches when the Risograph filter is selected', async ({
+    visit,
+    route,
+    assert,
+  }) => {
+    const page = await visit(route('localized.editor', { locale: 'en' }))
+    await page.setViewportSize({ width: 1440, height: 900 })
+    const fixturePath = app.makePath('tests/fixtures/blue-600x300.png')
+
+    const fileChooserPromise = page.waitForEvent('filechooser')
+    await page.getByRole('button', { name: 'Image', exact: true }).click()
+    const fileChooser = await fileChooserPromise
+    await fileChooser.setFiles(fixturePath)
+
+    await page
+      .getByRole('radiogroup', { name: 'Image filter', exact: true })
+      .getByRole('radio', { name: 'Risograph', exact: true })
+      .click({ force: true })
+
+    const risoBlueRadio = page
+      .getByRole('radiogroup', { name: 'Risograph ink color', exact: true })
+      .getByRole('radio', { name: 'Riso blue', exact: true })
+    await risoBlueRadio.click({ force: true })
+
+    assert.isTrue(await risoBlueRadio.isChecked())
+  })
+
+  test('exports a PDF with a filtered image', async ({ visit, route, assert }) => {
+    const page = await visit(route('localized.editor', { locale: 'en' }))
+    await page.setViewportSize({ width: 1440, height: 900 })
+    const fixturePath = app.makePath('tests/fixtures/blue-600x300.png')
+
+    const fileChooserPromise = page.waitForEvent('filechooser')
+    await page.getByRole('button', { name: 'Image', exact: true }).click()
+    const fileChooser = await fileChooserPromise
+    await fileChooser.setFiles(fixturePath)
+
+    await page
+      .getByRole('radiogroup', { name: 'Image filter', exact: true })
+      .getByRole('radio', { name: 'Risograph', exact: true })
+      .click({ force: true })
+
+    await page.getByRole('button', { name: 'Review and print', exact: true }).click()
+    await page.assertVisible(page.getByTestId('sheet-preview').locator('img'))
+
+    const [download] = await Promise.all([
+      page.waitForEvent('download'),
+      page.getByRole('button', { name: 'Download PDF', exact: true }).click(),
+    ])
+    const downloadPath = await download.path()
+
+    assert.equal(download.suggestedFilename(), 'fanzine-a4.pdf')
+    assert.isNotNull(downloadPath)
+    assert.isAbove(statSync(downloadPath!).size, 1000)
+  })
 })

@@ -39,6 +39,27 @@ export type LocalePageBackground = {
   colors: Record<string, string>
 }
 
+export type LocaleImageFilters = {
+  filters: Record<string, string>
+  risographColors: Record<string, string>
+}
+
+export function loadLocaleImageFilters() {
+  return listLocaleCodes().map((code) => {
+    const editor = JSON.parse(
+      readFileSync(new URL(`../../resources/lang/${code}/editor.json`, import.meta.url), 'utf-8')
+    ) as { inspector?: Partial<LocaleImageFilters> }
+
+    return {
+      localeName: code,
+      imageFilters: {
+        filters: editor.inspector?.filters ?? {},
+        risographColors: editor.inspector?.risographColors ?? {},
+      },
+    }
+  })
+}
+
 export type LocaleStarters = {
   items: Record<string, { name?: string; tagline?: string }>
 }

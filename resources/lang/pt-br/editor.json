@@ -103,6 +103,24 @@
     "image": "Imagem",
     "text": "Texto",
     "selected": "selecionado",
+    "filter": "Filtro",
+    "filterLabel": "Filtro de imagem",
+    "filters": {
+      "none": "Original",
+      "bw": "P&B",
+      "high-contrast": "Alto contraste",
+      "halftone": "Meio-tom",
+      "risograph": "Risografia"
+    },
+    "risographInk": "Tinta riso",
+    "risographInkLabel": "Cor da tinta riso",
+    "risographColors": {
+      "red": "Vermelho riso",
+      "blue": "Azul riso",
+      "orange": "Laranja riso",
+      "green": "Verde riso",
+      "black": "Preto riso"
+    },
     "fitToPage": "Ajustar à página",
     "font": "Fonte",
     "fontCategories": {
