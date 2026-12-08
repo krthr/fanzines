@@ -1,0 +1,207 @@
+# Fanzines
+
+A browser-based editor for designing, previewing, and exporting foldable 8-page zines on a single A4 sheet — live at [fanzines.app](https://fanzines.app).
+
+![Fanzines editor showing the eight page thumbnails on the left, the active page canvas in the center, and element controls on the right](public/images/editor-shot-en-1200.webp)
+
+## What Fanzines Does
+
+- **8-panel single-sheet zine editor** — lay out front cover, pages 1–6, and back cover with photos, text, geometric shapes, and page layout presets.
+- **Automatic A4 imposition** — arranges all eight panels on a 297 × 210 mm landscape A4 sheet (including rotating the top row 180°) so they read in order after folding.
+- **Print-ready PDF export** — exports a 300 DPI PDF with cut and fold guides straight from the browser.
+- **Local-first editing** — no account required; drafts and uploaded images stay in your browser.
+- **Optional Google sign-in** — OAuth 2.0 authentication and role-based permissions for account features.
+- **Multilingual** — available in Spanish (`/`), English (`/en`), French (`/fr`), and Brazilian Portuguese (`/pt-br`).
+
+## Tech Stack
+
+| Layer | Technologies |
+| --- | --- |
+| **Backend** | [AdonisJS 7](https://adonisjs.com/), Lucid ORM + SQLite (`better-sqlite3`), Ally (Google OAuth), Bouncer, Drive, i18n |
+| **Frontend** | [Inertia 5](https://inertiajs.com/) + [Vue 3](https://vuejs.org/) (SSR enabled), Vite, [Konva](https://konvajs.org/) (`vue-konva`), [jsPDF](https://github.com/parallax/jsPDF), GSAP |
+| **Testing & Quality** | [Japa](https://japa.dev/) (unit, functional, and Playwright browser suites), ESLint, Prettier, TypeScript (`tsc` & `vue-tsc`) |
+
+## Prerequisites
+
+- **Node.js `>= 24.0.0`** (Node 26 is used in CI and Docker; run `nvm use` or `fnm use` to pick up [`.nvmrc`](.nvmrc)).
+- **npm** (comes with Node.js).
+- **AdonisJS Plus registry token** — this repository depends on `@adonisplus/*` packages (`@adonisplus/persona`, `@adonisplus/permissions`, and `@adonisplus/flow`) hosted at `https://plus.adonisjs.com/registry/` (configured in [`.npmrc`](.npmrc)). Before running `npm install`, add your token to your **user-level** `~/.npmrc` (never commit tokens to the repository's `.npmrc`):
+
+  ```ini
+  //plus.adonisjs.com/registry/:_authToken=YOUR_ADONISJS_PLUS_TOKEN
+  ```
+
+## Quick Start
+
+1. **Clone the repository and install dependencies**
+
+   ```bash
+   git clone https://github.com/krthr/fanzines.git
+   cd fanzines
+   npm install
+   ```
+
+2. **Create your `.env` file and generate an `APP_KEY`**
+
+   ```bash
+   cp .env.example .env
+   node ace generate:key
+   ```
+
+   > You can leave `GOOGLE_CLIENT_ID` and `GOOGLE_CLIENT_SECRET` set to `placeholder` unless you are testing Google sign-in locally.
+
+3. **Run database migrations and seeders**
+
+   ```bash
+   node ace migration:run
+   node ace db:seed
+   ```
+
+   This creates the local SQLite database at `./tmp/db.sqlite3` and seeds the default `admin` role and its permissions.
+
+4. **Start the development server**
+
+   ```bash
+   npm run dev
+   ```
+
+   Open [http://localhost:3333](http://localhost:3333) (Spanish, default) or [http://localhost:3333/en](http://localhost:3333/en) (English). The zine editor is at `/editor` (or `/en/editor`).
+
+## Environment Variables
+
+All server-side variables are validated at startup in [`start/env.ts`](start/env.ts).
+
+| Variable | Required | Default / Example | Description |
+| --- | --- | --- | --- |
+| `NODE_ENV` | Yes | `development` | `development`, `production`, or `test` |
+| `HOST` | Yes | `localhost` | Server bind host |
+| `PORT` | Yes | `3333` | Server port |
+| `TZ` | No | `UTC` | Process timezone |
+| `LOG_LEVEL` | Yes | `info` | Pino logger level |
+| `APP_KEY` | Yes | *(generate via Ace)* | App encryption key (`node ace generate:key`) |
+| `APP_URL` | Yes | `http://localhost:3333` | Public base URL (used for OAuth callback URLs) |
+| `SESSION_DRIVER` | Yes | `cookie` | `cookie`, `memory`, or `database` |
+| `DB_DATABASE` | Yes | `./tmp/db.sqlite3` | Path to the SQLite database file |
+| `DRIVE_DISK` | Yes | `fs` | AdonisJS Drive disk |
+| `DRIVE_LOCATION` | No | `./storage` | Local directory for stored uploads |
+| `GOOGLE_CLIENT_ID` | Yes | `placeholder` | Google OAuth client ID (placeholder works if not testing OAuth) |
+| `GOOGLE_CLIENT_SECRET` | Yes | `placeholder` | Google OAuth client secret |
+| `VITE_POSTHOG_API_KEY` | No | *(empty)* | Optional PostHog client key; leave empty to disable analytics |
+
+To test Google OAuth locally, create an OAuth 2.0 Client ID in Google Cloud Console and add `http://localhost:3333/oauth/google/callback` as an authorized redirect URI.
+
+## Useful Commands
+
+| Command | What it does |
+| --- | --- |
+| `npm run dev` | Start the AdonisJS + Vite dev server with HMR |
+| `npm run build` | Build client/SSR bundles and compile TypeScript to `build/` |
+| `npm start` | Start the compiled production server (`bin/server.js`) |
+| `npm test` | Run all Japa test suites (`unit`, `functional`, `browser`) |
+| `node ace test --suites=unit` | Run fast unit tests (editor math, shapes, layouts, i18n parity) |
+| `node ace test --suites=functional` | Run backend functional tests |
+| `node ace test --suites=browser` | Run Playwright end-to-end browser tests |
+| `npm run lint` | Run ESLint across backend, Vue, and Flow AST rules |
+| `npm run format` | Format files with Prettier |
+| `npm run typecheck` | Type-check backend (`tsc`) and frontend (`vue-tsc`) |
+| `node ace migration:run` | Run pending Lucid database migrations |
+| `node ace db:seed` | Seed default roles and permissions |
+
+> **First time running browser tests?** Install Playwright's Chromium binary once:
+>
+> ```bash
+> npx playwright install chromium
+> ```
+>
+> Tests automatically use [`.env.test`](.env.test) with an isolated SQLite database (`./tmp/test.sqlite3`), isolated storage (`./tmp/test-storage`), and a fake Google OAuth helper (`tests/helpers/fake_google_oauth.ts`).
+
+## Project Structure
+
+```text
+.
+├── app/
+│   ├── abilities/          # Bouncer abilities
+│   ├── controllers/        # HTTP & Inertia controllers (sessions, accounts, social auth)
+│   ├── exceptions/         # Global exception handler
+│   ├── middleware/         # Auth, guest, locale detection, Inertia, Bouncer middleware
+│   ├── models/             # Lucid models (User, Role)
+│   ├── transformers/       # Data transformers for Inertia props
+│   └── values/             # Domain constants (locales, roles, social providers)
+├── config/                 # AdonisJS package configs (auth, ally, database, drive, inertia, i18n, vite)
+├── database/
+│   ├── factories/          # Model factories for tests
+│   ├── migrations/         # Lucid schema migrations
+│   ├── seeders/            # Database seeders (admin role & permissions)
+│   └── schema.ts           # Auto-generated Lucid schema classes
+├── inertia/
+│   ├── components/         # Vue components (ui/, zine/, auth/, legal/)
+│   ├── composables/        # Editor state, drag/drop, image import, PDF export, i18n, analytics
+│   ├── css/                # Global styling
+│   ├── i18n/               # Client-side ICU message formatter
+│   ├── layouts/            # Shared Inertia layouts
+│   ├── pages/              # Routed Inertia pages (home, editor, auth/*, legal/*, errors/*)
+│   ├── tests/              # Unit tests for editor geometry, shapes, layouts, and i18n
+│   ├── types/              # TypeScript types for zine elements and pages
+│   └── utils/              # Imposition math, Konva rendering, page layouts, PDF export
+├── public/                 # Static assets, localized images, sitemap, robots.txt
+├── resources/
+│   ├── lang/               # Translation catalogs (es/, en/, fr/, pt-br/)
+│   └── views/              # Root Edge layout for Inertia
+├── start/                  # Routes, middleware kernel, env validation, permissions
+├── tests/
+│   ├── browser/            # Playwright browser tests
+│   ├── functional/         # Functional backend tests
+│   └── helpers/            # Test helpers (e.g. fake Google OAuth)
+├── Dockerfile              # Multi-stage production container build
+└── docker-compose.yaml     # Docker Compose setup with persistent SQLite & storage volumes
+```
+
+## How the Editor & Imposition Work
+
+An 8-page single-sheet zine is laid out on one landscape A4 sheet (`297 × 210 mm`), divided into 8 panels (`74.25 × 105 mm` each). Inside [`inertia/utils/zine_layout.ts`](inertia/utils/zine_layout.ts), the editor maps each logical page to its physical sheet slot:
+
+```text
+┌─────────┬─────────┬─────────┬─────────┐
+│ p6 (↺)  │ p5 (↺)  │ p4 (↺)  │ p3 (↺)  │  ← top row prints upside down (180°)
+├─────────┼ ─ ─ ─ ─ ┼ ─ ─ ─ ─ ┼─────────┤  ← cut along the center slit only
+│  back   │  front  │   p1    │   p2    │  ← bottom row prints upright (0°)
+└─────────┴─────────┴─────────┴─────────┘
+```
+
+- **State & units**: Elements live in normalized page units (`PAGE_W = 1000`) inside [`inertia/composables/use_zine_store.ts`](inertia/composables/use_zine_store.ts) and convert to millimeters and typographic points for display and export.
+- **Rendering & export**: Pages are edited on a Konva canvas (`inertia/components/zine/page_canvas.vue`) and composed onto a 300 DPI A4 sheet PDF via [`inertia/utils/export_pdf.ts`](inertia/utils/export_pdf.ts).
+
+## Localization (i18n)
+
+Supported locales are declared in [`app/values/locales.ts`](app/values/locales.ts):
+
+- `es` (Spanish, default — served at `/`, with `/es/*` redirecting `301` to `/*`)
+- `en` (English — served at `/en/*`)
+- `fr` (French — served at `/fr/*`)
+- `pt-br` (Brazilian Portuguese — served at `/pt-br/*`)
+
+All UI strings live in `resources/lang/<locale>/*.json`. The unit test in [`inertia/tests/i18n.spec.ts`](inertia/tests/i18n.spec.ts) enforces that every locale has the exact same set of translation keys as `es`.
+
+## Running with Docker
+
+A multi-stage [`Dockerfile`](Dockerfile) and [`docker-compose.yaml`](docker-compose.yaml) are included for self-hosting with persistent volumes for SQLite (`/data`) and Drive uploads (`/storage`).
+
+```bash
+ADONISJS_PLUS_TOKEN=your-token \
+APP_KEY=your-generated-app-key \
+GOOGLE_CLIENT_ID=placeholder \
+GOOGLE_CLIENT_SECRET=placeholder \
+docker compose up --build
+```
+
+The container automatically runs `node ace.js migration:run --force` on startup and exposes a health check at `/health`.
+
+## Contributing
+
+Contributions — including translations, bug fixes, editor improvements, tests, and documentation — are welcome! Read [`CONTRIBUTING.md`](CONTRIBUTING.md) for development guidelines, testing instructions, and PR conventions.
+
+Please also review our [`CODE_OF_CONDUCT.md`](CODE_OF_CONDUCT.md) and [`SECURITY.md`](SECURITY.md).
+
+## Credits
+
+Created and maintained by [Wilson Tovar](https://krthr.co).
