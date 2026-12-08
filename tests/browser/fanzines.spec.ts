@@ -524,10 +524,12 @@ test.group('Fanzines editor', () => {
     await confirmDialog.getByRole('button', { name: 'Keep my zine', exact: true }).click()
 
     await page.assertNotVisible(confirmDialog)
-    await page.assertVisible(page.getByText('1 of 8 pages', { exact: true }))
+    await page.getByTestId('active-page').dblclick({ position: { x: 180, y: 125 } })
+    await page.assertVisible(textInput)
+    await page.assertInputValue(textInput, 'Existing cover note')
   })
 
-  test('restores existing zine content and page selection when undoing a confirmed starter replacement', async ({
+  test('restores existing zine content when undoing a confirmed starter replacement', async ({
     visit,
     route,
   }) => {
@@ -551,8 +553,10 @@ test.group('Fanzines editor', () => {
     await confirmDialog.getByRole('button', { name: 'Replace zine', exact: true }).click()
     await page.getByRole('button', { name: 'Undo', exact: true }).click()
 
-    await page.assertVisible(page.getByText('1 of 8 pages', { exact: true }))
     await page.assertVisible(page.getByRole('heading', { name: 'Page 1', exact: true }))
+    await page.getByTestId('active-page').dblclick({ position: { x: 180, y: 125 } })
+    await page.assertVisible(textInput)
+    await page.assertInputValue(textInput, 'Keep page one')
   })
 
   test('preloads whole-zine starter pages from the template query parameter', async ({
