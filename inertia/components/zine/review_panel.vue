@@ -32,11 +32,11 @@ const digitalLayoutHelp = computed(() =>
     ? t('editor.review.digital.spreadsHelp')
     : t('editor.review.digital.pagesHelp')
 )
-const socialAspectHelp = computed(() =>
-  socialAspect.value === '1:1'
-    ? t('editor.review.social.squareHelp')
-    : t('editor.review.social.portraitHelp')
-)
+const socialAspectHelp = computed(() => {
+  if (socialAspect.value === '1:1') return t('editor.review.social.squareHelp')
+  if (socialAspect.value === '9:16') return t('editor.review.social.storyHelp')
+  return t('editor.review.social.portraitHelp')
+})
 </script>
 
 <template>
@@ -196,7 +196,11 @@ const socialAspectHelp = computed(() =>
           {{ t('editor.review.social.aspectLabel') }}
         </h2>
 
-        <div class="layout-switch" role="group" :aria-label="t('editor.review.social.aspectLabel')">
+        <div
+          class="layout-switch is-three"
+          role="group"
+          :aria-label="t('editor.review.social.aspectLabel')"
+        >
           <button
             type="button"
             class="layout-option"
@@ -218,6 +222,17 @@ const socialAspectHelp = computed(() =>
           >
             <Icon name="i-lucide-square" aria-hidden="true" />
             <span>{{ t('editor.review.social.square') }}</span>
+          </button>
+          <button
+            type="button"
+            class="layout-option"
+            :class="{ 'is-active': socialAspect === '9:16' }"
+            :aria-pressed="socialAspect === '9:16'"
+            :disabled="isExporting"
+            @click="socialAspect = '9:16'"
+          >
+            <Icon name="i-lucide-smartphone" aria-hidden="true" />
+            <span>{{ t('editor.review.social.story') }}</span>
           </button>
         </div>
 

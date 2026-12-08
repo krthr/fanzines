@@ -14,10 +14,10 @@ const SLIDE_PADDING_RATIO = 0.085
 const SLIDE_PAGE_COUNTS = [1, 2, 2, 2, 1] as const
 
 export function getCarouselSlidePageCenters(
-  aspect: '4:5' | '1:1'
+  aspect: '4:5' | '1:1' | '9:16'
 ): ReadonlyArray<ReadonlyArray<{ x: number; y: number }>> {
   const width = 1080
-  const height = aspect === '1:1' ? 1080 : 1350
+  const height = aspect === '1:1' ? 1080 : aspect === '9:16' ? 1920 : 1350
   const availableWidth = width * (1 - SLIDE_PADDING_RATIO * 2)
   const availableHeight = height * (1 - SLIDE_PADDING_RATIO * 2)
 

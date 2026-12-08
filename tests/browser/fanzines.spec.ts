@@ -1262,6 +1262,49 @@ test.group('Fanzines editor', () => {
     }
   })
 
+  test('downloads a 9:16 social carousel ZIP containing 5 valid 1080x1920 PNG slides', async ({
+    visit,
+    route,
+    assert,
+  }) => {
+    const page = await visit(route('localized.editor', { locale: 'en' }))
+    await page.setViewportSize({ width: 1440, height: 900 })
+
+    await page
+      .getByRole('button', { name: 'Add Classic cover to the front cover', exact: true })
+      .click()
+    await page.getByRole('button', { name: 'Review and print', exact: true }).click()
+    await page
+      .getByRole('radiogroup', { name: 'Export format', exact: true })
+      .getByRole('radio', { name: 'Social carousel (ZIP)', exact: true })
+      .click()
+
+    await page
+      .getByRole('group', { name: 'Slide ratio', exact: true })
+      .getByRole('button', { name: '9:16', exact: true })
+      .click()
+
+    const [download] = await Promise.all([
+      page.waitForEvent('download'),
+      page.getByRole('button', { name: 'Download ZIP', exact: true }).click(),
+    ])
+    const downloadPath = await download.path()
+
+    assert.equal(download.suggestedFilename(), 'fanzine-carousel.zip')
+    assert.isNotNull(downloadPath)
+
+    const archive = inspectZipPngArchive(downloadPath!)
+    assert.equal(archive.entryCount, 5)
+
+    for (const entry of archive.entries) {
+      assert.isTrue(entry.hasPngSignature)
+      assert.isTrue(entry.crcValid)
+      assert.equal(entry.width, 1080)
+      assert.equal(entry.height, 1920)
+      assert.isAbove(entry.size, 1000)
+    }
+  })
+
   test('renders the selected paper backdrop color onto exported social carousel slides', async ({
     visit,
     route,

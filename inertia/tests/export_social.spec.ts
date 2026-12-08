@@ -9,9 +9,10 @@ import {
 import { PAGE_H, PAGE_W } from '../utils/zine_layout.js'
 
 test.group('exportSocial', () => {
-  test('returns exact Instagram pixel dimensions for 4:5 and 1:1 aspects', ({ assert }) => {
+  test('returns exact Instagram pixel dimensions for 4:5, 1:1, and 9:16 aspects', ({ assert }) => {
     assert.deepEqual(getSocialSlideSize('4:5'), { width: 1080, height: 1350 })
     assert.deepEqual(getSocialSlideSize('1:1'), { width: 1080, height: 1080 })
+    assert.deepEqual(getSocialSlideSize('9:16'), { width: 1080, height: 1920 })
     assert.equal(SOCIAL_CAROUSEL_FILENAME, 'fanzine-carousel.zip')
     assert.deepEqual(SOCIAL_CAROUSEL_BACKDROPS, {
       studio: '#100e0d',
@@ -46,6 +47,7 @@ test.group('exportSocial', () => {
     .with([
       { aspect: '4:5' as const, expectedWidth: 1080, expectedHeight: 1350 },
       { aspect: '1:1' as const, expectedWidth: 1080, expectedHeight: 1080 },
+      { aspect: '9:16' as const, expectedWidth: 1080, expectedHeight: 1920 },
     ])
     .run(({ assert }, { aspect, expectedWidth, expectedHeight }) => {
       const slides = getSocialCarouselSlides(aspect)

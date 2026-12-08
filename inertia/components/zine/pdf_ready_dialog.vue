@@ -90,7 +90,10 @@ const calloutText = computed(() => {
         <div v-else-if="isSocial" class="social-preview">
           <div
             class="social-slide-frame"
-            :class="[`is-${lastSocialBackdrop}`, { 'is-square': lastSocialAspect === '1:1' }]"
+            :class="[
+              `is-${lastSocialBackdrop}`,
+              { 'is-square': lastSocialAspect === '1:1', 'is-story': lastSocialAspect === '9:16' },
+            ]"
             :style="{ background: socialBackdropColor }"
           >
             <div class="social-cover-frame">
@@ -225,6 +228,11 @@ const calloutText = computed(() => {
   aspect-ratio: 1 / 1;
 }
 
+.social-slide-frame.is-story {
+  width: min(210px, 100%);
+  aspect-ratio: 9 / 16;
+}
+
 .social-cover-frame {
   position: relative;
   height: 100%;
@@ -232,6 +240,11 @@ const calloutText = computed(() => {
   overflow: hidden;
   background: #fff;
   box-shadow: 0 12px 26px rgb(11 10 9 / 28%);
+}
+
+.social-slide-frame.is-story .social-cover-frame {
+  width: 100%;
+  height: auto;
 }
 
 .social-slide-frame.is-studio .social-cover-frame {

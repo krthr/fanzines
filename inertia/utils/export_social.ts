@@ -56,6 +56,10 @@ export function getSocialSlideSize(aspect: SocialCarouselAspect): SocialSlideSiz
     return { width: 1080, height: 1080 }
   }
 
+  if (aspect === '9:16') {
+    return { width: 1080, height: 1920 }
+  }
+
   return { width: 1080, height: 1350 }
 }
 

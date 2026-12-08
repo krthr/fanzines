@@ -22,7 +22,7 @@ export const EXPORT_DPI = 300
 export const EXPORT_PIXEL_RATIO = EXPORT_DPI / 96
 
 export type DigitalPdfLayout = 'pages' | 'spreads'
-export type SocialCarouselAspect = '4:5' | '1:1'
+export type SocialCarouselAspect = '4:5' | '1:1' | '9:16'
 export type SocialCarouselBackdrop = 'studio' | 'paper' | 'white'
 
 export const PRINT_PDF_FILENAME = 'fanzine-a4.pdf'
