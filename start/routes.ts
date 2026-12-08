@@ -17,6 +17,8 @@ router.get('/health', ({ response }) => response.ok({ status: 'ok' })).as('healt
 
 router.on('/').renderInertia('home', {}).as('home')
 router.on('/editor').renderInertia('editor', {}).as('editor')
+router.on('/privacy').renderInertia('legal/privacy', {}).as('privacy')
+router.on('/terms').renderInertia('legal/terms', {}).as('terms')
 
 router
   .group(() => {
@@ -38,6 +40,8 @@ router
   .group(() => {
     router.on('/').redirect('home', {}, { status: 301 })
     router.on('/editor').redirect('editor', {}, { status: 301 })
+    router.on('/privacy').redirect('privacy', {}, { status: 301 })
+    router.on('/terms').redirect('terms', {}, { status: 301 })
     router.on('/login').redirect('sessions.create', {}, { status: 301 })
     router.on('/signup').redirect('accounts.create', {}, { status: 301 })
   })
@@ -47,6 +51,8 @@ router
   .group(() => {
     router.on('/').renderInertia('home', {}).as('home')
     router.on('/editor').renderInertia('editor', {}).as('editor')
+    router.on('/privacy').renderInertia('legal/privacy', {}).as('privacy')
+    router.on('/terms').renderInertia('legal/terms', {}).as('terms')
 
     router
       .group(() => {

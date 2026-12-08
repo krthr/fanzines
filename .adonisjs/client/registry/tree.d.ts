@@ -5,6 +5,8 @@ export interface ApiDefinition {
   health: typeof routes['health']
   home: typeof routes['home']
   editor: typeof routes['editor']
+  privacy: typeof routes['privacy']
+  terms: typeof routes['terms']
   sessions: {
     create: typeof routes['sessions.create']
     destroy: typeof routes['sessions.destroy']
@@ -19,6 +21,8 @@ export interface ApiDefinition {
   localized: {
     home: typeof routes['localized.home']
     editor: typeof routes['localized.editor']
+    privacy: typeof routes['localized.privacy']
+    terms: typeof routes['localized.terms']
     sessions: {
       create: typeof routes['localized.sessions.create']
       destroy: typeof routes['localized.sessions.destroy']

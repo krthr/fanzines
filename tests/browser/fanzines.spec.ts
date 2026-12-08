@@ -11,18 +11,26 @@ test.group('Fanzines landing and locale switching', () => {
     const routesToCheck = [
       route('home'),
       route('editor'),
+      route('privacy'),
+      route('terms'),
       route('sessions.create'),
       route('accounts.create'),
       route('localized.home', { locale: 'en' }),
       route('localized.editor', { locale: 'en' }),
+      route('localized.privacy', { locale: 'en' }),
+      route('localized.terms', { locale: 'en' }),
       route('localized.sessions.create', { locale: 'en' }),
       route('localized.accounts.create', { locale: 'en' }),
       route('localized.home', { locale: 'fr' }),
       route('localized.editor', { locale: 'fr' }),
+      route('localized.privacy', { locale: 'fr' }),
+      route('localized.terms', { locale: 'fr' }),
       route('localized.sessions.create', { locale: 'fr' }),
       route('localized.accounts.create', { locale: 'fr' }),
       route('localized.home', { locale: 'pt-br' }),
       route('localized.editor', { locale: 'pt-br' }),
+      route('localized.privacy', { locale: 'pt-br' }),
+      route('localized.terms', { locale: 'pt-br' }),
       route('localized.sessions.create', { locale: 'pt-br' }),
       route('localized.accounts.create', { locale: 'pt-br' }),
     ]
@@ -111,9 +119,17 @@ test.group('Fanzines landing and locale switching', () => {
     assert.include(sitemapBody, 'hreflang="pt"')
     assert.include(sitemapBody, 'hreflang="pt-BR"')
     assert.include(sitemapBody, '/editor</loc>')
+    assert.include(sitemapBody, '/privacy</loc>')
+    assert.include(sitemapBody, '/terms</loc>')
     assert.include(sitemapBody, '/en/editor</loc>')
+    assert.include(sitemapBody, '/en/privacy</loc>')
+    assert.include(sitemapBody, '/en/terms</loc>')
     assert.include(sitemapBody, '/fr/editor</loc>')
+    assert.include(sitemapBody, '/fr/privacy</loc>')
+    assert.include(sitemapBody, '/fr/terms</loc>')
     assert.include(sitemapBody, '/pt-br/editor</loc>')
+    assert.include(sitemapBody, '/pt-br/privacy</loc>')
+    assert.include(sitemapBody, '/pt-br/terms</loc>')
 
     const robotsResponse = await page.context().request.get('/robots.txt')
     const robotsBody = await robotsResponse.text()
@@ -174,12 +190,81 @@ test.group('Fanzines landing and locale switching', () => {
     assert.notInclude(graphJsonLd, '"@type":"FAQPage"')
   })
 
+  test('renders page-specific WebPage JSON-LD without FAQPage on {doc}')
+    .with([
+      { doc: 'privacy' as const, path: 'https://fanzines.app/privacy' },
+      { doc: 'terms' as const, path: 'https://fanzines.app/terms' },
+    ])
+    .run(async ({ visit, route, assert }, { doc, path }) => {
+      const page = await visit(route(doc))
+      const graphJsonLd = (await page.locator('#fanzines-graph-jsonld').textContent()) ?? ''
+
+      assert.include(graphJsonLd, `"url":"${path}"`)
+      assert.notInclude(graphJsonLd, '"@type":"FAQPage"')
+    })
+
+  test('navigates from the landing footer to {doc}')
+    .with([
+      {
+        doc: 'privacy' as const,
+        linkName: 'Privacidad',
+        heading: 'Política de privacidad.',
+      },
+      {
+        doc: 'terms' as const,
+        linkName: 'Condiciones de uso',
+        heading: 'Condiciones de uso.',
+      },
+    ])
+    .run(async ({ visit, route }, { doc, linkName, heading }) => {
+      const page = await visit(route('home'))
+
+      await page.getByRole('link', { name: linkName, exact: true }).click()
+      await page.assertPath(route(doc))
+      await page.assertVisible(page.getByRole('heading', { name: heading, exact: true }))
+    })
+
+  test('switches from privacy to terms via the legal tabs', async ({ visit, route }) => {
+    const page = await visit(route('localized.privacy', { locale: 'en' }))
+
+    await page.getByRole('link', { name: 'Terms of Use', exact: true }).first().click()
+    await page.assertPath(route('localized.terms', { locale: 'en' }))
+    await page.assertVisible(page.getByRole('heading', { name: 'Terms of use.', exact: true }))
+  })
+
+  test('switches language on the privacy page from Spanish to English', async ({
+    visit,
+    route,
+  }) => {
+    const page = await visit(route('privacy'))
+
+    await page.getByRole('button', { name: 'Idioma: Español', exact: true }).first().click()
+    await page.getByRole('menuitem', { name: 'English', exact: true }).click()
+
+    await page.assertPath(route('localized.privacy', { locale: 'en' }))
+    await page.assertVisible(page.getByRole('heading', { name: 'Privacy policy.', exact: true }))
+  })
+
+  test('switches language on the terms page from English to French', async ({ visit, route }) => {
+    const page = await visit(route('localized.terms', { locale: 'en' }))
+
+    await page.getByRole('button', { name: 'Language: English', exact: true }).first().click()
+    await page.getByRole('menuitem', { name: 'Français', exact: true }).click()
+
+    await page.assertPath(route('localized.terms', { locale: 'fr' }))
+    await page.assertVisible(
+      page.getByRole('heading', { name: "Conditions d'utilisation.", exact: true })
+    )
+  })
+
   test('permanently redirects legacy {from} to {to}')
     .with([
       { from: '/es', to: '/' },
       { from: '/es/', to: '/' },
       { from: '/es/editor', to: '/editor' },
       { from: '/es/editor/', to: '/editor' },
+      { from: '/es/privacy', to: '/privacy' },
+      { from: '/es/terms', to: '/terms' },
       { from: '/es?ref=gsc', to: '/?ref=gsc' },
     ])
     .run(async ({ browserContext, assert }, { from, to }) => {

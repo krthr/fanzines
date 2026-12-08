@@ -95,6 +95,8 @@
   },
   "footer": {
     "by": "By Wilson Tovar",
-    "repo": "Open source on GitHub"
+    "repo": "Open source on GitHub",
+    "privacy": "Privacy",
+    "terms": "Terms of use"
   }
 }

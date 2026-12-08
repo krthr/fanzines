@@ -3,14 +3,34 @@
 @let(isErrorPage = page.component.startsWith('errors/'))
 @let(isHomePage = page.component === 'home')
 @let(isEditorPage = page.component === 'editor')
+@let(isPrivacyPage = page.component === 'legal/privacy')
+@let(isTermsPage = page.component === 'legal/terms')
 @let(siteUrl = 'https://fanzines.app')
 @let(siteOriginUrl = locale.isDefault ? `${siteUrl}/` : `${siteUrl}${localePrefix}`)
 @let(appId = `${siteOriginUrl}#app`)
 @let(websiteId = `${siteOriginUrl}#website`)
-@let(pageUrl = isEditorPage ? `${siteUrl}${localePrefix}/editor` : siteOriginUrl)
+@let(pageUrl = isEditorPage
+  ? `${siteUrl}${localePrefix}/editor`
+  : isPrivacyPage
+    ? `${siteUrl}${localePrefix}/privacy`
+    : isTermsPage
+      ? `${siteUrl}${localePrefix}/terms`
+      : siteOriginUrl)
 @let(webpageId = `${pageUrl}#webpage`)
-@let(pageTitle = isEditorPage ? t('editorPage.seo.title') : t('home.seo.title'))
-@let(pageDescription = isEditorPage ? t('editorPage.seo.description') : t('home.seo.description'))
+@let(pageTitle = isEditorPage
+  ? t('editorPage.seo.title')
+  : isPrivacyPage
+    ? t('legal.privacy.seo.title')
+    : isTermsPage
+      ? t('legal.terms.seo.title')
+      : t('home.seo.title'))
+@let(pageDescription = isEditorPage
+  ? t('editorPage.seo.description')
+  : isPrivacyPage
+    ? t('legal.privacy.seo.description')
+    : isTermsPage
+      ? t('legal.terms.seo.description')
+      : t('home.seo.description'))
 @let(ogImage = locale.imageVariant === 'en' ? `${siteUrl}/images/og-fanzines-en.webp` : `${siteUrl}/images/og-fanzines.webp`)
 @let(editorShot = locale.imageVariant === 'en' ? `${siteUrl}/images/editor-shot-en-1200.webp` : `${siteUrl}/images/editor-shot-1200.webp`)
 @let(workTranslations = locales.filter((item) => !item.isDefault).map((item) => ({ '@id': `${siteUrl}/${item.code}#website` })))

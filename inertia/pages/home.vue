@@ -422,6 +422,8 @@ onBeforeUnmount(() => {
           <Icon class="footer-repo-icon" name="i-lucide-github" aria-hidden="true" />
           {{ t('home.footer.repo') }}
         </a>
+        <LocalizedLink to="privacy">{{ t('home.footer.privacy') }}</LocalizedLink>
+        <LocalizedLink to="terms">{{ t('home.footer.terms') }}</LocalizedLink>
         <LocaleSwitch side="top" />
       </div>
     </footer>

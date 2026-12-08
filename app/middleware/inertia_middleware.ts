@@ -6,6 +6,8 @@ import UserTransformer from '#transformers/user_transformer'
 import { permissions, type PermissionKey } from '#start/permissions'
 import { DEFAULT_LOCALE, LOCALES, LOCALE_BY_CODE, type AppLocale } from '#values/locales'
 
+const LEGAL_ROUTES = new Set(['privacy', 'terms', 'localized.privacy', 'localized.terms'])
+
 export default class InertiaMiddleware extends BaseInertiaMiddleware {
   share(ctx: HttpContext) {
     /**
@@ -16,15 +18,21 @@ export default class InertiaMiddleware extends BaseInertiaMiddleware {
      * In that case, we must always assume that HttpContext is not fully hydrated
      * with all the properties
      */
-    const { auth, i18n, request } = ctx as Partial<HttpContext>
+    const { auth, i18n, request, route } = ctx as Partial<HttpContext>
 
     const activeI18n = i18n ?? i18nManager.locale()
     const locale: AppLocale =
       activeI18n.locale in LOCALE_BY_CODE ? (activeI18n.locale as AppLocale) : DEFAULT_LOCALE
-    const translations: Record<string, string> = {
+    const includeLegal = typeof route?.name === 'string' && LEGAL_ROUTES.has(route.name)
+    const rawTranslations: Record<string, string> = {
       ...activeI18n.fallbackTranslations,
       ...activeI18n.localeTranslations,
     }
+    const translations = includeLegal
+      ? rawTranslations
+      : Object.fromEntries(
+          Object.entries(rawTranslations).filter(([key]) => !key.startsWith('legal.'))
+        )
 
     /**
      * Data shared with all Inertia pages.

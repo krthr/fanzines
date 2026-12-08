@@ -88,6 +88,7 @@ export function initZineAnalytics() {
       posthog.init(apiKey, {
         autocapture: false,
         capture_pageview: 'history_change',
+        persistence: 'memory',
         disable_session_recording: true,
         disable_surveys: true,
         disable_product_tours: true,

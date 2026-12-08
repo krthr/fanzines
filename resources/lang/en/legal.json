@@ -1,0 +1,162 @@
+{
+  "nav": {
+    "label": "Legal documents"
+  },
+  "toc": {
+    "title": "On this page"
+  },
+  "contact": {
+    "title": "Questions or data requests?",
+    "body": "Email us at {email}. Fanzines is an independent project created and maintained by {author} in Colombia."
+  },
+  "privacy": {
+    "seo": {
+      "title": "Privacy Policy",
+      "description": "How Fanzines handles your data, why your zines stay in your browser, what optional Google sign-in stores, and how to exercise your rights.",
+      "imageAlt": "Fanzines Privacy Policy"
+    },
+    "tag": "Updated · December 8, 2026",
+    "title": "Privacy\npolicy.",
+    "lede": "You can use Fanzines without an account, and your zines are assembled right in your browser. Here is a plain-language look at the little data we handle and why.",
+    "summaryTitle": "At a glance",
+    "summary": {
+      "local": "Your photos, text, and exported PDFs are processed on your device and never uploaded to our servers.",
+      "account": "Google sign-in is optional and only stores your name, verified email, and Google account ID.",
+      "noSelling": "We don't sell data, run ads, or record your screen or clicks."
+    },
+    "sections": {
+      "controller": {
+        "title": "Who is responsible",
+        "p1": "Fanzines (fanzines.app) is an independent project operated by {author} from Colombia. For any privacy question or personal-data request, email {email}.",
+        "p2": "This policy covers the website, the zine editor, and optional Google sign-in, alongside our {terms}."
+      },
+      "editor": {
+        "title": "Your zines stay in your browser",
+        "p1": "You don't need an account to design or export a zine. When you add photos, write text, arrange pages, or export an A4 PDF, all processing happens locally inside your browser.",
+        "p2": "Your images and exported PDFs are not uploaded to or stored on Fanzines servers. Refreshing or closing the tab clears the in-memory draft unless you have downloaded your PDF."
+      },
+      "account": {
+        "title": "Account data (optional Google sign-in)",
+        "p1": "If you choose to create an account or sign in with Google (OAuth 2.0), we receive and store only the basic profile details Google provides to identify your account:",
+        "items": {
+          "identity": "Your verified email address, name or nickname, profile picture URL, and unique Google account identifier.",
+          "noPassword": "We never ask for or store passwords on Fanzines.",
+          "scopes": "We only request basic sign-in profile scopes; we never request access to your Google Drive, Gmail, contacts, or calendar."
+        }
+      },
+      "cookies": {
+        "title": "Cookies and sessions",
+        "p1": "We use only essential technical cookies needed for sign-in and request security:",
+        "items": {
+          "session": "adonis-session: an HTTP-only session cookie (expires after 2 hours of inactivity) to keep you signed in.",
+          "xsrf": "XSRF-TOKEN: a technical cookie used to protect forms and requests against CSRF.",
+          "lastLogin": "last_login_method: a 90-day cookie that remembers you signed in with Google so we can highlight that option on your next visit."
+        }
+      },
+      "services": {
+        "title": "Analytics, errors, and third-party services",
+        "p1": "To understand how the tool is used and fix crashes, Fanzines relies on a small set of third-party services:",
+        "items": {
+          "posthog": "PostHog (when enabled): records page views, basic editor events (such as adding elements or exporting a PDF), and client-side JavaScript errors so we can fix bugs. It runs in memory only (no analytics cookies or localStorage persistence), and session recording, autocapture, heatmaps, dead clicks, and surveys are explicitly disabled.",
+          "google": "Google OAuth: involved only when you click \"Continue with Google\" to sign in.",
+          "fonts": "Google Fonts: serves the fonts used on the site and in the editor (Anton, Outfit, Special Elite, and Coming Soon), which means your browser makes standard requests to Google's font servers."
+        },
+        "p2": "We never sell, rent, or share your personal data with advertisers or data brokers."
+      },
+      "retention": {
+        "title": "Data retention and security",
+        "p1": "We keep your account data only for as long as your account remains active or until you ask us to delete it.",
+        "p2": "We apply reasonable technical safeguards to protect account records, including HTTPS encryption in transit, HTTP-only session cookies, OAuth state validation, and requiring verified email addresses."
+      },
+      "rights": {
+        "title": "Your data rights",
+        "p1": "Under Colombian personal data protection law (Law 1581 of 2012 / Habeas Data) and applicable international privacy standards, you may exercise these rights at any time:",
+        "items": {
+          "access": "Access, update, or correct the personal information associated with your account.",
+          "deletion": "Request permanent deletion of your account and personal data by emailing {email}.",
+          "revoke": "Revoke Fanzines' access directly from your Google Account security settings."
+        },
+        "p2": "We will respond within a reasonable timeframe and confirm by email once your data has been deleted."
+      },
+      "children": {
+        "title": "Children's privacy",
+        "p1": "The editor works without an account, while creating an account is intended for people who meet the minimum legal age for digital consent in their country (at least 13). If you believe a child created an account without required consent, email {email} and we will delete it."
+      },
+      "changes": {
+        "title": "Changes and contact",
+        "p1": "We may update this policy as Fanzines evolves (for example, if cloud-saved zines are introduced in the future). Whenever we make meaningful changes, we will update the date at the top of this page.",
+        "p2": "Questions or deletion requests? Write to {email}."
+      }
+    }
+  },
+  "terms": {
+    "seo": {
+      "title": "Terms of Use",
+      "description": "Clear rules for using Fanzines, ownership of your zines, open-source code, service availability, and governing law.",
+      "imageAlt": "Fanzines Terms of Use"
+    },
+    "tag": "Updated · December 8, 2026",
+    "title": "Terms\nof use.",
+    "lede": "Fanzines is a free tool for laying out and printing single-sheet A4 zines. These conditions explain what you can expect from the service and what we ask in return.",
+    "summaryTitle": "At a glance",
+    "summary": {
+      "yours": "Everything you design and export with Fanzines is 100% yours.",
+      "free": "The service is free and provided as is; always download and back up your PDFs.",
+      "open": "The source code is open on GitHub, and the project operates under Colombian law."
+    },
+    "sections": {
+      "about": {
+        "title": "About Fanzines and acceptance",
+        "p1": "Fanzines (fanzines.app) is an independent web application created and maintained by {author} in Colombia. By browsing the site, using the editor, or signing in, you agree to these terms of use.",
+        "p2": "How we handle personal data and cookies is explained in our {privacy}, which forms part of these terms."
+      },
+      "service": {
+        "title": "Using the service and accounts",
+        "p1": "You can use the A4 editor for free with no account required. If you choose to create an account or sign in, authentication is handled through Google using a verified email address.",
+        "p2": "You are responsible for keeping your Google account secure and for any activity carried out under your Fanzines session."
+      },
+      "content": {
+        "title": "Your content and ownership",
+        "p1": "Fanzines exists to help you make publications, never to claim them:",
+        "items": {
+          "ownership": "You retain 100% of the copyright and all rights to the text, photos, artwork, and zines you create or export.",
+          "local": "Today, your images and layouts are processed locally in your browser and are not uploaded to our servers.",
+          "responsibility": "You are solely responsible for ensuring you have the rights or permissions to use any images, text, or third-party material included in your zines."
+        }
+      },
+      "conduct": {
+        "title": "Acceptable use",
+        "p1": "Please use Fanzines lawfully and in good faith. In particular, you agree not to:",
+        "items": {
+          "lawful": "Use the service for unlawful purposes or to infringe the copyright, privacy, or other rights of third parties.",
+          "security": "Attempt unauthorized access to servers, databases, or other accounts, or overload, scrape maliciously, or disrupt the site.",
+          "enforcement": "We may suspend or terminate accounts that break these rules or threaten the stability of the service."
+        }
+      },
+      "ip": {
+        "title": "Open source and site property",
+        "p1": "Fanzines' source code is publicly available on {repo} under the terms of the repository.",
+        "p2": "The Fanzines name, visual identity, editorial photography, and site copy belong to {author}, except where expressly licensed otherwise."
+      },
+      "availability": {
+        "title": "Free service and availability",
+        "p1": "Fanzines is provided free of charge, \"as is\" and \"as available.\" While we work to keep the editor accurate and reliable, we cannot guarantee uninterrupted availability or error-free operation.",
+        "p2": "The editor keeps your draft in browser memory: refreshing or closing the tab clears unsaved work. Always download and back up your PDFs before leaving."
+      },
+      "liability": {
+        "title": "Limitation of liability",
+        "p1": "To the fullest extent permitted by applicable law, {author} is not liable for indirect, incidental, or consequential damages, loss of unsaved browser drafts, or printing or cutting issues caused by your printer or paper settings."
+      },
+      "changes": {
+        "title": "Changes and closing your account",
+        "p1": "We may update features, revise these terms, or discontinue the service at any time. Continuing to use Fanzines after an update means you accept the revised terms.",
+        "p2": "You may stop using Fanzines at any time or request deletion of your account by emailing {email}."
+      },
+      "law": {
+        "title": "Governing law and contact",
+        "p1": "These terms are governed by the laws of the Republic of Colombia, without prejudice to any mandatory consumer protection laws that apply in your country of residence.",
+        "p2": "If you have questions about these terms, write to {email}."
+      }
+    }
+  }
+}
