@@ -15,6 +15,7 @@ import PdfReadyDialog from '~/components/zine/pdf_ready_dialog.vue'
 import ReviewPanel from '~/components/zine/review_panel.vue'
 import SheetPreview from '~/components/zine/sheet_preview.vue'
 import TemplateConfirmModal from '~/components/zine/template_confirm_modal.vue'
+import ZineReaderPreview from '~/components/zine/zine_reader_preview.vue'
 import ZineToggle from '~/components/zine/zine_toggle.vue'
 import AddShapeMenu from '~/components/zine/add_shape_menu.vue'
 import Icon from '~/components/ui/icon.vue'
@@ -63,6 +64,7 @@ const { pendingTemplateId, requestTemplate, cancelPendingTemplate, forgetTemplat
   useZineTemplates()
 const {
   mode,
+  reviewView,
   prefersSpread,
   isPdfReadyOpen,
   isEditingText,
@@ -93,6 +95,9 @@ let removeDesktopMediaQueryListener: (() => void) | null = null
 let preloadedFoldGuideImage: HTMLImageElement | null = null
 
 const pageTitle = computed(() => pageLabel(state.value.selectedPageId))
+const reviewFormat = computed(() =>
+  reviewView.value === 'reader' ? t('editor.review.readerFormat') : t('editor.review.format')
+)
 
 const pageMeta = computed(() => {
   const facing = facingPageId.value
@@ -578,14 +583,44 @@ onBeforeUnmount(() => {
         <div class="canvas-head">
           <div class="page-title">
             <h2>{{ t('editor.review.heading') }}</h2>
-            <p>{{ t('editor.review.format') }}</p>
+            <p>{{ reviewFormat }}</p>
+          </div>
+
+          <div
+            class="ed-segment is-fit review-switch"
+            role="group"
+            :aria-label="t('editor.review.viewLabel')"
+          >
+            <button
+              type="button"
+              class="ed-segment-item"
+              :class="{ 'is-active': reviewView === 'sheet' }"
+              :aria-pressed="reviewView === 'sheet'"
+              :title="t('editor.review.viewSheet')"
+              @click="reviewView = 'sheet'"
+            >
+              <Icon name="i-lucide-layout-grid" aria-hidden="true" />
+              <span class="view-label">{{ t('editor.review.viewSheet') }}</span>
+            </button>
+            <button
+              type="button"
+              class="ed-segment-item"
+              :class="{ 'is-active': reviewView === 'reader' }"
+              :aria-pressed="reviewView === 'reader'"
+              :title="t('editor.review.viewReader')"
+              @click="reviewView = 'reader'"
+            >
+              <Icon name="i-lucide-book-open" aria-hidden="true" />
+              <span class="view-label">{{ t('editor.review.viewReader') }}</span>
+            </button>
           </div>
         </div>
 
-        <div class="stage is-sheet">
-          <div class="sheet-wrap">
+        <div class="stage" :class="reviewView === 'sheet' ? 'is-sheet' : 'is-reader'">
+          <div v-if="reviewView === 'sheet'" class="sheet-wrap">
             <SheetPreview review @select="backToDesign" />
           </div>
+          <ZineReaderPreview v-else :compact="!isDesktopLayout" @select="backToDesign" />
           <DropOverlay v-if="isDragActive" />
         </div>
 
@@ -923,6 +958,13 @@ onBeforeUnmount(() => {
   padding: 24px;
 }
 
+.stage.is-reader {
+  display: flex;
+  align-items: stretch;
+  justify-content: center;
+  padding: 8px 24px 16px;
+}
+
 /* As wide as the column allows, without growing taller than the space under the headers. */
 .sheet-wrap {
   width: min(100%, (100dvh - 178px) * 297 / 210);
@@ -967,12 +1009,36 @@ onBeforeUnmount(() => {
 
 .is-mobile .canvas-area.is-review .canvas-head {
   height: auto;
+  flex-direction: column;
+  align-items: stretch;
+  gap: 12px;
   padding: 4px 12px 12px;
+}
+
+.is-mobile .canvas-area.is-review .review-switch {
+  width: 100%;
+}
+
+.is-mobile .canvas-area.is-review .review-switch .ed-segment-item {
+  flex: 1 1 0;
+}
+
+.is-mobile .canvas-area.is-review .review-switch .view-label {
+  position: static;
+  width: auto;
+  height: auto;
+  overflow: visible;
+  clip-path: none;
 }
 
 .is-mobile .stage.is-sheet {
   flex: none;
   padding: 0 20px 26px 12px;
+}
+
+.is-mobile .stage.is-reader {
+  flex: none;
+  padding: 4px 12px 20px;
 }
 
 .is-mobile .sheet-wrap {

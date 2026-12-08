@@ -420,6 +420,10 @@
     "label": "Vérification de la planche",
     "heading": "Vérifiez avant de télécharger",
     "format": "A4 paysage · 297 × 210 mm",
+    "readerFormat": "Fanzine plié · 8 pages · 74 × 105 mm",
+    "viewLabel": "Vue de vérification",
+    "viewSheet": "Planche A4",
+    "viewReader": "Lecteur",
     "title": "Vérification",
     "filled": "{filled} sur {total} pages contiennent du contenu",
     "order": "L'ordre d'impression est correct",
@@ -429,7 +433,18 @@
     "safeMargin": "Marge de sécurité de 5 mm",
     "safeMarginHelp": "Évite que l'imprimante rogne votre contenu.",
     "sheetAlt": "Aperçu de la feuille A4 du fanzine",
-    "cut": "couper"
+    "cut": "couper",
+    "reader": {
+      "label": "Aperçu du fanzine plié",
+      "previousSpread": "Double page précédente",
+      "nextSpread": "Double page suivante",
+      "spreadsLabel": "Pages dans l'ordre de lecture",
+      "spreadPages": "Pages {left}–{right}",
+      "position": "{current} sur {total}",
+      "editBadge": "Modifier",
+      "turnHint": "tourner les pages",
+      "clickHint": "Cliquez sur une page pour la modifier"
+    }
   },
   "export": {
     "failed": "Impossible de générer le PDF. Vérifiez les images importées et réessayez."

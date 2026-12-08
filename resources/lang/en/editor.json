@@ -420,6 +420,10 @@
     "label": "Sheet review",
     "heading": "Review before you download",
     "format": "A4 landscape · 297 × 210 mm",
+    "readerFormat": "Folded zine · 8 pages · 74 × 105 mm",
+    "viewLabel": "Review view",
+    "viewSheet": "A4 sheet",
+    "viewReader": "Reader",
     "title": "Review",
     "filled": "{filled} of {total} pages have content",
     "order": "Print order is correct",
@@ -429,7 +433,18 @@
     "safeMargin": "5 mm safe margin",
     "safeMarginHelp": "Keeps the printer from cropping your content.",
     "sheetAlt": "Preview of the zine's A4 sheet",
-    "cut": "cut"
+    "cut": "cut",
+    "reader": {
+      "label": "Folded zine reader preview",
+      "previousSpread": "Previous spread",
+      "nextSpread": "Next spread",
+      "spreadsLabel": "Reading spreads",
+      "spreadPages": "Pages {left}–{right}",
+      "position": "{current} of {total}",
+      "editBadge": "Edit",
+      "turnHint": "turn pages",
+      "clickHint": "Click any page to edit"
+    }
   },
   "export": {
     "failed": "The PDF could not be generated. Check the images you uploaded and try again."

@@ -8,7 +8,13 @@ import { useTrackedZinePageSelection } from '~/composables/use_tracked_zine_page
 import { useZinePageLabels } from '~/composables/use_zine_page_labels'
 import { renderSheetBlob } from '~/utils/render_sheet'
 import { isWebFont } from '~/utils/zine_fonts'
-import { IMPOSED_PAGE_IDS, IMPOSITION_SLOTS } from '~/utils/zine_layout'
+import {
+  A4_W_MM,
+  EXPORT_PIXEL_RATIO,
+  IMPOSED_PAGE_IDS,
+  IMPOSITION_SLOTS,
+  PX_PER_MM,
+} from '~/utils/zine_layout'
 import Icon from '~/components/ui/icon.vue'
 
 // The imposed A4 sheet. Small in the sidebar ("Pliego"), large in review, where
@@ -17,17 +23,24 @@ const props = defineProps<{ review?: boolean }>()
 const emit = defineEmits<{ select: [pageId: PageId] }>()
 
 const PREVIEW_RENDER_DELAY_MS = 140
+const REVIEW_MIN_PX_PER_MM = 2.75
+const MAX_REVIEW_PIXEL_RATIO = 3
+const MAX_REVIEW_CANVAS_WIDTH = Math.round(A4_W_MM * PX_PER_MM * EXPORT_PIXEL_RATIO)
+const RESIZE_RENDER_THRESHOLD_PX = 24
 
 const { t } = useI18n()
 const { state } = useZineStore()
 const { selectTrackedPage } = useTrackedZinePageSelection()
 const { pageLabel, pageName } = useZinePageLabels()
+const sheetRef = ref<HTMLElement | null>(null)
 const previewImageUrl = ref('')
 const renderFailed = ref(false)
 
 let isMounted = false
 let renderVersion = 0
 let renderTimeoutId: number | null = null
+let resizeObserver: ResizeObserver | null = null
+let lastRenderedWidth = 0
 
 const showGuides = computed(() =>
   props.review ? state.value.exportGuides : state.value.previewGuides
@@ -62,16 +75,29 @@ function choosePage(pageId: PageId) {
   emit('select', pageId)
 }
 
+function getRenderOptions() {
+  if (!props.review) {
+    return { pxPerMm: 2, pixelRatio: 1 }
+  }
+
+  const measuredWidth = Math.round(sheetRef.value?.getBoundingClientRect().width ?? 0)
+  lastRenderedWidth = measuredWidth
+
+  const cssWidth = Math.max(measuredWidth, A4_W_MM * REVIEW_MIN_PX_PER_MM)
+  const dpr = Math.min(window.devicePixelRatio || 1, MAX_REVIEW_PIXEL_RATIO)
+  const pixelRatio = Math.min(dpr, MAX_REVIEW_CANVAS_WIDTH / cssWidth)
+
+  return {
+    pxPerMm: cssWidth / A4_W_MM,
+    pixelRatio,
+  }
+}
+
 async function renderPreview() {
   const version = ++renderVersion
 
   try {
-    const blob = await renderSheetBlob(
-      state.value,
-      props.review
-        ? { pxPerMm: 2.75, pixelRatio: Math.min(window.devicePixelRatio || 1, 2) }
-        : { pxPerMm: 2, pixelRatio: 1 }
-    )
+    const blob = await renderSheetBlob(state.value, getRenderOptions())
 
     if (!blob) throw new Error('The sheet preview could not be rendered.')
 
@@ -125,6 +151,19 @@ function handleFontsLoadingDone() {
 onMounted(() => {
   isMounted = true
   document.fonts?.addEventListener?.('loadingdone', handleFontsLoadingDone)
+
+  if (props.review && sheetRef.value && typeof ResizeObserver !== 'undefined') {
+    resizeObserver = new ResizeObserver(() => {
+      const nextWidth = Math.round(sheetRef.value?.getBoundingClientRect().width ?? 0)
+      if (!nextWidth || Math.abs(nextWidth - lastRenderedWidth) < RESIZE_RENDER_THRESHOLD_PX) {
+        return
+      }
+
+      schedulePreviewRender()
+    })
+    resizeObserver.observe(sheetRef.value)
+  }
+
   schedulePreviewRender()
 })
 
@@ -132,6 +171,8 @@ onBeforeUnmount(() => {
   isMounted = false
   renderVersion++
   document.fonts?.removeEventListener?.('loadingdone', handleFontsLoadingDone)
+  resizeObserver?.disconnect()
+  resizeObserver = null
 
   if (renderTimeoutId !== null) {
     window.clearTimeout(renderTimeoutId)
@@ -146,7 +187,7 @@ watch(renderKey, schedulePreviewRender, { flush: 'post' })
 </script>
 
 <template>
-  <div class="sheet" :class="{ 'is-review': review }" data-testid="sheet-preview">
+  <div ref="sheetRef" class="sheet" :class="{ 'is-review': review }" data-testid="sheet-preview">
     <img
       v-if="previewImageUrl && !renderFailed"
       :src="previewImageUrl"

@@ -420,6 +420,10 @@
     "label": "Revisão da folha",
     "heading": "Revise antes de baixar",
     "format": "A4 paisagem · 297 × 210 mm",
+    "readerFormat": "Fanzine dobrado · 8 páginas · 74 × 105 mm",
+    "viewLabel": "Visualização da revisão",
+    "viewSheet": "Folha A4",
+    "viewReader": "Leitor",
     "title": "Revisão",
     "filled": "{filled} de {total} páginas com conteúdo",
     "order": "Ordem de impressão correta",
@@ -429,7 +433,18 @@
     "safeMargin": "Margem segura de 5 mm",
     "safeMarginHelp": "Evita que a impressora corte o conteúdo.",
     "sheetAlt": "Pré-visualização da folha A4 do fanzine",
-    "cut": "corte"
+    "cut": "corte",
+    "reader": {
+      "label": "Pré-visualização do fanzine dobrado",
+      "previousSpread": "Página dupla anterior",
+      "nextSpread": "Próxima página dupla",
+      "spreadsLabel": "Páginas em ordem de leitura",
+      "spreadPages": "Páginas {left}–{right}",
+      "position": "{current} de {total}",
+      "editBadge": "Editar",
+      "turnHint": "virar páginas",
+      "clickHint": "Clique em uma página para editar"
+    }
   },
   "export": {
     "failed": "Não foi possível gerar o PDF. Confira as imagens enviadas e tente novamente."
