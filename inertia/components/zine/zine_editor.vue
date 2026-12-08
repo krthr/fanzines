@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import { useI18n } from '~/composables/use_i18n'
+import { useLocalizedImage } from '~/composables/use_localized_image'
 import LocaleSwitch from '~/components/locale_switch.vue'
 import DropOverlay from '~/components/zine/drop_overlay.vue'
 import EditorBrand from '~/components/zine/editor_brand.vue'
@@ -49,6 +50,7 @@ const {
 } = useZineStore()
 
 const { t } = useI18n()
+const localizedImage = useLocalizedImage()
 const { canInstall, promptInstall } = usePwa()
 const { pageLabel, pagePlace } = useZinePageLabels()
 const { trackZineEvent } = useZineAnalytics()
@@ -89,6 +91,7 @@ const commitKeyLabel =
 let pickerInputMethod: ImageInputMethod = 'file_picker'
 let desktopMediaQuery: MediaQueryList | null = null
 let removeDesktopMediaQueryListener: (() => void) | null = null
+let preloadedFoldGuideImage: HTMLImageElement | null = null
 
 const pageTitle = computed(() => pageLabel(state.value.selectedPageId))
 
@@ -179,6 +182,17 @@ function openReview() {
   mobileToolsOpen.value = false
   exportError.value = ''
   mode.value = 'review'
+
+  // Preload and keep a reference to the fold-guide bitmap before the user taps
+  // Download PDF so iOS Safari's blob download navigation cannot abort the fetch.
+  if (typeof window !== 'undefined') {
+    const src = localizedImage('/images/fold-guide.webp')
+    if (preloadedFoldGuideImage?.getAttribute('src') !== src) {
+      const image = new Image()
+      image.src = src
+      preloadedFoldGuideImage = image
+    }
+  }
 }
 
 function backToDesign() {

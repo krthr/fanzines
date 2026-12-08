@@ -83,9 +83,11 @@ function watchRegistration(registration: ServiceWorkerRegistration) {
     }
 
     installing.addEventListener('statechange', () => {
-      if (installing.state === 'installed' && navigator.serviceWorker.controller) {
-        markUpdateReady(installing)
+      if (installing.state !== 'installed' || !navigator.serviceWorker.controller) {
+        return
       }
+
+      markUpdateReady(installing)
     })
   })
 }
@@ -110,8 +112,21 @@ function collectLoadedAssetUrls(): string[] {
   return Array.from(urls)
 }
 
+function resolveServiceWorkerUrl(): string | null {
+  if (typeof document === 'undefined') {
+    return null
+  }
+
+  const meta = document.querySelector<HTMLMetaElement>('meta[name="service-worker"]')
+  return meta?.content || null
+}
+
 export async function warmLoadedAssets() {
-  if (typeof window === 'undefined' || !('serviceWorker' in navigator) || !import.meta.env.PROD) {
+  if (typeof window === 'undefined' || !('serviceWorker' in navigator)) {
+    return
+  }
+
+  if (!resolveServiceWorkerUrl()) {
     return
   }
 
@@ -123,9 +138,11 @@ export async function warmLoadedAssets() {
     }
 
     const assetUrls = collectLoadedAssetUrls()
-    if (assetUrls.length > 0) {
-      worker.postMessage({ type: 'WARM_ASSETS', urls: assetUrls })
+    if (assetUrls.length === 0) {
+      return
     }
+
+    worker.postMessage({ type: 'WARM_ASSETS', urls: assetUrls })
   } catch {
     // Ignore warming failures in restricted contexts.
   }
@@ -147,7 +164,12 @@ async function warmCurrentRoute() {
 }
 
 async function registerServiceWorker() {
-  if (typeof window === 'undefined' || !('serviceWorker' in navigator) || !import.meta.env.PROD) {
+  if (typeof window === 'undefined' || !('serviceWorker' in navigator)) {
+    return
+  }
+
+  const swUrl = resolveServiceWorkerUrl()
+  if (!swUrl) {
     return
   }
 
@@ -163,7 +185,7 @@ async function registerServiceWorker() {
   })
 
   try {
-    const registration = await navigator.serviceWorker.register('/sw.js', {
+    const registration = await navigator.serviceWorker.register(swUrl, {
       scope: '/',
       updateViaCache: 'none',
     })

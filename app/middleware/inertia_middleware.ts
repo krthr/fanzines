@@ -1,3 +1,4 @@
+import app from '@adonisjs/core/services/app'
 import type { HttpContext } from '@adonisjs/core/http'
 import type { NextFn } from '@adonisjs/core/types/http'
 import i18nManager from '@adonisjs/i18n/services/main'
@@ -76,6 +77,9 @@ export default class InertiaMiddleware extends BaseInertiaMiddleware {
 
   async handle(ctx: HttpContext, next: NextFn) {
     await this.init(ctx)
+    if ('view' in ctx) {
+      ctx.view.share({ serviceWorkerUrl: app.inDev ? null : '/sw.js' })
+    }
 
     const output = await next()
     this.dispose(ctx)

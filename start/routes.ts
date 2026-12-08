@@ -14,7 +14,6 @@ import { LOCALE_MATCHER } from '#values/locales'
 import { SOCIAL_PROVIDER_MATCHER } from '#values/social_providers'
 
 router.get('/health', ({ response }) => response.ok({ status: 'ok' })).as('health')
-router.get('/sw.js', [controllers.ServeServiceWorker]).as('sw')
 
 router.on('/').renderInertia('home', {}).as('home')
 router.on('/editor').renderInertia('editor', {}).as('editor')

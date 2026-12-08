@@ -8,7 +8,6 @@ export interface ApiDefinition {
     }
   }
   health: typeof routes['health']
-  sw: typeof routes['sw']
   home: typeof routes['home']
   editor: typeof routes['editor']
   privacy: typeof routes['privacy']

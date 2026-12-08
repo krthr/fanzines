@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed } from 'vue'
+import { computed, ref } from 'vue'
 import { useI18n } from '~/composables/use_i18n'
 import { getPageNumber } from '~/types/zine'
 import { useLocalizedImage } from '~/composables/use_localized_image'
@@ -13,6 +13,19 @@ import { IMPOSED_PAGE_IDS, IMPOSITION_SLOTS } from '~/utils/zine_layout'
 const { t } = useI18n()
 const localizedImage = useLocalizedImage()
 const { pageShortLabel } = useZinePageLabels()
+
+const imageRetryCount = ref(0)
+const imageSrc = computed(() => localizedImage('/images/fold-guide.webp'))
+
+function handleImageError() {
+  if (imageRetryCount.value >= 1 || typeof window === 'undefined') {
+    return
+  }
+
+  window.requestAnimationFrame(() => {
+    imageRetryCount.value += 1
+  })
+}
 
 // The centre of each column and row of the template, in the drawing's 1448 × 1086 pixels.
 const COLUMN_CENTERS = [117, 226, 333, 439]
@@ -48,10 +61,13 @@ const labels = computed(() =>
 <template>
   <div class="fold-guide">
     <img
-      :src="localizedImage('/images/fold-guide.webp')"
+      :key="`${imageSrc}:${imageRetryCount}`"
+      :src="imageSrc"
       :alt="t('editor.ready.guideAlt')"
       width="1448"
       height="1086"
+      decoding="async"
+      @error="handleImageError"
     />
     <svg viewBox="0 0 1448 1086" aria-hidden="true">
       <g v-for="label in labels" :key="label.pageId" :transform="label.transform">

@@ -1,5 +1,5 @@
 const CACHE_PREFIX = 'fanzines-'
-const CACHE_VERSION = '__SW_CACHE_VERSION__'
+const CACHE_VERSION = 'v1'
 
 const STATIC_CACHE = `${CACHE_PREFIX}static-${CACHE_VERSION}`
 const ASSETS_CACHE = `${CACHE_PREFIX}assets-${CACHE_VERSION}`

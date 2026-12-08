@@ -1,0 +1,70 @@
+import { getActiveTest } from '@japa/runner'
+import type { Page } from 'playwright'
+
+export async function waitForAppServiceWorker(page: Page) {
+  const activeTest = getActiveTest()
+  if (!activeTest) {
+    throw new Error('waitForAppServiceWorker must be called inside a test')
+  }
+
+  activeTest.cleanup(async () => {
+    if (!page.isClosed()) {
+      try {
+        await page.evaluate(async () => {
+          const sw = (
+            globalThis.navigator as unknown as {
+              serviceWorker?: {
+                getRegistrations: () => Promise<Array<{ unregister: () => Promise<boolean> }>>
+              }
+            }
+          ).serviceWorker
+          const cacheStorage = (
+            globalThis as unknown as {
+              caches?: {
+                keys: () => Promise<string[]>
+                delete: (key: string) => Promise<boolean>
+              }
+            }
+          ).caches
+
+          if (sw) {
+            const registrations = await sw.getRegistrations()
+            await Promise.all(registrations.map((reg) => reg.unregister()))
+          }
+
+          if (cacheStorage) {
+            const keys = await cacheStorage.keys()
+            await Promise.all(keys.map((key) => cacheStorage.delete(key)))
+          }
+        })
+      } catch {
+        // Ignore teardown evaluation errors if the page already navigated away.
+      }
+    }
+
+    await page.context().setOffline(false)
+  })
+
+  await page.evaluate(async () => {
+    const sw = (
+      globalThis.navigator as unknown as {
+        serviceWorker: {
+          ready: Promise<unknown>
+          controller: unknown
+          addEventListener: (
+            event: string,
+            listener: () => void,
+            options: { once: boolean }
+          ) => void
+        }
+      }
+    ).serviceWorker
+
+    await sw.ready
+    if (!sw.controller) {
+      await new Promise<void>((resolve) => {
+        sw.addEventListener('controllerchange', () => resolve(), { once: true })
+      })
+    }
+  })
+}

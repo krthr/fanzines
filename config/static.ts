@@ -26,6 +26,7 @@ const staticServerConfig = defineConfig({
     '/favicon.svg',
     '/apple-touch-icon.png',
     '/manifest.webmanifest',
+    '/sw.js',
     '/offline.html',
     '/robots.txt',
     '/sitemap.xml',
@@ -54,6 +55,12 @@ const staticServerConfig = defineConfig({
   headers(filePath) {
     if (filePath.includes('/assets/') || filePath.includes('\\assets\\')) {
       return { 'Cache-Control': 'public, max-age=31536000, immutable' }
+    }
+    if (filePath.endsWith('/sw.js') || filePath.endsWith('\\sw.js')) {
+      return {
+        'Cache-Control': 'no-cache, must-revalidate',
+        'Service-Worker-Allowed': '/',
+      }
     }
     if (filePath.endsWith('/manifest.webmanifest') || filePath.endsWith('\\manifest.webmanifest')) {
       return {
