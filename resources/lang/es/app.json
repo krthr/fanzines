@@ -1,5 +1,14 @@
 {
   "description": "Editor en el navegador para diseñar ocho paneles de un fanzine A4 plegable y exportarlo como PDF listo para imprimir.",
   "homeLabel": "Fanzines inicio",
-  "languageLabel": "Idioma"
+  "languageLabel": "Idioma",
+  "pwa": {
+    "install": "Instalar app",
+    "offlineTitle": "Sin conexión",
+    "offlineDescription": "Puedes seguir editando y exportando tu fanzine en PDF.",
+    "offlineNavigation": "Esta página no está disponible sin conexión.",
+    "updateTitle": "Nueva versión disponible",
+    "updateDescription": "Recarga para usar la última versión de Fanzines.",
+    "updateAction": "Recargar"
+  }
 }

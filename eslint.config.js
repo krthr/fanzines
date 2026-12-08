@@ -14,5 +14,18 @@ export default configApp(
     rules: {
       'vue/component-api-style': 'off',
     },
+  },
+  {
+    name: 'service worker globals',
+    files: ['public/sw.js'],
+    languageOptions: {
+      globals: {
+        self: 'readonly',
+        caches: 'readonly',
+        fetch: 'readonly',
+        Response: 'readonly',
+        URL: 'readonly',
+      },
+    },
   }
 )

@@ -1,5 +1,14 @@
 {
   "description": "Um editor no navegador para criar as oito páginas de um fanzine A4 dobrável e exportar em PDF pronto para imprimir.",
   "homeLabel": "Início do Fanzines",
-  "languageLabel": "Idioma"
+  "languageLabel": "Idioma",
+  "pwa": {
+    "install": "Instalar app",
+    "offlineTitle": "Sem conexão",
+    "offlineDescription": "Você pode continuar editando e exportando seu fanzine em PDF.",
+    "offlineNavigation": "Esta página ainda não está disponível offline.",
+    "updateTitle": "Nova versão disponível",
+    "updateDescription": "Recarregue para usar a versão mais recente do Fanzines.",
+    "updateAction": "Recarregar"
+  }
 }

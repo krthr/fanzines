@@ -4,6 +4,7 @@ import { usePage } from '@inertiajs/vue3'
 import { Form } from '@adonisjs/inertia/vue'
 import { useI18n } from '~/composables/use_i18n'
 import { useLocalizedImage } from '~/composables/use_localized_image'
+import { usePwa } from '~/composables/use_pwa'
 import FanzinesLayout from '~/layouts/fanzines.vue'
 import SeoHead from '~/components/seo_head.vue'
 import LocalizedLink from '~/components/localized_link.vue'
@@ -14,6 +15,7 @@ import { toLines } from '~/utils/text_lines'
 defineOptions({ layout: FanzinesLayout })
 
 const { t, locale, currentLocale } = useI18n()
+const { canInstall, promptInstall } = usePwa()
 const page = usePage()
 const user = computed(() => page.props.user)
 const localizedImage = useLocalizedImage()
@@ -225,6 +227,10 @@ onBeforeUnmount(() => {
               {{ t('home.hero.more') }}
               <Icon class="text-link-icon" name="i-lucide-arrow-down" aria-hidden="true" />
             </a>
+            <button v-if="canInstall" type="button" class="text-link" @click="promptInstall">
+              <Icon class="text-link-icon" name="i-lucide-download" aria-hidden="true" />
+              {{ t('app.pwa.install') }}
+            </button>
           </div>
         </div>
 
@@ -628,9 +634,13 @@ onBeforeUnmount(() => {
   display: inline-flex;
   align-items: center;
   gap: 6px;
+  padding: 0;
+  border: 0;
+  background: transparent;
   font-size: 16px;
   font-weight: 500;
   text-underline-offset: 5px;
+  cursor: pointer;
 }
 
 .text-link:hover {

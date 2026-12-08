@@ -1,5 +1,14 @@
 {
   "description": "A browser-based editor to design the eight panels of a foldable A4 zine and export it as a print-ready PDF.",
   "homeLabel": "Fanzines home",
-  "languageLabel": "Language"
+  "languageLabel": "Language",
+  "pwa": {
+    "install": "Install app",
+    "offlineTitle": "You're offline",
+    "offlineDescription": "You can keep editing and exporting your zine as PDF.",
+    "offlineNavigation": "This page isn't available offline yet.",
+    "updateTitle": "New version available",
+    "updateDescription": "Reload to use the latest version of Fanzines.",
+    "updateAction": "Reload"
+  }
 }

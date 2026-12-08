@@ -31,6 +31,7 @@ import { useZineExport, type ExportInputMethod } from '~/composables/use_zine_ex
 import { useTrackedZinePageSelection } from '~/composables/use_tracked_zine_page_selection'
 import { useZinePageLabels } from '~/composables/use_zine_page_labels'
 import { usePageLayouts } from '~/composables/use_page_layouts'
+import { usePwa } from '~/composables/use_pwa'
 import { useZineTemplates } from '~/composables/use_zine_templates'
 
 type TextInputMethod = 'top_bar' | 'empty_state_link' | 'mobile_bar'
@@ -48,6 +49,7 @@ const {
 } = useZineStore()
 
 const { t } = useI18n()
+const { canInstall, promptInstall } = usePwa()
 const { pageLabel, pagePlace } = useZinePageLabels()
 const { trackZineEvent } = useZineAnalytics()
 const { processImageFiles } = useZineImageImport()
@@ -358,6 +360,15 @@ onBeforeUnmount(() => {
         </div>
 
         <div class="topbar-right">
+          <button
+            v-if="canInstall && isDesktopLayout"
+            type="button"
+            class="ed-btn-outline"
+            @click="promptInstall"
+          >
+            <Icon name="i-lucide-download" aria-hidden="true" />
+            {{ t('app.pwa.install') }}
+          </button>
           <LocaleSwitch class="lang" short />
           <div
             v-if="isDesktopLayout"
