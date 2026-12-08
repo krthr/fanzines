@@ -1,0 +1,286 @@
+import { test } from '@japa/runner'
+import { DEFAULT_RISOGRAPH_COLOR, IMAGE_FILTERS, RISOGRAPH_COLORS } from '../types/zine.js'
+import {
+  RISOGRAPH_COLOR_NAMES,
+  applyImagePixelFilter,
+  clearFilteredImages,
+  forgetFilteredImages,
+  getFilteredImageSource,
+  resolveRisographColor,
+} from '../utils/image_filters.js'
+import { clearCachedHtmlImages, forgetCachedHtmlImage } from '../utils/zine_image_cache.js'
+import { loadLocaleImageFilters } from './helpers.js'
+
+const LOCALES = loadLocaleImageFilters()
+
+function createSolidBuffer(
+  width: number,
+  height: number,
+  rgba: readonly [number, number, number, number]
+): Uint8ClampedArray {
+  const data = new Uint8ClampedArray(width * height * 4)
+  for (let i = 0; i < data.length; i += 4) {
+    data[i] = rgba[0]
+    data[i + 1] = rgba[1]
+    data[i + 2] = rgba[2]
+    data[i + 3] = rgba[3]
+  }
+  return data
+}
+
+function createStubFilterDocument(fillRgba: readonly [number, number, number, number]) {
+  const createdCanvases: Array<{
+    width: number
+    height: number
+    outputPixels: Uint8ClampedArray | null
+  }> = []
+
+  const doc = {
+    createElement(tag: string) {
+      if (tag !== 'canvas') throw new Error(`Unexpected tag: ${tag}`)
+
+      const record = {
+        width: 0,
+        height: 0,
+        outputPixels: null as Uint8ClampedArray | null,
+        getContext(kind: string) {
+          if (kind !== '2d') return null
+          return {
+            drawImage() {},
+            getImageData(_x: number, _y: number, w: number, h: number) {
+              return { width: w, height: h, data: createSolidBuffer(w, h, fillRgba) }
+            },
+            putImageData(imageData: { data: Uint8ClampedArray }) {
+              record.outputPixels = new Uint8ClampedArray(imageData.data)
+            },
+          }
+        },
+      }
+
+      createdCanvases.push(record)
+      return record
+    },
+  }
+
+  return { doc, createdCanvases }
+}
+
+function createFakeImage(naturalWidth: number, naturalHeight: number): HTMLImageElement {
+  return {
+    naturalWidth,
+    naturalHeight,
+    width: naturalWidth,
+    height: naturalHeight,
+  } as HTMLImageElement
+}
+
+test.group('imageFilters', (group) => {
+  group.each.setup(() => () => {
+    clearFilteredImages()
+  })
+
+  test('resolves valid risograph hex colors and falls back to default', ({ assert }) => {
+    assert.equal(resolveRisographColor(), DEFAULT_RISOGRAPH_COLOR)
+    assert.equal(resolveRisographColor('#1F57C3'), '#1f57c3')
+    assert.equal(resolveRisographColor('#abc'), '#aabbcc')
+    assert.equal(resolveRisographColor('not-a-color'), DEFAULT_RISOGRAPH_COLOR)
+  })
+
+  test('applies Rec.709 luminance grayscale for bw while preserving alpha', ({ assert }) => {
+    const pixels = new Uint8ClampedArray([
+      255,
+      0,
+      0,
+      255, // pure red -> lum 54
+      0,
+      255,
+      0,
+      128, // pure green -> lum 182
+      0,
+      0,
+      255,
+      0, // pure blue -> lum 18
+    ])
+
+    applyImagePixelFilter(pixels, 3, 1, 'bw')
+
+    assert.deepEqual(Array.from(pixels.slice(0, 4)), [54, 54, 54, 255])
+    assert.deepEqual(Array.from(pixels.slice(4, 8)), [182, 182, 182, 128])
+    assert.deepEqual(Array.from(pixels.slice(8, 12)), [18, 18, 18, 0])
+  })
+
+  test('pushes shadows to ink and highlights to white for high-contrast while preserving alpha', ({
+    assert,
+  }) => {
+    const pixels = new Uint8ClampedArray([
+      30,
+      30,
+      30,
+      255, // dark shadow -> #0b0a09
+      230,
+      230,
+      230,
+      90, // bright highlight -> #ffffff
+      128,
+      128,
+      128,
+      200, // midtone stays between ink and paper
+    ])
+
+    applyImagePixelFilter(pixels, 3, 1, 'high-contrast')
+
+    assert.deepEqual(Array.from(pixels.slice(0, 4)), [11, 10, 9, 255])
+    assert.deepEqual(Array.from(pixels.slice(4, 8)), [255, 255, 255, 90])
+    assert.isAtLeast(pixels[8], 11)
+    assert.isAtMost(pixels[8], 255)
+    assert.equal(pixels[11], 200)
+  })
+
+  test('renders deterministic 45-degree halftone dots in ink on white while preserving alpha', ({
+    assert,
+  }) => {
+    const first = createSolidBuffer(24, 24, [128, 128, 128, 175])
+    const second = createSolidBuffer(24, 24, [128, 128, 128, 175])
+
+    applyImagePixelFilter(first, 24, 24, 'halftone')
+    applyImagePixelFilter(second, 24, 24, 'halftone')
+
+    assert.deepEqual(first, second)
+
+    let hasInkDot = false
+    let hasPaperHighlight = false
+
+    for (let i = 0; i < first.length; i += 4) {
+      assert.equal(first[i + 3], 175)
+      if (first[i] <= 20 && first[i + 1] <= 20 && first[i + 2] <= 20) hasInkDot = true
+      if (first[i] >= 245 && first[i + 1] >= 245 && first[i + 2] >= 245) hasPaperHighlight = true
+    }
+
+    assert.isTrue(hasInkDot)
+    assert.isTrue(hasPaperHighlight)
+
+    const pureWhite = createSolidBuffer(8, 8, [255, 255, 255, 255])
+    applyImagePixelFilter(pureWhite, 8, 8, 'halftone')
+    assert.deepEqual(Array.from(pureWhite.slice(0, 4)), [255, 255, 255, 255])
+
+    const pureBlack = createSolidBuffer(8, 8, [0, 0, 0, 255])
+    applyImagePixelFilter(pureBlack, 8, 8, 'halftone')
+    assert.deepEqual(Array.from(pureBlack.slice(0, 4)), [11, 10, 9, 255])
+  })
+
+  test('renders deterministic risograph screen tinted with default or custom ink while preserving alpha', ({
+    assert,
+  }) => {
+    const blueA = createSolidBuffer(24, 24, [90, 90, 90, 210])
+    const blueB = createSolidBuffer(24, 24, [90, 90, 90, 210])
+    const red = createSolidBuffer(24, 24, [90, 90, 90, 210])
+
+    applyImagePixelFilter(blueA, 24, 24, 'risograph', '#1f57c3')
+    applyImagePixelFilter(blueB, 24, 24, 'risograph', '#1f57c3')
+    applyImagePixelFilter(red, 24, 24, 'risograph')
+
+    assert.deepEqual(blueA, blueB)
+    assert.notDeepEqual(blueA, red)
+
+    let hasBlueInk = false
+    let hasRedInk = false
+
+    for (let i = 0; i < blueA.length; i += 4) {
+      assert.equal(blueA[i + 3], 210)
+      assert.equal(red[i + 3], 210)
+      if (blueA[i + 2] > blueA[i] + 40) hasBlueInk = true
+      if (red[i] > red[i + 2] + 40) hasRedInk = true
+    }
+
+    assert.isTrue(hasBlueInk)
+    assert.isTrue(hasRedInk)
+  })
+
+  test('stays SSR-safe when document is absent for filter "{filter}"')
+    .with(IMAGE_FILTERS.map((filter) => ({ filter })))
+    .run(({ assert }, { filter }) => {
+      assert.isUndefined(globalThis.document)
+      const image = createFakeImage(400, 300)
+      assert.strictEqual(getFilteredImageSource(image, 'blob:ssr', filter), image)
+    })
+
+  test('caches filtered canvases, caps long edge at 1600px, and evicts per source or globally', ({
+    assert,
+  }) => {
+    const originalDocument = globalThis.document
+    const { doc, createdCanvases } = createStubFilterDocument([100, 120, 140, 255])
+
+    try {
+      Object.defineProperty(globalThis, 'document', {
+        value: doc,
+        configurable: true,
+        writable: true,
+      })
+
+      const largeImage = createFakeImage(3200, 1600)
+      const secondImage = createFakeImage(400, 300)
+
+      assert.strictEqual(getFilteredImageSource(largeImage, 'blob:a', 'none'), largeImage)
+      assert.strictEqual(getFilteredImageSource(largeImage, 'blob:a'), largeImage)
+      assert.equal(createdCanvases.length, 0)
+
+      const bwFirst = getFilteredImageSource(largeImage, 'blob:a', 'bw')
+      const bwSecond = getFilteredImageSource(largeImage, 'blob:a', 'bw', '#1f57c3')
+      assert.strictEqual(bwFirst, bwSecond)
+      assert.equal(createdCanvases.length, 1)
+      assert.equal(createdCanvases[0]!.width, 1600)
+      assert.equal(createdCanvases[0]!.height, 800)
+      assert.isNotNull(createdCanvases[0]!.outputPixels)
+
+      const risoRed = getFilteredImageSource(largeImage, 'blob:a', 'risograph')
+      const risoBlue = getFilteredImageSource(largeImage, 'blob:a', 'risograph', '#1f57c3')
+      assert.notStrictEqual(risoRed, risoBlue)
+      assert.equal(createdCanvases.length, 3)
+
+      const otherCanvas = getFilteredImageSource(secondImage, 'blob:b', 'halftone')
+      assert.equal(createdCanvases.length, 4)
+
+      // Evicting blob:a via forgetFilteredImages regenerates blob:a while keeping blob:b cached.
+      forgetFilteredImages('blob:a')
+      assert.strictEqual(getFilteredImageSource(secondImage, 'blob:b', 'halftone'), otherCanvas)
+      const bwAfterForget = getFilteredImageSource(largeImage, 'blob:a', 'bw')
+      assert.notStrictEqual(bwAfterForget, bwFirst)
+      assert.equal(createdCanvases.length, 5)
+
+      // Image cache eviction helpers also evict filtered canvases.
+      forgetCachedHtmlImage('blob:a')
+      assert.notStrictEqual(getFilteredImageSource(largeImage, 'blob:a', 'bw'), bwAfterForget)
+      assert.equal(createdCanvases.length, 6)
+
+      clearCachedHtmlImages()
+      assert.notStrictEqual(getFilteredImageSource(secondImage, 'blob:b', 'halftone'), otherCanvas)
+      assert.equal(createdCanvases.length, 7)
+    } finally {
+      Object.defineProperty(globalThis, 'document', {
+        value: originalDocument,
+        configurable: true,
+        writable: true,
+      })
+    }
+  })
+
+  test('resolves every image filter label and risograph color label in {localeName}')
+    .with(LOCALES)
+    .run(({ assert }, { localeName, imageFilters }) => {
+      for (const filter of IMAGE_FILTERS) {
+        const label = imageFilters.filters[filter]
+        assert.isString(label, `${localeName}: missing filter label for "${filter}"`)
+        assert.isAbove(label.trim().length, 0)
+      }
+
+      for (const color of RISOGRAPH_COLORS) {
+        const key = RISOGRAPH_COLOR_NAMES[color]
+        const label = imageFilters.risographColors[key]
+        assert.isString(
+          label,
+          `${localeName}: missing risograph color label for "${color}" (${key})`
+        )
+        assert.isAbove(label.trim().length, 0)
+      }
+    })
+})

@@ -73,6 +73,7 @@ import {
   isWebFont,
 } from '~/utils/zine_fonts'
 import { loadCachedHtmlImage } from '~/utils/zine_image_cache'
+import { getFilteredImageSource } from '~/utils/image_filters'
 import ZinePageRender from '~/components/zine/zine_page_render.vue'
 import Icon from '~/components/ui/icon.vue'
 
@@ -444,10 +445,15 @@ const transformerConfig = computed(() => {
 })
 
 function imageConfig(element: ImageElement) {
+  const rawImage = loadedImages.get(element.src)
+  const image = rawImage
+    ? getFilteredImageSource(rawImage, element.src, element.filter, element.risographColor)
+    : undefined
+
   return {
     id: element.id,
     name: 'zine-element',
-    image: loadedImages.get(element.src),
+    image,
     x: element.x,
     y: element.y,
     width: element.width,

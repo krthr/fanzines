@@ -103,6 +103,24 @@
     "image": "Image",
     "text": "Text",
     "selected": "selected",
+    "filter": "Filter",
+    "filterLabel": "Image filter",
+    "filters": {
+      "none": "Original",
+      "bw": "B&W",
+      "high-contrast": "High contrast",
+      "halftone": "Halftone",
+      "risograph": "Risograph"
+    },
+    "risographInk": "Risograph ink",
+    "risographInkLabel": "Risograph ink color",
+    "risographColors": {
+      "red": "Riso red",
+      "blue": "Riso blue",
+      "orange": "Riso orange",
+      "green": "Riso green",
+      "black": "Riso black"
+    },
     "fitToPage": "Fit to the page",
     "font": "Font",
     "fontCategories": {

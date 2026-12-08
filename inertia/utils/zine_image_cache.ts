@@ -1,3 +1,5 @@
+import { clearFilteredImages, forgetFilteredImages } from './image_filters.js'
+
 const imageCache = new Map<string, Promise<HTMLImageElement>>()
 
 export function loadCachedHtmlImage(src: string): Promise<HTMLImageElement> {
@@ -25,8 +27,10 @@ export function loadCachedHtmlImage(src: string): Promise<HTMLImageElement> {
 
 export function forgetCachedHtmlImage(src: string) {
   imageCache.delete(src)
+  forgetFilteredImages(src)
 }
 
 export function clearCachedHtmlImages() {
   imageCache.clear()
+  clearFilteredImages()
 }

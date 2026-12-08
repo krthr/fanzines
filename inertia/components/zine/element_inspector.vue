@@ -2,7 +2,15 @@
 import { computed, ref, useId } from 'vue'
 import type { CSSProperties } from 'vue'
 import { useI18n } from '~/composables/use_i18n'
-import type { PatternKind, ZineElement } from '~/types/zine'
+import {
+  DEFAULT_RISOGRAPH_COLOR,
+  IMAGE_FILTERS,
+  RISOGRAPH_COLORS,
+  type ImageFilter,
+  type PatternKind,
+  type ZineElement,
+} from '~/types/zine'
+import { RISOGRAPH_COLOR_NAMES } from '~/utils/image_filters'
 import {
   PAGE_H,
   PAGE_W,
@@ -118,6 +126,15 @@ const visibleMeasureFields = computed(() =>
 
 const isPaintedShape = computed(
   () => selectedElement.value?.type === 'rect' || selectedElement.value?.type === 'circle'
+)
+
+const risographColorLabels = computed<Record<string, string>>(() =>
+  Object.fromEntries(
+    RISOGRAPH_COLORS.map((hex) => [
+      hex,
+      t(`editor.inspector.risographColors.${RISOGRAPH_COLOR_NAMES[hex]}`),
+    ])
+  )
 )
 
 const opacityPercent = computed(() => Math.round((selectedElement.value?.opacity ?? 1) * 100))
@@ -260,6 +277,31 @@ function setPattern(kind: PatternKind) {
   patch({ pattern: kind, ...PATTERN_PRESETS[kind] })
 }
 
+function imageFilter(element: ZineElement): ImageFilter {
+  if (element.type !== 'image') return 'none'
+  return element.filter ?? 'none'
+}
+
+function setImageFilter(filter: ImageFilter) {
+  const element = selectedElement.value
+  if (element?.type !== 'image') return
+
+  if (filter === 'none') {
+    patch({ filter: undefined })
+    return
+  }
+
+  if (filter === 'risograph') {
+    patch({
+      filter,
+      risographColor: element.risographColor ?? DEFAULT_RISOGRAPH_COLOR,
+    })
+    return
+  }
+
+  patch({ filter })
+}
+
 // On paper, "Fill" and "Fit" don't crop anything, so they say what they do.
 function fitHint(action: 'fill' | 'fit') {
   return selectedElement.value?.type === 'pattern'
@@ -309,6 +351,45 @@ function strokeLabel(element: ZineElement) {
           >
         </p>
       </header>
+
+      <div class="group">
+        <h3 class="group-label">
+          {{ t('editor.inspector.filter') }}
+        </h3>
+        <div class="filter-grid" role="radiogroup" :aria-label="t('editor.inspector.filterLabel')">
+          <label
+            v-for="filter in IMAGE_FILTERS"
+            :key="filter"
+            class="switch-item is-text filter-item"
+            :class="[
+              `is-filter-${filter}`,
+              { 'is-active': imageFilter(selectedElement) === filter },
+            ]"
+            :title="t(`editor.inspector.filters.${filter}`)"
+          >
+            <input
+              type="radio"
+              class="sr-only"
+              :name="`${groupId}-filter`"
+              :aria-label="t(`editor.inspector.filters.${filter}`)"
+              :checked="imageFilter(selectedElement) === filter"
+              @change="setImageFilter(filter)"
+            />
+            <span>{{ t(`editor.inspector.filters.${filter}`) }}</span>
+          </label>
+        </div>
+
+        <ColorPicker
+          v-if="selectedElement.filter === 'risograph'"
+          stacked
+          :label="t('editor.inspector.risographInk')"
+          :group-label="t('editor.inspector.risographInkLabel')"
+          :presets="RISOGRAPH_COLORS"
+          :preset-labels="risographColorLabels"
+          :model-value="selectedElement.risographColor ?? DEFAULT_RISOGRAPH_COLOR"
+          @update:model-value="patch({ risographColor: $event })"
+        />
+      </div>
     </template>
 
     <template v-else-if="selectedElement.type === 'text'">
@@ -1026,6 +1107,53 @@ function strokeLabel(element: ZineElement) {
 .switch-item.is-style-italic {
   font-style: italic;
   font-weight: 500;
+}
+
+/* Image filters: two balanced rows so every locale fits without truncation. */
+
+.filter-grid {
+  display: grid;
+  grid-template-columns: repeat(12, minmax(0, 1fr));
+  gap: 1px;
+  border: 1px solid var(--ed-hairline);
+  background: var(--ed-hairline);
+}
+
+.filter-item {
+  height: 36px;
+  padding: 0 6px;
+  background: #fff;
+  font-weight: 600;
+}
+
+.filter-item:hover:not(.is-active) {
+  background: color-mix(in srgb, var(--ink-dark) 8%, #fff);
+}
+
+.filter-item.is-active {
+  background: var(--ink-dark);
+  color: var(--ink);
+}
+
+.filter-item:has(:focus-visible) {
+  z-index: 1;
+}
+
+.filter-item.is-filter-none {
+  grid-column: span 4;
+}
+
+.filter-item.is-filter-bw {
+  grid-column: span 3;
+}
+
+.filter-item.is-filter-high-contrast {
+  grid-column: span 5;
+}
+
+.filter-item.is-filter-halftone,
+.filter-item.is-filter-risograph {
+  grid-column: span 6;
 }
 
 /* Medidas exactas */
