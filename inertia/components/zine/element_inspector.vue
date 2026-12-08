@@ -2,7 +2,7 @@
 import { computed, ref, useId } from 'vue'
 import type { CSSProperties } from 'vue'
 import { useI18n } from '~/composables/use_i18n'
-import { FONT_OPTIONS, type PatternKind, type ZineElement } from '~/types/zine'
+import type { PatternKind, ZineElement } from '~/types/zine'
 import {
   PAGE_H,
   PAGE_W,
@@ -15,6 +15,7 @@ import {
 import { MIN_PATTERN_SPACING, PATTERN_PRESETS, hasPaint } from '~/utils/zine_shapes'
 import { useZineStore } from '~/composables/use_zine_store'
 import ColorPicker from '~/components/zine/color_picker.vue'
+import FontPicker from '~/components/zine/font_picker.vue'
 import PageLayoutPicker from '~/components/zine/page_layout_picker.vue'
 import Icon from '~/components/ui/icon.vue'
 import {
@@ -184,6 +185,17 @@ function setFontSize(event: Event) {
   if (element) syncField(event, fontSizePt(selectedElement.value ?? element))
 }
 
+function stepFontSize(direction: -1 | 1) {
+  const element = selectedElement.value
+  if (element?.type !== 'text') return
+
+  const currentPt = fontSizePt(element)
+  const step = direction > 0 ? (currentPt >= 24 ? 2 : 1) : currentPt > 24 ? 2 : 1
+  const nextPt = direction > 0 ? Math.floor(currentPt) + step : Math.ceil(currentPt) - step
+
+  patch({ fontSize: clamp(ptToUnits(nextPt), MIN_FONT_SIZE, MAX_FONT_SIZE) })
+}
+
 function setOpacity(event: Event) {
   const value = readNumber(event)
   if (value !== null) patch({ opacity: value / 100 })
@@ -305,34 +317,27 @@ function strokeLabel(element: ZineElement) {
         </p>
       </header>
 
-      <div class="fonts" role="radiogroup" :aria-label="t('editor.inspector.font')">
-        <label
-          v-for="font in FONT_OPTIONS"
-          :key="font"
-          class="font"
-          :class="{ 'is-active': selectedElement.fontFamily === font }"
-          :style="{ fontFamily: font }"
-        >
-          <input
-            type="radio"
-            class="sr-only"
-            :name="`${groupId}-font`"
-            :checked="selectedElement.fontFamily === font"
-            @change="patch({ fontFamily: font })"
-          />
-          {{ font }}
-          <Icon
-            v-if="selectedElement.fontFamily === font"
-            name="i-lucide-check"
-            aria-hidden="true"
-          />
-        </label>
-      </div>
+      <FontPicker
+        :label="t('editor.inspector.font')"
+        :model-value="selectedElement.fontFamily"
+        @update:model-value="patch({ fontFamily: $event })"
+      />
 
-      <div class="pair">
-        <label class="ed-field">
-          <span class="ed-field-label">{{ t('editor.inspector.size') }}</span>
-          <span class="ed-field-value">
+      <div class="row">
+        <span class="row-label">{{ t('editor.inspector.size') }}</span>
+        <div class="stepper">
+          <button
+            type="button"
+            class="stepper-btn"
+            :aria-label="t('editor.inspector.decreaseSize')"
+            :title="t('editor.inspector.decreaseSize')"
+            :disabled="fontSizePt(selectedElement) <= round1(unitsToPt(MIN_FONT_SIZE))"
+            @click="stepFontSize(-1)"
+          >
+            <Icon name="i-lucide-minus" aria-hidden="true" />
+          </button>
+          <label class="stepper-field">
+            <span class="sr-only">{{ t('editor.inspector.size') }}</span>
             <input
               type="number"
               inputmode="decimal"
@@ -343,22 +348,41 @@ function strokeLabel(element: ZineElement) {
               @change="setFontSize"
             />
             <span>pt</span>
-          </span>
-        </label>
+          </label>
+          <button
+            type="button"
+            class="stepper-btn"
+            :aria-label="t('editor.inspector.increaseSize')"
+            :title="t('editor.inspector.increaseSize')"
+            :disabled="fontSizePt(selectedElement) >= round1(unitsToPt(MAX_FONT_SIZE))"
+            @click="stepFontSize(1)"
+          >
+            <Icon name="i-lucide-plus" aria-hidden="true" />
+          </button>
+        </div>
+      </div>
 
-        <label class="ed-field">
-          <span class="ed-field-label">{{ t('editor.inspector.style') }}</span>
-          <span class="ed-field-value">
-            <select
-              :value="selectedElement.fontStyle"
-              @change="patch({ fontStyle: ($event.target as HTMLSelectElement).value })"
-            >
-              <option v-for="style in styleItems" :key="style" :value="style">
-                {{ t(`editor.inspector.styles.${style}`) }}
-              </option>
-            </select>
-          </span>
-        </label>
+      <div class="row">
+        <span class="row-label">{{ t('editor.inspector.style') }}</span>
+        <div class="switch" role="radiogroup" :aria-label="t('editor.inspector.style')">
+          <label
+            v-for="style in styleItems"
+            :key="style"
+            class="switch-item is-text"
+            :class="[`is-style-${style}`, { 'is-active': selectedElement.fontStyle === style }]"
+            :title="t(`editor.inspector.styles.${style}`)"
+          >
+            <input
+              type="radio"
+              class="sr-only"
+              :name="`${groupId}-style`"
+              :aria-label="t(`editor.inspector.styles.${style}`)"
+              :checked="selectedElement.fontStyle === style"
+              @change="patch({ fontStyle: style })"
+            />
+            <span>{{ t(`editor.inspector.styles.${style}`) }}</span>
+          </label>
+        </div>
       </div>
 
       <div class="row">
@@ -844,52 +868,76 @@ function strokeLabel(element: ZineElement) {
   width: 40px;
 }
 
-/* Font list */
+/* Size stepper */
 
-.fonts {
+.stepper {
   display: flex;
-  flex-direction: column;
-  gap: 6px;
+  flex: 1;
+  height: 40px;
+  border: 1px solid var(--ed-hairline);
+  background: #fff;
 }
 
-/* The font and alignment options are labels around hidden radio inputs: the label
+.stepper-btn {
+  display: grid;
+  flex: none;
+  width: 38px;
+  place-items: center;
+  border: 0;
+  background: transparent;
+  color: var(--ink-dark);
+  transition: background 180ms ease;
+}
+
+.stepper-btn:hover:not(:disabled) {
+  background: rgb(11 10 9 / 8%);
+}
+
+.stepper-btn:disabled {
+  opacity: 0.35;
+}
+
+.stepper-btn .iconify {
+  width: 15px;
+  height: 15px;
+}
+
+.stepper-field {
+  display: flex;
+  min-width: 0;
+  flex: 1;
+  align-items: center;
+  justify-content: center;
+  gap: 3px;
+  border-inline: 1px solid var(--ed-hairline);
+  color: var(--ink-dark);
+  font-size: 14px;
+  font-weight: 500;
+}
+
+.stepper-field input {
+  width: 44px;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  font-variant-numeric: tabular-nums;
+  text-align: right;
+}
+
+.stepper-field input:focus {
+  outline: none;
+}
+
+.stepper-field:has(input:focus-visible) {
+  outline: 2px solid var(--ed-focus);
+  outline-offset: -2px;
+}
+
+/* The style and alignment options are labels around hidden radio inputs: the label
    shows the focus ring its input cannot. */
-.font:has(:focus-visible),
 .switch-item:has(:focus-visible) {
   outline: 2px solid var(--ed-focus);
   outline-offset: 2px;
-}
-
-.font {
-  position: relative;
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  height: 36px;
-  padding: 0 11px;
-  border: 1px solid var(--ed-hairline);
-  background: #fff;
-  color: var(--ink-dark);
-  font-size: 16px;
-  line-height: 1;
-  text-align: left;
-  cursor: pointer;
-  transition: border-color 180ms ease;
-}
-
-.font:hover {
-  border-color: var(--ink-dark);
-}
-
-.font.is-active {
-  border-color: var(--ink-dark);
-  background: var(--acid);
-  box-shadow: inset 0 0 0 0.5px var(--ink-dark);
-}
-
-.font .iconify {
-  width: 16px;
-  height: 16px;
 }
 
 /* Two fields side by side */
@@ -954,6 +1002,26 @@ function strokeLabel(element: ZineElement) {
 .switch-item .iconify {
   width: 18px;
   height: 18px;
+}
+
+.switch-item.is-text {
+  padding: 0 4px;
+  font-size: 12px;
+  line-height: 1;
+  white-space: nowrap;
+}
+
+.switch-item.is-style-normal {
+  font-weight: 500;
+}
+
+.switch-item.is-style-bold {
+  font-weight: 700;
+}
+
+.switch-item.is-style-italic {
+  font-style: italic;
+  font-weight: 500;
 }
 
 /* Medidas exactas */

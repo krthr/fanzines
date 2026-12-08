@@ -105,7 +105,16 @@
     "selected": "seleccionado",
     "fitToPage": "Ajustar a la página",
     "font": "Fuente",
+    "fontCategories": {
+      "display": "Títulos",
+      "serif": "Editorial serif",
+      "mono": "Máquina de escribir",
+      "handwritten": "Manuscrita",
+      "sans": "Sans limpia"
+    },
     "size": "Tamaño",
+    "decreaseSize": "Reducir tamaño",
+    "increaseSize": "Aumentar tamaño",
     "style": "Estilo",
     "styles": {
       "normal": "Normal",

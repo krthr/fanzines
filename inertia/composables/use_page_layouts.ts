@@ -3,6 +3,7 @@ import { useI18n } from '~/composables/use_i18n'
 import type { PageId, ZineElementDraft } from '~/types/zine'
 import { getPageLayout, type PageLayoutCopy, type PageLayoutId } from '~/utils/page_layouts'
 import { fitTextHeight } from '~/utils/render_zine'
+import { ensureZineFontsLoaded, isWebFont } from '~/utils/zine_fonts'
 import { useZineStore } from '~/composables/use_zine_store'
 import { useZineAnalytics } from '~/composables/use_zine_analytics'
 import { useZinePageLabels } from '~/composables/use_zine_page_labels'
@@ -46,7 +47,7 @@ function isPageLayoutId(value: string): value is PageLayoutId {
 }
 
 export function usePageLayouts() {
-  const { state, elementCount, addElementDrafts, deleteElements } = useZineStore()
+  const { state, elementCount, addElementDrafts, updateElement, deleteElements } = useZineStore()
   const { t, locale, currentLocale } = useI18n()
   const toast = useZineToast()
   const { trackZineEvent } = useZineAnalytics()
@@ -119,6 +120,21 @@ export function usePageLayouts() {
     stamps.value = []
   }
 
+  function refitLayoutTextHeightsAfterFontLoad(drafts: ZineElementDraft[], elementIds: string[]) {
+    const usesWebFont = drafts.some((draft) => draft.type === 'text' && isWebFont(draft.fontFamily))
+    if (!usesWebFont) return
+
+    void ensureZineFontsLoaded(drafts).then(() => {
+      for (const id of elementIds) {
+        const element = state.value.elements[id]
+        if (element?.type !== 'text') continue
+
+        const height = fitTextHeight(element)
+        if (height > element.height) updateElement(id, { height })
+      }
+    })
+  }
+
   // Appends the layout on top of what the page has, so a text layout lands over a photo
   // instead of replacing it. The toast and the inspector can take it back.
   function applyLayout(
@@ -127,7 +143,9 @@ export function usePageLayouts() {
     inputMethod: LayoutInputMethod,
     dropTarget?: LayoutDropTarget
   ) {
-    const elementIds = addElementDrafts(pageId, fitTextHeights(buildLayout(layoutId)))
+    const drafts = buildLayout(layoutId)
+    const elementIds = addElementDrafts(pageId, fitTextHeights(drafts))
+    refitLayoutTextHeightsAfterFontLoad(drafts, elementIds)
     const stamp: LayoutStamp = { key: ++stampCount, layoutId, pageId, elementIds }
 
     stamps.value.push(stamp)

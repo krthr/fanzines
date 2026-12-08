@@ -105,7 +105,16 @@
     "selected": "sélectionné",
     "fitToPage": "Ajuster à la page",
     "font": "Police",
+    "fontCategories": {
+      "display": "Titres",
+      "serif": "Serif éditorial",
+      "mono": "Machine à écrire",
+      "handwritten": "Manuscrite",
+      "sans": "Sans épurée"
+    },
     "size": "Taille",
+    "decreaseSize": "Réduire la taille",
+    "increaseSize": "Augmenter la taille",
     "style": "Style",
     "styles": {
       "normal": "Normal",

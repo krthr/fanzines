@@ -2,6 +2,7 @@
 import type { CSSProperties } from 'vue'
 import type { PatternElement, TextElement, ZineElementDraft } from '~/types/zine'
 import { PAGE_H, PAGE_W } from '~/utils/zine_layout'
+import { getFontCssStack } from '~/utils/zine_fonts'
 import { getLineDash, getPatternGeometry, hasPaint } from '~/utils/zine_shapes'
 
 // The miniature of a page layout on its card: an SVG of the very elements the layout
@@ -36,7 +37,7 @@ function patternPath(element: Omit<PatternElement, 'id' | 'pageId'>) {
 function textStyle(element: Omit<TextElement, 'id' | 'pageId'>): CSSProperties {
   return {
     color: element.fill,
-    fontFamily: element.fontFamily,
+    fontFamily: getFontCssStack(element.fontFamily),
     fontSize: `${element.fontSize}px`,
     fontStyle: element.fontStyle === 'italic' ? 'italic' : 'normal',
     fontWeight: element.fontStyle === 'bold' ? 700 : 400,

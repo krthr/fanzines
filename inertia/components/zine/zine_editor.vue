@@ -241,8 +241,9 @@ function handleKeydown(event: KeyboardEvent) {
 
   // The canvas is not on screen in review and is covered by the drawer on mobile, so
   // its shortcuts are off there: Esc closes the drawer without dropping the selection.
-  // An open menu ("+ Shape") has the keyboard: Esc closes it and Delete does nothing.
-  const inMenu = Boolean(target?.closest('[role="menu"]'))
+  // An open menu ("+ Shape") or listbox (font selector) has the keyboard: Esc closes it
+  // and Delete does nothing.
+  const inMenu = Boolean(target?.closest('[role="menu"], [role="listbox"]'))
 
   if (isTyping || inMenu || mode.value !== 'design' || mobileToolsOpen.value) return
 

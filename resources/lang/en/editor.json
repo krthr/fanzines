@@ -105,7 +105,16 @@
     "selected": "selected",
     "fitToPage": "Fit to the page",
     "font": "Font",
+    "fontCategories": {
+      "display": "Display",
+      "serif": "Editorial serif",
+      "mono": "Typewriter & mono",
+      "handwritten": "Handwritten",
+      "sans": "Clean sans"
+    },
     "size": "Size",
+    "decreaseSize": "Decrease size",
+    "increaseSize": "Increase size",
     "style": "Style",
     "styles": {
       "normal": "Regular",
