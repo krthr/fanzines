@@ -387,6 +387,86 @@ test.group('Fanzines editor', () => {
     await page.assertVisible(page.getByText('0 of 8 pages', { exact: true }))
   })
 
+  test('applies a whole-zine starter on an empty zine in one click and undoes it via the toast', async ({
+    visit,
+    route,
+    assert,
+  }) => {
+    const page = await visit(route('localized.editor', { locale: 'en' }))
+    await page.setViewportSize({ width: 1440, height: 900 })
+
+    await page.getByRole('button', { name: 'Start with Mini-comic', exact: true }).click()
+
+    await page.assertVisible(page.getByText('8 of 8 pages', { exact: true }))
+    await page.assertVisible(page.getByText('Starter applied: Mini-comic', { exact: true }))
+    assert.isTrue(
+      await page
+        .getByRole('radiogroup', { name: 'Page paper texture', exact: true })
+        .getByRole('radio', { name: 'Newsprint', exact: true })
+        .isChecked()
+    )
+
+    await page.getByRole('button', { name: 'Undo', exact: true }).click()
+
+    await page.assertVisible(page.getByText('0 of 8 pages', { exact: true }))
+    assert.isTrue(
+      await page
+        .getByRole('radiogroup', { name: 'Page paper texture', exact: true })
+        .getByRole('radio', { name: 'Clean', exact: true })
+        .isChecked()
+    )
+  })
+
+  test('asks for confirmation before replacing existing zine content with a starter', async ({
+    visit,
+    route,
+  }) => {
+    const page = await visit(route('localized.editor', { locale: 'en' }))
+    await page.setViewportSize({ width: 1440, height: 900 })
+
+    await page.getByRole('button', { name: 'Text', exact: true }).click()
+    const textInput = page.getByLabel('Edit the zine text', { exact: true })
+    await page.assertVisible(textInput)
+    await textInput.fill('Existing cover note')
+    await textInput.press('ControlOrMeta+Enter')
+    await page.keyboard.press('Escape')
+
+    await page.assertVisible(page.getByText('1 of 8 pages', { exact: true }))
+
+    await page.getByRole('button', { name: 'Start with Photo zine', exact: true }).click()
+
+    const confirmDialog = page.getByRole('dialog', {
+      name: 'Replace your zine with Photo zine?',
+      exact: true,
+    })
+    await page.assertVisible(confirmDialog)
+    await page.assertVisible(page.getByText('1 of 8 pages', { exact: true }))
+
+    await confirmDialog.getByRole('button', { name: 'Replace zine', exact: true }).click()
+
+    await page.assertNotVisible(confirmDialog)
+    await page.assertVisible(page.getByText('8 of 8 pages', { exact: true }))
+    await page.assertVisible(page.getByText('Starter applied: Photo zine', { exact: true }))
+  })
+
+  test('preloads a whole-zine starter from the template query parameter', async ({
+    visit,
+    route,
+    assert,
+  }) => {
+    const page = await visit(`${route('localized.editor', { locale: 'en' })}?template=collage-punk`)
+    await page.setViewportSize({ width: 1440, height: 900 })
+
+    await page.assertVisible(page.getByText('8 of 8 pages', { exact: true }))
+    await page.assertVisible(page.getByText('Starter applied: Collage punk', { exact: true }))
+    assert.isTrue(
+      await page
+        .getByRole('radiogroup', { name: 'Page paper texture', exact: true })
+        .getByRole('radio', { name: 'Kraft', exact: true })
+        .isChecked()
+    )
+  })
+
   test('navigates between pages and opens sheet review mode', async ({ visit, route }) => {
     const page = await visit(route('localized.editor', { locale: 'en' }))
 

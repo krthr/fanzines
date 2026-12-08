@@ -14,7 +14,13 @@ import { FAINT_GREY, PATTERN_PRESETS, RULE_GREY, SHAPE_INK } from './zine_shapes
 // A whole-zine starter can later be a map of PageId to layout ids, built page by page
 // with `build` and `addElementDrafts`.
 
-export const PAGE_LAYOUT_CATEGORIES = ['covers', 'editorial', 'structured', 'paper'] as const
+export const PAGE_LAYOUT_CATEGORIES = [
+  'covers',
+  'visual',
+  'editorial',
+  'structured',
+  'paper',
+] as const
 
 export type PageLayoutCategory = (typeof PAGE_LAYOUT_CATEGORIES)[number]
 
@@ -86,7 +92,8 @@ function frame(
   width: number,
   height: number,
   stroke = INK,
-  strokeWidth = 0.45
+  strokeWidth = 0.45,
+  rotation = 0
 ): ZineElementDraft {
   return {
     type: 'rect',
@@ -94,11 +101,33 @@ function frame(
     y: mm(y),
     width: mm(width),
     height: mm(height),
-    rotation: 0,
+    rotation,
     opacity: 1,
     fill: NO_PAINT,
     stroke,
     strokeWidth: mm(strokeWidth),
+  }
+}
+
+function bar(
+  x: number,
+  y: number,
+  width: number,
+  height: number,
+  fill = INK,
+  rotation = 0
+): ZineElementDraft {
+  return {
+    type: 'rect',
+    x: mm(x),
+    y: mm(y),
+    width: mm(width),
+    height: mm(height),
+    rotation,
+    opacity: 1,
+    fill,
+    stroke: NO_PAINT,
+    strokeWidth: 0,
   }
 }
 
@@ -242,6 +271,237 @@ export const PAGE_LAYOUTS = [
       ...range(4).map((index) => rule(11, W - 11, 65 + index * 7.2, RULE_GREY, 0.28)),
     ],
   },
+  {
+    id: 'cover-photo',
+    category: 'covers',
+    build: (copy) => [
+      text(copy('title'), {
+        font: 'Space Grotesk',
+        style: 'bold',
+        baseline: 17.5,
+        size: 20,
+        lineHeight: 1.05,
+      }),
+      frame(LEFT, 22, COLUMN, 60, INK, 0.45),
+      text(copy('caption'), {
+        font: 'IBM Plex Mono',
+        color: SUB,
+        baseline: 90,
+        size: 8.5,
+        width: COLUMN * 0.65,
+      }),
+      text(copy('year'), {
+        font: 'IBM Plex Mono',
+        color: SUB,
+        align: 'right',
+        baseline: 90,
+        size: 8.5,
+        x: LEFT + COLUMN * 0.65,
+        width: COLUMN * 0.35,
+      }),
+    ],
+  },
+  {
+    id: 'cover-comic',
+    category: 'covers',
+    build: (copy) => [
+      text(copy('issue'), {
+        font: 'IBM Plex Mono',
+        style: 'bold',
+        color: SUB,
+        baseline: 12.5,
+        size: 8.5,
+      }),
+      text(copy('title'), {
+        font: 'Bangers',
+        baseline: 26,
+        size: 29,
+        lineHeight: 1.02,
+      }),
+      frame(LEFT, 31, COLUMN, 54, INK, 0.85),
+      text(copy('author'), {
+        font: 'IBM Plex Mono',
+        color: SUB,
+        align: 'right',
+        baseline: 93,
+        size: 8.5,
+      }),
+    ],
+  },
+  {
+    id: 'cover-poetry',
+    category: 'covers',
+    build: (copy) => [
+      text(copy('title'), {
+        ...centered,
+        font: 'Playfair Display',
+        baseline: 34,
+        size: 22,
+        lineHeight: 1.12,
+      }),
+      rule(24, W - 24, 50, INK, 0.35),
+      text(copy('subtitle'), {
+        ...centered,
+        font: 'EB Garamond',
+        style: 'italic',
+        color: SUB,
+        baseline: 58.5,
+        size: 11.5,
+        lineHeight: 1.3,
+      }),
+      text(copy('author'), {
+        ...centered,
+        font: 'IBM Plex Mono',
+        color: SUB,
+        baseline: 91,
+        size: 8.5,
+      }),
+    ],
+  },
+  {
+    id: 'cover-punk',
+    category: 'covers',
+    build: (copy) => [
+      bar(LEFT, 9, COLUMN, 3.2, INK),
+      text(copy('kicker'), {
+        font: 'Special Elite',
+        color: SUB,
+        baseline: 19,
+        size: 8.5,
+      }),
+      text(copy('title'), {
+        font: 'Anton',
+        baseline: 35,
+        size: 32,
+        lineHeight: 1.0,
+      }),
+      frame(LEFT, 52, COLUMN, 33, INK, 0.9),
+      bar(LEFT, 88.5, 16, 2.2, INK),
+      text(copy('stamp'), {
+        font: 'Special Elite',
+        align: 'right',
+        baseline: 95,
+        size: 8.5,
+      }),
+    ],
+  },
+
+  // ── Visual ──────────────────────────────────────────────────────────────
+  {
+    id: 'photo-caption',
+    category: 'visual',
+    build: (copy) => [
+      frame(LEFT, 9, COLUMN, 73, INK, 0.42),
+      rule(LEFT, RIGHT, 86, RULE_GREY, 0.3),
+      text(copy('caption'), {
+        font: 'IBM Plex Mono',
+        color: SUB,
+        baseline: 91.5,
+        size: 8.5,
+        lineHeight: 1.35,
+      }),
+    ],
+  },
+  {
+    id: 'photo-pair',
+    category: 'visual',
+    build: (copy) => [
+      frame(LEFT, 9, COLUMN, 34, INK, 0.42),
+      text(copy('topCaption'), {
+        font: 'IBM Plex Mono',
+        color: SUB,
+        baseline: 48.2,
+        size: 8,
+      }),
+      frame(LEFT, 54, COLUMN, 34, INK, 0.42),
+      text(copy('bottomCaption'), {
+        font: 'IBM Plex Mono',
+        color: SUB,
+        baseline: 93.2,
+        size: 8,
+      }),
+    ],
+  },
+  {
+    id: 'comic-4-panel',
+    category: 'visual',
+    build: () => {
+      const gutter = 3.25
+      const panelW = (COLUMN - gutter) / 2
+      const panelH = (87 - gutter) / 2
+
+      return [0, 1].flatMap((row) =>
+        [0, 1].map((col) =>
+          frame(
+            LEFT + col * (panelW + gutter),
+            9 + row * (panelH + gutter),
+            panelW,
+            panelH,
+            INK,
+            0.65
+          )
+        )
+      )
+    },
+  },
+  {
+    id: 'comic-3-strip',
+    category: 'visual',
+    build: () => {
+      const gutter = 3
+      const panelH = (87 - gutter * 2) / 3
+
+      return range(3).map((row) =>
+        frame(LEFT, 9 + row * (panelH + gutter), COLUMN, panelH, INK, 0.65)
+      )
+    },
+  },
+  {
+    id: 'comic-6-panel',
+    category: 'visual',
+    build: () => {
+      const colGutter = 3.25
+      const rowGutter = 3
+      const panelW = (COLUMN - colGutter) / 2
+      const panelH = (87 - rowGutter * 2) / 3
+
+      return range(3).flatMap((row) =>
+        [0, 1].map((col) =>
+          frame(
+            LEFT + col * (panelW + colGutter),
+            9 + row * (panelH + rowGutter),
+            panelW,
+            panelH,
+            INK,
+            0.6
+          )
+        )
+      )
+    },
+  },
+  {
+    id: 'collage-mix',
+    category: 'visual',
+    build: (copy) => [
+      text(copy('headline'), {
+        font: 'Permanent Marker',
+        baseline: 17.5,
+        size: 16.5,
+        lineHeight: 1.1,
+      }),
+      bar(LEFT, 20.5, 24, 2.4, INK),
+      frame(12, 26.5, 34, 38, INK, 0.7, -3),
+      frame(34, 54, 30, 34, INK, 0.65, 2.5),
+      text(copy('note'), {
+        font: 'Special Elite',
+        color: SUB,
+        baseline: 85,
+        size: 8.5,
+        width: 22,
+        lineHeight: 1.35,
+      }),
+    ],
+  },
 
   // ── Editorial and text ──────────────────────────────────────────────────
   {
@@ -298,6 +558,35 @@ export const PAGE_LAYOUTS = [
     build: (copy) => [
       text(copy('title'), { ...centered, baseline: 55, size: 13, style: 'bold' }),
       text(copy('credits'), { ...mono, ...centered, baseline: 79, size: 9, lineHeight: 1.55 }),
+    ],
+  },
+  {
+    id: 'poem-page',
+    category: 'editorial',
+    build: (copy) => [
+      text(copy('title'), {
+        ...centered,
+        font: 'EB Garamond',
+        style: 'italic',
+        baseline: 20,
+        size: 14,
+        lineHeight: 1.2,
+      }),
+      rule(29, W - 29, 25, RULE_GREY, 0.3),
+      text(copy('stanza'), {
+        ...centered,
+        font: 'EB Garamond',
+        baseline: 35,
+        size: 11,
+        lineHeight: 1.55,
+      }),
+      text(copy('folio'), {
+        ...centered,
+        font: 'IBM Plex Mono',
+        color: RULE_GREY,
+        baseline: 96,
+        size: 8,
+      }),
     ],
   },
 

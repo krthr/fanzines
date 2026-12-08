@@ -13,6 +13,8 @@ export type ZineAnalyticsEvent =
   | 'zine_shape_element_added'
   | 'zine_page_layout_added'
   | 'zine_page_layout_removed'
+  | 'zine_template_applied'
+  | 'zine_template_undone'
   | 'zine_images_uploaded'
   | 'zine_element_deleted'
   | 'zine_pdf_export_started'

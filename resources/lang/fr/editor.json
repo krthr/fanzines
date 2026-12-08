@@ -218,6 +218,7 @@
     "remove": "Retirer « {layout} »",
     "categories": {
       "covers": "Couvertures",
+      "visual": "Visuel",
       "editorial": "Texte",
       "structured": "Imprimer et écrire",
       "paper": "Papier"
@@ -228,10 +229,21 @@
       "cover-framed": "Couverture encadrée",
       "cover-notebook": "Couverture de carnet",
       "cover-planner": "Couverture d'agenda",
+      "cover-photo": "Couverture photo",
+      "cover-comic": "Couverture BD",
+      "cover-poetry": "Couverture poésie",
+      "cover-punk": "Couverture punk",
+      "photo-caption": "Photo et légende",
+      "photo-pair": "Deux photos",
+      "comic-4-panel": "4 cases",
+      "comic-3-strip": "Bande de 3",
+      "comic-6-panel": "6 cases",
+      "collage-mix": "Collage",
       "title-body": "Titre et texte",
       "pull-quote": "Citation",
       "two-part": "Deux sections",
       "colophon": "Colophon",
+      "poem-page": "Page de poème",
       "story-page": "Page de récit",
       "story-back": "Fin du récit",
       "checklist": "Liste de tâches",
@@ -268,6 +280,37 @@
         "date": "DATE",
         "focus": "PRIORITÉ"
       },
+      "cover-photo": {
+        "title": "CARNET PHOTO",
+        "caption": "SÉRIE PHOTO · 35MM",
+        "year": "{year}"
+      },
+      "cover-comic": {
+        "issue": "N° 01 · MINI-BD",
+        "title": "BINGO !",
+        "author": "SCÉNARIO & DESSIN PAR VOUS"
+      },
+      "cover-poetry": {
+        "title": "Vers\ncourts",
+        "subtitle": "Poèmes brefs et petits essais",
+        "author": "VOTRE NOM · {year}"
+      },
+      "cover-punk": {
+        "kicker": "N° 01 · FAIT MAIN",
+        "title": "COUPER\nCOLLER",
+        "stamp": "IMPRIME · PLIE · PARTAGE"
+      },
+      "photo-caption": {
+        "caption": "01 · Glissez une photo ici et écrivez une légende."
+      },
+      "photo-pair": {
+        "topCaption": "01 · Lumière du matin",
+        "bottomCaption": "02 · Détail de rue"
+      },
+      "collage-mix": {
+        "headline": "SANS RÈGLES",
+        "note": "Découpes,\nnotes et encre."
+      },
       "title-body": {
         "title": "Titre du chapitre",
         "body": "Double-cliquez pour modifier ce texte. Vous pouvez changer sa taille, sa police ou le déplacer librement sur la page.\n\nAjoutez un paragraphe ou glissez une photo à côté.",
@@ -286,6 +329,11 @@
       "colophon": {
         "title": "MERCI POUR LA LECTURE",
         "credits": "Imprimé et plié sur 1 feuille A4\nTirage de 20 · Votre ville\n@votrecompte"
+      },
+      "poem-page": {
+        "title": "Petit bateau de papier",
+        "stanza": "Plie une feuille en deux,\nlaisse place au vent,\ngarde l'encre fraîche.\n\nGlisse-la dans la rue\nà quelqu'un qui lit\nprès de la fenêtre.",
+        "folio": "01"
       },
       "story-back": {
         "title": "FIN",
@@ -308,6 +356,45 @@
       "tomorrow-back": {
         "title": "DEMAIN",
         "later": "PLUS TARD"
+      }
+    }
+  },
+  "starters": {
+    "title": "Modèles 8 pages",
+    "intro": "Remplissez les 8 pages d'un coup avec papier et mises en page assortis.",
+    "apply": "Commencer avec {template}",
+    "applied": "Modèle appliqué : {template}",
+    "appliedDescription": "Les 8 pages sont prêtes à éditer. Annulez pour retrouver votre version.",
+    "undo": "Annuler",
+    "confirmBadge": "Remplace les 8 pages",
+    "confirmTitle": "Remplacer votre fanzine par {template} ?",
+    "confirmBody": "Cela remplacera vos pages et fonds actuels par le modèle 8 pages « {template} ». Vous pourrez annuler juste après.",
+    "confirmCancel": "Garder mon fanzine",
+    "confirmReplace": "Remplacer le fanzine",
+    "items": {
+      "photo-zine": {
+        "name": "Photozine",
+        "tagline": "Cadres photo, légendes et citation"
+      },
+      "pocket-planner": {
+        "name": "Agenda de poche",
+        "tagline": "Programme, top 3, listes et grille"
+      },
+      "kids-zine": {
+        "name": "Livre d'histoires",
+        "tagline": "Dessin et lignes sur papier crème"
+      },
+      "mini-comic": {
+        "name": "Mini-BD",
+        "tagline": "Grilles de cases sur papier journal"
+      },
+      "poetry-essay": {
+        "name": "Poésie & essai",
+        "tagline": "Vers en serif, prose et citations"
+      },
+      "collage-punk": {
+        "name": "Collage punk",
+        "tagline": "Cadres découpés et marqueur sur kraft"
       }
     }
   },

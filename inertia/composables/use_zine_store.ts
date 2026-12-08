@@ -15,13 +15,54 @@ import {
   type ZineState,
 } from '~/types/zine'
 import { DEFAULT_TEXT_FONT } from '~/utils/zine_fonts'
-import { isDarkBackgroundColor } from '~/utils/page_background'
+import { isDarkBackgroundColor, isDefaultPageStyle } from '~/utils/page_background'
 import { clearCachedHtmlImages, forgetCachedHtmlImage } from '~/utils/zine_image_cache'
 import { PAGE_H, PAGE_W } from '~/utils/zine_layout'
 import { createShapeDraft } from '~/utils/zine_shapes'
 
 const MAX_WARN_SIZE = 8 * 1024 * 1024
 const MAX_IMAGE_LONG_EDGE = 2400
+
+export type ZineSnapshot = {
+  elements: Record<string, ZineElement>
+  pageElementIds: Record<PageId, string[]>
+  pageStyles: Record<PageId, PageStyle>
+  selectedPageId: PageId
+}
+
+function cloneElements(elements: Record<string, ZineElement>): Record<string, ZineElement> {
+  return Object.fromEntries(
+    Object.entries(elements).map(([id, element]) => [id, { ...element }])
+  ) as Record<string, ZineElement>
+}
+
+function clonePageElementIds(pageElementIds: Record<PageId, string[]>): Record<PageId, string[]> {
+  return PAGE_IDS.reduce(
+    (acc, pageId) => {
+      acc[pageId] = [...(pageElementIds[pageId] ?? [])]
+      return acc
+    },
+    {} as Record<PageId, string[]>
+  )
+}
+
+function clonePageStyles(pageStyles: Record<PageId, PageStyle>): Record<PageId, PageStyle> {
+  return PAGE_IDS.reduce(
+    (acc, pageId) => {
+      acc[pageId] = { ...(pageStyles[pageId] ?? DEFAULT_PAGE_STYLE) }
+      return acc
+    },
+    {} as Record<PageId, PageStyle>
+  )
+}
+
+function collectImageSrcs(elements: Record<string, ZineElement>): Set<string> {
+  const srcs = new Set<string>()
+  for (const element of Object.values(elements)) {
+    if (element.type === 'image') srcs.add(element.src)
+  }
+  return srcs
+}
 
 function createId() {
   if (globalThis.crypto?.randomUUID) {
@@ -191,6 +232,12 @@ export function useZineStore() {
   const currentPageStyle = computed(() => state.value.pageStyles[state.value.selectedPageId])
 
   const elementCount = computed(() => Object.keys(state.value.elements).length)
+
+  const hasContent = computed(
+    () =>
+      elementCount.value > 0 ||
+      PAGE_IDS.some((pageId) => !isDefaultPageStyle(state.value.pageStyles[pageId]))
+  )
 
   function deleteSelectedEmptyTextElement() {
     const selectedId = state.value.selectedElementId
@@ -455,6 +502,79 @@ export function useZineStore() {
     }
   }
 
+  function captureSnapshot(): ZineSnapshot {
+    return {
+      elements: cloneElements(state.value.elements),
+      pageElementIds: clonePageElementIds(state.value.pageElementIds),
+      pageStyles: clonePageStyles(state.value.pageStyles),
+      selectedPageId: state.value.selectedPageId,
+    }
+  }
+
+  function replaceZine(
+    pages: Partial<Record<PageId, ZineElementDraft[]>>,
+    pageStyles?: Partial<Record<PageId, PageStyle>>,
+    options: { preserveObjectUrls?: boolean } = {}
+  ): string[] {
+    if (!options.preserveObjectUrls) {
+      Object.values(state.value.elements).forEach(revokeIfObjectUrl)
+      clearCachedHtmlImages()
+    }
+
+    const nextElements: Record<string, ZineElement> = {}
+    const nextPageElementIds = createInitialPageElementIds()
+    const nextPageStyles = createInitialPageStyles()
+    const createdIds: string[] = []
+
+    for (const pageId of PAGE_IDS) {
+      const style = pageStyles?.[pageId]
+      if (style) {
+        nextPageStyles[pageId] = { ...style }
+      }
+
+      for (const draft of pages[pageId] ?? []) {
+        const element = { ...draft, id: createId(), pageId } as ZineElement
+        nextElements[element.id] = element
+        nextPageElementIds[pageId].push(element.id)
+        createdIds.push(element.id)
+      }
+    }
+
+    state.value.elements = nextElements
+    state.value.pageElementIds = nextPageElementIds
+    state.value.pageStyles = nextPageStyles
+    state.value.selectedPageId = 'front-cover'
+    state.value.selectedElementId = null
+
+    return createdIds
+  }
+
+  function restoreSnapshot(snapshot: ZineSnapshot) {
+    const keptSrcs = collectImageSrcs(snapshot.elements)
+
+    for (const element of Object.values(state.value.elements)) {
+      if (element.type !== 'image' || keptSrcs.has(element.src)) continue
+      forgetCachedHtmlImage(element.src)
+      revokeIfObjectUrl(element)
+    }
+
+    state.value.elements = cloneElements(snapshot.elements)
+    state.value.pageElementIds = clonePageElementIds(snapshot.pageElementIds)
+    state.value.pageStyles = clonePageStyles(snapshot.pageStyles)
+    state.value.selectedPageId = snapshot.selectedPageId
+    state.value.selectedElementId = null
+  }
+
+  function revokeSnapshotObjectUrls(snapshot: ZineSnapshot) {
+    const activeSrcs = collectImageSrcs(state.value.elements)
+
+    for (const element of Object.values(snapshot.elements)) {
+      if (element.type !== 'image' || activeSrcs.has(element.src)) continue
+      forgetCachedHtmlImage(element.src)
+      revokeIfObjectUrl(element)
+    }
+  }
+
   function resetZine() {
     Object.values(state.value.elements).forEach(revokeIfObjectUrl)
     clearCachedHtmlImages()
@@ -467,6 +587,7 @@ export function useZineStore() {
     currentPageElements,
     currentPageStyle,
     elementCount,
+    hasContent,
     selectPage,
     selectElement,
     setPageStyle,
@@ -481,6 +602,10 @@ export function useZineStore() {
     deleteElements,
     moveElementForward,
     moveElementBackward,
+    captureSnapshot,
+    replaceZine,
+    restoreSnapshot,
+    revokeSnapshotObjectUrls,
     resetZine,
   }
 }

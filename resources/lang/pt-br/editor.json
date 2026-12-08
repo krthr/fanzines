@@ -218,6 +218,7 @@
     "remove": "Remover «{layout}»",
     "categories": {
       "covers": "Capas",
+      "visual": "Visual",
       "editorial": "Texto",
       "structured": "Imprimir e escrever",
       "paper": "Papel"
@@ -228,10 +229,21 @@
       "cover-framed": "Capa com moldura",
       "cover-notebook": "Capa de caderno",
       "cover-planner": "Capa de agenda",
+      "cover-photo": "Capa fotográfica",
+      "cover-comic": "Capa de quadrinho",
+      "cover-poetry": "Capa poética",
+      "cover-punk": "Capa punk",
+      "photo-caption": "Foto e legenda",
+      "photo-pair": "Duas fotos",
+      "comic-4-panel": "4 quadros",
+      "comic-3-strip": "Tira de 3",
+      "comic-6-panel": "6 quadros",
+      "collage-mix": "Colagem",
       "title-body": "Título e texto",
       "pull-quote": "Citação",
       "two-part": "Duas seções",
       "colophon": "Colofão",
+      "poem-page": "Página de poema",
       "story-page": "Página de história",
       "story-back": "Final da história",
       "checklist": "Lista de tarefas",
@@ -268,6 +280,37 @@
         "date": "DATA",
         "focus": "FOCO PRINCIPAL"
       },
+      "cover-photo": {
+        "title": "DIÁRIO VISUAL",
+        "caption": "SÉRIE FOTOGRÁFICA · 35MM",
+        "year": "{year}"
+      },
+      "cover-comic": {
+        "issue": "Nº 01 · MINI HQ",
+        "title": "POW!",
+        "author": "ROTEIRO E ARTE POR VOCÊ"
+      },
+      "cover-poetry": {
+        "title": "Versos\nbreves",
+        "subtitle": "Poemas curtos e pequenos ensaios",
+        "author": "SEU NOME · {year}"
+      },
+      "cover-punk": {
+        "kicker": "Nº 01 · FAÇA VOCÊ MESMO",
+        "title": "CORTA E\nCOLA",
+        "stamp": "IMPRIMA · DOBRE · PASSE"
+      },
+      "photo-caption": {
+        "caption": "01 · Solte uma foto aqui e escreva uma legenda."
+      },
+      "photo-pair": {
+        "topCaption": "01 · Luz da manhã",
+        "bottomCaption": "02 · Detalhe de rua"
+      },
+      "collage-mix": {
+        "headline": "SEM REGRAS",
+        "note": "Recortes,\nnotas e tinta."
+      },
       "title-body": {
         "title": "Título do capítulo",
         "body": "Dê dois cliques para editar este texto. Você pode redimensionar o bloco, trocar a fonte ou mover para qualquer lugar da página.\n\nAdicione outro parágrafo ou coloque uma foto ao lado.",
@@ -286,6 +329,11 @@
       "colophon": {
         "title": "OBRIGADO POR LER",
         "credits": "Impresso e dobrado em 1 folha A4\nTiragem de 20 · Sua cidade\n@seuperfil"
+      },
+      "poem-page": {
+        "title": "Pequeno barco de papel",
+        "stanza": "Dobre a folha ao meio,\ndeixe espaço ao vento,\nguarde a tinta fresca.\n\nEntregue na rua\na quem ainda lê\nperto da janela.",
+        "folio": "01"
       },
       "story-back": {
         "title": "FIM",
@@ -308,6 +356,45 @@
       "tomorrow-back": {
         "title": "AMANHÃ",
         "later": "DEPOIS"
+      }
+    }
+  },
+  "starters": {
+    "title": "Modelos de 8 páginas",
+    "intro": "Preencha as 8 páginas de uma vez com papel e layouts combinando.",
+    "apply": "Começar com {template}",
+    "applied": "Modelo aplicado: {template}",
+    "appliedDescription": "As 8 páginas estão prontas para editar. Desfaça para restaurar o anterior.",
+    "undo": "Desfazer",
+    "confirmBadge": "Substitui as 8 páginas",
+    "confirmTitle": "Substituir seu fanzine por {template}?",
+    "confirmBody": "Isso substituirá suas páginas e fundos atuais pelo modelo de 8 páginas «{template}». Você ainda poderá desfazer logo em seguida.",
+    "confirmCancel": "Manter meu fanzine",
+    "confirmReplace": "Substituir fanzine",
+    "items": {
+      "photo-zine": {
+        "name": "Fotozine",
+        "tagline": "Molduras de foto, legendas e citação"
+      },
+      "pocket-planner": {
+        "name": "Agenda de bolso",
+        "tagline": "Horário, top 3, listas e pontos"
+      },
+      "kids-zine": {
+        "name": "Livrinho de história",
+        "tagline": "Desenho e linhas em papel creme"
+      },
+      "mini-comic": {
+        "name": "Mini HQ",
+        "tagline": "Grades de quadros em papel jornal"
+      },
+      "poetry-essay": {
+        "name": "Poesia e ensaio",
+        "tagline": "Versos em serif, prosa e citações"
+      },
+      "collage-punk": {
+        "name": "Colagem punk",
+        "tagline": "Recortes e marcador sobre kraft"
       }
     }
   },
