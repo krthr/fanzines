@@ -2,12 +2,17 @@ import { computed, ref } from 'vue'
 import { PAGE_IDS, type PageId } from '~/types/zine'
 import { useZineStore } from '~/composables/use_zine_store'
 import { useZineDragState } from '~/composables/use_zine_drag_state'
-import { getFacingPageId, type DigitalPdfLayout } from '~/utils/zine_layout'
+import {
+  getFacingPageId,
+  type DigitalPdfLayout,
+  type SocialCarouselAspect,
+  type SocialCarouselBackdrop,
+} from '~/utils/zine_layout'
 
 export type EditorMode = 'design' | 'review'
 export type SidebarView = 'reading' | 'sheet'
 export type ReviewView = 'sheet' | 'reader'
-export type ExportMode = 'print' | 'digital'
+export type ExportMode = 'print' | 'digital' | 'social'
 
 // View state only: none of this is part of the zine, and none of it is exported.
 const mode = ref<EditorMode>('design')
@@ -15,6 +20,8 @@ const sidebarView = ref<SidebarView>('reading')
 const reviewView = ref<ReviewView>('sheet')
 const exportMode = ref<ExportMode>('print')
 const digitalLayout = ref<DigitalPdfLayout>('pages')
+const socialAspect = ref<SocialCarouselAspect>('4:5')
+const socialBackdrop = ref<SocialCarouselBackdrop>('studio')
 const prefersSpread = ref(true)
 const isPdfReadyOpen = ref(false)
 const isEditingText = ref(false)
@@ -46,7 +53,7 @@ export function useZineEditorView() {
 
   function selectExportMode(next: ExportMode) {
     exportMode.value = next
-    reviewView.value = next === 'digital' ? 'reader' : 'sheet'
+    reviewView.value = next === 'print' ? 'sheet' : 'reader'
   }
 
   function resetView() {
@@ -54,6 +61,8 @@ export function useZineEditorView() {
     reviewView.value = 'sheet'
     exportMode.value = 'print'
     digitalLayout.value = 'pages'
+    socialAspect.value = '4:5'
+    socialBackdrop.value = 'studio'
     isPdfReadyOpen.value = false
     isEditingText.value = false
   }
@@ -64,6 +73,8 @@ export function useZineEditorView() {
     reviewView,
     exportMode,
     digitalLayout,
+    socialAspect,
+    socialBackdrop,
     prefersSpread,
     isPdfReadyOpen,
     isEditingText,

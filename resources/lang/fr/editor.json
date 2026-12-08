@@ -20,7 +20,8 @@
     "reviewAndPrint": "Vérifier et imprimer",
     "backToDesign": "Retour à l'édition",
     "download": "Télécharger le PDF",
-    "downloadDigital": "Télécharger le PDF numérique"
+    "downloadDigital": "Télécharger le PDF numérique",
+    "downloadZip": "Télécharger le ZIP"
   },
   "canvas": {
     "label": "Page",
@@ -447,6 +448,23 @@
       "pagesHelp": "Une page par écran, de la couverture à la quatrième.",
       "spreadsHelp": "Couverture, 3 doubles pages en vis-à-vis et quatrième."
     },
+    "social": {
+      "title": "Carrousel social (ZIP)",
+      "help": "5 diapositives PNG prêtes pour Instagram et les réseaux.",
+      "aspectLabel": "Format",
+      "portrait": "4:5",
+      "square": "1:1",
+      "story": "9:16",
+      "portraitHelp": "1080 × 1350 px · 5 diapositives PNG en ZIP",
+      "squareHelp": "1080 × 1080 px · 5 diapositives PNG en ZIP",
+      "storyHelp": "1080 × 1920 px · 5 diapositives PNG en ZIP",
+      "backdropLabel": "Arrière-plan",
+      "backdrops": {
+        "studio": "Sombre",
+        "paper": "Papier",
+        "white": "Blanc"
+      }
+    },
     "sheetAlt": "Aperçu de la feuille A4 du fanzine",
     "cut": "couper",
     "reader": {
@@ -462,7 +480,8 @@
     }
   },
   "export": {
-    "failed": "Impossible de générer le PDF. Vérifiez les images importées et réessayez."
+    "failed": "Impossible de générer le PDF. Vérifiez les images importées et réessayez.",
+    "socialFailed": "Impossible de générer le ZIP du carrousel. Vérifiez les images importées et réessayez."
   },
   "ready": {
     "title": "Votre fanzine\nest prêt.",
@@ -486,6 +505,14 @@
       "pagesText": "Couverture, pages 1 à 6 et quatrième de couverture — à l'endroit sur mobile, tablette et ordinateur.",
       "spreadsTitle": "Couverture, 3 doubles pages et dos",
       "spreadsText": "5 pages dans l'ordre de lecture avec les pages intérieures côte à côte — à l'endroit sur tablette et grand écran."
+    },
+    "social": {
+      "title": "Prêt à\npublier.",
+      "dialogTitle": "Votre carrousel ZIP est prêt",
+      "dialogDescription": "L'archive ZIP contenant 5 diapositives PNG a été téléchargée, prête à être décompressée et publiée en carrousel.",
+      "sticker": "ZIP téléchargé",
+      "calloutTitle": "5 diapositives PNG · {width} × {height} px",
+      "calloutText": "Couverture, 3 doubles pages et dos — décompressez et importez les 5 images dans l'ordre sur Instagram ou les réseaux."
     }
   },
   "import": {

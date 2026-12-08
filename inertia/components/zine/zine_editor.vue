@@ -71,6 +71,8 @@ const {
   reviewView,
   exportMode,
   digitalLayout,
+  socialAspect,
+  socialBackdrop,
   prefersSpread,
   isPdfReadyOpen,
   isEditingText,
@@ -103,10 +105,12 @@ let preloadedFoldGuideImage: HTMLImageElement | null = null
 const pageTitle = computed(() => pageLabel(state.value.selectedPageId))
 const activeReviewExportFormat = computed<PdfExportFormat>(() => {
   if (exportMode.value === 'print') return 'print_sheet'
+  if (exportMode.value === 'social') return 'social_carousel'
   return digitalLayout.value === 'spreads' ? 'digital_spreads' : 'digital_pages'
 })
 
 const downloadButtonLabel = computed(() => {
+  if (exportMode.value === 'social') return t('editor.topbar.downloadZip')
   if (exportMode.value === 'digital' && isDesktopLayout.value) {
     return t('editor.topbar.downloadDigital')
   }
@@ -225,7 +229,14 @@ async function downloadPdf(
   inputMethod: ExportInputMethod,
   format: PdfExportFormat = activeReviewExportFormat.value
 ) {
-  const exported = await exportPdf(inputMethod, format)
+  const options =
+    format === 'social_carousel' && inputMethod === 'review'
+      ? {
+          socialAspect: socialAspect.value,
+          socialBackdrop: socialBackdrop.value,
+        }
+      : undefined
+  const exported = await exportPdf(inputMethod, format, options)
 
   // The export takes a moment. If the person left review meanwhile, the file still
   // downloads but the dialog stays out of their way; a download started from the

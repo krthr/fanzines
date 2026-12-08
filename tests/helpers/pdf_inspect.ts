@@ -1,6 +1,7 @@
 import { readFileSync } from 'node:fs'
 import { inflateSync } from 'node:zlib'
 import type { Page } from 'playwright'
+import { pixelHexAt, unfilterPngRows } from '#tests/helpers/png_decode'
 import type {
   PdfDocumentInfo,
   PdfImagePlacement,
@@ -82,56 +83,6 @@ function parsePdfObjects(buffer: Buffer): Map<number, PdfObject> {
   return objects
 }
 
-function paethPredictor(left: number, up: number, upLeft: number): number {
-  const estimate = left + up - upLeft
-  const distLeft = Math.abs(estimate - left)
-  const distUp = Math.abs(estimate - up)
-  const distUpLeft = Math.abs(estimate - upLeft)
-
-  if (distLeft <= distUp && distLeft <= distUpLeft) return left
-  if (distUp <= distUpLeft) return up
-  return upLeft
-}
-
-function unfilterPngRows(
-  data: Buffer,
-  width: number,
-  height: number,
-  channels: number
-): Uint8Array {
-  const rowBytes = width * channels
-  const stride = rowBytes + 1
-  const pixels = new Uint8Array(height * rowBytes)
-
-  Array.from({ length: height }, (_, y) => y).forEach((y) => {
-    const filter = data[y * stride]
-    const rowOffset = y * rowBytes
-
-    Array.from({ length: rowBytes }, (_, x) => x).forEach((x) => {
-      const raw = data[y * stride + 1 + x]
-      const left = x >= channels ? pixels[rowOffset + x - channels] : 0
-      const up = y > 0 ? pixels[rowOffset - rowBytes + x] : 0
-      const upLeft = y > 0 && x >= channels ? pixels[rowOffset - rowBytes + x - channels] : 0
-
-      if (filter === 0) {
-        pixels[rowOffset + x] = raw
-      } else if (filter === 1) {
-        pixels[rowOffset + x] = (raw + left) & 0xff
-      } else if (filter === 2) {
-        pixels[rowOffset + x] = (raw + up) & 0xff
-      } else if (filter === 3) {
-        pixels[rowOffset + x] = (raw + ((left + up) >> 1)) & 0xff
-      } else if (filter === 4) {
-        pixels[rowOffset + x] = (raw + paethPredictor(left, up, upLeft)) & 0xff
-      } else {
-        throw new Error(`Unsupported PNG predictor filter: ${filter}`)
-      }
-    })
-  })
-
-  return pixels
-}
-
 function sampleImageCenterHex(imageObj: PdfObject): string {
   if (!imageObj.stream) {
     throw new Error(`PDF image object ${imageObj.id} has no stream`)
@@ -154,12 +105,8 @@ function sampleImageCenterHex(imageObj: PdfObject): string {
   const pixels = predictor >= 10 ? unfilterPngRows(inflated, width, height, channels) : inflated
   const centerX = Math.floor(width / 2)
   const centerY = Math.floor(height / 2)
-  const offset = (centerY * width + centerX) * channels
-  const r = pixels[offset].toString(16).padStart(2, '0')
-  const g = pixels[offset + 1].toString(16).padStart(2, '0')
-  const b = pixels[offset + 2].toString(16).padStart(2, '0')
 
-  return `#${r}${g}${b}`
+  return pixelHexAt(pixels, width, height, channels, centerX, centerY)
 }
 
 function extractXObjectMap(resourcesDict: string): Map<string, number> {
