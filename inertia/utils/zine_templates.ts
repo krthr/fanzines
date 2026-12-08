@@ -1,5 +1,16 @@
-import { PAGE_IDS, type PageId, type PageStyle } from '../types/zine.js'
+import {
+  DEFAULT_PAGE_STYLE,
+  PAGE_IDS,
+  type PageId,
+  type PageStyle,
+  type RectElement,
+  type TextElement,
+  type ZineElement,
+  type ZineState,
+} from '../types/zine.js'
 import type { PageLayoutId } from './page_layouts.js'
+import { DEFAULT_TEXT_FONT } from './zine_fonts.js'
+import { PAGE_H, PAGE_W, SAFE_MARGIN } from './zine_layout.js'
 
 export type ZineTemplate = {
   id: string
@@ -108,4 +119,97 @@ export function getTemplatePageStyles(template: ZineTemplate): Record<PageId, Pa
     },
     {} as Record<PageId, PageStyle>
   )
+}
+
+export type BlankTemplateOptions = {
+  labels: Record<PageId, string>
+  topHint: string
+}
+
+// Builds a printable blank 8-panel A4 folding guide state that passes straight
+// into `exportZinePdf` so imposition, 180° top-row rotation, safe margins, and
+// cut/fold guides stay guaranteed in sync with the editor.
+export function createBlankTemplateState(options: BlankTemplateOptions): ZineState {
+  const elements: Record<string, ZineElement> = {}
+  const pageElementIds = {} as Record<PageId, string[]>
+  const pageStyles = {} as Record<PageId, PageStyle>
+
+  const innerWidth = PAGE_W - SAFE_MARGIN * 2
+  const innerHeight = PAGE_H - SAFE_MARGIN * 2
+
+  for (const pageId of PAGE_IDS) {
+    const frameId = `blank-frame-${pageId}`
+    const hintId = `blank-hint-${pageId}`
+    const labelId = `blank-label-${pageId}`
+
+    const frame: RectElement = {
+      id: frameId,
+      type: 'rect',
+      pageId,
+      x: SAFE_MARGIN,
+      y: SAFE_MARGIN,
+      width: innerWidth,
+      height: innerHeight,
+      rotation: 0,
+      opacity: 1,
+      fill: 'transparent',
+      stroke: '#d6d0c4',
+      strokeWidth: 4,
+    }
+
+    const hint: TextElement = {
+      id: hintId,
+      type: 'text',
+      pageId,
+      text: options.topHint,
+      x: SAFE_MARGIN,
+      y: SAFE_MARGIN + 32,
+      width: innerWidth,
+      height: 60,
+      rotation: 0,
+      opacity: 1,
+      fontFamily: DEFAULT_TEXT_FONT,
+      fontSize: 34,
+      fontStyle: 'normal',
+      fill: '#9a9388',
+      align: 'center',
+      lineHeight: 1.2,
+    }
+
+    const label: TextElement = {
+      id: labelId,
+      type: 'text',
+      pageId,
+      text: options.labels[pageId],
+      x: SAFE_MARGIN,
+      y: Math.round(PAGE_H / 2 - 44),
+      width: innerWidth,
+      height: 110,
+      rotation: 0,
+      opacity: 1,
+      fontFamily: DEFAULT_TEXT_FONT,
+      fontSize: 64,
+      fontStyle: 'bold',
+      fill: '#8a8378',
+      align: 'center',
+      lineHeight: 1.2,
+    }
+
+    elements[frameId] = frame
+    elements[hintId] = hint
+    elements[labelId] = label
+    pageElementIds[pageId] = [frameId, hintId, labelId]
+    pageStyles[pageId] = { ...DEFAULT_PAGE_STYLE }
+  }
+
+  return {
+    selectedPageId: 'front-cover',
+    selectedElementId: null,
+    elements,
+    pageElementIds,
+    pageStyles,
+    previewGuides: true,
+    exportGuides: true,
+    exportSafeMargins: true,
+  }
 }

@@ -8,6 +8,7 @@ export type ScannedRoutes = {
     'health': { paramsTuple?: []; params?: {} }
     'home': { paramsTuple?: []; params?: {} }
     'editor': { paramsTuple?: []; params?: {} }
+    'templates': { paramsTuple?: []; params?: {} }
     'privacy': { paramsTuple?: []; params?: {} }
     'terms': { paramsTuple?: []; params?: {} }
     'sessions.create': { paramsTuple?: []; params?: {} }
@@ -17,6 +18,7 @@ export type ScannedRoutes = {
     'social_auth.callback': { paramsTuple: [ParamValue]; params: {'provider': ParamValue} }
     'localized.home': { paramsTuple: [ParamValue]; params: {'locale': ParamValue} }
     'localized.editor': { paramsTuple: [ParamValue]; params: {'locale': ParamValue} }
+    'localized.templates': { paramsTuple: [ParamValue]; params: {'locale': ParamValue} }
     'localized.privacy': { paramsTuple: [ParamValue]; params: {'locale': ParamValue} }
     'localized.terms': { paramsTuple: [ParamValue]; params: {'locale': ParamValue} }
     'localized.sessions.create': { paramsTuple: [ParamValue]; params: {'locale': ParamValue} }
@@ -28,6 +30,7 @@ export type ScannedRoutes = {
     'health': { paramsTuple?: []; params?: {} }
     'home': { paramsTuple?: []; params?: {} }
     'editor': { paramsTuple?: []; params?: {} }
+    'templates': { paramsTuple?: []; params?: {} }
     'privacy': { paramsTuple?: []; params?: {} }
     'terms': { paramsTuple?: []; params?: {} }
     'sessions.create': { paramsTuple?: []; params?: {} }
@@ -35,6 +38,7 @@ export type ScannedRoutes = {
     'social_auth.callback': { paramsTuple: [ParamValue]; params: {'provider': ParamValue} }
     'localized.home': { paramsTuple: [ParamValue]; params: {'locale': ParamValue} }
     'localized.editor': { paramsTuple: [ParamValue]; params: {'locale': ParamValue} }
+    'localized.templates': { paramsTuple: [ParamValue]; params: {'locale': ParamValue} }
     'localized.privacy': { paramsTuple: [ParamValue]; params: {'locale': ParamValue} }
     'localized.terms': { paramsTuple: [ParamValue]; params: {'locale': ParamValue} }
     'localized.sessions.create': { paramsTuple: [ParamValue]; params: {'locale': ParamValue} }
@@ -45,6 +49,7 @@ export type ScannedRoutes = {
     'health': { paramsTuple?: []; params?: {} }
     'home': { paramsTuple?: []; params?: {} }
     'editor': { paramsTuple?: []; params?: {} }
+    'templates': { paramsTuple?: []; params?: {} }
     'privacy': { paramsTuple?: []; params?: {} }
     'terms': { paramsTuple?: []; params?: {} }
     'sessions.create': { paramsTuple?: []; params?: {} }
@@ -52,6 +57,7 @@ export type ScannedRoutes = {
     'social_auth.callback': { paramsTuple: [ParamValue]; params: {'provider': ParamValue} }
     'localized.home': { paramsTuple: [ParamValue]; params: {'locale': ParamValue} }
     'localized.editor': { paramsTuple: [ParamValue]; params: {'locale': ParamValue} }
+    'localized.templates': { paramsTuple: [ParamValue]; params: {'locale': ParamValue} }
     'localized.privacy': { paramsTuple: [ParamValue]; params: {'locale': ParamValue} }
     'localized.terms': { paramsTuple: [ParamValue]; params: {'locale': ParamValue} }
     'localized.sessions.create': { paramsTuple: [ParamValue]; params: {'locale': ParamValue} }

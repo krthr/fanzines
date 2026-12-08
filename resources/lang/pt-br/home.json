@@ -16,6 +16,7 @@
     "label": "Seções",
     "how": "Como funciona",
     "print": "Imprimir",
+    "templates": "Modelos",
     "editor": "Abrir editor"
   },
   "hero": {
@@ -96,6 +97,7 @@
   "footer": {
     "by": "Por Wilson Tovar",
     "repo": "Código aberto no GitHub",
+    "templates": "Modelos",
     "privacy": "Privacidade",
     "terms": "Condições de uso"
   }

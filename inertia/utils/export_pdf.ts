@@ -69,7 +69,11 @@ function drawPdfGuides(pdf: jsPDF, placement: PdfSheetPlacement) {
   pdf.line(x(pw), y(ph), x(pw * 3), y(ph))
 }
 
-export async function exportZinePdf(state: ZineState) {
+export type ExportPdfOptions = {
+  filename?: string
+}
+
+export async function exportZinePdf(state: ZineState, options: ExportPdfOptions = {}) {
   if (typeof window === 'undefined') return
 
   const canvas = await renderSheetCanvas(state, {
@@ -93,5 +97,5 @@ export async function exportZinePdf(state: ZineState) {
     drawPdfGuides(pdf, placement)
   }
 
-  pdf.save('fanzine-a4.pdf')
+  pdf.save(options.filename ?? 'fanzine-a4.pdf')
 }

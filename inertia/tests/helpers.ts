@@ -64,6 +64,11 @@ export type LocaleStarters = {
   items: Record<string, { name?: string; tagline?: string }>
 }
 
+export type LocaleTemplatesPage = {
+  items: Record<string, { description?: string; bestFor?: string }>
+  printable?: { pdfFilename?: string; pdfPanelHint?: string }
+}
+
 export function loadLocaleStarters() {
   return listLocaleCodes().map((code) => {
     const editor = JSON.parse(
@@ -74,6 +79,22 @@ export function loadLocaleStarters() {
       localeName: code,
       starters: {
         items: editor.starters?.items ?? {},
+      },
+    }
+  })
+}
+
+export function loadLocaleTemplatesPage() {
+  return listLocaleCodes().map((code) => {
+    const templates = JSON.parse(
+      readFileSync(new URL(`../../resources/lang/${code}/templates.json`, import.meta.url), 'utf-8')
+    ) as Partial<LocaleTemplatesPage>
+
+    return {
+      localeName: code,
+      templatesPage: {
+        items: templates.items ?? {},
+        printable: templates.printable,
       },
     }
   })
@@ -100,7 +121,7 @@ export function interpolateSampleCopy(message: string) {
 }
 
 export function loadFlattenedLocale(locale: string): Record<string, string> {
-  const sections = ['app', 'pages', 'home', 'editorPage', 'editor', 'error'] as const
+  const sections = ['app', 'pages', 'home', 'templates', 'editorPage', 'editor', 'error'] as const
   const result: Record<string, string> = {}
 
   const flatten = (obj: Record<string, unknown>, prefix: string) => {

@@ -3,6 +3,7 @@
 @let(isErrorPage = page.component.startsWith('errors/'))
 @let(isHomePage = page.component === 'home')
 @let(isEditorPage = page.component === 'editor')
+@let(isTemplatesPage = page.component === 'templates')
 @let(isPrivacyPage = page.component === 'legal/privacy')
 @let(isTermsPage = page.component === 'legal/terms')
 @let(siteUrl = 'https://fanzines.app')
@@ -11,26 +12,32 @@
 @let(websiteId = `${siteOriginUrl}#website`)
 @let(pageUrl = isEditorPage
   ? `${siteUrl}${localePrefix}/editor`
-  : isPrivacyPage
-    ? `${siteUrl}${localePrefix}/privacy`
-    : isTermsPage
-      ? `${siteUrl}${localePrefix}/terms`
-      : siteOriginUrl)
+  : isTemplatesPage
+    ? `${siteUrl}${localePrefix}/templates`
+    : isPrivacyPage
+      ? `${siteUrl}${localePrefix}/privacy`
+      : isTermsPage
+        ? `${siteUrl}${localePrefix}/terms`
+        : siteOriginUrl)
 @let(webpageId = `${pageUrl}#webpage`)
 @let(pageTitle = isEditorPage
   ? t('editorPage.seo.title')
-  : isPrivacyPage
-    ? t('legal.privacy.seo.title')
-    : isTermsPage
-      ? t('legal.terms.seo.title')
-      : t('home.seo.title'))
+  : isTemplatesPage
+    ? t('templates.seo.title')
+    : isPrivacyPage
+      ? t('legal.privacy.seo.title')
+      : isTermsPage
+        ? t('legal.terms.seo.title')
+        : t('home.seo.title'))
 @let(pageDescription = isEditorPage
   ? t('editorPage.seo.description')
-  : isPrivacyPage
-    ? t('legal.privacy.seo.description')
-    : isTermsPage
-      ? t('legal.terms.seo.description')
-      : t('home.seo.description'))
+  : isTemplatesPage
+    ? t('templates.seo.description')
+    : isPrivacyPage
+      ? t('legal.privacy.seo.description')
+      : isTermsPage
+        ? t('legal.terms.seo.description')
+        : t('home.seo.description'))
 @let(ogImage = locale.imageVariant === 'en' ? `${siteUrl}/images/og-fanzines-en.webp` : `${siteUrl}/images/og-fanzines.webp`)
 @let(editorShot = locale.imageVariant === 'en' ? `${siteUrl}/images/editor-shot-en-1200.webp` : `${siteUrl}/images/editor-shot-1200.webp`)
 @let(workTranslations = locales.filter((item) => !item.isDefault).map((item) => ({ '@id': `${siteUrl}/${item.code}#website` })))
@@ -43,6 +50,23 @@
   'sameAs': ['https://www.instagram.com/wilson__tovar/'],
 })
 @let(faqKeys = ['need', 'account', 'blackAndWhite', 'fold', 'origin'])
+@let(templateIds = ['photo-zine', 'pocket-planner', 'kids-zine', 'mini-comic', 'poetry-essay', 'collage-punk'])
+@let(templatesListId = `${pageUrl}#templates-list`)
+@let(templatesListNode = isTemplatesPage
+  ? {
+      '@id': templatesListId,
+      '@type': 'ItemList',
+      'name': t('templates.gallery.title').replace(/\n/g, ' '),
+      'numberOfItems': templateIds.length,
+      'itemListElement': templateIds.map((id, index) => ({
+        '@type': 'ListItem',
+        'position': index + 1,
+        'name': t(`editor.starters.items.${id}.name`),
+        'description': t(`templates.items.${id}.description`),
+        'url': `${siteUrl}${localePrefix}/editor?template=${id}`,
+      })),
+    }
+  : null)
 @let(faqNode = isHomePage
   ? {
       '@id': `${pageUrl}#faq`,
@@ -108,15 +132,17 @@
     },
     {
       '@id': webpageId,
-      '@type': 'WebPage',
+      '@type': isTemplatesPage ? 'CollectionPage' : 'WebPage',
       'name': pageTitle,
       'description': pageDescription,
       'url': pageUrl,
       'inLanguage': lang,
       'isPartOf': { '@id': websiteId },
       'about': { '@id': appId },
+      ...(templatesListNode ? { mainEntity: { '@id': templatesListId } } : {}),
       'potentialAction': [{ '@type': 'ReadAction', 'target': [pageUrl] }],
     },
+    ...(templatesListNode ? [templatesListNode] : []),
     ...(faqNode ? [faqNode] : []),
   ],
 }))
