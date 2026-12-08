@@ -19,7 +19,8 @@
     "review": "Review",
     "reviewAndPrint": "Review and print",
     "backToDesign": "Back to editing",
-    "download": "Download PDF"
+    "download": "Download PDF",
+    "downloadDigital": "Download digital PDF"
   },
   "canvas": {
     "label": "Page",
@@ -427,18 +428,24 @@
     "title": "Review",
     "filled": "{filled} of {total} pages have content",
     "order": "Print order is correct",
-    "options": "Print & fold (A4)",
+    "readingOrder": "Reading order is correct",
+    "formatTitle": "Export format",
+    "formatLabel": "Export format",
+    "printFormatTitle": "Print & fold (A4)",
+    "printFormatHelp": "1 A4 sheet to cut and fold.",
+    "options": "Print options",
     "guides": "Cut and fold guides",
     "guidesHelp": "Thin lines that show where to cut.",
     "safeMargin": "5 mm safe margin",
     "safeMarginHelp": "Keeps the printer from cropping your content.",
     "digital": {
       "title": "Digital PDF",
-      "help": "Right-side up in reading order, ready for screens and sharing.",
+      "help": "Right-side up in reading order, for screens and sharing.",
       "layoutLabel": "Digital PDF layout",
       "pages": "8 pages",
       "spreads": "5 spreads",
-      "download": "Download digital PDF"
+      "pagesHelp": "One page per screen, from front cover to back cover.",
+      "spreadsHelp": "Front cover, 3 facing spreads, and back cover."
     },
     "sheetAlt": "Preview of the zine's A4 sheet",
     "cut": "cut",

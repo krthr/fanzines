@@ -21,7 +21,7 @@ import AddShapeMenu from '~/components/zine/add_shape_menu.vue'
 import Icon from '~/components/ui/icon.vue'
 import Drawer from '~/components/ui/drawer.vue'
 import { PAGE_IDS, type ShapeKind } from '~/types/zine'
-import { PANEL_SIZE_LABEL, type DigitalPdfLayout } from '~/utils/zine_layout'
+import { PANEL_SIZE_LABEL } from '~/utils/zine_layout'
 import { getZineTemplate } from '~/utils/zine_templates'
 import { useZineStore } from '~/composables/use_zine_store'
 import { useZineAnalytics } from '~/composables/use_zine_analytics'
@@ -61,8 +61,7 @@ const { trackZineEvent } = useZineAnalytics()
 const { processImageFiles } = useZineImageImport()
 const { isDragActive, markDragEnter, markDragLeave, resetDrag } = useZineDragState()
 const { removeSelected } = useZineElementActions()
-const { isExporting, activeExportFormat, lastExportFormat, exportError, exportPdf } =
-  useZineExport()
+const { isExporting, lastExportFormat, exportError, exportPdf } = useZineExport()
 const { selectTrackedPage } = useTrackedZinePageSelection()
 const { forgetLayouts } = usePageLayouts()
 const { pendingTemplateId, requestTemplate, cancelPendingTemplate, forgetTemplateUndo } =
@@ -70,6 +69,8 @@ const { pendingTemplateId, requestTemplate, cancelPendingTemplate, forgetTemplat
 const {
   mode,
   reviewView,
+  exportMode,
+  digitalLayout,
   prefersSpread,
   isPdfReadyOpen,
   isEditingText,
@@ -100,7 +101,17 @@ let removeDesktopMediaQueryListener: (() => void) | null = null
 let preloadedFoldGuideImage: HTMLImageElement | null = null
 
 const pageTitle = computed(() => pageLabel(state.value.selectedPageId))
-const isExportingPrint = computed(() => activeExportFormat.value === 'print_sheet')
+const activeReviewExportFormat = computed<PdfExportFormat>(() => {
+  if (exportMode.value === 'print') return 'print_sheet'
+  return digitalLayout.value === 'spreads' ? 'digital_spreads' : 'digital_pages'
+})
+
+const downloadButtonLabel = computed(() => {
+  if (exportMode.value === 'digital' && isDesktopLayout.value) {
+    return t('editor.topbar.downloadDigital')
+  }
+  return t('editor.topbar.download')
+})
 const reviewFormat = computed(() =>
   reviewView.value === 'reader' ? t('editor.review.readerFormat') : t('editor.review.format')
 )
@@ -212,7 +223,7 @@ function backToDesign() {
 
 async function downloadPdf(
   inputMethod: ExportInputMethod,
-  format: PdfExportFormat = 'print_sheet'
+  format: PdfExportFormat = activeReviewExportFormat.value
 ) {
   const exported = await exportPdf(inputMethod, format)
 
@@ -222,11 +233,6 @@ async function downloadPdf(
   if (exported && inputMethod === 'review' && mode.value === 'review') {
     isPdfReadyOpen.value = true
   }
-}
-
-async function downloadDigitalPdf(layout: DigitalPdfLayout) {
-  const format: PdfExportFormat = layout === 'spreads' ? 'digital_spreads' : 'digital_pages'
-  await downloadPdf('review', format)
 }
 
 function handleShellDragEnter(event: DragEvent) {
@@ -460,10 +466,10 @@ onBeforeUnmount(() => {
             :disabled="isExporting"
             @click="downloadPdf('review')"
           >
-            {{ t('editor.topbar.download') }}
+            {{ downloadButtonLabel }}
             <Icon
-              :name="isExportingPrint ? 'i-lucide-loader-circle' : 'i-lucide-download'"
-              :class="{ spinning: isExportingPrint }"
+              :name="isExporting ? 'i-lucide-loader-circle' : 'i-lucide-download'"
+              :class="{ spinning: isExporting }"
               aria-hidden="true"
             />
           </button>
@@ -639,13 +645,13 @@ onBeforeUnmount(() => {
         </div>
 
         <div v-if="!isDesktopLayout" class="review-options ed-light">
-          <ReviewPanel @export-digital="downloadDigitalPdf" />
+          <ReviewPanel />
         </div>
       </section>
 
       <aside v-if="isDesktopLayout" class="inspector ed-light ed-scroll">
         <ElementInspector v-if="mode === 'design'" />
-        <ReviewPanel v-else @export-digital="downloadDigitalPdf" />
+        <ReviewPanel v-else />
       </aside>
 
       <template v-else>

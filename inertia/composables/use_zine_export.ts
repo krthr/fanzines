@@ -19,7 +19,6 @@ export function getPdfExportFilename(format: PdfExportFormat): string {
 }
 
 const isExporting = ref(false)
-const activeExportFormat = ref<PdfExportFormat | null>(null)
 const lastExportFormat = ref<PdfExportFormat>('print_sheet')
 const exportError = ref('')
 
@@ -57,7 +56,6 @@ export function useZineExport() {
 
     exportError.value = ''
     isExporting.value = true
-    activeExportFormat.value = format
     const startedAt = performance.now()
     const eventProperties = buildExportEventProperties(inputMethod, format)
 
@@ -97,13 +95,11 @@ export function useZineExport() {
       return false
     } finally {
       isExporting.value = false
-      activeExportFormat.value = null
     }
   }
 
   return {
     isExporting,
-    activeExportFormat,
     lastExportFormat,
     exportError,
     exportPdf,

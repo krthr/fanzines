@@ -843,6 +843,41 @@ test.group('Fanzines editor', () => {
     await page.assertVisible(page.getByRole('dialog', { name: 'Your zine is ready', exact: true }))
   })
 
+  test('syncs the review preview and top-bar download CTA when switching export format', async ({
+    visit,
+    route,
+    assert,
+  }) => {
+    const page = await visit(route('localized.editor', { locale: 'en' }))
+    await page.setViewportSize({ width: 1440, height: 900 })
+
+    await page.getByRole('button', { name: 'Review and print', exact: true }).click()
+    await page.assertVisible(page.getByTestId('sheet-preview'))
+    await page.assertVisible(page.getByRole('button', { name: 'Download PDF', exact: true }))
+    await page.assertNotVisible(
+      page.getByRole('button', { name: 'Download digital PDF', exact: true })
+    )
+
+    const formatGroup = page.getByRole('radiogroup', { name: 'Export format', exact: true })
+    const printOption = formatGroup.getByRole('radio', { name: 'Print & fold (A4)', exact: true })
+    const digitalOption = formatGroup.getByRole('radio', { name: 'Digital PDF', exact: true })
+    assert.equal(await printOption.getAttribute('aria-checked'), 'true')
+
+    await digitalOption.click()
+    await page.assertVisible(page.getByTestId('reader-preview'))
+    await page.assertNotVisible(page.getByTestId('sheet-preview'))
+    await page.assertVisible(
+      page.getByRole('button', { name: 'Download digital PDF', exact: true })
+    )
+    await page.assertNotVisible(page.getByRole('button', { name: 'Download PDF', exact: true }))
+    assert.equal(await digitalOption.getAttribute('aria-checked'), 'true')
+
+    await printOption.click()
+    await page.assertVisible(page.getByTestId('sheet-preview'))
+    await page.assertNotVisible(page.getByTestId('reader-preview'))
+    await page.assertVisible(page.getByRole('button', { name: 'Download PDF', exact: true }))
+  })
+
   test('downloads an 8-page reading-order digital PDF with portrait pages in order', async ({
     visit,
     route,
@@ -853,7 +888,10 @@ test.group('Fanzines editor', () => {
 
     await applyDistinctPageColors(page)
     await page.getByRole('button', { name: 'Review and print', exact: true }).click()
-    await page.assertVisible(page.getByTestId('sheet-preview'))
+    await page
+      .getByRole('radiogroup', { name: 'Export format', exact: true })
+      .getByRole('radio', { name: 'Digital PDF', exact: true })
+      .click()
 
     const [download] = await Promise.all([
       page.waitForEvent('download'),
@@ -890,7 +928,10 @@ test.group('Fanzines editor', () => {
       .getByRole('button', { name: 'Add Classic cover to the front cover', exact: true })
       .click()
     await page.getByRole('button', { name: 'Review and print', exact: true }).click()
-    await page.assertVisible(page.getByTestId('sheet-preview'))
+    await page
+      .getByRole('radiogroup', { name: 'Export format', exact: true })
+      .getByRole('radio', { name: 'Digital PDF', exact: true })
+      .click()
 
     await Promise.all([
       page.waitForEvent('download'),
@@ -916,7 +957,10 @@ test.group('Fanzines editor', () => {
 
     await applyDistinctPageColors(page)
     await page.getByRole('button', { name: 'Review and print', exact: true }).click()
-    await page.assertVisible(page.getByTestId('sheet-preview'))
+    await page
+      .getByRole('radiogroup', { name: 'Export format', exact: true })
+      .getByRole('radio', { name: 'Digital PDF', exact: true })
+      .click()
 
     await Promise.all([
       page.waitForEvent('download'),
@@ -959,7 +1003,10 @@ test.group('Fanzines editor', () => {
 
     await applyDistinctPageColors(page)
     await page.getByRole('button', { name: 'Review and print', exact: true }).click()
-    await page.assertVisible(page.getByTestId('sheet-preview'))
+    await page
+      .getByRole('radiogroup', { name: 'Export format', exact: true })
+      .getByRole('radio', { name: 'Digital PDF', exact: true })
+      .click()
 
     await page
       .getByRole('group', { name: 'Digital PDF layout', exact: true })
@@ -1027,7 +1074,10 @@ test.group('Fanzines editor', () => {
       .getByRole('button', { name: 'Add Classic cover to the front cover', exact: true })
       .click()
     await page.getByRole('button', { name: 'Review and print', exact: true }).click()
-    await page.assertVisible(page.getByTestId('sheet-preview'))
+    await page
+      .getByRole('radiogroup', { name: 'Export format', exact: true })
+      .getByRole('radio', { name: 'Digital PDF', exact: true })
+      .click()
 
     await page
       .getByRole('group', { name: 'Digital PDF layout', exact: true })
@@ -1045,7 +1095,7 @@ test.group('Fanzines editor', () => {
     await page.assertVisible(dialog.getByText('Cover, 3 spreads, and back cover', { exact: true }))
   })
 
-  test('keeps the selected digital PDF layout after leaving review and resizing across the breakpoint', async ({
+  test('keeps the selected digital format and layout after leaving review and resizing across the breakpoint', async ({
     visit,
     route,
     assert,
@@ -1055,6 +1105,11 @@ test.group('Fanzines editor', () => {
 
     await page.getByRole('button', { name: 'Review and print', exact: true }).click()
     await page.assertVisible(page.getByTestId('sheet-preview'))
+
+    const digitalOption = page
+      .getByRole('radiogroup', { name: 'Export format', exact: true })
+      .getByRole('radio', { name: 'Digital PDF', exact: true })
+    await digitalOption.click()
 
     const spreadsButton = page
       .getByRole('group', { name: 'Digital PDF layout', exact: true })
@@ -1066,11 +1121,13 @@ test.group('Fanzines editor', () => {
     await page.assertVisible(page.getByRole('heading', { name: 'Front cover', exact: true }))
 
     await page.getByRole('button', { name: 'Review and print', exact: true }).click()
-    await page.assertVisible(page.getByTestId('sheet-preview'))
+    await page.assertVisible(page.getByTestId('reader-preview'))
+    assert.equal(await digitalOption.getAttribute('aria-checked'), 'true')
     assert.equal(await spreadsButton.getAttribute('aria-pressed'), 'true')
 
     await page.setViewportSize({ width: 800, height: 900 })
     await page.assertVisible(spreadsButton)
+    assert.equal(await digitalOption.getAttribute('aria-checked'), 'true')
     assert.equal(await spreadsButton.getAttribute('aria-pressed'), 'true')
   })
 

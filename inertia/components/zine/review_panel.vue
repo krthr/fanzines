@@ -2,27 +2,26 @@
 import { computed } from 'vue'
 import { useI18n } from '~/composables/use_i18n'
 import { PAGE_IDS } from '~/types/zine'
-import type { DigitalPdfLayout } from '~/utils/zine_layout'
 import { useZineStore } from '~/composables/use_zine_store'
 import { useZineEditorView } from '~/composables/use_zine_editor_view'
 import { useZineExport } from '~/composables/use_zine_export'
 import ZineToggle from '~/components/zine/zine_toggle.vue'
 import Icon from '~/components/ui/icon.vue'
 
-// The right panel in review: print readiness, A4 print options, and reading-order digital PDF export.
-const emit = defineEmits<{
-  'export-digital': [layout: DigitalPdfLayout]
-}>()
-
+// The right panel in review: readiness checks, export format selector, and format-specific options.
 const { t } = useI18n()
 const { state } = useZineStore()
-const { filledPageIds, digitalLayout } = useZineEditorView()
-const { isExporting, activeExportFormat, exportError } = useZineExport()
+const { filledPageIds, exportMode, digitalLayout, selectExportMode } = useZineEditorView()
+const { isExporting, exportError } = useZineExport()
 
 const allFilled = computed(() => filledPageIds.value.length === PAGE_IDS.length)
-const isExportingDigital = computed(
-  () =>
-    activeExportFormat.value === 'digital_pages' || activeExportFormat.value === 'digital_spreads'
+const orderCheckLabel = computed(() =>
+  exportMode.value === 'digital' ? t('editor.review.readingOrder') : t('editor.review.order')
+)
+const digitalLayoutHelp = computed(() =>
+  digitalLayout.value === 'spreads'
+    ? t('editor.review.digital.spreadsHelp')
+    : t('editor.review.digital.pagesHelp')
 )
 </script>
 
@@ -42,14 +41,67 @@ const isExportingDigital = computed(
         </li>
         <li class="check">
           <Icon name="i-lucide-circle-check" aria-hidden="true" />
-          {{ t('editor.review.order') }}
+          {{ orderCheckLabel }}
         </li>
       </ul>
     </div>
 
     <hr class="divider" />
 
-    <div class="block is-options">
+    <div class="block is-format">
+      <h2 class="ed-display">
+        {{ t('editor.review.formatTitle') }}
+      </h2>
+      <div class="formats" role="radiogroup" :aria-label="t('editor.review.formatLabel')">
+        <button
+          type="button"
+          role="radio"
+          class="format-card"
+          :class="{ 'is-active': exportMode === 'print' }"
+          :aria-checked="exportMode === 'print'"
+          aria-labelledby="review-format-print-name"
+          aria-describedby="review-format-print-desc"
+          :disabled="isExporting"
+          @click="selectExportMode('print')"
+        >
+          <Icon name="i-lucide-printer" class="format-icon" aria-hidden="true" />
+          <span class="format-copy">
+            <span id="review-format-print-name" class="format-name">
+              {{ t('editor.review.printFormatTitle') }}
+            </span>
+            <span id="review-format-print-desc" class="format-desc">
+              {{ t('editor.review.printFormatHelp') }}
+            </span>
+          </span>
+        </button>
+
+        <button
+          type="button"
+          role="radio"
+          class="format-card"
+          :class="{ 'is-active': exportMode === 'digital' }"
+          :aria-checked="exportMode === 'digital'"
+          aria-labelledby="review-format-digital-name"
+          aria-describedby="review-format-digital-desc"
+          :disabled="isExporting"
+          @click="selectExportMode('digital')"
+        >
+          <Icon name="i-lucide-book-open" class="format-icon" aria-hidden="true" />
+          <span class="format-copy">
+            <span id="review-format-digital-name" class="format-name">
+              {{ t('editor.review.digital.title') }}
+            </span>
+            <span id="review-format-digital-desc" class="format-desc">
+              {{ t('editor.review.digital.help') }}
+            </span>
+          </span>
+        </button>
+      </div>
+    </div>
+
+    <hr class="divider" />
+
+    <div v-if="exportMode === 'print'" class="block is-options">
       <h2 class="ed-display">
         {{ t('editor.review.options') }}
       </h2>
@@ -67,15 +119,10 @@ const isExportingDigital = computed(
       </div>
     </div>
 
-    <hr class="divider" />
-
-    <div class="block is-digital">
+    <div v-else class="block is-digital">
       <h2 class="ed-display">
-        {{ t('editor.review.digital.title') }}
+        {{ t('editor.review.digital.layoutLabel') }}
       </h2>
-      <p class="digital-help">
-        {{ t('editor.review.digital.help') }}
-      </p>
 
       <div class="layout-switch" role="group" :aria-label="t('editor.review.digital.layoutLabel')">
         <button
@@ -102,20 +149,9 @@ const isExportingDigital = computed(
         </button>
       </div>
 
-      <button
-        type="button"
-        class="ed-btn-line digital-download"
-        :class="{ 'is-loading': isExportingDigital }"
-        :disabled="isExporting"
-        @click="emit('export-digital', digitalLayout)"
-      >
-        <Icon
-          :name="isExportingDigital ? 'i-lucide-loader-circle' : 'i-lucide-download'"
-          :class="{ 'is-spinning': isExportingDigital }"
-          aria-hidden="true"
-        />
-        {{ t('editor.review.digital.download') }}
-      </button>
+      <p class="digital-help">
+        {{ digitalLayoutHelp }}
+      </p>
     </div>
 
     <p v-if="exportError" class="error" role="alert">
@@ -143,6 +179,7 @@ const isExportingDigital = computed(
   gap: 14px;
 }
 
+.block.is-format,
 .block.is-digital {
   gap: 12px;
 }
@@ -150,7 +187,7 @@ const isExportingDigital = computed(
 .checks {
   display: flex;
   flex-direction: column;
-  gap: 10px;
+  gap: 8px;
   margin: 0;
   padding: 0;
   list-style: none;
@@ -160,7 +197,7 @@ const isExportingDigital = computed(
   display: flex;
   align-items: center;
   gap: 10px;
-  padding: 10px;
+  padding: 6px 4px;
   font-size: 14px;
   font-weight: 600;
   line-height: 18px;
@@ -182,6 +219,78 @@ const isExportingDigital = computed(
   margin: 0;
   border: 0;
   background: rgb(11 10 9 / 15%);
+}
+
+.formats {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.format-card {
+  display: flex;
+  width: 100%;
+  align-items: flex-start;
+  gap: 10px;
+  padding: 12px;
+  border: 1px solid var(--ed-hairline);
+  background: #fff;
+  color: var(--ink-dark);
+  text-align: left;
+  transition:
+    background 160ms ease,
+    border-color 160ms ease,
+    color 160ms ease;
+}
+
+.format-card:hover:not(:disabled):not(.is-active) {
+  border-color: rgb(11 10 9 / 50%);
+  background: rgb(11 10 9 / 4%);
+}
+
+.format-card.is-active {
+  border-color: var(--ink-dark);
+  background: var(--ink-dark);
+  color: var(--ink);
+}
+
+.format-card:disabled {
+  opacity: 0.6;
+}
+
+.format-icon {
+  flex: none;
+  width: 18px;
+  height: 18px;
+  margin-top: 1px;
+  color: var(--ink-dark);
+}
+
+.format-card.is-active .format-icon {
+  color: var(--acid);
+}
+
+.format-copy {
+  display: flex;
+  min-width: 0;
+  flex-direction: column;
+  gap: 3px;
+}
+
+.format-name {
+  font-size: 14px;
+  font-weight: 700;
+  line-height: 18px;
+}
+
+.format-desc {
+  color: var(--text-dark);
+  font-size: 12.5px;
+  line-height: 1.35;
+}
+
+.format-card.is-active .format-desc {
+  color: var(--muted);
 }
 
 .option {
@@ -242,32 +351,6 @@ const isExportingDigital = computed(
   flex: none;
   width: 14px;
   height: 14px;
-}
-
-.digital-download {
-  width: 100%;
-  padding: 10px 12px;
-}
-
-.digital-download.is-loading {
-  background: var(--ink-dark);
-  color: var(--ink);
-  opacity: 0.85;
-  transition: none;
-}
-
-.digital-download:disabled:not(.is-loading) {
-  opacity: 0.45;
-}
-
-.is-spinning {
-  animation: review-spin 900ms linear infinite;
-}
-
-@keyframes review-spin {
-  to {
-    transform: rotate(360deg);
-  }
 }
 
 .error {

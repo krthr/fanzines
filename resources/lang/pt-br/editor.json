@@ -19,7 +19,8 @@
     "review": "Revisar",
     "reviewAndPrint": "Revisar e imprimir",
     "backToDesign": "Voltar à edição",
-    "download": "Baixar PDF"
+    "download": "Baixar PDF",
+    "downloadDigital": "Baixar PDF digital"
   },
   "canvas": {
     "label": "Página",
@@ -427,18 +428,24 @@
     "title": "Revisão",
     "filled": "{filled} de {total} páginas com conteúdo",
     "order": "Ordem de impressão correta",
-    "options": "Imprimir e dobrar (A4)",
+    "readingOrder": "Ordem de leitura correta",
+    "formatTitle": "Formato",
+    "formatLabel": "Formato de exportação",
+    "printFormatTitle": "Imprimir e dobrar (A4)",
+    "printFormatHelp": "1 folha A4 para cortar e dobrar.",
+    "options": "Opções de impressão",
     "guides": "Guias de corte e dobra",
     "guidesHelp": "Linhas finas que mostram onde cortar.",
     "safeMargin": "Margem segura de 5 mm",
     "safeMarginHelp": "Evita que a impressora corte o conteúdo.",
     "digital": {
       "title": "PDF digital",
-      "help": "Na posição certa e em ordem de leitura, pronto para telas e envio.",
+      "help": "Na posição certa e em ordem de leitura, para telas e envio.",
       "layoutLabel": "Layout do PDF digital",
       "pages": "8 páginas",
       "spreads": "5 duplas",
-      "download": "Baixar PDF digital"
+      "pagesHelp": "Uma página por tela, da capa à contracapa.",
+      "spreadsHelp": "Capa, 3 páginas duplas lado a lado e contracapa."
     },
     "sheetAlt": "Pré-visualização da folha A4 do fanzine",
     "cut": "corte",
