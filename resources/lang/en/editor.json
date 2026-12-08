@@ -19,7 +19,8 @@
     "review": "Review",
     "reviewAndPrint": "Review and print",
     "backToDesign": "Back to editing",
-    "download": "Download PDF"
+    "download": "Download PDF",
+    "downloadDigital": "Download digital PDF"
   },
   "canvas": {
     "label": "Page",
@@ -427,11 +428,25 @@
     "title": "Review",
     "filled": "{filled} of {total} pages have content",
     "order": "Print order is correct",
-    "options": "PDF options",
+    "readingOrder": "Reading order is correct",
+    "formatTitle": "Export format",
+    "formatLabel": "Export format",
+    "printFormatTitle": "Print & fold (A4)",
+    "printFormatHelp": "1 A4 sheet to cut and fold.",
+    "options": "Print options",
     "guides": "Cut and fold guides",
     "guidesHelp": "Thin lines that show where to cut.",
     "safeMargin": "5 mm safe margin",
     "safeMarginHelp": "Keeps the printer from cropping your content.",
+    "digital": {
+      "title": "Digital PDF",
+      "help": "Right-side up in reading order, for screens and sharing.",
+      "layoutLabel": "Digital PDF layout",
+      "pages": "8 pages",
+      "spreads": "5 spreads",
+      "pagesHelp": "One page per screen, from front cover to back cover.",
+      "spreadsHelp": "Front cover, 3 facing spreads, and back cover."
+    },
     "sheetAlt": "Preview of the zine's A4 sheet",
     "cut": "cut",
     "reader": {
@@ -461,7 +476,17 @@
     "stepOpen": "Open it, push toward the center and fold it like a book.",
     "downloadAgain": "Download again",
     "back": "Back to the editor",
-    "close": "Close"
+    "close": "Close",
+    "digital": {
+      "title": "Ready to\nread & share.",
+      "dialogTitle": "Your digital PDF is ready",
+      "dialogDescription": "The digital PDF has been downloaded in reading order, ready to read and share on any screen.",
+      "sticker": "Digital PDF downloaded",
+      "pagesTitle": "8 single pages in reading order",
+      "pagesText": "Front cover, pages 1 to 6, and back cover — right-side up for phones, tablets, and computers.",
+      "spreadsTitle": "Cover, 3 spreads, and back cover",
+      "spreadsText": "5 pages in reading order with facing inner pages side by side — right-side up for tablets and wide screens."
+    }
   },
   "import": {
     "unnamedFile": "Unnamed file",

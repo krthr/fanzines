@@ -8,13 +8,21 @@ import { useZineExport } from '~/composables/use_zine_export'
 import ZineToggle from '~/components/zine/zine_toggle.vue'
 import Icon from '~/components/ui/icon.vue'
 
-// The right panel in review: what the sheet holds and the two PDF options.
+// The right panel in review: readiness checks, export format selector, and format-specific options.
 const { t } = useI18n()
 const { state } = useZineStore()
-const { filledPageIds } = useZineEditorView()
-const { exportError } = useZineExport()
+const { filledPageIds, exportMode, digitalLayout, selectExportMode } = useZineEditorView()
+const { isExporting, exportError } = useZineExport()
 
 const allFilled = computed(() => filledPageIds.value.length === PAGE_IDS.length)
+const orderCheckLabel = computed(() =>
+  exportMode.value === 'digital' ? t('editor.review.readingOrder') : t('editor.review.order')
+)
+const digitalLayoutHelp = computed(() =>
+  digitalLayout.value === 'spreads'
+    ? t('editor.review.digital.spreadsHelp')
+    : t('editor.review.digital.pagesHelp')
+)
 </script>
 
 <template>
@@ -33,14 +41,67 @@ const allFilled = computed(() => filledPageIds.value.length === PAGE_IDS.length)
         </li>
         <li class="check">
           <Icon name="i-lucide-circle-check" aria-hidden="true" />
-          {{ t('editor.review.order') }}
+          {{ orderCheckLabel }}
         </li>
       </ul>
     </div>
 
     <hr class="divider" />
 
-    <div class="block is-options">
+    <div class="block is-format">
+      <h2 class="ed-display">
+        {{ t('editor.review.formatTitle') }}
+      </h2>
+      <div class="formats" role="radiogroup" :aria-label="t('editor.review.formatLabel')">
+        <button
+          type="button"
+          role="radio"
+          class="format-card"
+          :class="{ 'is-active': exportMode === 'print' }"
+          :aria-checked="exportMode === 'print'"
+          aria-labelledby="review-format-print-name"
+          aria-describedby="review-format-print-desc"
+          :disabled="isExporting"
+          @click="selectExportMode('print')"
+        >
+          <Icon name="i-lucide-printer" class="format-icon" aria-hidden="true" />
+          <span class="format-copy">
+            <span id="review-format-print-name" class="format-name">
+              {{ t('editor.review.printFormatTitle') }}
+            </span>
+            <span id="review-format-print-desc" class="format-desc">
+              {{ t('editor.review.printFormatHelp') }}
+            </span>
+          </span>
+        </button>
+
+        <button
+          type="button"
+          role="radio"
+          class="format-card"
+          :class="{ 'is-active': exportMode === 'digital' }"
+          :aria-checked="exportMode === 'digital'"
+          aria-labelledby="review-format-digital-name"
+          aria-describedby="review-format-digital-desc"
+          :disabled="isExporting"
+          @click="selectExportMode('digital')"
+        >
+          <Icon name="i-lucide-book-open" class="format-icon" aria-hidden="true" />
+          <span class="format-copy">
+            <span id="review-format-digital-name" class="format-name">
+              {{ t('editor.review.digital.title') }}
+            </span>
+            <span id="review-format-digital-desc" class="format-desc">
+              {{ t('editor.review.digital.help') }}
+            </span>
+          </span>
+        </button>
+      </div>
+    </div>
+
+    <hr class="divider" />
+
+    <div v-if="exportMode === 'print'" class="block is-options">
       <h2 class="ed-display">
         {{ t('editor.review.options') }}
       </h2>
@@ -56,6 +117,41 @@ const allFilled = computed(() => filledPageIds.value.length === PAGE_IDS.length)
         </ZineToggle>
         <p>{{ t('editor.review.safeMarginHelp') }}</p>
       </div>
+    </div>
+
+    <div v-else class="block is-digital">
+      <h2 class="ed-display">
+        {{ t('editor.review.digital.layoutLabel') }}
+      </h2>
+
+      <div class="layout-switch" role="group" :aria-label="t('editor.review.digital.layoutLabel')">
+        <button
+          type="button"
+          class="layout-option"
+          :class="{ 'is-active': digitalLayout === 'pages' }"
+          :aria-pressed="digitalLayout === 'pages'"
+          :disabled="isExporting"
+          @click="digitalLayout = 'pages'"
+        >
+          <Icon name="i-lucide-file" aria-hidden="true" />
+          <span>{{ t('editor.review.digital.pages') }}</span>
+        </button>
+        <button
+          type="button"
+          class="layout-option"
+          :class="{ 'is-active': digitalLayout === 'spreads' }"
+          :aria-pressed="digitalLayout === 'spreads'"
+          :disabled="isExporting"
+          @click="digitalLayout = 'spreads'"
+        >
+          <Icon name="i-lucide-book-open" aria-hidden="true" />
+          <span>{{ t('editor.review.digital.spreads') }}</span>
+        </button>
+      </div>
+
+      <p class="digital-help">
+        {{ digitalLayoutHelp }}
+      </p>
     </div>
 
     <p v-if="exportError" class="error" role="alert">
@@ -83,10 +179,15 @@ const allFilled = computed(() => filledPageIds.value.length === PAGE_IDS.length)
   gap: 14px;
 }
 
+.block.is-format,
+.block.is-digital {
+  gap: 12px;
+}
+
 .checks {
   display: flex;
   flex-direction: column;
-  gap: 10px;
+  gap: 8px;
   margin: 0;
   padding: 0;
   list-style: none;
@@ -96,7 +197,7 @@ const allFilled = computed(() => filledPageIds.value.length === PAGE_IDS.length)
   display: flex;
   align-items: center;
   gap: 10px;
-  padding: 10px;
+  padding: 6px 4px;
   font-size: 14px;
   font-weight: 600;
   line-height: 18px;
@@ -120,17 +221,136 @@ const allFilled = computed(() => filledPageIds.value.length === PAGE_IDS.length)
   background: rgb(11 10 9 / 15%);
 }
 
+.formats {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.format-card {
+  display: flex;
+  width: 100%;
+  align-items: flex-start;
+  gap: 10px;
+  padding: 12px;
+  border: 1px solid var(--ed-hairline);
+  background: #fff;
+  color: var(--ink-dark);
+  text-align: left;
+  transition:
+    background 160ms ease,
+    border-color 160ms ease,
+    color 160ms ease;
+}
+
+.format-card:hover:not(:disabled):not(.is-active) {
+  border-color: rgb(11 10 9 / 50%);
+  background: rgb(11 10 9 / 4%);
+}
+
+.format-card.is-active {
+  border-color: var(--ink-dark);
+  background: var(--ink-dark);
+  color: var(--ink);
+}
+
+.format-card:disabled {
+  opacity: 0.6;
+}
+
+.format-icon {
+  flex: none;
+  width: 18px;
+  height: 18px;
+  margin-top: 1px;
+  color: var(--ink-dark);
+}
+
+.format-card.is-active .format-icon {
+  color: var(--acid);
+}
+
+.format-copy {
+  display: flex;
+  min-width: 0;
+  flex-direction: column;
+  gap: 3px;
+}
+
+.format-name {
+  font-size: 14px;
+  font-weight: 700;
+  line-height: 18px;
+}
+
+.format-desc {
+  color: var(--text-dark);
+  font-size: 12.5px;
+  line-height: 1.35;
+}
+
+.format-card.is-active .format-desc {
+  color: var(--muted);
+}
+
 .option {
   display: flex;
   flex-direction: column;
   gap: 4px;
 }
 
-.option p {
+.option p,
+.digital-help {
   margin: 0;
   color: var(--text-dark);
   font-size: 13px;
   line-height: 1.4;
+}
+
+.layout-switch {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  height: 36px;
+  border: 1px solid var(--ed-hairline);
+  background: #fff;
+}
+
+.layout-option {
+  display: inline-flex;
+  min-width: 0;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  padding: 0 8px;
+  border: 0;
+  background: transparent;
+  color: var(--ink-dark);
+  font-size: 13px;
+  font-weight: 600;
+  line-height: 16px;
+  white-space: nowrap;
+  transition:
+    background 180ms ease,
+    color 180ms ease;
+}
+
+.layout-option:hover:not(:disabled):not(.is-active) {
+  background: rgb(11 10 9 / 8%);
+}
+
+.layout-option.is-active {
+  background: var(--ink-dark);
+  color: var(--ink);
+}
+
+.layout-option:disabled {
+  opacity: 0.55;
+}
+
+.layout-option .iconify {
+  flex: none;
+  width: 14px;
+  height: 14px;
 }
 
 .error {

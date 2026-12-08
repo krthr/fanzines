@@ -19,7 +19,8 @@
     "review": "Vérifier",
     "reviewAndPrint": "Vérifier et imprimer",
     "backToDesign": "Retour à l'édition",
-    "download": "Télécharger le PDF"
+    "download": "Télécharger le PDF",
+    "downloadDigital": "Télécharger le PDF numérique"
   },
   "canvas": {
     "label": "Page",
@@ -427,11 +428,25 @@
     "title": "Vérification",
     "filled": "{filled} sur {total} pages contiennent du contenu",
     "order": "L'ordre d'impression est correct",
-    "options": "Options du PDF",
+    "readingOrder": "L'ordre de lecture est correct",
+    "formatTitle": "Format",
+    "formatLabel": "Format d'export",
+    "printFormatTitle": "Imprimer et plier (A4)",
+    "printFormatHelp": "1 feuille A4 à couper et plier.",
+    "options": "Options d'impression",
     "guides": "Repères de coupe et de pliage",
     "guidesHelp": "Lignes fines indiquant où couper.",
     "safeMargin": "Marge de sécurité de 5 mm",
     "safeMarginHelp": "Évite que l'imprimante rogne votre contenu.",
+    "digital": {
+      "title": "PDF numérique",
+      "help": "À l'endroit dans l'ordre de lecture, pour écrans et partage.",
+      "layoutLabel": "Mise en page du PDF numérique",
+      "pages": "8 pages",
+      "spreads": "5 doubles",
+      "pagesHelp": "Une page par écran, de la couverture à la quatrième.",
+      "spreadsHelp": "Couverture, 3 doubles pages en vis-à-vis et quatrième."
+    },
     "sheetAlt": "Aperçu de la feuille A4 du fanzine",
     "cut": "couper",
     "reader": {
@@ -461,7 +476,17 @@
     "stepOpen": "Ouvrez, poussez vers le centre et pliez comme un livre.",
     "downloadAgain": "Télécharger à nouveau",
     "back": "Retour à l'éditeur",
-    "close": "Fermer"
+    "close": "Fermer",
+    "digital": {
+      "title": "Prêt à\nlire et partager.",
+      "dialogTitle": "Votre PDF numérique est prêt",
+      "dialogDescription": "Le PDF numérique a été téléchargé dans l'ordre de lecture, prêt à être lu et partagé sur tout écran.",
+      "sticker": "PDF numérique téléchargé",
+      "pagesTitle": "8 pages simples dans l'ordre de lecture",
+      "pagesText": "Couverture, pages 1 à 6 et quatrième de couverture — à l'endroit sur mobile, tablette et ordinateur.",
+      "spreadsTitle": "Couverture, 3 doubles pages et dos",
+      "spreadsText": "5 pages dans l'ordre de lecture avec les pages intérieures côte à côte — à l'endroit sur tablette et grand écran."
+    }
   },
   "import": {
     "unnamedFile": "Fichier sans nom",

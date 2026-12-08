@@ -29,7 +29,11 @@ import { useZineImageImport, type ImageInputMethod } from '~/composables/use_zin
 import { useZineDragState } from '~/composables/use_zine_drag_state'
 import { useZineEditorView } from '~/composables/use_zine_editor_view'
 import { useZineElementActions } from '~/composables/use_zine_element_actions'
-import { useZineExport, type ExportInputMethod } from '~/composables/use_zine_export'
+import {
+  useZineExport,
+  type ExportInputMethod,
+  type PdfExportFormat,
+} from '~/composables/use_zine_export'
 import { useTrackedZinePageSelection } from '~/composables/use_tracked_zine_page_selection'
 import { useZinePageLabels } from '~/composables/use_zine_page_labels'
 import { usePageLayouts } from '~/composables/use_page_layouts'
@@ -57,7 +61,7 @@ const { trackZineEvent } = useZineAnalytics()
 const { processImageFiles } = useZineImageImport()
 const { isDragActive, markDragEnter, markDragLeave, resetDrag } = useZineDragState()
 const { removeSelected } = useZineElementActions()
-const { isExporting, exportError, exportPdf } = useZineExport()
+const { isExporting, lastExportFormat, exportError, exportPdf } = useZineExport()
 const { selectTrackedPage } = useTrackedZinePageSelection()
 const { forgetLayouts } = usePageLayouts()
 const { pendingTemplateId, requestTemplate, cancelPendingTemplate, forgetTemplateUndo } =
@@ -65,6 +69,8 @@ const { pendingTemplateId, requestTemplate, cancelPendingTemplate, forgetTemplat
 const {
   mode,
   reviewView,
+  exportMode,
+  digitalLayout,
   prefersSpread,
   isPdfReadyOpen,
   isEditingText,
@@ -95,6 +101,17 @@ let removeDesktopMediaQueryListener: (() => void) | null = null
 let preloadedFoldGuideImage: HTMLImageElement | null = null
 
 const pageTitle = computed(() => pageLabel(state.value.selectedPageId))
+const activeReviewExportFormat = computed<PdfExportFormat>(() => {
+  if (exportMode.value === 'print') return 'print_sheet'
+  return digitalLayout.value === 'spreads' ? 'digital_spreads' : 'digital_pages'
+})
+
+const downloadButtonLabel = computed(() => {
+  if (exportMode.value === 'digital' && isDesktopLayout.value) {
+    return t('editor.topbar.downloadDigital')
+  }
+  return t('editor.topbar.download')
+})
 const reviewFormat = computed(() =>
   reviewView.value === 'reader' ? t('editor.review.readerFormat') : t('editor.review.format')
 )
@@ -204,8 +221,11 @@ function backToDesign() {
   mode.value = 'design'
 }
 
-async function downloadPdf(inputMethod: ExportInputMethod) {
-  const exported = await exportPdf(inputMethod)
+async function downloadPdf(
+  inputMethod: ExportInputMethod,
+  format: PdfExportFormat = activeReviewExportFormat.value
+) {
+  const exported = await exportPdf(inputMethod, format)
 
   // The export takes a moment. If the person left review meanwhile, the file still
   // downloads but the dialog stays out of their way; a download started from the
@@ -446,7 +466,7 @@ onBeforeUnmount(() => {
             :disabled="isExporting"
             @click="downloadPdf('review')"
           >
-            {{ t('editor.topbar.download') }}
+            {{ downloadButtonLabel }}
             <Icon
               :name="isExporting ? 'i-lucide-loader-circle' : 'i-lucide-download'"
               :class="{ spinning: isExporting }"
@@ -661,7 +681,7 @@ onBeforeUnmount(() => {
 
     <PdfReadyDialog
       v-model:open="isPdfReadyOpen"
-      @download-again="downloadPdf('pdf_ready_dialog')"
+      @download-again="downloadPdf('pdf_ready_dialog', lastExportFormat)"
       @back-to-editor="backToDesign"
     />
 

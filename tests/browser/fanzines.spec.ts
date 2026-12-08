@@ -1,6 +1,14 @@
 import { statSync } from 'node:fs'
 import { test } from '@japa/runner'
 import app from '@adonisjs/core/services/app'
+import {
+  applyDistinctPageColors,
+  DIGITAL_LANDSCAPE_WIDTH_PT,
+  DIGITAL_PAGE_COLORS,
+  DIGITAL_PAGE_HEIGHT_PT,
+  DIGITAL_PORTRAIT_WIDTH_PT,
+  inspectPdf,
+} from '#tests/helpers/pdf_inspect'
 
 test.group('Fanzines landing and locale switching', () => {
   test('hydrates pages without Vue hydration mismatches', async ({
@@ -833,6 +841,294 @@ test.group('Fanzines editor', () => {
     assert.isAbove(statSync(downloadPath!).size, 1000)
 
     await page.assertVisible(page.getByRole('dialog', { name: 'Your zine is ready', exact: true }))
+  })
+
+  test('syncs the review preview and top-bar download CTA when switching export format', async ({
+    visit,
+    route,
+    assert,
+  }) => {
+    const page = await visit(route('localized.editor', { locale: 'en' }))
+    await page.setViewportSize({ width: 1440, height: 900 })
+
+    await page.getByRole('button', { name: 'Review and print', exact: true }).click()
+    await page.assertVisible(page.getByTestId('sheet-preview'))
+    await page.assertVisible(page.getByRole('button', { name: 'Download PDF', exact: true }))
+    await page.assertNotVisible(
+      page.getByRole('button', { name: 'Download digital PDF', exact: true })
+    )
+
+    const formatGroup = page.getByRole('radiogroup', { name: 'Export format', exact: true })
+    const printOption = formatGroup.getByRole('radio', { name: 'Print & fold (A4)', exact: true })
+    const digitalOption = formatGroup.getByRole('radio', { name: 'Digital PDF', exact: true })
+    assert.equal(await printOption.getAttribute('aria-checked'), 'true')
+
+    await digitalOption.click()
+    await page.assertVisible(page.getByTestId('reader-preview'))
+    await page.assertNotVisible(page.getByTestId('sheet-preview'))
+    await page.assertVisible(
+      page.getByRole('button', { name: 'Download digital PDF', exact: true })
+    )
+    await page.assertNotVisible(page.getByRole('button', { name: 'Download PDF', exact: true }))
+    assert.equal(await digitalOption.getAttribute('aria-checked'), 'true')
+
+    await printOption.click()
+    await page.assertVisible(page.getByTestId('sheet-preview'))
+    await page.assertNotVisible(page.getByTestId('reader-preview'))
+    await page.assertVisible(page.getByRole('button', { name: 'Download PDF', exact: true }))
+  })
+
+  test('downloads an 8-page reading-order digital PDF with portrait pages in order', async ({
+    visit,
+    route,
+    assert,
+  }) => {
+    const page = await visit(route('localized.editor', { locale: 'en' }))
+    await page.setViewportSize({ width: 1440, height: 900 })
+
+    await applyDistinctPageColors(page)
+    await page.getByRole('button', { name: 'Review and print', exact: true }).click()
+    await page
+      .getByRole('radiogroup', { name: 'Export format', exact: true })
+      .getByRole('radio', { name: 'Digital PDF', exact: true })
+      .click()
+
+    const [download] = await Promise.all([
+      page.waitForEvent('download'),
+      page.getByRole('button', { name: 'Download digital PDF', exact: true }).click(),
+    ])
+    const downloadPath = await download.path()
+
+    assert.equal(download.suggestedFilename(), 'fanzine-digital.pdf')
+    assert.isNotNull(downloadPath)
+    assert.isAbove(statSync(downloadPath!).size, 1000)
+
+    const pdf = inspectPdf(downloadPath!)
+    assert.equal(pdf.pageCount, 8)
+    assert.lengthOf(pdf.pages, 8)
+
+    for (const [index, pdfPage] of pdf.pages.entries()) {
+      assert.equal(pdfPage.orientation, 'portrait')
+      assert.closeTo(pdfPage.widthPt, DIGITAL_PORTRAIT_WIDTH_PT, 0.5)
+      assert.closeTo(pdfPage.heightPt, DIGITAL_PAGE_HEIGHT_PT, 0.5)
+      assert.lengthOf(pdfPage.images, 1)
+      assert.closeTo(pdfPage.images[0].xPt, 0, 0.5)
+      assert.equal(pdfPage.images[0].centerHex, DIGITAL_PAGE_COLORS[index].hex)
+    }
+  })
+
+  test('opens the digital ready dialog after exporting the 8-page digital PDF', async ({
+    visit,
+    route,
+  }) => {
+    const page = await visit(route('localized.editor', { locale: 'en' }))
+    await page.setViewportSize({ width: 1440, height: 900 })
+
+    await page
+      .getByRole('button', { name: 'Add Classic cover to the front cover', exact: true })
+      .click()
+    await page.getByRole('button', { name: 'Review and print', exact: true }).click()
+    await page
+      .getByRole('radiogroup', { name: 'Export format', exact: true })
+      .getByRole('radio', { name: 'Digital PDF', exact: true })
+      .click()
+
+    await Promise.all([
+      page.waitForEvent('download'),
+      page.getByRole('button', { name: 'Download digital PDF', exact: true }).click(),
+    ])
+
+    const dialog = page.getByRole('dialog', { name: 'Your digital PDF is ready', exact: true })
+    await page.assertVisible(dialog)
+    await page.assertVisible(dialog.getByText('fanzine-digital.pdf', { exact: true }))
+    await page.assertVisible(dialog.getByText('8 single pages in reading order', { exact: true }))
+    await page.assertNotVisible(
+      dialog.getByText('Fold it lengthwise and cut only the red center line.', { exact: true })
+    )
+  })
+
+  test('re-downloads the 8-page reading-order digital PDF from the digital ready dialog', async ({
+    visit,
+    route,
+    assert,
+  }) => {
+    const page = await visit(route('localized.editor', { locale: 'en' }))
+    await page.setViewportSize({ width: 1440, height: 900 })
+
+    await applyDistinctPageColors(page)
+    await page.getByRole('button', { name: 'Review and print', exact: true }).click()
+    await page
+      .getByRole('radiogroup', { name: 'Export format', exact: true })
+      .getByRole('radio', { name: 'Digital PDF', exact: true })
+      .click()
+
+    await Promise.all([
+      page.waitForEvent('download'),
+      page.getByRole('button', { name: 'Download digital PDF', exact: true }).click(),
+    ])
+
+    const dialog = page.getByRole('dialog', { name: 'Your digital PDF is ready', exact: true })
+    await page.assertVisible(dialog)
+
+    const [redownload] = await Promise.all([
+      page.waitForEvent('download'),
+      dialog.getByRole('button', { name: 'Download again', exact: true }).click(),
+    ])
+    const redownloadPath = await redownload.path()
+
+    assert.equal(redownload.suggestedFilename(), 'fanzine-digital.pdf')
+    assert.isNotNull(redownloadPath)
+    assert.isAbove(statSync(redownloadPath!).size, 1000)
+
+    const pdf = inspectPdf(redownloadPath!)
+    assert.equal(pdf.pageCount, 8)
+    assert.lengthOf(pdf.pages, 8)
+    assert.deepEqual(
+      pdf.pages.map((pdfPage) => pdfPage.orientation),
+      Array.from({ length: 8 }, () => 'portrait')
+    )
+    assert.deepEqual(
+      pdf.pages.map((pdfPage) => pdfPage.images[0]?.centerHex),
+      DIGITAL_PAGE_COLORS.map((entry) => entry.hex)
+    )
+  })
+
+  test('downloads a 5-spread digital PDF with portrait covers and landscape interior spreads', async ({
+    visit,
+    route,
+    assert,
+  }) => {
+    const page = await visit(route('localized.editor', { locale: 'en' }))
+    await page.setViewportSize({ width: 1440, height: 900 })
+
+    await applyDistinctPageColors(page)
+    await page.getByRole('button', { name: 'Review and print', exact: true }).click()
+    await page
+      .getByRole('radiogroup', { name: 'Export format', exact: true })
+      .getByRole('radio', { name: 'Digital PDF', exact: true })
+      .click()
+
+    await page
+      .getByRole('group', { name: 'Digital PDF layout', exact: true })
+      .getByRole('button', { name: '5 spreads', exact: true })
+      .click()
+
+    const [download] = await Promise.all([
+      page.waitForEvent('download'),
+      page.getByRole('button', { name: 'Download digital PDF', exact: true }).click(),
+    ])
+    const downloadPath = await download.path()
+
+    assert.equal(download.suggestedFilename(), 'fanzine-digital-spreads.pdf')
+    assert.isNotNull(downloadPath)
+    assert.isAbove(statSync(downloadPath!).size, 1000)
+
+    const pdf = inspectPdf(downloadPath!)
+    assert.equal(pdf.pageCount, 5)
+    assert.lengthOf(pdf.pages, 5)
+    assert.deepEqual(
+      pdf.pages.map((pdfPage) => pdfPage.orientation),
+      ['portrait', 'landscape', 'landscape', 'landscape', 'portrait']
+    )
+
+    const expectedSpreads = [
+      { widthPt: DIGITAL_PORTRAIT_WIDTH_PT, colors: [DIGITAL_PAGE_COLORS[0].hex] },
+      {
+        widthPt: DIGITAL_LANDSCAPE_WIDTH_PT,
+        colors: [DIGITAL_PAGE_COLORS[1].hex, DIGITAL_PAGE_COLORS[2].hex],
+      },
+      {
+        widthPt: DIGITAL_LANDSCAPE_WIDTH_PT,
+        colors: [DIGITAL_PAGE_COLORS[3].hex, DIGITAL_PAGE_COLORS[4].hex],
+      },
+      {
+        widthPt: DIGITAL_LANDSCAPE_WIDTH_PT,
+        colors: [DIGITAL_PAGE_COLORS[5].hex, DIGITAL_PAGE_COLORS[6].hex],
+      },
+      { widthPt: DIGITAL_PORTRAIT_WIDTH_PT, colors: [DIGITAL_PAGE_COLORS[7].hex] },
+    ]
+
+    for (const [index, expected] of expectedSpreads.entries()) {
+      const pdfPage = pdf.pages[index]
+      assert.closeTo(pdfPage.widthPt, expected.widthPt, 0.5)
+      assert.closeTo(pdfPage.heightPt, DIGITAL_PAGE_HEIGHT_PT, 0.5)
+      assert.lengthOf(pdfPage.images, expected.colors.length)
+      assert.closeTo(pdfPage.images[0].xPt, 0, 0.5)
+      assert.equal(pdfPage.images[0].centerHex, expected.colors[0])
+
+      if (expected.colors.length === 2) {
+        assert.closeTo(pdfPage.images[1].xPt, DIGITAL_PORTRAIT_WIDTH_PT, 0.5)
+        assert.equal(pdfPage.images[1].centerHex, expected.colors[1])
+      }
+    }
+  })
+
+  test('opens the digital ready dialog after exporting the 5-spread digital PDF', async ({
+    visit,
+    route,
+  }) => {
+    const page = await visit(route('localized.editor', { locale: 'en' }))
+    await page.setViewportSize({ width: 1440, height: 900 })
+
+    await page
+      .getByRole('button', { name: 'Add Classic cover to the front cover', exact: true })
+      .click()
+    await page.getByRole('button', { name: 'Review and print', exact: true }).click()
+    await page
+      .getByRole('radiogroup', { name: 'Export format', exact: true })
+      .getByRole('radio', { name: 'Digital PDF', exact: true })
+      .click()
+
+    await page
+      .getByRole('group', { name: 'Digital PDF layout', exact: true })
+      .getByRole('button', { name: '5 spreads', exact: true })
+      .click()
+
+    await Promise.all([
+      page.waitForEvent('download'),
+      page.getByRole('button', { name: 'Download digital PDF', exact: true }).click(),
+    ])
+
+    const dialog = page.getByRole('dialog', { name: 'Your digital PDF is ready', exact: true })
+    await page.assertVisible(dialog)
+    await page.assertVisible(dialog.getByText('fanzine-digital-spreads.pdf', { exact: true }))
+    await page.assertVisible(dialog.getByText('Cover, 3 spreads, and back cover', { exact: true }))
+  })
+
+  test('keeps the selected digital format and layout after leaving review and resizing across the breakpoint', async ({
+    visit,
+    route,
+    assert,
+  }) => {
+    const page = await visit(route('localized.editor', { locale: 'en' }))
+    await page.setViewportSize({ width: 1440, height: 900 })
+
+    await page.getByRole('button', { name: 'Review and print', exact: true }).click()
+    await page.assertVisible(page.getByTestId('sheet-preview'))
+
+    const digitalOption = page
+      .getByRole('radiogroup', { name: 'Export format', exact: true })
+      .getByRole('radio', { name: 'Digital PDF', exact: true })
+    await digitalOption.click()
+
+    const spreadsButton = page
+      .getByRole('group', { name: 'Digital PDF layout', exact: true })
+      .getByRole('button', { name: '5 spreads', exact: true })
+    await spreadsButton.click()
+    assert.equal(await spreadsButton.getAttribute('aria-pressed'), 'true')
+
+    await page.getByRole('button', { name: 'Back to editing', exact: true }).click()
+    await page.assertVisible(page.getByRole('heading', { name: 'Front cover', exact: true }))
+
+    await page.getByRole('button', { name: 'Review and print', exact: true }).click()
+    await page.assertVisible(page.getByTestId('reader-preview'))
+    assert.equal(await digitalOption.getAttribute('aria-checked'), 'true')
+    assert.equal(await spreadsButton.getAttribute('aria-pressed'), 'true')
+
+    await page.setViewportSize({ width: 800, height: 900 })
+    await page.assertVisible(spreadsButton)
+    assert.equal(await digitalOption.getAttribute('aria-checked'), 'true')
+    assert.equal(await spreadsButton.getAttribute('aria-pressed'), 'true')
   })
 
   test('defaults new text ink to white on a dark page background', async ({
