@@ -619,6 +619,145 @@ test.group('Fanzines editor', () => {
     await page.assertVisible(page.getByTestId('sheet-preview'))
   })
 
+  test('switches between A4 sheet and reader preview in review mode', async ({
+    visit,
+    route,
+    assert,
+  }) => {
+    const page = await visit(route('localized.editor', { locale: 'en' }))
+    await page.setViewportSize({ width: 1440, height: 900 })
+
+    await page.getByRole('button', { name: 'Review and print', exact: true }).click()
+    await page.assertVisible(page.getByTestId('sheet-preview'))
+    await page.assertVisible(page.getByText('A4 landscape · 297 × 210 mm', { exact: true }))
+
+    const sheetButton = page.getByRole('button', { name: 'A4 sheet', exact: true })
+    const readerButton = page.getByRole('button', { name: 'Reader', exact: true })
+    assert.equal(await sheetButton.getAttribute('aria-pressed'), 'true')
+    assert.equal(await readerButton.getAttribute('aria-pressed'), 'false')
+
+    await readerButton.click()
+    await page.assertVisible(page.getByTestId('reader-preview'))
+    await page.assertNotVisible(page.getByTestId('sheet-preview'))
+    await page.assertVisible(page.getByText('Folded zine · 8 pages · 74 × 105 mm', { exact: true }))
+    assert.equal(await readerButton.getAttribute('aria-pressed'), 'true')
+
+    await sheetButton.click()
+    await page.assertVisible(page.getByTestId('sheet-preview'))
+    await page.assertNotVisible(page.getByTestId('reader-preview'))
+    await page.assertVisible(page.getByText('A4 landscape · 297 × 210 mm', { exact: true }))
+  })
+
+  test('steps through all five reading spreads in review reader using buttons', async ({
+    visit,
+    route,
+  }) => {
+    const page = await visit(route('localized.editor', { locale: 'en' }))
+    await page.setViewportSize({ width: 1440, height: 900 })
+
+    await page.getByRole('button', { name: 'Review and print', exact: true }).click()
+    await page.getByRole('button', { name: 'Reader', exact: true }).click()
+
+    const previousButton = page.getByRole('button', { name: 'Previous spread', exact: true })
+    const nextButton = page.getByRole('button', { name: 'Next spread', exact: true })
+
+    await page.assertVisible(page.getByTestId('reader-page-front-cover'))
+    await page.assertDisabled(previousButton)
+    await page.assertNotDisabled(nextButton)
+
+    await nextButton.click()
+    await page.assertVisible(page.getByTestId('reader-page-p1'))
+    await page.assertVisible(page.getByTestId('reader-page-p2'))
+    await page.assertNotDisabled(previousButton)
+
+    await nextButton.click()
+    await page.assertVisible(page.getByTestId('reader-page-p3'))
+    await page.assertVisible(page.getByTestId('reader-page-p4'))
+
+    await nextButton.click()
+    await page.assertVisible(page.getByTestId('reader-page-p5'))
+    await page.assertVisible(page.getByTestId('reader-page-p6'))
+
+    await nextButton.click()
+    await page.assertVisible(page.getByTestId('reader-page-back-cover'))
+    await page.assertDisabled(nextButton)
+
+    await previousButton.click()
+    await page.assertVisible(page.getByTestId('reader-page-p5'))
+    await page.assertVisible(page.getByTestId('reader-page-p6'))
+
+    await page.getByRole('button', { name: 'Pages 1–2', exact: true }).click()
+    await page.assertVisible(page.getByTestId('reader-page-p1'))
+    await page.assertVisible(page.getByTestId('reader-page-p2'))
+  })
+
+  test('navigates review reader spreads with keyboard arrows', async ({ visit, route }) => {
+    const page = await visit(route('localized.editor', { locale: 'en' }))
+    await page.setViewportSize({ width: 1440, height: 900 })
+
+    await page.getByRole('button', { name: 'Review and print', exact: true }).click()
+    await page.getByRole('button', { name: 'Reader', exact: true }).click()
+
+    await page.assertVisible(page.getByTestId('reader-page-front-cover'))
+
+    await page.keyboard.press('ArrowRight')
+    await page.assertVisible(page.getByTestId('reader-page-p1'))
+    await page.assertVisible(page.getByTestId('reader-page-p2'))
+
+    await page.keyboard.press('ArrowRight')
+    await page.assertVisible(page.getByTestId('reader-page-p3'))
+    await page.assertVisible(page.getByTestId('reader-page-p4'))
+
+    await page.keyboard.press('ArrowRight')
+    await page.assertVisible(page.getByTestId('reader-page-p5'))
+    await page.assertVisible(page.getByTestId('reader-page-p6'))
+
+    await page.keyboard.press('ArrowRight')
+    await page.assertVisible(page.getByTestId('reader-page-back-cover'))
+
+    await page.keyboard.press('ArrowLeft')
+    await page.assertVisible(page.getByTestId('reader-page-p5'))
+    await page.assertVisible(page.getByTestId('reader-page-p6'))
+  })
+
+  test('returns to design mode on the clicked page from review reader', async ({
+    visit,
+    route,
+  }) => {
+    const page = await visit(route('localized.editor', { locale: 'en' }))
+    await page.setViewportSize({ width: 1440, height: 900 })
+
+    await page.getByRole('button', { name: 'Review and print', exact: true }).click()
+    await page.getByRole('button', { name: 'Reader', exact: true }).click()
+
+    await page.getByRole('button', { name: 'Pages 3–4', exact: true }).click()
+    const pageFourButton = page.getByRole('button', { name: 'Edit page 4', exact: true })
+    await page.assertVisible(pageFourButton)
+    await pageFourButton.click()
+
+    await page.assertNotVisible(page.getByTestId('reader-preview'))
+    await page.assertVisible(page.getByRole('heading', { name: 'Page 4', exact: true }))
+  })
+
+  test('switches to reader preview and steps spreads on a mobile viewport', async ({
+    visit,
+    route,
+  }) => {
+    const page = await visit(route('localized.editor', { locale: 'en' }))
+    await page.setViewportSize({ width: 360, height: 700 })
+
+    await page.getByRole('button', { name: 'Review', exact: true }).click()
+    await page.assertVisible(page.getByTestId('sheet-preview'))
+
+    await page.getByRole('button', { name: 'Reader', exact: true }).click()
+    await page.assertVisible(page.getByTestId('reader-preview'))
+    await page.assertVisible(page.getByTestId('reader-page-front-cover'))
+
+    await page.getByRole('button', { name: 'Next spread', exact: true }).click()
+    await page.assertVisible(page.getByTestId('reader-page-p1'))
+    await page.assertVisible(page.getByTestId('reader-page-p2'))
+  })
+
   test('downloads a non-empty A4 PDF and opens the fold-guide dialog', async ({
     visit,
     route,

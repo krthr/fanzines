@@ -420,6 +420,10 @@
     "label": "Revisión del pliego",
     "heading": "Revisa antes de descargar",
     "format": "A4 horizontal · 297 × 210 mm",
+    "readerFormat": "Fanzine doblado · 8 páginas · 74 × 105 mm",
+    "viewLabel": "Vista de revisión",
+    "viewSheet": "Pliego A4",
+    "viewReader": "Lector",
     "title": "Revisión",
     "filled": "{filled} de {total} páginas con contenido",
     "order": "Orden de impresión correcto",
@@ -429,7 +433,18 @@
     "safeMargin": "Margen seguro de 5 mm",
     "safeMarginHelp": "Evita que la impresora recorte el contenido.",
     "sheetAlt": "Previsualización del pliego A4 del fanzine",
-    "cut": "corte"
+    "cut": "corte",
+    "reader": {
+      "label": "Vista previa del fanzine doblado",
+      "previousSpread": "Doble página anterior",
+      "nextSpread": "Doble página siguiente",
+      "spreadsLabel": "Páginas en orden de lectura",
+      "spreadPages": "Páginas {left}–{right}",
+      "position": "{current} de {total}",
+      "editBadge": "Editar",
+      "turnHint": "pasar página",
+      "clickHint": "Haz clic en una página para editarla"
+    }
   },
   "export": {
     "failed": "No se pudo generar el PDF. Revisa las imágenes cargadas e inténtalo de nuevo."

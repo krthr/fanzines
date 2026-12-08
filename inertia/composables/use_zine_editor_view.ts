@@ -6,10 +6,12 @@ import { getFacingPageId } from '~/utils/zine_layout'
 
 export type EditorMode = 'design' | 'review'
 export type SidebarView = 'reading' | 'sheet'
+export type ReviewView = 'sheet' | 'reader'
 
 // View state only: none of this is part of the zine, and none of it is exported.
 const mode = ref<EditorMode>('design')
 const sidebarView = ref<SidebarView>('reading')
+const reviewView = ref<ReviewView>('sheet')
 const prefersSpread = ref(true)
 const isPdfReadyOpen = ref(false)
 const isEditingText = ref(false)
@@ -41,6 +43,7 @@ export function useZineEditorView() {
 
   function resetView() {
     mode.value = 'design'
+    reviewView.value = 'sheet'
     isPdfReadyOpen.value = false
     isEditingText.value = false
   }
@@ -48,6 +51,7 @@ export function useZineEditorView() {
   return {
     mode,
     sidebarView,
+    reviewView,
     prefersSpread,
     isPdfReadyOpen,
     isEditingText,
