@@ -1,12 +1,15 @@
 <script setup lang="ts">
+import { computed } from 'vue'
 import { useI18n } from '~/composables/use_i18n'
 import FoldGuide from '~/components/zine/fold_guide.vue'
-import { useZineExport } from '~/composables/use_zine_export'
+import ZinePageRender from '~/components/zine/zine_page_render.vue'
+import { getPdfExportFilename, useZineExport } from '~/composables/use_zine_export'
 import { toLines } from '~/utils/text_lines'
 import Icon from '~/components/ui/icon.vue'
 import Modal from '~/components/ui/modal.vue'
 
-// Shown after a successful export: how to print and fold the sheet.
+// Shown after a successful export: folding instructions for the A4 print sheet,
+// or a cover preview and format summary for the reading-order digital PDF.
 const open = defineModel<boolean>('open', { required: true })
 
 const emit = defineEmits<{
@@ -15,47 +18,87 @@ const emit = defineEmits<{
 }>()
 
 const { t } = useI18n()
-const { isExporting, exportError } = useZineExport()
+const { isExporting, exportError, lastExportFormat } = useZineExport()
+
+const isDigital = computed(() => lastExportFormat.value !== 'print_sheet')
+const isDigitalSpreads = computed(() => lastExportFormat.value === 'digital_spreads')
+const filename = computed(() => getPdfExportFilename(lastExportFormat.value))
+
+const dialogTitle = computed(() =>
+  isDigital.value ? t('editor.ready.digital.dialogTitle') : t('editor.ready.dialogTitle')
+)
+const dialogDescription = computed(() =>
+  isDigital.value
+    ? t('editor.ready.digital.dialogDescription')
+    : t('editor.ready.dialogDescription')
+)
+const stickerText = computed(() =>
+  isDigital.value ? t('editor.ready.digital.sticker') : t('editor.ready.sticker')
+)
+const headingLines = computed(() =>
+  toLines(isDigital.value ? t('editor.ready.digital.title') : t('editor.ready.title'))
+)
+const calloutIcon = computed(() => {
+  if (!isDigital.value) return 'i-lucide-printer'
+  return isDigitalSpreads.value ? 'i-lucide-book-open' : 'i-lucide-file-text'
+})
+const calloutTitle = computed(() => {
+  if (!isDigital.value) return t('editor.ready.printTitle')
+  return isDigitalSpreads.value
+    ? t('editor.ready.digital.spreadsTitle')
+    : t('editor.ready.digital.pagesTitle')
+})
+const calloutText = computed(() => {
+  if (!isDigital.value) return t('editor.ready.printText')
+  return isDigitalSpreads.value
+    ? t('editor.ready.digital.spreadsText')
+    : t('editor.ready.digital.pagesText')
+})
 </script>
 
 <template>
   <Modal
     v-model:open="open"
-    :title="t('editor.ready.dialogTitle')"
-    :description="t('editor.ready.dialogDescription')"
+    :title="dialogTitle"
+    :description="dialogDescription"
     overlay-class="pdf-ready-overlay"
     content-class="pdf-ready-content ed-light"
   >
     <div class="ready">
       <div class="preview">
-        <FoldGuide class="guide" />
+        <FoldGuide v-if="!isDigital" class="guide" />
+        <div v-else class="cover-preview">
+          <div class="cover-frame">
+            <ZinePageRender page-id="front-cover" :width="240" />
+          </div>
+        </div>
         <p class="file">
           <Icon name="i-lucide-file-text" aria-hidden="true" />
-          fanzine-a4.pdf
+          {{ filename }}
         </p>
       </div>
 
       <div class="content">
         <p class="sticker">
-          {{ t('editor.ready.sticker') }}
+          {{ stickerText }}
         </p>
         <h2 class="title">
-          <span v-for="line in toLines(t('editor.ready.title'))" :key="line">{{ line }}</span>
+          <span v-for="line in headingLines" :key="line">{{ line }}</span>
         </h2>
 
         <div class="callout">
-          <Icon name="i-lucide-printer" aria-hidden="true" />
+          <Icon :name="calloutIcon" aria-hidden="true" />
           <div>
             <p class="callout-title">
-              {{ t('editor.ready.printTitle') }}
+              {{ calloutTitle }}
             </p>
             <p class="callout-text">
-              {{ t('editor.ready.printText') }}
+              {{ calloutText }}
             </p>
           </div>
         </div>
 
-        <ol class="steps">
+        <ol v-if="!isDigital" class="steps">
           <li>{{ t('editor.ready.stepFold') }}</li>
           <li>{{ t('editor.ready.stepOpen') }}</li>
         </ol>
@@ -125,6 +168,34 @@ const { isExporting, exportError } = useZineExport()
 .guide {
   width: 100%;
   max-width: 392px;
+}
+
+.cover-preview {
+  display: flex;
+  width: 100%;
+  align-items: center;
+  justify-content: center;
+  padding: 8px 10px 12px 6px;
+}
+
+.cover-frame {
+  position: relative;
+  width: min(240px, 100%);
+  aspect-ratio: 148.5 / 210;
+  overflow: hidden;
+  border: 2px solid var(--ink-dark);
+  background: #fff;
+  box-shadow: 10px 10px 0 var(--orange);
+}
+
+.cover-frame::before {
+  position: absolute;
+  inset: 0 auto 0 0;
+  z-index: 1;
+  width: 10px;
+  background: linear-gradient(to right, rgb(11 10 9 / 18%), transparent);
+  content: '';
+  pointer-events: none;
 }
 
 .file {
@@ -322,6 +393,11 @@ const { isExporting, exportError } = useZineExport()
 
   .guide {
     max-width: 260px;
+  }
+
+  .cover-frame {
+    width: min(176px, 100%);
+    box-shadow: 8px 8px 0 var(--orange);
   }
 
   .content {

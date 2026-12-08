@@ -427,11 +427,19 @@
     "title": "Revisión",
     "filled": "{filled} de {total} páginas con contenido",
     "order": "Orden de impresión correcto",
-    "options": "Opciones del PDF",
+    "options": "Imprimir y doblar (A4)",
     "guides": "Guías de corte y doblez",
     "guidesHelp": "Líneas finas para saber dónde cortar.",
     "safeMargin": "Margen seguro de 5 mm",
     "safeMarginHelp": "Evita que la impresora recorte el contenido.",
+    "digital": {
+      "title": "PDF digital",
+      "help": "Al derecho y en orden de lectura, listo para pantallas y compartir.",
+      "layoutLabel": "Formato del PDF digital",
+      "pages": "8 páginas",
+      "spreads": "5 dobles",
+      "download": "Descargar PDF digital"
+    },
     "sheetAlt": "Previsualización del pliego A4 del fanzine",
     "cut": "corte",
     "reader": {
@@ -461,7 +469,17 @@
     "stepOpen": "Abre, empuja hacia el centro y dobla como un libro.",
     "downloadAgain": "Descargar otra vez",
     "back": "Volver al editor",
-    "close": "Cerrar"
+    "close": "Cerrar",
+    "digital": {
+      "title": "Listo para\nleer y compartir.",
+      "dialogTitle": "Tu PDF digital está listo",
+      "dialogDescription": "El PDF digital se ha descargado en orden de lectura, listo para leer y compartir en cualquier pantalla.",
+      "sticker": "PDF digital descargado",
+      "pagesTitle": "8 páginas sueltas en orden de lectura",
+      "pagesText": "Portada, páginas 1 a 6 y contraportada, al derecho para móviles, tablets y ordenadores.",
+      "spreadsTitle": "Portada, 3 dobles páginas y contraportada",
+      "spreadsText": "5 páginas en orden de lectura con las interiores enfrentadas, al derecho para tablets y pantallas amplias."
+    }
   },
   "import": {
     "unnamedFile": "Archivo sin nombre",

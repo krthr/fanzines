@@ -29,7 +29,12 @@ import { useZineImageImport, type ImageInputMethod } from '~/composables/use_zin
 import { useZineDragState } from '~/composables/use_zine_drag_state'
 import { useZineEditorView } from '~/composables/use_zine_editor_view'
 import { useZineElementActions } from '~/composables/use_zine_element_actions'
-import { useZineExport, type ExportInputMethod } from '~/composables/use_zine_export'
+import type { DigitalPdfLayout } from '~/utils/export_pdf'
+import {
+  useZineExport,
+  type ExportInputMethod,
+  type PdfExportFormat,
+} from '~/composables/use_zine_export'
 import { useTrackedZinePageSelection } from '~/composables/use_tracked_zine_page_selection'
 import { useZinePageLabels } from '~/composables/use_zine_page_labels'
 import { usePageLayouts } from '~/composables/use_page_layouts'
@@ -57,7 +62,8 @@ const { trackZineEvent } = useZineAnalytics()
 const { processImageFiles } = useZineImageImport()
 const { isDragActive, markDragEnter, markDragLeave, resetDrag } = useZineDragState()
 const { removeSelected } = useZineElementActions()
-const { isExporting, exportError, exportPdf } = useZineExport()
+const { isExporting, activeExportFormat, lastExportFormat, exportError, exportPdf } =
+  useZineExport()
 const { selectTrackedPage } = useTrackedZinePageSelection()
 const { forgetLayouts } = usePageLayouts()
 const { pendingTemplateId, requestTemplate, cancelPendingTemplate, forgetTemplateUndo } =
@@ -95,6 +101,7 @@ let removeDesktopMediaQueryListener: (() => void) | null = null
 let preloadedFoldGuideImage: HTMLImageElement | null = null
 
 const pageTitle = computed(() => pageLabel(state.value.selectedPageId))
+const isExportingPrint = computed(() => activeExportFormat.value === 'print_sheet')
 const reviewFormat = computed(() =>
   reviewView.value === 'reader' ? t('editor.review.readerFormat') : t('editor.review.format')
 )
@@ -204,8 +211,11 @@ function backToDesign() {
   mode.value = 'design'
 }
 
-async function downloadPdf(inputMethod: ExportInputMethod) {
-  const exported = await exportPdf(inputMethod)
+async function downloadPdf(
+  inputMethod: ExportInputMethod,
+  format: PdfExportFormat = 'print_sheet'
+) {
+  const exported = await exportPdf(inputMethod, format)
 
   // The export takes a moment. If the person left review meanwhile, the file still
   // downloads but the dialog stays out of their way; a download started from the
@@ -213,6 +223,11 @@ async function downloadPdf(inputMethod: ExportInputMethod) {
   if (exported && inputMethod === 'review' && mode.value === 'review') {
     isPdfReadyOpen.value = true
   }
+}
+
+async function downloadDigitalPdf(layout: DigitalPdfLayout) {
+  const format: PdfExportFormat = layout === 'spreads' ? 'digital_spreads' : 'digital_pages'
+  await downloadPdf('review', format)
 }
 
 function handleShellDragEnter(event: DragEvent) {
@@ -448,8 +463,8 @@ onBeforeUnmount(() => {
           >
             {{ t('editor.topbar.download') }}
             <Icon
-              :name="isExporting ? 'i-lucide-loader-circle' : 'i-lucide-download'"
-              :class="{ spinning: isExporting }"
+              :name="isExportingPrint ? 'i-lucide-loader-circle' : 'i-lucide-download'"
+              :class="{ spinning: isExportingPrint }"
               aria-hidden="true"
             />
           </button>
@@ -625,13 +640,13 @@ onBeforeUnmount(() => {
         </div>
 
         <div v-if="!isDesktopLayout" class="review-options ed-light">
-          <ReviewPanel />
+          <ReviewPanel @export-digital="downloadDigitalPdf" />
         </div>
       </section>
 
       <aside v-if="isDesktopLayout" class="inspector ed-light ed-scroll">
         <ElementInspector v-if="mode === 'design'" />
-        <ReviewPanel v-else />
+        <ReviewPanel v-else @export-digital="downloadDigitalPdf" />
       </aside>
 
       <template v-else>
@@ -661,7 +676,7 @@ onBeforeUnmount(() => {
 
     <PdfReadyDialog
       v-model:open="isPdfReadyOpen"
-      @download-again="downloadPdf('pdf_ready_dialog')"
+      @download-again="downloadPdf('pdf_ready_dialog', lastExportFormat)"
       @back-to-editor="backToDesign"
     />
 

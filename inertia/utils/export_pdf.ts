@@ -1,5 +1,6 @@
 import { jsPDF } from 'jspdf'
-import type { ZineState } from '~/types/zine'
+import { PAGE_IDS, type PageId, type ZineElement, type ZineState } from '../types/zine.js'
+import { ensureZineFontsLoaded } from './zine_fonts.js'
 import {
   A4_H_MM,
   A4_W_MM,
@@ -7,10 +8,63 @@ import {
   PANEL_H_MM,
   PANEL_W_MM,
   PX_PER_MM,
-} from '~/utils/zine_layout'
-import { renderSheetCanvas } from '~/utils/render_sheet'
+  READING_SPREADS,
+} from './zine_layout.js'
 
 const PDF_SAFE_MARGIN_MM = 5
+
+export const PRINT_PDF_FILENAME = 'fanzine-a4.pdf'
+
+export const DIGITAL_PAGE_W_MM = PANEL_W_MM * 2
+export const DIGITAL_PAGE_H_MM = PANEL_H_MM * 2
+export const DIGITAL_EXPORT_PIXEL_RATIO = 2
+
+export type DigitalPdfLayout = 'pages' | 'spreads'
+
+export type DigitalPdfPageSpec = {
+  pageIds: readonly PageId[]
+  widthMm: number
+  heightMm: number
+  orientation: 'portrait' | 'landscape'
+}
+
+export const DIGITAL_PDF_FILENAMES: Record<DigitalPdfLayout, string> = {
+  pages: 'fanzine-digital.pdf',
+  spreads: 'fanzine-digital-spreads.pdf',
+}
+
+export function getDigitalPdfFilename(layout: DigitalPdfLayout): string {
+  return DIGITAL_PDF_FILENAMES[layout]
+}
+
+export function getDigitalPdfPageSpecs(layout: DigitalPdfLayout): DigitalPdfPageSpec[] {
+  if (layout === 'pages') {
+    return PAGE_IDS.map((pageId) => ({
+      pageIds: [pageId],
+      widthMm: DIGITAL_PAGE_W_MM,
+      heightMm: DIGITAL_PAGE_H_MM,
+      orientation: 'portrait',
+    }))
+  }
+
+  return READING_SPREADS.map(([left, right]) => {
+    const pageIds = [left, right].filter((pageId): pageId is PageId => pageId !== null)
+    const isSpread = pageIds.length === 2
+
+    return {
+      pageIds,
+      widthMm: isSpread ? DIGITAL_PAGE_W_MM * 2 : DIGITAL_PAGE_W_MM,
+      heightMm: DIGITAL_PAGE_H_MM,
+      orientation: isSpread ? 'landscape' : 'portrait',
+    }
+  })
+}
+
+function getPageElements(state: ZineState, pageId: PageId): ZineElement[] {
+  return state.pageElementIds[pageId]
+    .map((id) => state.elements[id])
+    .filter((element): element is ZineElement => Boolean(element))
+}
 
 type PdfSheetPlacement = {
   x: number
@@ -73,9 +127,15 @@ export type ExportPdfOptions = {
   filename?: string
 }
 
+export type ExportDigitalPdfOptions = {
+  layout?: DigitalPdfLayout
+  filename?: string
+}
+
 export async function exportZinePdf(state: ZineState, options: ExportPdfOptions = {}) {
   if (typeof window === 'undefined') return
 
+  const { renderSheetCanvas } = await import('./render_sheet.js')
   const canvas = await renderSheetCanvas(state, {
     pxPerMm: PX_PER_MM,
     pixelRatio: EXPORT_PIXEL_RATIO,
@@ -97,5 +157,55 @@ export async function exportZinePdf(state: ZineState, options: ExportPdfOptions 
     drawPdfGuides(pdf, placement)
   }
 
-  pdf.save(options.filename ?? 'fanzine-a4.pdf')
+  pdf.save(options.filename ?? PRINT_PDF_FILENAME)
+}
+
+export async function exportDigitalZinePdf(
+  state: ZineState,
+  options: ExportDigitalPdfOptions = {}
+) {
+  if (typeof window === 'undefined') return
+
+  const layout = options.layout ?? 'pages'
+  const specs = getDigitalPdfPageSpecs(layout)
+  if (specs.length === 0) return
+
+  const allElements = PAGE_IDS.flatMap((pageId) => getPageElements(state, pageId))
+  await ensureZineFontsLoaded(allElements)
+
+  const { renderPageCanvas } = await import('./render_page.js')
+  const renderWidthPx = Math.round(DIGITAL_PAGE_W_MM * PX_PER_MM)
+  const firstSpec = specs[0]
+  const pdf = new jsPDF({
+    orientation: firstSpec.orientation,
+    unit: 'mm',
+    format: [firstSpec.widthMm, firstSpec.heightMm],
+    compress: true,
+  })
+
+  for (const [specIndex, spec] of specs.entries()) {
+    if (specIndex > 0) {
+      pdf.addPage([spec.widthMm, spec.heightMm], spec.orientation)
+    }
+
+    for (const [pageIndex, pageId] of spec.pageIds.entries()) {
+      const canvas = await renderPageCanvas(getPageElements(state, pageId), {
+        width: renderWidthPx,
+        pixelRatio: DIGITAL_EXPORT_PIXEL_RATIO,
+        pageStyle: state.pageStyles[pageId],
+      })
+      if (!canvas) return
+
+      pdf.addImage(
+        canvas,
+        'PNG',
+        pageIndex * DIGITAL_PAGE_W_MM,
+        0,
+        DIGITAL_PAGE_W_MM,
+        DIGITAL_PAGE_H_MM
+      )
+    }
+  }
+
+  pdf.save(options.filename ?? getDigitalPdfFilename(layout))
 }

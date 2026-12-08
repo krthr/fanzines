@@ -427,11 +427,19 @@
     "title": "Revisão",
     "filled": "{filled} de {total} páginas com conteúdo",
     "order": "Ordem de impressão correta",
-    "options": "Opções do PDF",
+    "options": "Imprimir e dobrar (A4)",
     "guides": "Guias de corte e dobra",
     "guidesHelp": "Linhas finas que mostram onde cortar.",
     "safeMargin": "Margem segura de 5 mm",
     "safeMarginHelp": "Evita que a impressora corte o conteúdo.",
+    "digital": {
+      "title": "PDF digital",
+      "help": "Na posição certa e em ordem de leitura, pronto para telas e envio.",
+      "layoutLabel": "Layout do PDF digital",
+      "pages": "8 páginas",
+      "spreads": "5 duplas",
+      "download": "Baixar PDF digital"
+    },
     "sheetAlt": "Pré-visualização da folha A4 do fanzine",
     "cut": "corte",
     "reader": {
@@ -461,7 +469,17 @@
     "stepOpen": "Abra, empurre para o centro e dobre como um livro.",
     "downloadAgain": "Baixar novamente",
     "back": "Voltar ao editor",
-    "close": "Fechar"
+    "close": "Fechar",
+    "digital": {
+      "title": "Pronto para\nler e enviar.",
+      "dialogTitle": "Seu PDF digital está pronto",
+      "dialogDescription": "O PDF digital foi baixado em ordem de leitura, pronto para ler e compartilhar em qualquer tela.",
+      "sticker": "PDF digital baixado",
+      "pagesTitle": "8 páginas simples em ordem de leitura",
+      "pagesText": "Capa, páginas 1 a 6 e contracapa — na posição certa para celulares, tablets e computadores.",
+      "spreadsTitle": "Capa, 3 páginas duplas e contracapa",
+      "spreadsText": "5 páginas em ordem de leitura com as internas lado a lado — na posição certa para tablets e telas maiores."
+    }
   },
   "import": {
     "unnamedFile": "Arquivo sem nome",

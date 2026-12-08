@@ -427,11 +427,19 @@
     "title": "Vérification",
     "filled": "{filled} sur {total} pages contiennent du contenu",
     "order": "L'ordre d'impression est correct",
-    "options": "Options du PDF",
+    "options": "Imprimer et plier (A4)",
     "guides": "Repères de coupe et de pliage",
     "guidesHelp": "Lignes fines indiquant où couper.",
     "safeMargin": "Marge de sécurité de 5 mm",
     "safeMarginHelp": "Évite que l'imprimante rogne votre contenu.",
+    "digital": {
+      "title": "PDF numérique",
+      "help": "À l'endroit dans l'ordre de lecture, prêt pour les écrans et le partage.",
+      "layoutLabel": "Mise en page du PDF numérique",
+      "pages": "8 pages",
+      "spreads": "5 doubles",
+      "download": "Télécharger le PDF numérique"
+    },
     "sheetAlt": "Aperçu de la feuille A4 du fanzine",
     "cut": "couper",
     "reader": {
@@ -461,7 +469,17 @@
     "stepOpen": "Ouvrez, poussez vers le centre et pliez comme un livre.",
     "downloadAgain": "Télécharger à nouveau",
     "back": "Retour à l'éditeur",
-    "close": "Fermer"
+    "close": "Fermer",
+    "digital": {
+      "title": "Prêt à\nlire et partager.",
+      "dialogTitle": "Votre PDF numérique est prêt",
+      "dialogDescription": "Le PDF numérique a été téléchargé dans l'ordre de lecture, prêt à être lu et partagé sur tout écran.",
+      "sticker": "PDF numérique téléchargé",
+      "pagesTitle": "8 pages simples dans l'ordre de lecture",
+      "pagesText": "Couverture, pages 1 à 6 et quatrième de couverture — à l'endroit sur mobile, tablette et ordinateur.",
+      "spreadsTitle": "Couverture, 3 doubles pages et dos",
+      "spreadsText": "5 pages dans l'ordre de lecture avec les pages intérieures côte à côte — à l'endroit sur tablette et grand écran."
+    }
   },
   "import": {
     "unnamedFile": "Fichier sans nom",

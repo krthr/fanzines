@@ -835,6 +835,81 @@ test.group('Fanzines editor', () => {
     await page.assertVisible(page.getByRole('dialog', { name: 'Your zine is ready', exact: true }))
   })
 
+  test('downloads an 8-page reading-order digital PDF and re-downloads from the ready dialog', async ({
+    visit,
+    route,
+    assert,
+  }) => {
+    const page = await visit(route('localized.editor', { locale: 'en' }))
+    await page.setViewportSize({ width: 1440, height: 900 })
+
+    await page
+      .getByRole('button', { name: 'Add Classic cover to the front cover', exact: true })
+      .click()
+    await page.getByRole('button', { name: 'Review and print', exact: true }).click()
+    await page.assertVisible(page.getByTestId('sheet-preview'))
+
+    const [download] = await Promise.all([
+      page.waitForEvent('download'),
+      page.getByRole('button', { name: 'Download digital PDF', exact: true }).click(),
+    ])
+    const downloadPath = await download.path()
+
+    assert.equal(download.suggestedFilename(), 'fanzine-digital.pdf')
+    assert.isNotNull(downloadPath)
+    assert.isAbove(statSync(downloadPath!).size, 1000)
+
+    const dialog = page.getByRole('dialog', { name: 'Your digital PDF is ready', exact: true })
+    await page.assertVisible(dialog)
+    await page.assertVisible(dialog.getByText('fanzine-digital.pdf', { exact: true }))
+    await page.assertVisible(dialog.getByText('8 single pages in reading order', { exact: true }))
+
+    const [redownload] = await Promise.all([
+      page.waitForEvent('download'),
+      dialog.getByRole('button', { name: 'Download again', exact: true }).click(),
+    ])
+    const redownloadPath = await redownload.path()
+
+    assert.equal(redownload.suggestedFilename(), 'fanzine-digital.pdf')
+    assert.isNotNull(redownloadPath)
+    assert.isAbove(statSync(redownloadPath!).size, 1000)
+  })
+
+  test('switches the digital PDF layout to spreads and downloads a non-empty spreads PDF', async ({
+    visit,
+    route,
+    assert,
+  }) => {
+    const page = await visit(route('localized.editor', { locale: 'en' }))
+    await page.setViewportSize({ width: 1440, height: 900 })
+
+    await page
+      .getByRole('button', { name: 'Add Classic cover to the front cover', exact: true })
+      .click()
+    await page.getByRole('button', { name: 'Review and print', exact: true }).click()
+    await page.assertVisible(page.getByTestId('sheet-preview'))
+
+    await page
+      .getByRole('group', { name: 'Digital PDF layout', exact: true })
+      .getByRole('button', { name: '5 spreads', exact: true })
+      .click()
+
+    const [download] = await Promise.all([
+      page.waitForEvent('download'),
+      page.getByRole('button', { name: 'Download digital PDF', exact: true }).click(),
+    ])
+    const downloadPath = await download.path()
+
+    assert.equal(download.suggestedFilename(), 'fanzine-digital-spreads.pdf')
+    assert.isNotNull(downloadPath)
+    assert.isAbove(statSync(downloadPath!).size, 1000)
+
+    const dialog = page.getByRole('dialog', { name: 'Your digital PDF is ready', exact: true })
+    await page.assertVisible(dialog)
+    await page.assertVisible(dialog.getByText('fanzine-digital-spreads.pdf', { exact: true }))
+    await page.assertVisible(dialog.getByText('Cover, 3 spreads, and back cover', { exact: true }))
+  })
+
   test('defaults new text ink to white on a dark page background', async ({
     visit,
     route,
