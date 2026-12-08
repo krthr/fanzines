@@ -4,8 +4,6 @@ import type { CSSProperties } from 'vue'
 import { useI18n } from '~/composables/use_i18n'
 import { getPageNumber, type PageId } from '~/types/zine'
 import { PAGE_H, PAGE_W, READING_SPREADS } from '~/utils/zine_layout'
-import { useZineEditorView } from '~/composables/use_zine_editor_view'
-import { useZineTemplates } from '~/composables/use_zine_templates'
 import { useTrackedZinePageSelection } from '~/composables/use_tracked_zine_page_selection'
 import { useZinePageLabels } from '~/composables/use_zine_page_labels'
 import ZinePageRender from '~/components/zine/zine_page_render.vue'
@@ -29,8 +27,6 @@ const SWIPE_THRESHOLD_PX = 44
 const SWIPE_CLICK_SUPPRESS_MS = 250
 
 const { t } = useI18n()
-const { isPdfReadyOpen } = useZineEditorView()
-const { pendingTemplateId } = useZineTemplates()
 const { selectTrackedPage } = useTrackedZinePageSelection()
 const { pageLabel, pageName, pageShortLabel } = useZinePageLabels()
 
@@ -82,19 +78,9 @@ const transitionName = computed(() =>
   turnDirection.value === 'forward' ? 'flip-forward' : 'flip-backward'
 )
 
-const visiblePages = computed<Array<{ pageId: PageId; side: 'left' | 'right' }>>(() => {
+const visiblePages = computed<PageId[]>(() => {
   const spread = currentSpread.value
-  const pages: Array<{ pageId: PageId; side: 'left' | 'right' }> = []
-
-  if (spread.left) {
-    pages.push({ pageId: spread.left, side: 'left' })
-  }
-
-  if (spread.right) {
-    pages.push({ pageId: spread.right, side: 'right' })
-  }
-
-  return pages
+  return [spread.left, spread.right].filter((pageId): pageId is PageId => pageId !== null)
 })
 
 const pageWidth = computed(() => {
@@ -182,7 +168,6 @@ function handleStagePointerCancel() {
 function handleKeydown(event: KeyboardEvent) {
   if (event.metaKey || event.ctrlKey || event.altKey) return
   if (event.key !== 'ArrowLeft' && event.key !== 'ArrowRight') return
-  if (isPdfReadyOpen.value || pendingTemplateId.value !== null) return
 
   const target = event.target as HTMLElement | null
   const isTyping = target?.matches(
@@ -231,12 +216,16 @@ onMounted(() => {
   }
 
   window.addEventListener('keydown', handleKeydown)
+  window.addEventListener('pointerup', handleStagePointerUp)
+  window.addEventListener('pointercancel', handleStagePointerCancel)
 })
 
 onBeforeUnmount(() => {
   resizeObserver?.disconnect()
   resizeObserver = null
   window.removeEventListener('keydown', handleKeydown)
+  window.removeEventListener('pointerup', handleStagePointerUp)
+  window.removeEventListener('pointercancel', handleStagePointerCancel)
 })
 </script>
 
@@ -248,13 +237,7 @@ onBeforeUnmount(() => {
     :aria-label="t('editor.review.reader.label')"
     data-testid="reader-preview"
   >
-    <div
-      ref="stageRef"
-      class="reader-stage"
-      @pointerdown="handleStagePointerDown"
-      @pointerup="handleStagePointerUp"
-      @pointercancel="handleStagePointerCancel"
-    >
+    <div ref="stageRef" class="reader-stage" @pointerdown="handleStagePointerDown">
       <div class="reader-viewport">
         <Transition :name="transitionName" mode="out-in">
           <div
@@ -265,21 +248,19 @@ onBeforeUnmount(() => {
               'is-front': currentSpread.index === 0,
               'is-back': currentSpread.index === READING_SPREADS.length - 1,
             }"
-            :data-spread="currentSpread.index"
           >
             <button
-              v-for="entry in visiblePages"
-              :key="entry.pageId"
+              v-for="pageId in visiblePages"
+              :key="pageId"
               type="button"
               class="reader-page"
-              :class="`is-${entry.side}`"
               :style="pageBoxStyle"
-              :aria-label="t('editor.canvas.editPage', { page: pageName(entry.pageId) })"
-              :title="t('editor.canvas.editPage', { page: pageName(entry.pageId) })"
-              :data-testid="`reader-page-${entry.pageId}`"
-              @click="choosePage(entry.pageId)"
+              :aria-label="t('editor.canvas.editPage', { page: pageName(pageId) })"
+              :title="t('editor.canvas.editPage', { page: pageName(pageId) })"
+              :data-testid="`reader-page-${pageId}`"
+              @click="choosePage(pageId)"
             >
-              <ZinePageRender :page-id="entry.pageId" :width="pageWidth" />
+              <ZinePageRender :page-id="pageId" :width="pageWidth" />
               <span class="page-edit-badge" aria-hidden="true">
                 {{ t('editor.review.reader.editBadge') }}
               </span>
@@ -292,7 +273,7 @@ onBeforeUnmount(() => {
     </div>
 
     <div class="reader-footer">
-      <div class="reader-meta" aria-live="polite" data-testid="reader-spread-status">
+      <div class="reader-meta" aria-live="polite">
         <strong class="reader-spread-title">{{ currentSpread.fullLabel }}</strong>
         <span class="reader-spread-position">
           {{
@@ -328,7 +309,6 @@ onBeforeUnmount(() => {
             :class="{ 'is-active': spread.index === spreadIndex }"
             :aria-pressed="spread.index === spreadIndex"
             :aria-label="spread.fullLabel"
-            :data-testid="`reader-step-${spread.index}`"
             @click="goToSpread(spread.index)"
           >
             {{ spread.shortLabel }}
@@ -620,9 +600,11 @@ onBeforeUnmount(() => {
 }
 
 .reader-steps .ed-segment-item {
+  display: block;
   min-width: 0;
   padding: 8px 6px;
   overflow: hidden;
+  text-align: center;
   text-overflow: ellipsis;
 }
 

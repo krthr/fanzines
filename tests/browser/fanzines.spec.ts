@@ -758,6 +758,58 @@ test.group('Fanzines editor', () => {
     await page.assertVisible(page.getByTestId('reader-page-p2'))
   })
 
+  test('turns review reader spreads on horizontal swipe without opening the editor', async ({
+    visit,
+    route,
+  }) => {
+    const page = await visit(route('localized.editor', { locale: 'en' }))
+    await page.setViewportSize({ width: 1440, height: 900 })
+
+    await page.getByRole('button', { name: 'Review and print', exact: true }).click()
+    await page.getByRole('button', { name: 'Reader', exact: true }).click()
+
+    const coverButton = page.getByTestId('reader-page-front-cover')
+    await page.assertVisible(coverButton)
+
+    // Swipe within the cover button: turns the page and suppresses the trailing edit click.
+    await coverButton.dragTo(coverButton, {
+      sourcePosition: { x: 180, y: 120 },
+      targetPosition: { x: 40, y: 120 },
+    })
+
+    await page.assertVisible(page.getByTestId('reader-preview'))
+    await page.assertVisible(page.getByTestId('reader-page-p1'))
+    await page.assertVisible(page.getByTestId('reader-page-p2'))
+
+    // Swipe that ends outside the reader stage (in the sidebar) still turns the spread.
+    await page.getByTestId('reader-page-p1').dragTo(page.getByTestId('page-tile-p3'))
+
+    await page.assertVisible(page.getByTestId('reader-preview'))
+    await page.assertVisible(page.getByTestId('reader-page-p3'))
+    await page.assertVisible(page.getByTestId('reader-page-p4'))
+  })
+
+  test('ignores reader arrow keys while the PDF ready dialog is open', async ({ visit, route }) => {
+    const page = await visit(route('localized.editor', { locale: 'en' }))
+    await page.setViewportSize({ width: 1440, height: 900 })
+
+    await page.getByRole('button', { name: 'Review and print', exact: true }).click()
+    await page.getByRole('button', { name: 'Reader', exact: true }).click()
+    await page.assertVisible(page.getByTestId('reader-page-front-cover'))
+
+    const downloadPromise = page.waitForEvent('download')
+    await page.getByRole('button', { name: 'Download PDF', exact: true }).click()
+    await downloadPromise
+
+    const dialog = page.getByRole('dialog', { name: 'Your zine is ready', exact: true })
+    await page.assertVisible(dialog)
+
+    await page.keyboard.press('ArrowRight')
+    await page.getByRole('button', { name: 'Close', exact: true }).click()
+    await page.assertNotVisible(dialog)
+    await page.assertVisible(page.getByTestId('reader-page-front-cover'))
+  })
+
   test('downloads a non-empty A4 PDF and opens the fold-guide dialog', async ({
     visit,
     route,
