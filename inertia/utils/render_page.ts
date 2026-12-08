@@ -1,17 +1,17 @@
 import { Group } from 'konva/lib/Group'
 import { Layer } from 'konva/lib/Layer'
 import { Stage } from 'konva/lib/Stage'
-import { Rect } from 'konva/lib/shapes/Rect'
-import type { ZineElement } from '~/types/zine'
+import type { PageStyle, ZineElement } from '~/types/zine'
 import { PAGE_H, PAGE_W } from '~/utils/zine_layout'
 import { createOffscreenContainer } from '~/utils/render_sheet'
-import { renderElementsIntoGroup } from '~/utils/render_zine'
+import { renderElementsIntoGroup, renderPageBackgroundIntoGroup } from '~/utils/render_zine'
 import { ensureZineFontsLoaded } from '~/utils/zine_fonts'
 
 type RenderPageOptions = {
   // Width of the page in CSS pixels; the height follows the panel ratio.
   width: number
   pixelRatio?: number
+  pageStyle?: PageStyle
 }
 
 // Renders one page with the same nodes the sheet and the PDF use, so thumbnails
@@ -33,16 +33,7 @@ export async function renderPageCanvas(elements: ZineElement[], options: RenderP
 
     stage.add(layer)
     layer.add(root)
-    root.add(
-      new Rect({
-        x: 0,
-        y: 0,
-        width: PAGE_W,
-        height: PAGE_H,
-        fill: '#ffffff',
-        listening: false,
-      })
-    )
+    renderPageBackgroundIntoGroup(root, options.pageStyle)
 
     await renderElementsIntoGroup(root, elements)
     layer.draw()

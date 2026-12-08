@@ -185,6 +185,28 @@
     "line": "Ligne",
     "pattern": "Papier"
   },
+  "page": {
+    "title": "Fond de page",
+    "color": "Couleur",
+    "colorLabel": "Couleur de fond de la page",
+    "texture": "Texture du papier",
+    "textureLabel": "Texture de papier de la page",
+    "applyToAll": "Appliquer à toutes les pages",
+    "textures": {
+      "none": "Uni",
+      "paper-grain": "Grain",
+      "newsprint": "Journal",
+      "kraft": "Kraft"
+    },
+    "colors": {
+      "white": "Blanc",
+      "cream": "Crème chaud",
+      "newsprint": "Papier journal",
+      "kraft": "Kraft",
+      "acid": "Jaune acide",
+      "ink": "Noir encre"
+    }
+  },
   "layouts": {
     "title": "Modèles",
     "intro": "Cliquez pour ajouter à {page}, ou glissez sur n'importe quelle page.",

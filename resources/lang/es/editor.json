@@ -185,6 +185,28 @@
     "line": "Línea",
     "pattern": "Papel"
   },
+  "page": {
+    "title": "Fondo de página",
+    "color": "Color",
+    "colorLabel": "Color de fondo de la página",
+    "texture": "Textura de papel",
+    "textureLabel": "Textura de papel de la página",
+    "applyToAll": "Aplicar a todas las páginas",
+    "textures": {
+      "none": "Liso",
+      "paper-grain": "Grano",
+      "newsprint": "Prensa",
+      "kraft": "Kraft"
+    },
+    "colors": {
+      "white": "Blanco",
+      "cream": "Crema cálido",
+      "newsprint": "Papel prensa",
+      "kraft": "Kraft",
+      "acid": "Amarillo ácido",
+      "ink": "Negro tinta"
+    }
+  },
   "layouts": {
     "title": "Diseños",
     "intro": "Un clic lo añade a {page}; también puedes arrastrarlo a cualquier página.",

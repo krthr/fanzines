@@ -16,6 +16,7 @@ import { MIN_PATTERN_SPACING, PATTERN_PRESETS, hasPaint } from '~/utils/zine_sha
 import { useZineStore } from '~/composables/use_zine_store'
 import ColorPicker from '~/components/zine/color_picker.vue'
 import FontPicker from '~/components/zine/font_picker.vue'
+import PageBackgroundPanel from '~/components/zine/page_background_panel.vue'
 import PageLayoutPicker from '~/components/zine/page_layout_picker.vue'
 import Icon from '~/components/ui/icon.vue'
 import {
@@ -285,6 +286,7 @@ function strokeLabel(element: ZineElement) {
     :class="{ 'is-dense': selectedElement && selectedElement.type !== 'image' }"
   >
     <template v-if="!selectedElement">
+      <PageBackgroundPanel />
       <PageLayoutPicker @applied="emit('layout-applied')" />
       <p class="note">
         {{ t('editor.inspector.empty') }}

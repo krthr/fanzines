@@ -2,6 +2,7 @@
 import { computed, nextTick, ref, useId } from 'vue'
 import { useI18n } from '~/composables/use_i18n'
 import { NO_PAINT, TEXT_COLOR_OPTIONS } from '~/types/zine'
+import { isDarkBackgroundColor, parseHex } from '~/utils/page_background'
 import Icon from '~/components/ui/icon.vue'
 import ColorWheel from '~/components/ui/color_wheel.vue'
 
@@ -15,10 +16,6 @@ const colorNames: Record<PresetColor, string> = {
   '#e9ff5c': 'acid',
   '#2f5bea': 'blue',
 }
-
-// Below this luminance the palette icon on the custom swatch turns cream: from here
-// down, cream contrasts more than ink with the colour behind it.
-const DARK_COLOR_LUMINANCE = 0.18
 
 // A text's colour, a shape's fill or stroke. Colours are stored as lowercase '#rrggbb',
 // like the presets, and 'transparent' when "None" is picked.
@@ -34,6 +31,10 @@ const props = defineProps<{
   noneDisabled?: boolean
   // The label sits above the swatches, which then take the whole width.
   stacked?: boolean
+  // Optional preset swatch colors; defaults to TEXT_COLOR_OPTIONS.
+  presets?: readonly string[]
+  // Optional localized names keyed by lowercase '#rrggbb' preset hex.
+  presetLabels?: Record<string, string>
 }>()
 
 // The custom picker opens on ink when no colour is set.
@@ -47,33 +48,18 @@ const customOpen = ref(false)
 const customButton = ref<HTMLButtonElement | null>(null)
 const panel = ref<HTMLElement | null>(null)
 
-// '#abc', 'abc', '#aabbcc' or 'aabbcc', in any case, becomes '#aabbcc'.
-function parseHex(value: string) {
-  const digits = value.trim().replace(/^#/, '').toLowerCase()
-  if (/^[\da-f]{3}$/.test(digits)) {
-    return `#${[...digits].map((digit) => digit + digit).join('')}`
-  }
-  return /^[\da-f]{6}$/.test(digits) ? `#${digits}` : null
-}
-
-function luminance(hex: string) {
-  const channel = (start: number) => {
-    const value = Number.parseInt(hex.slice(start, start + 2), 16) / 255
-    return value <= 0.04045 ? value / 12.92 : ((value + 0.055) / 1.055) ** 2.4
-  }
-
-  return 0.2126 * channel(1) + 0.7152 * channel(3) + 0.0722 * channel(5)
-}
-
+const activePresets = computed(() => props.presets ?? TEXT_COLOR_OPTIONS)
 const currentHex = computed(() => parseHex(color.value))
 const isNone = computed(() => color.value === NO_PAINT)
 const isCustom = computed(
-  () => !isNone.value && !TEXT_COLOR_OPTIONS.some((preset) => preset === color.value.toLowerCase())
+  () =>
+    !isNone.value &&
+    !activePresets.value.some((preset) => preset.toLowerCase() === color.value.toLowerCase())
 )
 const hexLabel = computed(
   () => currentHex.value?.toUpperCase() ?? (isNone.value ? '' : color.value)
 )
-const swatchCount = computed(() => TEXT_COLOR_OPTIONS.length + (props.noneLabel ? 2 : 1))
+const swatchCount = computed(() => activePresets.value.length + (props.noneLabel ? 2 : 1))
 
 const customLabel = computed(() =>
   isCustom.value
@@ -83,10 +69,7 @@ const customLabel = computed(() =>
 
 const customStyle = computed(() => (isCustom.value ? { background: color.value } : undefined))
 const customOnDark = computed(
-  () =>
-    isCustom.value &&
-    currentHex.value !== null &&
-    luminance(currentHex.value) < DARK_COLOR_LUMINANCE
+  () => isCustom.value && currentHex.value !== null && isDarkBackgroundColor(currentHex.value)
 )
 
 function choose(value: string) {
@@ -98,8 +81,19 @@ function pick(value: string | undefined) {
   if (hex) choose(hex)
 }
 
-function presetLabel(preset: PresetColor) {
-  return t(`editor.inspector.colors.${colorNames[preset]}`)
+function presetLabel(preset: string) {
+  const normalized = preset.toLowerCase()
+
+  if (props.presetLabels?.[normalized]) {
+    return props.presetLabels[normalized]
+  }
+
+  const defaultKey = colorNames[normalized as PresetColor]
+  if (defaultKey) {
+    return t(`editor.inspector.colors.${defaultKey}`)
+  }
+
+  return preset.toUpperCase()
 }
 
 // The field applies a colour as soon as its six digits are in; shorter codes wait for
@@ -168,10 +162,10 @@ function closeCustom(event: KeyboardEvent) {
             </span>
           </label>
           <label
-            v-for="preset in TEXT_COLOR_OPTIONS"
+            v-for="preset in activePresets"
             :key="preset"
             class="swatch"
-            :class="{ 'is-active': color.toLowerCase() === preset }"
+            :class="{ 'is-active': color.toLowerCase() === preset.toLowerCase() }"
             :title="presetLabel(preset)"
           >
             <input
@@ -179,7 +173,7 @@ function closeCustom(event: KeyboardEvent) {
               class="sr-only"
               :name="`${id}-color`"
               :aria-label="presetLabel(preset)"
-              :checked="color.toLowerCase() === preset"
+              :checked="color.toLowerCase() === preset.toLowerCase()"
               @change="choose(preset)"
             />
             <span :style="{ background: preset }" />

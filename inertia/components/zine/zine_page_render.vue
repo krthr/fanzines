@@ -29,7 +29,11 @@ const elements = computed(() =>
     .filter((element): element is ZineElement => Boolean(element))
 )
 
-const renderKey = computed(() => `${props.width}|${JSON.stringify(elements.value)}`)
+const pageStyle = computed(() => state.value.pageStyles[props.pageId])
+
+const renderKey = computed(
+  () => `${props.width}|${JSON.stringify(pageStyle.value)}|${JSON.stringify(elements.value)}`
+)
 
 async function render() {
   const version = ++renderVersion
@@ -38,6 +42,7 @@ async function render() {
     const rendered = await renderPageCanvas(elements.value, {
       width: props.width,
       pixelRatio: Math.min(window.devicePixelRatio || 1, MAX_PIXEL_RATIO),
+      pageStyle: pageStyle.value,
     })
     const canvas = canvasRef.value
 
@@ -92,7 +97,12 @@ watch(renderKey, () => scheduleRender(), { flush: 'post' })
 </script>
 
 <template>
-  <canvas ref="canvasRef" class="page-render" aria-hidden="true" />
+  <canvas
+    ref="canvasRef"
+    class="page-render"
+    :style="{ background: pageStyle.backgroundColor }"
+    aria-hidden="true"
+  />
 </template>
 
 <style scoped>

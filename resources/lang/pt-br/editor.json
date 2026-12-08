@@ -185,6 +185,28 @@
     "line": "Linha",
     "pattern": "Papel"
   },
+  "page": {
+    "title": "Fundo da página",
+    "color": "Cor",
+    "colorLabel": "Cor de fundo da página",
+    "texture": "Textura do papel",
+    "textureLabel": "Textura de papel da página",
+    "applyToAll": "Aplicar a todas as páginas",
+    "textures": {
+      "none": "Liso",
+      "paper-grain": "Grão",
+      "newsprint": "Jornal",
+      "kraft": "Kraft"
+    },
+    "colors": {
+      "white": "Branco",
+      "cream": "Creme quente",
+      "newsprint": "Papel jornal",
+      "kraft": "Kraft",
+      "acid": "Amarelo ácido",
+      "ink": "Preto tinta"
+    }
+  },
   "layouts": {
     "title": "Layouts",
     "intro": "Clique em um para adicionar em {page}, ou arraste para qualquer página.",

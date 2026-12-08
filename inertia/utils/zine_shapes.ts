@@ -31,8 +31,8 @@ export function hasPaint(paint: string | undefined): paint is string {
 }
 
 // What "+ Shape" adds: centred on the page, an ink outline with no fill.
-export function createShapeDraft(kind: ShapeKind): ZineElementDraft {
-  const base = { rotation: 0, opacity: 1, stroke: SHAPE_INK, strokeWidth: DEFAULT_STROKE_WIDTH }
+export function createShapeDraft(kind: ShapeKind, stroke = SHAPE_INK): ZineElementDraft {
+  const base = { rotation: 0, opacity: 1, stroke, strokeWidth: DEFAULT_STROKE_WIDTH }
 
   if (kind === 'line') {
     const length = mmToUnits(50)

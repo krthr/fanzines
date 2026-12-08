@@ -426,6 +426,69 @@ test.group('Fanzines editor', () => {
     await page.assertVisible(page.getByRole('dialog', { name: 'Your zine is ready', exact: true }))
   })
 
+  test('applies page background color and paper texture across pages, defaults dark-page ink to white, and resets cleanly', async ({
+    visit,
+    route,
+    assert,
+  }) => {
+    const page = await visit(route('localized.editor', { locale: 'en' }))
+    await page.setViewportSize({ width: 1440, height: 900 })
+
+    const applyAllButton = page.getByRole('button', { name: 'Apply to all pages', exact: true })
+    await page.assertDisabled(applyAllButton)
+
+    // Pick dark paper color and Kraft texture on the front cover.
+    await page
+      .getByRole('radiogroup', { name: 'Page background color', exact: true })
+      .getByRole('radio', { name: 'Ink black', exact: true })
+      .click({ force: true })
+    await page
+      .getByRole('radiogroup', { name: 'Page paper texture', exact: true })
+      .getByRole('radio', { name: 'Kraft', exact: true })
+      .click({ force: true })
+
+    // Even with zero elements, the styled thumbnail renders a live canvas preview.
+    await page.assertVisible(page.getByTestId('page-tile-front-cover').locator('canvas'))
+    await page.assertNotDisabled(applyAllButton)
+
+    // Adding text on dark paper defaults to white ink so it stays visible.
+    await page.getByRole('button', { name: 'Text', exact: true }).click()
+    await page.keyboard.press('ControlOrMeta+Enter')
+
+    const whiteSwatch = page
+      .getByRole('radiogroup', { name: 'Text color', exact: true })
+      .getByRole('radio', { name: 'White', exact: true })
+    assert.isTrue(await whiteSwatch.isChecked())
+
+    // Deselect to return to page background controls and apply style to all 8 pages.
+    await page.keyboard.press('Escape')
+    await applyAllButton.click()
+    await page.assertDisabled(applyAllButton)
+    await page.assertVisible(page.getByTestId('page-tile-p1').locator('canvas'))
+
+    // Export PDF with colored + textured pages.
+    await page.getByRole('button', { name: 'Review and print', exact: true }).click()
+    await page.assertVisible(page.getByTestId('sheet-preview').locator('img'))
+    const [download] = await Promise.all([
+      page.waitForEvent('download'),
+      page.getByRole('button', { name: 'Download PDF', exact: true }).click(),
+    ])
+    const downloadPath = await download.path()
+    assert.isNotNull(downloadPath)
+    assert.isAbove(statSync(downloadPath!).size, 1000)
+
+    // Resetting clears all backgrounds back to white/clean.
+    await page.getByRole('button', { name: 'Back to the editor', exact: true }).click()
+    page.once('dialog', (dialog) => dialog.accept())
+    await page.getByRole('button', { name: 'Reset zine', exact: true }).click()
+
+    const whitePaperSwatch = page
+      .getByRole('radiogroup', { name: 'Page background color', exact: true })
+      .getByRole('radio', { name: 'White', exact: true })
+    assert.isTrue(await whitePaperSwatch.isChecked())
+    await page.assertDisabled(applyAllButton)
+  })
+
   test('opens mobile menus, preserves drawer on inner Escape, and closes drawer cleanly', async ({
     visit,
     route,

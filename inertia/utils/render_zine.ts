@@ -3,9 +3,10 @@ import { Shape } from 'konva/lib/Shape'
 import { Image as KonvaImage } from 'konva/lib/shapes/Image'
 import { Rect } from 'konva/lib/shapes/Rect'
 import { Text as KonvaText } from 'konva/lib/shapes/Text'
-import type { ImageElement, TextElement, ZineElement } from '~/types/zine'
+import type { ImageElement, PageStyle, TextElement, ZineElement } from '~/types/zine'
 import { loadCachedHtmlImage } from '~/utils/zine_image_cache'
 import { getFontCssStack } from '~/utils/zine_fonts'
+import { pageBackgroundRectConfig, pageTextureRectConfig } from '~/utils/page_background'
 import {
   circleNodeConfig,
   lineNodeConfig,
@@ -90,6 +91,15 @@ export async function createElementNode(element: ZineElement) {
     case 'pattern':
       return new Shape({ ...patternNodeConfig(element), listening: false })
   }
+}
+
+export function renderPageBackgroundIntoGroup(group: Group, style?: PageStyle) {
+  group.add(new Rect(pageBackgroundRectConfig(style)))
+
+  const textureConfig = pageTextureRectConfig(style)
+  if (!textureConfig) return
+
+  group.add(new Rect(textureConfig))
 }
 
 export async function renderElementsIntoGroup(group: Group, elements: ZineElement[]) {

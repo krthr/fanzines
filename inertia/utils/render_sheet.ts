@@ -14,7 +14,7 @@ import {
   PANEL_W_MM,
   getImposedGroupTransform,
 } from '~/utils/zine_layout'
-import { renderElementsIntoGroup } from '~/utils/render_zine'
+import { renderElementsIntoGroup, renderPageBackgroundIntoGroup } from '~/utils/render_zine'
 import { ensureZineFontsLoaded } from '~/utils/zine_fonts'
 
 type RenderSheetOptions = {
@@ -68,16 +68,7 @@ async function renderSheetIntoRoot(root: Group, state: ZineState) {
       listening: false,
     })
 
-    pageGroup.add(
-      new Rect({
-        x: 0,
-        y: 0,
-        width: PAGE_W,
-        height: PAGE_H,
-        fill: '#ffffff',
-        listening: false,
-      })
-    )
+    renderPageBackgroundIntoGroup(pageGroup, state.pageStyles[pageId])
 
     await renderElementsIntoGroup(pageGroup, getPageElements(state, pageId))
     root.add(pageGroup)
