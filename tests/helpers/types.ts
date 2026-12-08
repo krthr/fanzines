@@ -24,3 +24,27 @@ export type PdfObject = {
   dict: string
   stream: Buffer | null
 }
+
+export type ZipArchiveEntry = {
+  name: string
+  flags: number
+  compressionMethod: number
+  crc32: number
+  compressedSize: number
+  uncompressedSize: number
+  data: Uint8Array
+}
+
+export type ZipPngEntryInfo = {
+  name: string
+  width: number
+  height: number
+  size: number
+  crcValid: boolean
+  hasPngSignature: boolean
+}
+
+export type ZipPngArchiveInfo = {
+  entryCount: number
+  entries: ZipPngEntryInfo[]
+}

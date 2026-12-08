@@ -20,7 +20,8 @@
     "reviewAndPrint": "Review and print",
     "backToDesign": "Back to editing",
     "download": "Download PDF",
-    "downloadDigital": "Download digital PDF"
+    "downloadDigital": "Download digital PDF",
+    "downloadZip": "Download ZIP"
   },
   "canvas": {
     "label": "Page",
@@ -447,6 +448,21 @@
       "pagesHelp": "One page per screen, from front cover to back cover.",
       "spreadsHelp": "Front cover, 3 facing spreads, and back cover."
     },
+    "social": {
+      "title": "Social carousel (ZIP)",
+      "help": "5 PNG slides framed for Instagram and social posts.",
+      "aspectLabel": "Slide ratio",
+      "portrait": "4:5",
+      "square": "1:1",
+      "portraitHelp": "1080 × 1350 px · 5 PNG slides in ZIP",
+      "squareHelp": "1080 × 1080 px · 5 PNG slides in ZIP",
+      "backdropLabel": "Backdrop",
+      "backdrops": {
+        "studio": "Dark",
+        "paper": "Paper",
+        "white": "White"
+      }
+    },
     "sheetAlt": "Preview of the zine's A4 sheet",
     "cut": "cut",
     "reader": {
@@ -462,7 +478,8 @@
     }
   },
   "export": {
-    "failed": "The PDF could not be generated. Check the images you uploaded and try again."
+    "failed": "The PDF could not be generated. Check the images you uploaded and try again.",
+    "socialFailed": "The carousel ZIP could not be generated. Check the images you uploaded and try again."
   },
   "ready": {
     "title": "Your zine\nis ready.",
@@ -486,6 +503,14 @@
       "pagesText": "Front cover, pages 1 to 6, and back cover — right-side up for phones, tablets, and computers.",
       "spreadsTitle": "Cover, 3 spreads, and back cover",
       "spreadsText": "5 pages in reading order with facing inner pages side by side — right-side up for tablets and wide screens."
+    },
+    "social": {
+      "title": "Ready to\npost & share.",
+      "dialogTitle": "Your carousel ZIP is ready",
+      "dialogDescription": "The ZIP archive with 5 PNG slides has been downloaded, ready to unzip and post as a carousel.",
+      "sticker": "ZIP downloaded",
+      "calloutTitle": "5 PNG slides · {width} × {height} px",
+      "calloutText": "Cover, 3 spreads, and back cover — unzip and select all 5 slides in order for Instagram or social posts."
     }
   },
   "import": {

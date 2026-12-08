@@ -20,7 +20,8 @@
     "reviewAndPrint": "Revisar e imprimir",
     "backToDesign": "Voltar à edição",
     "download": "Baixar PDF",
-    "downloadDigital": "Baixar PDF digital"
+    "downloadDigital": "Baixar PDF digital",
+    "downloadZip": "Baixar ZIP"
   },
   "canvas": {
     "label": "Página",
@@ -447,6 +448,21 @@
       "pagesHelp": "Uma página por tela, da capa à contracapa.",
       "spreadsHelp": "Capa, 3 páginas duplas lado a lado e contracapa."
     },
+    "social": {
+      "title": "Carrossel social (ZIP)",
+      "help": "5 slides PNG prontos para Instagram e redes sociais.",
+      "aspectLabel": "Proporção",
+      "portrait": "4:5",
+      "square": "1:1",
+      "portraitHelp": "1080 × 1350 px · 5 slides PNG em ZIP",
+      "squareHelp": "1080 × 1080 px · 5 slides PNG em ZIP",
+      "backdropLabel": "Fundo",
+      "backdrops": {
+        "studio": "Escuro",
+        "paper": "Papel",
+        "white": "Branco"
+      }
+    },
     "sheetAlt": "Pré-visualização da folha A4 do fanzine",
     "cut": "corte",
     "reader": {
@@ -462,7 +478,8 @@
     }
   },
   "export": {
-    "failed": "Não foi possível gerar o PDF. Confira as imagens enviadas e tente novamente."
+    "failed": "Não foi possível gerar o PDF. Confira as imagens enviadas e tente novamente.",
+    "socialFailed": "Não foi possível gerar o ZIP do carrossel. Confira as imagens enviadas e tente novamente."
   },
   "ready": {
     "title": "Seu fanzine\nestá pronto.",
@@ -486,6 +503,14 @@
       "pagesText": "Capa, páginas 1 a 6 e contracapa — na posição certa para celulares, tablets e computadores.",
       "spreadsTitle": "Capa, 3 páginas duplas e contracapa",
       "spreadsText": "5 páginas em ordem de leitura com as internas lado a lado — na posição certa para tablets e telas maiores."
+    },
+    "social": {
+      "title": "Pronto para\npostar.",
+      "dialogTitle": "Seu carrossel ZIP está pronto",
+      "dialogDescription": "O arquivo ZIP com 5 slides PNG foi baixado, pronto para descompactar e publicar em carrossel.",
+      "sticker": "ZIP baixado",
+      "calloutTitle": "5 slides PNG · {width} × {height} px",
+      "calloutText": "Capa, 3 páginas duplas e contracapa — descompacte e selecione os 5 slides em ordem no Instagram ou redes."
     }
   },
   "import": {

@@ -61,7 +61,14 @@ const { trackZineEvent } = useZineAnalytics()
 const { processImageFiles } = useZineImageImport()
 const { isDragActive, markDragEnter, markDragLeave, resetDrag } = useZineDragState()
 const { removeSelected } = useZineElementActions()
-const { isExporting, lastExportFormat, exportError, exportPdf } = useZineExport()
+const {
+  isExporting,
+  lastExportFormat,
+  lastSocialAspect,
+  lastSocialBackdrop,
+  exportError,
+  exportPdf,
+} = useZineExport()
 const { selectTrackedPage } = useTrackedZinePageSelection()
 const { forgetLayouts } = usePageLayouts()
 const { pendingTemplateId, requestTemplate, cancelPendingTemplate, forgetTemplateUndo } =
@@ -71,6 +78,8 @@ const {
   reviewView,
   exportMode,
   digitalLayout,
+  socialAspect,
+  socialBackdrop,
   prefersSpread,
   isPdfReadyOpen,
   isEditingText,
@@ -103,10 +112,12 @@ let preloadedFoldGuideImage: HTMLImageElement | null = null
 const pageTitle = computed(() => pageLabel(state.value.selectedPageId))
 const activeReviewExportFormat = computed<PdfExportFormat>(() => {
   if (exportMode.value === 'print') return 'print_sheet'
+  if (exportMode.value === 'social') return 'social_carousel'
   return digitalLayout.value === 'spreads' ? 'digital_spreads' : 'digital_pages'
 })
 
 const downloadButtonLabel = computed(() => {
+  if (exportMode.value === 'social') return t('editor.topbar.downloadZip')
   if (exportMode.value === 'digital' && isDesktopLayout.value) {
     return t('editor.topbar.downloadDigital')
   }
@@ -225,7 +236,16 @@ async function downloadPdf(
   inputMethod: ExportInputMethod,
   format: PdfExportFormat = activeReviewExportFormat.value
 ) {
-  const exported = await exportPdf(inputMethod, format)
+  const options =
+    format === 'social_carousel'
+      ? {
+          socialAspect:
+            inputMethod === 'pdf_ready_dialog' ? lastSocialAspect.value : socialAspect.value,
+          socialBackdrop:
+            inputMethod === 'pdf_ready_dialog' ? lastSocialBackdrop.value : socialBackdrop.value,
+        }
+      : undefined
+  const exported = await exportPdf(inputMethod, format, options)
 
   // The export takes a moment. If the person left review meanwhile, the file still
   // downloads but the dialog stays out of their way; a download started from the

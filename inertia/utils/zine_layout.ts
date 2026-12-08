@@ -22,6 +22,8 @@ export const EXPORT_DPI = 300
 export const EXPORT_PIXEL_RATIO = EXPORT_DPI / 96
 
 export type DigitalPdfLayout = 'pages' | 'spreads'
+export type SocialCarouselAspect = '4:5' | '1:1'
+export type SocialCarouselBackdrop = 'studio' | 'paper' | 'white'
 
 export const PRINT_PDF_FILENAME = 'fanzine-a4.pdf'
 
@@ -29,6 +31,8 @@ export const DIGITAL_PDF_FILENAMES: Record<DigitalPdfLayout, string> = {
   pages: 'fanzine-digital.pdf',
   spreads: 'fanzine-digital-spreads.pdf',
 }
+
+export const SOCIAL_CAROUSEL_FILENAME = 'fanzine-carousel.zip'
 
 export type ImpositionSlot = {
   col: number

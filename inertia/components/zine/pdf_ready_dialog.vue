@@ -4,12 +4,13 @@ import { useI18n } from '~/composables/use_i18n'
 import FoldGuide from '~/components/zine/fold_guide.vue'
 import ZinePageRender from '~/components/zine/zine_page_render.vue'
 import { getPdfExportFilename, useZineExport } from '~/composables/use_zine_export'
+import { getSocialSlideSize, SOCIAL_CAROUSEL_BACKDROPS } from '~/utils/export_social'
 import { toLines } from '~/utils/text_lines'
 import Icon from '~/components/ui/icon.vue'
 import Modal from '~/components/ui/modal.vue'
 
 // Shown after a successful export: folding instructions for the A4 print sheet,
-// or a cover preview and format summary for the reading-order digital PDF.
+// a cover preview for the digital PDF, or a framed slide preview for the social carousel ZIP.
 const open = defineModel<boolean>('open', { required: true })
 
 const emit = defineEmits<{
@@ -18,38 +19,57 @@ const emit = defineEmits<{
 }>()
 
 const { t } = useI18n()
-const { isExporting, exportError, lastExportFormat } = useZineExport()
+const { isExporting, exportError, lastExportFormat, lastSocialAspect, lastSocialBackdrop } =
+  useZineExport()
 
-const isDigital = computed(() => lastExportFormat.value !== 'print_sheet')
+const isPrint = computed(() => lastExportFormat.value === 'print_sheet')
+const isSocial = computed(() => lastExportFormat.value === 'social_carousel')
 const isDigitalSpreads = computed(() => lastExportFormat.value === 'digital_spreads')
 const filename = computed(() => getPdfExportFilename(lastExportFormat.value))
+const socialSlideSize = computed(() => getSocialSlideSize(lastSocialAspect.value))
+const socialBackdropColor = computed(() => SOCIAL_CAROUSEL_BACKDROPS[lastSocialBackdrop.value])
 
-const dialogTitle = computed(() =>
-  isDigital.value ? t('editor.ready.digital.dialogTitle') : t('editor.ready.dialogTitle')
-)
-const dialogDescription = computed(() =>
-  isDigital.value
-    ? t('editor.ready.digital.dialogDescription')
-    : t('editor.ready.dialogDescription')
-)
-const stickerText = computed(() =>
-  isDigital.value ? t('editor.ready.digital.sticker') : t('editor.ready.sticker')
-)
-const headingLines = computed(() =>
-  toLines(isDigital.value ? t('editor.ready.digital.title') : t('editor.ready.title'))
-)
+const dialogTitle = computed(() => {
+  if (isPrint.value) return t('editor.ready.dialogTitle')
+  if (isSocial.value) return t('editor.ready.social.dialogTitle')
+  return t('editor.ready.digital.dialogTitle')
+})
+const dialogDescription = computed(() => {
+  if (isPrint.value) return t('editor.ready.dialogDescription')
+  if (isSocial.value) return t('editor.ready.social.dialogDescription')
+  return t('editor.ready.digital.dialogDescription')
+})
+const stickerText = computed(() => {
+  if (isPrint.value) return t('editor.ready.sticker')
+  if (isSocial.value) return t('editor.ready.social.sticker')
+  return t('editor.ready.digital.sticker')
+})
+const headingLines = computed(() => {
+  if (isPrint.value) return toLines(t('editor.ready.title'))
+  if (isSocial.value) return toLines(t('editor.ready.social.title'))
+  return toLines(t('editor.ready.digital.title'))
+})
+const fileIcon = computed(() => (isSocial.value ? 'i-lucide-file-archive' : 'i-lucide-file-text'))
 const calloutIcon = computed(() => {
-  if (!isDigital.value) return 'i-lucide-printer'
+  if (isPrint.value) return 'i-lucide-printer'
+  if (isSocial.value) return 'i-lucide-images'
   return isDigitalSpreads.value ? 'i-lucide-book-open' : 'i-lucide-file-text'
 })
 const calloutTitle = computed(() => {
-  if (!isDigital.value) return t('editor.ready.printTitle')
+  if (isPrint.value) return t('editor.ready.printTitle')
+  if (isSocial.value) {
+    return t('editor.ready.social.calloutTitle', {
+      width: socialSlideSize.value.width,
+      height: socialSlideSize.value.height,
+    })
+  }
   return isDigitalSpreads.value
     ? t('editor.ready.digital.spreadsTitle')
     : t('editor.ready.digital.pagesTitle')
 })
 const calloutText = computed(() => {
-  if (!isDigital.value) return t('editor.ready.printText')
+  if (isPrint.value) return t('editor.ready.printText')
+  if (isSocial.value) return t('editor.ready.social.calloutText')
   return isDigitalSpreads.value
     ? t('editor.ready.digital.spreadsText')
     : t('editor.ready.digital.pagesText')
@@ -66,14 +86,25 @@ const calloutText = computed(() => {
   >
     <div class="ready">
       <div class="preview">
-        <FoldGuide v-if="!isDigital" class="guide" />
+        <FoldGuide v-if="isPrint" class="guide" />
+        <div v-else-if="isSocial" class="social-preview">
+          <div
+            class="social-slide-frame"
+            :class="[`is-${lastSocialBackdrop}`, { 'is-square': lastSocialAspect === '1:1' }]"
+            :style="{ background: socialBackdropColor }"
+          >
+            <div class="social-cover-frame">
+              <ZinePageRender page-id="front-cover" :width="200" />
+            </div>
+          </div>
+        </div>
         <div v-else class="cover-preview">
           <div class="cover-frame">
             <ZinePageRender page-id="front-cover" :width="240" />
           </div>
         </div>
         <p class="file">
-          <Icon name="i-lucide-file-text" aria-hidden="true" />
+          <Icon :name="fileIcon" aria-hidden="true" />
           {{ filename }}
         </p>
       </div>
@@ -98,7 +129,7 @@ const calloutText = computed(() => {
           </div>
         </div>
 
-        <ol v-if="!isDigital" class="steps">
+        <ol v-if="isPrint" class="steps">
           <li>{{ t('editor.ready.stepFold') }}</li>
           <li>{{ t('editor.ready.stepOpen') }}</li>
         </ol>
@@ -170,12 +201,59 @@ const calloutText = computed(() => {
   max-width: 392px;
 }
 
-.cover-preview {
+.cover-preview,
+.social-preview {
   display: flex;
   width: 100%;
   align-items: center;
   justify-content: center;
   padding: 8px 10px 12px 6px;
+}
+
+.social-slide-frame {
+  display: flex;
+  width: min(280px, 100%);
+  aspect-ratio: 4 / 5;
+  align-items: center;
+  justify-content: center;
+  padding: 9%;
+  border: 2px solid var(--ink-dark);
+  box-shadow: 10px 10px 0 var(--orange);
+}
+
+.social-slide-frame.is-square {
+  aspect-ratio: 1 / 1;
+}
+
+.social-cover-frame {
+  position: relative;
+  height: 100%;
+  aspect-ratio: 148.5 / 210;
+  overflow: hidden;
+  background: #fff;
+  box-shadow: 0 12px 26px rgb(11 10 9 / 28%);
+}
+
+.social-slide-frame.is-studio .social-cover-frame {
+  box-shadow:
+    0 14px 32px rgb(0 0 0 / 60%),
+    0 0 0 1px rgb(255 255 255 / 12%);
+}
+
+.social-slide-frame.is-white .social-cover-frame {
+  box-shadow:
+    0 10px 24px rgb(11 10 9 / 18%),
+    0 0 0 1px rgb(11 10 9 / 10%);
+}
+
+.social-cover-frame::before {
+  position: absolute;
+  inset: 0 auto 0 0;
+  z-index: 1;
+  width: 8px;
+  background: linear-gradient(to right, rgb(11 10 9 / 18%), transparent);
+  content: '';
+  pointer-events: none;
 }
 
 .cover-frame {
@@ -397,6 +475,11 @@ const calloutText = computed(() => {
 
   .cover-frame {
     width: min(176px, 100%);
+    box-shadow: 8px 8px 0 var(--orange);
+  }
+
+  .social-slide-frame {
+    width: min(216px, 100%);
     box-shadow: 8px 8px 0 var(--orange);
   }
 
