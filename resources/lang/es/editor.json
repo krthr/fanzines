@@ -218,6 +218,7 @@
     "remove": "Quitar «{layout}»",
     "categories": {
       "covers": "Portadas",
+      "visual": "Visual",
       "editorial": "Texto",
       "structured": "Para imprimir y escribir",
       "paper": "Papel"
@@ -228,10 +229,21 @@
       "cover-framed": "Portada con marco",
       "cover-notebook": "Portada de libreta",
       "cover-planner": "Portada de agenda",
+      "cover-photo": "Portada fotográfica",
+      "cover-comic": "Portada de cómic",
+      "cover-poetry": "Portada literaria",
+      "cover-punk": "Portada punk",
+      "photo-caption": "Foto y pie",
+      "photo-pair": "Dos fotos",
+      "comic-4-panel": "4 viñetas",
+      "comic-3-strip": "Tira de 3",
+      "comic-6-panel": "6 viñetas",
+      "collage-mix": "Collage",
       "title-body": "Título y texto",
       "pull-quote": "Cita",
       "two-part": "Dos secciones",
       "colophon": "Colofón",
+      "poem-page": "Página de poema",
       "story-page": "Página de cuento",
       "story-back": "Final del cuento",
       "checklist": "Lista de tareas",
@@ -268,6 +280,37 @@
         "date": "FECHA",
         "focus": "LO MÁS IMPORTANTE"
       },
+      "cover-photo": {
+        "title": "DIARIO VISUAL",
+        "caption": "SERIE FOTOGRÁFICA · 35MM",
+        "year": "{year}"
+      },
+      "cover-comic": {
+        "issue": "N.º 01 · MINICÓMIC",
+        "title": "¡ZASCA!",
+        "author": "GUION Y DIBUJO POR TI"
+      },
+      "cover-poetry": {
+        "title": "Versos\nbreves",
+        "subtitle": "Poemas cortos y ensayos de bolsillo",
+        "author": "TU NOMBRE · {year}"
+      },
+      "cover-punk": {
+        "kicker": "N.º 01 · HAZLO TÚ MISMO",
+        "title": "CORTA Y\nPEGA",
+        "stamp": "IMPRIME · DOBLA · PASA"
+      },
+      "photo-caption": {
+        "caption": "01 · Suelta una foto aquí y escribe un pie breve."
+      },
+      "photo-pair": {
+        "topCaption": "01 · Luz de mañana",
+        "bottomCaption": "02 · Detalle en la calle"
+      },
+      "collage-mix": {
+        "headline": "SIN REGLAS",
+        "note": "Recortes,\nnotas y tinta."
+      },
       "title-body": {
         "title": "Título del capítulo",
         "body": "Haz doble clic para editar este texto. Puedes cambiar el tamaño, la fuente o moverlo a cualquier parte de la página.\n\nAñade otro párrafo o coloca una foto al lado.",
@@ -286,6 +329,11 @@
       "colophon": {
         "title": "GRACIAS POR LEER",
         "credits": "Impreso y doblado en 1 hoja A4\nTiraje de 20 · Tu ciudad\n@tuusuario"
+      },
+      "poem-page": {
+        "title": "Pequeño barco de papel",
+        "stanza": "Dobla una hoja en dos,\ndeja espacio al viento,\nguarda la tinta fresca.\n\nPásala por la calle\na quien aún lee\njunto a la ventana.",
+        "folio": "01"
       },
       "story-back": {
         "title": "FIN",
@@ -308,6 +356,45 @@
       "tomorrow-back": {
         "title": "PARA MAÑANA",
         "later": "IDEAS SUELTAS"
+      }
+    }
+  },
+  "starters": {
+    "title": "Plantillas de 8 páginas",
+    "intro": "Rellena las 8 páginas de una vez con papel y diseños a juego.",
+    "apply": "Empezar con {template}",
+    "applied": "Plantilla aplicada: {template}",
+    "appliedDescription": "Las 8 páginas están listas para editar. Deshaz para recuperar lo anterior.",
+    "undo": "Deshacer",
+    "confirmBadge": "Reemplaza las 8 páginas",
+    "confirmTitle": "¿Reemplazar tu fanzine con {template}?",
+    "confirmBody": "Esto reemplazará tus páginas y fondos actuales por la plantilla de 8 páginas «{template}». Podrás deshacerlo justo después.",
+    "confirmCancel": "Conservar mi fanzine",
+    "confirmReplace": "Reemplazar fanzine",
+    "items": {
+      "photo-zine": {
+        "name": "Fotozine",
+        "tagline": "Marcos de foto, pies y cita"
+      },
+      "pocket-planner": {
+        "name": "Agenda de bolsillo",
+        "tagline": "Horario, top 3, listas y puntos"
+      },
+      "kids-zine": {
+        "name": "Cuento ilustrado",
+        "tagline": "Dibujo y renglones en papel crema"
+      },
+      "mini-comic": {
+        "name": "Minicómic",
+        "tagline": "Viñetas y tiras en papel prensa"
+      },
+      "poetry-essay": {
+        "name": "Poesía y ensayo",
+        "tagline": "Versos en serif, prosa y citas"
+      },
+      "collage-punk": {
+        "name": "Collage punk",
+        "tagline": "Recortes y rotulador sobre kraft"
       }
     }
   },

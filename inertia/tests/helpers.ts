@@ -39,6 +39,25 @@ export type LocalePageBackground = {
   colors: Record<string, string>
 }
 
+export type LocaleStarters = {
+  items: Record<string, { name?: string; tagline?: string }>
+}
+
+export function loadLocaleStarters() {
+  return listLocaleCodes().map((code) => {
+    const editor = JSON.parse(
+      readFileSync(new URL(`../../resources/lang/${code}/editor.json`, import.meta.url), 'utf-8')
+    ) as { starters?: Partial<LocaleStarters> }
+
+    return {
+      localeName: code,
+      starters: {
+        items: editor.starters?.items ?? {},
+      },
+    }
+  })
+}
+
 export function loadLocalePageBackground() {
   return listLocaleCodes().map((code) => {
     const editor = JSON.parse(

@@ -120,7 +120,7 @@ export function usePageLayouts() {
     stamps.value = []
   }
 
-  function refitLayoutTextHeightsAfterFontLoad(drafts: ZineElementDraft[], elementIds: string[]) {
+  function refitTextHeightsAfterFontLoad(drafts: ZineElementDraft[], elementIds: string[]) {
     const usesWebFont = drafts.some((draft) => draft.type === 'text' && isWebFont(draft.fontFamily))
     if (!usesWebFont) return
 
@@ -145,7 +145,7 @@ export function usePageLayouts() {
   ) {
     const drafts = buildLayout(layoutId)
     const elementIds = addElementDrafts(pageId, fitTextHeights(drafts))
-    refitLayoutTextHeightsAfterFontLoad(drafts, elementIds)
+    refitTextHeightsAfterFontLoad(drafts, elementIds)
     const stamp: LayoutStamp = { key: ++stampCount, layoutId, pageId, elementIds }
 
     stamps.value.push(stamp)
@@ -245,6 +245,8 @@ export function usePageLayouts() {
     lastStamp,
     layoutName,
     buildLayout,
+    fitTextHeights,
+    refitTextHeightsAfterFontLoad,
     applyLayout,
     removeStamp,
     forgetLayouts,

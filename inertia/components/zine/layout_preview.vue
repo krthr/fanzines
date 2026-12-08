@@ -7,7 +7,15 @@ import { getLineDash, getPatternGeometry, hasPaint } from '~/utils/zine_shapes'
 
 // The miniature of a page layout on its card: an SVG of the very elements the layout
 // adds, in page units, so it stays sharp at any size and matches what lands on the page.
-defineProps<{ elements: ZineElementDraft[] }>()
+withDefaults(
+  defineProps<{
+    elements: ZineElementDraft[]
+    backgroundColor?: string
+  }>(),
+  {
+    backgroundColor: '#fff',
+  }
+)
 
 // At card size a 0.3 mm rule is a third of a pixel; strokes are drawn no thinner than
 // about 0.8 mm so the miniature still shows where they are.
@@ -49,7 +57,7 @@ function textStyle(element: Omit<TextElement, 'id' | 'pageId'>): CSSProperties {
 
 <template>
   <svg class="layout-preview" :viewBox="`0 0 ${PAGE_W} ${PAGE_H}`" aria-hidden="true">
-    <rect :width="PAGE_W" :height="PAGE_H" fill="#fff" />
+    <rect :width="PAGE_W" :height="PAGE_H" :fill="backgroundColor" />
     <g
       v-for="(element, index) in elements"
       :key="index"

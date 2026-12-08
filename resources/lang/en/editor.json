@@ -218,6 +218,7 @@
     "remove": "Remove “{layout}”",
     "categories": {
       "covers": "Covers",
+      "visual": "Visual",
       "editorial": "Text",
       "structured": "Print and write",
       "paper": "Paper"
@@ -228,10 +229,21 @@
       "cover-framed": "Framed cover",
       "cover-notebook": "Notebook cover",
       "cover-planner": "Planner cover",
+      "cover-photo": "Photo cover",
+      "cover-comic": "Comic cover",
+      "cover-poetry": "Poetry cover",
+      "cover-punk": "Punk cover",
+      "photo-caption": "Photo & caption",
+      "photo-pair": "Two photos",
+      "comic-4-panel": "4-panel grid",
+      "comic-3-strip": "3-panel strip",
+      "comic-6-panel": "6-panel grid",
+      "collage-mix": "Collage mix",
       "title-body": "Title and text",
       "pull-quote": "Quote",
       "two-part": "Two sections",
       "colophon": "Colophon",
+      "poem-page": "Poem page",
       "story-page": "Story page",
       "story-back": "Story ending",
       "checklist": "Checklist",
@@ -268,6 +280,37 @@
         "date": "DATE",
         "focus": "MAIN FOCUS"
       },
+      "cover-photo": {
+        "title": "FIELD NOTES",
+        "caption": "PHOTO SERIES · 35MM",
+        "year": "{year}"
+      },
+      "cover-comic": {
+        "issue": "ISSUE #01 · POCKET COMIC",
+        "title": "KAPOW!",
+        "author": "STORY & ART BY YOU"
+      },
+      "cover-poetry": {
+        "title": "Quiet\nVerses",
+        "subtitle": "Short poems and small essays",
+        "author": "YOUR NAME · {year}"
+      },
+      "cover-punk": {
+        "kicker": "DIY ISSUE 01 · PHOTOCOPY",
+        "title": "CUT &\nPASTE",
+        "stamp": "PRINT · FOLD · SHARE"
+      },
+      "photo-caption": {
+        "caption": "01 · Drop a photo here and write a short caption."
+      },
+      "photo-pair": {
+        "topCaption": "01 · Morning light",
+        "bottomCaption": "02 · Street detail"
+      },
+      "collage-mix": {
+        "headline": "NO RULES",
+        "note": "Tape scraps,\nnotes & ink."
+      },
       "title-body": {
         "title": "Chapter title",
         "body": "Double-click to edit this text. You can resize the block, change the font, or move it anywhere on the page.\n\nAdd another paragraph or drop a photo next to it.",
@@ -286,6 +329,11 @@
       "colophon": {
         "title": "THANKS FOR READING",
         "credits": "Printed & folded on 1 A4 sheet\nEdition of 20 · Your city\n@yourhandle"
+      },
+      "poem-page": {
+        "title": "Small paper boat",
+        "stanza": "Fold a sheet in half,\nleave room for the wind,\nkeep the ink still wet.\n\nPass it down the street\nto someone who reads\nby the window light.",
+        "folio": "01"
       },
       "story-back": {
         "title": "THE END",
@@ -308,6 +356,45 @@
       "tomorrow-back": {
         "title": "TOMORROW",
         "later": "LATER"
+      }
+    }
+  },
+  "starters": {
+    "title": "8-page starters",
+    "intro": "Fill all 8 pages at once with matching paper and layouts.",
+    "apply": "Start with {template}",
+    "applied": "Starter applied: {template}",
+    "appliedDescription": "All 8 pages are ready to edit. Undo to restore what you had.",
+    "undo": "Undo",
+    "confirmBadge": "Replaces all 8 pages",
+    "confirmTitle": "Replace your zine with {template}?",
+    "confirmBody": "This will replace your current pages and backgrounds with the 8-page “{template}” starter. You can still undo it right after.",
+    "confirmCancel": "Keep my zine",
+    "confirmReplace": "Replace zine",
+    "items": {
+      "photo-zine": {
+        "name": "Photo zine",
+        "tagline": "Framed photos, captions & pull quote"
+      },
+      "pocket-planner": {
+        "name": "Pocket planner",
+        "tagline": "Schedule, top 3, checklists & grid"
+      },
+      "kids-zine": {
+        "name": "Storybook",
+        "tagline": "Draw-and-write pages on warm cream"
+      },
+      "mini-comic": {
+        "name": "Mini-comic",
+        "tagline": "Panel grids & strips on newsprint"
+      },
+      "poetry-essay": {
+        "name": "Poetry & essay",
+        "tagline": "Serif verses, prose & quiet margins"
+      },
+      "collage-punk": {
+        "name": "Collage punk",
+        "tagline": "Cut-out frames & marker on kraft"
       }
     }
   },

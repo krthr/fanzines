@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, nextTick, onBeforeUnmount, onMounted, ref } from 'vue'
+import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import { useI18n } from '~/composables/use_i18n'
 import LocaleSwitch from '~/components/locale_switch.vue'
 import DropOverlay from '~/components/zine/drop_overlay.vue'
@@ -13,12 +13,14 @@ import PagesSidebar from '~/components/zine/pages_sidebar.vue'
 import PdfReadyDialog from '~/components/zine/pdf_ready_dialog.vue'
 import ReviewPanel from '~/components/zine/review_panel.vue'
 import SheetPreview from '~/components/zine/sheet_preview.vue'
+import TemplateConfirmModal from '~/components/zine/template_confirm_modal.vue'
 import ZineToggle from '~/components/zine/zine_toggle.vue'
 import AddShapeMenu from '~/components/zine/add_shape_menu.vue'
 import Icon from '~/components/ui/icon.vue'
 import Drawer from '~/components/ui/drawer.vue'
 import { PAGE_IDS, type ShapeKind } from '~/types/zine'
 import { PANEL_SIZE_LABEL } from '~/utils/zine_layout'
+import { getZineTemplate } from '~/utils/zine_templates'
 import { useZineStore } from '~/composables/use_zine_store'
 import { useZineAnalytics } from '~/composables/use_zine_analytics'
 import { useZineImageImport, type ImageInputMethod } from '~/composables/use_zine_image_import'
@@ -29,6 +31,7 @@ import { useZineExport, type ExportInputMethod } from '~/composables/use_zine_ex
 import { useTrackedZinePageSelection } from '~/composables/use_tracked_zine_page_selection'
 import { useZinePageLabels } from '~/composables/use_zine_page_labels'
 import { usePageLayouts } from '~/composables/use_page_layouts'
+import { useZineTemplates } from '~/composables/use_zine_templates'
 
 type TextInputMethod = 'top_bar' | 'empty_state_link' | 'mobile_bar'
 type ShapeInputMethod = 'top_bar' | 'mobile_bar'
@@ -36,6 +39,7 @@ type ShapeInputMethod = 'top_bar' | 'mobile_bar'
 const {
   state,
   elementCount,
+  hasContent,
   selectedElement,
   addTextElement,
   addShapeElement,
@@ -52,6 +56,8 @@ const { removeSelected } = useZineElementActions()
 const { isExporting, exportError, exportPdf } = useZineExport()
 const { selectTrackedPage } = useTrackedZinePageSelection()
 const { forgetLayouts } = usePageLayouts()
+const { pendingTemplateId, applyTemplate, cancelPendingTemplate, forgetTemplateUndo } =
+  useZineTemplates()
 const {
   mode,
   prefersSpread,
@@ -224,6 +230,7 @@ function confirmReset() {
   if (!window.confirm(t('editor.sidebar.resetConfirm'))) return
 
   const previousElementCount = elementCount.value
+  forgetTemplateUndo()
   resetZine()
   forgetLayouts()
   trackZineEvent('zine_reset_confirmed', {
@@ -245,7 +252,15 @@ function handleKeydown(event: KeyboardEvent) {
   // and Delete does nothing.
   const inMenu = Boolean(target?.closest('[role="menu"], [role="listbox"]'))
 
-  if (isTyping || inMenu || mode.value !== 'design' || mobileToolsOpen.value) return
+  if (
+    isTyping ||
+    inMenu ||
+    mode.value !== 'design' ||
+    mobileToolsOpen.value ||
+    pendingTemplateId.value !== null
+  ) {
+    return
+  }
 
   if (event.key === 'Escape') {
     selectElement(null)
@@ -256,6 +271,11 @@ function handleKeydown(event: KeyboardEvent) {
     removeSelected('keyboard')
   }
 }
+
+watch(pendingTemplateId, (templateId) => {
+  if (templateId === null) return
+  mobileToolsOpen.value = false
+})
 
 onMounted(() => {
   resetView()
@@ -278,6 +298,12 @@ onMounted(() => {
     page_count: Object.keys(state.value.pageElementIds).length,
     element_count: elementCount.value,
   })
+
+  const requestedTemplate = new URLSearchParams(window.location.search).get('template')
+  const template = requestedTemplate ? getZineTemplate(requestedTemplate) : undefined
+  if (template && !hasContent.value) {
+    applyTemplate(template.id, 'url_param')
+  }
 })
 
 onBeforeUnmount(() => {
@@ -285,6 +311,8 @@ onBeforeUnmount(() => {
   window.removeEventListener('keydown', handleKeydown)
   window.removeEventListener('dragover', preventDefaultFileDragOver)
   window.removeEventListener('drop', preventDefaultFileDrop)
+  cancelPendingTemplate()
+  forgetTemplateUndo()
   resetDrag()
 })
 </script>
@@ -573,6 +601,8 @@ onBeforeUnmount(() => {
       @download-again="downloadPdf('pdf_ready_dialog')"
       @back-to-editor="backToDesign"
     />
+
+    <TemplateConfirmModal />
   </div>
 </template>
 

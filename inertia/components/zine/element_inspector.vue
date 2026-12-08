@@ -18,6 +18,7 @@ import ColorPicker from '~/components/zine/color_picker.vue'
 import FontPicker from '~/components/zine/font_picker.vue'
 import PageBackgroundPanel from '~/components/zine/page_background_panel.vue'
 import PageLayoutPicker from '~/components/zine/page_layout_picker.vue'
+import ZineStarterPicker from '~/components/zine/zine_starter_picker.vue'
 import Icon from '~/components/ui/icon.vue'
 import {
   canFitToPage,
@@ -287,6 +288,7 @@ function strokeLabel(element: ZineElement) {
   >
     <template v-if="!selectedElement">
       <PageBackgroundPanel />
+      <ZineStarterPicker @applied="emit('layout-applied')" />
       <PageLayoutPicker @applied="emit('layout-applied')" />
       <p class="note">
         {{ t('editor.inspector.empty') }}
