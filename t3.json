@@ -3,7 +3,7 @@
   "scripts": [
     {
       "name": "Setup",
-      "command": "cp .env.example .env \nnode ace generate:key \nnpx -y @adonisplus/flow install --yes\nnode ace migration:run\nnode ace db:seed",
+      "command": "cp .env.example .env \nnode ace generate:key \nnpm install \nnpx -y @adonisplus/flow install --yes\nnode ace migration:run\nnode ace db:seed",
       "icon": "configure",
       "runOnWorktreeCreate": true,
       "async": false
