@@ -3,6 +3,7 @@ import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import type { PageId, ZineElement } from '~/types/zine'
 import { useZineStore } from '~/composables/use_zine_store'
 import { renderPageCanvas } from '~/utils/render_page'
+import { isWebFont } from '~/utils/zine_fonts'
 
 // A live, read-only render of one page: sidebar thumbnails, the mobile strip
 // and the facing page on the canvas.
@@ -63,14 +64,24 @@ function scheduleRender(delay = RENDER_DELAY_MS) {
   }, delay)
 }
 
+function handleFontsLoadingDone() {
+  if (!elements.value.some((element) => element.type === 'text' && isWebFont(element.fontFamily))) {
+    return
+  }
+
+  scheduleRender()
+}
+
 onMounted(() => {
   isMounted = true
+  document.fonts?.addEventListener?.('loadingdone', handleFontsLoadingDone)
   scheduleRender(0)
 })
 
 onBeforeUnmount(() => {
   isMounted = false
   renderVersion++
+  document.fonts?.removeEventListener?.('loadingdone', handleFontsLoadingDone)
 
   if (renderTimeoutId !== null) {
     window.clearTimeout(renderTimeoutId)

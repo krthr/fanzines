@@ -113,6 +113,8 @@
       "sans": "Sans limpia"
     },
     "size": "Tamaño",
+    "decreaseSize": "Reducir tamaño",
+    "increaseSize": "Aumentar tamaño",
     "style": "Estilo",
     "styles": {
       "normal": "Normal",

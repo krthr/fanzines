@@ -61,7 +61,12 @@ import {
   rectNodeConfig,
 } from '~/utils/zine_shapes'
 import { fitTextHeight } from '~/utils/render_zine'
-import { ensureZineFontsLoaded, getFontCssStack, isWebFont } from '~/utils/zine_fonts'
+import {
+  ensureZineFontsLoaded,
+  getFontCssStack,
+  getNonAsciiSignature,
+  isWebFont,
+} from '~/utils/zine_fonts'
 import { loadCachedHtmlImage } from '~/utils/zine_image_cache'
 import ZinePageRender from '~/components/zine/zine_page_render.vue'
 import Icon from '~/components/ui/icon.vue'
@@ -1021,10 +1026,19 @@ function fitSelectedTextHeight() {
   if (height > element.height) updateElement(element.id, { height })
 }
 
+function fitPageWebFontTextHeights() {
+  for (const element of currentPageElements.value) {
+    if (element.type !== 'text' || !isWebFont(element.fontFamily)) continue
+
+    const height = fitTextHeight(element)
+    if (height > element.height) updateElement(element.id, { height })
+  }
+}
+
 function refreshStageForFonts() {
   if (!isMounted) return
 
-  fitSelectedTextHeight()
+  fitPageWebFontTextHeights()
 
   const stage = stageRef.value?.getNode()
   if (!stage) return
@@ -1108,13 +1122,14 @@ watch(
 )
 
 watch(
-  () => [
-    state.value.selectedPageId,
-    currentPageElements.value
+  () =>
+    `${state.value.selectedPageId}|${currentPageElements.value
       .filter((element): element is TextElement => element.type === 'text')
-      .map((element) => `${element.id}:${element.fontFamily}:${element.fontStyle}`)
-      .join(','),
-  ],
+      .map(
+        (element) =>
+          `${element.id}:${element.fontFamily}:${element.fontStyle}:${getNonAsciiSignature(element.text)}`
+      )
+      .join(',')}`,
   () => {
     loadCanvasFonts()
   },

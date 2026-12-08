@@ -9,6 +9,7 @@ import {
   ensureZineFontsLoaded,
   formatFontLoadDescriptor,
   getFontCssStack,
+  getNonAsciiSignature,
   isWebFont,
   resetFontLoadCache,
 } from '../utils/zine_fonts.js'
@@ -23,7 +24,7 @@ test.group('zineFonts', (group) => {
   })
 
   test('provides valid metadata and category grouping for every curated font', ({ assert }) => {
-    assert.equal(FONT_OPTIONS.length, 14)
+    assert.equal(FONT_OPTIONS.length, 20)
     assert.include(FONT_OPTIONS, DEFAULT_TEXT_FONT)
 
     for (const family of FONT_OPTIONS) {
@@ -113,22 +114,83 @@ test.group('zineFonts', (group) => {
     ])
   })
 
-  test('recovers safely from font load rejections and allows retries', async ({ assert }) => {
+  test('evicts empty font matches, rejections, and synchronous throws so retries succeed', async ({
+    assert,
+  }) => {
     let attempts = 0
     const fontSet = {
-      load: async () => {
+      load: (descriptor: string) => {
         attempts += 1
-        if (attempts === 1) {
-          throw new Error('Network error')
-        }
-        return [{}]
+        if (attempts === 1) return Promise.resolve([])
+        if (attempts === 2) throw new Error('Synchronous failure')
+        if (attempts === 3) return Promise.reject(new Error('Network error'))
+        return Promise.resolve([{ descriptor }])
       },
     }
 
-    await ensureFontLoaded('Caveat', 'normal', { fontSet })
-    await ensureFontLoaded('Caveat', 'normal', { fontSet })
-    await ensureFontLoaded('Caveat', 'normal', { fontSet })
+    await ensureFontLoaded('Caveat', 'normal', { fontSet, waitForStylesheets: async () => false })
+    await ensureFontLoaded('Caveat', 'normal', { fontSet, waitForStylesheets: async () => false })
+    await ensureFontLoaded('Caveat', 'normal', { fontSet, waitForStylesheets: async () => false })
+    await ensureFontLoaded('Caveat', 'normal', { fontSet, waitForStylesheets: async () => false })
+    await ensureFontLoaded('Caveat', 'normal', { fontSet, waitForStylesheets: async () => false })
 
+    assert.equal(attempts, 4)
+  })
+
+  test('waits for pending stylesheets and retries once when an early load returns empty', async ({
+    assert,
+  }) => {
+    let attempts = 0
+    let waitedForStylesheets = 0
+    const fontSet = {
+      load: async () => {
+        attempts += 1
+        return attempts === 1 ? [] : [{}]
+      },
+    }
+
+    await ensureFontLoaded('Syne', 'normal', {
+      fontSet,
+      waitForStylesheets: async () => {
+        waitedForStylesheets += 1
+        return true
+      },
+    })
+
+    // Second call uses the now-cached successful entry without loading again.
+    await ensureFontLoaded('Syne', 'normal', {
+      fontSet,
+      waitForStylesheets: async () => {
+        waitedForStylesheets += 1
+        return true
+      },
+    })
+
+    assert.equal(waitedForStylesheets, 1)
+    assert.equal(attempts, 2)
+  })
+
+  test('reloads a cached font when fontSet.check reports it is no longer loaded', async ({
+    assert,
+  }) => {
+    let attempts = 0
+    let loadedInDocument = true
+    const fontSet = {
+      load: async () => {
+        attempts += 1
+        loadedInDocument = true
+        return [{}]
+      },
+      check: () => loadedInDocument,
+    }
+
+    await ensureFontLoaded('EB Garamond', 'normal', { fontSet })
+    await ensureFontLoaded('EB Garamond', 'normal', { fontSet })
+    assert.equal(attempts, 1)
+
+    // Simulates navigating away from `/editor` and back after Inertia removed the `<link>`.
+    loadedInDocument = false
+    await ensureFontLoaded('EB Garamond', 'normal', { fontSet })
     assert.equal(attempts, 2)
   })
 
@@ -146,20 +208,32 @@ test.group('zineFonts', (group) => {
       },
     }
 
-    await ensureFontLoaded('Bangers', 'normal', { fontSet, timeoutMs: 15 })
-    await ensureFontLoaded('Bangers', 'normal', { fontSet, timeoutMs: 15 })
-    await ensureFontLoaded('Bangers', 'normal', { fontSet, timeoutMs: 15 })
+    await ensureFontLoaded('Bangers', 'normal', {
+      fontSet,
+      timeoutMs: 15,
+      waitForStylesheets: async () => false,
+    })
+    await ensureFontLoaded('Bangers', 'normal', {
+      fontSet,
+      timeoutMs: 15,
+      waitForStylesheets: async () => false,
+    })
+    await ensureFontLoaded('Bangers', 'normal', {
+      fontSet,
+      timeoutMs: 15,
+      waitForStylesheets: async () => false,
+    })
 
     assert.equal(attempts, 2)
   })
 
-  test('loads only unique web-font faces used by text elements in ensureZineFontsLoaded', async ({
+  test('passes non-ASCII text samples when loading unicode-range font subsets', async ({
     assert,
   }) => {
-    const requested: string[] = []
+    const requested: Array<[string, string | undefined]> = []
     const fontSet = {
-      load: async (descriptor: string) => {
-        requested.push(descriptor)
+      load: async (descriptor: string, text?: string) => {
+        requested.push([descriptor, text])
         return [{}]
       },
     }
@@ -227,7 +301,7 @@ test.group('zineFonts', (group) => {
       },
       {
         type: 'text',
-        text: 'Bold mono note',
+        text: 'Cześć Привет',
         x: 0,
         y: 100,
         width: 200,
@@ -243,8 +317,14 @@ test.group('zineFonts', (group) => {
       },
     ]
 
+    assert.equal(getNonAsciiSignature('Hello 123'), '')
+    assert.equal(getNonAsciiSignature('ćśść'), 'ćś')
+
     await ensureZineFontsLoaded(elements, { fontSet })
 
-    assert.deepEqual(requested, ['400 16px "Anton"', '700 16px "IBM Plex Mono"'])
+    assert.deepEqual(requested, [
+      ['400 16px "Anton"', undefined],
+      ['700 16px "IBM Plex Mono"', ' ćśПвеирт'],
+    ])
   })
 })

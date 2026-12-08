@@ -7,6 +7,7 @@ import { useZineStore } from '~/composables/use_zine_store'
 import { useTrackedZinePageSelection } from '~/composables/use_tracked_zine_page_selection'
 import { useZinePageLabels } from '~/composables/use_zine_page_labels'
 import { renderSheetBlob } from '~/utils/render_sheet'
+import { isWebFont } from '~/utils/zine_fonts'
 import { IMPOSED_PAGE_IDS, IMPOSITION_SLOTS } from '~/utils/zine_layout'
 import Icon from '~/components/ui/icon.vue'
 
@@ -111,14 +112,25 @@ function schedulePreviewRender() {
   }, PREVIEW_RENDER_DELAY_MS)
 }
 
+function handleFontsLoadingDone() {
+  const hasWebFontText = Object.values(state.value.elements).some(
+    (element) => element.type === 'text' && isWebFont(element.fontFamily)
+  )
+  if (!hasWebFontText) return
+
+  schedulePreviewRender()
+}
+
 onMounted(() => {
   isMounted = true
+  document.fonts?.addEventListener?.('loadingdone', handleFontsLoadingDone)
   schedulePreviewRender()
 })
 
 onBeforeUnmount(() => {
   isMounted = false
   renderVersion++
+  document.fonts?.removeEventListener?.('loadingdone', handleFontsLoadingDone)
 
   if (renderTimeoutId !== null) {
     window.clearTimeout(renderTimeoutId)
