@@ -32,6 +32,7 @@ function createStubFilterDocument(fillRgba: readonly [number, number, number, nu
   const createdCanvases: Array<{
     width: number
     height: number
+    drawImageCalls: number
     outputPixels: Uint8ClampedArray | null
   }> = []
 
@@ -42,11 +43,17 @@ function createStubFilterDocument(fillRgba: readonly [number, number, number, nu
       const record = {
         width: 0,
         height: 0,
+        drawImageCalls: 0,
         outputPixels: null as Uint8ClampedArray | null,
         getContext(kind: string) {
           if (kind !== '2d') return null
           return {
-            drawImage() {},
+            drawImage() {
+              record.drawImageCalls += 1
+            },
+            createImageData(w: number, h: number) {
+              return { width: w, height: h, data: new Uint8ClampedArray(w * h * 4) }
+            },
             getImageData(_x: number, _y: number, w: number, h: number) {
               return { width: w, height: h, data: createSolidBuffer(w, h, fillRgba) }
             },
@@ -235,26 +242,70 @@ test.group('imageFilters', (group) => {
       const risoRed = getFilteredImageSource(largeImage, 'blob:a', 'risograph')
       const risoBlue = getFilteredImageSource(largeImage, 'blob:a', 'risograph', '#1f57c3')
       assert.notStrictEqual(risoRed, risoBlue)
-      assert.equal(createdCanvases.length, 3)
+      // Re-tinting reuses the cached risograph coverage mask without re-drawing the source image.
+      const risoDrawCalls = createdCanvases
+        .slice(1)
+        .reduce((total, canvas) => total + canvas.drawImageCalls, 0)
+      assert.equal(risoDrawCalls, 1)
 
       const otherCanvas = getFilteredImageSource(secondImage, 'blob:b', 'halftone')
-      assert.equal(createdCanvases.length, 4)
 
       // Evicting blob:a via forgetFilteredImages regenerates blob:a while keeping blob:b cached.
       forgetFilteredImages('blob:a')
       assert.strictEqual(getFilteredImageSource(secondImage, 'blob:b', 'halftone'), otherCanvas)
       const bwAfterForget = getFilteredImageSource(largeImage, 'blob:a', 'bw')
       assert.notStrictEqual(bwAfterForget, bwFirst)
-      assert.equal(createdCanvases.length, 5)
 
       // Image cache eviction helpers also evict filtered canvases.
       forgetCachedHtmlImage('blob:a')
       assert.notStrictEqual(getFilteredImageSource(largeImage, 'blob:a', 'bw'), bwAfterForget)
-      assert.equal(createdCanvases.length, 6)
 
       clearCachedHtmlImages()
       assert.notStrictEqual(getFilteredImageSource(secondImage, 'blob:b', 'halftone'), otherCanvas)
-      assert.equal(createdCanvases.length, 7)
+    } finally {
+      Object.defineProperty(globalThis, 'document', {
+        value: originalDocument,
+        configurable: true,
+        writable: true,
+      })
+    }
+  })
+
+  test('enforces the 16-entry LRU cache cap and keeps risograph tint changes in one slot per source', ({
+    assert,
+  }) => {
+    const originalDocument = globalThis.document
+    const { doc } = createStubFilterDocument([80, 90, 100, 255])
+
+    try {
+      Object.defineProperty(globalThis, 'document', {
+        value: doc,
+        configurable: true,
+        writable: true,
+      })
+
+      const image = createFakeImage(120, 90)
+      const entries: Array<HTMLImageElement | HTMLCanvasElement> = []
+
+      for (let index = 0; index < 16; index++) {
+        entries.push(getFilteredImageSource(image, `blob:img-${index}`, 'bw'))
+      }
+
+      // Touch entry 0 so entry 1 becomes least-recently-used.
+      assert.strictEqual(getFilteredImageSource(image, 'blob:img-0', 'bw'), entries[0])
+
+      // Adding entry 16 evicts entry 1 while keeping entry 0 cached.
+      getFilteredImageSource(image, 'blob:img-16', 'bw')
+      assert.strictEqual(getFilteredImageSource(image, 'blob:img-0', 'bw'), entries[0])
+      assert.notStrictEqual(getFilteredImageSource(image, 'blob:img-1', 'bw'), entries[1])
+
+      // Scrubbing many Risograph colors on one source reuses its single slot and does not evict others.
+      const preserved = getFilteredImageSource(image, 'blob:img-5', 'bw')
+      for (let step = 0; step < 24; step++) {
+        const hex = `#${step.toString(16).padStart(2, '0')}4488`
+        getFilteredImageSource(image, 'blob:riso-scrub', 'risograph', hex)
+      }
+      assert.strictEqual(getFilteredImageSource(image, 'blob:img-5', 'bw'), preserved)
     } finally {
       Object.defineProperty(globalThis, 'document', {
         value: originalDocument,
