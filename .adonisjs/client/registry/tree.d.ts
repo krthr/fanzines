@@ -10,6 +10,7 @@ export interface ApiDefinition {
   health: typeof routes['health']
   home: typeof routes['home']
   editor: typeof routes['editor']
+  templates: typeof routes['templates']
   privacy: typeof routes['privacy']
   terms: typeof routes['terms']
   sessions: {
@@ -26,6 +27,7 @@ export interface ApiDefinition {
   localized: {
     home: typeof routes['localized.home']
     editor: typeof routes['localized.editor']
+    templates: typeof routes['localized.templates']
     privacy: typeof routes['localized.privacy']
     terms: typeof routes['localized.terms']
     sessions: {

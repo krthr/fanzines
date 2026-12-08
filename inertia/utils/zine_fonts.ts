@@ -28,6 +28,9 @@ export const DEFAULT_TEXT_FONT: FontOption = 'Outfit'
 
 export const FONT_LOAD_TIMEOUT_MS = 2500
 
+export const EDITOR_FONTS_STYLESHEET_HREF =
+  'https://fonts.googleapis.com/css2?family=Bangers&family=Caveat:wght@400;700&family=Coming+Soon&family=EB+Garamond:ital,wght@0,400;0,700;1,400&family=Henny+Penny&family=IBM+Plex+Mono:ital,wght@0,400;0,700;1,400&family=Mountains+of+Christmas:wght@400;700&family=Newsreader:ital,wght@0,400;0,700;1,400&family=Permanent+Marker&family=Playfair+Display:ital,wght@0,400;0,700;1,400&family=Space+Grotesk:wght@400;700&family=Syne:wght@400;700&family=Syne+Mono&display=swap'
+
 export const ZINE_FONTS: Record<FontOption, ZineFontMeta> = {
   'Anton': {
     family: 'Anton',

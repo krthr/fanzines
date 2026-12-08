@@ -5,6 +5,7 @@ import { Rect } from 'konva/lib/shapes/Rect'
 import { Text as KonvaText } from 'konva/lib/shapes/Text'
 import type { ImageElement, PageStyle, TextElement, ZineElement } from '~/types/zine'
 import { loadCachedHtmlImage } from '~/utils/zine_image_cache'
+import { getFilteredImageSource } from '~/utils/image_filters'
 import { getFontCssStack } from '~/utils/zine_fonts'
 import { pageBackgroundRectConfig, pageTextureRectConfig } from '~/utils/page_background'
 import {
@@ -16,7 +17,7 @@ import {
 
 function createImageNode(element: ImageElement, image: HTMLImageElement) {
   return new KonvaImage({
-    image,
+    image: getFilteredImageSource(image, element.src, element.filter, element.risographColor),
     x: element.x,
     y: element.y,
     width: element.width,

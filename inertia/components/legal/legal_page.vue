@@ -206,6 +206,7 @@ const sections = computed(() => SECTION_SPECS[props.doc])
           <Icon class="footer-repo-icon" name="i-lucide-github" aria-hidden="true" />
           {{ t('home.footer.repo') }}
         </a>
+        <LocalizedLink to="templates">{{ t('home.footer.templates') }}</LocalizedLink>
         <LocalizedLink to="privacy">{{ t('home.footer.privacy') }}</LocalizedLink>
         <LocalizedLink to="terms">{{ t('home.footer.terms') }}</LocalizedLink>
         <LocaleSwitch side="top" />

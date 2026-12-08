@@ -11,24 +11,28 @@ test.group('Fanzines landing and locale switching', () => {
     const routesToCheck = [
       route('home'),
       route('editor'),
+      route('templates'),
       route('privacy'),
       route('terms'),
       route('sessions.create'),
       route('accounts.create'),
       route('localized.home', { locale: 'en' }),
       route('localized.editor', { locale: 'en' }),
+      route('localized.templates', { locale: 'en' }),
       route('localized.privacy', { locale: 'en' }),
       route('localized.terms', { locale: 'en' }),
       route('localized.sessions.create', { locale: 'en' }),
       route('localized.accounts.create', { locale: 'en' }),
       route('localized.home', { locale: 'fr' }),
       route('localized.editor', { locale: 'fr' }),
+      route('localized.templates', { locale: 'fr' }),
       route('localized.privacy', { locale: 'fr' }),
       route('localized.terms', { locale: 'fr' }),
       route('localized.sessions.create', { locale: 'fr' }),
       route('localized.accounts.create', { locale: 'fr' }),
       route('localized.home', { locale: 'pt-br' }),
       route('localized.editor', { locale: 'pt-br' }),
+      route('localized.templates', { locale: 'pt-br' }),
       route('localized.privacy', { locale: 'pt-br' }),
       route('localized.terms', { locale: 'pt-br' }),
       route('localized.sessions.create', { locale: 'pt-br' }),
@@ -119,15 +123,19 @@ test.group('Fanzines landing and locale switching', () => {
     assert.include(sitemapBody, 'hreflang="pt"')
     assert.include(sitemapBody, 'hreflang="pt-BR"')
     assert.include(sitemapBody, '/editor</loc>')
+    assert.include(sitemapBody, '/templates</loc>')
     assert.include(sitemapBody, '/privacy</loc>')
     assert.include(sitemapBody, '/terms</loc>')
     assert.include(sitemapBody, '/en/editor</loc>')
+    assert.include(sitemapBody, '/en/templates</loc>')
     assert.include(sitemapBody, '/en/privacy</loc>')
     assert.include(sitemapBody, '/en/terms</loc>')
     assert.include(sitemapBody, '/fr/editor</loc>')
+    assert.include(sitemapBody, '/fr/templates</loc>')
     assert.include(sitemapBody, '/fr/privacy</loc>')
     assert.include(sitemapBody, '/fr/terms</loc>')
     assert.include(sitemapBody, '/pt-br/editor</loc>')
+    assert.include(sitemapBody, '/pt-br/templates</loc>')
     assert.include(sitemapBody, '/pt-br/privacy</loc>')
     assert.include(sitemapBody, '/pt-br/terms</loc>')
 
@@ -141,6 +149,10 @@ test.group('Fanzines landing and locale switching', () => {
     const llmsBody = await llmsResponse.text()
     assert.equal(llmsResponse.status(), 200)
     assert.include(llmsBody, '# Fanzines')
+    assert.include(llmsBody, 'https://fanzines.app/templates')
+    assert.include(llmsBody, 'https://fanzines.app/en/templates')
+    assert.include(llmsBody, 'https://fanzines.app/fr/templates')
+    assert.include(llmsBody, 'https://fanzines.app/pt-br/templates')
 
     const removedResponse = await page.context().request.get('/dashboard')
     assert.equal(removedResponse.status(), 404)
@@ -263,6 +275,13 @@ test.group('Fanzines landing and locale switching', () => {
       { from: '/es/', to: '/' },
       { from: '/es/editor', to: '/editor' },
       { from: '/es/editor/', to: '/editor' },
+      { from: '/es/templates', to: '/templates' },
+      { from: '/es/templates/', to: '/templates' },
+      { from: '/plantillas', to: '/templates' },
+      { from: '/es/plantillas', to: '/templates' },
+      { from: '/plantillas?ref=gsc', to: '/templates?ref=gsc' },
+      { from: '/fr/modeles', to: '/fr/templates' },
+      { from: '/pt-br/modelos', to: '/pt-br/templates' },
       { from: '/es/privacy', to: '/privacy' },
       { from: '/es/terms', to: '/terms' },
       { from: '/es?ref=gsc', to: '/?ref=gsc' },
@@ -802,4 +821,282 @@ test.group('Fanzines editor', () => {
     await page.assertPath(route('localized.editor', { locale: 'pt-br' }))
     await page.assertVisible(page.getByRole('heading', { name: 'Editor de fanzine', exact: true }))
   })
+
+  test('selects an image filter in the image inspector', async ({ visit, route, assert }) => {
+    const page = await visit(route('localized.editor', { locale: 'en' }))
+    await page.setViewportSize({ width: 1440, height: 900 })
+    const fixturePath = app.makePath('tests/fixtures/blue-600x300.png')
+
+    const fileChooserPromise = page.waitForEvent('filechooser')
+    await page.getByRole('button', { name: 'Image', exact: true }).click()
+    const fileChooser = await fileChooserPromise
+    await fileChooser.setFiles(fixturePath)
+
+    await page.assertVisible(page.getByRole('heading', { name: 'Image', exact: true }))
+
+    const halftoneRadio = page
+      .getByRole('radiogroup', { name: 'Image filter', exact: true })
+      .getByRole('radio', { name: 'Halftone', exact: true })
+    await halftoneRadio.click({ force: true })
+
+    assert.isTrue(await halftoneRadio.isChecked())
+  })
+
+  test('shows Risograph ink swatches when the Risograph filter is selected', async ({
+    visit,
+    route,
+    assert,
+  }) => {
+    const page = await visit(route('localized.editor', { locale: 'en' }))
+    await page.setViewportSize({ width: 1440, height: 900 })
+    const fixturePath = app.makePath('tests/fixtures/blue-600x300.png')
+
+    const fileChooserPromise = page.waitForEvent('filechooser')
+    await page.getByRole('button', { name: 'Image', exact: true }).click()
+    const fileChooser = await fileChooserPromise
+    await fileChooser.setFiles(fixturePath)
+
+    await page
+      .getByRole('radiogroup', { name: 'Image filter', exact: true })
+      .getByRole('radio', { name: 'Risograph', exact: true })
+      .click({ force: true })
+
+    const risoBlueRadio = page
+      .getByRole('radiogroup', { name: 'Risograph ink color', exact: true })
+      .getByRole('radio', { name: 'Riso blue', exact: true })
+    await risoBlueRadio.click({ force: true })
+
+    assert.isTrue(await risoBlueRadio.isChecked())
+  })
+
+  test('exports a PDF with a filtered image', async ({ visit, route, assert }) => {
+    const page = await visit(route('localized.editor', { locale: 'en' }))
+    await page.setViewportSize({ width: 1440, height: 900 })
+    const fixturePath = app.makePath('tests/fixtures/blue-600x300.png')
+
+    const fileChooserPromise = page.waitForEvent('filechooser')
+    await page.getByRole('button', { name: 'Image', exact: true }).click()
+    const fileChooser = await fileChooserPromise
+    await fileChooser.setFiles(fixturePath)
+
+    await page
+      .getByRole('radiogroup', { name: 'Image filter', exact: true })
+      .getByRole('radio', { name: 'Risograph', exact: true })
+      .click({ force: true })
+
+    await page.getByRole('button', { name: 'Review and print', exact: true }).click()
+    await page.assertVisible(page.getByTestId('sheet-preview').locator('img'))
+
+    const [download] = await Promise.all([
+      page.waitForEvent('download'),
+      page.getByRole('button', { name: 'Download PDF', exact: true }).click(),
+    ])
+    const downloadPath = await download.path()
+
+    assert.equal(download.suggestedFilename(), 'fanzine-a4.pdf')
+    assert.isNotNull(downloadPath)
+    assert.isAbove(statSync(downloadPath!).size, 1000)
+  })
+})
+
+test.group('Fanzines templates landing page', () => {
+  test('renders CollectionPage and ItemList JSON-LD without FAQPage on {label} templates page')
+    .with([
+      {
+        label: 'Spanish',
+        targetRoute: 'templates' as const,
+        locale: undefined,
+        canonicalUrl: 'https://fanzines.app/templates',
+        expectedEditorUrl: 'https://fanzines.app/editor?template=mini-comic',
+      },
+      {
+        label: 'English',
+        targetRoute: 'localized.templates' as const,
+        locale: 'en' as const,
+        canonicalUrl: 'https://fanzines.app/en/templates',
+        expectedEditorUrl: 'https://fanzines.app/en/editor?template=mini-comic',
+      },
+    ])
+    .run(
+      async (
+        { visit, route, assert },
+        { targetRoute, locale, canonicalUrl, expectedEditorUrl }
+      ) => {
+        const target =
+          targetRoute === 'templates'
+            ? route('templates')
+            : route('localized.templates', { locale })
+        const page = await visit(target)
+        const html = await page.content()
+        const canonicalHref = await page.locator('link[rel="canonical"]').getAttribute('href')
+        const graphJsonLd = (await page.locator('#fanzines-graph-jsonld').textContent()) ?? ''
+
+        assert.equal(canonicalHref, canonicalUrl)
+        assert.include(html, 'hreflang="es"')
+        assert.include(html, 'hreflang="en"')
+        assert.include(html, 'hreflang="fr"')
+        assert.include(html, 'hreflang="pt-BR"')
+        assert.include(graphJsonLd, '"@type":"CollectionPage"')
+        assert.include(graphJsonLd, '"@type":"ItemList"')
+        assert.include(graphJsonLd, '"numberOfItems":6')
+        assert.include(graphJsonLd, expectedEditorUrl)
+        assert.notInclude(graphJsonLd, '"@type":"FAQPage"')
+      }
+    )
+
+  test('navigates from the landing page to templates and switches across languages', async ({
+    visit,
+    route,
+  }) => {
+    const page = await visit(route('home'))
+
+    await page.getByRole('link', { name: 'Plantillas', exact: true }).first().click()
+    await page.assertPath(route('templates'))
+    await page.assertTitleContains('Plantillas de fanzine A4 para imprimir y editar gratis')
+
+    await page.getByRole('button', { name: 'Idioma: Español', exact: true }).first().click()
+    await page.getByRole('menuitem', { name: 'English', exact: true }).click()
+    await page.assertPath(route('localized.templates', { locale: 'en' }))
+    await page.assertTitleContains('Free printable A4 zine templates')
+
+    await page.getByRole('button', { name: 'Language: English', exact: true }).first().click()
+    await page.getByRole('menuitem', { name: 'Français', exact: true }).click()
+    await page.assertPath(route('localized.templates', { locale: 'fr' }))
+    await page.assertTitleContains('Modèles de fanzine A4 gratuits à imprimer et éditer')
+
+    await page.getByRole('button', { name: 'Langue: Français', exact: true }).first().click()
+    await page.getByRole('menuitem', { name: 'Português (Brasil)', exact: true }).click()
+    await page.assertPath(route('localized.templates', { locale: 'pt-br' }))
+    await page.assertTitleContains('Modelos de fanzine A4 grátis para imprimir e editar')
+  })
+
+  test('switches interior page spreads inside a starter template card', async ({
+    visit,
+    route,
+    assert,
+  }) => {
+    const page = await visit(route('localized.templates', { locale: 'en' }))
+    const card = page.getByTestId('template-card-mini-comic')
+
+    const interiorTab = card.getByRole('button', { name: 'Pages 2–3', exact: true })
+    await interiorTab.click()
+
+    assert.equal(await interiorTab.getAttribute('aria-pressed'), 'true')
+    await page.assertVisible(card.getByText('Page 2', { exact: true }))
+    await page.assertVisible(card.getByText('Page 3', { exact: true }))
+  })
+
+  test('opens the localized editor with the selected starter template preloaded', async ({
+    visit,
+    route,
+  }) => {
+    const page = await visit(route('localized.templates', { locale: 'en' }))
+    await page.setViewportSize({ width: 1440, height: 900 })
+
+    await page
+      .getByRole('link', { name: 'Use Mini-comic template in the editor', exact: true })
+      .click()
+
+    await page.assertPath(route('localized.editor', { locale: 'en' }))
+    await page.assertQueryString({ template: 'mini-comic' })
+    await page.assertVisible(page.getByText('8 of 8 pages', { exact: true }))
+    await page.assertVisible(page.getByText('Starter applied: Mini-comic', { exact: true }))
+  })
+
+  test('asks confirmation when opening another template from /templates over existing content', async ({
+    visit,
+    route,
+  }) => {
+    const page = await visit(route('localized.templates', { locale: 'en' }))
+    await page.setViewportSize({ width: 1440, height: 900 })
+
+    await page
+      .getByRole('link', { name: 'Use Mini-comic template in the editor', exact: true })
+      .click()
+    await page.assertVisible(page.getByText('8 of 8 pages', { exact: true }))
+
+    await page.goBack()
+    await page.assertPath(route('localized.templates', { locale: 'en' }))
+
+    await page
+      .getByRole('link', { name: 'Use Photo zine template in the editor', exact: true })
+      .click()
+    await page.assertPath(route('localized.editor', { locale: 'en' }))
+    await page.assertQueryString({ template: 'photo-zine' })
+
+    const confirmDialog = page.getByRole('dialog', {
+      name: 'Replace your zine with Photo zine?',
+      exact: true,
+    })
+    await page.assertVisible(confirmDialog)
+  })
+
+  test('downloads a non-empty blank printable A4 folding template PDF', async ({
+    visit,
+    route,
+    assert,
+  }) => {
+    const page = await visit(route('localized.templates', { locale: 'en' }))
+
+    const [download] = await Promise.all([
+      page.waitForEvent('download'),
+      page.getByRole('button', { name: 'Download blank A4 PDF', exact: true }).click(),
+    ])
+    const downloadPath = await download.path()
+
+    assert.equal(download.suggestedFilename(), 'fanzine-template-a4.pdf')
+    assert.isNotNull(downloadPath)
+    assert.isAbove(statSync(downloadPath!).size, 1000)
+  })
+
+  test('excludes templates.* translations from non-template Inertia responses ({label})')
+    .with([
+      { label: 'home', target: 'home' as const, locale: undefined },
+      { label: 'editor', target: 'editor' as const, locale: undefined },
+      { label: 'privacy', target: 'privacy' as const, locale: undefined },
+      { label: 'login', target: 'sessions.create' as const, locale: undefined },
+      { label: 'English home', target: 'localized.home' as const, locale: 'en' as const },
+    ])
+    .run(async ({ browserContext, route, assert }, { target, locale }) => {
+      const url = target === 'localized.home' ? route(target, { locale }) : route(target)
+      const response = await browserContext.request.get(url, {
+        headers: {
+          'X-Inertia': 'true',
+          'X-Inertia-Version': String(app.config.get('inertia.assetsVersion') ?? '1'),
+        },
+      })
+
+      assert.equal(response.status(), 200)
+      const payload = (await response.json()) as {
+        props: { translations: Record<string, string> }
+      }
+      const keys = Object.keys(payload.props.translations)
+
+      assert.include(keys, 'home.nav.templates')
+      assert.isFalse(keys.some((key) => key.startsWith('templates.')))
+    })
+
+  test('includes templates.* translations in templates Inertia responses ({label})')
+    .with([
+      { label: 'Spanish templates', target: 'templates' as const, locale: undefined },
+      { label: 'English templates', target: 'localized.templates' as const, locale: 'en' as const },
+    ])
+    .run(async ({ browserContext, route, assert }, { target, locale }) => {
+      const url = target === 'localized.templates' ? route(target, { locale }) : route(target)
+      const response = await browserContext.request.get(url, {
+        headers: {
+          'X-Inertia': 'true',
+          'X-Inertia-Version': String(app.config.get('inertia.assetsVersion') ?? '1'),
+        },
+      })
+
+      assert.equal(response.status(), 200)
+      const payload = (await response.json()) as {
+        props: { translations: Record<string, string> }
+      }
+      const keys = Object.keys(payload.props.translations)
+
+      assert.include(keys, 'home.nav.templates')
+      assert.isTrue(keys.some((key) => key.startsWith('templates.')))
+    })
 })

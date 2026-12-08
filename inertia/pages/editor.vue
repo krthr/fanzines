@@ -6,6 +6,7 @@ import SeoHead from '~/components/seo_head.vue'
 import LocalizedLink from '~/components/localized_link.vue'
 import ClientOnly from '~/components/ui/client_only.vue'
 import EditorBrand from '~/components/zine/editor_brand.vue'
+import { EDITOR_FONTS_STYLESHEET_HREF } from '~/utils/zine_fonts'
 
 defineOptions({ layout: FanzinesLayout })
 
@@ -22,11 +23,7 @@ const { t } = useI18n()
     :description="t('editorPage.seo.description')"
     :image-alt="t('editorPage.seo.imageAlt')"
   >
-    <link
-      head-key="editor-fonts"
-      rel="stylesheet"
-      href="https://fonts.googleapis.com/css2?family=Bangers&family=Caveat:wght@400;700&family=Coming+Soon&family=EB+Garamond:ital,wght@0,400;0,700;1,400&family=Henny+Penny&family=IBM+Plex+Mono:ital,wght@0,400;0,700;1,400&family=Mountains+of+Christmas:wght@400;700&family=Newsreader:ital,wght@0,400;0,700;1,400&family=Permanent+Marker&family=Playfair+Display:ital,wght@0,400;0,700;1,400&family=Space+Grotesk:wght@400;700&family=Syne:wght@400;700&family=Syne+Mono&display=swap"
-    />
+    <link head-key="editor-fonts" rel="stylesheet" :href="EDITOR_FONTS_STYLESHEET_HREF" />
   </SeoHead>
 
   <main class="editor-page">

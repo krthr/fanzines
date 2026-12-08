@@ -41,7 +41,6 @@ type ShapeInputMethod = 'top_bar' | 'mobile_bar'
 const {
   state,
   elementCount,
-  hasContent,
   selectedElement,
   addTextElement,
   addShapeElement,
@@ -60,7 +59,7 @@ const { removeSelected } = useZineElementActions()
 const { isExporting, exportError, exportPdf } = useZineExport()
 const { selectTrackedPage } = useTrackedZinePageSelection()
 const { forgetLayouts } = usePageLayouts()
-const { pendingTemplateId, applyTemplate, cancelPendingTemplate, forgetTemplateUndo } =
+const { pendingTemplateId, requestTemplate, cancelPendingTemplate, forgetTemplateUndo } =
   useZineTemplates()
 const {
   mode,
@@ -317,8 +316,8 @@ onMounted(() => {
 
   const requestedTemplate = new URLSearchParams(window.location.search).get('template')
   const template = requestedTemplate ? getZineTemplate(requestedTemplate) : undefined
-  if (template && !hasContent.value) {
-    applyTemplate(template.id, 'url_param')
+  if (template) {
+    requestTemplate(template.id, 'url_param')
   }
 
   if (import.meta.env.PROD && navigator.onLine) {

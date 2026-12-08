@@ -178,6 +178,7 @@ onBeforeUnmount(() => {
       <nav class="site-nav" :aria-label="t('home.nav.label')">
         <a class="nav-link" :href="`#${t('home.anchors.how')}`">{{ t('home.nav.how') }}</a>
         <a class="nav-link" :href="`#${t('home.anchors.print')}`">{{ t('home.nav.print') }}</a>
+        <LocalizedLink to="templates" class="nav-link">{{ t('home.nav.templates') }}</LocalizedLink>
         <LocaleSwitch class="nav-lang" short />
         <template v-if="user">
           <Form
@@ -431,6 +432,7 @@ onBeforeUnmount(() => {
           <Icon class="footer-repo-icon" name="i-lucide-github" aria-hidden="true" />
           {{ t('home.footer.repo') }}
         </a>
+        <LocalizedLink to="templates">{{ t('home.footer.templates') }}</LocalizedLink>
         <LocalizedLink to="privacy">{{ t('home.footer.privacy') }}</LocalizedLink>
         <LocalizedLink to="terms">{{ t('home.footer.terms') }}</LocalizedLink>
         <LocaleSwitch side="top" />

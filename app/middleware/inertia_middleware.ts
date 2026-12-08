@@ -8,6 +8,7 @@ import { permissions, type PermissionKey } from '#start/permissions'
 import { DEFAULT_LOCALE, LOCALES, LOCALE_BY_CODE, type AppLocale } from '#values/locales'
 
 const LEGAL_ROUTES = new Set(['privacy', 'terms', 'localized.privacy', 'localized.terms'])
+const TEMPLATES_ROUTES = new Set(['templates', 'localized.templates'])
 
 export default class InertiaMiddleware extends BaseInertiaMiddleware {
   share(ctx: HttpContext) {
@@ -25,15 +26,18 @@ export default class InertiaMiddleware extends BaseInertiaMiddleware {
     const locale: AppLocale =
       activeI18n.locale in LOCALE_BY_CODE ? (activeI18n.locale as AppLocale) : DEFAULT_LOCALE
     const includeLegal = typeof route?.name === 'string' && LEGAL_ROUTES.has(route.name)
+    const includeTemplates = typeof route?.name === 'string' && TEMPLATES_ROUTES.has(route.name)
     const rawTranslations: Record<string, string> = {
       ...activeI18n.fallbackTranslations,
       ...activeI18n.localeTranslations,
     }
-    const translations = includeLegal
-      ? rawTranslations
-      : Object.fromEntries(
-          Object.entries(rawTranslations).filter(([key]) => !key.startsWith('legal.'))
-        )
+    const translations = Object.fromEntries(
+      Object.entries(rawTranslations).filter(([key]) => {
+        if (!includeLegal && key.startsWith('legal.')) return false
+        if (!includeTemplates && key.startsWith('templates.')) return false
+        return true
+      })
+    )
 
     /**
      * Data shared with all Inertia pages.

@@ -18,6 +18,7 @@ type TemplateUndoEntry = {
 const UNDO_TOAST_DURATION_MS = 8000
 
 const pendingTemplateId = ref<ZineTemplateId | null>(null)
+let pendingTemplateInputMethod: TemplateInputMethod = 'picker'
 let activeUndo: TemplateUndoEntry | null = null
 
 export function useZineTemplates() {
@@ -119,15 +120,19 @@ export function useZineTemplates() {
     activeUndo = entry
   }
 
-  function requestTemplate(id: ZineTemplateId): boolean {
+  function requestTemplate(
+    id: ZineTemplateId,
+    inputMethod: TemplateInputMethod = 'picker'
+  ): boolean {
     if (!getZineTemplate(id)) return false
 
     if (!hasContent.value) {
-      applyTemplate(id, 'picker')
+      applyTemplate(id, inputMethod)
       return true
     }
 
     pendingTemplateId.value = id
+    pendingTemplateInputMethod = inputMethod
     return false
   }
 
@@ -135,12 +140,15 @@ export function useZineTemplates() {
     const id = pendingTemplateId.value
     if (!id) return
 
+    const inputMethod = pendingTemplateInputMethod
     pendingTemplateId.value = null
-    applyTemplate(id, 'picker')
+    pendingTemplateInputMethod = 'picker'
+    applyTemplate(id, inputMethod)
   }
 
   function cancelPendingTemplate() {
     pendingTemplateId.value = null
+    pendingTemplateInputMethod = 'picker'
   }
 
   return {

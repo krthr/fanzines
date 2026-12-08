@@ -39,6 +39,18 @@ export const PAGE_TEXTURES = ['none', 'paper-grain', 'newsprint', 'kraft'] as co
 
 export type PageTexture = (typeof PAGE_TEXTURES)[number]
 
+export const IMAGE_FILTERS = ['none', 'bw', 'high-contrast', 'halftone', 'risograph'] as const
+
+export type ImageFilter = (typeof IMAGE_FILTERS)[number]
+
+// Classic risograph drum inks: red, blue, orange, green and black.
+// Any custom '#rrggbb' can also be picked.
+export const RISOGRAPH_COLORS = ['#d22f3c', '#1f57c3', '#ff6b2b', '#1b8a5a', '#0b0a09'] as const
+
+export type RisographColor = (typeof RISOGRAPH_COLORS)[number]
+
+export const DEFAULT_RISOGRAPH_COLOR: RisographColor = RISOGRAPH_COLORS[0]
+
 export type PageStyle = {
   backgroundColor: string
   texture: PageTexture
@@ -79,6 +91,8 @@ export type ImageElement = BaseElement & {
   fileName?: string
   naturalWidth: number
   naturalHeight: number
+  filter?: ImageFilter
+  risographColor?: string
 }
 
 export type TextElement = BaseElement & {

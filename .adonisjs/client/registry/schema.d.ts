@@ -60,6 +60,19 @@ export interface Registry {
       rawResponse: ExtractRawResponse<unknown>
     }
   }
+  'templates': {
+    methods: ["GET","HEAD"]
+    pattern: '/templates'
+    types: {
+      body: {}
+      paramsTuple: []
+      params: {}
+      query: {}
+      response: unknown
+      errorResponse: unknown
+      rawResponse: ExtractRawResponse<unknown>
+    }
+  }
   'privacy': {
     methods: ["GET","HEAD"]
     pattern: '/privacy'
@@ -167,6 +180,19 @@ export interface Registry {
   'localized.editor': {
     methods: ["GET","HEAD"]
     pattern: '/:locale/editor'
+    types: {
+      body: {}
+      paramsTuple: [ParamValue]
+      params: { locale: ParamValue }
+      query: {}
+      response: unknown
+      errorResponse: unknown
+      rawResponse: ExtractRawResponse<unknown>
+    }
+  }
+  'localized.templates': {
+    methods: ["GET","HEAD"]
+    pattern: '/:locale/templates'
     types: {
       body: {}
       paramsTuple: [ParamValue]
