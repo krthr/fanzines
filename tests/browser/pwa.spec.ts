@@ -197,6 +197,7 @@ test.group('Fanzines PWA and offline support', () => {
     route,
     browserContext,
     cleanup,
+    assert,
   }) => {
     const page = await visit(route('localized.home', { locale: 'en' }))
 
@@ -270,5 +271,14 @@ test.group('Fanzines PWA and offline support', () => {
     await offlinePage.assertVisible(
       offlinePage.getByRole('button', { name: 'Try again', exact: true })
     )
+
+    const cachedFoldGuideStatuses = await page.evaluate(async () => {
+      const results = await Promise.all([
+        fetch('/images/fold-guide.webp'),
+        fetch('/images/fold-guide-en.webp'),
+      ])
+      return results.map((res) => res.status)
+    })
+    assert.deepEqual(cachedFoldGuideStatuses, [200, 200])
   })
 })

@@ -23,6 +23,8 @@ const PRECACHE_URLS = [
   '/icons/icon-192.png',
   '/icons/icon-512.png',
   '/icons/icon-maskable-512.png',
+  '/images/fold-guide.webp',
+  '/images/fold-guide-en.webp',
 ]
 
 const MAX_ASSETS_ENTRIES = 120
