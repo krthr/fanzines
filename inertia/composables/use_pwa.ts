@@ -9,10 +9,12 @@ type StandaloneNavigator = Navigator & {
   standalone?: boolean
 }
 
+export type SafariInstallTarget = 'ios' | 'macos'
+
 const installPrompt = ref<BeforeInstallPromptEvent | null>(null)
 const isStandalone = ref(false)
-const isIosSafari = ref(false)
-const isIosInstallGuideOpen = ref(false)
+const safariInstallTarget = ref<SafariInstallTarget | null>(null)
+const isInstallGuideOpen = ref(false)
 const isOffline = ref(false)
 const hasUpdate = ref(false)
 
@@ -31,22 +33,33 @@ function detectStandalone(): boolean {
   )
 }
 
-function detectIosSafari(): boolean {
+function detectSafariInstallTarget(): SafariInstallTarget | null {
   if (typeof window === 'undefined') {
-    return false
+    return null
   }
 
   const ua = navigator.userAgent || ''
+  const isWebKit = /AppleWebKit/i.test(ua)
+  const isOtherBrowser =
+    /Chrome|Chromium|CriOS|FxiOS|Edg|EdgiOS|OPR|OPiOS|Android|DuckDuckGo/i.test(ua)
+  if (!isWebKit || isOtherBrowser) {
+    return null
+  }
+
   const isIosDevice =
     /iPad|iPhone|iPod/.test(ua) ||
     (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1)
-  if (!isIosDevice) {
-    return false
+  if (isIosDevice) {
+    return 'ios'
   }
 
-  const isWebKit = /AppleWebKit/i.test(ua)
-  const isOtherIosBrowser = /CriOS|FxiOS|EdgiOS|OPiOS|DuckDuckGo/i.test(ua)
-  return isWebKit && !isOtherIosBrowser
+  if (!/Macintosh/i.test(ua) || !/Safari\//i.test(ua)) {
+    return null
+  }
+
+  const versionMatch = ua.match(/Version\/(\d+)/i)
+  const majorVersion = versionMatch ? Number(versionMatch[1]) : 0
+  return majorVersion >= 17 ? 'macos' : null
 }
 
 function markUpdateReady(worker: ServiceWorker | null) {
@@ -168,7 +181,7 @@ export function initPwa() {
 
   initialized = true
   isStandalone.value = detectStandalone()
-  isIosSafari.value = detectIosSafari()
+  safariInstallTarget.value = detectSafariInstallTarget()
   isOffline.value = !navigator.onLine
 
   window.addEventListener('online', () => {
@@ -187,7 +200,7 @@ export function initPwa() {
   window.addEventListener('appinstalled', () => {
     installPrompt.value = null
     isStandalone.value = true
-    isIosInstallGuideOpen.value = false
+    isInstallGuideOpen.value = false
   })
 
   if (document.readyState === 'complete') {
@@ -206,14 +219,15 @@ export function initPwa() {
 
 export function usePwa() {
   const canInstall = computed(
-    () => !isStandalone.value && (Boolean(installPrompt.value) || isIosSafari.value)
+    () =>
+      !isStandalone.value && (Boolean(installPrompt.value) || safariInstallTarget.value !== null)
   )
 
   async function promptInstall(): Promise<boolean> {
     const event = installPrompt.value
     if (!event) {
-      if (isIosSafari.value && !isStandalone.value) {
-        isIosInstallGuideOpen.value = true
+      if (safariInstallTarget.value && !isStandalone.value) {
+        isInstallGuideOpen.value = true
       }
       return false
     }
@@ -241,7 +255,8 @@ export function usePwa() {
 
   return {
     canInstall,
-    isIosInstallGuideOpen,
+    safariInstallTarget,
+    isInstallGuideOpen,
     isOffline,
     hasUpdate,
     promptInstall,

@@ -1,37 +1,45 @@
 <script setup lang="ts">
+import { computed } from 'vue'
 import { useI18n } from '~/composables/use_i18n'
 import { usePwa } from '~/composables/use_pwa'
 import Icon from '~/components/ui/icon.vue'
 import Modal from '~/components/ui/modal.vue'
 
 const { t } = useI18n()
-const { isIosInstallGuideOpen } = usePwa()
+const { isInstallGuideOpen, safariInstallTarget } = usePwa()
+
+const isMac = computed(() => safariInstallTarget.value === 'macos')
+const badge = computed(() => t(isMac.value ? 'app.pwa.macBadge' : 'app.pwa.iosBadge'))
+const title = computed(() => t(isMac.value ? 'app.pwa.macTitle' : 'app.pwa.iosTitle'))
+const intro = computed(() => t(isMac.value ? 'app.pwa.macIntro' : 'app.pwa.iosIntro'))
+const stepShare = computed(() => t(isMac.value ? 'app.pwa.macStepShare' : 'app.pwa.iosStepShare'))
+const stepAdd = computed(() => t(isMac.value ? 'app.pwa.macStepAdd' : 'app.pwa.iosStepAdd'))
 
 function close() {
-  isIosInstallGuideOpen.value = false
+  isInstallGuideOpen.value = false
 }
 </script>
 
 <template>
   <Modal
-    v-model:open="isIosInstallGuideOpen"
-    :title="t('app.pwa.iosTitle')"
-    :description="t('app.pwa.iosIntro')"
+    v-model:open="isInstallGuideOpen"
+    :title="title"
+    :description="intro"
     overlay-class="pwa-install-overlay"
     content-class="pwa-install-content ed-light"
   >
     <div class="guide">
       <p class="badge">
         <Icon name="i-lucide-download" aria-hidden="true" />
-        {{ t('app.pwa.iosBadge') }}
+        {{ badge }}
       </p>
 
       <h2 class="title">
-        {{ t('app.pwa.iosTitle') }}
+        {{ title }}
       </h2>
 
       <p class="body">
-        {{ t('app.pwa.iosIntro') }}
+        {{ intro }}
       </p>
 
       <ol class="steps">
@@ -39,13 +47,13 @@ function close() {
           <span class="step-icon" aria-hidden="true">
             <Icon name="i-lucide-share" />
           </span>
-          <span>{{ t('app.pwa.iosStepShare') }}</span>
+          <span>{{ stepShare }}</span>
         </li>
         <li class="step">
           <span class="step-icon" aria-hidden="true">
             <Icon name="i-lucide-square-plus" />
           </span>
-          <span>{{ t('app.pwa.iosStepAdd') }}</span>
+          <span>{{ stepAdd }}</span>
         </li>
       </ol>
 

@@ -160,6 +160,38 @@ test.group('Fanzines PWA and offline support', () => {
     assert.deepEqual(warnings, [])
   })
 
+  test('shows the macOS Safari Dock install guide modal from the editor topbar', async ({
+    browser,
+    route,
+    cleanup,
+  }) => {
+    const macContext = await browser.newContext({
+      baseURL: `http://${process.env.HOST}:${process.env.PORT}`,
+      viewport: { width: 1440, height: 900 },
+      userAgent:
+        'Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/18.0 Safari/605.1.15',
+    })
+    cleanup(() => macContext.close())
+
+    const page = await macContext.visit(route('editor'))
+
+    const installButton = page.getByRole('button', { name: 'Instalar app', exact: true })
+    await page.assertVisible(installButton)
+    await installButton.click()
+
+    const dialog = page.getByRole('dialog', {
+      name: 'Instala Fanzines en el Dock',
+      exact: true,
+    })
+    await page.assertVisible(dialog)
+    await page.assertVisible(
+      dialog.getByText('Elige "Agregar al Dock" y haz clic en Agregar.', { exact: true })
+    )
+
+    await dialog.getByRole('button', { name: 'Entendido', exact: true }).click()
+    await page.assertNotVisible(dialog)
+  })
+
   test('caches visited localized pages in the service worker and falls back offline for uncached routes', async ({
     visit,
     route,
