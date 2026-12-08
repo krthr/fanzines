@@ -21,10 +21,12 @@ const props = withDefaults(
 const { locale, locales, currentLocale, t } = useI18n()
 const page = usePage()
 
-const currentTarget = computed<'editor' | 'login' | 'signup' | 'home'>(() => {
+const currentTarget = computed<'editor' | 'login' | 'signup' | 'privacy' | 'terms' | 'home'>(() => {
   if (page.component === 'editor') return 'editor'
   if (page.component === 'auth/login') return 'login'
   if (page.component === 'auth/signup') return 'signup'
+  if (page.component === 'legal/privacy') return 'privacy'
+  if (page.component === 'legal/terms') return 'terms'
   return 'home'
 })
 
@@ -147,6 +149,72 @@ function linkAttrs(item: { code: string; language: string }) {
         <Link
           v-else-if="currentTarget === 'signup'"
           route="localized.accounts.create"
+          :params="{ locale: item.code }"
+          class="ui-dropdown-item"
+          :class="{ 'is-active': item.code === locale }"
+          v-bind="linkAttrs(item)"
+          @click="close"
+        >
+          <span>{{ item.name }}</span>
+          <Icon
+            v-if="item.code === locale"
+            name="i-lucide-check"
+            class="ui-dropdown-check"
+            aria-hidden="true"
+          />
+        </Link>
+        <Link
+          v-else-if="currentTarget === 'privacy' && item.isDefault"
+          route="privacy"
+          class="ui-dropdown-item"
+          :class="{ 'is-active': item.code === locale }"
+          v-bind="linkAttrs(item)"
+          @click="close"
+        >
+          <span>{{ item.name }}</span>
+          <Icon
+            v-if="item.code === locale"
+            name="i-lucide-check"
+            class="ui-dropdown-check"
+            aria-hidden="true"
+          />
+        </Link>
+        <Link
+          v-else-if="currentTarget === 'privacy'"
+          route="localized.privacy"
+          :params="{ locale: item.code }"
+          class="ui-dropdown-item"
+          :class="{ 'is-active': item.code === locale }"
+          v-bind="linkAttrs(item)"
+          @click="close"
+        >
+          <span>{{ item.name }}</span>
+          <Icon
+            v-if="item.code === locale"
+            name="i-lucide-check"
+            class="ui-dropdown-check"
+            aria-hidden="true"
+          />
+        </Link>
+        <Link
+          v-else-if="currentTarget === 'terms' && item.isDefault"
+          route="terms"
+          class="ui-dropdown-item"
+          :class="{ 'is-active': item.code === locale }"
+          v-bind="linkAttrs(item)"
+          @click="close"
+        >
+          <span>{{ item.name }}</span>
+          <Icon
+            v-if="item.code === locale"
+            name="i-lucide-check"
+            class="ui-dropdown-check"
+            aria-hidden="true"
+          />
+        </Link>
+        <Link
+          v-else-if="currentTarget === 'terms'"
+          route="localized.terms"
           :params="{ locale: item.code }"
           class="ui-dropdown-item"
           :class="{ 'is-active': item.code === locale }"

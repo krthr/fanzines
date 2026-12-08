@@ -15,6 +15,16 @@ defineProps<{
 const { t } = useI18n()
 const page = usePage()
 const lastLoginMethod = computed(() => page.props.lastLoginMethod)
+
+const TERMS_TOKEN = '__TERMS__'
+const PRIVACY_TOKEN = '__PRIVACY__'
+
+const legalNoticeParts = computed(() =>
+  t('auth.google.legal', {
+    terms: TERMS_TOKEN,
+    privacy: PRIVACY_TOKEN,
+  }).split(new RegExp(`(${TERMS_TOKEN}|${PRIVACY_TOKEN})`))
+)
 </script>
 
 <template>
@@ -80,6 +90,18 @@ const lastLoginMethod = computed(() => page.props.lastLoginMethod)
         </Form>
 
         <p class="auth-note">{{ t('auth.google.note') }}</p>
+
+        <p class="auth-legal">
+          <template v-for="(part, index) in legalNoticeParts" :key="index">
+            <LocalizedLink v-if="part === TERMS_TOKEN" to="terms" class="auth-legal-link">
+              {{ t('legal.terms.seo.title') }}
+            </LocalizedLink>
+            <LocalizedLink v-else-if="part === PRIVACY_TOKEN" to="privacy" class="auth-legal-link">
+              {{ t('legal.privacy.seo.title') }}
+            </LocalizedLink>
+            <template v-else>{{ part }}</template>
+          </template>
+        </p>
 
         <p class="auth-switch">
           <span>{{ t(`auth.${mode}.switchPrompt`) }}</span>
@@ -274,6 +296,23 @@ const lastLoginMethod = computed(() => page.props.lastLoginMethod)
   color: var(--muted);
   font-size: 14px;
   line-height: 1.5;
+}
+
+.auth-legal {
+  margin: -12px 0 0;
+  color: var(--muted);
+  font-size: 13px;
+  line-height: 1.5;
+}
+
+.auth-legal-link {
+  color: var(--ink);
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+
+.auth-legal-link:hover {
+  color: var(--acid);
 }
 
 .auth-switch {

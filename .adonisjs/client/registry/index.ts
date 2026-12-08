@@ -26,6 +26,18 @@ const routes = {
     tokens: [[0,"editor"]],
     types: placeholder as Registry['editor']['types'],
   },
+  'privacy': {
+    methods: ["GET","HEAD"],
+    pattern: '/privacy',
+    tokens: [[0,"privacy"]],
+    types: placeholder as Registry['privacy']['types'],
+  },
+  'terms': {
+    methods: ["GET","HEAD"],
+    pattern: '/terms',
+    tokens: [[0,"terms"]],
+    types: placeholder as Registry['terms']['types'],
+  },
   'sessions.create': {
     methods: ["GET","HEAD"],
     pattern: '/login',
@@ -67,6 +79,18 @@ const routes = {
     pattern: '/:locale/editor',
     tokens: [[1,"locale"],[0,"editor"]],
     types: placeholder as Registry['localized.editor']['types'],
+  },
+  'localized.privacy': {
+    methods: ["GET","HEAD"],
+    pattern: '/:locale/privacy',
+    tokens: [[1,"locale"],[0,"privacy"]],
+    types: placeholder as Registry['localized.privacy']['types'],
+  },
+  'localized.terms': {
+    methods: ["GET","HEAD"],
+    pattern: '/:locale/terms',
+    tokens: [[1,"locale"],[0,"terms"]],
+    types: placeholder as Registry['localized.terms']['types'],
   },
   'localized.sessions.create': {
     methods: ["GET","HEAD"],
