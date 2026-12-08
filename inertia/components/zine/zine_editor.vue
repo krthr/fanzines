@@ -272,7 +272,8 @@ function handleKeydown(event: KeyboardEvent) {
 }
 
 watch(pendingTemplateId, (templateId) => {
-  if (templateId !== null) mobileToolsOpen.value = false
+  if (templateId === null) return
+  mobileToolsOpen.value = false
 })
 
 onMounted(() => {

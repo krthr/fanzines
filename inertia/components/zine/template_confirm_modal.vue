@@ -13,7 +13,8 @@ const { pendingTemplateId, templateName, confirmPendingTemplate, cancelPendingTe
 const open = computed({
   get: () => pendingTemplateId.value !== null,
   set: (value: boolean) => {
-    if (!value) cancelPendingTemplate()
+    if (value) return
+    cancelPendingTemplate()
   },
 })
 

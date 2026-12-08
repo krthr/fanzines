@@ -32,9 +32,8 @@ const starters = computed(() =>
 )
 
 function choose(templateId: ZineTemplateId) {
-  if (requestTemplate(templateId)) {
-    emit('applied')
-  }
+  if (!requestTemplate(templateId)) return
+  emit('applied')
 }
 </script>
 
