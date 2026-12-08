@@ -4,6 +4,12 @@
   "languageLabel": "Langue",
   "pwa": {
     "install": "Installer l'app",
+    "iosBadge": "iPhone et iPad",
+    "iosTitle": "Ajoutez Fanzines à votre écran d'accueil",
+    "iosIntro": "Ouvrez Fanzines comme une app et utilisez-la hors ligne en deux étapes :",
+    "iosStepShare": "Touchez le bouton Partager dans la barre Safari.",
+    "iosStepAdd": "Choisissez « Sur l'écran d'accueil » puis touchez Ajouter.",
+    "iosClose": "Compris",
     "offlineTitle": "Hors ligne",
     "offlineDescription": "Vous pouvez continuer à éditer et exporter votre fanzine en PDF.",
     "offlineNavigation": "Cette page n'est pas encore disponible hors ligne.",

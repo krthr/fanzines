@@ -1,5 +1,5 @@
 const CACHE_PREFIX = 'fanzines-'
-const CACHE_VERSION = 'v1'
+const CACHE_VERSION = '__SW_CACHE_VERSION__'
 
 const STATIC_CACHE = `${CACHE_PREFIX}static-${CACHE_VERSION}`
 const ASSETS_CACHE = `${CACHE_PREFIX}assets-${CACHE_VERSION}`
@@ -28,9 +28,11 @@ const PRECACHE_URLS = [
 const MAX_ASSETS_ENTRIES = 120
 const MAX_FONTS_ENTRIES = 60
 
-const CACHEABLE_PAGE_PATH = /^(?:\/(?:en|fr|pt-br))?(?:\/|\/editor|\/privacy|\/terms)\/?$/
+const CACHEABLE_PAGE_PATH =
+  /^(?:\/|\/(?:en|fr|pt-br)\/?|(?:\/(?:en|fr|pt-br))?\/(?:editor|privacy|terms)\/?)$/
 const EDITOR_PAGE_PATH = /^(?:\/(?:en|fr|pt-br))?\/editor\/?$/
 const EDITOR_FALLBACK_PATHS = ['/editor', '/en/editor', '/fr/editor', '/pt-br/editor']
+const AUTH_MUTATION_PATH = /^(?:\/(?:en|fr|pt-br))?\/logout\/?$|^\/oauth\//
 const STATIC_ASSET_PATH =
   /^\/(?:images|icons)\/|\/(?:favicon\.ico|favicon\.svg|apple-touch-icon\.png|manifest\.webmanifest)$/
 const DEV_BYPASS_PREFIXES = ['/@vite', '/@fs', '/@id', '/node_modules', '/__vite_ping', '/inertia/']
@@ -64,6 +66,15 @@ async function clearDynamicCaches() {
   await Promise.all([caches.delete(PAGES_CACHE), caches.delete(INERTIA_CACHE)])
 }
 
+async function hasInertiaFlash(response) {
+  try {
+    const payload = await response.clone().json()
+    return Boolean(payload?.flash?.success || payload?.flash?.error)
+  } catch {
+    return false
+  }
+}
+
 async function warmHtmlRoute(pathname) {
   if (!CACHEABLE_PAGE_PATH.test(pathname)) {
     return
@@ -72,10 +83,6 @@ async function warmHtmlRoute(pathname) {
   const pageUrl = new URL(pathname, self.location.origin)
   const cacheKey = normalizePageKey(pageUrl)
   const cache = await caches.open(PAGES_CACHE)
-  const existing = await cache.match(cacheKey)
-  if (existing) {
-    return
-  }
 
   try {
     const response = await fetch(pageUrl.href, {
@@ -128,6 +135,12 @@ async function warmAssets(urls) {
   }
 
   await trimCache(ASSETS_CACHE, MAX_ASSETS_ENTRIES)
+}
+
+async function handleAuthMutation(request) {
+  const response = await fetch(request)
+  await clearDynamicCaches()
+  return response
 }
 
 async function handleCacheFirst(request, cacheName, maxEntries) {
@@ -234,8 +247,11 @@ async function handleInertiaVisit(request, url, event) {
     const response = await fetch(request)
 
     if (isBasicOkResponse(response) && response.headers.get('X-Inertia') === 'true') {
-      await cache.put(pageKey, response.clone())
-      event.waitUntil(warmHtmlRoute(url.pathname))
+      const hasFlash = await hasInertiaFlash(response)
+      if (!hasFlash) {
+        await cache.put(pageKey, response.clone())
+        event.waitUntil(warmHtmlRoute(url.pathname))
+      }
     }
 
     return response
@@ -300,13 +316,12 @@ self.addEventListener('fetch', (event) => {
     return
   }
 
+  if (url.origin === self.location.origin && AUTH_MUTATION_PATH.test(url.pathname)) {
+    event.respondWith(handleAuthMutation(request))
+    return
+  }
+
   if (request.method !== 'GET') {
-    if (
-      url.origin === self.location.origin &&
-      (url.pathname.endsWith('/logout') || url.pathname.startsWith('/oauth/'))
-    ) {
-      event.waitUntil(clearDynamicCaches())
-    }
     return
   }
 

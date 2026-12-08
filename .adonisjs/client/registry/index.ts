@@ -20,6 +20,12 @@ const routes = {
     tokens: [[0,"health"]],
     types: placeholder as Registry['health']['types'],
   },
+  'sw': {
+    methods: ["GET","HEAD"],
+    pattern: '/sw.js',
+    tokens: [[0,"sw.js"]],
+    types: placeholder as Registry['sw']['types'],
+  },
   'home': {
     methods: ["GET","HEAD"],
     pattern: '/',

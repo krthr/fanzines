@@ -75,15 +75,17 @@ test.group('Fanzines PWA and offline support', () => {
     }
   })
 
-  test('serves the service worker with no-cache headers and an offline fallback page', async ({
+  test('serves the versioned service worker with no-cache headers and an offline fallback page', async ({
     browserContext,
     assert,
   }) => {
     const swResponse = await browserContext.request.get('/sw.js')
+    const swBody = await swResponse.text()
     assert.equal(swResponse.status(), 200)
     assert.include(swResponse.headers()['content-type'] ?? '', 'javascript')
     assert.include(swResponse.headers()['cache-control'] ?? '', 'no-cache')
     assert.equal(swResponse.headers()['service-worker-allowed'], '/')
+    assert.notInclude(swBody, '__SW_CACHE_VERSION__')
 
     const offlineResponse = await browserContext.request.get('/offline.html')
     assert.equal(offlineResponse.status(), 200)
@@ -111,13 +113,60 @@ test.group('Fanzines PWA and offline support', () => {
     await page.assertNotVisible(page.getByText("You're offline", { exact: true }))
   })
 
-  test('caches visited editor pages in the service worker and falls back offline for uncached routes', async ({
+  test('shows the iOS Safari install guide modal when clicking Install app on iOS Safari', async ({
+    browser,
+    route,
+    cleanup,
+    assert,
+  }) => {
+    const iosContext = await browser.newContext({
+      baseURL: `http://${process.env.HOST}:${process.env.PORT}`,
+      userAgent:
+        'Mozilla/5.0 (iPhone; CPU iPhone OS 18_0 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/18.0 Mobile/15E148 Safari/604.1',
+    })
+    cleanup(() => iosContext.close())
+
+    const warnings: string[] = []
+    iosContext.on('page', (newPage) => {
+      newPage.on('console', (msg) => {
+        const text = msg.text()
+        if (text.includes('Hydration') || text.includes('[Vue warn]') || msg.type() === 'error') {
+          warnings.push(`(${msg.type()}) ${text}`)
+        }
+      })
+      newPage.on('pageerror', (err) => {
+        warnings.push(`(pageerror) ${err.message}`)
+      })
+    })
+
+    const page = await iosContext.visit(route('localized.home', { locale: 'en' }))
+    await page.waitForLoadState('networkidle')
+
+    const installButton = page.getByRole('button', { name: 'Install app', exact: true })
+    await page.assertVisible(installButton)
+    await installButton.click()
+
+    const dialog = page.getByRole('dialog', {
+      name: 'Add Fanzines to your Home Screen',
+      exact: true,
+    })
+    await page.assertVisible(dialog)
+    await page.assertVisible(
+      dialog.getByText('Tap the Share button in the Safari toolbar.', { exact: true })
+    )
+
+    await dialog.getByRole('button', { name: 'Got it', exact: true }).click()
+    await page.assertNotVisible(dialog)
+    assert.deepEqual(warnings, [])
+  })
+
+  test('caches visited localized pages in the service worker and falls back offline for uncached routes', async ({
     visit,
     route,
     browserContext,
     cleanup,
   }) => {
-    const page = await visit(route('editor'))
+    const page = await visit(route('localized.home', { locale: 'en' }))
 
     cleanup(async () => {
       await browserContext.setOffline(false)
@@ -175,19 +224,19 @@ test.group('Fanzines PWA and offline support', () => {
     })
 
     await page.reload()
-    await page.assertVisible(page.getByRole('heading', { name: 'Editor de fanzines', exact: true }))
+    await page.assertVisible(page.getByRole('link', { name: 'Make my zine', exact: true }))
 
     await browserContext.setOffline(true)
 
     await page.reload({ waitUntil: 'domcontentloaded' })
-    await page.assertVisible(page.getByRole('heading', { name: 'Editor de fanzines', exact: true }))
+    await page.assertVisible(page.getByRole('link', { name: 'Make my zine', exact: true }))
 
-    const offlinePage = await visit(route('sessions.create'))
+    const offlinePage = await visit(route('localized.sessions.create', { locale: 'en' }))
     await offlinePage.assertVisible(
-      offlinePage.getByRole('heading', { name: 'Sin conexión', exact: true })
+      offlinePage.getByRole('heading', { name: "You're offline", exact: true })
     )
     await offlinePage.assertVisible(
-      offlinePage.getByRole('button', { name: 'Reintentar', exact: true })
+      offlinePage.getByRole('button', { name: 'Try again', exact: true })
     )
   })
 })

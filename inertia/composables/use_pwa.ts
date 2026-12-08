@@ -11,6 +11,8 @@ type StandaloneNavigator = Navigator & {
 
 const installPrompt = ref<BeforeInstallPromptEvent | null>(null)
 const isStandalone = ref(false)
+const isIosSafari = ref(false)
+const isIosInstallGuideOpen = ref(false)
 const isOffline = ref(false)
 const hasUpdate = ref(false)
 
@@ -27,6 +29,24 @@ function detectStandalone(): boolean {
     window.matchMedia('(display-mode: standalone)').matches ||
     Boolean((navigator as StandaloneNavigator).standalone)
   )
+}
+
+function detectIosSafari(): boolean {
+  if (typeof window === 'undefined') {
+    return false
+  }
+
+  const ua = navigator.userAgent || ''
+  const isIosDevice =
+    /iPad|iPhone|iPod/.test(ua) ||
+    (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1)
+  if (!isIosDevice) {
+    return false
+  }
+
+  const isWebKit = /AppleWebKit/i.test(ua)
+  const isOtherIosBrowser = /CriOS|FxiOS|EdgiOS|OPiOS|DuckDuckGo/i.test(ua)
+  return isWebKit && !isOtherIosBrowser
 }
 
 function markUpdateReady(worker: ServiceWorker | null) {
@@ -57,15 +77,6 @@ function watchRegistration(registration: ServiceWorkerRegistration) {
   })
 }
 
-function resolveEditorPath(pathname: string): string {
-  const segment = pathname.split('/')[1]?.toLowerCase()
-  if (segment === 'en' || segment === 'fr' || segment === 'pt-br') {
-    return `/${segment}/editor`
-  }
-
-  return '/editor'
-}
-
 function collectLoadedAssetUrls(): string[] {
   if (typeof performance === 'undefined' || typeof performance.getEntriesByType !== 'function') {
     return []
@@ -86,7 +97,11 @@ function collectLoadedAssetUrls(): string[] {
   return Array.from(urls)
 }
 
-async function warmActiveRoutes() {
+export async function warmLoadedAssets() {
+  if (typeof window === 'undefined' || !('serviceWorker' in navigator) || !import.meta.env.PROD) {
+    return
+  }
+
   try {
     const readyRegistration = await navigator.serviceWorker.ready
     const worker = readyRegistration.active ?? navigator.serviceWorker.controller
@@ -94,18 +109,25 @@ async function warmActiveRoutes() {
       return
     }
 
-    const currentPath = window.location.pathname
-    worker.postMessage({ type: 'WARM_ROUTE', path: currentPath })
-
-    const editorPath = resolveEditorPath(currentPath)
-    if (editorPath !== currentPath) {
-      worker.postMessage({ type: 'WARM_ROUTE', path: editorPath })
-    }
-
     const assetUrls = collectLoadedAssetUrls()
     if (assetUrls.length > 0) {
       worker.postMessage({ type: 'WARM_ASSETS', urls: assetUrls })
     }
+  } catch {
+    // Ignore warming failures in restricted contexts.
+  }
+}
+
+async function warmCurrentRoute() {
+  try {
+    const readyRegistration = await navigator.serviceWorker.ready
+    const worker = readyRegistration.active ?? navigator.serviceWorker.controller
+    if (!worker) {
+      return
+    }
+
+    worker.postMessage({ type: 'WARM_ROUTE', path: window.location.pathname })
+    await warmLoadedAssets()
   } catch {
     // Ignore warming failures in restricted contexts.
   }
@@ -118,6 +140,8 @@ async function registerServiceWorker() {
 
   navigator.serviceWorker.addEventListener('controllerchange', () => {
     if (!shouldReloadOnControllerChange) {
+      waitingWorker = null
+      hasUpdate.value = false
       return
     }
 
@@ -131,7 +155,7 @@ async function registerServiceWorker() {
       updateViaCache: 'none',
     })
     watchRegistration(registration)
-    void warmActiveRoutes()
+    void warmCurrentRoute()
   } catch {
     // Registration can fail in restricted browsing contexts; the app still runs normally.
   }
@@ -144,6 +168,7 @@ export function initPwa() {
 
   initialized = true
   isStandalone.value = detectStandalone()
+  isIosSafari.value = detectIosSafari()
   isOffline.value = !navigator.onLine
 
   window.addEventListener('online', () => {
@@ -162,6 +187,7 @@ export function initPwa() {
   window.addEventListener('appinstalled', () => {
     installPrompt.value = null
     isStandalone.value = true
+    isIosInstallGuideOpen.value = false
   })
 
   if (document.readyState === 'complete') {
@@ -179,11 +205,16 @@ export function initPwa() {
 }
 
 export function usePwa() {
-  const canInstall = computed(() => Boolean(installPrompt.value) && !isStandalone.value)
+  const canInstall = computed(
+    () => !isStandalone.value && (Boolean(installPrompt.value) || isIosSafari.value)
+  )
 
   async function promptInstall(): Promise<boolean> {
     const event = installPrompt.value
     if (!event) {
+      if (isIosSafari.value && !isStandalone.value) {
+        isIosInstallGuideOpen.value = true
+      }
       return false
     }
 
@@ -210,7 +241,7 @@ export function usePwa() {
 
   return {
     canInstall,
-    isStandalone,
+    isIosInstallGuideOpen,
     isOffline,
     hasUpdate,
     promptInstall,

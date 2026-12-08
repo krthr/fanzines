@@ -9,6 +9,8 @@ import { initPwa } from '~/composables/use_pwa'
 
 const appName = import.meta.env.VITE_APP_NAME || 'Fanzines'
 
+initPwa()
+
 createInertiaApp({
   title: (title) => (title ? `${title} | ${appName}` : appName),
   resolve: (name) => {
@@ -32,7 +34,6 @@ createInertiaApp({
     })
 
     initZineAnalytics()
-    initPwa()
 
     const createVueApp = props.serverRendered ? createSSRApp : createApp
     const vueApp = createVueApp({

@@ -4,6 +4,12 @@
   "languageLabel": "Language",
   "pwa": {
     "install": "Install app",
+    "iosBadge": "iPhone & iPad",
+    "iosTitle": "Add Fanzines to your Home Screen",
+    "iosIntro": "Open Fanzines like an app and use it offline in two quick steps:",
+    "iosStepShare": "Tap the Share button in the Safari toolbar.",
+    "iosStepAdd": "Choose \"Add to Home Screen\" and tap Add.",
+    "iosClose": "Got it",
     "offlineTitle": "You're offline",
     "offlineDescription": "You can keep editing and exporting your zine as PDF.",
     "offlineNavigation": "This page isn't available offline yet.",

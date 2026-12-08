@@ -34,6 +34,19 @@ export interface Registry {
       rawResponse: ExtractRawResponse<unknown>
     }
   }
+  'sw': {
+    methods: ["GET","HEAD"]
+    pattern: '/sw.js'
+    types: {
+      body: {}
+      paramsTuple: []
+      params: {}
+      query: {}
+      response: ExtractResponse<Awaited<ReturnType<import('#controllers/serve_service_worker_controller').default['handle']>>>
+      errorResponse: ExtractErrorResponse<Awaited<ReturnType<import('#controllers/serve_service_worker_controller').default['handle']>>>
+      rawResponse: ExtractRawResponse<Awaited<ReturnType<import('#controllers/serve_service_worker_controller').default['handle']>>>
+    }
+  }
   'home': {
     methods: ["GET","HEAD"]
     pattern: '/'

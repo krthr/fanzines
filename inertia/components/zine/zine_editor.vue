@@ -31,7 +31,7 @@ import { useZineExport, type ExportInputMethod } from '~/composables/use_zine_ex
 import { useTrackedZinePageSelection } from '~/composables/use_tracked_zine_page_selection'
 import { useZinePageLabels } from '~/composables/use_zine_page_labels'
 import { usePageLayouts } from '~/composables/use_page_layouts'
-import { usePwa } from '~/composables/use_pwa'
+import { usePwa, warmLoadedAssets } from '~/composables/use_pwa'
 import { useZineTemplates } from '~/composables/use_zine_templates'
 
 type TextInputMethod = 'top_bar' | 'empty_state_link' | 'mobile_bar'
@@ -305,6 +305,10 @@ onMounted(() => {
   const template = requestedTemplate ? getZineTemplate(requestedTemplate) : undefined
   if (template && !hasContent.value) {
     applyTemplate(template.id, 'url_param')
+  }
+
+  if (import.meta.env.PROD && navigator.onLine) {
+    void import('~/utils/export_pdf').then(() => warmLoadedAssets()).catch(() => {})
   }
 })
 

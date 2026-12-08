@@ -4,6 +4,12 @@
   "languageLabel": "Idioma",
   "pwa": {
     "install": "Instalar app",
+    "iosBadge": "iPhone y iPad",
+    "iosTitle": "Instala Fanzines en tu pantalla de inicio",
+    "iosIntro": "Abre Fanzines como una app y úsala sin conexión en dos pasos:",
+    "iosStepShare": "Toca el botón Compartir en la barra de Safari.",
+    "iosStepAdd": "Elige \"Agregar a inicio\" y pulsa Agregar.",
+    "iosClose": "Entendido",
     "offlineTitle": "Sin conexión",
     "offlineDescription": "Puedes seguir editando y exportando tu fanzine en PDF.",
     "offlineNavigation": "Esta página no está disponible sin conexión.",

@@ -9,6 +9,7 @@ import FanzinesLayout from '~/layouts/fanzines.vue'
 import SeoHead from '~/components/seo_head.vue'
 import LocalizedLink from '~/components/localized_link.vue'
 import LocaleSwitch from '~/components/locale_switch.vue'
+import ClientOnly from '~/components/ui/client_only.vue'
 import Icon from '~/components/ui/icon.vue'
 import { toLines } from '~/utils/text_lines'
 
@@ -227,10 +228,12 @@ onBeforeUnmount(() => {
               {{ t('home.hero.more') }}
               <Icon class="text-link-icon" name="i-lucide-arrow-down" aria-hidden="true" />
             </a>
-            <button v-if="canInstall" type="button" class="text-link" @click="promptInstall">
-              <Icon class="text-link-icon" name="i-lucide-download" aria-hidden="true" />
-              {{ t('app.pwa.install') }}
-            </button>
+            <ClientOnly>
+              <button v-if="canInstall" type="button" class="text-link" @click="promptInstall">
+                <Icon class="text-link-icon" name="i-lucide-download" aria-hidden="true" />
+                {{ t('app.pwa.install') }}
+              </button>
+            </ClientOnly>
           </div>
         </div>
 

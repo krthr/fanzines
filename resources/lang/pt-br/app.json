@@ -4,6 +4,12 @@
   "languageLabel": "Idioma",
   "pwa": {
     "install": "Instalar app",
+    "iosBadge": "iPhone e iPad",
+    "iosTitle": "Adicione o Fanzines à Tela de Início",
+    "iosIntro": "Abra o Fanzines como um app e use offline em dois passos:",
+    "iosStepShare": "Toque no botão Compartilhar na barra do Safari.",
+    "iosStepAdd": "Escolha \"Adicionar à Tela de Início\" e toque em Adicionar.",
+    "iosClose": "Entendi",
     "offlineTitle": "Sem conexão",
     "offlineDescription": "Você pode continuar editando e exportando seu fanzine em PDF.",
     "offlineNavigation": "Esta página ainda não está disponível offline.",

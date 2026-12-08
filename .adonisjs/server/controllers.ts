@@ -5,6 +5,7 @@
 
 export const controllers = {
   Accounts: () => import('#controllers/accounts_controller'),
+  ServeServiceWorker: () => import('#controllers/serve_service_worker_controller'),
   Sessions: () => import('#controllers/sessions_controller'),
   SocialAuth: () => import('#controllers/social_auth_controller'),
 }
