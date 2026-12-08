@@ -221,7 +221,7 @@ test.group('Fanzines landing and locale switching', () => {
     await page.assertPath(route('localized.privacy', { locale: 'en' }))
     await page.assertVisible(page.getByRole('heading', { name: 'Privacy policy.', exact: true }))
 
-    await page.getByRole('link', { name: 'Terms of use', exact: true }).first().click()
+    await page.getByRole('link', { name: 'Terms of Use', exact: true }).first().click()
     await page.assertPath(route('localized.terms', { locale: 'en' }))
     await page.assertVisible(page.getByRole('heading', { name: 'Terms of use.', exact: true }))
 

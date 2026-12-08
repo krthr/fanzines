@@ -1,9 +1,6 @@
 {
   "nav": {
-    "label": "Legal documents",
-    "privacy": "Privacy",
-    "terms": "Terms of use",
-    "backHome": "Back to home"
+    "label": "Legal documents"
   },
   "toc": {
     "title": "On this page"
@@ -51,7 +48,8 @@
         "title": "Cookies and sessions",
         "p1": "We use only essential technical cookies needed for sign-in and request security:",
         "items": {
-          "session": "adonis-session: an HTTP-only session cookie (expires after 2 hours of inactivity) to keep you signed in and protect forms against CSRF.",
+          "session": "adonis-session: an HTTP-only session cookie (expires after 2 hours of inactivity) to keep you signed in.",
+          "xsrf": "XSRF-TOKEN: a technical cookie used to protect forms and requests against CSRF.",
           "lastLogin": "last_login_method: a 90-day cookie that remembers you signed in with Google so we can highlight that option on your next visit."
         }
       },
@@ -59,7 +57,7 @@
         "title": "Analytics, errors, and third-party services",
         "p1": "To understand how the tool is used and fix crashes, Fanzines relies on a small set of third-party services:",
         "items": {
-          "posthog": "PostHog (when enabled): records page views, basic editor events (such as adding elements or exporting a PDF), and client-side JavaScript errors so we can fix bugs. Session recording, autocapture, heatmaps, dead clicks, and surveys are explicitly disabled.",
+          "posthog": "PostHog (when enabled): records page views, basic editor events (such as adding elements or exporting a PDF), and client-side JavaScript errors so we can fix bugs. It runs in memory only (no analytics cookies or localStorage persistence), and session recording, autocapture, heatmaps, dead clicks, and surveys are explicitly disabled.",
           "google": "Google OAuth: involved only when you click \"Continue with Google\" to sign in.",
           "fonts": "Google Fonts: serves the fonts used on the site and in the editor (Anton, Outfit, Special Elite, and Coming Soon), which means your browser makes standard requests to Google's font servers."
         },

@@ -4,6 +4,7 @@ import { useI18n } from '~/composables/use_i18n'
 import SeoHead from '~/components/seo_head.vue'
 import LocalizedLink from '~/components/localized_link.vue'
 import LocaleSwitch from '~/components/locale_switch.vue'
+import LegalRichText from '~/components/legal/legal_rich_text.vue'
 import Icon from '~/components/ui/icon.vue'
 import { toLines } from '~/utils/text_lines'
 
@@ -11,7 +12,6 @@ type LegalDoc = 'privacy' | 'terms'
 
 type SectionSpec = {
   key: string
-  hasP1?: boolean
   items?: readonly string[]
   hasP2?: boolean
 }
@@ -22,16 +22,6 @@ const props = defineProps<{
 
 const { t } = useI18n()
 
-const EMAIL_TOKEN = '__EMAIL__'
-const AUTHOR_TOKEN = '__AUTHOR__'
-const REPO_TOKEN = '__REPO__'
-const PRIVACY_TOKEN = '__PRIVACY__'
-const TERMS_TOKEN = '__TERMS__'
-
-const TOKEN_PATTERN = new RegExp(
-  `(${EMAIL_TOKEN}|${AUTHOR_TOKEN}|${REPO_TOKEN}|${PRIVACY_TOKEN}|${TERMS_TOKEN})`
-)
-
 const SUMMARY_KEYS: Record<LegalDoc, readonly string[]> = {
   privacy: ['local', 'account', 'noSelling'],
   terms: ['yours', 'free', 'open'],
@@ -39,26 +29,26 @@ const SUMMARY_KEYS: Record<LegalDoc, readonly string[]> = {
 
 const SECTION_SPECS: Record<LegalDoc, readonly SectionSpec[]> = {
   privacy: [
-    { key: 'controller', hasP1: true, hasP2: true },
-    { key: 'editor', hasP1: true, hasP2: true },
-    { key: 'account', hasP1: true, items: ['identity', 'noPassword', 'scopes'] },
-    { key: 'cookies', hasP1: true, items: ['session', 'lastLogin'] },
-    { key: 'services', hasP1: true, items: ['posthog', 'google', 'fonts'], hasP2: true },
-    { key: 'retention', hasP1: true, hasP2: true },
-    { key: 'rights', hasP1: true, items: ['access', 'deletion', 'revoke'], hasP2: true },
-    { key: 'children', hasP1: true },
-    { key: 'changes', hasP1: true, hasP2: true },
+    { key: 'controller', hasP2: true },
+    { key: 'editor', hasP2: true },
+    { key: 'account', items: ['identity', 'noPassword', 'scopes'] },
+    { key: 'cookies', items: ['session', 'xsrf', 'lastLogin'] },
+    { key: 'services', items: ['posthog', 'google', 'fonts'], hasP2: true },
+    { key: 'retention', hasP2: true },
+    { key: 'rights', items: ['access', 'deletion', 'revoke'], hasP2: true },
+    { key: 'children' },
+    { key: 'changes', hasP2: true },
   ],
   terms: [
-    { key: 'about', hasP1: true, hasP2: true },
-    { key: 'service', hasP1: true, hasP2: true },
-    { key: 'content', hasP1: true, items: ['ownership', 'local', 'responsibility'] },
-    { key: 'conduct', hasP1: true, items: ['lawful', 'security', 'enforcement'] },
-    { key: 'ip', hasP1: true, hasP2: true },
-    { key: 'availability', hasP1: true, hasP2: true },
-    { key: 'liability', hasP1: true },
-    { key: 'changes', hasP1: true, hasP2: true },
-    { key: 'law', hasP1: true, hasP2: true },
+    { key: 'about', hasP2: true },
+    { key: 'service', hasP2: true },
+    { key: 'content', items: ['ownership', 'local', 'responsibility'] },
+    { key: 'conduct', items: ['lawful', 'security', 'enforcement'] },
+    { key: 'ip', hasP2: true },
+    { key: 'availability', hasP2: true },
+    { key: 'liability' },
+    { key: 'changes', hasP2: true },
+    { key: 'law', hasP2: true },
   ],
 }
 
@@ -67,17 +57,6 @@ const seoPath = computed<'/privacy' | '/terms'>(() =>
 )
 const summaryKeys = computed(() => SUMMARY_KEYS[props.doc])
 const sections = computed(() => SECTION_SPECS[props.doc])
-
-function richParts(key: string): string[] {
-  const message = t(key, {
-    email: EMAIL_TOKEN,
-    author: AUTHOR_TOKEN,
-    repo: REPO_TOKEN,
-    privacy: PRIVACY_TOKEN,
-    terms: TERMS_TOKEN,
-  })
-  return message.split(TOKEN_PATTERN)
-}
 </script>
 
 <template>
@@ -98,26 +77,10 @@ function richParts(key: string): string[] {
         <span>Fanzines</span>
       </LocalizedLink>
 
-      <nav class="site-nav" :aria-label="t('legal.nav.label')">
-        <LocalizedLink
-          to="privacy"
-          class="nav-link"
-          :class="{ 'is-active': doc === 'privacy' }"
-          :aria-current="doc === 'privacy' ? 'page' : undefined"
-        >
-          {{ t('legal.nav.privacy') }}
-        </LocalizedLink>
-        <LocalizedLink
-          to="terms"
-          class="nav-link"
-          :class="{ 'is-active': doc === 'terms' }"
-          :aria-current="doc === 'terms' ? 'page' : undefined"
-        >
-          {{ t('legal.nav.terms') }}
-        </LocalizedLink>
+      <div class="header-actions">
         <LocaleSwitch class="nav-lang" short />
         <LocalizedLink to="editor" class="nav-cta">{{ t('home.nav.editor') }}</LocalizedLink>
-      </nav>
+      </div>
     </header>
 
     <main id="legal-content">
@@ -181,18 +144,7 @@ function richParts(key: string): string[] {
           <div class="contact-card">
             <p class="contact-title">{{ t('legal.contact.title') }}</p>
             <p class="contact-body">
-              <template v-for="(part, index) in richParts('legal.contact.body')" :key="index">
-                <a v-if="part === EMAIL_TOKEN" href="mailto:info@fanzines.app">info@fanzines.app</a>
-                <a
-                  v-else-if="part === AUTHOR_TOKEN"
-                  href="https://krthr.co"
-                  target="_blank"
-                  rel="author me noopener noreferrer"
-                >
-                  Wilson Tovar
-                </a>
-                <template v-else>{{ part }}</template>
-              </template>
+              <LegalRichText message-key="legal.contact.body" />
             </p>
           </div>
         </aside>
@@ -212,110 +164,20 @@ function richParts(key: string): string[] {
             </div>
 
             <div class="section-content">
-              <p v-if="section.hasP1" class="section-text">
-                <template
-                  v-for="(part, partIndex) in richParts(`legal.${doc}.sections.${section.key}.p1`)"
-                  :key="partIndex"
-                >
-                  <a v-if="part === EMAIL_TOKEN" href="mailto:info@fanzines.app">
-                    info@fanzines.app
-                  </a>
-                  <a
-                    v-else-if="part === AUTHOR_TOKEN"
-                    href="https://krthr.co"
-                    target="_blank"
-                    rel="author me noopener noreferrer"
-                  >
-                    Wilson Tovar
-                  </a>
-                  <a
-                    v-else-if="part === REPO_TOKEN"
-                    href="https://github.com/krthr/fanzines.app"
-                    target="_blank"
-                    rel="noopener noreferrer"
-                  >
-                    GitHub
-                  </a>
-                  <LocalizedLink v-else-if="part === PRIVACY_TOKEN" to="privacy">
-                    {{ t('legal.privacy.seo.title') }}
-                  </LocalizedLink>
-                  <LocalizedLink v-else-if="part === TERMS_TOKEN" to="terms">
-                    {{ t('legal.terms.seo.title') }}
-                  </LocalizedLink>
-                  <template v-else>{{ part }}</template>
-                </template>
+              <p class="section-text">
+                <LegalRichText :message-key="`legal.${doc}.sections.${section.key}.p1`" />
               </p>
 
               <ul v-if="section.items?.length" class="section-list">
                 <li v-for="itemKey in section.items" :key="itemKey" class="section-list-item">
-                  <template
-                    v-for="(part, partIndex) in richParts(
-                      `legal.${doc}.sections.${section.key}.items.${itemKey}`
-                    )"
-                    :key="partIndex"
-                  >
-                    <a v-if="part === EMAIL_TOKEN" href="mailto:info@fanzines.app">
-                      info@fanzines.app
-                    </a>
-                    <a
-                      v-else-if="part === AUTHOR_TOKEN"
-                      href="https://krthr.co"
-                      target="_blank"
-                      rel="author me noopener noreferrer"
-                    >
-                      Wilson Tovar
-                    </a>
-                    <a
-                      v-else-if="part === REPO_TOKEN"
-                      href="https://github.com/krthr/fanzines.app"
-                      target="_blank"
-                      rel="noopener noreferrer"
-                    >
-                      GitHub
-                    </a>
-                    <LocalizedLink v-else-if="part === PRIVACY_TOKEN" to="privacy">
-                      {{ t('legal.privacy.seo.title') }}
-                    </LocalizedLink>
-                    <LocalizedLink v-else-if="part === TERMS_TOKEN" to="terms">
-                      {{ t('legal.terms.seo.title') }}
-                    </LocalizedLink>
-                    <template v-else>{{ part }}</template>
-                  </template>
+                  <LegalRichText
+                    :message-key="`legal.${doc}.sections.${section.key}.items.${itemKey}`"
+                  />
                 </li>
               </ul>
 
               <p v-if="section.hasP2" class="section-text">
-                <template
-                  v-for="(part, partIndex) in richParts(`legal.${doc}.sections.${section.key}.p2`)"
-                  :key="partIndex"
-                >
-                  <a v-if="part === EMAIL_TOKEN" href="mailto:info@fanzines.app">
-                    info@fanzines.app
-                  </a>
-                  <a
-                    v-else-if="part === AUTHOR_TOKEN"
-                    href="https://krthr.co"
-                    target="_blank"
-                    rel="author me noopener noreferrer"
-                  >
-                    Wilson Tovar
-                  </a>
-                  <a
-                    v-else-if="part === REPO_TOKEN"
-                    href="https://github.com/krthr/fanzines.app"
-                    target="_blank"
-                    rel="noopener noreferrer"
-                  >
-                    GitHub
-                  </a>
-                  <LocalizedLink v-else-if="part === PRIVACY_TOKEN" to="privacy">
-                    {{ t('legal.privacy.seo.title') }}
-                  </LocalizedLink>
-                  <LocalizedLink v-else-if="part === TERMS_TOKEN" to="terms">
-                    {{ t('legal.terms.seo.title') }}
-                  </LocalizedLink>
-                  <template v-else>{{ part }}</template>
-                </template>
+                <LegalRichText :message-key="`legal.${doc}.sections.${section.key}.p2`" />
               </p>
             </div>
           </section>
@@ -431,26 +293,10 @@ function richParts(key: string): string[] {
   color: var(--orange);
 }
 
-.site-nav {
+.header-actions {
   display: flex;
   align-items: center;
-  gap: 32px;
-}
-
-.nav-link {
-  color: var(--muted);
-  font-size: 15px;
-  transition: color 180ms ease;
-}
-
-.nav-link:hover,
-.nav-link.is-active,
-.nav-lang:hover {
-  color: var(--ink);
-}
-
-.nav-link.is-active {
-  font-weight: 600;
+  gap: 28px;
 }
 
 .nav-lang {
@@ -458,6 +304,10 @@ function richParts(key: string): string[] {
   font-size: 15px;
   font-weight: 600;
   transition: color 180ms ease;
+}
+
+.nav-lang:hover {
+  color: var(--ink);
 }
 
 .nav-cta {
@@ -682,23 +532,6 @@ function richParts(key: string): string[] {
   line-height: 1.55;
 }
 
-.contact-body a,
-.section-text a,
-.section-list-item a {
-  color: var(--ink-dark);
-  font-weight: 600;
-  text-decoration: underline;
-  text-decoration-thickness: 1px;
-  text-underline-offset: 3px;
-  transition: color 180ms ease;
-}
-
-.contact-body a:hover,
-.section-text a:hover,
-.section-list-item a:hover {
-  color: var(--orange-deep);
-}
-
 /* Article */
 
 .legal-article {
@@ -855,12 +688,8 @@ function richParts(key: string): string[] {
     padding-block: 20px;
   }
 
-  .site-nav {
+  .header-actions {
     gap: 20px;
-  }
-
-  .nav-link {
-    display: none;
   }
 
   .legal-hero {

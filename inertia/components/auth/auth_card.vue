@@ -94,10 +94,10 @@ const legalNoticeParts = computed(() =>
         <p class="auth-legal">
           <template v-for="(part, index) in legalNoticeParts" :key="index">
             <LocalizedLink v-if="part === TERMS_TOKEN" to="terms" class="auth-legal-link">
-              {{ t('legal.terms.seo.title') }}
+              {{ t('auth.google.terms') }}
             </LocalizedLink>
             <LocalizedLink v-else-if="part === PRIVACY_TOKEN" to="privacy" class="auth-legal-link">
-              {{ t('legal.privacy.seo.title') }}
+              {{ t('auth.google.privacy') }}
             </LocalizedLink>
             <template v-else>{{ part }}</template>
           </template>

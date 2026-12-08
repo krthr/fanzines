@@ -1,9 +1,6 @@
 {
   "nav": {
-    "label": "Mentions légales",
-    "privacy": "Confidentialité",
-    "terms": "Conditions d'utilisation",
-    "backHome": "Retour à l'accueil"
+    "label": "Mentions légales"
   },
   "toc": {
     "title": "Sur cette page"
@@ -51,7 +48,8 @@
         "title": "Cookies et sessions",
         "p1": "Nous utilisons uniquement des cookies techniques nécessaires à la connexion et à la sécurité :",
         "items": {
-          "session": "adonis-session : cookie de session HTTP-only (expire après 2 heures d'inactivité) pour maintenir votre session active et protéger les formulaires contre les attaques CSRF.",
+          "session": "adonis-session : cookie de session HTTP-only (expire après 2 heures d'inactivité) pour maintenir votre session active.",
+          "xsrf": "XSRF-TOKEN : cookie technique utilisé pour protéger les formulaires et requêtes contre les attaques CSRF.",
           "lastLogin": "last_login_method : cookie valable 90 jours qui mémorise que vous vous êtes connecté avec Google afin de mettre cette option en évidence lors de votre prochaine visite."
         }
       },
@@ -59,7 +57,7 @@
         "title": "Statistiques, erreurs et services tiers",
         "p1": "Pour comprendre l'utilisation de l'outil et corriger les bugs, Fanzines s'appuie sur un nombre limité de services tiers :",
         "items": {
-          "posthog": "PostHog (lorsqu'il est activé) : enregistre les pages vues, des événements basiques de l'éditeur (comme l'ajout d'éléments ou l'export PDF) et les erreurs JavaScript côté client pour les corriger. L'enregistrement de session, la capture automatique des clics, les cartes de chaleur et les sondages sont désactivés.",
+          "posthog": "PostHog (lorsqu'il est activé) : enregistre les pages vues, des événements basiques de l'éditeur (comme l'ajout d'éléments ou l'export PDF) et les erreurs JavaScript côté client pour les corriger. Il fonctionne uniquement en mémoire (sans cookies ni stockage local d'analyse), et l'enregistrement de session, la capture automatique des clics, les cartes de chaleur et les sondages sont désactivés.",
           "google": "Google OAuth : intervient uniquement lorsque vous cliquez sur « Continuer avec Google » pour vous authentifier.",
           "fonts": "Google Fonts : fournit les polices du site et de l'éditeur (Anton, Outfit, Special Elite et Coming Soon), ce qui implique des requêtes standard de votre navigateur vers les serveurs de polices de Google."
         },

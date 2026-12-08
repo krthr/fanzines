@@ -1,9 +1,6 @@
 {
   "nav": {
-    "label": "Documentos legales",
-    "privacy": "Privacidad",
-    "terms": "Condiciones de uso",
-    "backHome": "Volver al inicio"
+    "label": "Documentos legales"
   },
   "toc": {
     "title": "En esta página"
@@ -51,7 +48,8 @@
         "title": "Cookies y sesiones",
         "p1": "Usamos solo cookies técnicas necesarias para que el acceso y la seguridad funcionen correctamente:",
         "items": {
-          "session": "adonis-session: cookie de sesión HTTP-only (expira tras 2 horas de inactividad) para mantener tu sesión iniciada y proteger los formularios frente a ataques CSRF.",
+          "session": "adonis-session: cookie de sesión HTTP-only (expira tras 2 horas de inactividad) para mantener tu sesión iniciada.",
+          "xsrf": "XSRF-TOKEN: cookie técnica usada para proteger los formularios y peticiones frente a ataques CSRF.",
           "lastLogin": "last_login_method: cookie con una vigencia de 90 días que recuerda que entraste con Google para mostrarte ese método destacado en tu próxima visita."
         }
       },
@@ -59,7 +57,7 @@
         "title": "Analítica, errores y servicios de terceros",
         "p1": "Para entender cómo se usa la herramienta y detectar fallos técnicos, Fanzines se apoya en un conjunto reducido de servicios externos:",
         "items": {
-          "posthog": "PostHog (cuando está activo): registra visitas de página, eventos básicos del editor (como añadir elementos o exportar un PDF) y errores de JavaScript para poder corregirlos. La grabación de sesiones, la captura automática de clics, los mapas de calor y las encuestas están desactivados.",
+          "posthog": "PostHog (cuando está activo): registra visitas de página, eventos básicos del editor (como añadir elementos o exportar un PDF) y errores de JavaScript para poder corregirlos. Funciona solo en memoria (sin cookies ni almacenamiento local de analítica), y la grabación de sesiones, la captura automática de clics, los mapas de calor y las encuestas están desactivados.",
           "google": "Google OAuth: interviene únicamente cuando pulsas «Continuar con Google» para autenticar tu cuenta.",
           "fonts": "Google Fonts: carga las tipografías del sitio y del editor (Anton, Outfit, Special Elite y Coming Soon), lo que implica que tu navegador realiza una petición estándar a los servidores de Google para descargar los archivos de fuente."
         },
