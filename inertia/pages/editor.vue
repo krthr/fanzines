@@ -24,7 +24,7 @@ const { t } = useI18n()
   >
     <link
       rel="stylesheet"
-      href="https://fonts.googleapis.com/css2?family=Coming+Soon&display=swap"
+      href="https://fonts.googleapis.com/css2?family=Bangers&family=Caveat:wght@400;700&family=Coming+Soon&family=IBM+Plex+Mono:ital,wght@0,400;0,700;1,400&family=Permanent+Marker&family=Playfair+Display:ital,wght@0,400;0,700;1,400&family=Space+Grotesk:wght@400;700&display=swap"
     />
   </SeoHead>
 

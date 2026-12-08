@@ -6,6 +6,7 @@ import type { ZineElement } from '~/types/zine'
 import { PAGE_H, PAGE_W } from '~/utils/zine_layout'
 import { createOffscreenContainer } from '~/utils/render_sheet'
 import { renderElementsIntoGroup } from '~/utils/render_zine'
+import { ensureZineFontsLoaded } from '~/utils/zine_fonts'
 
 type RenderPageOptions = {
   // Width of the page in CSS pixels; the height follows the panel ratio.
@@ -17,6 +18,8 @@ type RenderPageOptions = {
 // and the facing page match what gets printed.
 export async function renderPageCanvas(elements: ZineElement[], options: RenderPageOptions) {
   if (typeof window === 'undefined') return null
+
+  await ensureZineFontsLoaded(elements)
 
   const scale = options.width / PAGE_W
   const width = options.width

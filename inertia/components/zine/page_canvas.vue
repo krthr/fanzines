@@ -61,6 +61,7 @@ import {
   rectNodeConfig,
 } from '~/utils/zine_shapes'
 import { fitTextHeight } from '~/utils/render_zine'
+import { ensureZineFontsLoaded, getFontCssStack, isWebFont } from '~/utils/zine_fonts'
 import { loadCachedHtmlImage } from '~/utils/zine_image_cache'
 import ZinePageRender from '~/components/zine/zine_page_render.vue'
 import Icon from '~/components/ui/icon.vue'
@@ -158,6 +159,8 @@ const liveBox = ref<Box2d | null>(null)
 const toolbarWidth = ref(298)
 
 let resizeObserver: ResizeObserver | null = null
+let isMounted = false
+let fontLoadVersion = 0
 
 const selectedId = computed(() => state.value.selectedElementId)
 const selectedElement = computed(() =>
@@ -358,7 +361,7 @@ const textEditorFontStyle = computed<CSSProperties>(() => {
 
   return {
     color: element.fill,
-    fontFamily: element.fontFamily,
+    fontFamily: getFontCssStack(element.fontFamily),
     fontSize: `${element.fontSize * scale.value}px`,
     fontStyle: element.fontStyle === 'italic' ? 'italic' : 'normal',
     fontWeight: element.fontStyle === 'bold' ? 700 : 400,
@@ -470,7 +473,7 @@ function textConfig(element: TextElement) {
     rotation: element.rotation,
     opacity: element.opacity,
     text: element.text,
-    fontFamily: element.fontFamily,
+    fontFamily: getFontCssStack(element.fontFamily),
     fontSize: element.fontSize,
     fontStyle: element.fontStyle,
     fill: element.fill,
@@ -1010,9 +1013,56 @@ function pruneCanvasImageMaps() {
   }
 }
 
+function fitSelectedTextHeight() {
+  const element = selectedElement.value
+  if (element?.type !== 'text') return
+
+  const height = fitTextHeight(element)
+  if (height > element.height) updateElement(element.id, { height })
+}
+
+function refreshStageForFonts() {
+  if (!isMounted) return
+
+  fitSelectedTextHeight()
+
+  const stage = stageRef.value?.getNode()
+  if (!stage) return
+
+  for (const node of stage.find('Text')) {
+    node.fire('fontFamilyChange')
+  }
+
+  stage.batchDraw()
+  updateTransformer()
+}
+
+function loadCanvasFonts() {
+  const webFontElements = currentPageElements.value.filter(
+    (element): element is TextElement => element.type === 'text' && isWebFont(element.fontFamily)
+  )
+  if (webFontElements.length === 0) return
+
+  const version = ++fontLoadVersion
+  void ensureZineFontsLoaded(webFontElements).then(() => {
+    if (!isMounted || version !== fontLoadVersion) return
+    refreshStageForFonts()
+  })
+}
+
+function handleFontsLoadingDone() {
+  const hasWebFontText = currentPageElements.value.some(
+    (element) => element.type === 'text' && isWebFont(element.fontFamily)
+  )
+  if (!hasWebFontText) return
+
+  refreshStageForFonts()
+}
+
 onMounted(() => {
   if (!containerRef.value) return
 
+  isMounted = true
   resizeObserver = new ResizeObserver(([entry]) => {
     if (!entry) return
     const rect = entry.contentRect
@@ -1021,13 +1071,18 @@ onMounted(() => {
   })
   resizeObserver.observe(containerRef.value)
   window.addEventListener('keydown', handleWindowKeydown)
+  document.fonts?.addEventListener?.('loadingdone', handleFontsLoadingDone)
   loadCanvasImages()
+  loadCanvasFonts()
   updateTransformer()
 })
 
 onBeforeUnmount(() => {
+  isMounted = false
+  fontLoadVersion++
   resizeObserver?.disconnect()
   window.removeEventListener('keydown', handleWindowKeydown)
+  document.fonts?.removeEventListener?.('loadingdone', handleFontsLoadingDone)
   isEditingText.value = false
 })
 
@@ -1048,6 +1103,20 @@ watch(
     pruneCanvasImageMaps()
     loadCanvasImages()
     updateTransformer()
+  },
+  { flush: 'post' }
+)
+
+watch(
+  () => [
+    state.value.selectedPageId,
+    currentPageElements.value
+      .filter((element): element is TextElement => element.type === 'text')
+      .map((element) => `${element.id}:${element.fontFamily}:${element.fontStyle}`)
+      .join(','),
+  ],
+  () => {
+    loadCanvasFonts()
   },
   { flush: 'post' }
 )
@@ -1073,11 +1142,7 @@ watch(
       : null
   },
   () => {
-    const element = selectedElement.value
-    if (element?.type !== 'text') return
-
-    const height = fitTextHeight(element)
-    if (height > element.height) updateElement(element.id, { height })
+    fitSelectedTextHeight()
   },
   { immediate: true }
 )

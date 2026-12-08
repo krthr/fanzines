@@ -2,7 +2,8 @@
 import { computed, ref, useId } from 'vue'
 import type { CSSProperties } from 'vue'
 import { useI18n } from '~/composables/use_i18n'
-import { FONT_OPTIONS, type PatternKind, type ZineElement } from '~/types/zine'
+import type { PatternKind, ZineElement } from '~/types/zine'
+import { ZINE_FONT_GROUPS, getFontCssStack } from '~/utils/zine_fonts'
 import {
   PAGE_H,
   PAGE_W,
@@ -305,28 +306,33 @@ function strokeLabel(element: ZineElement) {
         </p>
       </header>
 
-      <div class="fonts" role="radiogroup" :aria-label="t('editor.inspector.font')">
-        <label
-          v-for="font in FONT_OPTIONS"
-          :key="font"
-          class="font"
-          :class="{ 'is-active': selectedElement.fontFamily === font }"
-          :style="{ fontFamily: font }"
-        >
-          <input
-            type="radio"
-            class="sr-only"
-            :name="`${groupId}-font`"
-            :checked="selectedElement.fontFamily === font"
-            @change="patch({ fontFamily: font })"
-          />
-          {{ font }}
-          <Icon
-            v-if="selectedElement.fontFamily === font"
-            name="i-lucide-check"
-            aria-hidden="true"
-          />
-        </label>
+      <div class="fonts ed-scroll" role="radiogroup" :aria-label="t('editor.inspector.font')">
+        <div v-for="group in ZINE_FONT_GROUPS" :key="group.category" class="font-group">
+          <span class="font-category">
+            {{ t(`editor.inspector.fontCategories.${group.category}`) }}
+          </span>
+          <label
+            v-for="font in group.fonts"
+            :key="font.family"
+            class="font"
+            :class="{ 'is-active': selectedElement.fontFamily === font.family }"
+            :style="{ fontFamily: getFontCssStack(font.family) }"
+          >
+            <input
+              type="radio"
+              class="sr-only"
+              :name="`${groupId}-font`"
+              :checked="selectedElement.fontFamily === font.family"
+              @change="patch({ fontFamily: font.family })"
+            />
+            <span class="font-name">{{ font.family }}</span>
+            <Icon
+              v-if="selectedElement.fontFamily === font.family"
+              name="i-lucide-check"
+              aria-hidden="true"
+            />
+          </label>
+        </div>
       </div>
 
       <div class="pair">
@@ -849,7 +855,28 @@ function strokeLabel(element: ZineElement) {
 .fonts {
   display: flex;
   flex-direction: column;
-  gap: 6px;
+  gap: 10px;
+  max-height: 220px;
+  overflow-y: auto;
+  padding: 8px;
+  border: 1px solid var(--ed-hairline);
+  background: rgb(255 255 255 / 45%);
+}
+
+.font-group {
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+}
+
+.font-category {
+  color: var(--ed-label);
+  font-family: var(--font-body);
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: 0.06em;
+  line-height: 14px;
+  text-transform: uppercase;
 }
 
 /* The font and alignment options are labels around hidden radio inputs: the label
@@ -863,18 +890,27 @@ function strokeLabel(element: ZineElement) {
 .font {
   position: relative;
   display: flex;
+  flex: none;
   align-items: center;
   justify-content: space-between;
-  height: 36px;
-  padding: 0 11px;
+  gap: 8px;
+  height: 34px;
+  padding: 0 10px;
   border: 1px solid var(--ed-hairline);
   background: #fff;
   color: var(--ink-dark);
-  font-size: 16px;
+  font-size: 15px;
   line-height: 1;
   text-align: left;
   cursor: pointer;
   transition: border-color 180ms ease;
+}
+
+.font-name {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 
 .font:hover {

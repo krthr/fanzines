@@ -5,6 +5,7 @@ import { Rect } from 'konva/lib/shapes/Rect'
 import { Text as KonvaText } from 'konva/lib/shapes/Text'
 import type { ImageElement, TextElement, ZineElement } from '~/types/zine'
 import { loadCachedHtmlImage } from '~/utils/zine_image_cache'
+import { getFontCssStack } from '~/utils/zine_fonts'
 import {
   circleNodeConfig,
   lineNodeConfig,
@@ -34,7 +35,7 @@ function createTextNode(element: TextElement) {
     rotation: element.rotation,
     opacity: element.opacity,
     text: element.text,
-    fontFamily: element.fontFamily,
+    fontFamily: getFontCssStack(element.fontFamily),
     fontSize: element.fontSize,
     fontStyle: element.fontStyle,
     fill: element.fill,
@@ -62,7 +63,7 @@ function measureTextHeight(element: TextMeasure) {
   const node = new KonvaText({
     text: element.text,
     width: element.width,
-    fontFamily: element.fontFamily,
+    fontFamily: getFontCssStack(element.fontFamily),
     fontSize: element.fontSize,
     fontStyle: element.fontStyle,
     lineHeight: element.lineHeight,

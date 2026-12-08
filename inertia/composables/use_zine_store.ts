@@ -1,6 +1,5 @@
 import { computed, ref } from 'vue'
 import {
-  FONT_OPTIONS,
   PAGE_IDS,
   TEXT_COLOR_OPTIONS,
   type ImageBatchInsertResult,
@@ -13,6 +12,7 @@ import {
   type ZineElementDraft,
   type ZineState,
 } from '~/types/zine'
+import { DEFAULT_TEXT_FONT } from '~/utils/zine_fonts'
 import { clearCachedHtmlImages, forgetCachedHtmlImage } from '~/utils/zine_image_cache'
 import { PAGE_H, PAGE_W } from '~/utils/zine_layout'
 import { createShapeDraft } from '~/utils/zine_shapes'
@@ -321,7 +321,7 @@ export function useZineStore() {
       height: 180,
       rotation: 0,
       opacity: 1,
-      fontFamily: FONT_OPTIONS[0],
+      fontFamily: DEFAULT_TEXT_FONT,
       fontSize: 64,
       fontStyle: 'normal',
       fill: TEXT_COLOR_OPTIONS[0],

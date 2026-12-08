@@ -9,14 +9,20 @@ export function getPageNumber(pageId: PageId): number | null {
 }
 
 export const FONT_OPTIONS = [
-  'Arial',
-  'Helvetica',
-  'Times New Roman',
-  'Georgia',
-  'Courier New',
+  'Anton',
+  'Bangers',
   'Impact',
-  'Comic Sans MS',
-  'system-ui',
+  'Playfair Display',
+  'Georgia',
+  'Special Elite',
+  'IBM Plex Mono',
+  'Courier New',
+  'Coming Soon',
+  'Caveat',
+  'Permanent Marker',
+  'Outfit',
+  'Space Grotesk',
+  'Arial',
 ] as const
 
 // The five swatches offered for text colour; the first is the default for new text.

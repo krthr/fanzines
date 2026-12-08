@@ -24,6 +24,16 @@ export function loadLocaleLayouts() {
   })
 }
 
+export function loadLocaleFontCategories() {
+  return listLocaleCodes().map((code) => {
+    const editor = JSON.parse(
+      readFileSync(new URL(`../../resources/lang/${code}/editor.json`, import.meta.url), 'utf-8')
+    ) as { inspector: { fontCategories?: Record<string, string> } }
+
+    return { localeName: code, fontCategories: editor.inspector.fontCategories ?? {} }
+  })
+}
+
 export function interpolateSampleCopy(message: string) {
   return message.replaceAll('{year}', '2026').replaceAll('{month}', 'NOV 2026')
 }
