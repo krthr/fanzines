@@ -21,8 +21,11 @@ const props = withDefaults(
 const { locale, locales, currentLocale, t } = useI18n()
 const page = usePage()
 
-const currentTarget = computed<'editor' | 'login' | 'signup' | 'privacy' | 'terms' | 'home'>(() => {
+const currentTarget = computed<
+  'editor' | 'templates' | 'login' | 'signup' | 'privacy' | 'terms' | 'home'
+>(() => {
   if (page.component === 'editor') return 'editor'
+  if (page.component === 'templates') return 'templates'
   if (page.component === 'auth/login') return 'login'
   if (page.component === 'auth/signup') return 'signup'
   if (page.component === 'legal/privacy') return 'privacy'

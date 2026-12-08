@@ -4,8 +4,9 @@ import { Link } from '@adonisjs/inertia/vue'
 import { useI18n } from '~/composables/use_i18n'
 
 const props = defineProps<{
-  to: 'home' | 'editor' | 'login' | 'signup' | 'privacy' | 'terms'
+  to: 'home' | 'editor' | 'templates' | 'login' | 'signup' | 'privacy' | 'terms'
   locale?: string
+  qs?: Record<string, string | number | boolean>
 }>()
 
 const { locale: activeLocale, locales, currentLocale } = useI18n()
@@ -18,44 +19,76 @@ const isDefaultLocale = computed(() => resolvedLocale.value?.isDefault ?? false)
 </script>
 
 <template>
-  <Link v-if="to === 'home' && isDefaultLocale" route="home">
+  <Link v-if="to === 'home' && isDefaultLocale" route="home" :qs="props.qs">
     <slot />
   </Link>
-  <Link v-else-if="to === 'home'" route="localized.home" :params="{ locale: targetCode }">
+  <Link
+    v-else-if="to === 'home'"
+    route="localized.home"
+    :params="{ locale: targetCode }"
+    :qs="props.qs"
+  >
     <slot />
   </Link>
-  <Link v-else-if="to === 'editor' && isDefaultLocale" route="editor">
+  <Link v-else-if="to === 'editor' && isDefaultLocale" route="editor" :qs="props.qs">
     <slot />
   </Link>
-  <Link v-else-if="to === 'editor'" route="localized.editor" :params="{ locale: targetCode }">
+  <Link
+    v-else-if="to === 'editor'"
+    route="localized.editor"
+    :params="{ locale: targetCode }"
+    :qs="props.qs"
+  >
     <slot />
   </Link>
-  <Link v-else-if="to === 'privacy' && isDefaultLocale" route="privacy">
+  <Link v-else-if="to === 'templates' && isDefaultLocale" route="templates" :qs="props.qs">
     <slot />
   </Link>
-  <Link v-else-if="to === 'privacy'" route="localized.privacy" :params="{ locale: targetCode }">
+  <Link
+    v-else-if="to === 'templates'"
+    route="localized.templates"
+    :params="{ locale: targetCode }"
+    :qs="props.qs"
+  >
     <slot />
   </Link>
-  <Link v-else-if="to === 'terms' && isDefaultLocale" route="terms">
+  <Link v-else-if="to === 'privacy' && isDefaultLocale" route="privacy" :qs="props.qs">
     <slot />
   </Link>
-  <Link v-else-if="to === 'terms'" route="localized.terms" :params="{ locale: targetCode }">
+  <Link
+    v-else-if="to === 'privacy'"
+    route="localized.privacy"
+    :params="{ locale: targetCode }"
+    :qs="props.qs"
+  >
     <slot />
   </Link>
-  <Link v-else-if="to === 'login' && isDefaultLocale" route="sessions.create">
+  <Link v-else-if="to === 'terms' && isDefaultLocale" route="terms" :qs="props.qs">
+    <slot />
+  </Link>
+  <Link
+    v-else-if="to === 'terms'"
+    route="localized.terms"
+    :params="{ locale: targetCode }"
+    :qs="props.qs"
+  >
+    <slot />
+  </Link>
+  <Link v-else-if="to === 'login' && isDefaultLocale" route="sessions.create" :qs="props.qs">
     <slot />
   </Link>
   <Link
     v-else-if="to === 'login'"
     route="localized.sessions.create"
     :params="{ locale: targetCode }"
+    :qs="props.qs"
   >
     <slot />
   </Link>
-  <Link v-else-if="isDefaultLocale" route="accounts.create">
+  <Link v-else-if="isDefaultLocale" route="accounts.create" :qs="props.qs">
     <slot />
   </Link>
-  <Link v-else route="localized.accounts.create" :params="{ locale: targetCode }">
+  <Link v-else route="localized.accounts.create" :params="{ locale: targetCode }" :qs="props.qs">
     <slot />
   </Link>
 </template>

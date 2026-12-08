@@ -1,0 +1,93 @@
+{
+  "seo": {
+    "title": "Free printable A4 zine templates",
+    "description": "Browse 6 editable 8-page zine starter templates in your browser or download a blank A4 folding template PDF with cut and fold guides.",
+    "socialDescription": "Six editable 8-page zine starter templates plus a 1-click blank printable A4 folding template PDF.",
+    "imageAlt": "Foldable eight-page A4 zine templates in Fanzines"
+  },
+  "anchors": {
+    "content": "content",
+    "gallery": "starter-templates",
+    "printable": "blank-printable-template"
+  },
+  "hero": {
+    "tag": "6 editable starters · Blank A4 PDF · Free",
+    "title": "A4 zine\ntemplates\nready to fold.",
+    "lede": "Start with a complete 8-page layout for photography, comics, pocket planning, storybooks or collage. Prefer pen and paper? Download the blank A4 folding template PDF with cut and fold guides.",
+    "primaryCta": "Browse 6 templates",
+    "secondaryCta": "Download blank A4 PDF"
+  },
+  "gallery": {
+    "eyebrow": "Editable starters",
+    "title": "Pick a layout\nand make it yours.",
+    "intro": "Every starter fills all 8 pages with a cover, interior spreads and matching paper texture. One click opens it in the editor so you can swap text, photos, colors and fonts.",
+    "previewTabsLabel": "Sample pages for {template}",
+    "previewCover": "Cover + p. 1",
+    "previewInterior": "Pages 2–3",
+    "previewBack": "P. 6 + back",
+    "paperLabel": "Paper: {paper}",
+    "pagesCount": "8 pages · A4",
+    "useTemplate": "Use template",
+    "useTemplateAria": "Use {template} template in the editor"
+  },
+  "items": {
+    "photo-zine": {
+      "description": "Full-bleed photo cover, single and paired photo spreads with captions, a pull quote and colophon on subtly grained paper.",
+      "bestFor": "Photo essays, travel logs, 35mm series"
+    },
+    "pocket-planner": {
+      "description": "A PocketMod-style folded daily planner with a dated cover, time blocks, top 3 priorities, checklists, lined notes and dot grid.",
+      "bestFor": "Daily planning, lists, PocketMod fans"
+    },
+    "kids-zine": {
+      "description": "A framed cover and six draw-on-top, write-below story pages on warm cream paper, built for short illustrated tales.",
+      "bestFor": "Kids' stories, classroom workshops, prompts"
+    },
+    "mini-comic": {
+      "description": "Comic cover plus 3-, 4- and 6-panel grids on newsprint paper so you can drop in artwork or print empty panels to ink by hand.",
+      "bestFor": "Mini-comics, 3-panel strips, storyboards"
+    },
+    "poetry-essay": {
+      "description": "Generous serif margins, verse pages, long-form title and body layouts, a pull quote and colophon on warm cream paper.",
+      "bestFor": "Poems, short essays, chapbooks"
+    },
+    "collage-punk": {
+      "description": "Bold marker cover, cut-out collage frames, pull quote and dot grid set on textured kraft paper.",
+      "bestFor": "Music zines, manifestos, cut-and-paste"
+    }
+  },
+  "printable": {
+    "eyebrow": "Print & draw by hand",
+    "title": "Blank A4 folding\ntemplate PDF.",
+    "intro": "Looking for a printable zine template instead of wrestling with margins in Word? Download this landscape A4 PDF with all 8 panels labeled, the top row already oriented upside down, and clear fold and cut guides.",
+    "note": "No sign-up or setup needed: the PDF exports at true landscape A4 scale (297 × 210 mm) with a 5 mm safe margin.",
+    "downloadCta": "Download blank A4 PDF",
+    "downloading": "Generating PDF…",
+    "downloadError": "Could not generate the blank template PDF. Please try again.",
+    "openEditorCta": "Or start blank in the editor",
+    "sheetLabel": "Blank A4 template · 8 panels",
+    "sheetAlt": "Blank A4 sheet with 8 panels: top row shows pages 6, 5, 4 and 3 upside down; bottom row shows back cover, front cover, 1 and 2, with fold lines and center cut line.",
+    "sheetNote": "dashed lines are folds · the red center line is the only cut",
+    "pdfFilename": "fanzine-template-a4.pdf",
+    "pdfPanelHint": "↑ top of page",
+    "steps": {
+      "print": {
+        "title": "Print at 100% on A4",
+        "text": "Turn off “Fit to page” so all 8 panels line up cleanly when folded."
+      },
+      "cut": {
+        "title": "Draw and cut the red line",
+        "text": "The top row is upside down on purpose: follow each panel's arrow, then make one center slit."
+      },
+      "fold": {
+        "title": "Fold into a pocket booklet",
+        "text": "Crease along the dashed guides, push inward toward the center and close the cover."
+      }
+    }
+  },
+  "cta": {
+    "title": "Rather start from\na blank sheet?",
+    "button": "Open the free editor",
+    "note": "No account, no watermarks, straight in your browser."
+  }
+}

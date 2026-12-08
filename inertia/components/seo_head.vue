@@ -5,7 +5,7 @@ import { useI18n } from '~/composables/use_i18n'
 import { useLocalizedImage } from '~/composables/use_localized_image'
 
 const props = defineProps<{
-  path: '/' | '/editor' | '/privacy' | '/terms'
+  path: '/' | '/editor' | '/templates' | '/privacy' | '/terms'
   title: string
   socialTitle: string
   description: string

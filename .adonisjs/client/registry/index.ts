@@ -32,6 +32,12 @@ const routes = {
     tokens: [[0,"editor"]],
     types: placeholder as Registry['editor']['types'],
   },
+  'templates': {
+    methods: ["GET","HEAD"],
+    pattern: '/templates',
+    tokens: [[0,"templates"]],
+    types: placeholder as Registry['templates']['types'],
+  },
   'privacy': {
     methods: ["GET","HEAD"],
     pattern: '/privacy',
@@ -85,6 +91,12 @@ const routes = {
     pattern: '/:locale/editor',
     tokens: [[1,"locale"],[0,"editor"]],
     types: placeholder as Registry['localized.editor']['types'],
+  },
+  'localized.templates': {
+    methods: ["GET","HEAD"],
+    pattern: '/:locale/templates',
+    tokens: [[1,"locale"],[0,"templates"]],
+    types: placeholder as Registry['localized.templates']['types'],
   },
   'localized.privacy': {
     methods: ["GET","HEAD"],
