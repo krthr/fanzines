@@ -8,38 +8,41 @@ export async function waitForAppServiceWorker(page: Page) {
   }
 
   activeTest.cleanup(async () => {
-    if (!page.isClosed()) {
-      try {
-        await page.evaluate(async () => {
-          const sw = (
-            globalThis.navigator as unknown as {
-              serviceWorker?: {
-                getRegistrations: () => Promise<Array<{ unregister: () => Promise<boolean> }>>
-              }
-            }
-          ).serviceWorker
-          const cacheStorage = (
-            globalThis as unknown as {
-              caches?: {
-                keys: () => Promise<string[]>
-                delete: (key: string) => Promise<boolean>
-              }
-            }
-          ).caches
+    if (page.isClosed()) {
+      await page.context().setOffline(false)
+      return
+    }
 
-          if (sw) {
-            const registrations = await sw.getRegistrations()
-            await Promise.all(registrations.map((reg) => reg.unregister()))
+    try {
+      await page.evaluate(async () => {
+        const sw = (
+          globalThis.navigator as unknown as {
+            serviceWorker?: {
+              getRegistrations: () => Promise<Array<{ unregister: () => Promise<boolean> }>>
+            }
           }
+        ).serviceWorker
+        const cacheStorage = (
+          globalThis as unknown as {
+            caches?: {
+              keys: () => Promise<string[]>
+              delete: (key: string) => Promise<boolean>
+            }
+          }
+        ).caches
 
-          if (cacheStorage) {
-            const keys = await cacheStorage.keys()
-            await Promise.all(keys.map((key) => cacheStorage.delete(key)))
-          }
-        })
-      } catch {
-        // Ignore teardown evaluation errors if the page already navigated away.
-      }
+        if (sw) {
+          const registrations = await sw.getRegistrations()
+          await Promise.all(registrations.map((reg) => reg.unregister()))
+        }
+
+        if (cacheStorage) {
+          const keys = await cacheStorage.keys()
+          await Promise.all(keys.map((key) => cacheStorage.delete(key)))
+        }
+      })
+    } catch {
+      // Ignore teardown evaluation errors if the page already navigated away.
     }
 
     await page.context().setOffline(false)
@@ -61,10 +64,12 @@ export async function waitForAppServiceWorker(page: Page) {
     ).serviceWorker
 
     await sw.ready
-    if (!sw.controller) {
-      await new Promise<void>((resolve) => {
-        sw.addEventListener('controllerchange', () => resolve(), { once: true })
-      })
+    if (sw.controller) {
+      return
     }
+
+    await new Promise<void>((resolve) => {
+      sw.addEventListener('controllerchange', () => resolve(), { once: true })
+    })
   })
 }
