@@ -13,7 +13,7 @@ services:
       LOG_LEVEL: ${LOG_LEVEL:-info}
       APP_NAME: ${APP_NAME:-fanzines}
       APP_KEY: ${APP_KEY:-${SERVICE_BASE64_64_APPKEY}}
-      APP_URL: ${SERVICE_URL_APP_3333:-http://localhost:3333}
+      APP_URL: ${SERVICE_URL_APP:-http://localhost:3333}
       SESSION_DRIVER: ${SESSION_DRIVER:-cookie}
       DB_DATABASE: ${DB_DATABASE:-/data/db.sqlite3}
       GOOGLE_CLIENT_ID: ${GOOGLE_CLIENT_ID}
