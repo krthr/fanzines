@@ -21,7 +21,7 @@ import AddShapeMenu from '~/components/zine/add_shape_menu.vue'
 import Icon from '~/components/ui/icon.vue'
 import Drawer from '~/components/ui/drawer.vue'
 import { PAGE_IDS, type ShapeKind } from '~/types/zine'
-import { PANEL_SIZE_LABEL } from '~/utils/zine_layout'
+import { PANEL_SIZE_LABEL, type DigitalPdfLayout } from '~/utils/zine_layout'
 import { getZineTemplate } from '~/utils/zine_templates'
 import { useZineStore } from '~/composables/use_zine_store'
 import { useZineAnalytics } from '~/composables/use_zine_analytics'
@@ -29,7 +29,6 @@ import { useZineImageImport, type ImageInputMethod } from '~/composables/use_zin
 import { useZineDragState } from '~/composables/use_zine_drag_state'
 import { useZineEditorView } from '~/composables/use_zine_editor_view'
 import { useZineElementActions } from '~/composables/use_zine_element_actions'
-import type { DigitalPdfLayout } from '~/utils/export_pdf'
 import {
   useZineExport,
   type ExportInputMethod,

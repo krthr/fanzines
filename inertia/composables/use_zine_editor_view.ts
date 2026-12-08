@@ -2,7 +2,7 @@ import { computed, ref } from 'vue'
 import { PAGE_IDS, type PageId } from '~/types/zine'
 import { useZineStore } from '~/composables/use_zine_store'
 import { useZineDragState } from '~/composables/use_zine_drag_state'
-import { getFacingPageId } from '~/utils/zine_layout'
+import { getFacingPageId, type DigitalPdfLayout } from '~/utils/zine_layout'
 
 export type EditorMode = 'design' | 'review'
 export type SidebarView = 'reading' | 'sheet'
@@ -12,6 +12,7 @@ export type ReviewView = 'sheet' | 'reader'
 const mode = ref<EditorMode>('design')
 const sidebarView = ref<SidebarView>('reading')
 const reviewView = ref<ReviewView>('sheet')
+const digitalLayout = ref<DigitalPdfLayout>('pages')
 const prefersSpread = ref(true)
 const isPdfReadyOpen = ref(false)
 const isEditingText = ref(false)
@@ -44,6 +45,7 @@ export function useZineEditorView() {
   function resetView() {
     mode.value = 'design'
     reviewView.value = 'sheet'
+    digitalLayout.value = 'pages'
     isPdfReadyOpen.value = false
     isEditingText.value = false
   }
@@ -52,6 +54,7 @@ export function useZineEditorView() {
     mode,
     sidebarView,
     reviewView,
+    digitalLayout,
     prefersSpread,
     isPdfReadyOpen,
     isEditingText,

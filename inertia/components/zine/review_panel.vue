@@ -1,8 +1,8 @@
 <script setup lang="ts">
-import { computed, ref } from 'vue'
+import { computed } from 'vue'
 import { useI18n } from '~/composables/use_i18n'
 import { PAGE_IDS } from '~/types/zine'
-import type { DigitalPdfLayout } from '~/utils/export_pdf'
+import type { DigitalPdfLayout } from '~/utils/zine_layout'
 import { useZineStore } from '~/composables/use_zine_store'
 import { useZineEditorView } from '~/composables/use_zine_editor_view'
 import { useZineExport } from '~/composables/use_zine_export'
@@ -16,10 +16,8 @@ const emit = defineEmits<{
 
 const { t } = useI18n()
 const { state } = useZineStore()
-const { filledPageIds } = useZineEditorView()
+const { filledPageIds, digitalLayout } = useZineEditorView()
 const { isExporting, activeExportFormat, exportError } = useZineExport()
-
-const digitalLayout = ref<DigitalPdfLayout>('pages')
 
 const allFilled = computed(() => filledPageIds.value.length === PAGE_IDS.length)
 const isExportingDigital = computed(
@@ -107,6 +105,7 @@ const isExportingDigital = computed(
       <button
         type="button"
         class="ed-btn-line digital-download"
+        :class="{ 'is-loading': isExportingDigital }"
         :disabled="isExporting"
         @click="emit('export-digital', digitalLayout)"
       >
@@ -250,8 +249,15 @@ const isExportingDigital = computed(
   padding: 10px 12px;
 }
 
-.digital-download:disabled {
-  opacity: 0.55;
+.digital-download.is-loading {
+  background: var(--ink-dark);
+  color: var(--ink);
+  opacity: 0.85;
+  transition: none;
+}
+
+.digital-download:disabled:not(.is-loading) {
+  opacity: 0.45;
 }
 
 .is-spinning {

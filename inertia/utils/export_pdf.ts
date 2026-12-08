@@ -4,33 +4,29 @@ import { ensureZineFontsLoaded } from './zine_fonts.js'
 import {
   A4_H_MM,
   A4_W_MM,
+  DIGITAL_PDF_FILENAMES,
   EXPORT_PIXEL_RATIO,
   PANEL_H_MM,
   PANEL_W_MM,
+  PRINT_PDF_FILENAME,
   PX_PER_MM,
   READING_SPREADS,
+  type DigitalPdfLayout,
 } from './zine_layout.js'
 
 const PDF_SAFE_MARGIN_MM = 5
 
-export const PRINT_PDF_FILENAME = 'fanzine-a4.pdf'
+export { DIGITAL_PDF_FILENAMES, PRINT_PDF_FILENAME, type DigitalPdfLayout }
 
 export const DIGITAL_PAGE_W_MM = PANEL_W_MM * 2
 export const DIGITAL_PAGE_H_MM = PANEL_H_MM * 2
 export const DIGITAL_EXPORT_PIXEL_RATIO = 2
-
-export type DigitalPdfLayout = 'pages' | 'spreads'
 
 export type DigitalPdfPageSpec = {
   pageIds: readonly PageId[]
   widthMm: number
   heightMm: number
   orientation: 'portrait' | 'landscape'
-}
-
-export const DIGITAL_PDF_FILENAMES: Record<DigitalPdfLayout, string> = {
-  pages: 'fanzine-digital.pdf',
-  spreads: 'fanzine-digital-spreads.pdf',
 }
 
 export function getDigitalPdfFilename(layout: DigitalPdfLayout): string {

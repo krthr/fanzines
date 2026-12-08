@@ -2,16 +2,16 @@ import { ref } from 'vue'
 import { useI18n } from '~/composables/use_i18n'
 import { useZineStore } from '~/composables/use_zine_store'
 import { useZineAnalytics } from '~/composables/use_zine_analytics'
-import type { DigitalPdfLayout } from '~/utils/export_pdf'
+import { DIGITAL_PDF_FILENAMES, PRINT_PDF_FILENAME } from '~/utils/zine_layout'
 
 export type ExportInputMethod = 'review' | 'pdf_ready_dialog'
 
 export type PdfExportFormat = 'print_sheet' | 'digital_pages' | 'digital_spreads'
 
 const PDF_EXPORT_FILENAMES: Record<PdfExportFormat, string> = {
-  print_sheet: 'fanzine-a4.pdf',
-  digital_pages: 'fanzine-digital.pdf',
-  digital_spreads: 'fanzine-digital-spreads.pdf',
+  print_sheet: PRINT_PDF_FILENAME,
+  digital_pages: DIGITAL_PDF_FILENAMES.pages,
+  digital_spreads: DIGITAL_PDF_FILENAMES.spreads,
 }
 
 export function getPdfExportFilename(format: PdfExportFormat): string {
@@ -101,19 +101,11 @@ export function useZineExport() {
     }
   }
 
-  function exportDigitalPdf(
-    layout: DigitalPdfLayout,
-    inputMethod: ExportInputMethod
-  ): Promise<boolean> {
-    return exportPdf(inputMethod, layout === 'spreads' ? 'digital_spreads' : 'digital_pages')
-  }
-
   return {
     isExporting,
     activeExportFormat,
     lastExportFormat,
     exportError,
     exportPdf,
-    exportDigitalPdf,
   }
 }

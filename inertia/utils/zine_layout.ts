@@ -21,6 +21,15 @@ export const PX_PER_MM = 96 / 25.4
 export const EXPORT_DPI = 300
 export const EXPORT_PIXEL_RATIO = EXPORT_DPI / 96
 
+export type DigitalPdfLayout = 'pages' | 'spreads'
+
+export const PRINT_PDF_FILENAME = 'fanzine-a4.pdf'
+
+export const DIGITAL_PDF_FILENAMES: Record<DigitalPdfLayout, string> = {
+  pages: 'fanzine-digital.pdf',
+  spreads: 'fanzine-digital-spreads.pdf',
+}
+
 export type ImpositionSlot = {
   col: number
   row: number
