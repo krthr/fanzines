@@ -2,6 +2,7 @@ import { ref } from 'vue'
 import { useI18n } from '~/composables/use_i18n'
 import { useZineStore } from '~/composables/use_zine_store'
 import { useZineAnalytics } from '~/composables/use_zine_analytics'
+import { exportSocialCarouselZip } from '~/utils/export_social'
 import {
   DIGITAL_PDF_FILENAMES,
   PRINT_PDF_FILENAME,
@@ -14,8 +15,6 @@ export type ExportInputMethod = 'review' | 'pdf_ready_dialog'
 
 export type PdfExportFormat =
   'print_sheet' | 'digital_pages' | 'digital_spreads' | 'social_carousel'
-
-export type ZineExportFormat = PdfExportFormat
 
 export type ZineExportOptions = {
   socialAspect?: SocialCarouselAspect
@@ -101,7 +100,6 @@ export function useZineExport() {
 
     try {
       if (format === 'social_carousel') {
-        const { exportSocialCarouselZip } = await import('~/utils/export_social')
         await exportSocialCarouselZip(state.value, {
           aspect: socialOptions.aspect,
           backdrop: socialOptions.backdrop,

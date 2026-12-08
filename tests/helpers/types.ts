@@ -25,6 +25,13 @@ export type PdfObject = {
   stream: Buffer | null
 }
 
+export type DecodedPngImage = {
+  width: number
+  height: number
+  channels: number
+  pixels: Uint8Array
+}
+
 export type ZipArchiveEntry = {
   name: string
   flags: number
@@ -42,6 +49,7 @@ export type ZipPngEntryInfo = {
   size: number
   crcValid: boolean
   hasPngSignature: boolean
+  samplePixel: (x: number, y: number) => string
 }
 
 export type ZipPngArchiveInfo = {

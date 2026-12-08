@@ -204,8 +204,44 @@ export function parseStoredZip(bytes: Uint8Array): ParsedZipEntry[] {
       throw new Error(`Invalid Local File Header signature for ${name}`)
     }
 
+    const localFlags = view.getUint16(localOffset + 6, true)
+    const localCompressionMethod = view.getUint16(localOffset + 8, true)
+    const localDosTime = view.getUint16(localOffset + 10, true)
+    const localDosDate = view.getUint16(localOffset + 12, true)
+    const localCrc = view.getUint32(localOffset + 14, true)
+    const localCompressedSize = view.getUint32(localOffset + 18, true)
+    const localUncompressedSize = view.getUint32(localOffset + 22, true)
     const localNameLength = view.getUint16(localOffset + 26, true)
     const localExtraLength = view.getUint16(localOffset + 28, true)
+    const localName = decoder.decode(
+      bytes.subarray(localOffset + 30, localOffset + 30 + localNameLength)
+    )
+
+    if (localFlags !== flags) {
+      throw new Error(`Local File Header flags mismatch for ${name}`)
+    }
+    if (localCompressionMethod !== compressionMethod) {
+      throw new Error(`Local File Header compression method mismatch for ${name}`)
+    }
+    if (localDosTime !== dosTime) {
+      throw new Error(`Local File Header DOS time mismatch for ${name}`)
+    }
+    if (localDosDate !== dosDate) {
+      throw new Error(`Local File Header DOS date mismatch for ${name}`)
+    }
+    if (localCrc !== entryCrc) {
+      throw new Error(`Local File Header CRC32 mismatch for ${name}`)
+    }
+    if (localCompressedSize !== compressedSize) {
+      throw new Error(`Local File Header compressed size mismatch for ${name}`)
+    }
+    if (localUncompressedSize !== uncompressedSize) {
+      throw new Error(`Local File Header uncompressed size mismatch for ${name}`)
+    }
+    if (localName !== name) {
+      throw new Error(`Local File Header filename mismatch for ${name}`)
+    }
+
     const dataStart = localOffset + 30 + localNameLength + localExtraLength
     const data = bytes.slice(dataStart, dataStart + compressedSize)
 

@@ -9,7 +9,11 @@ import {
   DIGITAL_PORTRAIT_WIDTH_PT,
   inspectPdf,
 } from '#tests/helpers/pdf_inspect'
-import { inspectZipPngArchive } from '#tests/helpers/zip_inspect'
+import {
+  getCarouselSlidePageCenters,
+  inspectZipPngArchive,
+  SOCIAL_CAROUSEL_BACKDROP_HEX,
+} from '#tests/helpers/zip_inspect'
 
 test.group('Fanzines landing and locale switching', () => {
   test('hydrates pages without Vue hydration mismatches', async ({
@@ -1154,7 +1158,7 @@ test.group('Fanzines editor', () => {
     await page.assertVisible(page.getByRole('button', { name: 'Download ZIP', exact: true }))
   })
 
-  test('downloads a 4:5 social carousel ZIP containing 5 valid 1080x1350 PNG slides', async ({
+  test('downloads a 4:5 social carousel ZIP containing 5 valid 1080x1350 PNG slides in reading order', async ({
     visit,
     route,
     assert,
@@ -1162,9 +1166,7 @@ test.group('Fanzines editor', () => {
     const page = await visit(route('localized.editor', { locale: 'en' }))
     await page.setViewportSize({ width: 1440, height: 900 })
 
-    await page
-      .getByRole('button', { name: 'Add Classic cover to the front cover', exact: true })
-      .click()
+    await applyDistinctPageColors(page)
     await page.getByRole('button', { name: 'Review and print', exact: true }).click()
     await page
       .getByRole('radiogroup', { name: 'Export format', exact: true })
@@ -1182,6 +1184,15 @@ test.group('Fanzines editor', () => {
     assert.isAbove(statSync(downloadPath!).size, 1000)
 
     const archive = inspectZipPngArchive(downloadPath!)
+    const slideCenters = getCarouselSlidePageCenters('4:5')
+    const expectedPageColors = [
+      [DIGITAL_PAGE_COLORS[0].hex],
+      [DIGITAL_PAGE_COLORS[1].hex, DIGITAL_PAGE_COLORS[2].hex],
+      [DIGITAL_PAGE_COLORS[3].hex, DIGITAL_PAGE_COLORS[4].hex],
+      [DIGITAL_PAGE_COLORS[5].hex, DIGITAL_PAGE_COLORS[6].hex],
+      [DIGITAL_PAGE_COLORS[7].hex],
+    ]
+
     assert.equal(archive.entryCount, 5)
     assert.deepEqual(
       archive.entries.map((entry) => entry.name),
@@ -1194,12 +1205,17 @@ test.group('Fanzines editor', () => {
       ]
     )
 
-    for (const entry of archive.entries) {
+    for (const [index, entry] of archive.entries.entries()) {
       assert.isTrue(entry.hasPngSignature)
       assert.isTrue(entry.crcValid)
       assert.equal(entry.width, 1080)
       assert.equal(entry.height, 1350)
       assert.isAbove(entry.size, 1000)
+      assert.equal(entry.samplePixel(8, 8), SOCIAL_CAROUSEL_BACKDROP_HEX.studio)
+      assert.deepEqual(
+        slideCenters[index].map((point) => entry.samplePixel(point.x, point.y)),
+        expectedPageColors[index]
+      )
     }
   })
 
@@ -1243,6 +1259,45 @@ test.group('Fanzines editor', () => {
       assert.equal(entry.width, 1080)
       assert.equal(entry.height, 1080)
       assert.isAbove(entry.size, 1000)
+    }
+  })
+
+  test('renders the selected paper backdrop color onto exported social carousel slides', async ({
+    visit,
+    route,
+    assert,
+  }) => {
+    const page = await visit(route('localized.editor', { locale: 'en' }))
+    await page.setViewportSize({ width: 1440, height: 900 })
+
+    await page
+      .getByRole('button', { name: 'Add Classic cover to the front cover', exact: true })
+      .click()
+    await page.getByRole('button', { name: 'Review and print', exact: true }).click()
+    await page
+      .getByRole('radiogroup', { name: 'Export format', exact: true })
+      .getByRole('radio', { name: 'Social carousel (ZIP)', exact: true })
+      .click()
+
+    await page
+      .getByRole('group', { name: 'Backdrop', exact: true })
+      .getByRole('button', { name: 'Paper', exact: true })
+      .click()
+
+    const [download] = await Promise.all([
+      page.waitForEvent('download'),
+      page.getByRole('button', { name: 'Download ZIP', exact: true }).click(),
+    ])
+    const downloadPath = await download.path()
+
+    assert.equal(download.suggestedFilename(), 'fanzine-carousel.zip')
+    assert.isNotNull(downloadPath)
+
+    const archive = inspectZipPngArchive(downloadPath!)
+    assert.equal(archive.entryCount, 5)
+
+    for (const entry of archive.entries) {
+      assert.equal(entry.samplePixel(8, 8), SOCIAL_CAROUSEL_BACKDROP_HEX.paper)
     }
   })
 

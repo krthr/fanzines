@@ -1,12 +1,44 @@
 import { readFileSync } from 'node:fs'
 import { crc32 } from 'node:zlib'
+import { decodePngPixels, pixelHexAt } from '#tests/helpers/png_decode'
 import type { ZipArchiveEntry, ZipPngArchiveInfo, ZipPngEntryInfo } from '#tests/helpers/types'
+
+export const SOCIAL_CAROUSEL_BACKDROP_HEX = {
+  studio: '#100e0d',
+  paper: '#ede7da',
+  white: '#ffffff',
+} as const
+
+const PANEL_ASPECT_RATIO = 148.5 / 210
+const SLIDE_PADDING_RATIO = 0.085
+const SLIDE_PAGE_COUNTS = [1, 2, 2, 2, 1] as const
+
+export function getCarouselSlidePageCenters(
+  aspect: '4:5' | '1:1'
+): ReadonlyArray<ReadonlyArray<{ x: number; y: number }>> {
+  const width = 1080
+  const height = aspect === '1:1' ? 1080 : 1350
+  const availableWidth = width * (1 - SLIDE_PADDING_RATIO * 2)
+  const availableHeight = height * (1 - SLIDE_PADDING_RATIO * 2)
+
+  return SLIDE_PAGE_COUNTS.map((count) => {
+    const footprintRatio = count * PANEL_ASPECT_RATIO
+    const isHeightLimited = availableWidth / availableHeight > footprintRatio
+    const pageHeight = isHeightLimited ? availableHeight : availableWidth / footprintRatio
+    const pageWidth = pageHeight * PANEL_ASPECT_RATIO
+    const startX = (width - pageWidth * count) / 2
+    const centerY = Math.round(height / 2)
+
+    return Array.from({ length: count }, (_, pageIndex) => ({
+      x: Math.round(startX + (pageIndex + 0.5) * pageWidth),
+      y: centerY,
+    }))
+  })
+}
 
 const LOCAL_FILE_HEADER_SIGNATURE = 0x04034b50
 const CENTRAL_DIRECTORY_HEADER_SIGNATURE = 0x02014b50
 const END_OF_CENTRAL_DIRECTORY_SIGNATURE = 0x06054b50
-
-const PNG_SIGNATURE = [0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a] as const
 
 const textDecoder = new TextDecoder('utf-8', { fatal: true })
 
@@ -42,6 +74,8 @@ function readCentralDirectoryEntries(
 
   const flags = view.getUint16(offset + 8, true)
   const compressionMethod = view.getUint16(offset + 10, true)
+  const dosTime = view.getUint16(offset + 12, true)
+  const dosDate = view.getUint16(offset + 14, true)
   const expectedCrc = view.getUint32(offset + 16, true)
   const compressedSize = view.getUint32(offset + 20, true)
   const uncompressedSize = view.getUint32(offset + 24, true)
@@ -59,8 +93,32 @@ function readCentralDirectoryEntries(
     throw new Error(`Invalid local file header signature for ${name}`)
   }
 
+  const localFlags = view.getUint16(localHeaderOffset + 6, true)
+  const localCompressionMethod = view.getUint16(localHeaderOffset + 8, true)
+  const localDosTime = view.getUint16(localHeaderOffset + 10, true)
+  const localDosDate = view.getUint16(localHeaderOffset + 12, true)
+  const localCrc = view.getUint32(localHeaderOffset + 14, true)
+  const localCompressedSize = view.getUint32(localHeaderOffset + 18, true)
+  const localUncompressedSize = view.getUint32(localHeaderOffset + 22, true)
   const localNameLength = view.getUint16(localHeaderOffset + 26, true)
   const localExtraLength = view.getUint16(localHeaderOffset + 28, true)
+  const localName = textDecoder.decode(
+    bytes.subarray(localHeaderOffset + 30, localHeaderOffset + 30 + localNameLength)
+  )
+
+  if (
+    localFlags !== flags ||
+    localCompressionMethod !== compressionMethod ||
+    localDosTime !== dosTime ||
+    localDosDate !== dosDate ||
+    localCrc !== expectedCrc ||
+    localCompressedSize !== compressedSize ||
+    localUncompressedSize !== uncompressedSize ||
+    localName !== name
+  ) {
+    throw new Error(`Local file header mismatch for ${name}`)
+  }
+
   const dataStart = localHeaderOffset + 30 + localNameLength + localExtraLength
   const data = bytes.slice(dataStart, dataStart + compressedSize)
 
@@ -94,21 +152,7 @@ export function parseZipArchive(bytes: Uint8Array): ZipArchiveEntry[] {
 
 function inspectPngEntry(entry: ZipArchiveEntry): ZipPngEntryInfo {
   const data = entry.data
-  const hasPngSignature =
-    data.byteLength >= 24 && PNG_SIGNATURE.every((byte, index) => data[index] === byte)
-
-  if (!hasPngSignature) {
-    throw new Error(`Entry ${entry.name} does not have a valid PNG signature`)
-  }
-
-  const ihdrTag = String.fromCharCode(data[12], data[13], data[14], data[15])
-  if (ihdrTag !== 'IHDR') {
-    throw new Error(`Entry ${entry.name} is missing IHDR chunk (got ${ihdrTag})`)
-  }
-
-  const view = new DataView(data.buffer, data.byteOffset, data.byteLength)
-  const width = view.getUint32(16, false)
-  const height = view.getUint32(20, false)
+  const { width, height, channels, pixels } = decodePngPixels(data)
   const crcValid = crc32(data) === entry.crc32
 
   return {
@@ -117,7 +161,8 @@ function inspectPngEntry(entry: ZipArchiveEntry): ZipPngEntryInfo {
     height,
     size: data.byteLength,
     crcValid,
-    hasPngSignature,
+    hasPngSignature: true,
+    samplePixel: (x: number, y: number) => pixelHexAt(pixels, width, height, channels, x, y),
   }
 }
 

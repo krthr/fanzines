@@ -61,14 +61,7 @@ const { trackZineEvent } = useZineAnalytics()
 const { processImageFiles } = useZineImageImport()
 const { isDragActive, markDragEnter, markDragLeave, resetDrag } = useZineDragState()
 const { removeSelected } = useZineElementActions()
-const {
-  isExporting,
-  lastExportFormat,
-  lastSocialAspect,
-  lastSocialBackdrop,
-  exportError,
-  exportPdf,
-} = useZineExport()
+const { isExporting, lastExportFormat, exportError, exportPdf } = useZineExport()
 const { selectTrackedPage } = useTrackedZinePageSelection()
 const { forgetLayouts } = usePageLayouts()
 const { pendingTemplateId, requestTemplate, cancelPendingTemplate, forgetTemplateUndo } =
@@ -237,12 +230,10 @@ async function downloadPdf(
   format: PdfExportFormat = activeReviewExportFormat.value
 ) {
   const options =
-    format === 'social_carousel'
+    format === 'social_carousel' && inputMethod === 'review'
       ? {
-          socialAspect:
-            inputMethod === 'pdf_ready_dialog' ? lastSocialAspect.value : socialAspect.value,
-          socialBackdrop:
-            inputMethod === 'pdf_ready_dialog' ? lastSocialBackdrop.value : socialBackdrop.value,
+          socialAspect: socialAspect.value,
+          socialBackdrop: socialBackdrop.value,
         }
       : undefined
   const exported = await exportPdf(inputMethod, format, options)

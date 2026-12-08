@@ -113,7 +113,7 @@ function drawBookShadow(
   ctx.shadowBlur = isDark ? 48 : 38
   ctx.shadowOffsetX = 0
   ctx.shadowOffsetY = isDark ? 20 : 16
-  ctx.fillStyle = '#ffffff'
+  ctx.fillStyle = SOCIAL_CAROUSEL_BACKDROPS[backdrop]
   ctx.fillRect(spec.x, spec.y, totalWidth, spec.pageHeight)
   ctx.restore()
 }
@@ -167,13 +167,13 @@ function drawSpineShading(
 
 function canvasToPngBytes(canvas: HTMLCanvasElement): Promise<Uint8Array> {
   return new Promise((resolve, reject) => {
-    canvas.toBlob(async (blob) => {
+    canvas.toBlob((blob) => {
       if (!blob) {
         reject(new Error('Failed to encode carousel slide as PNG'))
         return
       }
 
-      resolve(new Uint8Array(await blob.arrayBuffer()))
+      void blob.arrayBuffer().then((buffer) => resolve(new Uint8Array(buffer)), reject)
     }, 'image/png')
   })
 }
@@ -187,7 +187,7 @@ function triggerBlobDownload(blob: Blob, filename: string) {
   document.body.append(link)
   link.click()
   link.remove()
-  window.setTimeout(() => URL.revokeObjectURL(url), 1000)
+  window.setTimeout(() => URL.revokeObjectURL(url), 40_000)
 }
 
 export async function exportSocialCarouselZip(
@@ -207,11 +207,12 @@ export async function exportSocialCarouselZip(
   const { renderPageCanvas } = await import('./render_page.js')
   const entries: ZipEntry[] = []
 
-  for (const spec of specs) {
-    const slideCanvas = document.createElement('canvas')
-    slideCanvas.width = spec.width
-    slideCanvas.height = spec.height
+  const { width, height } = getSocialSlideSize(aspect)
+  const slideCanvas = document.createElement('canvas')
+  slideCanvas.width = width
+  slideCanvas.height = height
 
+  try {
     const ctx = slideCanvas.getContext('2d')
     if (!ctx) {
       throw new Error('Could not acquire 2D canvas context for social carousel export')
@@ -219,35 +220,47 @@ export async function exportSocialCarouselZip(
 
     ctx.imageSmoothingEnabled = true
     ctx.imageSmoothingQuality = 'high'
-    ctx.fillStyle = SOCIAL_CAROUSEL_BACKDROPS[backdrop]
-    ctx.fillRect(0, 0, spec.width, spec.height)
 
-    drawBookShadow(ctx, spec, backdrop)
+    for (const spec of specs) {
+      ctx.clearRect(0, 0, spec.width, spec.height)
+      ctx.fillStyle = SOCIAL_CAROUSEL_BACKDROPS[backdrop]
+      ctx.fillRect(0, 0, spec.width, spec.height)
 
-    for (const [pageIndex, pageId] of spec.pageIds.entries()) {
-      const pageCanvas = await renderPageCanvas(getPageElements(state, pageId), {
-        width: spec.pageWidth,
-        pixelRatio: SLIDE_RENDER_PIXEL_RATIO,
-        pageStyle: state.pageStyles[pageId],
+      drawBookShadow(ctx, spec, backdrop)
+
+      for (const [pageIndex, pageId] of spec.pageIds.entries()) {
+        const pageCanvas = await renderPageCanvas(getPageElements(state, pageId), {
+          width: spec.pageWidth,
+          pixelRatio: SLIDE_RENDER_PIXEL_RATIO,
+          pageStyle: state.pageStyles[pageId],
+        })
+        if (!pageCanvas) return
+
+        try {
+          ctx.drawImage(
+            pageCanvas,
+            spec.x + pageIndex * spec.pageWidth,
+            spec.y,
+            spec.pageWidth,
+            spec.pageHeight
+          )
+        } finally {
+          pageCanvas.width = 0
+          pageCanvas.height = 0
+        }
+      }
+
+      drawSpineShading(ctx, spec, backdrop)
+
+      const pngBytes = await canvasToPngBytes(slideCanvas)
+      entries.push({
+        name: spec.filename,
+        data: pngBytes,
       })
-      if (!pageCanvas) return
-
-      ctx.drawImage(
-        pageCanvas,
-        spec.x + pageIndex * spec.pageWidth,
-        spec.y,
-        spec.pageWidth,
-        spec.pageHeight
-      )
     }
-
-    drawSpineShading(ctx, spec, backdrop)
-
-    const pngBytes = await canvasToPngBytes(slideCanvas)
-    entries.push({
-      name: spec.filename,
-      data: pngBytes,
-    })
+  } finally {
+    slideCanvas.width = 0
+    slideCanvas.height = 0
   }
 
   const zipBytes = createZipArchive(entries)
