@@ -16,10 +16,13 @@ services:
       APP_URL: ${SERVICE_URL_APP:-http://localhost:3333}
       SESSION_DRIVER: ${SESSION_DRIVER:-cookie}
       DB_DATABASE: ${DB_DATABASE:-/data/db.sqlite3}
+      DRIVE_DISK: ${DRIVE_DISK:-fs}
+      DRIVE_LOCATION: ${DRIVE_LOCATION:-/storage}
       GOOGLE_CLIENT_ID: ${GOOGLE_CLIENT_ID}
       GOOGLE_CLIENT_SECRET: ${GOOGLE_CLIENT_SECRET}
     volumes:
       - sqlite_data:/data
+      - storage_data:/storage
     healthcheck:
       test:
         [
@@ -35,6 +38,7 @@ services:
 
 volumes:
   sqlite_data:
+  storage_data:
 
 secrets:
   ADONISJS_PLUS_TOKEN:

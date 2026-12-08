@@ -69,6 +69,7 @@
     "@adonisjs/bouncer": "^4.0.1",
     "@adonisjs/core": "^7.7.0",
     "@adonisjs/cors": "^3.0.1",
+    "@adonisjs/drive": "^4.0.0",
     "@adonisjs/http-server": "^9.4.0",
     "@adonisjs/i18n": "^3.0.2",
     "@adonisjs/inertia": "^5.0.6",
