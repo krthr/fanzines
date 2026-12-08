@@ -12,6 +12,7 @@ export type ZineToastInput = {
   color?: 'error' | 'warning' | 'neutral'
   duration?: number
   actions?: ZineToastAction[]
+  onDismiss?: () => void
 }
 
 export type ZineToastItem = ZineToastInput & {
@@ -32,7 +33,11 @@ function remove(id: number | string) {
     timers.delete(numericId)
   }
 
+  const dismissed = toasts.value.find((item) => item.id === numericId)
+  if (!dismissed) return
+
   toasts.value = toasts.value.filter((item) => item.id !== numericId)
+  dismissed.onDismiss?.()
 }
 
 function add(input: ZineToastInput): ZineToastItem {

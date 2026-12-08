@@ -5,8 +5,6 @@ import { useZineAnalytics } from '~/composables/use_zine_analytics'
 import { useZineStore, type ZineSnapshot } from '~/composables/use_zine_store'
 import { useZineToast } from '~/composables/use_zine_toast'
 import { PAGE_IDS, type PageId, type ZineElementDraft } from '~/types/zine'
-import { fitTextHeight } from '~/utils/render_zine'
-import { ensureZineFontsLoaded, isWebFont } from '~/utils/zine_fonts'
 import { getTemplatePageStyles, getZineTemplate, type ZineTemplateId } from '~/utils/zine_templates'
 
 export type TemplateInputMethod = 'picker' | 'url_param'
@@ -22,26 +20,17 @@ const UNDO_TOAST_DURATION_MS = 8000
 const pendingTemplateId = ref<ZineTemplateId | null>(null)
 let activeUndo: TemplateUndoEntry | null = null
 
-function fitTextHeights(drafts: ZineElementDraft[]): ZineElementDraft[] {
-  return drafts.map((draft) =>
-    draft.type === 'text'
-      ? { ...draft, height: Math.max(draft.height, fitTextHeight(draft)) }
-      : draft
-  )
-}
-
 export function useZineTemplates() {
   const {
-    state,
     elementCount,
     hasContent,
-    updateElement,
     captureSnapshot,
     replaceZine,
     restoreSnapshot,
     revokeSnapshotObjectUrls,
   } = useZineStore()
-  const { buildLayout, forgetLayouts } = usePageLayouts()
+  const { buildLayout, fitTextHeights, refitTextHeightsAfterFontLoad, forgetLayouts } =
+    usePageLayouts()
   const { t } = useI18n()
   const toast = useZineToast()
   const { trackZineEvent } = useZineAnalytics()
@@ -52,27 +41,6 @@ export function useZineTemplates() {
 
   function templateTagline(id: ZineTemplateId) {
     return t(`editor.starters.items.${id}.tagline`)
-  }
-
-  function buildTemplatePages(id: ZineTemplateId): Record<PageId, ZineElementDraft[]> {
-    const template = getZineTemplate(id)
-    if (!template) {
-      return PAGE_IDS.reduce(
-        (acc, pageId) => {
-          acc[pageId] = []
-          return acc
-        },
-        {} as Record<PageId, ZineElementDraft[]>
-      )
-    }
-
-    return PAGE_IDS.reduce(
-      (acc, pageId) => {
-        acc[pageId] = fitTextHeights(buildLayout(template.pages[pageId]))
-        return acc
-      },
-      {} as Record<PageId, ZineElementDraft[]>
-    )
   }
 
   function forgetTemplateUndo() {
@@ -89,24 +57,10 @@ export function useZineTemplates() {
 
     activeUndo = null
     restoreSnapshot(entry.snapshot)
+    forgetLayouts()
     trackZineEvent('zine_template_undone', {
       template_id: entry.templateId,
       element_count: elementCount.value,
-    })
-  }
-
-  function refitTemplateTextHeightsAfterFontLoad(drafts: ZineElementDraft[], elementIds: string[]) {
-    const usesWebFont = drafts.some((draft) => draft.type === 'text' && isWebFont(draft.fontFamily))
-    if (!usesWebFont) return
-
-    void ensureZineFontsLoaded(drafts).then(() => {
-      for (const id of elementIds) {
-        const element = state.value.elements[id]
-        if (element?.type !== 'text') continue
-
-        const height = fitTextHeight(element)
-        if (height > element.height) updateElement(id, { height })
-      }
     })
   }
 
@@ -118,12 +72,18 @@ export function useZineTemplates() {
     forgetLayouts()
 
     const previousSnapshot = captureSnapshot()
-    const pages = buildTemplatePages(template.id)
+    const pages = PAGE_IDS.reduce(
+      (acc, pageId) => {
+        acc[pageId] = fitTextHeights(buildLayout(template.pages[pageId]))
+        return acc
+      },
+      {} as Record<PageId, ZineElementDraft[]>
+    )
     const pageStyles = getTemplatePageStyles(template)
     const elementIds = replaceZine(pages, pageStyles, { preserveObjectUrls: true })
     const allDrafts = PAGE_IDS.flatMap((pageId) => pages[pageId])
 
-    refitTemplateTextHeightsAfterFontLoad(allDrafts, elementIds)
+    refitTextHeightsAfterFontLoad(allDrafts, elementIds)
 
     trackZineEvent('zine_template_applied', {
       template_id: template.id,
@@ -148,6 +108,12 @@ export function useZineTemplates() {
           onClick: () => undoTemplate(entry),
         },
       ],
+      onDismiss: () => {
+        if (activeUndo !== entry) return
+
+        activeUndo = null
+        revokeSnapshotObjectUrls(entry.snapshot)
+      },
     }).id
 
     activeUndo = entry
@@ -181,7 +147,6 @@ export function useZineTemplates() {
     pendingTemplateId,
     templateName,
     templateTagline,
-    buildTemplatePages,
     requestTemplate,
     confirmPendingTemplate,
     cancelPendingTemplate,

@@ -56,7 +56,8 @@ const { removeSelected } = useZineElementActions()
 const { isExporting, exportError, exportPdf } = useZineExport()
 const { selectTrackedPage } = useTrackedZinePageSelection()
 const { forgetLayouts } = usePageLayouts()
-const { pendingTemplateId, applyTemplate, forgetTemplateUndo } = useZineTemplates()
+const { pendingTemplateId, applyTemplate, cancelPendingTemplate, forgetTemplateUndo } =
+  useZineTemplates()
 const {
   mode,
   prefersSpread,
@@ -278,13 +279,6 @@ watch(pendingTemplateId, (templateId) => {
 
 onMounted(() => {
   resetView()
-  const requestedTemplate = new URLSearchParams(window.location.search).get('template')
-  if (requestedTemplate) {
-    const template = getZineTemplate(requestedTemplate)
-    if (template && !hasContent.value) {
-      applyTemplate(template.id, 'url_param')
-    }
-  }
   desktopMediaQuery = window.matchMedia('(min-width: 1024px)')
   const syncDesktopLayout = () => {
     isDesktopLayout.value = Boolean(desktopMediaQuery?.matches)
@@ -304,6 +298,12 @@ onMounted(() => {
     page_count: Object.keys(state.value.pageElementIds).length,
     element_count: elementCount.value,
   })
+
+  const requestedTemplate = new URLSearchParams(window.location.search).get('template')
+  const template = requestedTemplate ? getZineTemplate(requestedTemplate) : undefined
+  if (template && !hasContent.value) {
+    applyTemplate(template.id, 'url_param')
+  }
 })
 
 onBeforeUnmount(() => {
@@ -311,6 +311,8 @@ onBeforeUnmount(() => {
   window.removeEventListener('keydown', handleKeydown)
   window.removeEventListener('dragover', preventDefaultFileDragOver)
   window.removeEventListener('drop', preventDefaultFileDrop)
+  cancelPendingTemplate()
+  forgetTemplateUndo()
   resetDrag()
 })
 </script>

@@ -501,6 +501,60 @@ test.group('Fanzines editor', () => {
     await page.assertVisible(page.getByText('Starter applied: Photo zine', { exact: true }))
   })
 
+  test('keeps existing zine content when starter confirmation is canceled', async ({
+    visit,
+    route,
+  }) => {
+    const page = await visit(route('localized.editor', { locale: 'en' }))
+    await page.setViewportSize({ width: 1440, height: 900 })
+
+    await page.getByRole('button', { name: 'Text', exact: true }).click()
+    const textInput = page.getByLabel('Edit the zine text', { exact: true })
+    await page.assertVisible(textInput)
+    await textInput.fill('Existing cover note')
+    await textInput.press('ControlOrMeta+Enter')
+    await page.keyboard.press('Escape')
+
+    await page.getByRole('button', { name: 'Start with Photo zine', exact: true }).click()
+
+    const confirmDialog = page.getByRole('dialog', {
+      name: 'Replace your zine with Photo zine?',
+      exact: true,
+    })
+    await confirmDialog.getByRole('button', { name: 'Keep my zine', exact: true }).click()
+
+    await page.assertNotVisible(confirmDialog)
+    await page.assertVisible(page.getByText('1 of 8 pages', { exact: true }))
+  })
+
+  test('restores existing zine content and page selection when undoing a confirmed starter replacement', async ({
+    visit,
+    route,
+  }) => {
+    const page = await visit(route('localized.editor', { locale: 'en' }))
+    await page.setViewportSize({ width: 1440, height: 900 })
+
+    await page.getByTestId('page-tile-p1').click()
+    await page.getByRole('button', { name: 'Text', exact: true }).click()
+    const textInput = page.getByLabel('Edit the zine text', { exact: true })
+    await page.assertVisible(textInput)
+    await textInput.fill('Keep page one')
+    await textInput.press('ControlOrMeta+Enter')
+    await page.keyboard.press('Escape')
+
+    await page.getByRole('button', { name: 'Start with Photo zine', exact: true }).click()
+
+    const confirmDialog = page.getByRole('dialog', {
+      name: 'Replace your zine with Photo zine?',
+      exact: true,
+    })
+    await confirmDialog.getByRole('button', { name: 'Replace zine', exact: true }).click()
+    await page.getByRole('button', { name: 'Undo', exact: true }).click()
+
+    await page.assertVisible(page.getByText('1 of 8 pages', { exact: true }))
+    await page.assertVisible(page.getByRole('heading', { name: 'Page 1', exact: true }))
+  })
+
   test('preloads whole-zine starter pages from the template query parameter', async ({
     visit,
     route,

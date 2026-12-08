@@ -4,7 +4,6 @@ import type { PageLayoutId } from './page_layouts.js'
 export type ZineTemplate = {
   id: string
   pageStyle: PageStyle
-  pageStyleOverrides?: Partial<Record<PageId, PageStyle>>
   pages: Record<PageId, PageLayoutId>
 }
 
@@ -104,7 +103,7 @@ export function getZineTemplate(id: string): (typeof ZINE_TEMPLATES)[number] | u
 export function getTemplatePageStyles(template: ZineTemplate): Record<PageId, PageStyle> {
   return PAGE_IDS.reduce(
     (acc, pageId) => {
-      acc[pageId] = { ...(template.pageStyleOverrides?.[pageId] ?? template.pageStyle) }
+      acc[pageId] = { ...template.pageStyle }
       return acc
     },
     {} as Record<PageId, PageStyle>
