@@ -34,8 +34,8 @@ ENV NODE_ENV=production \
 COPY --from=production-deps --chown=node:node /app/node_modules ./node_modules
 COPY --from=build --chown=node:node /app/build ./
 
-# Ensure the mounted SQLite data directory exists and is writable by the non-root user
-RUN mkdir -p /data && chown -R node:node /data
+# Ensure the mounted SQLite data and Drive storage directories exist and are writable by the non-root user
+RUN mkdir -p /data /storage && chown -R node:node /data /storage
 
 USER node
 
