@@ -426,6 +426,119 @@ test.group('Fanzines editor', () => {
     await page.assertVisible(page.getByRole('dialog', { name: 'Your zine is ready', exact: true }))
   })
 
+  test('defaults new text ink to white on a dark page background', async ({
+    visit,
+    route,
+    assert,
+  }) => {
+    const page = await visit(route('localized.editor', { locale: 'en' }))
+    await page.setViewportSize({ width: 1440, height: 900 })
+
+    await page
+      .getByRole('radiogroup', { name: 'Page background color', exact: true })
+      .getByRole('radio', { name: 'Ink black', exact: true })
+      .click({ force: true })
+
+    await page.getByRole('button', { name: 'Text', exact: true }).click()
+    await page.keyboard.press('ControlOrMeta+Enter')
+
+    const whiteSwatch = page
+      .getByRole('radiogroup', { name: 'Text color', exact: true })
+      .getByRole('radio', { name: 'White', exact: true })
+    assert.isTrue(await whiteSwatch.isChecked())
+  })
+
+  test('applies a page background color and paper texture to all pages', async ({
+    visit,
+    route,
+  }) => {
+    const page = await visit(route('localized.editor', { locale: 'en' }))
+    await page.setViewportSize({ width: 1440, height: 900 })
+
+    const applyAllButton = page.getByRole('button', { name: 'Apply to all pages', exact: true })
+    await page.assertDisabled(applyAllButton)
+
+    await page
+      .getByRole('radiogroup', { name: 'Page background color', exact: true })
+      .getByRole('radio', { name: 'Ink black', exact: true })
+      .click({ force: true })
+    await page
+      .getByRole('radiogroup', { name: 'Page paper texture', exact: true })
+      .getByRole('radio', { name: 'Kraft', exact: true })
+      .click({ force: true })
+
+    await page.assertVisible(page.getByTestId('page-tile-front-cover').locator('canvas'))
+    await page.assertNotDisabled(applyAllButton)
+
+    await applyAllButton.click()
+
+    await page.assertDisabled(applyAllButton)
+    await page.assertVisible(page.getByTestId('page-tile-p1').locator('canvas'))
+  })
+
+  test('exports a PDF with styled page backgrounds and textures', async ({
+    visit,
+    route,
+    assert,
+  }) => {
+    const page = await visit(route('localized.editor', { locale: 'en' }))
+    await page.setViewportSize({ width: 1440, height: 900 })
+
+    await page
+      .getByRole('radiogroup', { name: 'Page background color', exact: true })
+      .getByRole('radio', { name: 'Ink black', exact: true })
+      .click({ force: true })
+    await page
+      .getByRole('radiogroup', { name: 'Page paper texture', exact: true })
+      .getByRole('radio', { name: 'Kraft', exact: true })
+      .click({ force: true })
+
+    await page.getByRole('button', { name: 'Review and print', exact: true }).click()
+    await page.assertVisible(page.getByTestId('sheet-preview').locator('img'))
+
+    const [download] = await Promise.all([
+      page.waitForEvent('download'),
+      page.getByRole('button', { name: 'Download PDF', exact: true }).click(),
+    ])
+    const downloadPath = await download.path()
+
+    assert.equal(download.suggestedFilename(), 'fanzine-a4.pdf')
+    assert.isNotNull(downloadPath)
+    assert.isAbove(statSync(downloadPath!).size, 1000)
+  })
+
+  test('resets page background colors and textures to defaults', async ({
+    visit,
+    route,
+    assert,
+  }) => {
+    const page = await visit(route('localized.editor', { locale: 'en' }))
+    await page.setViewportSize({ width: 1440, height: 900 })
+
+    await page
+      .getByRole('radiogroup', { name: 'Page background color', exact: true })
+      .getByRole('radio', { name: 'Ink black', exact: true })
+      .click({ force: true })
+    await page
+      .getByRole('radiogroup', { name: 'Page paper texture', exact: true })
+      .getByRole('radio', { name: 'Kraft', exact: true })
+      .click({ force: true })
+
+    page.once('dialog', (dialog) => dialog.accept())
+    await page.getByRole('button', { name: 'Reset zine', exact: true }).click()
+
+    const whitePaperSwatch = page
+      .getByRole('radiogroup', { name: 'Page background color', exact: true })
+      .getByRole('radio', { name: 'White', exact: true })
+    const cleanTextureOption = page
+      .getByRole('radiogroup', { name: 'Page paper texture', exact: true })
+      .getByRole('radio', { name: 'Clean', exact: true })
+
+    assert.isTrue(await whitePaperSwatch.isChecked())
+    assert.isTrue(await cleanTextureOption.isChecked())
+    await page.assertDisabled(page.getByRole('button', { name: 'Apply to all pages', exact: true }))
+  })
+
   test('opens mobile menus, preserves drawer on inner Escape, and closes drawer cleanly', async ({
     visit,
     route,

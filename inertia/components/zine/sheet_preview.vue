@@ -37,6 +37,7 @@ const renderKey = computed(() =>
   JSON.stringify({
     elements: state.value.elements,
     pageElementIds: state.value.pageElementIds,
+    pageStyles: state.value.pageStyles,
   })
 )
 
@@ -269,12 +270,12 @@ watch(renderKey, schedulePreviewRender, { flush: 'post' })
 .guide.fold-v {
   top: 0;
   bottom: 0;
-  border-left: 1px solid rgb(0 0 0 / 15%);
+  border-left: 1px solid rgb(120 120 120 / 45%);
 }
 
 .guide.fold-h {
   top: 50%;
-  border-top: 1px solid rgb(0 0 0 / 15%);
+  border-top: 1px solid rgb(120 120 120 / 45%);
 }
 
 .guide.cut {

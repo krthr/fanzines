@@ -1,11 +1,13 @@
 import { computed, ref } from 'vue'
 import {
+  DEFAULT_PAGE_STYLE,
   PAGE_IDS,
   TEXT_COLOR_OPTIONS,
   type ImageBatchInsertResult,
   type ImageBatchSkippedFile,
   type ImageElement,
   type PageId,
+  type PageStyle,
   type ShapeKind,
   type TextElement,
   type ZineElement,
@@ -13,6 +15,7 @@ import {
   type ZineState,
 } from '~/types/zine'
 import { DEFAULT_TEXT_FONT } from '~/utils/zine_fonts'
+import { isDarkBackgroundColor } from '~/utils/page_background'
 import { clearCachedHtmlImages, forgetCachedHtmlImage } from '~/utils/zine_image_cache'
 import { PAGE_H, PAGE_W } from '~/utils/zine_layout'
 import { createShapeDraft } from '~/utils/zine_shapes'
@@ -38,12 +41,23 @@ function createInitialPageElementIds(): Record<PageId, string[]> {
   )
 }
 
+function createInitialPageStyles(): Record<PageId, PageStyle> {
+  return PAGE_IDS.reduce(
+    (acc, pageId) => {
+      acc[pageId] = { ...DEFAULT_PAGE_STYLE }
+      return acc
+    },
+    {} as Record<PageId, PageStyle>
+  )
+}
+
 function createInitialZineState(): ZineState {
   return {
     selectedPageId: 'front-cover',
     selectedElementId: null,
     elements: {},
     pageElementIds: createInitialPageElementIds(),
+    pageStyles: createInitialPageStyles(),
     previewGuides: true,
     exportGuides: true,
     exportSafeMargins: true,
@@ -173,6 +187,8 @@ export function useZineStore() {
       .map((id) => state.value.elements[id])
       .filter((element): element is ZineElement => Boolean(element))
   })
+
+  const currentPageStyle = computed(() => state.value.pageStyles[state.value.selectedPageId])
 
   const elementCount = computed(() => Object.keys(state.value.elements).length)
 
@@ -308,12 +324,19 @@ export function useZineStore() {
     return result
   }
 
+  function defaultInkForPage(pageId: PageId) {
+    return isDarkBackgroundColor(state.value.pageStyles[pageId].backgroundColor)
+      ? TEXT_COLOR_OPTIONS[1]
+      : TEXT_COLOR_OPTIONS[0]
+  }
+
   // The caller passes the placeholder text, in the language of the editor.
   function addTextElement(text: string) {
+    const pageId = state.value.selectedPageId
     const element: TextElement = {
       id: createId(),
       type: 'text',
-      pageId: state.value.selectedPageId,
+      pageId,
       text,
       x: PAGE_W * 0.15,
       y: PAGE_H * 0.16,
@@ -324,7 +347,7 @@ export function useZineStore() {
       fontFamily: DEFAULT_TEXT_FONT,
       fontSize: 64,
       fontStyle: 'normal',
-      fill: TEXT_COLOR_OPTIONS[0],
+      fill: defaultInkForPage(pageId),
       align: 'left',
       lineHeight: 1.2,
     }
@@ -334,10 +357,11 @@ export function useZineStore() {
   }
 
   function addShapeElement(kind: ShapeKind) {
+    const pageId = state.value.selectedPageId
     const element = {
-      ...createShapeDraft(kind),
+      ...createShapeDraft(kind, defaultInkForPage(pageId)),
       id: createId(),
-      pageId: state.value.selectedPageId,
+      pageId,
     } as ZineElement
 
     insertElement(element)
@@ -418,6 +442,19 @@ export function useZineStore() {
     ids.splice(index - 1, 0, id)
   }
 
+  function setPageStyle(pageId: PageId, patch: Partial<PageStyle>) {
+    state.value.pageStyles[pageId] = {
+      ...state.value.pageStyles[pageId],
+      ...patch,
+    }
+  }
+
+  function applyPageStyleToAll(style: PageStyle) {
+    for (const pageId of PAGE_IDS) {
+      state.value.pageStyles[pageId] = { ...style }
+    }
+  }
+
   function resetZine() {
     Object.values(state.value.elements).forEach(revokeIfObjectUrl)
     clearCachedHtmlImages()
@@ -428,9 +465,12 @@ export function useZineStore() {
     state,
     selectedElement,
     currentPageElements,
+    currentPageStyle,
     elementCount,
     selectPage,
     selectElement,
+    setPageStyle,
+    applyPageStyleToAll,
     addImageElement,
     addImageElements,
     addTextElement,

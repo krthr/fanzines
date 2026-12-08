@@ -185,6 +185,28 @@
     "line": "Line",
     "pattern": "Paper"
   },
+  "page": {
+    "title": "Page background",
+    "color": "Color",
+    "colorLabel": "Page background color",
+    "texture": "Paper texture",
+    "textureLabel": "Page paper texture",
+    "applyToAll": "Apply to all pages",
+    "textures": {
+      "none": "Clean",
+      "paper-grain": "Grain",
+      "newsprint": "Newsprint",
+      "kraft": "Kraft"
+    },
+    "colors": {
+      "white": "White",
+      "cream": "Warm cream",
+      "newsprint": "Newsprint",
+      "kraft": "Kraft",
+      "acid": "Acid yellow",
+      "ink": "Ink black"
+    }
+  },
   "layouts": {
     "title": "Layouts",
     "intro": "Click one to add it to {page}, or drag it onto any page.",

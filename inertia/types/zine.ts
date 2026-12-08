@@ -35,6 +35,31 @@ export const FONT_OPTIONS = [
 // Any other '#rrggbb' can be picked as a custom colour.
 export const TEXT_COLOR_OPTIONS = ['#0b0a09', '#ffffff', '#d25a36', '#e9ff5c', '#2f5bea'] as const
 
+export const PAGE_TEXTURES = ['none', 'paper-grain', 'newsprint', 'kraft'] as const
+
+export type PageTexture = (typeof PAGE_TEXTURES)[number]
+
+export type PageStyle = {
+  backgroundColor: string
+  texture: PageTexture
+}
+
+export const DEFAULT_PAGE_STYLE: PageStyle = {
+  backgroundColor: '#ffffff',
+  texture: 'none',
+}
+
+// Paper-friendly swatches for page backgrounds: white, warm cream, newsprint,
+// kraft, acid yellow and ink black. Any custom '#rrggbb' can also be picked.
+export const PAGE_COLOR_OPTIONS = [
+  '#ffffff',
+  '#f4f0e8',
+  '#ebe5d8',
+  '#dfcfb8',
+  '#e9ff5c',
+  '#141210',
+] as const
+
 export type FontOption = (typeof FONT_OPTIONS)[number]
 
 export type BaseElement = {
@@ -137,6 +162,7 @@ export type ZineState = {
   selectedElementId: string | null
   elements: Record<string, ZineElement>
   pageElementIds: Record<PageId, string[]>
+  pageStyles: Record<PageId, PageStyle>
   previewGuides: boolean
   exportGuides: boolean
   exportSafeMargins: boolean

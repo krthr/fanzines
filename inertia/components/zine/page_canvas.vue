@@ -62,6 +62,11 @@ import {
 } from '~/utils/zine_shapes'
 import { fitTextHeight } from '~/utils/render_zine'
 import {
+  isDarkBackgroundColor,
+  pageBackgroundRectConfig,
+  pageTextureRectConfig,
+} from '~/utils/page_background'
+import {
   ensureZineFontsLoaded,
   getFontCssStack,
   getNonAsciiSignature,
@@ -132,7 +137,14 @@ const ORANGE = cssToken('--orange', '#d25a36')
 const ORANGE_DEEP = cssToken('--orange-deep', '#8e3a22')
 const INK = cssToken('--ink', '#ede7da')
 
-const { state, currentPageElements, selectElement, updateElement, deleteElement } = useZineStore()
+const {
+  state,
+  currentPageElements,
+  currentPageStyle,
+  selectElement,
+  updateElement,
+  deleteElement,
+} = useZineStore()
 
 const { processImageFiles } = useZineImageImport()
 const { isDragActive, resetDrag } = useZineDragState()
@@ -245,15 +257,15 @@ const layerConfig = computed(() => ({
   scaleY: scale.value,
 }))
 
-const backgroundConfig = {
-  x: 0,
-  y: 0,
-  width: PAGE_W,
-  height: PAGE_H,
-  fill: '#ffffff',
-  name: 'page-background',
-  listening: true,
-}
+const backgroundConfig = computed(() =>
+  pageBackgroundRectConfig(currentPageStyle.value, {
+    name: 'page-background',
+    listening: true,
+  })
+)
+
+const textureConfig = computed(() => pageTextureRectConfig(currentPageStyle.value))
+const isDarkPaper = computed(() => isDarkBackgroundColor(currentPageStyle.value.backgroundColor))
 
 const contentConfig = {
   clipX: 0,
@@ -1208,7 +1220,7 @@ defineExpose({
           ref="activePageRef"
           class="page page-active"
           :class="{ 'is-layout-target': layoutDropPageId === activePageId }"
-          :style="pageStyle"
+          :style="[pageStyle, { background: currentPageStyle.backgroundColor }]"
           data-testid="active-page"
           @dragover="handleStageAreaDragOver"
           @dragleave="handleStageAreaDragLeave"
@@ -1225,6 +1237,7 @@ defineExpose({
           >
             <VLayer :config="layerConfig">
               <VRect :config="backgroundConfig" />
+              <VRect v-if="textureConfig" :key="currentPageStyle.texture" :config="textureConfig" />
 
               <VGroup :config="contentConfig">
                 <component
@@ -1252,7 +1265,7 @@ defineExpose({
             </VLayer>
           </VStage>
 
-          <div v-if="isEmptyPage" class="empty">
+          <div v-if="isEmptyPage" class="empty" :class="{ 'is-dark-paper': isDarkPaper }">
             <span class="empty-icon">
               <Icon name="i-lucide-image-plus" aria-hidden="true" />
             </span>
@@ -1605,6 +1618,38 @@ defineExpose({
 
 .empty-link:hover {
   text-decoration: underline;
+}
+
+.empty.is-dark-paper {
+  border-color: rgb(237 231 218 / 28%);
+  background: rgb(20 18 16 / 84%);
+  color: var(--ink);
+}
+
+.empty.is-dark-paper .empty-icon {
+  color: var(--ink-dark);
+}
+
+.empty.is-dark-paper .empty-sub {
+  color: var(--muted);
+}
+
+.empty.is-dark-paper .empty-pick {
+  background: var(--ink);
+  color: var(--ink-dark);
+}
+
+.empty.is-dark-paper .empty-pick:hover {
+  background: #fff;
+}
+
+.empty.is-dark-paper .empty-link {
+  color: var(--ink);
+}
+
+.empty.is-dark-paper .empty-pick:focus-visible,
+.empty.is-dark-paper .empty-link:focus-visible {
+  outline-color: var(--acid);
 }
 
 /* Inline text editor: the frame and its four corner marks stand in for the transformer. */

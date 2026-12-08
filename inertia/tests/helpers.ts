@@ -34,6 +34,27 @@ export function loadLocaleFontCategories() {
   })
 }
 
+export type LocalePageBackground = {
+  textures: Record<string, string>
+  colors: Record<string, string>
+}
+
+export function loadLocalePageBackground() {
+  return listLocaleCodes().map((code) => {
+    const editor = JSON.parse(
+      readFileSync(new URL(`../../resources/lang/${code}/editor.json`, import.meta.url), 'utf-8')
+    ) as { page?: Partial<LocalePageBackground> }
+
+    return {
+      localeName: code,
+      pageBackground: {
+        textures: editor.page?.textures ?? {},
+        colors: editor.page?.colors ?? {},
+      },
+    }
+  })
+}
+
 export function interpolateSampleCopy(message: string) {
   return message.replaceAll('{year}', '2026').replaceAll('{month}', 'NOV 2026')
 }
