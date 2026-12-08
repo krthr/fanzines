@@ -203,27 +203,50 @@ test.group('Fanzines landing and locale switching', () => {
       assert.notInclude(graphJsonLd, '"@type":"FAQPage"')
     })
 
-  test('navigates from the landing footer to privacy and terms and switches languages', async ({
+  test('navigates from the landing footer to {doc}')
+    .with([
+      {
+        doc: 'privacy' as const,
+        linkName: 'Privacidad',
+        heading: 'Política de privacidad.',
+      },
+      {
+        doc: 'terms' as const,
+        linkName: 'Condiciones de uso',
+        heading: 'Condiciones de uso.',
+      },
+    ])
+    .run(async ({ visit, route }, { doc, linkName, heading }) => {
+      const page = await visit(route('home'))
+
+      await page.getByRole('link', { name: linkName, exact: true }).click()
+      await page.assertPath(route(doc))
+      await page.assertVisible(page.getByRole('heading', { name: heading, exact: true }))
+    })
+
+  test('switches from privacy to terms via the legal tabs', async ({ visit, route }) => {
+    const page = await visit(route('localized.privacy', { locale: 'en' }))
+
+    await page.getByRole('link', { name: 'Terms of Use', exact: true }).first().click()
+    await page.assertPath(route('localized.terms', { locale: 'en' }))
+    await page.assertVisible(page.getByRole('heading', { name: 'Terms of use.', exact: true }))
+  })
+
+  test('switches language on the privacy page from Spanish to English', async ({
     visit,
     route,
   }) => {
-    const page = await visit(route('home'))
-
-    await page.getByRole('link', { name: 'Privacidad', exact: true }).click()
-    await page.assertPath(route('privacy'))
-    await page.assertVisible(
-      page.getByRole('heading', { name: 'Política de privacidad.', exact: true })
-    )
+    const page = await visit(route('privacy'))
 
     await page.getByRole('button', { name: 'Idioma: Español', exact: true }).first().click()
     await page.getByRole('menuitem', { name: 'English', exact: true }).click()
 
     await page.assertPath(route('localized.privacy', { locale: 'en' }))
     await page.assertVisible(page.getByRole('heading', { name: 'Privacy policy.', exact: true }))
+  })
 
-    await page.getByRole('link', { name: 'Terms of Use', exact: true }).first().click()
-    await page.assertPath(route('localized.terms', { locale: 'en' }))
-    await page.assertVisible(page.getByRole('heading', { name: 'Terms of use.', exact: true }))
+  test('switches language on the terms page from English to French', async ({ visit, route }) => {
+    const page = await visit(route('localized.terms', { locale: 'en' }))
 
     await page.getByRole('button', { name: 'Language: English', exact: true }).first().click()
     await page.getByRole('menuitem', { name: 'Français', exact: true }).click()

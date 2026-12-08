@@ -45,18 +45,17 @@ test.group('Google social authentication', (group) => {
     )
   })
 
-  test('links to terms of use and privacy policy from the login page', async ({ visit, route }) => {
-    const page = await visit(route('localized.sessions.create', { locale: 'en' }))
+  test('links to {linkName} from the login page')
+    .with([
+      { linkName: 'Terms of Use', targetRoute: 'localized.terms' as const },
+      { linkName: 'Privacy Policy', targetRoute: 'localized.privacy' as const },
+    ])
+    .run(async ({ visit, route }, { linkName, targetRoute }) => {
+      const page = await visit(route('localized.sessions.create', { locale: 'en' }))
 
-    await page.getByRole('link', { name: 'Terms of Use', exact: true }).click()
-    await page.assertPath(route('localized.terms', { locale: 'en' }))
-
-    await page.goBack()
-    await page.assertPath(route('localized.sessions.create', { locale: 'en' }))
-
-    await page.getByRole('link', { name: 'Privacy Policy', exact: true }).click()
-    await page.assertPath(route('localized.privacy', { locale: 'en' }))
-  })
+      await page.getByRole('link', { name: linkName, exact: true }).click()
+      await page.assertPath(route(targetRoute, { locale: 'en' }))
+    })
 
   test('redirects guests from login to Google OAuth authorization endpoint', async ({
     visit,
