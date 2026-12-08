@@ -1,0 +1,128 @@
+import type { HttpContext } from '@adonisjs/core/http'
+import i18nManager from '@adonisjs/i18n/services/main'
+import { urlFor } from '@adonisjs/core/services/url_builder'
+import User from '#models/user'
+import { DEFAULT_LOCALE, LOCALE_BY_CODE, type AppLocale } from '#values/locales'
+import type { SocialProvider } from '#values/social_providers'
+
+// flow-allow flow-cruddy-controllers: social-identity.md prescribes redirect and callback actions on SocialAuthController for the OAuth round-trip
+export default class SocialAuthController {
+  async redirect({ ally, auth, i18n, params, request, response, session }: HttpContext) {
+    if (auth.user) {
+      const locale: AppLocale =
+        i18n.locale in LOCALE_BY_CODE ? (i18n.locale as AppLocale) : DEFAULT_LOCALE
+      const homeTarget =
+        locale === DEFAULT_LOCALE
+          ? (['home', {}] as const)
+          : (['localized.home', { locale }] as const)
+
+      return response
+        .redirect()
+        .withQs(false)
+        .toRoute(...homeTarget)
+    }
+
+    const provider = params.provider as SocialProvider
+    session.put('redirect.previousUrl', request.getPreviousUrl([]))
+    return ally.use(provider).redirect()
+  }
+
+  async callback({ ally, auth, params, response, session }: HttpContext) {
+    const provider = params.provider as SocialProvider
+    const storedLocale = session.pull('auth_locale')
+    const authLocale: AppLocale =
+      typeof storedLocale === 'string' && storedLocale in LOCALE_BY_CODE
+        ? (storedLocale as AppLocale)
+        : DEFAULT_LOCALE
+    const activeI18n = i18nManager.locale(authLocale)
+
+    const loginTarget =
+      authLocale === DEFAULT_LOCALE
+        ? (['sessions.create', {}] as const)
+        : (['localized.sessions.create', { locale: authLocale }] as const)
+    const homeTarget =
+      authLocale === DEFAULT_LOCALE
+        ? (['home', {}] as const)
+        : (['localized.home', { locale: authLocale }] as const)
+
+    if (auth.user) {
+      return response
+        .redirect()
+        .withQs(false)
+        .toRoute(...homeTarget)
+    }
+
+    const social = ally.use(provider)
+
+    if (social.accessDenied()) {
+      session.flash('error', activeI18n.t('auth.errors.accessDenied'))
+      return response
+        .redirect()
+        .withQs(false)
+        .toRoute(...loginTarget)
+    }
+
+    if (social.stateMisMatch()) {
+      session.flash('error', activeI18n.t('auth.errors.stateMismatch'))
+      return response
+        .redirect()
+        .withQs(false)
+        .toRoute(...loginTarget)
+    }
+
+    if (social.hasError()) {
+      session.flash('error', activeI18n.t('auth.errors.providerError'))
+      return response
+        .redirect()
+        .withQs(false)
+        .toRoute(...loginTarget)
+    }
+
+    const socialUser = await social.user()
+
+    const result = await User.resolveSocialIdentity(provider, socialUser, {
+      onNewUser: async (trx) => {
+        if (socialUser.emailVerificationState !== 'verified') {
+          return { status: 'email_unverified' as const }
+        }
+
+        const user = await User.create(
+          {
+            fullName: socialUser.name ?? socialUser.nickName ?? null,
+            email: socialUser.email!.toLowerCase(),
+          },
+          { client: trx }
+        )
+        await user.linkSocialIdentity(provider, socialUser)
+        return { status: 'signup' as const, user }
+      },
+    })
+
+    switch (result.status) {
+      case 'linked':
+      case 'signup': {
+        await auth.use('web').login(result.user)
+        response.cookie('last_login_method', provider, { maxAge: '90d' })
+        const homeUrl =
+          authLocale === DEFAULT_LOCALE
+            ? urlFor('home')
+            : urlFor('localized.home', { locale: authLocale })
+        return response.redirect().withQs(false).toIntended(homeUrl)
+      }
+
+      case 'email_unverified':
+        session.flash('error', activeI18n.t('auth.errors.unverifiedEmail'))
+        return response
+          .redirect()
+          .withQs(false)
+          .toRoute(...loginTarget)
+
+      case 'link_required':
+        session.flash('error', activeI18n.t('auth.errors.emailCollision'))
+        return response
+          .redirect()
+          .withQs(false)
+          .toRoute(...loginTarget)
+    }
+  }
+}

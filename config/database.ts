@@ -26,6 +26,16 @@ const dbConfig = defineConfig({
        */
       useNullAsDefault: true,
 
+      pool: {
+        afterCreate(
+          conn: { pragma: (sql: string) => unknown },
+          done: (err: unknown, conn: unknown) => void
+        ) {
+          conn.pragma('foreign_keys = ON')
+          done(null, conn)
+        },
+      },
+
       migrations: {
         /**
          * Sort migration files naturally by filename.
