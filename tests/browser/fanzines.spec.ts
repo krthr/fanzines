@@ -1048,4 +1048,55 @@ test.group('Fanzines templates landing page', () => {
     assert.isNotNull(downloadPath)
     assert.isAbove(statSync(downloadPath!).size, 1000)
   })
+
+  test('excludes templates.* translations from non-template Inertia responses ({label})')
+    .with([
+      { label: 'home', target: 'home' as const, locale: undefined },
+      { label: 'editor', target: 'editor' as const, locale: undefined },
+      { label: 'privacy', target: 'privacy' as const, locale: undefined },
+      { label: 'login', target: 'sessions.create' as const, locale: undefined },
+      { label: 'English home', target: 'localized.home' as const, locale: 'en' as const },
+    ])
+    .run(async ({ browserContext, route, assert }, { target, locale }) => {
+      const url = target === 'localized.home' ? route(target, { locale }) : route(target)
+      const response = await browserContext.request.get(url, {
+        headers: {
+          'X-Inertia': 'true',
+          'X-Inertia-Version': String(app.config.get('inertia.assetsVersion') ?? '1'),
+        },
+      })
+
+      assert.equal(response.status(), 200)
+      const payload = (await response.json()) as {
+        props: { translations: Record<string, string> }
+      }
+      const keys = Object.keys(payload.props.translations)
+
+      assert.include(keys, 'home.nav.templates')
+      assert.isFalse(keys.some((key) => key.startsWith('templates.')))
+    })
+
+  test('includes templates.* translations in templates Inertia responses ({label})')
+    .with([
+      { label: 'Spanish templates', target: 'templates' as const, locale: undefined },
+      { label: 'English templates', target: 'localized.templates' as const, locale: 'en' as const },
+    ])
+    .run(async ({ browserContext, route, assert }, { target, locale }) => {
+      const url = target === 'localized.templates' ? route(target, { locale }) : route(target)
+      const response = await browserContext.request.get(url, {
+        headers: {
+          'X-Inertia': 'true',
+          'X-Inertia-Version': String(app.config.get('inertia.assetsVersion') ?? '1'),
+        },
+      })
+
+      assert.equal(response.status(), 200)
+      const payload = (await response.json()) as {
+        props: { translations: Record<string, string> }
+      }
+      const keys = Object.keys(payload.props.translations)
+
+      assert.include(keys, 'home.nav.templates')
+      assert.isTrue(keys.some((key) => key.startsWith('templates.')))
+    })
 })
