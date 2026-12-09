@@ -138,11 +138,12 @@ function leaveReview() {
 .sidebar {
   display: flex;
   flex-direction: column;
-  gap: 16px;
+  gap: 14px;
   min-height: 0;
-  padding: 20px 19px 20px 20px;
+  padding: 18px 16px;
   overflow-y: auto;
-  border-right: 1px solid var(--line);
+  border-right: 1px solid var(--mc-line);
+  background: var(--mc-bg);
 }
 
 .head {
@@ -150,27 +151,31 @@ function leaveReview() {
   flex: none;
   align-items: center;
   justify-content: space-between;
-  color: var(--ink);
+  color: var(--mc-ink);
 }
 
 .reset {
   display: grid;
-  width: 27px;
-  height: 27px;
+  width: 28px;
+  height: 28px;
   place-items: center;
   border: 0;
+  border-radius: 4px;
   background: transparent;
-  color: var(--muted);
-  transition: color 180ms ease;
+  color: var(--mc-muted);
+  transition:
+    background 160ms ease,
+    color 160ms ease;
 }
 
 .reset:hover {
-  color: var(--ink);
+  background: var(--mc-surface);
+  color: var(--mc-ink);
 }
 
 .reset .iconify {
-  width: 16px;
-  height: 16px;
+  width: 15px;
+  height: 15px;
 }
 
 .ed-segment {
@@ -186,12 +191,14 @@ function leaveReview() {
 .spread {
   display: flex;
   justify-content: center;
-  gap: 1px;
-  padding: 4px 6px;
+  gap: 2px;
+  padding: 6px;
+  border-radius: 6px;
+  transition: background 160ms ease;
 }
 
 .spread.is-active {
-  background: var(--ed-raised);
+  background: var(--mc-surface);
 }
 
 .thumb {
@@ -199,14 +206,15 @@ function leaveReview() {
   width: 74px;
   flex-direction: column;
   align-items: center;
-  gap: 6px;
+  gap: 5px;
   padding: 0;
   border: 0;
   background: transparent;
-  color: var(--muted);
-  font-size: 13px;
+  color: var(--mc-muted);
+  font-family: var(--mc-font-mono);
+  font-size: 11px;
   font-weight: 500;
-  line-height: 16px;
+  line-height: 14px;
 }
 
 .thumb-page {
@@ -216,17 +224,17 @@ function leaveReview() {
 }
 
 .thumb:hover .thumb-label {
-  color: var(--ink);
+  color: var(--mc-ink);
 }
 
 .thumb.is-active .thumb-label {
-  color: var(--ink);
-  font-weight: 700;
+  color: var(--mc-ink);
+  font-weight: 600;
 }
 
 .thumb.is-target .thumb-label {
-  color: var(--acid);
-  font-weight: 700;
+  color: var(--mc-accent);
+  font-weight: 600;
 }
 
 .no-page {
@@ -235,7 +243,6 @@ function leaveReview() {
 }
 
 .sheet {
-  /* Room for the sheet's offset shadow. */
-  padding: 0 4px 4px 0;
+  padding: 2px 0;
 }
 </style>

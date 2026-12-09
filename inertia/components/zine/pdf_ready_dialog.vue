@@ -179,13 +179,10 @@ const calloutText = computed(() => {
 .ready {
   position: relative;
   display: grid;
-  grid-template-columns: 440px minmax(0, 1fr);
-  min-height: 580px;
-  /* The frame's 2px stroke sits inside the 920 × 580 box. */
-  outline: 2px solid var(--ink-dark);
-  outline-offset: -2px;
-  color: var(--ink-dark);
-  font-family: var(--font-body);
+  grid-template-columns: 400px minmax(0, 1fr);
+  min-height: 540px;
+  color: var(--mc-ink);
+  font-family: var(--mc-font-ui);
 }
 
 .preview {
@@ -193,15 +190,24 @@ const calloutText = computed(() => {
   flex-direction: column;
   align-items: center;
   justify-content: center;
-  gap: 14px;
-  padding: 24px 22px 24px 24px;
-  border-right: 2px solid var(--ink-dark);
-  background: #fff;
+  gap: 18px;
+  padding: 28px 24px;
+  background-color: var(--mc-mat);
+  background-image:
+    linear-gradient(to right, rgb(78 127 112 / 18%) 1px, transparent 1px),
+    linear-gradient(to bottom, rgb(78 127 112 / 18%) 1px, transparent 1px);
+  background-size: 36px 36px;
+  color: var(--mc-mat-text);
 }
 
 .guide {
   width: 100%;
-  max-width: 392px;
+  max-width: 352px;
+  padding: 12px;
+  border: 1px solid var(--mc-mat-line);
+  border-radius: 6px;
+  background: #ffffff;
+  box-shadow: 0 16px 36px rgb(7 18 15 / 34%);
 }
 
 .cover-preview,
@@ -210,18 +216,19 @@ const calloutText = computed(() => {
   width: 100%;
   align-items: center;
   justify-content: center;
-  padding: 8px 10px 12px 6px;
+  padding: 8px;
 }
 
 .social-slide-frame {
   display: flex;
-  width: min(280px, 100%);
+  width: min(260px, 100%);
   aspect-ratio: 4 / 5;
   align-items: center;
   justify-content: center;
   padding: 9%;
-  border: 2px solid var(--ink-dark);
-  box-shadow: 10px 10px 0 var(--orange);
+  border: 1px solid var(--mc-mat-line);
+  border-radius: 6px;
+  box-shadow: 0 18px 40px rgb(7 18 15 / 36%);
 }
 
 .social-slide-frame.is-square {
@@ -229,7 +236,7 @@ const calloutText = computed(() => {
 }
 
 .social-slide-frame.is-story {
-  width: min(210px, 100%);
+  width: min(200px, 100%);
   aspect-ratio: 9 / 16;
 }
 
@@ -238,7 +245,7 @@ const calloutText = computed(() => {
   height: 100%;
   aspect-ratio: 148.5 / 210;
   overflow: hidden;
-  background: #fff;
+  background: #ffffff;
   box-shadow: 0 12px 26px rgb(11 10 9 / 28%);
 }
 
@@ -271,12 +278,12 @@ const calloutText = computed(() => {
 
 .cover-frame {
   position: relative;
-  width: min(240px, 100%);
+  width: min(230px, 100%);
   aspect-ratio: 148.5 / 210;
   overflow: hidden;
-  border: 2px solid var(--ink-dark);
-  background: #fff;
-  box-shadow: 10px 10px 0 var(--orange);
+  border-radius: 2px;
+  background: #ffffff;
+  box-shadow: 0 18px 40px rgb(7 18 15 / 40%);
 }
 
 .cover-frame::before {
@@ -290,19 +297,24 @@ const calloutText = computed(() => {
 }
 
 .file {
-  display: flex;
+  display: inline-flex;
   align-items: center;
   gap: 8px;
   margin: 0;
-  font-family: var(--font-type);
-  font-size: 13px;
-  line-height: 13px;
+  padding: 6px 12px;
+  border: 1px solid var(--mc-mat-line);
+  border-radius: 4px;
+  background: var(--mc-mat-deep);
+  color: var(--mc-mat-text);
+  font-family: var(--mc-font-mono);
+  font-size: 12px;
+  line-height: 15px;
 }
 
 .file .iconify {
-  width: 16px;
-  height: 16px;
-  color: var(--orange);
+  width: 14px;
+  height: 14px;
+  color: var(--mc-accent-on-mat);
 }
 
 .content {
@@ -310,28 +322,34 @@ const calloutText = computed(() => {
   flex-direction: column;
   align-items: flex-start;
   justify-content: center;
-  gap: 20px;
-  padding: 32px;
+  gap: 18px;
+  padding: 36px;
+  background: var(--mc-bg);
 }
 
 .sticker {
-  /* The tilt makes it taller than its box; the margin keeps the column where the frame has it. */
-  margin: 2px 0;
-  padding: 5px 10px;
-  background: var(--acid);
-  font-family: var(--font-type);
-  font-size: 14px;
-  line-height: 14px;
-  transform: rotate(2deg);
+  display: inline-flex;
+  align-items: center;
+  margin: 0;
+  padding: 4px 10px;
+  border: 1px solid var(--mc-line);
+  border-radius: 4px;
+  background: var(--mc-surface);
+  color: var(--mc-mat);
+  font-family: var(--mc-font-mono);
+  font-size: 12px;
+  font-weight: 500;
+  line-height: 16px;
 }
 
 .title {
   margin: 0;
-  font-family: var(--font-display);
-  font-size: 52px;
-  font-weight: 400;
-  line-height: 0.95;
-  text-transform: uppercase;
+  color: var(--mc-ink);
+  font-family: var(--mc-font-display);
+  font-size: 36px;
+  font-weight: 700;
+  letter-spacing: -0.025em;
+  line-height: 1.05;
 }
 
 .title span {
@@ -342,41 +360,45 @@ const calloutText = computed(() => {
   display: flex;
   align-self: stretch;
   gap: 12px;
-  padding: 12px;
-  border: 2px solid var(--ink-dark);
-  background: var(--acid);
+  padding: 14px;
+  border: 1px solid rgb(232 97 47 / 48%);
+  border-radius: 6px;
+  background: #fff6f2;
+  color: var(--mc-ink);
 }
 
 .callout .iconify {
   flex: none;
-  width: 22px;
-  height: 22px;
+  width: 20px;
+  height: 20px;
+  color: var(--mc-accent);
 }
 
 .callout-title {
-  margin: 0 0 4px;
-  font-size: 17px;
-  font-weight: 800;
-  line-height: 21px;
+  margin: 0 0 3px;
+  font-size: 14.5px;
+  font-weight: 700;
+  line-height: 19px;
 }
 
 .callout-text {
   margin: 0;
-  font-size: 14px;
-  line-height: 1.4;
+  color: var(--mc-muted);
+  font-size: 13px;
+  line-height: 1.45;
 }
 
 .steps {
   display: flex;
   align-self: stretch;
   flex-direction: column;
-  gap: 12px;
+  gap: 10px;
   margin: 0;
   padding: 0;
-  color: var(--text-dark);
+  color: var(--mc-ink);
   counter-reset: fold;
-  font-size: 15px;
-  line-height: 1.4;
+  font-size: 14px;
+  line-height: 1.45;
   list-style: none;
 }
 
@@ -390,28 +412,36 @@ const calloutText = computed(() => {
 .steps li::before {
   display: grid;
   flex: none;
-  width: 26px;
-  height: 26px;
+  width: 24px;
+  height: 24px;
   place-items: center;
-  background: var(--ink-dark);
-  color: var(--ink);
+  border-radius: 50%;
+  background: var(--mc-ink);
+  color: var(--mc-bg);
   content: counter(fold);
-  font-family: var(--font-type);
-  font-size: 13px;
-  line-height: 13px;
+  font-family: var(--mc-font-mono);
+  font-size: 12px;
+  font-weight: 600;
+  line-height: 1;
 }
 
 .error {
   margin: 0;
   padding: 10px 12px;
-  border: 1px solid var(--orange-deep);
-  background: #f6ddd2;
+  border: 1px solid rgb(232 97 47 / 45%);
+  border-radius: 6px;
+  background: #fff5f0;
+  color: var(--mc-ink);
   font-size: 13px;
   line-height: 1.4;
 }
 
 .buttons {
-  padding-top: 8px;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 14px;
+  padding-top: 6px;
 }
 
 .back {
@@ -421,15 +451,15 @@ const calloutText = computed(() => {
   padding: 0;
   border: 0;
   background: transparent;
-  color: var(--text-dark);
-  font-size: 14px;
-  font-weight: 500;
+  color: var(--mc-muted);
+  font-size: 13.5px;
+  font-weight: 600;
   line-height: 18px;
   text-underline-offset: 4px;
 }
 
 .back:hover {
-  color: var(--ink-dark);
+  color: var(--mc-ink);
   text-decoration: underline;
 }
 
@@ -440,24 +470,29 @@ const calloutText = computed(() => {
 
 .close {
   position: absolute;
-  top: 12px;
-  right: 8px;
+  top: 14px;
+  right: 14px;
   display: grid;
-  width: 40px;
-  height: 40px;
+  width: 34px;
+  height: 34px;
   place-items: center;
   border: 0;
+  border-radius: 4px;
   background: transparent;
-  color: var(--ink-dark);
+  color: var(--mc-muted);
+  transition:
+    background 160ms ease,
+    color 160ms ease;
 }
 
 .close:hover {
-  background: rgb(11 10 9 / 8%);
+  background: var(--mc-surface);
+  color: var(--mc-ink);
 }
 
 .close .iconify {
-  width: 18px;
-  height: 18px;
+  width: 17px;
+  height: 17px;
 }
 
 .is-spinning {
@@ -477,9 +512,7 @@ const calloutText = computed(() => {
   }
 
   .preview {
-    padding: 20px 56px 16px;
-    border-right: 0;
-    border-bottom: 2px solid var(--ink-dark);
+    padding: 24px 48px 20px;
   }
 
   .guide {
@@ -488,21 +521,28 @@ const calloutText = computed(() => {
 
   .cover-frame {
     width: min(176px, 100%);
-    box-shadow: 8px 8px 0 var(--orange);
   }
 
   .social-slide-frame {
     width: min(216px, 100%);
-    box-shadow: 8px 8px 0 var(--orange);
   }
 
   .content {
-    gap: 16px;
-    padding: 20px;
+    gap: 14px;
+    padding: 22px;
   }
 
   .title {
-    font-size: 40px;
+    font-size: 28px;
+  }
+
+  .close {
+    color: var(--mc-mat-text);
+  }
+
+  .close:hover {
+    background: rgb(234 241 237 / 14%);
+    color: #ffffff;
   }
 }
 </style>
@@ -510,17 +550,18 @@ const calloutText = computed(() => {
 <style>
 /* The dialog is teleported to <body>, outside the editor shell and this component's scope. */
 .pdf-ready-overlay {
-  background: rgb(11 10 9 / 80%);
+  background: rgb(14 31 26 / 76%);
   backdrop-filter: blur(4px);
 }
 
 .pdf-ready-content {
-  width: min(920px, 100vw - 32px);
+  width: min(880px, 100vw - 32px);
   max-width: none;
   max-height: calc(100dvh - 32px);
   overflow-y: auto;
-  border-radius: 0;
-  background: var(--ink);
-  box-shadow: 12px 12px 0 var(--orange);
+  border: 1px solid var(--mc-line);
+  border-radius: 8px;
+  background: var(--mc-bg);
+  box-shadow: 0 24px 64px rgb(7 18 15 / 38%);
 }
 </style>

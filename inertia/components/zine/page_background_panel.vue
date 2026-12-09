@@ -101,7 +101,7 @@ function applyToAllPages() {
   flex-direction: column;
   gap: 12px;
   padding-bottom: 16px;
-  border-bottom: 1px solid var(--ed-hairline);
+  border-bottom: 1px solid var(--mc-line);
 }
 
 .field-group {
@@ -111,17 +111,20 @@ function applyToAllPages() {
 }
 
 .field-label {
-  color: var(--ed-label);
-  font-size: 13px;
-  font-weight: 700;
+  color: var(--mc-muted);
+  font-size: 12px;
+  font-weight: 600;
 }
 
 .switch {
   display: grid;
   grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 2px;
   height: 36px;
-  border: 1px solid var(--ed-hairline);
-  background: #fff;
+  padding: 2px;
+  border: 1px solid var(--mc-line);
+  border-radius: 6px;
+  background: var(--mc-surface);
 }
 
 .switch-item {
@@ -129,12 +132,13 @@ function applyToAllPages() {
   display: grid;
   place-items: center;
   border: 0;
+  border-radius: 4px;
   background: transparent;
-  color: var(--ink-dark);
+  color: var(--mc-ink);
   cursor: pointer;
   transition:
-    background 180ms ease,
-    color 180ms ease;
+    background 160ms ease,
+    color 160ms ease;
 }
 
 .switch-item:has(:focus-visible) {
@@ -143,12 +147,12 @@ function applyToAllPages() {
 }
 
 .switch-item:hover:not(.is-active) {
-  background: rgb(11 10 9 / 8%);
+  background: rgb(21 23 22 / 6%);
 }
 
 .switch-item.is-active {
-  background: var(--ink-dark);
-  color: var(--ink);
+  background: var(--mc-ink);
+  color: var(--mc-bg);
 }
 
 .switch-item.is-text {

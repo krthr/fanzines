@@ -51,15 +51,15 @@ const { t } = useI18n()
 .editor-page {
   min-width: 320px;
   min-height: 100dvh;
-  background: var(--bg);
-  color: var(--ink);
-  font-family: var(--font-body);
+  background: var(--mc-mat);
+  color: var(--mc-mat-text);
+  font-family: var(--mc-font-ui);
 }
 
 .editor-loading {
   max-width: 40rem;
-  padding: 20px;
-  color: var(--muted);
+  padding: 24px 20px;
+  color: var(--mc-mat-muted);
   font-size: 15px;
   line-height: 1.5;
 }
@@ -73,14 +73,14 @@ const { t } = useI18n()
 }
 
 .editor-loading-meta a {
-  color: var(--acid);
+  color: var(--mc-accent-on-mat);
   font-weight: 600;
   text-decoration: underline;
   text-underline-offset: 3px;
 }
 
 .editor-loading-meta a:focus-visible {
-  outline: 2px solid var(--acid);
+  outline: 2px solid var(--mc-mat-text);
   outline-offset: 2px;
 }
 

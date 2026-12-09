@@ -737,9 +737,10 @@ onBeforeUnmount(() => {
 .progress {
   display: flex;
   align-items: center;
-  gap: 10px;
-  color: var(--muted);
-  font-size: 13px;
+  gap: 8px;
+  color: var(--mc-muted);
+  font-family: var(--mc-font-mono);
+  font-size: 12px;
   line-height: 16px;
   white-space: nowrap;
 }
@@ -750,27 +751,29 @@ onBeforeUnmount(() => {
 }
 
 .tick {
-  width: 7px;
+  width: 6px;
   height: 10px;
-  background: var(--text-dark);
+  border-radius: 1px;
+  background: var(--mc-line);
   transition: background 180ms ease;
 }
 
 .tick.is-on {
-  background: var(--ink);
+  background: var(--mc-ink);
 }
 
 .lang {
-  color: var(--muted);
-  font-size: 13px;
+  color: var(--mc-muted);
+  font-family: var(--mc-font-mono);
+  font-size: 12px;
   font-weight: 600;
   line-height: 16px;
   text-underline-offset: 4px;
-  transition: color 180ms ease;
+  transition: color 160ms ease;
 }
 
 .lang:hover {
-  color: var(--ink);
+  color: var(--mc-ink);
   text-decoration: underline;
 }
 
@@ -785,18 +788,19 @@ onBeforeUnmount(() => {
   display: inline-flex;
   align-items: center;
   gap: 6px;
-  padding: 0;
+  padding: 6px 10px;
   border: 0;
+  border-radius: 4px;
   background: transparent;
-  color: var(--ink);
-  font-size: 15px;
+  color: var(--mc-ink);
+  font-size: 13.5px;
   font-weight: 600;
-  line-height: 19px;
-  text-underline-offset: 5px;
+  line-height: 18px;
+  transition: background 160ms ease;
 }
 
 .back:hover {
-  text-decoration: underline;
+  background: var(--mc-surface);
 }
 
 .back .iconify {
@@ -840,24 +844,55 @@ onBeforeUnmount(() => {
 
 .pages-col {
   flex: none;
-  width: 272px;
+  width: 248px;
 }
 
 .inspector {
   flex: none;
-  width: 320px;
+  width: 308px;
   padding: 20px;
   overflow-y: auto;
+  border-left: 1px solid var(--mc-line);
 }
 
 .canvas-area {
+  --ed-focus: var(--mc-mat-text);
   display: flex;
   min-width: 0;
   min-height: 0;
   flex: 1;
   flex-direction: column;
-  background: var(--ed-canvas);
+  background-color: var(--mc-mat);
+  background-image:
+    linear-gradient(to right, rgb(78 127 112 / 18%) 1px, transparent 1px),
+    linear-gradient(to bottom, rgb(78 127 112 / 18%) 1px, transparent 1px);
+  background-size: 48px 48px;
+  color: var(--mc-mat-text);
   container-type: inline-size;
+}
+
+.canvas-area :deep(.ed-segment) {
+  border-color: var(--mc-mat-line);
+  background: rgb(19 43 37 / 44%);
+}
+
+.canvas-area :deep(.ed-segment-item) {
+  color: var(--mc-mat-muted);
+}
+
+.canvas-area :deep(.ed-segment-item:hover:not(:disabled):not(.is-active)) {
+  color: var(--mc-mat-text);
+}
+
+.canvas-area :deep(.ed-segment-item.is-active) {
+  background: var(--mc-bg);
+  color: var(--mc-ink);
+  box-shadow: 0 1px 2px rgb(7 18 15 / 24%);
+}
+
+.canvas-area :deep(.ed-toggle) {
+  --toggle-off: rgb(234 241 237 / 24%);
+  color: var(--mc-mat-text);
 }
 
 .canvas-head {
@@ -866,12 +901,12 @@ onBeforeUnmount(() => {
   align-items: center;
   justify-content: space-between;
   gap: 16px;
-  height: 68px;
+  height: 64px;
   padding: 0 24px;
 }
 
 .is-review .canvas-head {
-  height: 66px;
+  height: 62px;
 }
 
 .page-nav {
@@ -884,26 +919,30 @@ onBeforeUnmount(() => {
 .nav-arrow {
   display: grid;
   flex: none;
-  width: 40px;
-  height: 40px;
+  width: 34px;
+  height: 34px;
   place-items: center;
-  border: 1px solid var(--line);
-  background: transparent;
-  color: var(--ink);
-  transition: border-color 180ms ease;
+  border: 1px solid var(--mc-mat-line);
+  border-radius: 4px;
+  background: rgb(19 43 37 / 32%);
+  color: var(--mc-mat-text);
+  transition:
+    border-color 160ms ease,
+    background 160ms ease;
 }
 
 .nav-arrow:hover:not(:disabled) {
-  border-color: var(--ink);
+  border-color: var(--mc-mat-text);
+  background: rgb(234 241 237 / 10%);
 }
 
 .nav-arrow:disabled {
-  color: var(--ed-dim);
+  opacity: 0.38;
 }
 
 .nav-arrow .iconify {
-  width: 18px;
-  height: 18px;
+  width: 16px;
+  height: 16px;
 }
 
 .page-title {
@@ -916,10 +955,11 @@ onBeforeUnmount(() => {
 .page-title h2 {
   margin: 0;
   overflow: hidden;
-  color: var(--ink);
-  font-size: 16px;
+  color: var(--mc-mat-text);
+  font-family: var(--mc-font-display);
+  font-size: 15px;
   font-weight: 700;
-  line-height: 20px;
+  line-height: 19px;
   text-overflow: ellipsis;
   white-space: nowrap;
 }
@@ -927,9 +967,10 @@ onBeforeUnmount(() => {
 .page-title p {
   margin: 0;
   overflow: hidden;
-  color: var(--muted);
-  font-size: 13px;
-  line-height: 16px;
+  color: var(--mc-mat-muted);
+  font-family: var(--mc-font-mono);
+  font-size: 11.5px;
+  line-height: 15px;
   text-overflow: ellipsis;
   white-space: nowrap;
 }
@@ -987,8 +1028,8 @@ onBeforeUnmount(() => {
   align-items: center;
   gap: 8px;
   margin: 0;
-  color: var(--muted);
-  font-size: 13px;
+  color: var(--mc-mat-muted);
+  font-size: 12px;
   line-height: 16px;
 }
 
@@ -1095,30 +1136,41 @@ onBeforeUnmount(() => {
   align-items: flex-start;
   gap: 14px;
   padding: 14px 12px 16px;
+  border-bottom: 1px solid var(--mc-line);
+  background: var(--mc-bg);
+  color: var(--mc-ink);
 }
 
 .review-nav .back {
-  font-size: 14px;
+  padding: 0;
+  font-size: 13.5px;
   line-height: 18px;
+}
+
+.review-nav .back:hover {
+  background: transparent;
+  text-decoration: underline;
 }
 
 .review-options {
   flex: none;
   padding: 20px 12px 24px;
+  border-top: 1px solid var(--mc-line);
 }
 </style>
 
 <style>
 /* The drawer is teleported to <body>, outside the editor shell and this component's scope. */
 .ed-drawer-overlay {
-  background: rgb(11 10 9 / 80%);
+  background: rgb(14 31 26 / 72%);
+  backdrop-filter: blur(3px);
 }
 
 .ed-drawer {
-  border-top: 2px solid var(--ink-dark);
-  border-radius: 0;
-  box-shadow: none;
-  font-family: var(--font-body);
+  border-top: 1px solid var(--mc-line);
+  border-radius: 12px 12px 0 0;
+  box-shadow: 0 -16px 40px rgb(7 18 15 / 26%);
+  font-family: var(--mc-font-ui);
   font-size: 13px;
   line-height: 1.25;
 }

@@ -233,16 +233,20 @@ watch(renderKey, schedulePreviewRender, { flush: 'post' })
 
 <style scoped>
 .sheet {
-  --cut: #e5372b;
+  --cut: var(--mc-accent);
   position: relative;
   width: 100%;
   aspect-ratio: 297 / 210;
-  background: #fff;
-  box-shadow: 4px 4px 0 var(--orange-deep);
+  border: 1px solid var(--mc-line);
+  background: #ffffff;
+  box-shadow: 0 2px 8px rgb(21 23 22 / 8%);
 }
 
 .sheet.is-review {
-  box-shadow: 10px 10px 0 var(--orange-deep);
+  border: 0;
+  box-shadow:
+    0 24px 60px rgb(7 18 15 / 44%),
+    0 2px 6px rgb(7 18 15 / 22%);
 }
 
 .sheet-image {
@@ -266,7 +270,7 @@ watch(renderKey, schedulePreviewRender, { flush: 'post' })
 
 .slot:hover,
 .slot:focus-visible {
-  box-shadow: inset 0 0 0 2px var(--orange);
+  box-shadow: inset 0 0 0 2px var(--mc-accent);
 }
 
 .slot:focus-visible {
@@ -274,9 +278,7 @@ watch(renderKey, schedulePreviewRender, { flush: 'post' })
 }
 
 .slot.is-active {
-  box-shadow:
-    inset 0 0 0 2px var(--acid),
-    inset 0 0 0 3px var(--ink-dark);
+  box-shadow: inset 0 0 0 2px var(--mc-accent);
 }
 
 .slot-label {
@@ -284,16 +286,22 @@ watch(renderKey, schedulePreviewRender, { flush: 'post' })
   top: 3px;
   left: 3px;
   max-width: calc(100% - 6px);
-  padding: 1px 3px;
+  padding: 1px 4px;
   overflow: hidden;
-  background: var(--acid);
-  color: var(--ink-dark);
-  font-family: var(--font-type);
+  border-radius: 2px;
+  background: var(--mc-ink);
+  color: #ffffff;
+  font-family: var(--mc-font-mono);
   font-size: 9px;
   line-height: 11px;
   opacity: 0;
   text-overflow: ellipsis;
   white-space: nowrap;
+}
+
+.slot.is-active .slot-label {
+  background: var(--mc-accent);
+  color: #ffffff;
 }
 
 .slot-label.is-shown,
@@ -311,12 +319,12 @@ watch(renderKey, schedulePreviewRender, { flush: 'post' })
 .guide.fold-v {
   top: 0;
   bottom: 0;
-  border-left: 1px solid rgb(120 120 120 / 45%);
+  border-left: 1px dashed rgb(0 163 255 / 55%);
 }
 
 .guide.fold-h {
   top: 50%;
-  border-top: 1px solid rgb(120 120 120 / 45%);
+  border-top: 1px dashed rgb(0 163 255 / 55%);
 }
 
 .guide.cut {
@@ -337,10 +345,12 @@ watch(renderKey, schedulePreviewRender, { flush: 'post' })
   align-items: center;
   gap: 4px;
   padding: 3px 8px;
+  border-radius: 999px;
   background: var(--cut);
-  color: #fff;
-  font-size: 11px;
-  font-weight: 700;
+  color: #ffffff;
+  font-family: var(--mc-font-mono);
+  font-size: 10.5px;
+  font-weight: 600;
   line-height: 14px;
   pointer-events: none;
 }

@@ -115,6 +115,7 @@ const sizeLabel = computed(() =>
   flex-direction: column;
   gap: 6px;
   padding: 10px 8px 8px;
+  border-top: 1px solid var(--mc-line);
 }
 
 .info {
@@ -127,19 +128,20 @@ const sizeLabel = computed(() =>
 
 .info-title {
   margin: 0;
-  font-family: var(--font-display);
-  font-size: 15px;
-  letter-spacing: 1px;
-  line-height: 23px;
-  text-transform: uppercase;
+  color: var(--mc-ink);
+  font-family: var(--mc-font-display);
+  font-size: 14px;
+  font-weight: 700;
+  letter-spacing: -0.01em;
+  line-height: 20px;
 }
 
 .info-size {
   margin: 0;
-  color: var(--text-dark);
-  font-family: var(--font-type);
-  font-size: 13px;
-  line-height: 13px;
+  color: var(--mc-muted);
+  font-family: var(--mc-font-mono);
+  font-size: 11.5px;
+  line-height: 14px;
 }
 
 .actions {
@@ -164,24 +166,26 @@ const sizeLabel = computed(() =>
   gap: 5px;
   padding: 8px 0;
   border: 0;
+  border-radius: 6px;
   background: transparent;
-  color: var(--ink-dark);
-  font-size: 12px;
+  color: var(--mc-ink);
+  font-size: 11.5px;
   font-weight: 600;
-  line-height: 15px;
+  line-height: 14px;
   white-space: nowrap;
+  transition: background 140ms ease;
 }
 
 .action:active {
-  background: rgb(11 10 9 / 10%);
+  background: var(--mc-surface);
 }
 
 .action .iconify {
-  width: 20px;
-  height: 20px;
+  width: 19px;
+  height: 19px;
 }
 
 .action.is-danger {
-  color: var(--orange-deep);
+  color: var(--mc-accent-hover);
 }
 </style>

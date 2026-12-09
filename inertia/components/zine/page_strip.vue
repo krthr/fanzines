@@ -85,15 +85,15 @@ function choosePage(pageId: PageId) {
 
 <style scoped>
 .strip {
-  --mini-empty-opacity: 0.3;
+  --mini-empty-opacity: 0.72;
   display: flex;
   flex: none;
   align-items: flex-end;
   gap: 12px;
   padding: 9px 12px calc(14px + env(safe-area-inset-bottom, 0px));
   overflow-x: auto;
-  border-top: 1px solid var(--line);
-  background: var(--bg);
+  border-top: 1px solid var(--mc-line);
+  background: var(--mc-bg);
   scrollbar-width: none;
 }
 
@@ -112,20 +112,21 @@ function choosePage(pageId: PageId) {
   flex-direction: column;
   align-items: center;
   gap: 5px;
-  color: var(--muted);
-  font-size: 12px;
+  color: var(--mc-muted);
+  font-family: var(--mc-font-mono);
+  font-size: 11px;
   font-weight: 500;
-  line-height: 15px;
+  line-height: 14px;
 }
 
 .group.is-active {
-  color: var(--ink);
-  font-weight: 700;
+  color: var(--mc-ink);
+  font-weight: 600;
 }
 
 .pages {
   display: flex;
-  gap: 1px;
+  gap: 2px;
 }
 
 .page {

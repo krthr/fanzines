@@ -858,8 +858,8 @@ function strokeLabel(element: ZineElement) {
 .insp {
   display: flex;
   flex-direction: column;
-  gap: 20px;
-  color: var(--ink-dark);
+  gap: 18px;
+  color: var(--mc-ink);
 }
 
 /* The text and shape panels are denser than the image one. */
@@ -869,18 +869,19 @@ function strokeLabel(element: ZineElement) {
 
 .note {
   margin: 0;
-  padding: 16px;
-  border: 1px solid var(--text-dark);
-  background: #fbf7c9;
-  color: var(--text-dark);
-  font-size: 15px;
-  line-height: 1.5;
+  padding: 14px;
+  border: 1px solid rgb(232 97 47 / 40%);
+  border-radius: 6px;
+  background: #fff6f2;
+  color: var(--mc-ink);
+  font-size: 13.5px;
+  line-height: 1.45;
 }
 
 .head {
   display: flex;
   flex-direction: column;
-  gap: 10px;
+  gap: 8px;
 }
 
 .head.is-row {
@@ -893,10 +894,10 @@ function strokeLabel(element: ZineElement) {
   display: flex;
   min-width: 0;
   margin: 0;
-  color: var(--text-dark);
-  font-family: var(--font-type);
-  font-size: 13px;
-  line-height: 13px;
+  color: var(--mc-muted);
+  font-family: var(--mc-font-mono);
+  font-size: 11.5px;
+  line-height: 14px;
   white-space: pre;
 }
 
@@ -913,14 +914,14 @@ function strokeLabel(element: ZineElement) {
 .group {
   display: flex;
   flex-direction: column;
-  gap: 10px;
+  gap: 8px;
 }
 
 .group-label {
   margin: 0;
-  color: var(--text-dark);
-  font-size: 13px;
-  font-weight: 700;
+  color: var(--mc-muted);
+  font-size: 12px;
+  font-weight: 600;
   line-height: 16px;
 }
 
@@ -935,26 +936,27 @@ function strokeLabel(element: ZineElement) {
   flex-direction: column;
   align-items: center;
   gap: 6px;
-  padding: 11px 5px;
-  border: 1px solid var(--ink-dark);
-  background: transparent;
-  color: var(--ink-dark);
-  font-size: 13px;
+  padding: 10px 6px;
+  border: 1px solid var(--mc-line);
+  border-radius: 4px;
+  background: var(--mc-bg);
+  color: var(--mc-ink);
+  font-size: 12.5px;
   font-weight: 600;
   line-height: 16px;
   transition:
-    background 180ms ease,
-    color 180ms ease;
+    border-color 160ms ease,
+    background 160ms ease;
 }
 
 .fit-action:hover {
-  background: var(--ink-dark);
-  color: var(--ink);
+  border-color: var(--mc-ink);
+  background: var(--mc-surface);
 }
 
 .fit-action .iconify {
-  width: 18px;
-  height: 18px;
+  width: 17px;
+  height: 17px;
 }
 
 /* Sliders */
@@ -975,15 +977,17 @@ function strokeLabel(element: ZineElement) {
 .slider-label {
   flex: none;
   width: 68px;
-  color: var(--text-dark);
-  font-size: 13px;
-  font-weight: 700;
+  color: var(--mc-muted);
+  font-size: 12.5px;
+  font-weight: 600;
 }
 
 .slider-value {
   flex: none;
   width: 44px;
-  font-size: 14px;
+  color: var(--mc-ink);
+  font-family: var(--mc-font-mono);
+  font-size: 12px;
   font-weight: 500;
   text-align: right;
   font-variant-numeric: tabular-nums;
@@ -1002,7 +1006,7 @@ function strokeLabel(element: ZineElement) {
 
 .order .ed-btn-line.is-icon {
   flex: none;
-  width: 40px;
+  width: 38px;
 }
 
 /* Size stepper */
@@ -1010,24 +1014,26 @@ function strokeLabel(element: ZineElement) {
 .stepper {
   display: flex;
   flex: 1;
-  height: 40px;
-  border: 1px solid var(--ed-hairline);
-  background: #fff;
+  height: 36px;
+  border: 1px solid var(--mc-line);
+  border-radius: 4px;
+  overflow: hidden;
+  background: var(--mc-bg);
 }
 
 .stepper-btn {
   display: grid;
   flex: none;
-  width: 38px;
+  width: 34px;
   place-items: center;
   border: 0;
   background: transparent;
-  color: var(--ink-dark);
-  transition: background 180ms ease;
+  color: var(--mc-ink);
+  transition: background 140ms ease;
 }
 
 .stepper-btn:hover:not(:disabled) {
-  background: rgb(11 10 9 / 8%);
+  background: var(--mc-surface);
 }
 
 .stepper-btn:disabled {
@@ -1035,8 +1041,8 @@ function strokeLabel(element: ZineElement) {
 }
 
 .stepper-btn .iconify {
-  width: 15px;
-  height: 15px;
+  width: 14px;
+  height: 14px;
 }
 
 .stepper-field {
@@ -1046,14 +1052,15 @@ function strokeLabel(element: ZineElement) {
   align-items: center;
   justify-content: center;
   gap: 3px;
-  border-inline: 1px solid var(--ed-hairline);
-  color: var(--ink-dark);
-  font-size: 14px;
+  border-inline: 1px solid var(--mc-line);
+  color: var(--mc-ink);
+  font-family: var(--mc-font-mono);
+  font-size: 13px;
   font-weight: 500;
 }
 
 .stepper-field input {
-  width: 44px;
+  width: 42px;
   padding: 0;
   border: 0;
   background: transparent;
@@ -1096,18 +1103,21 @@ function strokeLabel(element: ZineElement) {
 .row-label {
   flex: none;
   min-width: 64px;
-  color: var(--ed-label);
-  font-size: 13px;
-  font-weight: 700;
+  color: var(--mc-muted);
+  font-size: 12.5px;
+  font-weight: 600;
 }
 
 .switch {
   display: grid;
   flex: 1;
   grid-template-columns: repeat(3, minmax(0, 1fr));
-  height: 40px;
-  border: 1px solid var(--ed-hairline);
-  background: #fff;
+  gap: 2px;
+  height: 36px;
+  padding: 2px;
+  border: 1px solid var(--mc-line);
+  border-radius: 6px;
+  background: var(--mc-surface);
 }
 
 .switch-item {
@@ -1115,21 +1125,22 @@ function strokeLabel(element: ZineElement) {
   display: grid;
   place-items: center;
   border: 0;
+  border-radius: 4px;
   background: transparent;
-  color: var(--ink-dark);
+  color: var(--mc-ink);
   cursor: pointer;
   transition:
-    background 180ms ease,
-    color 180ms ease;
+    background 160ms ease,
+    color 160ms ease;
 }
 
 .switch-item:hover:not(:disabled, .is-active) {
-  background: rgb(11 10 9 / 8%);
+  background: rgb(21 23 22 / 6%);
 }
 
 .switch-item.is-active {
-  background: var(--ink-dark);
-  color: var(--ink);
+  background: var(--mc-ink);
+  color: var(--mc-bg);
 }
 
 .switch-item:disabled {
@@ -1137,8 +1148,8 @@ function strokeLabel(element: ZineElement) {
 }
 
 .switch-item .iconify {
-  width: 18px;
-  height: 18px;
+  width: 16px;
+  height: 16px;
 }
 
 .switch-item.is-text {
@@ -1173,16 +1184,18 @@ function strokeLabel(element: ZineElement) {
   display: flex;
   align-items: center;
   gap: 10px;
-  padding: 6px;
-  border: 1px solid var(--ed-hairline);
-  background: #fff;
+  padding: 8px;
+  border: 1px solid var(--mc-line);
+  border-radius: 6px;
+  background: var(--mc-surface);
 }
 
 .fill-image-thumb {
   flex: none;
   width: 36px;
   height: 36px;
-  border: 1px solid var(--ed-hairline);
+  border: 1px solid var(--mc-line);
+  border-radius: 4px;
   object-fit: cover;
 }
 
@@ -1191,11 +1204,11 @@ function strokeLabel(element: ZineElement) {
   min-width: 0;
   flex: 1;
   flex-direction: column;
-  gap: 3px;
-  color: var(--text-dark);
-  font-family: var(--font-type);
-  font-size: 12px;
-  line-height: 1.2;
+  gap: 2px;
+  color: var(--mc-muted);
+  font-family: var(--mc-font-mono);
+  font-size: 11px;
+  line-height: 1.25;
 }
 
 .fill-image-actions {
@@ -1209,7 +1222,7 @@ function strokeLabel(element: ZineElement) {
 
 .fill-image-actions .ed-btn-line.is-icon {
   flex: none;
-  width: 40px;
+  width: 38px;
 }
 
 .fill-image-trigger {
@@ -1219,7 +1232,7 @@ function strokeLabel(element: ZineElement) {
 /* Medidas exactas */
 
 .measures {
-  border-block: 1px solid var(--ed-hairline);
+  border-block: 1px solid var(--mc-line);
 }
 
 .measures-toggle {
@@ -1231,22 +1244,23 @@ function strokeLabel(element: ZineElement) {
   padding: 11px 0;
   border: 0;
   background: transparent;
-  color: var(--ink-dark);
+  color: var(--mc-ink);
 }
 
 .measures-title {
   display: flex;
   align-items: center;
   gap: 6px;
-  font-size: 13px;
-  font-weight: 700;
+  font-size: 12.5px;
+  font-weight: 600;
   line-height: 16px;
 }
 
 .measures-title .iconify {
-  width: 16px;
-  height: 16px;
-  transition: transform 180ms ease;
+  width: 15px;
+  height: 15px;
+  color: var(--mc-muted);
+  transition: transform 160ms ease;
 }
 
 .measures-title .iconify.is-open {
@@ -1254,10 +1268,10 @@ function strokeLabel(element: ZineElement) {
 }
 
 .measures-summary {
-  color: var(--text-dark);
-  font-family: var(--font-type);
-  font-size: 13px;
-  line-height: 13px;
+  color: var(--mc-muted);
+  font-family: var(--mc-font-mono);
+  font-size: 11.5px;
+  line-height: 14px;
 }
 
 .measures-body {

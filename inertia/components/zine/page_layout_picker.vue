@@ -108,20 +108,20 @@ function undoLast() {
 .layouts {
   display: flex;
   flex-direction: column;
-  gap: 16px;
+  gap: 14px;
 }
 
 .head {
   display: flex;
   flex-direction: column;
-  gap: 6px;
+  gap: 4px;
 }
 
 .intro {
   margin: 0;
-  color: var(--text-dark);
-  font-size: 13px;
-  line-height: 16px;
+  color: var(--mc-muted);
+  font-size: 12.5px;
+  line-height: 1.4;
 }
 
 .undo {
@@ -139,20 +139,20 @@ function undoLast() {
 .group {
   display: flex;
   flex-direction: column;
-  gap: 10px;
+  gap: 8px;
 }
 
 .group-label {
   margin: 0;
-  color: var(--text-dark);
-  font-size: 13px;
-  font-weight: 700;
+  color: var(--mc-muted);
+  font-size: 12px;
+  font-weight: 600;
   line-height: 16px;
 }
 
 .grid {
   display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(80px, 1fr));
+  grid-template-columns: repeat(auto-fill, minmax(76px, 1fr));
   gap: 12px 8px;
   margin: 0;
   padding: 0;
@@ -163,11 +163,11 @@ function undoLast() {
   display: flex;
   width: 100%;
   flex-direction: column;
-  gap: 6px;
+  gap: 5px;
   padding: 0;
   border: 0;
   background: transparent;
-  color: var(--ink-dark);
+  color: var(--mc-ink);
   text-align: left;
   cursor: grab;
 }
@@ -176,32 +176,31 @@ function undoLast() {
   cursor: grabbing;
 }
 
-/* The miniature is a sheet of paper on the cream panel: a hairline at rest, ink and a
-   hard shadow under the pointer. */
 .card-page {
   display: block;
   aspect-ratio: 74.25 / 105;
   overflow: hidden;
-  border: 1px solid var(--ed-hairline);
-  background: #fff;
+  border: 1px solid var(--mc-line);
+  border-radius: 3px;
+  background: #ffffff;
   transition:
-    border-color 180ms ease,
-    box-shadow 180ms ease;
+    border-color 160ms ease,
+    box-shadow 160ms ease;
 }
 
 .card:hover .card-page {
-  border-color: var(--ink-dark);
-  box-shadow: 3px 3px 0 var(--orange-deep);
+  border-color: var(--mc-ink);
+  box-shadow: 0 4px 12px rgb(21 23 22 / 10%);
 }
 
 .card.is-dragging .card-page {
-  border-color: var(--ink-dark);
-  opacity: 0.5;
+  border-color: var(--mc-accent);
+  opacity: 0.55;
 }
 
 .card-name {
-  font-size: 12px;
+  font-size: 11.5px;
   font-weight: 600;
-  line-height: 15px;
+  line-height: 14px;
 }
 </style>

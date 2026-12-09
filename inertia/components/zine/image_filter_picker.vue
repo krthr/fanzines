@@ -98,14 +98,14 @@ function selectFilter(filter: ImageFilter) {
 .group {
   display: flex;
   flex-direction: column;
-  gap: 10px;
+  gap: 8px;
 }
 
 .group-label {
   margin: 0;
-  color: var(--text-dark);
-  font-size: 13px;
-  font-weight: 700;
+  color: var(--mc-muted);
+  font-size: 12px;
+  font-weight: 600;
   line-height: 16px;
 }
 
@@ -114,37 +114,40 @@ function selectFilter(filter: ImageFilter) {
 .filter-grid {
   display: grid;
   grid-template-columns: repeat(12, minmax(0, 1fr));
-  gap: 1px;
-  border: 1px solid var(--ed-hairline);
-  background: var(--ed-hairline);
+  gap: 2px;
+  padding: 2px;
+  border: 1px solid var(--mc-line);
+  border-radius: 6px;
+  background: var(--mc-surface);
 }
 
 .filter-item {
   position: relative;
   display: grid;
-  height: 36px;
+  height: 32px;
   padding: 0 6px;
   place-items: center;
   border: 0;
-  background: #fff;
-  color: var(--ink-dark);
+  border-radius: 4px;
+  background: transparent;
+  color: var(--mc-ink);
   cursor: pointer;
   font-size: 12px;
   font-weight: 600;
   line-height: 1;
   white-space: nowrap;
   transition:
-    background 180ms ease,
-    color 180ms ease;
+    background 160ms ease,
+    color 160ms ease;
 }
 
 .filter-item:hover:not(.is-active) {
-  background: color-mix(in srgb, var(--ink-dark) 8%, #fff);
+  background: rgb(21 23 22 / 6%);
 }
 
 .filter-item.is-active {
-  background: var(--ink-dark);
-  color: var(--ink);
+  background: var(--mc-ink);
+  color: var(--mc-bg);
 }
 
 .filter-item:has(:focus-visible) {

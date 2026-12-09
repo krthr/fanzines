@@ -264,22 +264,23 @@ onBeforeUnmount(() => {
 .trigger {
   display: flex;
   width: 100%;
-  height: 42px;
+  height: 40px;
   align-items: center;
   justify-content: space-between;
   gap: 8px;
   padding: 0 10px;
-  border: 1px solid var(--ed-hairline);
-  background: #fff;
-  color: var(--ink-dark);
+  border: 1px solid var(--mc-line);
+  border-radius: 4px;
+  background: var(--mc-bg);
+  color: var(--mc-ink);
   text-align: left;
   cursor: pointer;
-  transition: border-color 180ms ease;
+  transition: border-color 160ms ease;
 }
 
 .trigger:hover,
 .trigger.is-open {
-  border-color: var(--ink-dark);
+  border-color: var(--mc-ink);
 }
 
 .trigger-main {
@@ -294,7 +295,7 @@ onBeforeUnmount(() => {
 .trigger-name {
   min-width: 0;
   overflow: hidden;
-  font-size: 16px;
+  font-size: 15px;
   line-height: 1.15;
   text-overflow: ellipsis;
   white-space: nowrap;
@@ -302,19 +303,19 @@ onBeforeUnmount(() => {
 
 .trigger-category {
   flex: none;
-  color: var(--ed-label);
-  font-family: var(--font-body);
-  font-size: 11px;
-  font-weight: 600;
+  color: var(--mc-muted);
+  font-family: var(--mc-font-mono);
+  font-size: 10.5px;
+  font-weight: 500;
   line-height: 14px;
 }
 
 .trigger-caret {
   flex: none;
-  width: 16px;
-  height: 16px;
-  color: var(--text-dark);
-  transition: transform 180ms ease;
+  width: 15px;
+  height: 15px;
+  color: var(--mc-muted);
+  transition: transform 160ms ease;
 }
 
 .trigger.is-open .trigger-caret {
@@ -330,12 +331,13 @@ onBeforeUnmount(() => {
   flex-direction: column;
   gap: 8px;
   overflow-y: auto;
-  padding: 8px;
-  border: 2px solid var(--ink-dark);
-  background: var(--paper);
-  box-shadow: 4px 4px 0 var(--orange-deep);
-  color: var(--ink-dark);
-  font-family: var(--font-body);
+  padding: 6px;
+  border: 1px solid var(--mc-line);
+  border-radius: 6px;
+  background: var(--mc-bg);
+  box-shadow: 0 12px 32px rgb(21 23 22 / 14%);
+  color: var(--mc-ink);
+  font-family: var(--mc-font-ui);
 }
 
 .font-picker-group {
@@ -345,11 +347,11 @@ onBeforeUnmount(() => {
 }
 
 .font-picker-category {
-  padding: 2px 6px 3px;
-  color: var(--ed-label);
-  font-family: var(--font-body);
-  font-size: 11px;
-  font-weight: 700;
+  padding: 4px 8px 2px;
+  color: var(--mc-muted);
+  font-family: var(--mc-font-mono);
+  font-size: 10px;
+  font-weight: 500;
   letter-spacing: 0.06em;
   line-height: 14px;
   text-transform: uppercase;
@@ -365,8 +367,9 @@ onBeforeUnmount(() => {
   height: 32px;
   padding: 0 8px;
   border: 1px solid transparent;
+  border-radius: 4px;
   background: transparent;
-  color: var(--ink-dark);
+  color: var(--mc-ink);
   font-size: 15px;
   line-height: 1;
   text-align: left;
@@ -375,17 +378,18 @@ onBeforeUnmount(() => {
 
 .font-picker-option:hover,
 .font-picker-option:focus-visible {
-  background: rgb(11 10 9 / 8%);
+  background: var(--mc-surface);
   outline: none;
 }
 
 .font-picker-option:focus-visible {
-  border-color: var(--ink-dark);
+  border-color: var(--mc-ink);
 }
 
 .font-picker-option.is-active {
-  border-color: var(--ink-dark);
-  background: var(--acid);
+  border-color: var(--mc-line);
+  background: var(--mc-surface);
+  font-weight: 600;
 }
 
 .font-picker-name {
@@ -399,5 +403,6 @@ onBeforeUnmount(() => {
   flex: none;
   width: 15px;
   height: 15px;
+  color: var(--mc-accent);
 }
 </style>

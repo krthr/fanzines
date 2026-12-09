@@ -283,8 +283,8 @@ const socialAspectHelp = computed(() => {
 .review {
   display: flex;
   flex-direction: column;
-  gap: 24px;
-  color: var(--ink-dark);
+  gap: 20px;
+  color: var(--mc-ink);
 }
 
 .block {
@@ -303,27 +303,27 @@ const socialAspectHelp = computed(() => {
 }
 
 .block.is-social {
-  gap: 16px;
+  gap: 14px;
 }
 
 .social-group {
   display: flex;
   flex-direction: column;
-  gap: 10px;
+  gap: 8px;
 }
 
 .social-sublabel {
   margin: 0;
-  color: var(--ink-dark);
-  font-size: 13px;
-  font-weight: 700;
+  color: var(--mc-muted);
+  font-size: 12px;
+  font-weight: 600;
   line-height: 16px;
 }
 
 .checks {
   display: flex;
   flex-direction: column;
-  gap: 8px;
+  gap: 6px;
   margin: 0;
   padding: 0;
   list-style: none;
@@ -333,9 +333,9 @@ const socialAspectHelp = computed(() => {
   display: flex;
   align-items: center;
   gap: 10px;
-  padding: 6px 4px;
-  font-size: 14px;
-  font-weight: 600;
+  padding: 4px 0;
+  font-size: 13.5px;
+  font-weight: 500;
   line-height: 18px;
 }
 
@@ -343,18 +343,18 @@ const socialAspectHelp = computed(() => {
   flex: none;
   width: 16px;
   height: 16px;
-  color: #2e7d4f;
+  color: var(--mc-mat);
 }
 
 .check.is-pending .iconify {
-  color: var(--text-dark);
+  color: var(--mc-muted);
 }
 
 .divider {
   height: 1px;
   margin: 0;
   border: 0;
-  background: rgb(11 10 9 / 15%);
+  background: var(--mc-line);
 }
 
 .formats {
@@ -369,9 +369,10 @@ const socialAspectHelp = computed(() => {
   align-items: flex-start;
   gap: 10px;
   padding: 12px;
-  border: 1px solid var(--ed-hairline);
-  background: #fff;
-  color: var(--ink-dark);
+  border: 1px solid var(--mc-line);
+  border-radius: 6px;
+  background: var(--mc-bg);
+  color: var(--mc-ink);
   text-align: left;
   transition:
     background 160ms ease,
@@ -380,14 +381,14 @@ const socialAspectHelp = computed(() => {
 }
 
 .format-card:hover:not(:disabled):not(.is-active) {
-  border-color: rgb(11 10 9 / 50%);
-  background: rgb(11 10 9 / 4%);
+  border-color: var(--mc-ink);
+  background: var(--mc-surface);
 }
 
 .format-card.is-active {
-  border-color: var(--ink-dark);
-  background: var(--ink-dark);
-  color: var(--ink);
+  border-color: var(--mc-ink);
+  background: var(--mc-ink);
+  color: #ffffff;
 }
 
 .format-card:disabled {
@@ -396,14 +397,14 @@ const socialAspectHelp = computed(() => {
 
 .format-icon {
   flex: none;
-  width: 18px;
-  height: 18px;
+  width: 17px;
+  height: 17px;
   margin-top: 1px;
-  color: var(--ink-dark);
+  color: var(--mc-ink);
 }
 
 .format-card.is-active .format-icon {
-  color: var(--acid);
+  color: var(--mc-accent);
 }
 
 .format-copy {
@@ -414,19 +415,19 @@ const socialAspectHelp = computed(() => {
 }
 
 .format-name {
-  font-size: 14px;
+  font-size: 13.5px;
   font-weight: 700;
   line-height: 18px;
 }
 
 .format-desc {
-  color: var(--text-dark);
-  font-size: 12.5px;
-  line-height: 1.35;
+  color: var(--mc-muted);
+  font-size: 12px;
+  line-height: 1.4;
 }
 
 .format-card.is-active .format-desc {
-  color: var(--muted);
+  color: rgb(255 255 255 / 72%);
 }
 
 .option {
@@ -438,17 +439,20 @@ const socialAspectHelp = computed(() => {
 .option p,
 .digital-help {
   margin: 0;
-  color: var(--text-dark);
-  font-size: 13px;
+  color: var(--mc-muted);
+  font-size: 12.5px;
   line-height: 1.4;
 }
 
 .layout-switch {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 2px;
   height: 36px;
-  border: 1px solid var(--ed-hairline);
-  background: #fff;
+  padding: 2px;
+  border: 1px solid var(--mc-line);
+  border-radius: 6px;
+  background: var(--mc-surface);
 }
 
 .layout-switch.is-three {
@@ -460,11 +464,11 @@ const socialAspectHelp = computed(() => {
   width: 11px;
   height: 11px;
   border-radius: 50%;
-  box-shadow: inset 0 0 0 1px rgb(11 10 9 / 28%);
+  box-shadow: inset 0 0 0 1px rgb(21 23 22 / 24%);
 }
 
 .layout-option.is-active .backdrop-swatch {
-  box-shadow: inset 0 0 0 1px rgb(237 231 218 / 45%);
+  box-shadow: inset 0 0 0 1px rgb(255 255 255 / 45%);
 }
 
 .layout-option {
@@ -475,24 +479,25 @@ const socialAspectHelp = computed(() => {
   gap: 6px;
   padding: 0 8px;
   border: 0;
+  border-radius: 4px;
   background: transparent;
-  color: var(--ink-dark);
-  font-size: 13px;
+  color: var(--mc-ink);
+  font-size: 12.5px;
   font-weight: 600;
   line-height: 16px;
   white-space: nowrap;
   transition:
-    background 180ms ease,
-    color 180ms ease;
+    background 160ms ease,
+    color 160ms ease;
 }
 
 .layout-option:hover:not(:disabled):not(.is-active) {
-  background: rgb(11 10 9 / 8%);
+  background: rgb(21 23 22 / 6%);
 }
 
 .layout-option.is-active {
-  background: var(--ink-dark);
-  color: var(--ink);
+  background: var(--mc-ink);
+  color: #ffffff;
 }
 
 .layout-option:disabled {
@@ -510,9 +515,10 @@ const socialAspectHelp = computed(() => {
   gap: 10px;
   margin: 0;
   padding: 12px;
-  border: 1px solid var(--orange-deep);
-  background: #f6ddd2;
-  color: var(--ink-dark);
+  border: 1px solid rgb(232 97 47 / 45%);
+  border-radius: 6px;
+  background: #fff5f0;
+  color: var(--mc-ink);
   font-size: 13px;
   line-height: 1.4;
 }
@@ -522,6 +528,6 @@ const socialAspectHelp = computed(() => {
   width: 16px;
   height: 16px;
   margin-top: 1px;
-  color: var(--orange-deep);
+  color: var(--mc-accent-hover);
 }
 </style>
