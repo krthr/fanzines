@@ -60,7 +60,7 @@ const { canInstall, promptInstall } = usePwa()
 const { pageLabel, pagePlace } = useZinePageLabels()
 const { trackZineEvent } = useZineAnalytics()
 const { processImageFiles } = useZineImageImport()
-const { isDragActive, dragFileCount, dragStartPageId, markDragEnter, markDragLeave, resetDrag } =
+const { isDragActive, isShapeImageDrag, markDragEnter, markDragLeave, resetDrag } =
   useZineDragState()
 const { removeSelected } = useZineElementActions()
 const { isExporting, lastExportFormat, exportError, exportPdf } = useZineExport()
@@ -142,13 +142,9 @@ const hasFillableShapeOnPage = computed(() =>
 
 // When dragging a single image over a page that has fillable shapes, keep the canvas
 // visible so the user can drop directly into a rectangle or circle.
-const showDesignDropOverlay = computed(() => {
-  if (!isDragActive.value) return false
-  if (dragStartPageId.value !== null) return true
-  if (dragFileCount.value === 0) return true
-  if (dragFileCount.value !== null && dragFileCount.value > 1) return true
-  return !hasFillableShapeOnPage.value
-})
+const showDesignDropOverlay = computed(
+  () => isDragActive.value && !isShapeImageDrag(hasFillableShapeOnPage.value)
+)
 
 // Only shortcuts that exist are listed.
 const hints = computed(() => {

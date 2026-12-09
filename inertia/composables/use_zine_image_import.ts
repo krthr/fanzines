@@ -101,6 +101,7 @@ export function useZineImageImport() {
     if (!shape) return false
 
     const result = await setShapeImageFill(shapeId, file)
+    if (!result.ok && result.reason === 'superseded') return false
 
     trackZineEvent('zine_images_uploaded', {
       page_id: shape.pageId,
@@ -117,7 +118,7 @@ export function useZineImageImport() {
     })
 
     if (!result.ok) {
-      if (result.reason !== 'not-found') {
+      if (result.reason !== 'not-found' && result.reason !== 'superseded') {
         toast.add({
           color: 'error',
           title: t('editor.import.failedTitle', 1),

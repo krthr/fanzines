@@ -45,11 +45,22 @@ export function useZineDragState() {
     shapeDropTargetId.value = null
   }
 
+  function isShapeImageDrag(hasFillableShapes: boolean): boolean {
+    return (
+      isDragActive.value &&
+      dragStartPageId.value === null &&
+      dragFileCount.value !== 0 &&
+      (dragFileCount.value === null || dragFileCount.value === 1) &&
+      hasFillableShapes
+    )
+  }
+
   return {
     isDragActive,
     dragFileCount,
     dragStartPageId,
     shapeDropTargetId,
+    isShapeImageDrag,
     markDragEnter,
     markDragLeave,
     resetDrag,

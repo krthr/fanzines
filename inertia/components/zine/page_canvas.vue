@@ -152,8 +152,7 @@ const {
 } = useZineStore()
 
 const { processImageFiles, applyImageFileToShape } = useZineImageImport()
-const { isDragActive, dragFileCount, dragStartPageId, shapeDropTargetId, resetDrag } =
-  useZineDragState()
+const { isDragActive, shapeDropTargetId, isShapeImageDrag, resetDrag } = useZineDragState()
 const { isEditingText, facingPageId } = useZineEditorView()
 const { coverPage, containPage, bringForward, sendBackward, removeSelected } =
   useZineElementActions()
@@ -197,13 +196,8 @@ const isEmptyPage = computed(() => currentPageElements.value.length === 0)
 const fillableShapesOnPage = computed(() =>
   currentPageElements.value.filter(isFillableShapeElement)
 )
-const showsShapeDropTargets = computed(
-  () =>
-    isDragActive.value &&
-    dragStartPageId.value === null &&
-    dragFileCount.value !== 0 &&
-    (dragFileCount.value === null || dragFileCount.value === 1) &&
-    fillableShapesOnPage.value.length > 0
+const showsShapeDropTargets = computed(() =>
+  isShapeImageDrag(fillableShapesOnPage.value.length > 0)
 )
 const activeImageSources = computed(() => {
   const sources = new Set<string>()

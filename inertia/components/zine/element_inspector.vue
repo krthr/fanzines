@@ -132,10 +132,6 @@ const visibleMeasureFields = computed(() =>
     : measureFields
 )
 
-const isPaintedShape = computed(() =>
-  Boolean(selectedElement.value && isFillableShapeElement(selectedElement.value))
-)
-
 const selectedFillableShape = computed(() =>
   selectedElement.value && isFillableShapeElement(selectedElement.value)
     ? selectedElement.value
@@ -341,7 +337,7 @@ function fitHint(action: 'fill' | 'fit') {
 }
 
 function strokeLabel(element: ZineElement) {
-  return element.type === 'rect' || element.type === 'circle'
+  return isFillableShapeElement(element)
     ? { label: t('editor.inspector.border'), group: t('editor.inspector.borderLabel') }
     : {
         label: t('editor.inspector.color'),
@@ -608,7 +604,7 @@ function strokeLabel(element: ZineElement) {
         stacked
         :label="strokeLabel(selectedElement).label"
         :group-label="strokeLabel(selectedElement).group"
-        :none-label="isPaintedShape ? t('editor.inspector.noBorder') : undefined"
+        :none-label="selectedFillableShape ? t('editor.inspector.noBorder') : undefined"
         :none-disabled="Boolean(selectedFillableShape && !hasShapeFill(selectedFillableShape))"
         :model-value="selectedElement.stroke"
         @update:model-value="setShapeStroke"

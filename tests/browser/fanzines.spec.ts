@@ -1884,17 +1884,25 @@ test.group('Fanzines editor', () => {
     await page.assertVisible(page.getByText('blue-600x300.png', { exact: true }))
 
     await page.getByRole('button', { name: 'Review and print', exact: true }).click()
-    await page.assertVisible(page.getByTestId('sheet-preview').locator('img'))
+    await page
+      .getByRole('radiogroup', { name: 'Export format', exact: true })
+      .getByRole('radio', { name: 'Digital PDF', exact: true })
+      .click()
 
     const [download] = await Promise.all([
       page.waitForEvent('download'),
-      page.getByRole('button', { name: 'Download PDF', exact: true }).click(),
+      page.getByRole('button', { name: 'Download digital PDF', exact: true }).click(),
     ])
     const downloadPath = await download.path()
 
-    assert.equal(download.suggestedFilename(), 'fanzine-a4.pdf')
+    assert.equal(download.suggestedFilename(), 'fanzine-digital.pdf')
     assert.isNotNull(downloadPath)
-    assert.isAbove(statSync(downloadPath!).size, 1000)
+
+    // The centered circle on front-cover carries the solid blue fixture; page 1 stays white.
+    const pdf = inspectPdf(downloadPath!)
+    assert.equal(pdf.pageCount, 8)
+    assert.equal(pdf.pages[0].images[0]?.centerHex, '#2f5bea')
+    assert.equal(pdf.pages[1].images[0]?.centerHex, '#ffffff')
   })
 })
 

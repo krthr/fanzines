@@ -29,7 +29,7 @@ const MAX_IMAGE_LONG_EDGE = 2400
 
 export type ShapeImageFillResult =
   | { ok: true; largeFile: boolean }
-  | { ok: false; reason: 'browser-only' | 'not-image' | 'load-error' | 'not-found' }
+  | { ok: false; reason: 'browser-only' | 'not-image' | 'load-error' | 'not-found' | 'superseded' }
 
 export type ZineSnapshot = {
   elements: Record<string, ZineElement>
@@ -123,6 +123,13 @@ function createInitialZineState(): ZineState {
 }
 
 const zineState = ref<ZineState>(createInitialZineState())
+const shapeFillVersions = new Map<string, number>()
+
+function bumpShapeFillVersion(id: string) {
+  const next = (shapeFillVersions.get(id) ?? 0) + 1
+  shapeFillVersions.set(id, next)
+  return next
+}
 
 function revokeObjectUrl(src?: string | null) {
   if (typeof window !== 'undefined' && src?.startsWith('blob:')) {
@@ -476,8 +483,15 @@ export function useZineStore() {
       return { ok: false, reason: 'not-found' }
     }
 
+    const version = bumpShapeFillVersion(id)
+
     try {
       const { src, image } = await prepareImageFile(file)
+      if (shapeFillVersions.get(id) !== version) {
+        revokeObjectUrl(src)
+        return { ok: false, reason: 'superseded' }
+      }
+
       const current = state.value.elements[id]
       if (!current || !isFillableShapeElement(current)) {
         revokeObjectUrl(src)
@@ -499,7 +513,10 @@ export function useZineStore() {
         fill: NO_PAINT,
         fillImage: nextFillImage,
       }
-      state.value.selectedElementId = id
+
+      if (state.value.selectedPageId === current.pageId) {
+        selectElement(id)
+      }
 
       if (previousSrc && previousSrc !== src) {
         releaseUnusedImageSrc(previousSrc, id)
@@ -515,6 +532,8 @@ export function useZineStore() {
     const current = state.value.elements[id]
     if (!current || !isFillableShapeElement(current)) return
 
+    bumpShapeFillVersion(id)
+
     const previousSrc = current.fillImage?.src ?? null
     state.value.elements[id] = {
       ...current,
@@ -528,6 +547,8 @@ export function useZineStore() {
   function clearShapeImageFill(id: string) {
     const current = state.value.elements[id]
     if (!current || !isFillableShapeElement(current) || !current.fillImage) return
+
+    bumpShapeFillVersion(id)
 
     const previousSrc = current.fillImage.src
     const restoreBorder = !hasPaint(current.stroke)
@@ -574,6 +595,7 @@ export function useZineStore() {
     const current = state.value.elements[id]
     if (!current) return
 
+    shapeFillVersions.delete(id)
     const imageSrc = getElementImageSrc(current)
     delete state.value.elements[id]
     state.value.pageElementIds[current.pageId] = state.value.pageElementIds[current.pageId].filter(
@@ -641,6 +663,8 @@ export function useZineStore() {
     pageStyles?: Partial<Record<PageId, PageStyle>>,
     options: { preserveObjectUrls?: boolean } = {}
   ): string[] {
+    shapeFillVersions.clear()
+
     if (!options.preserveObjectUrls) {
       Object.values(state.value.elements).forEach(revokeIfObjectUrl)
       clearCachedHtmlImages()
@@ -675,6 +699,7 @@ export function useZineStore() {
   }
 
   function restoreSnapshot(snapshot: ZineSnapshot) {
+    shapeFillVersions.clear()
     const keptSrcs = collectImageSrcs(snapshot.elements)
 
     for (const element of Object.values(state.value.elements)) {
@@ -703,6 +728,7 @@ export function useZineStore() {
   }
 
   function resetZine() {
+    shapeFillVersions.clear()
     Object.values(state.value.elements).forEach(revokeIfObjectUrl)
     clearCachedHtmlImages()
     state.value = createInitialZineState()
