@@ -62,8 +62,30 @@ select {
   border: 0;
 }
 
-/* Brand tokens, defined once for the landing, the error page and the editor. */
+/* Brand tokens: Mesa de corte (primary app system) + legacy editor tokens kept for editor pass. */
 :root {
+  --mc-bg: #ffffff;
+  --mc-surface: #f3f4f2;
+  --mc-line: #e3e4e1;
+  --mc-ink: #151716;
+  --mc-muted: #6c706d;
+  --mc-accent: #e8612f;
+  --mc-accent-hover: #d35223;
+  --mc-accent-on-mat: #ff9468;
+  --mc-mat: #1d3f36;
+  --mc-mat-deep: #142c26;
+  --mc-mat-line: #4e7f70;
+  --mc-mat-text: #eaf1ed;
+  --mc-mat-muted: #a7bdb4;
+  --mc-guide: #00a3ff;
+  --mc-font-display:
+    'Bricolage Grotesque', system-ui, -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
+  --mc-font-ui:
+    'Instrument Sans', system-ui, -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
+  --mc-font-mono: 'IBM Plex Mono', ui-monospace, SFMono-Regular, Menlo, monospace;
+  --mc-font-serif: 'Instrument Serif', Georgia, serif;
+
+  /* Editor tokens (preserved until the dedicated Editor redesign pass). */
   --bg: #0b0a09;
   --ink: #ede7da;
   --muted: #a8a196;
@@ -98,9 +120,10 @@ body,
 
 body {
   margin: 0;
-  background: var(--bg);
-  color: var(--ink);
-  font-family: var(--font-body);
+  background: var(--mc-bg);
+  color: var(--mc-ink);
+  font-family: var(--mc-font-ui);
+  -webkit-font-smoothing: antialiased;
 }
 
 /* ───────────────────────── Editor shell ───────────────────────── */

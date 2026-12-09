@@ -12,10 +12,35 @@
   },
   "hero": {
     "tag": "9 modelos editáveis · PDF A4 em branco · Grátis",
-    "title": "Modelos de\nfanzine em\numa folha A4.",
-    "lede": "Comece com um fanzine de 8 páginas já diagramado para fotos, receitas, manifestos, herbários, quadrinhos, agenda de bolso ou colagem. Solte suas fotos dentro de qualquer forma ou baixe o molde A4 em branco.",
+    "title": "Modelos",
+    "lede": "Todos cabem em uma folha A4 e já trazem a ordem das páginas resolvida. Troque fotos, textos e cores; a dobra continua igual.",
     "primaryCta": "Ver os 9 modelos",
-    "secondaryCta": "Baixar molde A4 em PDF"
+    "secondaryCta": "PDF A4 em branco"
+  },
+  "filters": {
+    "label": "Filtrar modelos por categoria",
+    "all": "Todos",
+    "photo": "Foto",
+    "text": "Texto",
+    "collage": "Colagem",
+    "drawing": "Desenho",
+    "utility": "Agenda",
+    "formatLabel": "Formato:",
+    "formatValue": "Mini · 8 páginas",
+    "empty": "Nenhum modelo nesta categoria.",
+    "showAll": "Ver todos"
+  },
+  "featured": {
+    "eyebrow": "A FOLHA DA CASA",
+    "title": "O fanzine da capa, pronto para você mudar.",
+    "body": "É o mesmo que se dobra na página inicial. Abra, troque fotos e textos pelos seus e leve as 8 páginas prontas para imprimir.",
+    "cta": "Usar este modelo"
+  },
+  "blankCard": {
+    "prompt": "Começar sem modelo",
+    "title": "Folha em branco",
+    "meta": "8 páginas",
+    "description": "Oito páginas vazias em uma folha A4 horizontal. Ideal se preferir criar seu próprio ritmo do zero."
   },
   "gallery": {
     "eyebrow": "Modelos editáveis",
@@ -79,7 +104,7 @@
     "openEditorCta": "Ou comece em branco no editor",
     "sheetLabel": "Molde A4 em branco · 8 painéis",
     "sheetAlt": "Folha A4 em branco com 8 painéis: em cima as páginas 6, 5, 4 e 3 de cabeça para baixo; embaixo contracapa, capa, 1 e 2, com guias de dobra e linha central de corte.",
-    "sheetNote": "as linhas tracejadas são dobras · a linha vermelha central é o único corte",
+    "sheetNote": "as linhas tracejadas são dobras · a linha laranja central é o único corte",
     "pdfFilename": "modelo-fanzine-a4.pdf",
     "pdfPanelHint": "↑ topo da página",
     "steps": {
@@ -88,7 +113,7 @@
         "text": "Desative «Ajustar à página» para que os 8 painéis se alinhem certinho na hora de dobrar."
       },
       "cut": {
-        "title": "Desenhe e corte a linha vermelha",
+        "title": "Desenhe e corte a linha central",
         "text": "A fileira de cima fica de cabeça para baixo de propósito: siga a seta de cada painel e faça um único corte central."
       },
       "fold": {

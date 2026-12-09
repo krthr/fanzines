@@ -115,6 +115,52 @@ test.group('Fanzines landing and locale switching', () => {
     await page.assertVisible(page.getByRole('heading', { name: 'Zine editor', exact: true }))
   })
 
+  test('steps through the cutting-mat folding stages and flips pages in the home reader', async ({
+    visit,
+    route,
+  }) => {
+    const page = await visit(route('localized.home', { locale: 'en' }))
+
+    await page.assertVisible(
+      page.getByRole('heading', { name: 'This page is a zine.', exact: true })
+    )
+
+    await page.getByTestId('stage-step-doblar').click()
+    await page.assertVisible(
+      page.getByRole('heading', { name: 'Lengthwise first, then into quarters.', exact: true })
+    )
+
+    await page.getByTestId('stage-step-cortar').click()
+    await page.assertVisible(
+      page.getByRole('heading', { name: 'Three folds and one cut.', exact: true })
+    )
+
+    await page.getByTestId('stage-step-leer').click()
+    await page.assertVisible(page.getByTestId('home-reader-stage'))
+    await page.assertVisible(page.getByText('Pages 2–3 of 8', { exact: true }))
+
+    await page.getByRole('button', { name: 'Next spread', exact: true }).click()
+    await page.assertVisible(page.getByText('Pages 4–5 of 8', { exact: true }))
+  })
+
+  test('downloads a non-empty printable A4 PDF of the house zine from the home page', async ({
+    visit,
+    route,
+    assert,
+  }) => {
+    const page = await visit(route('localized.home', { locale: 'en' }))
+
+    const [download] = await Promise.all([
+      page.waitForEvent('download'),
+      page.getByRole('button', { name: 'Print this sheet', exact: true }).click(),
+    ])
+    const downloadPath = await download.path()
+
+    assert.equal(download.suggestedFilename(), 'fanzines-issue-0-a4.pdf')
+    assert.isNotNull(downloadPath)
+    assert.isAbove(statSync(downloadPath!).size, 1000)
+  })
+
   test('serves static SEO files and omits removed starter-kit auth routes', async ({
     visit,
     route,
@@ -2002,6 +2048,31 @@ test.group('Fanzines templates landing page', () => {
     await page.getByRole('menuitem', { name: 'Português (Brasil)', exact: true }).click()
     await page.assertPath(route('localized.templates', { locale: 'pt-br' }))
     await page.assertTitleContains('Modelos de fanzine A4 grátis para imprimir e editar')
+  })
+
+  test('filters templates by category and restores all templates on the templates page', async ({
+    visit,
+    route,
+    assert,
+  }) => {
+    const page = await visit(route('localized.templates', { locale: 'en' }))
+
+    await page.assertVisible(page.getByTestId('template-card-blank'))
+    await page.assertVisible(page.getByTestId('template-card-photo-zine'))
+    await page.assertVisible(page.getByTestId('template-card-mini-comic'))
+
+    const drawingTab = page.getByTestId('filter-tab-drawing')
+    await drawingTab.click()
+
+    assert.equal(await drawingTab.getAttribute('aria-pressed'), 'true')
+    await page.assertVisible(page.getByTestId('template-card-mini-comic'))
+    await page.assertVisible(page.getByTestId('template-card-kids-zine'))
+    await page.assertNotExists(page.getByTestId('template-card-photo-zine'))
+    await page.assertNotExists(page.getByTestId('template-card-blank'))
+
+    await page.getByTestId('filter-tab-all').click()
+    await page.assertVisible(page.getByTestId('template-card-blank'))
+    await page.assertVisible(page.getByTestId('template-card-photo-zine'))
   })
 
   test('switches interior page spreads inside a starter template card', async ({

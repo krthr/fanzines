@@ -2,10 +2,10 @@
 import { computed } from 'vue'
 import { useI18n } from '~/composables/use_i18n'
 import SeoHead from '~/components/seo_head.vue'
+import SiteHeader from '~/components/site_header.vue'
+import SiteFooter from '~/components/site_footer.vue'
 import LocalizedLink from '~/components/localized_link.vue'
-import LocaleSwitch from '~/components/locale_switch.vue'
 import LegalRichText from '~/components/legal/legal_rich_text.vue'
-import Icon from '~/components/ui/icon.vue'
 import { toLines } from '~/utils/text_lines'
 
 type LegalDoc = 'privacy' | 'terms'
@@ -71,301 +71,219 @@ const sections = computed(() => SECTION_SPECS[props.doc])
   <div class="legal-page">
     <a class="skip-link" href="#legal-content">{{ t('home.skip') }}</a>
 
-    <header class="site-header band">
-      <LocalizedLink to="home" class="brand" :aria-label="t('app.homeLabel')">
-        <Icon class="brand-icon" name="i-lucide-scissors" aria-hidden="true" />
-        <span>Fanzines</span>
-      </LocalizedLink>
-
-      <div class="header-actions">
-        <LocaleSwitch class="nav-lang" short />
-        <LocalizedLink to="editor" class="nav-cta">{{ t('home.nav.editor') }}</LocalizedLink>
-      </div>
-    </header>
+    <SiteHeader active="legal" />
 
     <main id="legal-content">
-      <section class="legal-hero band" aria-labelledby="legal-title">
-        <div class="legal-hero-copy">
-          <p class="legal-tag">{{ t(`legal.${doc}.tag`) }}</p>
-          <h1 id="legal-title" class="display legal-title">
-            <span v-for="line in toLines(t(`legal.${doc}.title`))" :key="line">{{ line }}</span>
-          </h1>
-          <p class="legal-lede">{{ t(`legal.${doc}.lede`) }}</p>
+      <section class="legal-hero" aria-labelledby="legal-title">
+        <div class="band-inner legal-hero-grid">
+          <div class="legal-hero-copy">
+            <p class="legal-tag">{{ t(`legal.${doc}.tag`) }}</p>
+            <h1 id="legal-title" class="legal-title">
+              <span v-for="line in toLines(t(`legal.${doc}.title`))" :key="line">{{ line }}</span>
+            </h1>
+            <p class="legal-lede">{{ t(`legal.${doc}.lede`) }}</p>
 
-          <nav class="legal-tabs" :aria-label="t('legal.nav.label')">
-            <LocalizedLink
-              to="privacy"
-              class="legal-tab"
-              :class="{ 'is-active': doc === 'privacy' }"
-              :aria-current="doc === 'privacy' ? 'page' : undefined"
-            >
-              {{ t('legal.privacy.seo.title') }}
-            </LocalizedLink>
-            <LocalizedLink
-              to="terms"
-              class="legal-tab"
-              :class="{ 'is-active': doc === 'terms' }"
-              :aria-current="doc === 'terms' ? 'page' : undefined"
-            >
-              {{ t('legal.terms.seo.title') }}
-            </LocalizedLink>
-          </nav>
+            <nav class="legal-tabs" :aria-label="t('legal.nav.label')">
+              <LocalizedLink
+                to="privacy"
+                class="legal-tab"
+                :class="{ 'is-active': doc === 'privacy' }"
+                :aria-current="doc === 'privacy' ? 'page' : undefined"
+              >
+                {{ t('legal.privacy.seo.title') }}
+              </LocalizedLink>
+              <LocalizedLink
+                to="terms"
+                class="legal-tab"
+                :class="{ 'is-active': doc === 'terms' }"
+                :aria-current="doc === 'terms' ? 'page' : undefined"
+              >
+                {{ t('legal.terms.seo.title') }}
+              </LocalizedLink>
+            </nav>
+          </div>
+
+          <aside class="summary-card" :aria-label="t(`legal.${doc}.summaryTitle`)">
+            <p class="summary-eyebrow">{{ t(`legal.${doc}.summaryTitle`) }}</p>
+            <ul class="summary-list">
+              <li v-for="(itemKey, index) in summaryKeys" :key="itemKey" class="summary-item">
+                <span class="summary-num" aria-hidden="true">{{
+                  String(index + 1).padStart(2, '0')
+                }}</span>
+                <span>{{ t(`legal.${doc}.summary.${itemKey}`) }}</span>
+              </li>
+            </ul>
+          </aside>
         </div>
-
-        <aside class="summary-card" :aria-label="t(`legal.${doc}.summaryTitle`)">
-          <p class="summary-eyebrow">{{ t(`legal.${doc}.summaryTitle`) }}</p>
-          <ul class="summary-list">
-            <li v-for="(itemKey, index) in summaryKeys" :key="itemKey" class="summary-item">
-              <span class="summary-num" aria-hidden="true">{{
-                String(index + 1).padStart(2, '0')
-              }}</span>
-              <span>{{ t(`legal.${doc}.summary.${itemKey}`) }}</span>
-            </li>
-          </ul>
-        </aside>
       </section>
 
-      <section class="legal-body band">
-        <aside class="legal-aside">
-          <nav class="toc" :aria-label="t('legal.toc.title')">
-            <p class="toc-title">{{ t('legal.toc.title') }}</p>
-            <ol class="toc-list">
-              <li v-for="(section, index) in sections" :key="section.key">
-                <a class="toc-link" :href="`#section-${section.key}`">
-                  <span class="toc-num" aria-hidden="true">{{
-                    String(index + 1).padStart(2, '0')
-                  }}</span>
-                  <span>{{ t(`legal.${doc}.sections.${section.key}.title`) }}</span>
-                </a>
-              </li>
-            </ol>
-          </nav>
-
-          <div class="contact-card">
-            <p class="contact-title">{{ t('legal.contact.title') }}</p>
-            <p class="contact-body">
-              <LegalRichText message-key="legal.contact.body" />
-            </p>
-          </div>
-        </aside>
-
-        <article class="legal-article">
-          <section
-            v-for="(section, index) in sections"
-            :id="`section-${section.key}`"
-            :key="section.key"
-            class="legal-section"
-          >
-            <div class="section-head">
-              <span class="section-num" aria-hidden="true">{{
-                String(index + 1).padStart(2, '0')
-              }}</span>
-              <h2 class="section-title">{{ t(`legal.${doc}.sections.${section.key}.title`) }}</h2>
-            </div>
-
-            <div class="section-content">
-              <p class="section-text">
-                <LegalRichText :message-key="`legal.${doc}.sections.${section.key}.p1`" />
-              </p>
-
-              <ul v-if="section.items?.length" class="section-list">
-                <li v-for="itemKey in section.items" :key="itemKey" class="section-list-item">
-                  <LegalRichText
-                    :message-key="`legal.${doc}.sections.${section.key}.items.${itemKey}`"
-                  />
+      <section class="legal-body">
+        <div class="band-inner legal-body-grid">
+          <aside class="legal-aside">
+            <nav class="toc" :aria-label="t('legal.toc.title')">
+              <p class="toc-title">{{ t('legal.toc.title') }}</p>
+              <ol class="toc-list">
+                <li v-for="(section, index) in sections" :key="section.key">
+                  <a class="toc-link" :href="`#section-${section.key}`">
+                    <span class="toc-num" aria-hidden="true">{{
+                      String(index + 1).padStart(2, '0')
+                    }}</span>
+                    <span>{{ t(`legal.${doc}.sections.${section.key}.title`) }}</span>
+                  </a>
                 </li>
-              </ul>
+              </ol>
+            </nav>
 
-              <p v-if="section.hasP2" class="section-text">
-                <LegalRichText :message-key="`legal.${doc}.sections.${section.key}.p2`" />
+            <div class="contact-card">
+              <p class="contact-title">{{ t('legal.contact.title') }}</p>
+              <p class="contact-body">
+                <LegalRichText message-key="legal.contact.body" />
               </p>
             </div>
-          </section>
-        </article>
+          </aside>
+
+          <article class="legal-article">
+            <section
+              v-for="(section, index) in sections"
+              :id="`section-${section.key}`"
+              :key="section.key"
+              class="legal-section"
+            >
+              <div class="section-head">
+                <span class="section-num" aria-hidden="true">{{
+                  String(index + 1).padStart(2, '0')
+                }}</span>
+                <h2 class="section-title">
+                  {{ t(`legal.${doc}.sections.${section.key}.title`) }}
+                </h2>
+              </div>
+
+              <div class="section-content">
+                <p class="section-text">
+                  <LegalRichText :message-key="`legal.${doc}.sections.${section.key}.p1`" />
+                </p>
+
+                <ul v-if="section.items?.length" class="section-list">
+                  <li v-for="itemKey in section.items" :key="itemKey" class="section-list-item">
+                    <LegalRichText
+                      :message-key="`legal.${doc}.sections.${section.key}.items.${itemKey}`"
+                    />
+                  </li>
+                </ul>
+
+                <p v-if="section.hasP2" class="section-text">
+                  <LegalRichText :message-key="`legal.${doc}.sections.${section.key}.p2`" />
+                </p>
+              </div>
+            </section>
+          </article>
+        </div>
       </section>
     </main>
 
-    <footer class="site-footer band">
-      <LocalizedLink to="home" class="footer-brand">Fanzines</LocalizedLink>
-      <div class="footer-links">
-        <span>{{ t('home.footer.by') }}</span>
-        <a href="https://krthr.co" target="_blank" rel="author me noopener noreferrer">krthr.co</a>
-        <a
-          href="https://www.instagram.com/wilson__tovar/"
-          target="_blank"
-          rel="me noopener noreferrer"
-        >
-          Instagram
-        </a>
-        <a
-          class="footer-repo"
-          href="https://github.com/krthr/fanzines.app"
-          target="_blank"
-          rel="noopener noreferrer"
-        >
-          <Icon class="footer-repo-icon" name="i-lucide-github" aria-hidden="true" />
-          {{ t('home.footer.repo') }}
-        </a>
-        <LocalizedLink to="templates">{{ t('home.footer.templates') }}</LocalizedLink>
-        <LocalizedLink to="privacy">{{ t('home.footer.privacy') }}</LocalizedLink>
-        <LocalizedLink to="terms">{{ t('home.footer.terms') }}</LocalizedLink>
-        <LocaleSwitch side="top" />
-      </div>
-    </footer>
+    <SiteFooter />
   </div>
 </template>
 
 <style scoped>
 .legal-page {
-  --content: 1200px;
-  --gutter: 48px;
   display: flex;
-  flex-direction: column;
   min-width: 320px;
   min-height: 100dvh;
+  flex-direction: column;
   overflow-x: clip;
-  background: var(--bg);
-  color: var(--ink);
-  font-family: var(--font-body);
+  background: var(--mc-bg);
+  color: var(--mc-ink);
+  font-family: var(--mc-font-ui);
 }
 
 .legal-page a:focus-visible {
-  outline: 3px solid var(--acid);
-  outline-offset: 4px;
-}
-
-.band {
-  padding-inline: max(var(--gutter), calc((100% - var(--content)) / 2));
-}
-
-.display {
-  margin: 0;
-  font-family: var(--font-display);
-  font-weight: 400;
-  letter-spacing: 0;
-  text-transform: uppercase;
-}
-
-.display span {
-  display: block;
+  outline: 2px solid var(--mc-accent);
+  outline-offset: 3px;
+  border-radius: 2px;
 }
 
 .skip-link {
   position: fixed;
   top: 10px;
   left: 10px;
-  z-index: 5;
+  z-index: 40;
   padding: 10px 14px;
-  background: var(--acid);
-  color: var(--ink-dark);
-  font-weight: 700;
+  border-radius: 4px;
+  background: var(--mc-accent);
+  color: var(--mc-ink);
+  font-weight: 600;
   transform: translateY(-160%);
-  transition: transform 180ms ease;
+  transition: transform 160ms ease;
 }
 
 .skip-link:focus {
   transform: translateY(0);
 }
 
-/* Header */
-
-.site-header {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 24px;
-  padding-block: 28px;
+.band-inner {
+  max-width: 1440px;
+  margin-inline: auto;
+  padding-inline: 48px;
 }
 
-.brand {
-  display: inline-flex;
-  align-items: center;
-  gap: 10px;
-  font-family: var(--font-display);
-  font-size: 22px;
-  letter-spacing: 1px;
-  line-height: 1.5;
-  text-transform: uppercase;
-}
-
-.brand-icon {
-  width: 20px;
-  height: 20px;
-  color: var(--orange);
-}
-
-.header-actions {
-  display: flex;
-  align-items: center;
-  gap: 28px;
-}
-
-.nav-lang {
-  color: var(--muted);
-  font-size: 15px;
-  font-weight: 600;
-  transition: color 180ms ease;
-}
-
-.nav-lang:hover {
-  color: var(--ink);
-}
-
-.nav-cta {
-  flex: none;
-  padding: 10px 18px;
-  background: var(--ink);
-  color: var(--ink-dark);
-  font-size: 14px;
-  font-weight: 600;
-  line-height: 18px;
-  transition: background 180ms ease;
-}
-
-.nav-cta:hover {
-  background: var(--acid);
-}
-
-/* Hero */
+/* Hero on Cutting Mat */
 
 .legal-hero {
+  padding-block: 56px 72px;
+  background-color: var(--mc-mat);
+  background-image:
+    linear-gradient(to right, rgb(255 255 255 / 4.5%) 1px, transparent 1px),
+    linear-gradient(to bottom, rgb(255 255 255 / 4.5%) 1px, transparent 1px);
+  background-size: 48px 48px;
+  color: var(--mc-mat-text);
+}
+
+.legal-hero-grid {
   display: grid;
   grid-template-columns: minmax(0, 1.15fr) minmax(0, 0.85fr);
   align-items: end;
   gap: 56px;
-  padding-block: 48px 80px;
 }
 
 .legal-hero-copy {
   display: flex;
   flex-direction: column;
   align-items: flex-start;
-  gap: 24px;
+  gap: 20px;
   min-width: 0;
 }
 
 .legal-tag {
   margin: 0;
-  padding: 6px 12px;
-  background: var(--acid);
-  color: var(--ink-dark);
-  font-family: var(--font-type);
-  font-size: 14px;
-  line-height: 1.2;
-  transform: rotate(-2deg);
+  color: var(--mc-mat-muted);
+  font-family: var(--mc-font-mono);
+  font-size: 12px;
+  letter-spacing: 0.05em;
+  text-transform: uppercase;
 }
 
 .legal-title {
-  font-size: clamp(3.25rem, 6.4vw, 5.25rem);
-  line-height: 0.95;
+  margin: 0;
+  color: var(--mc-mat-text);
+  font-family: var(--mc-font-display);
+  font-size: clamp(2.4rem, 4.6vw, 3.75rem);
+  font-weight: 700;
+  letter-spacing: -0.03em;
+  line-height: 1.02;
+}
+
+.legal-title span {
+  display: block;
 }
 
 .legal-lede {
-  max-width: 580px;
+  max-width: 560px;
   margin: 0;
-  color: var(--muted);
-  font-size: 19px;
+  color: var(--mc-mat-text);
+  font-size: 17px;
   line-height: 1.55;
+  opacity: 0.9;
 }
 
 .legal-tabs {
@@ -377,84 +295,83 @@ const sections = computed(() => SECTION_SPECS[props.doc])
 
 .legal-tab {
   padding: 9px 16px;
-  border: 1.5px solid var(--line);
-  color: var(--muted);
+  border: 1px solid var(--mc-mat-line);
+  border-radius: 4px;
+  color: var(--mc-mat-muted);
   font-size: 14px;
   font-weight: 600;
   line-height: 1.2;
   transition:
-    border-color 180ms ease,
-    background 180ms ease,
-    color 180ms ease;
+    border-color 160ms ease,
+    background 160ms ease,
+    color 160ms ease;
 }
 
 .legal-tab:hover {
-  border-color: var(--ink);
-  color: var(--ink);
+  border-color: var(--mc-mat-text);
+  color: var(--mc-mat-text);
 }
 
 .legal-tab.is-active {
-  border-color: var(--orange);
-  background: var(--orange);
-  color: var(--ink-dark);
+  border-color: var(--mc-accent);
+  background: var(--mc-accent);
+  color: var(--mc-ink);
 }
 
 .summary-card {
   display: flex;
   flex-direction: column;
-  gap: 20px;
+  gap: 18px;
   padding: 28px;
-  border: 2px solid var(--ink);
-  background: var(--ed-canvas);
-  box-shadow: 10px 10px 0 var(--orange);
+  border: 1px solid var(--mc-mat-line);
+  border-radius: 6px;
+  background: rgb(20 44 38 / 72%);
 }
 
 .summary-eyebrow {
   margin: 0;
-  color: var(--acid);
-  font-family: var(--font-type);
-  font-size: 15px;
-  line-height: 1.2;
+  color: var(--mc-accent-on-mat);
+  font-family: var(--mc-font-mono);
+  font-size: 12px;
+  letter-spacing: 0.05em;
+  text-transform: uppercase;
 }
 
 .summary-list {
   display: flex;
   flex-direction: column;
-  gap: 16px;
+  gap: 14px;
 }
 
 .summary-item {
   display: flex;
   align-items: flex-start;
   gap: 14px;
-  color: var(--ink);
+  color: var(--mc-mat-text);
   font-size: 15px;
   line-height: 1.5;
 }
 
 .summary-num {
   flex: none;
-  color: var(--orange);
-  font-family: var(--font-type);
-  font-size: 15px;
-  line-height: 1.5;
+  color: var(--mc-accent-on-mat);
+  font-family: var(--mc-font-mono);
+  font-size: 13px;
+  line-height: 1.6;
 }
 
-/* Body on cream paper band */
+/* Body on Crisp White */
 
 .legal-body {
+  padding-block: 72px 96px;
+  background: var(--mc-bg);
+}
+
+.legal-body-grid {
   display: grid;
   grid-template-columns: 280px minmax(0, 1fr);
   align-items: start;
   gap: 72px;
-  padding-block: 88px 104px;
-  background: var(--ink);
-  color: var(--ink-dark);
-}
-
-.legal-body a:focus-visible {
-  outline-color: var(--ink-dark);
-  outline-offset: 2px;
 }
 
 .legal-aside {
@@ -462,7 +379,7 @@ const sections = computed(() => SECTION_SPECS[props.doc])
   top: 32px;
   display: flex;
   flex-direction: column;
-  gap: 32px;
+  gap: 28px;
 }
 
 .toc {
@@ -473,10 +390,10 @@ const sections = computed(() => SECTION_SPECS[props.doc])
 
 .toc-title {
   margin: 0;
-  color: var(--orange-deep);
-  font-family: var(--font-type);
-  font-size: 14px;
-  line-height: 1.2;
+  color: var(--mc-muted);
+  font-family: var(--mc-font-mono);
+  font-size: 12px;
+  letter-spacing: 0.05em;
   text-transform: uppercase;
 }
 
@@ -490,45 +407,46 @@ const sections = computed(() => SECTION_SPECS[props.doc])
   display: flex;
   align-items: baseline;
   gap: 10px;
-  color: var(--text-dark);
-  font-size: 15px;
+  color: var(--mc-muted);
+  font-size: 14px;
   line-height: 1.4;
-  transition: color 180ms ease;
+  transition: color 150ms ease;
 }
 
 .toc-link:hover {
-  color: var(--ink-dark);
+  color: var(--mc-ink);
   text-decoration: underline;
   text-underline-offset: 3px;
 }
 
 .toc-num {
   flex: none;
-  color: var(--orange);
-  font-family: var(--font-type);
-  font-size: 13px;
+  color: var(--mc-accent);
+  font-family: var(--mc-font-mono);
+  font-size: 12px;
 }
 
 .contact-card {
   display: flex;
   flex-direction: column;
-  gap: 10px;
+  gap: 8px;
   padding: 20px;
-  border: 2px solid var(--ink-dark);
-  background: var(--paper);
-  box-shadow: 7px 7px 0 var(--ink-dark);
+  border: 1px solid var(--mc-line);
+  border-radius: 6px;
+  background: var(--mc-surface);
 }
 
 .contact-title {
   margin: 0;
-  font-size: 16px;
-  font-weight: 700;
+  color: var(--mc-ink);
+  font-size: 15px;
+  font-weight: 600;
   line-height: 1.3;
 }
 
 .contact-body {
   margin: 0;
-  color: var(--text-dark);
+  color: var(--mc-muted);
   font-size: 14px;
   line-height: 1.55;
 }
@@ -543,8 +461,8 @@ const sections = computed(() => SECTION_SPECS[props.doc])
 .legal-section {
   display: flex;
   flex-direction: column;
-  gap: 16px;
-  padding-block: 36px;
+  gap: 14px;
+  padding-block: 32px;
   scroll-margin-top: 32px;
 }
 
@@ -553,42 +471,45 @@ const sections = computed(() => SECTION_SPECS[props.doc])
 }
 
 .legal-section + .legal-section {
-  border-top: 1px solid rgb(11 10 9 / 20%);
+  border-top: 1px solid var(--mc-line);
 }
 
 .section-head {
   display: flex;
   align-items: baseline;
-  gap: 16px;
+  gap: 14px;
 }
 
 .section-num {
   flex: none;
-  color: var(--orange);
-  font-family: var(--font-type);
-  font-size: 18px;
+  color: var(--mc-accent);
+  font-family: var(--mc-font-mono);
+  font-size: 14px;
   line-height: 1.2;
 }
 
 .section-title {
   margin: 0;
-  font-size: 26px;
+  color: var(--mc-ink);
+  font-family: var(--mc-font-display);
+  font-size: 24px;
   font-weight: 700;
-  line-height: 1.25;
+  letter-spacing: -0.02em;
+  line-height: 1.2;
 }
 
 .section-content {
   display: flex;
   flex-direction: column;
   gap: 14px;
-  padding-left: 36px;
+  padding-left: 34px;
 }
 
 .section-text {
   margin: 0;
-  color: var(--text-dark);
-  font-size: 17px;
-  line-height: 1.6;
+  color: var(--mc-ink);
+  font-size: 16px;
+  line-height: 1.65;
 }
 
 .section-list {
@@ -596,83 +517,34 @@ const sections = computed(() => SECTION_SPECS[props.doc])
   flex-direction: column;
   gap: 10px;
   padding-left: 20px;
-  list-style: square;
+  list-style: disc;
 }
 
 .section-list-item {
-  color: var(--text-dark);
-  font-size: 17px;
-  line-height: 1.6;
+  color: var(--mc-ink);
+  font-size: 16px;
+  line-height: 1.65;
 }
 
 .section-list-item::marker {
-  color: var(--orange);
-}
-
-/* Footer */
-
-.site-footer {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 24px;
-  margin-top: auto;
-  padding-block: 32px;
-}
-
-.footer-brand {
-  font-family: var(--font-display);
-  font-size: 18px;
-  line-height: 1.5;
-  text-transform: uppercase;
-}
-
-.footer-links {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 8px 28px;
-  color: var(--muted);
-  font-size: 14px;
-  line-height: 1.3;
-}
-
-.footer-links a {
-  transition: color 180ms ease;
-}
-
-.footer-links a:hover {
-  color: var(--ink);
-}
-
-.footer-repo {
-  display: inline-flex;
-  align-items: center;
-  gap: 6px;
-}
-
-.footer-repo-icon {
-  flex: none;
-  width: 15px;
-  height: 15px;
+  color: var(--mc-accent);
 }
 
 /* Responsive */
 
 @media (max-width: 1040px) {
-  .legal-page {
-    --gutter: 32px;
+  .band-inner {
+    padding-inline: 28px;
   }
 
-  .legal-hero {
+  .legal-hero-grid {
     grid-template-columns: minmax(0, 1fr);
-    gap: 40px;
-    padding-block: 36px 64px;
+    gap: 36px;
   }
 
-  .legal-body {
+  .legal-body-grid {
     grid-template-columns: minmax(0, 1fr);
-    gap: 48px;
-    padding-block: 64px 80px;
+    gap: 44px;
   }
 
   .legal-aside {
@@ -681,62 +553,24 @@ const sections = computed(() => SECTION_SPECS[props.doc])
 }
 
 @media (max-width: 760px) {
-  .legal-page {
-    --gutter: 18px;
-  }
-
-  .site-header {
-    padding-block: 20px;
-  }
-
-  .header-actions {
-    gap: 20px;
+  .band-inner {
+    padding-inline: 18px;
   }
 
   .legal-hero {
-    padding-block: 20px 56px;
-  }
-
-  .legal-lede {
-    font-size: 17px;
+    padding-block: 36px 48px;
   }
 
   .summary-card {
-    padding: 22px;
-    box-shadow: 7px 7px 0 var(--orange);
+    padding: 20px;
   }
 
-  .legal-section {
-    padding-block: 28px;
-  }
-
-  .section-head {
-    gap: 12px;
-  }
-
-  .section-title {
-    font-size: 22px;
+  .legal-body {
+    padding-block: 48px 64px;
   }
 
   .section-content {
     padding-left: 0;
-  }
-
-  .section-text,
-  .section-list-item {
-    font-size: 16px;
-  }
-
-  .site-footer {
-    flex-direction: column;
-    align-items: flex-start;
-    gap: 12px;
-  }
-}
-
-@media (max-width: 340px) {
-  .nav-lang {
-    display: none;
   }
 }
 </style>

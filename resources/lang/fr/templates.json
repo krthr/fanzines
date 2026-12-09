@@ -12,10 +12,35 @@
   },
   "hero": {
     "tag": "9 modèles éditables · PDF A4 vierge · Gratuit",
-    "title": "Modèles de\nfanzine sur\nune feuille A4.",
-    "lede": "Démarrez avec un fanzine de 8 pages déjà mis en page pour la photo, les recettes, les manifestes, l'herbier, la BD, l'agenda ou le collage. Glissez vos photos dans n'importe quelle forme ou téléchargez le gabarit A4 vierge.",
+    "title": "Modèles",
+    "lede": "Tous tiennent sur une seule feuille A4 avec l'ordre des pages déjà réglé. Changez photos, textes et couleurs ; le pliage ne change pas.",
     "primaryCta": "Voir les 9 modèles",
-    "secondaryCta": "Télécharger le PDF vierge"
+    "secondaryCta": "PDF A4 vierge"
+  },
+  "filters": {
+    "label": "Filtrer les modèles par catégorie",
+    "all": "Tous",
+    "photo": "Photo",
+    "text": "Texte",
+    "collage": "Collage",
+    "drawing": "Dessin",
+    "utility": "Agenda",
+    "formatLabel": "Format :",
+    "formatValue": "Mini · 8 pages",
+    "empty": "Aucun modèle dans cette catégorie.",
+    "showAll": "Tout afficher"
+  },
+  "featured": {
+    "eyebrow": "LA PLANCHE MAISON",
+    "title": "Le fanzine de l'accueil, prêt à détourner.",
+    "body": "Le même qui se plie sur la page d'accueil. Ouvrez-le, remplacez nos textes et photos par les vôtres, et imprimez les 8 pages sur une feuille.",
+    "cta": "Utiliser ce modèle"
+  },
+  "blankCard": {
+    "prompt": "Partir sans modèle",
+    "title": "Feuille blanche",
+    "meta": "8 pages",
+    "description": "Huit pages vierges sur une feuille A4 paysage. Idéal pour composer votre propre rythme de zéro."
   },
   "gallery": {
     "eyebrow": "Modèles modifiables",
@@ -79,7 +104,7 @@
     "openEditorCta": "Ou ouvrir une feuille vierge dans l'éditeur",
     "sheetLabel": "Gabarit A4 vierge · 8 panneaux",
     "sheetAlt": "Planche A4 vierge de 8 panneaux : en haut les pages 6, 5, 4 et 3 à l'envers ; en bas quatrième de couverture, couverture, 1 et 2, avec repères de pliage et ligne centrale de coupe.",
-    "sheetNote": "les pointillés se plient · la ligne rouge centrale est l'unique coupe",
+    "sheetNote": "les pointillés se plient · la ligne orange centrale est l'unique coupe",
     "pdfFilename": "modele-fanzine-a4.pdf",
     "pdfPanelHint": "↑ haut de page",
     "steps": {
@@ -88,7 +113,7 @@
         "text": "Désactivez « Ajuster à la page » pour que les 8 panneaux s'alignent au millimètre au pliage."
       },
       "cut": {
-        "title": "Dessinez et coupez la ligne rouge",
+        "title": "Dessinez et coupez la ligne centrale",
         "text": "La rangée du haut est inversée volontairement : suivez la flèche de chaque volet puis faites une seule entaille au centre."
       },
       "fold": {

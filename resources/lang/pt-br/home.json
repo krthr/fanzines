@@ -7,33 +7,117 @@
   },
   "anchors": {
     "content": "conteudo",
-    "how": "como-funciona",
+    "how": "como-dobrar",
     "print": "imprimir",
     "faq": "perguntas"
   },
   "skip": "Ir para o conteúdo",
   "nav": {
     "label": "Seções",
-    "how": "Como funciona",
+    "how": "Como dobrar",
     "print": "Imprimir",
     "templates": "Modelos",
     "editor": "Abrir editor"
   },
   "hero": {
+    "eyebrow": "NÚMERO 0 · A FOLHA DA CASA",
     "tag": "Grátis · Sem cadastro · 1 folha A4",
-    "title": "Uma folha.\nOito páginas.\nSeu fanzine.",
-    "lede": "Monte todas as oito páginas no navegador e exporte um PDF pronto para imprimir. Faça um corte no meio, dobre a folha e pronto: você tem um fanzine de bolso.",
+    "title": "Esta página é um fanzine.",
+    "lede": "O que você vê é uma folha A4 do jeito que sai da impressora: oito páginas, metade de cabeça para baixo. Dobre aqui ou imprima e dobre você mesmo.",
     "cta": "Criar meu fanzine",
+    "printSheet": "Imprimir esta folha",
+    "printingSheet": "Gerando PDF…",
     "more": "Ver como imprimir",
     "foldedAlt": "Um fanzine aberto sobre uma mesa",
     "handAlt": "Um pequeno fanzine aberto na mão",
     "sticker": "feito com uma única folha"
   },
+  "stage": {
+    "stepsLabel": "Passos da dobra do fanzine",
+    "steps": {
+      "pliego": {
+        "label": "Folha",
+        "title": "Esta página é um fanzine.",
+        "body": "O que você vê é uma folha A4 do jeito que sai da impressora: oito páginas, metade de cabeça para baixo. Avance o passo para dobrar, ou imprima e dobre em casa.",
+        "caption": "A4 · 297 × 210 mm · impressão frente única",
+        "cue": "Ver como dobrar →"
+      },
+      "doblar": {
+        "label": "Dobrar",
+        "title": "Primeiro ao comprido, depois em quatro.",
+        "body": "Ao dobrar a folha ao comprido, a fileira de cima vai para trás e fica na posição certa. Depois marque mais três dobras para separar as oito páginas.",
+        "ghostNote": "a metade de cima dobra para trás",
+        "caption": "Dobrada ao comprido · vinque bem as três dobras",
+        "cue": "Próximo: cortar →"
+      },
+      "cortar": {
+        "label": "Cortar",
+        "title": "Três dobras e um corte.",
+        "body": "O corte central, apenas entre as marcas da lombada, é o que transforma a folha em um livrinho sem grampos nem cola.",
+        "ghostNote": "a metade de cima já está atrás",
+        "caption": "Dobrada ao comprido · o corte vai pela lombada, entre as marcas",
+        "cue": "Abrir e ler →"
+      },
+      "leer": {
+        "label": "Ler",
+        "title": "E já se lê como qualquer revista.",
+        "body": "Passe as páginas com as setas ou escolha qualquer uma abaixo. Quando quiser a versão de papel, imprima esta mesma folha.",
+        "cue": "← → para passar página"
+      }
+    },
+    "reader": {
+      "prev": "Página anterior",
+      "next": "Próxima página",
+      "pages": "Páginas do fanzine",
+      "goToPage": "Ir para a página {page}",
+      "cover": "Capa · página 1 de 8",
+      "spread23": "Páginas 2–3 de 8",
+      "spread45": "Páginas 4–5 de 8",
+      "spread67": "Páginas 6–7 de 8",
+      "back": "Contracapa · página 8 de 8"
+    }
+  },
+  "houseZine": {
+    "p1PhotoAlt": "Porta clássica iluminada pelo sol",
+    "p1Title": "Um fanzine sobre fazer fanzines",
+    "p1Footer": "fanzines.app · nº 0 · grátis",
+    "p2Title": "Uma folha. Oito páginas.",
+    "p2Body": "Um fanzine é uma revista feita por você. Este cabe em uma folha A4: dobra três vezes, corta uma, e já vira um livrinho.",
+    "p2Spec": "297 × 210 mm",
+    "p3Title": "1. Escolha um modelo",
+    "p3Body": "Ou comece com a folha em branco. Os modelos já trazem a ordem das páginas resolvida.",
+    "p4PhotoAlt": "Banca de flores iluminada à noite",
+    "p4Title": "2. Coloque fotos e textos",
+    "p4Body": "Arraste, escreva, ajuste. Nada mais.",
+    "p5Title": "3. A gente monta a folha",
+    "p5Body": "As páginas saem viradas e na ordem certa, prontas para imprimir só de um lado.",
+    "p6Title": "4. Imprima, dobre, corte",
+    "p6StepA": "Dobre ao comprido.",
+    "p6StepB": "Dobre em quatro.",
+    "p6StepC": "Corte no centro.",
+    "p7PhotoAlt": "Interior acolhedor de um bar à noite",
+    "p7Title": "Deixe em um bar.",
+    "p7Body": "Fanzines existem para dar, trocar ou esquecer de propósito por aí.",
+    "p8Title": "Faça o seu.",
+    "p8Body": "Uma folha A4, três dobras, um corte. Fotos: Roma.",
+    "pdfFilename": "fanzines-numero-0-a4.pdf",
+    "downloadError": "Não foi possível gerar o PDF desta folha. Tente novamente."
+  },
+  "templates": {
+    "title": "Comece por um modelo.\nOu pela folha em branco.",
+    "allLink": "Ver todos os modelos",
+    "categories": {
+      "photo": "Foto",
+      "text": "Texto",
+      "editorial": "Editorial",
+      "collage": "Colagem"
+    }
+  },
   "how": {
     "title": "Do navegador\npara a mesa.",
     "intro": "O editor organiza as páginas automaticamente na folha A4, incluindo a fileira de cima de cabeça para baixo.",
     "sheetLabel": "Folha A4 · sai impressa assim",
-    "sheetAlt": "Folha A4: em cima, páginas 6, 5, 4 e 3 de cabeça para baixo; embaixo, contracapa, capa, 1 e 2.",
+    "sheetAlt": "Folha A4: em cima, páginas 5, 4, 3 e 2 de cabeça para baixo; embaixo, páginas 6, 7, 8 e 1.",
     "sheetNote": "a fileira de cima sai de cabeça para baixo · corte apenas a linha central",
     "steps": {
       "design": {
@@ -89,10 +173,12 @@
     }
   },
   "cta": {
-    "title": "Comece com uma capa\ne uma imagem.",
-    "button": "Criar fanzine grátis",
+    "title": "Uma folha A4 e uma impressora. Não precisa de mais nada.",
+    "lede": "Você faz as oito páginas na tela, baixa um PDF de uma única folha e dobra em casa. Depois deixa onde alguém possa encontrar.",
+    "button": "Fazer meu fanzine",
+    "printHouse": "Imprimir a folha da casa",
     "note": "Grátis, no navegador e sem precisar de conta.",
-    "photoAlt": "Mesa de trabalho com fotos impressas, estilete, régua e tesoura"
+    "photoAlt": "Banca de flores à noite em uma rua de Roma"
   },
   "footer": {
     "by": "Por Wilson Tovar",

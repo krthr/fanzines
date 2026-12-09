@@ -3,9 +3,8 @@ import { computed } from 'vue'
 import { Head, usePage } from '@inertiajs/vue3'
 import { Form } from '@adonisjs/inertia/vue'
 import { useI18n } from '~/composables/use_i18n'
+import SiteHeader from '~/components/site_header.vue'
 import LocalizedLink from '~/components/localized_link.vue'
-import LocaleSwitch from '~/components/locale_switch.vue'
-import Icon from '~/components/ui/icon.vue'
 import { toLines } from '~/utils/text_lines'
 
 defineProps<{
@@ -33,20 +32,13 @@ const legalNoticeParts = computed(() =>
   </Head>
 
   <div class="auth-page">
-    <header class="site-header band">
-      <LocalizedLink to="home" class="brand" :aria-label="t('app.homeLabel')">
-        <Icon class="brand-icon" name="i-lucide-scissors" aria-hidden="true" />
-        <span>Fanzines</span>
-      </LocalizedLink>
+    <SiteHeader active="auth" :show-nav="false" />
 
-      <LocaleSwitch class="header-lang" short />
-    </header>
-
-    <main class="auth-main band">
+    <main class="auth-main">
       <section class="auth-card" :aria-labelledby="`auth-${mode}-title`">
         <p class="auth-tag">{{ t(`auth.${mode}.tag`) }}</p>
 
-        <h1 :id="`auth-${mode}-title`" class="display auth-title">
+        <h1 :id="`auth-${mode}-title`" class="auth-title">
           <span v-for="line in toLines(t(`auth.${mode}.title`))" :key="line">{{ line }}</span>
         </h1>
 
@@ -116,57 +108,25 @@ const legalNoticeParts = computed(() =>
 
 <style scoped>
 .auth-page {
-  --content: 1200px;
-  --gutter: 48px;
   display: flex;
-  flex-direction: column;
   min-width: 320px;
   min-height: 100dvh;
+  flex-direction: column;
   overflow-x: clip;
-  background: var(--bg);
-  color: var(--ink);
-  font-family: var(--font-body);
+  background-color: var(--mc-mat);
+  background-image:
+    linear-gradient(to right, rgb(255 255 255 / 4.5%) 1px, transparent 1px),
+    linear-gradient(to bottom, rgb(255 255 255 / 4.5%) 1px, transparent 1px);
+  background-size: 48px 48px;
+  color: var(--mc-ink);
+  font-family: var(--mc-font-ui);
 }
 
 .auth-page a:focus-visible,
 .auth-page button:focus-visible {
-  outline: 3px solid var(--acid);
-  outline-offset: 4px;
-}
-
-.band {
-  padding-inline: max(var(--gutter), calc((100% - var(--content)) / 2));
-}
-
-.site-header {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 24px;
-  padding-block: 28px;
-}
-
-.brand {
-  display: inline-flex;
-  align-items: center;
-  gap: 10px;
-  font-family: var(--font-display);
-  font-size: 22px;
-  letter-spacing: 1px;
-  line-height: 1.5;
-  text-transform: uppercase;
-}
-
-.brand-icon {
-  width: 20px;
-  height: 20px;
-  color: var(--orange);
-}
-
-.header-lang {
-  color: var(--muted);
-  font-size: 15px;
-  font-weight: 600;
+  outline: 2px solid var(--mc-accent);
+  outline-offset: 3px;
+  border-radius: 2px;
 }
 
 .auth-main {
@@ -174,59 +134,56 @@ const legalNoticeParts = computed(() =>
   flex: 1;
   align-items: center;
   justify-content: center;
-  padding-block: 32px 88px;
+  padding: 40px 24px 80px;
 }
 
 .auth-card {
   display: flex;
+  width: min(460px, 100%);
   flex-direction: column;
   align-items: flex-start;
-  gap: 24px;
-  width: min(460px, 100%);
+  gap: 20px;
   padding: 40px 36px;
-  border: 2px solid var(--ink);
-  background: var(--ed-canvas);
-  box-shadow: 10px 10px 0 var(--orange);
+  border: 1px solid var(--mc-line);
+  border-radius: 6px;
+  background: var(--mc-bg);
+  box-shadow: 0 28px 64px rgb(8 20 16 / 40%);
 }
 
 .auth-tag {
   margin: 0;
-  padding: 6px 12px;
-  background: var(--acid);
-  color: var(--ink-dark);
-  font-family: var(--font-type);
-  font-size: 14px;
-  line-height: 1.2;
-  transform: rotate(-2deg);
-}
-
-.display {
-  margin: 0;
-  font-family: var(--font-display);
-  font-weight: 400;
-  letter-spacing: 0;
+  color: var(--mc-mat);
+  font-family: var(--mc-font-mono);
+  font-size: 12px;
+  font-weight: 500;
+  letter-spacing: 0.05em;
   text-transform: uppercase;
 }
 
-.display span {
-  display: block;
+.auth-title {
+  margin: 0;
+  color: var(--mc-ink);
+  font-family: var(--mc-font-display);
+  font-size: clamp(2.1rem, 4.5vw, 2.75rem);
+  font-weight: 700;
+  letter-spacing: -0.025em;
+  line-height: 1.04;
 }
 
-.auth-title {
-  font-size: clamp(2.75rem, 6vw, 4rem);
-  line-height: 0.95;
+.auth-title span {
+  display: block;
 }
 
 .auth-subtitle {
   margin: 0;
-  color: var(--muted);
-  font-size: 17px;
+  color: var(--mc-muted);
+  font-size: 16px;
   line-height: 1.5;
 }
 
 .auth-form {
   width: 100%;
-  margin-top: 8px;
+  margin-top: 6px;
 }
 
 .provider-wrap {
@@ -236,124 +193,112 @@ const legalNoticeParts = computed(() =>
 
 .google-button {
   display: inline-flex;
+  width: 100%;
   align-items: center;
   justify-content: center;
   gap: 12px;
-  width: 100%;
-  padding: 16px 24px;
-  border: 2px solid var(--ink-dark);
-  background: var(--paper);
-  box-shadow: 4px 4px 0 var(--orange-deep);
-  color: var(--ink-dark);
-  font-size: 16px;
-  font-weight: 700;
+  padding: 14px 20px;
+  border: 1px solid var(--mc-ink);
+  border-radius: 4px;
+  background: var(--mc-bg);
+  color: var(--mc-ink);
+  font-size: 15px;
+  font-weight: 600;
   line-height: 1.25;
   cursor: pointer;
   transition:
-    transform 180ms ease,
-    box-shadow 180ms ease,
-    background 180ms ease;
+    background 150ms ease,
+    border-color 150ms ease,
+    transform 150ms ease;
 }
 
 .google-button:hover:not(:disabled) {
-  background: #fff;
-  transform: translate(-2px, -2px);
-  box-shadow: 6px 6px 0 var(--orange-deep);
+  background: var(--mc-surface);
 }
 
 .google-button:active:not(:disabled) {
-  transform: translate(3px, 3px);
-  box-shadow: 0 0 0 var(--orange-deep);
+  transform: translateY(1px);
 }
 
 .google-button:disabled {
-  opacity: 0.7;
+  opacity: 0.65;
   cursor: wait;
 }
 
 .google-mark {
+  flex: none;
   width: 20px;
   height: 20px;
-  flex: none;
 }
 
 .last-used-badge {
   position: absolute;
-  top: -12px;
+  top: -11px;
   right: 12px;
   padding: 3px 8px;
-  border: 1px solid var(--ink-dark);
-  background: var(--acid);
-  color: var(--ink-dark);
-  font-family: var(--font-type);
-  font-size: 12px;
+  border-radius: 3px;
+  background: var(--mc-mat);
+  color: var(--mc-mat-text);
+  font-family: var(--mc-font-mono);
+  font-size: 11px;
   line-height: 1.2;
-  transform: rotate(2deg);
 }
 
 .auth-note {
   margin: 0;
-  color: var(--muted);
+  color: var(--mc-muted);
   font-size: 14px;
   line-height: 1.5;
 }
 
 .auth-legal {
-  margin: -12px 0 0;
-  color: var(--muted);
+  margin: -8px 0 0;
+  color: var(--mc-muted);
   font-size: 13px;
   line-height: 1.5;
 }
 
 .auth-legal-link {
-  color: var(--ink);
+  color: var(--mc-ink);
+  font-weight: 500;
   text-decoration: underline;
   text-underline-offset: 3px;
 }
 
 .auth-legal-link:hover {
-  color: var(--acid);
+  color: var(--mc-accent);
 }
 
 .auth-switch {
   display: flex;
+  width: 100%;
   flex-wrap: wrap;
   gap: 8px;
-  width: 100%;
-  margin: 0;
+  margin: 4px 0 0;
   padding-top: 20px;
-  border-top: 1px solid var(--line);
-  color: var(--muted);
+  border-top: 1px solid var(--mc-line);
+  color: var(--mc-muted);
   font-size: 15px;
 }
 
 .auth-switch-link {
-  color: var(--ink);
-  font-weight: 700;
+  color: var(--mc-ink);
+  font-weight: 600;
   text-decoration: underline;
   text-underline-offset: 4px;
 }
 
 .auth-switch-link:hover {
-  color: var(--acid);
+  color: var(--mc-accent);
 }
 
 @media (max-width: 760px) {
-  .auth-page {
-    --gutter: 18px;
-  }
-
-  .site-header {
-    padding-block: 20px;
-  }
-
   .auth-main {
-    padding-block: 16px 64px;
+    padding: 24px 18px 56px;
   }
 
   .auth-card {
     padding: 28px 22px;
-    box-shadow: 7px 7px 0 var(--orange);
   }
 }
 </style>

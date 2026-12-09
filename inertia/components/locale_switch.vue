@@ -102,12 +102,13 @@ function linkAttrs(item: { code: string; language: string }) {
 }
 
 .locale-trigger:hover {
-  color: var(--ink);
+  color: var(--mc-ink);
 }
 
 .locale-trigger:focus-visible {
-  outline: 2px solid var(--acid);
-  outline-offset: 4px;
+  outline: 2px solid var(--mc-accent);
+  outline-offset: 3px;
+  border-radius: 2px;
 }
 
 .locale-caret {

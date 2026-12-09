@@ -16,7 +16,7 @@ test.group('Fanzines PWA and offline support', (group) => {
 
     assert.include(html, 'rel="manifest" href="/manifest.webmanifest"')
     assert.include(html, 'rel="apple-touch-icon" sizes="180x180" href="/apple-touch-icon.png"')
-    assert.include(html, 'name="theme-color" content="#0b0a09"')
+    assert.include(html, 'name="theme-color" content="#1d3f36"')
     assert.include(html, 'name="apple-mobile-web-app-capable" content="yes"')
   })
 
