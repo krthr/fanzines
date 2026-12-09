@@ -2,6 +2,7 @@ import { test } from '@japa/runner'
 import { FONT_OPTIONS, NO_PAINT, type ZineElementDraft } from '../types/zine.js'
 import {
   DEFAULT_TEXT_FONT,
+  EDITOR_FONTS_STYLESHEET_HREF,
   FONT_CATEGORIES,
   ZINE_FONTS,
   ZINE_FONT_GROUPS,
@@ -24,8 +25,15 @@ test.group('zineFonts', (group) => {
   })
 
   test('provides valid metadata and category grouping for every curated font', ({ assert }) => {
-    assert.equal(FONT_OPTIONS.length, 20)
+    assert.equal(FONT_OPTIONS.length, 26)
     assert.include(FONT_OPTIONS, DEFAULT_TEXT_FONT)
+
+    const globalWebFonts = new Set(['Anton', 'Outfit', 'Special Elite'])
+    const editorStylesheetFamilies = new Set(
+      new URL(EDITOR_FONTS_STYLESHEET_HREF).searchParams
+        .getAll('family')
+        .map((entry) => entry.split(':')[0])
+    )
 
     for (const family of FONT_OPTIONS) {
       const meta = ZINE_FONTS[family]
@@ -35,6 +43,13 @@ test.group('zineFonts', (group) => {
       assert.isBoolean(meta.isWebFont)
       assert.isAbove(meta.fallback.trim().length, 0)
       assert.include(getFontCssStack(family), `"${family}"`)
+
+      if (meta.isWebFont && !globalWebFonts.has(family)) {
+        assert.isTrue(
+          editorStylesheetFamilies.has(family),
+          `missing "${family}" from EDITOR_FONTS_STYLESHEET_HREF`
+        )
+      }
     }
 
     assert.deepEqual(

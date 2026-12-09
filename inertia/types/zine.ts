@@ -10,6 +10,7 @@ export function getPageNumber(pageId: PageId): number | null {
 
 export const FONT_OPTIONS = [
   'Anton',
+  'Archivo Black',
   'Syne',
   'Bangers',
   'Henny Penny',
@@ -17,6 +18,7 @@ export const FONT_OPTIONS = [
   'Playfair Display',
   'EB Garamond',
   'Newsreader',
+  'Instrument Serif',
   'Georgia',
   'Special Elite',
   'IBM Plex Mono',
@@ -28,6 +30,10 @@ export const FONT_OPTIONS = [
   'Mountains of Christmas',
   'Outfit',
   'Space Grotesk',
+  'Bricolage Grotesque',
+  'Instrument Sans',
+  'Work Sans',
+  'Archivo',
   'Arial',
 ] as const
 
