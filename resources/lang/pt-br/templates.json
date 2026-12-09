@@ -1,8 +1,8 @@
 {
   "seo": {
     "title": "Modelos de fanzine A4 grátis para imprimir e editar",
-    "description": "Explore 6 modelos de fanzine de 8 páginas editáveis no navegador ou baixe um molde A4 em branco em PDF com guias de corte e dobra.",
-    "socialDescription": "Seis modelos de fanzine de 8 páginas prontos para editar grátis e um molde A4 em branco em PDF para imprimir e dobrar.",
+    "description": "Explore 9 modelos de fanzine de 8 páginas editáveis no navegador ou baixe um molde A4 em branco em PDF com guias de corte e dobra.",
+    "socialDescription": "Nove modelos de fanzine de 8 páginas prontos para editar grátis e um molde A4 em branco em PDF para imprimir e dobrar.",
     "imageAlt": "Modelos de fanzine A4 dobrável de oito páginas no Fanzines"
   },
   "anchors": {
@@ -11,10 +11,10 @@
     "printable": "molde-em-branco"
   },
   "hero": {
-    "tag": "6 modelos editáveis · PDF A4 em branco · Grátis",
+    "tag": "9 modelos editáveis · PDF A4 em branco · Grátis",
     "title": "Modelos de\nfanzine em\numa folha A4.",
-    "lede": "Comece com um fanzine de 8 páginas já diagramado para fotos, quadrinhos, agenda de bolso, história infantil ou colagem. Prefere desenhar à mão? Baixe o molde A4 em branco com guias de corte e dobra.",
-    "primaryCta": "Ver os 6 modelos",
+    "lede": "Comece com um fanzine de 8 páginas já diagramado para fotos, receitas, manifestos, herbários, quadrinhos, agenda de bolso ou colagem. Solte suas fotos dentro de qualquer forma ou baixe o molde A4 em branco.",
+    "primaryCta": "Ver os 9 modelos",
     "secondaryCta": "Baixar molde A4 em PDF"
   },
   "gallery": {
@@ -32,19 +32,19 @@
   },
   "items": {
     "photo-zine": {
-      "description": "Capa fotográfica, páginas com uma ou duas fotos com legendas, citação em destaque e colofão sobre papel com grão suave.",
+      "description": "Capa fotográfica preenchida, páginas em P&B com legendas, pares de fotos, destaque circular em risografia e colofão verde-floresta.",
       "bestFor": "Ensaios fotográficos, viagens, séries analógicas"
     },
     "pocket-planner": {
-      "description": "Agenda diária de bolso estilo PocketMod: capa com data, horários por turno, top 3 prioridades, listas de tarefas, pauta e pontilhado.",
+      "description": "Agenda diária de bolso estilo PocketMod: capa creme, blocos horários suaves, top 3 preenchido, listas de tarefas, pauta e pontilhado.",
       "bestFor": "Rotina diária, listas, fãs de PocketMod"
     },
     "kids-zine": {
-      "description": "Capa com moldura e seis páginas com área de desenho em cima e linhas para escrever embaixo, em papel creme aconchegante.",
+      "description": "Capa ilustrada com moldura, seis páginas de desenho em cima com linhas embaixo e retrato circular na contracapa em papel creme.",
       "bestFor": "Histórias ilustradas, oficinas, atividades escolares"
     },
     "mini-comic": {
-      "description": "Capa de quadrinhos e grades de 3, 4 e 6 quadros em papel jornal para montar suas tiras ou imprimir quadros para desenhar à mão.",
+      "description": "Capa em meio-tom e grades brancas de 3, 4 e 6 quadros em papel jornal para soltar suas artes ou desenhar à mão.",
       "bestFor": "Mini HQs, tirinhas, storyboards"
     },
     "poetry-essay": {
@@ -52,8 +52,20 @@
       "bestFor": "Poemas, crônicas, pequenos ensaios"
     },
     "collage-punk": {
-      "description": "Capa com pincel marcante, quadros de colagem, citação e grade de pontos sobre papel kraft texturizado.",
-      "bestFor": "Fanzines musicais, manifestos, recorte e cola"
+      "description": "Capa em fotocópia de alto contraste, recortes inclinados em P&B e risografia, citação e grade de pontos sobre papel kraft.",
+      "bestFor": "Fanzines musicais, recorte e cola, DIY"
+    },
+    "recipe-zine": {
+      "description": "Capa terracota com medalhão circular, pratos em círculos fotográficos, fichas de ingredientes, página de passos terracota e contracapa verde.",
+      "bestFor": "Receitas de família, cozinha, zines gastronômicos"
+    },
+    "manifesto": {
+      "description": "Capa preto tinta em Anton, páginas com pontos numerados, foto circular em risografia, declaração em fundo escuro e colofão em papel jornal.",
+      "bestFor": "Manifestos, ensaios curtos, declarações"
+    },
+    "field-notebook": {
+      "description": "Capa botânica, pranchas de espécimes, círculos em risografia verde, anotações editoriais e grade de pontos sobre papel com grão.",
+      "bestFor": "Herbários, cadernos de natureza, esboços de campo"
     }
   },
   "printable": {

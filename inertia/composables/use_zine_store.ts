@@ -46,6 +46,10 @@ function cloneElement(element: ZineElement): ZineElement {
   return { ...element }
 }
 
+function instantiateElementDraft(draft: ZineElementDraft, pageId: PageId): ZineElement {
+  return cloneElement({ ...draft, id: createId(), pageId } as ZineElement)
+}
+
 function cloneElements(elements: Record<string, ZineElement>): Record<string, ZineElement> {
   return Object.fromEntries(
     Object.entries(elements).map(([id, element]) => [id, cloneElement(element)])
@@ -445,7 +449,7 @@ export function useZineStore() {
     deleteSelectedEmptyTextElement()
 
     const ids = drafts.map((draft) => {
-      const element = { ...draft, id: createId(), pageId } as ZineElement
+      const element = instantiateElementDraft(draft, pageId)
       state.value.elements[element.id] = element
       state.value.pageElementIds[pageId].push(element.id)
       return element.id
@@ -682,7 +686,7 @@ export function useZineStore() {
       }
 
       for (const draft of pages[pageId] ?? []) {
-        const element = { ...draft, id: createId(), pageId } as ZineElement
+        const element = instantiateElementDraft(draft, pageId)
         nextElements[element.id] = element
         nextPageElementIds[pageId].push(element.id)
         createdIds.push(element.id)

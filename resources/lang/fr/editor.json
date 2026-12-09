@@ -256,8 +256,15 @@
       "cover-comic": "Couverture BD",
       "cover-poetry": "Couverture poésie",
       "cover-punk": "Couverture punk",
+      "cover-recipe": "Couverture recettes",
+      "cover-manifesto": "Couverture manifeste",
+      "cover-herbarium": "Couverture herbier",
       "photo-caption": "Photo et légende",
       "photo-pair": "Deux photos",
+      "photo-circle": "Photo en cercle",
+      "recipe-photo": "Photo de plat",
+      "specimen-plate": "Planche botanique",
+      "field-spread": "Cercle botanique",
       "comic-4-panel": "4 cases",
       "comic-3-strip": "Bande de 3",
       "comic-6-panel": "6 cases",
@@ -266,6 +273,9 @@
       "pull-quote": "Citation",
       "two-part": "Deux sections",
       "colophon": "Colophon",
+      "colophon-dark": "Colophon sombre",
+      "statement-dark": "Page manifeste",
+      "numbered-point": "Point numéroté",
       "poem-page": "Page de poème",
       "story-page": "Page de récit",
       "story-back": "Fin du récit",
@@ -273,6 +283,8 @@
       "daily-schedule": "Programme du jour",
       "priorities-notes": "Top 3 et notes",
       "tomorrow-back": "Pour demain",
+      "recipe-card": "Fiche recette",
+      "step-list": "Liste d'étapes",
       "lined": "Ligné",
       "dot-grid": "Pointillé"
     },
@@ -323,12 +335,44 @@
         "title": "COUPER\nCOLLER",
         "stamp": "IMPRIME · PLIE · PARTAGE"
       },
+      "cover-recipe": {
+        "issue": "n° 3",
+        "title": "Recettes de\nma grand-mère",
+        "footer": "pour ne pas les oublier"
+      },
+      "cover-manifesto": {
+        "title": "NE\nDEMANDE\nRIEN",
+        "footer": "manifeste · une feuille"
+      },
+      "cover-herbarium": {
+        "title": "Pins",
+        "subtitle": "carnet de terrain"
+      },
       "photo-caption": {
-        "caption": "01 · Glissez une photo ici et écrivez une légende."
+        "caption": "01 · Glissez une photo dans la forme pour la remplacer."
       },
       "photo-pair": {
         "topCaption": "01 · Lumière du matin",
         "bottomCaption": "02 · Détail de rue"
+      },
+      "photo-circle": {
+        "folio": "03",
+        "title": "Glissez vos photos\ndans des formes",
+        "body": "Déposez une image sur un cercle ou un rectangle et essayez la risographie ou la trame."
+      },
+      "recipe-photo": {
+        "folio": "01",
+        "title": "Pâtes du dimanche",
+        "note": "Glissez la photo du plat dans le cercle et racontez son histoire."
+      },
+      "specimen-plate": {
+        "title": "Pin des montagnes",
+        "meta": "PLANCHE 01 · RÉCOLTÉ EN AUTOMNE"
+      },
+      "field-spread": {
+        "folio": "02",
+        "title": "Aiguilles pressées",
+        "notes": "Notez le parfum, la date ou glissez votre propre spécimen dans le cercle."
       },
       "collage-mix": {
         "headline": "SANS RÈGLES",
@@ -352,6 +396,22 @@
       "colophon": {
         "title": "MERCI POUR LA LECTURE",
         "credits": "Imprimé et plié sur 1 feuille A4\nTirage de 20 · Votre ville\n@votrecompte"
+      },
+      "colophon-dark": {
+        "folio": "08",
+        "title": "Faites le vôtre.",
+        "handle": "@votrecompte",
+        "credits": "Une feuille A4, trois plis, une coupe.\nTirage de 20 · Votre ville"
+      },
+      "statement-dark": {
+        "folio": "03",
+        "statement": "Imprimez peu.\nDonnez-le\nde la main.",
+        "body": "Un fanzine n'a besoin ni d'éditeur, ni d'algorithme, ni de permission."
+      },
+      "numbered-point": {
+        "number": "01",
+        "title": "Partez de\nce que vous avez",
+        "body": "Une feuille de papier, une idée nette et assez de contraste pour lire sous un réverbère. Laissez-le dans un café."
       },
       "poem-page": {
         "title": "Petit bateau de papier",
@@ -379,6 +439,19 @@
       "tomorrow-back": {
         "title": "DEMAIN",
         "later": "PLUS TARD"
+      },
+      "recipe-card": {
+        "title": "Sauce au basilic",
+        "meta": "20 MIN · 4 PARTS",
+        "ingredients": "INGRÉDIENTS",
+        "steps": "PRÉPARATION"
+      },
+      "step-list": {
+        "folio": "05",
+        "title": "Cuisinez, pliez,\npartagez",
+        "step_a": "Laissez mijoter à feu doux.",
+        "step_b": "Goûtez et ajustez le sel.",
+        "step_c": "Offrez la recette à un ami."
       }
     }
   },
@@ -397,7 +470,7 @@
     "items": {
       "photo-zine": {
         "name": "Photozine",
-        "tagline": "Cadres photo, légendes et citation"
+        "tagline": "Formes photo, cercle riso et dos sombre"
       },
       "pocket-planner": {
         "name": "Agenda de poche",
@@ -405,11 +478,11 @@
       },
       "kids-zine": {
         "name": "Livre d'histoires",
-        "tagline": "Dessin et lignes sur papier crème"
+        "tagline": "Couverture illustrée, dessin et lignes"
       },
       "mini-comic": {
         "name": "Mini-BD",
-        "tagline": "Grilles de cases sur papier journal"
+        "tagline": "Couverture tramée et cases sur journal"
       },
       "poetry-essay": {
         "name": "Poésie & essai",
@@ -417,7 +490,19 @@
       },
       "collage-punk": {
         "name": "Collage punk",
-        "tagline": "Cadres découpés et marqueur sur kraft"
+        "tagline": "Découpes photo et riso sur papier kraft"
+      },
+      "recipe-zine": {
+        "name": "Carnet de recettes",
+        "tagline": "Couverture terre cuite, cercles et fiches"
+      },
+      "manifesto": {
+        "name": "Manifeste",
+        "tagline": "Couverture noire, points forts et photo riso"
+      },
+      "field-notebook": {
+        "name": "Herbier",
+        "tagline": "Planches botaniques, riso vert et notes"
       }
     }
   },

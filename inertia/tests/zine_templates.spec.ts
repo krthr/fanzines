@@ -41,6 +41,12 @@ test.group('zineTemplates', () => {
         assert.include(PAGE_TEXTURES, style.texture)
       }
     }
+    const recipe = getZineTemplate('recipe-zine')
+    assert.isDefined(recipe)
+    const recipeStyles = getTemplatePageStyles(recipe!)
+    assert.equal(recipeStyles['front-cover'].backgroundColor, '#d25a36')
+    assert.equal(recipeStyles.p1.backgroundColor, '#f4f0e8')
+    assert.equal(recipeStyles['back-cover'].backgroundColor, '#1d3f36')
   })
 
   test('resolves every template name and tagline in {localeName}')

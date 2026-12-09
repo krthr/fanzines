@@ -17,6 +17,7 @@ import { EDITOR_FONTS_STYLESHEET_HREF } from '~/utils/zine_fonts'
 import {
   ZINE_TEMPLATES,
   createBlankTemplateState,
+  getTemplatePageStyles,
   getZineTemplate,
   type ZineTemplateId,
 } from '~/utils/zine_templates'
@@ -37,7 +38,7 @@ const SPREAD_TABS: ReadonlyArray<{ id: SpreadView; labelKey: string }> = [
   { id: 'back', labelKey: 'templates.gallery.previewBack' },
 ]
 
-const HERO_COVER_IDS: readonly ZineTemplateId[] = ['photo-zine', 'mini-comic', 'collage-punk']
+const HERO_COVER_IDS: readonly ZineTemplateId[] = ['photo-zine', 'recipe-zine', 'manifesto']
 const PRINT_STEPS = ['print', 'cut', 'fold'] as const
 const PREVIEW_YEAR = new Date().getUTCFullYear()
 
@@ -82,11 +83,12 @@ function describePaper(backgroundColor: string, texture: PageTexture): string {
 const heroCovers = computed(() =>
   HERO_COVER_IDS.map((id) => {
     const template = getZineTemplate(id)!
+    const coverStyle = getTemplatePageStyles(template)['front-cover']
     return {
       id: template.id,
       name: t(`editor.starters.items.${template.id}.name`),
-      backgroundColor: template.pageStyle.backgroundColor,
-      texture: template.pageStyle.texture,
+      backgroundColor: coverStyle.backgroundColor,
+      texture: coverStyle.texture,
       elements: buildPreviewElements(template.pages['front-cover']),
     }
   })
@@ -96,6 +98,9 @@ const starterCards = computed(() =>
   ZINE_TEMPLATES.map((template) => {
     const spreadView = activeSpreadFor(template.id)
     const [leftPageId, rightPageId] = SPREAD_PAIRS[spreadView]
+    const pageStyles = getTemplatePageStyles(template)
+    const leftStyle = pageStyles[leftPageId]
+    const rightStyle = pageStyles[rightPageId]
 
     return {
       id: template.id,
@@ -105,6 +110,10 @@ const starterCards = computed(() =>
       bestFor: t(`templates.items.${template.id}.bestFor`),
       backgroundColor: template.pageStyle.backgroundColor,
       texture: template.pageStyle.texture,
+      leftBackgroundColor: leftStyle.backgroundColor,
+      leftTexture: leftStyle.texture,
+      rightBackgroundColor: rightStyle.backgroundColor,
+      rightTexture: rightStyle.texture,
       paperSummary: describePaper(template.pageStyle.backgroundColor, template.pageStyle.texture),
       spreadView,
       leftPageLabel: pageLabel(leftPageId),
@@ -271,17 +280,17 @@ async function downloadBlankTemplate() {
           >
             <div class="card-stage">
               <div class="spread-frame" aria-hidden="true">
-                <div class="spread-page" :class="`is-texture-${starter.texture}`">
+                <div class="spread-page" :class="`is-texture-${starter.leftTexture}`">
                   <LayoutPreview
                     :elements="starter.leftElements"
-                    :background-color="starter.backgroundColor"
+                    :background-color="starter.leftBackgroundColor"
                   />
                   <span class="spread-page-label">{{ starter.leftPageLabel }}</span>
                 </div>
-                <div class="spread-page" :class="`is-texture-${starter.texture}`">
+                <div class="spread-page" :class="`is-texture-${starter.rightTexture}`">
                   <LayoutPreview
                     :elements="starter.rightElements"
-                    :background-color="starter.backgroundColor"
+                    :background-color="starter.rightBackgroundColor"
                   />
                   <span class="spread-page-label">{{ starter.rightPageLabel }}</span>
                 </div>

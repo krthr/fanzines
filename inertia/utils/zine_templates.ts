@@ -15,6 +15,7 @@ import { PAGE_H, PAGE_W, SAFE_MARGIN } from './zine_layout.js'
 export type ZineTemplate = {
   id: string
   pageStyle: PageStyle
+  pageStyles?: Partial<Record<PageId, PageStyle>>
   pages: Record<PageId, PageLayoutId>
 }
 
@@ -22,20 +23,26 @@ export const ZINE_TEMPLATES = [
   {
     id: 'photo-zine',
     pageStyle: { backgroundColor: '#ffffff', texture: 'paper-grain' },
+    pageStyles: {
+      'back-cover': { backgroundColor: '#1d3f36', texture: 'paper-grain' },
+    },
     pages: {
       'front-cover': 'cover-photo',
       'p1': 'photo-caption',
       'p2': 'photo-pair',
-      'p3': 'photo-caption',
+      'p3': 'photo-circle',
       'p4': 'pull-quote',
       'p5': 'photo-pair',
       'p6': 'photo-caption',
-      'back-cover': 'colophon',
+      'back-cover': 'colophon-dark',
     },
   },
   {
     id: 'pocket-planner',
     pageStyle: { backgroundColor: '#ffffff', texture: 'none' },
+    pageStyles: {
+      'front-cover': { backgroundColor: '#f4f0e8', texture: 'paper-grain' },
+    },
     pages: {
       'front-cover': 'cover-planner',
       'p1': 'daily-schedule',
@@ -103,6 +110,61 @@ export const ZINE_TEMPLATES = [
       'back-cover': 'colophon',
     },
   },
+  {
+    id: 'recipe-zine',
+    pageStyle: { backgroundColor: '#f4f0e8', texture: 'paper-grain' },
+    pageStyles: {
+      'front-cover': { backgroundColor: '#d25a36', texture: 'paper-grain' },
+      'p5': { backgroundColor: '#d25a36', texture: 'paper-grain' },
+      'back-cover': { backgroundColor: '#1d3f36', texture: 'paper-grain' },
+    },
+    pages: {
+      'front-cover': 'cover-recipe',
+      'p1': 'recipe-photo',
+      'p2': 'recipe-card',
+      'p3': 'recipe-photo',
+      'p4': 'recipe-card',
+      'p5': 'step-list',
+      'p6': 'lined',
+      'back-cover': 'colophon-dark',
+    },
+  },
+  {
+    id: 'manifesto',
+    pageStyle: { backgroundColor: '#ffffff', texture: 'newsprint' },
+    pageStyles: {
+      'front-cover': { backgroundColor: '#141210', texture: 'newsprint' },
+      'p3': { backgroundColor: '#141210', texture: 'newsprint' },
+      'back-cover': { backgroundColor: '#1d3f36', texture: 'newsprint' },
+    },
+    pages: {
+      'front-cover': 'cover-manifesto',
+      'p1': 'numbered-point',
+      'p2': 'photo-circle',
+      'p3': 'statement-dark',
+      'p4': 'numbered-point',
+      'p5': 'two-part',
+      'p6': 'pull-quote',
+      'back-cover': 'colophon-dark',
+    },
+  },
+  {
+    id: 'field-notebook',
+    pageStyle: { backgroundColor: '#f4f0e8', texture: 'paper-grain' },
+    pageStyles: {
+      'back-cover': { backgroundColor: '#1d3f36', texture: 'paper-grain' },
+    },
+    pages: {
+      'front-cover': 'cover-herbarium',
+      'p1': 'specimen-plate',
+      'p2': 'field-spread',
+      'p3': 'specimen-plate',
+      'p4': 'title-body',
+      'p5': 'field-spread',
+      'p6': 'dot-grid',
+      'back-cover': 'colophon-dark',
+    },
+  },
 ] as const satisfies readonly ZineTemplate[]
 
 export type ZineTemplateId = (typeof ZINE_TEMPLATES)[number]['id']
@@ -114,7 +176,7 @@ export function getZineTemplate(id: string): (typeof ZINE_TEMPLATES)[number] | u
 export function getTemplatePageStyles(template: ZineTemplate): Record<PageId, PageStyle> {
   return PAGE_IDS.reduce(
     (acc, pageId) => {
-      acc[pageId] = { ...template.pageStyle }
+      acc[pageId] = { ...(template.pageStyles?.[pageId] ?? template.pageStyle) }
       return acc
     },
     {} as Record<PageId, PageStyle>

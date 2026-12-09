@@ -1,5 +1,8 @@
+import { existsSync } from 'node:fs'
+import { resolve } from 'node:path'
 import { test } from '@japa/runner'
-import { FONT_OPTIONS } from '../types/zine.js'
+import { FONT_OPTIONS, IMAGE_FILTERS, isFillableShapeElement } from '../types/zine.js'
+import { parseHex } from '../utils/page_background.js'
 import { PAGE_LAYOUTS, PAGE_LAYOUT_CATEGORIES, getPageLayout } from '../utils/page_layouts.js'
 import { PAGE_H, PAGE_W, SAFE_MARGIN, getRotatedBounds } from '../utils/zine_layout.js'
 import { MIN_PATTERN_SPACING, hasPaint } from '../utils/zine_shapes.js'
@@ -89,6 +92,25 @@ test.group('pageLayouts', () => {
 
           if (draft.type === 'pattern') {
             assert.isAtLeast(draft.spacing, MIN_PATTERN_SPACING)
+          }
+
+          if (isFillableShapeElement(draft as never) && 'fillImage' in draft && draft.fillImage) {
+            assert.isAbove(draft.fillImage.naturalWidth, 0)
+            assert.isAbove(draft.fillImage.naturalHeight, 0)
+            assert.isTrue(
+              draft.fillImage.src.startsWith('/images/templates/'),
+              `${localeName}/${layout.id}: unexpected fillImage src "${draft.fillImage.src}"`
+            )
+            assert.isTrue(
+              existsSync(resolve(process.cwd(), 'public', draft.fillImage.src.slice(1))),
+              `${localeName}/${layout.id}: missing public asset "${draft.fillImage.src}"`
+            )
+            if (draft.fillImage.filter) {
+              assert.include(IMAGE_FILTERS, draft.fillImage.filter)
+            }
+            if (draft.fillImage.risographColor) {
+              assert.isNotNull(parseHex(draft.fillImage.risographColor))
+            }
           }
 
           const bounds = getRotatedBounds(draft)

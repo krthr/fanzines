@@ -1,8 +1,8 @@
 {
   "seo": {
     "title": "Modèles de fanzine A4 gratuits à imprimer et éditer",
-    "description": "Explorez 6 modèles de fanzine de 8 pages modifiables dans le navigateur ou téléchargez un gabarit A4 vierge en PDF avec repères de coupe et de pliage.",
-    "socialDescription": "Six modèles de fanzine de 8 pages prêts à éditer gratuitement et un gabarit A4 vierge en PDF à imprimer et plier.",
+    "description": "Explorez 9 modèles de fanzine de 8 pages modifiables dans le navigateur ou téléchargez un gabarit A4 vierge en PDF avec repères de coupe et de pliage.",
+    "socialDescription": "Neuf modèles de fanzine de 8 pages prêts à éditer gratuitement et un gabarit A4 vierge en PDF à imprimer et plier.",
     "imageAlt": "Modèles de fanzine A4 pliable de huit pages dans Fanzines"
   },
   "anchors": {
@@ -11,10 +11,10 @@
     "printable": "gabarit-vierge"
   },
   "hero": {
-    "tag": "6 modèles éditables · PDF A4 vierge · Gratuit",
+    "tag": "9 modèles éditables · PDF A4 vierge · Gratuit",
     "title": "Modèles de\nfanzine sur\nune feuille A4.",
-    "lede": "Démarrez avec un fanzine de 8 pages déjà mis en page pour la photo, la BD, l'agenda de poche, les histoires ou le collage. Vous préférez dessiner à la main ? Téléchargez le gabarit A4 vierge avec repères de coupe et de pliage.",
-    "primaryCta": "Voir les 6 modèles",
+    "lede": "Démarrez avec un fanzine de 8 pages déjà mis en page pour la photo, les recettes, les manifestes, l'herbier, la BD, l'agenda ou le collage. Glissez vos photos dans n'importe quelle forme ou téléchargez le gabarit A4 vierge.",
+    "primaryCta": "Voir les 9 modèles",
     "secondaryCta": "Télécharger le PDF vierge"
   },
   "gallery": {
@@ -32,19 +32,19 @@
   },
   "items": {
     "photo-zine": {
-      "description": "Couverture photo, pages à une ou deux images avec légendes, citation mise en avant et colophon sur papier légèrement grainé.",
+      "description": "Couverture photo remplie, pages N&B avec légendes, doubles vues, photo en cercle risographie et colophon vert forêt sur papier grainé.",
       "bestFor": "Essais photo, carnets de voyage, argentique"
     },
     "pocket-planner": {
-      "description": "Agenda quotidien pliable façon PocketMod : couverture datée, emploi du temps, top 3, listes à cocher, pages lignées et grille à points.",
+      "description": "Agenda quotidien pliable façon PocketMod : couverture crème, blocs horaires teintés, top 3 en pastilles, listes, pages lignées et grille à points.",
       "bestFor": "Organisation quotidienne, listes, PocketMod"
     },
     "kids-zine": {
-      "description": "Couverture encadrée et six pages combinant espace dessin en haut et lignes d'écriture en bas sur papier crème chaleureux.",
+      "description": "Couverture illustrée encadrée, six pages combinant dessin en haut et lignes en bas, et portrait circulaire au dos sur papier crème.",
       "bestFor": "Histoires illustrées, ateliers, activités enfants"
     },
     "mini-comic": {
-      "description": "Couverture BD et grilles de 3, 4 et 6 cases sur papier journal pour placer vos dessins ou imprimer des planches à encrer à la main.",
+      "description": "Couverture tramée et grilles de 3, 4 et 6 cases blanches sur papier journal pour glisser vos dessins ou encrer à la main.",
       "bestFor": "Mini-BD, strips courts, storyboards"
     },
     "poetry-essay": {
@@ -52,8 +52,20 @@
       "bestFor": "Poésie, essais courts, récits de poche"
     },
     "collage-punk": {
-      "description": "Couverture au marqueur, cadres de collage décalés, citation et grille à points sur papier kraft texturé.",
-      "bestFor": "Fanzines musique, manifestes, découpage"
+      "description": "Couverture photocopie contrastée, formes inclinées N&B et risographie, citation et grille à points sur papier kraft texturé.",
+      "bestFor": "Fanzines musique, découpage, DIY"
+    },
+    "recipe-zine": {
+      "description": "Couverture terre cuite à médaillon circulaire, photos de plats en cercle, fiches ingrédients, étapes sur page terre cuite et dos vert forêt.",
+      "bestFor": "Recettes de famille, cuisine, carnets gourmands"
+    },
+    "manifesto": {
+      "description": "Couverture noir encre en Anton, points numérotés, photo circulaire risographie, page manifeste sombre et colophon sur papier journal.",
+      "bestFor": "Manifestes, prises de position, essais courts"
+    },
+    "field-notebook": {
+      "description": "Couverture botanique, planches de spécimens, cercles risographie vert, notes éditoriales et grille à points sur papier grainé.",
+      "bestFor": "Herbiers, carnets de nature, croquis d'architecture"
     }
   },
   "printable": {
