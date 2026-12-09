@@ -551,7 +551,14 @@
         "studio": "Dark",
         "paper": "Paper",
         "white": "White"
-      }
+      },
+      "previewHeading": "Preview · Social carousel (ZIP)",
+      "previewMeta": "Slide {current} of {total} · {width} × {height} px · {backdrop} backdrop",
+      "exactPreviewBadge": "Exact export preview · {aspect}",
+      "previewLabel": "Social carousel preview",
+      "previousSlide": "Previous slide",
+      "nextSlide": "Next slide",
+      "slidesLabel": "Carousel slides"
     },
     "sheetAlt": "Preview of the zine's A4 sheet",
     "cut": "cut",

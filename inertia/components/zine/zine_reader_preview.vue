@@ -1,9 +1,10 @@
 <script setup lang="ts">
-import { computed, onBeforeUnmount, onMounted, reactive, ref } from 'vue'
+import { computed, ref } from 'vue'
 import type { CSSProperties } from 'vue'
 import { useI18n } from '~/composables/use_i18n'
-import { getPageNumber, type PageId } from '~/types/zine'
+import type { PageId } from '~/types/zine'
 import { PAGE_H, PAGE_W, READING_SPREADS } from '~/utils/zine_layout'
+import { useReviewStageNavigation } from '~/composables/use_review_stage_navigation'
 import { useTrackedZinePageSelection } from '~/composables/use_tracked_zine_page_selection'
 import { useZinePageLabels } from '~/composables/use_zine_page_labels'
 import ZinePageRender from '~/components/zine/zine_page_render.vue'
@@ -23,50 +24,23 @@ const PAGE_RATIO = PAGE_H / PAGE_W
 const MIN_PAGE_WIDTH = 120
 const MAX_PAGE_WIDTH_DESKTOP = 420
 const MAX_PAGE_WIDTH_MOBILE = 260
-const SWIPE_THRESHOLD_PX = 44
-const SWIPE_CLICK_SUPPRESS_MS = 250
 
 const { t } = useI18n()
 const { selectTrackedPage } = useTrackedZinePageSelection()
-const { pageLabel, pageName, pageShortLabel } = useZinePageLabels()
+const { pageName, spreadLabels } = useZinePageLabels()
 
 const stageRef = ref<HTMLElement | null>(null)
 const spreadIndex = ref(0)
 const turnDirection = ref<TurnDirection>('forward')
-const stageSize = reactive({ width: 0, height: 0 })
-
-let resizeObserver: ResizeObserver | null = null
-let swipeStart: { pointerId: number; x: number; y: number } | null = null
-let suppressClickUntil = 0
 
 const spreads = computed(() =>
   READING_SPREADS.map(([left, right], index) => {
-    const isDouble = left !== null && right !== null
-
-    if (isDouble) {
-      const leftNumber = getPageNumber(left)
-      const rightNumber = getPageNumber(right)
-      return {
-        index,
-        left,
-        right,
-        isDouble,
-        shortLabel: `${leftNumber}–${rightNumber}`,
-        fullLabel: t('editor.review.reader.spreadPages', {
-          left: leftNumber,
-          right: rightNumber,
-        }),
-      }
-    }
-
-    const soloPage = (left ?? right)!
+    const pageIds = [left, right].filter((pageId): pageId is PageId => pageId !== null)
     return {
       index,
-      left,
-      right,
-      isDouble,
-      shortLabel: pageShortLabel(soloPage),
-      fullLabel: pageLabel(soloPage),
+      pageIds,
+      isDouble: pageIds.length === 2,
+      ...spreadLabels(pageIds),
     }
   })
 )
@@ -77,11 +51,15 @@ const canGoNext = computed(() => spreadIndex.value < READING_SPREADS.length - 1)
 const transitionName = computed(() =>
   turnDirection.value === 'forward' ? 'flip-forward' : 'flip-backward'
 )
+const visiblePages = computed<PageId[]>(() => currentSpread.value.pageIds)
 
-const visiblePages = computed<PageId[]>(() => {
-  const spread = currentSpread.value
-  return [spread.left, spread.right].filter((pageId): pageId is PageId => pageId !== null)
-})
+const { stageSize, handleStagePointerDown, isSwipeClickSuppressed } = useReviewStageNavigation(
+  stageRef,
+  {
+    onPrevious: goPrevious,
+    onNext: goNext,
+  }
+)
 
 const pageWidth = computed(() => {
   const { width, height } = stageSize
@@ -123,110 +101,11 @@ function goNext() {
 }
 
 function choosePage(pageId: PageId) {
-  if (typeof performance !== 'undefined' && performance.now() < suppressClickUntil) {
-    return
-  }
+  if (isSwipeClickSuppressed()) return
 
   selectTrackedPage(pageId, { input_method: 'review_reader' })
   emit('select', pageId)
 }
-
-function handleStagePointerDown(event: PointerEvent) {
-  if (event.button !== 0) return
-
-  swipeStart = {
-    pointerId: event.pointerId,
-    x: event.clientX,
-    y: event.clientY,
-  }
-}
-
-function handleStagePointerUp(event: PointerEvent) {
-  if (!swipeStart || swipeStart.pointerId !== event.pointerId) return
-
-  const dx = event.clientX - swipeStart.x
-  const dy = event.clientY - swipeStart.y
-  swipeStart = null
-
-  if (Math.abs(dx) < SWIPE_THRESHOLD_PX) return
-  if (Math.abs(dx) <= Math.abs(dy) * 1.2) return
-
-  suppressClickUntil = performance.now() + SWIPE_CLICK_SUPPRESS_MS
-
-  if (dx < 0) {
-    goNext()
-    return
-  }
-
-  goPrevious()
-}
-
-function handleStagePointerCancel() {
-  swipeStart = null
-}
-
-function handleKeydown(event: KeyboardEvent) {
-  if (event.metaKey || event.ctrlKey || event.altKey) return
-  if (event.key !== 'ArrowLeft' && event.key !== 'ArrowRight') return
-
-  const target = event.target as HTMLElement | null
-  const isTyping = target?.matches(
-    'textarea, select, [contenteditable="true"], input:not([type="radio"], [type="range"])'
-  )
-  if (isTyping) return
-
-  const inMenu = Boolean(target?.closest('[role="menu"], [role="listbox"]'))
-  if (inMenu) return
-
-  if (document.querySelector('[role="dialog"], [role="alertdialog"]')) return
-
-  event.preventDefault()
-
-  if (event.key === 'ArrowRight') {
-    goNext()
-    return
-  }
-
-  goPrevious()
-}
-
-function measureStage() {
-  const element = stageRef.value
-  if (!element) return
-
-  const rect = element.getBoundingClientRect()
-  const nextWidth = Math.round(rect.width)
-  const nextHeight = Math.round(rect.height)
-
-  if (nextWidth !== stageSize.width) {
-    stageSize.width = nextWidth
-  }
-
-  if (nextHeight !== stageSize.height) {
-    stageSize.height = nextHeight
-  }
-}
-
-onMounted(() => {
-  measureStage()
-
-  if (stageRef.value && typeof ResizeObserver !== 'undefined') {
-    resizeObserver = new ResizeObserver(measureStage)
-    resizeObserver.observe(stageRef.value)
-  }
-
-  window.addEventListener('keydown', handleKeydown)
-  window.addEventListener('pointerup', handleStagePointerUp)
-  window.addEventListener('pointercancel', handleStagePointerCancel)
-})
-
-onBeforeUnmount(() => {
-  resizeObserver?.disconnect()
-  resizeObserver = null
-  window.removeEventListener('keydown', handleKeydown)
-  window.removeEventListener('pointerup', handleStagePointerUp)
-  window.removeEventListener('pointercancel', handleStagePointerCancel)
-})
 </script>
 
 <template>

@@ -551,7 +551,14 @@
         "studio": "Sombre",
         "paper": "Papier",
         "white": "Blanc"
-      }
+      },
+      "previewHeading": "Aperçu · Carrousel social (ZIP)",
+      "previewMeta": "Diapositive {current} sur {total} · {width} × {height} px · Fond {backdrop}",
+      "exactPreviewBadge": "Aperçu exact d'export · {aspect}",
+      "previewLabel": "Aperçu du carrousel social",
+      "previousSlide": "Diapositive précédente",
+      "nextSlide": "Diapositive suivante",
+      "slidesLabel": "Diapositives du carrousel"
     },
     "sheetAlt": "Aperçu de la feuille A4 du fanzine",
     "cut": "couper",

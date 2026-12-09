@@ -551,7 +551,14 @@
         "studio": "Escuro",
         "paper": "Papel",
         "white": "Branco"
-      }
+      },
+      "previewHeading": "Prévia · Carrossel social (ZIP)",
+      "previewMeta": "Slide {current} de {total} · {width} × {height} px · Fundo {backdrop}",
+      "exactPreviewBadge": "Prévia exata de exportação · {aspect}",
+      "previewLabel": "Prévia do carrossel social",
+      "previousSlide": "Slide anterior",
+      "nextSlide": "Próximo slide",
+      "slidesLabel": "Slides do carrossel"
     },
     "sheetAlt": "Pré-visualização da folha A4 do fanzine",
     "cut": "corte",

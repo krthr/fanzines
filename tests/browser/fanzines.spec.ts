@@ -1222,7 +1222,7 @@ test.group('Fanzines editor', () => {
     assert.equal(await spreadsButton.getAttribute('aria-pressed'), 'true')
   })
 
-  test('selects the social carousel format, switches preview to Reader, and updates the top-bar CTA to Download ZIP', async ({
+  test('selects the social carousel format, shows the WYSIWYG social preview, and updates the top-bar CTA to Download ZIP', async ({
     visit,
     route,
     assert,
@@ -1232,6 +1232,7 @@ test.group('Fanzines editor', () => {
 
     await page.getByRole('button', { name: 'Review and print', exact: true }).click()
     await page.assertVisible(page.getByTestId('sheet-preview'))
+    await page.assertVisible(page.getByRole('group', { name: 'Review view', exact: true }))
 
     const socialOption = page
       .getByRole('radiogroup', { name: 'Export format', exact: true })
@@ -1239,9 +1240,243 @@ test.group('Fanzines editor', () => {
     await socialOption.click()
 
     assert.equal(await socialOption.getAttribute('aria-checked'), 'true')
-    await page.assertVisible(page.getByTestId('reader-preview'))
+    await page.assertVisible(page.getByTestId('social-preview'))
+    await page.assertNotVisible(page.getByTestId('reader-preview'))
+    await page.assertNotVisible(page.getByTestId('sheet-preview'))
+    await page.assertNotVisible(page.getByRole('group', { name: 'Review view', exact: true }))
+    await page.assertVisible(
+      page.getByRole('heading', { name: 'Preview · Social carousel (ZIP)', exact: true })
+    )
+    await page.assertVisible(
+      page.getByText('Slide 1 of 5 · 1080 × 1350 px · Dark backdrop', { exact: true })
+    )
+    await page.assertVisible(page.getByText('Exact export preview · 4:5', { exact: true }))
+    await page.assertVisible(page.getByText('01-cover.png', { exact: true }))
     await page.assertVisible(page.getByText('Reading order is correct', { exact: true }))
     await page.assertVisible(page.getByRole('button', { name: 'Download ZIP', exact: true }))
+
+    await page
+      .getByRole('radiogroup', { name: 'Export format', exact: true })
+      .getByRole('radio', { name: 'Digital PDF', exact: true })
+      .click()
+    await page.assertVisible(page.getByTestId('reader-preview'))
+    await page.assertNotVisible(page.getByTestId('social-preview'))
+    await page.assertVisible(page.getByRole('group', { name: 'Review view', exact: true }))
+  })
+
+  test('updates social carousel preview ratio, dimensions, and backdrop live', async ({
+    visit,
+    route,
+    assert,
+  }) => {
+    const page = await visit(route('localized.editor', { locale: 'en' }))
+    await page.setViewportSize({ width: 1440, height: 900 })
+
+    await page.getByRole('button', { name: 'Review and print', exact: true }).click()
+    await page
+      .getByRole('radiogroup', { name: 'Export format', exact: true })
+      .getByRole('radio', { name: 'Social carousel (ZIP)', exact: true })
+      .click()
+
+    const slideFrame = page.getByTestId('social-slide-frame')
+    assert.equal(await slideFrame.getAttribute('data-aspect'), '4:5')
+    assert.equal(await slideFrame.getAttribute('data-backdrop'), 'studio')
+
+    const ratioGroup = page.getByRole('group', { name: 'Slide ratio', exact: true })
+    await ratioGroup.getByRole('button', { name: '1:1', exact: true }).click()
+    assert.equal(await slideFrame.getAttribute('data-aspect'), '1:1')
+    await page.assertVisible(page.getByText('Exact export preview · 1:1', { exact: true }))
+    await page.assertVisible(
+      page.getByText('Slide 1 of 5 · 1080 × 1080 px · Dark backdrop', { exact: true })
+    )
+
+    await ratioGroup.getByRole('button', { name: '9:16', exact: true }).click()
+    assert.equal(await slideFrame.getAttribute('data-aspect'), '9:16')
+    await page.assertVisible(page.getByText('Exact export preview · 9:16', { exact: true }))
+    await page.assertVisible(
+      page.getByText('Slide 1 of 5 · 1080 × 1920 px · Dark backdrop', { exact: true })
+    )
+
+    const backdropGroup = page.getByRole('group', { name: 'Backdrop', exact: true })
+    await backdropGroup.getByRole('button', { name: 'Paper', exact: true }).click()
+    assert.equal(await slideFrame.getAttribute('data-backdrop'), 'paper')
+    await page.assertVisible(
+      page.getByText('Slide 1 of 5 · 1080 × 1920 px · Paper backdrop', { exact: true })
+    )
+
+    await backdropGroup.getByRole('button', { name: 'White', exact: true }).click()
+    assert.equal(await slideFrame.getAttribute('data-backdrop'), 'white')
+    await page.assertVisible(
+      page.getByText('Slide 1 of 5 · 1080 × 1920 px · White backdrop', { exact: true })
+    )
+  })
+
+  test('steps through all five social carousel slides with arrows, pills, and keyboard', async ({
+    visit,
+    route,
+    assert,
+  }) => {
+    const page = await visit(route('localized.editor', { locale: 'en' }))
+    await page.setViewportSize({ width: 1440, height: 900 })
+
+    await page.getByRole('button', { name: 'Review and print', exact: true }).click()
+    await page
+      .getByRole('radiogroup', { name: 'Export format', exact: true })
+      .getByRole('radio', { name: 'Social carousel (ZIP)', exact: true })
+      .click()
+
+    const previousButton = page.getByRole('button', { name: 'Previous slide', exact: true })
+    const nextButton = page.getByRole('button', { name: 'Next slide', exact: true })
+
+    await page.assertVisible(page.getByTestId('social-page-front-cover'))
+    await page.assertVisible(page.getByText('01-cover.png', { exact: true }))
+    await page.assertDisabled(previousButton)
+    await page.assertNotDisabled(nextButton)
+
+    await nextButton.click()
+    await page.assertVisible(page.getByTestId('social-page-p1'))
+    await page.assertVisible(page.getByTestId('social-page-p2'))
+    await page.assertVisible(page.getByText('02-spread-1-2.png', { exact: true }))
+    await page.assertVisible(
+      page.getByText('Slide 2 of 5 · 1080 × 1350 px · Dark backdrop', { exact: true })
+    )
+    await page.assertNotDisabled(previousButton)
+
+    await nextButton.click()
+    await page.assertVisible(page.getByTestId('social-page-p3'))
+    await page.assertVisible(page.getByTestId('social-page-p4'))
+    await page.assertVisible(page.getByText('03-spread-3-4.png', { exact: true }))
+
+    await nextButton.click()
+    await page.assertVisible(page.getByTestId('social-page-p5'))
+    await page.assertVisible(page.getByTestId('social-page-p6'))
+    await page.assertVisible(page.getByText('04-spread-5-6.png', { exact: true }))
+
+    await nextButton.click()
+    await page.assertVisible(page.getByTestId('social-page-back-cover'))
+    await page.assertVisible(page.getByText('05-back-cover.png', { exact: true }))
+    await page.assertDisabled(nextButton)
+
+    await previousButton.click()
+    await page.assertVisible(page.getByText('04-spread-5-6.png', { exact: true }))
+
+    const spreadOneTwoButton = page.getByRole('button', { name: 'Pages 1–2', exact: true })
+    await spreadOneTwoButton.click()
+    assert.equal(await spreadOneTwoButton.getAttribute('aria-pressed'), 'true')
+    await page.assertVisible(page.getByText('02-spread-1-2.png', { exact: true }))
+
+    await page.keyboard.press('ArrowRight')
+    await page.assertVisible(page.getByText('03-spread-3-4.png', { exact: true }))
+
+    await page.keyboard.press('ArrowLeft')
+    await page.assertVisible(page.getByText('02-spread-1-2.png', { exact: true }))
+  })
+
+  test('returns to design mode on the clicked page from social carousel preview', async ({
+    visit,
+    route,
+  }) => {
+    const page = await visit(route('localized.editor', { locale: 'en' }))
+    await page.setViewportSize({ width: 1440, height: 900 })
+
+    await page.getByRole('button', { name: 'Review and print', exact: true }).click()
+    await page
+      .getByRole('radiogroup', { name: 'Export format', exact: true })
+      .getByRole('radio', { name: 'Social carousel (ZIP)', exact: true })
+      .click()
+
+    await page.getByRole('button', { name: 'Pages 1–2', exact: true }).click()
+    await page.getByRole('button', { name: 'Edit page 2', exact: true }).click()
+
+    await page.assertVisible(page.getByRole('heading', { name: 'Page 2', exact: true }))
+    await page.assertNotVisible(page.getByTestId('social-preview'))
+  })
+
+  test('turns social carousel slides on horizontal swipe without leaving review', async ({
+    visit,
+    route,
+  }) => {
+    const page = await visit(route('localized.editor', { locale: 'en' }))
+    await page.setViewportSize({ width: 1440, height: 900 })
+
+    await page.getByRole('button', { name: 'Review and print', exact: true }).click()
+    await page
+      .getByRole('radiogroup', { name: 'Export format', exact: true })
+      .getByRole('radio', { name: 'Social carousel (ZIP)', exact: true })
+      .click()
+
+    await page.getByTestId('social-page-front-cover').dragTo(page.getByTestId('page-tile-p1'))
+
+    await page.assertVisible(page.getByTestId('social-preview'))
+    await page.assertVisible(page.getByTestId('social-page-p1'))
+    await page.assertVisible(page.getByTestId('social-page-p2'))
+    await page.assertVisible(page.getByText('02-spread-1-2.png', { exact: true }))
+  })
+
+  test('does not turn social carousel slides when dragging across the slide filename', async ({
+    visit,
+    route,
+  }) => {
+    const page = await visit(route('localized.editor', { locale: 'en' }))
+    await page.setViewportSize({ width: 1440, height: 900 })
+
+    await page.getByRole('button', { name: 'Review and print', exact: true }).click()
+    await page
+      .getByRole('radiogroup', { name: 'Export format', exact: true })
+      .getByRole('radio', { name: 'Social carousel (ZIP)', exact: true })
+      .click()
+
+    await page.getByTestId('social-slide-filename').dragTo(page.getByTestId('page-tile-p1'))
+
+    await page.assertVisible(page.getByTestId('social-page-front-cover'))
+    await page.assertVisible(page.getByText('01-cover.png', { exact: true }))
+  })
+
+  test('ignores social carousel arrow keys while the carousel ready dialog is open', async ({
+    visit,
+    route,
+  }) => {
+    const page = await visit(route('localized.editor', { locale: 'en' }))
+    await page.setViewportSize({ width: 1440, height: 900 })
+
+    await page.getByRole('button', { name: 'Review and print', exact: true }).click()
+    await page
+      .getByRole('radiogroup', { name: 'Export format', exact: true })
+      .getByRole('radio', { name: 'Social carousel (ZIP)', exact: true })
+      .click()
+    await page.assertVisible(page.getByText('01-cover.png', { exact: true }))
+
+    await Promise.all([
+      page.waitForEvent('download'),
+      page.getByRole('button', { name: 'Download ZIP', exact: true }).click(),
+    ])
+    const dialog = page.getByRole('dialog', { name: 'Your carousel ZIP is ready', exact: true })
+    await page.assertVisible(dialog)
+
+    await page.keyboard.press('ArrowRight')
+    await dialog.getByRole('button', { name: 'Close', exact: true }).click()
+    await page.assertNotVisible(dialog)
+    await page.assertVisible(page.getByText('01-cover.png', { exact: true }))
+  })
+
+  test('navigates the social carousel preview on a mobile viewport', async ({ visit, route }) => {
+    const page = await visit(route('localized.editor', { locale: 'en' }))
+    await page.setViewportSize({ width: 390, height: 844 })
+
+    await page.getByRole('button', { name: 'Review', exact: true }).click()
+    await page
+      .getByRole('radiogroup', { name: 'Export format', exact: true })
+      .getByRole('radio', { name: 'Social carousel (ZIP)', exact: true })
+      .click()
+
+    await page.assertVisible(page.getByTestId('social-preview'))
+    await page.assertVisible(page.getByText('Exact export preview · 4:5', { exact: true }))
+    await page.assertVisible(page.getByText('01-cover.png', { exact: true }))
+
+    await page.getByRole('button', { name: 'Next slide', exact: true }).click()
+    await page.assertVisible(page.getByTestId('social-page-p1'))
+    await page.assertVisible(page.getByTestId('social-page-p2'))
+    await page.assertVisible(page.getByText('02-spread-1-2.png', { exact: true }))
   })
 
   test('downloads a 4:5 social carousel ZIP containing 5 valid 1080x1350 PNG slides in reading order', async ({
@@ -1542,7 +1777,11 @@ test.group('Fanzines editor', () => {
     await page.assertVisible(page.getByRole('heading', { name: 'Front cover', exact: true }))
 
     await page.getByRole('button', { name: 'Review and print', exact: true }).click()
-    await page.assertVisible(page.getByTestId('reader-preview'))
+    await page.assertVisible(page.getByTestId('social-preview'))
+    await page.assertVisible(page.getByText('Exact export preview · 1:1', { exact: true }))
+    await page.assertVisible(
+      page.getByText('Slide 1 of 5 · 1080 × 1080 px · Paper backdrop', { exact: true })
+    )
     assert.equal(await socialOption.getAttribute('aria-checked'), 'true')
     assert.equal(await squareButton.getAttribute('aria-pressed'), 'true')
     assert.equal(await paperBackdropButton.getAttribute('aria-pressed'), 'true')
