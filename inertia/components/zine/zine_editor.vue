@@ -20,7 +20,7 @@ import ZineToggle from '~/components/zine/zine_toggle.vue'
 import AddShapeMenu from '~/components/zine/add_shape_menu.vue'
 import Icon from '~/components/ui/icon.vue'
 import Drawer from '~/components/ui/drawer.vue'
-import { PAGE_IDS, type ShapeKind } from '~/types/zine'
+import { PAGE_IDS, isFillableShapeElement, type ShapeKind } from '~/types/zine'
 import { PANEL_SIZE_LABEL } from '~/utils/zine_layout'
 import { getZineTemplate } from '~/utils/zine_templates'
 import { useZineStore } from '~/composables/use_zine_store'
@@ -45,6 +45,7 @@ type ShapeInputMethod = 'top_bar' | 'mobile_bar'
 
 const {
   state,
+  currentPageElements,
   elementCount,
   selectedElement,
   addTextElement,
@@ -59,7 +60,8 @@ const { canInstall, promptInstall } = usePwa()
 const { pageLabel, pagePlace } = useZinePageLabels()
 const { trackZineEvent } = useZineAnalytics()
 const { processImageFiles } = useZineImageImport()
-const { isDragActive, markDragEnter, markDragLeave, resetDrag } = useZineDragState()
+const { isDragActive, isShapeImageDrag, markDragEnter, markDragLeave, resetDrag } =
+  useZineDragState()
 const { removeSelected } = useZineElementActions()
 const { isExporting, lastExportFormat, exportError, exportPdf } = useZineExport()
 const { selectTrackedPage } = useTrackedZinePageSelection()
@@ -133,6 +135,16 @@ const pageMeta = computed(() => {
 
 // Eight ticks in reading order; a tick fills when its page holds an element.
 const pageTicks = computed(() => PAGE_IDS.map((pageId) => filledPageIds.value.includes(pageId)))
+
+const hasFillableShapeOnPage = computed(() =>
+  currentPageElements.value.some(isFillableShapeElement)
+)
+
+// When dragging a single image over a page that has fillable shapes, keep the canvas
+// visible so the user can drop directly into a rectangle or circle.
+const showDesignDropOverlay = computed(
+  () => isDragActive.value && !isShapeImageDrag(hasFillableShapeOnPage.value)
+)
 
 // Only shortcuts that exist are listed.
 const hints = computed(() => {
@@ -585,7 +597,7 @@ onBeforeUnmount(() => {
             @request-upload="openFilePicker"
             @add-text="handleAddTextElement('empty_state_link')"
           />
-          <DropOverlay v-if="isDragActive" />
+          <DropOverlay v-if="showDesignDropOverlay" />
         </div>
 
         <!-- The row keeps its height when empty so the page does not jump on select. -->

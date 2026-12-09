@@ -1,4 +1,4 @@
-import { statSync } from 'node:fs'
+import { readFileSync, statSync } from 'node:fs'
 import { test } from '@japa/runner'
 import app from '@adonisjs/core/services/app'
 import {
@@ -1721,6 +1721,188 @@ test.group('Fanzines editor', () => {
     assert.equal(download.suggestedFilename(), 'fanzine-a4.pdf')
     assert.isNotNull(downloadPath)
     assert.isAbove(statSync(downloadPath!).size, 1000)
+  })
+
+  test('fills a rectangle with an image from the inspector and applies a filter', async ({
+    visit,
+    route,
+    assert,
+  }) => {
+    const page = await visit(route('localized.editor', { locale: 'en' }))
+    await page.setViewportSize({ width: 1440, height: 900 })
+    const fixturePath = app.makePath('tests/fixtures/blue-600x300.png')
+
+    await page.getByRole('button', { name: 'Shape', exact: true }).click()
+    await page.getByRole('menuitem', { name: 'Rectangle', exact: true }).click()
+    await page.assertVisible(page.getByRole('heading', { name: 'Rectangle', exact: true }))
+
+    const fileChooserPromise = page.waitForEvent('filechooser')
+    await page.getByRole('button', { name: 'Fill with image', exact: true }).click()
+    const fileChooser = await fileChooserPromise
+    await fileChooser.setFiles(fixturePath)
+
+    await page.assertVisible(page.getByText('blue-600x300.png', { exact: true }))
+    await page.assertVisible(page.getByRole('button', { name: 'Replace image', exact: true }))
+
+    const risographRadio = page
+      .getByRole('radiogroup', { name: 'Image filter', exact: true })
+      .getByRole('radio', { name: 'Risograph', exact: true })
+    await risographRadio.click({ force: true })
+    assert.isTrue(await risographRadio.isChecked())
+
+    const risoBlueRadio = page
+      .getByRole('radiogroup', { name: 'Risograph ink color', exact: true })
+      .getByRole('radio', { name: 'Riso blue', exact: true })
+    await risoBlueRadio.click({ force: true })
+    assert.isTrue(await risoBlueRadio.isChecked())
+  })
+
+  test('fills a circle with an image, allows removing its border, and restores a border when the image is removed', async ({
+    visit,
+    route,
+    assert,
+  }) => {
+    const page = await visit(route('localized.editor', { locale: 'en' }))
+    await page.setViewportSize({ width: 1440, height: 900 })
+    const fixturePath = app.makePath('tests/fixtures/blue-600x300.png')
+
+    await page.getByRole('button', { name: 'Shape', exact: true }).click()
+    await page.getByRole('menuitem', { name: 'Circle', exact: true }).click()
+    await page.assertVisible(page.getByRole('heading', { name: 'Circle', exact: true }))
+
+    const fileChooserPromise = page.waitForEvent('filechooser')
+    await page.getByRole('button', { name: 'Fill with image', exact: true }).click()
+    const fileChooser = await fileChooserPromise
+    await fileChooser.setFiles(fixturePath)
+
+    await page.assertVisible(page.getByText('blue-600x300.png', { exact: true }))
+
+    const noBorderRadio = page
+      .getByRole('radiogroup', { name: 'Border color', exact: true })
+      .getByRole('radio', { name: 'No border', exact: true })
+    assert.isFalse(await noBorderRadio.isDisabled())
+    await noBorderRadio.click({ force: true })
+    assert.isTrue(await noBorderRadio.isChecked())
+
+    await page.getByRole('button', { name: 'Remove image', exact: true }).click()
+    await page.assertVisible(page.getByRole('button', { name: 'Fill with image', exact: true }))
+    assert.isFalse(await noBorderRadio.isChecked())
+  })
+
+  test('replaces a shape image fill with a solid color fill', async ({ visit, route, assert }) => {
+    const page = await visit(route('localized.editor', { locale: 'en' }))
+    await page.setViewportSize({ width: 1440, height: 900 })
+    const fixturePath = app.makePath('tests/fixtures/blue-600x300.png')
+
+    await page.getByRole('button', { name: 'Shape', exact: true }).click()
+    await page.getByRole('menuitem', { name: 'Rectangle', exact: true }).click()
+
+    const fileChooserPromise = page.waitForEvent('filechooser')
+    await page.getByRole('button', { name: 'Fill with image', exact: true }).click()
+    const fileChooser = await fileChooserPromise
+    await fileChooser.setFiles(fixturePath)
+
+    await page.assertVisible(page.getByRole('button', { name: 'Replace image', exact: true }))
+
+    const orangeFillRadio = page
+      .getByRole('radiogroup', { name: 'Shape fill', exact: true })
+      .getByRole('radio', { name: 'Orange', exact: true })
+    await orangeFillRadio.click({ force: true })
+
+    assert.isTrue(await orangeFillRadio.isChecked())
+    await page.assertVisible(page.getByRole('button', { name: 'Fill with image', exact: true }))
+    await page.assertNotVisible(page.getByRole('radiogroup', { name: 'Image filter', exact: true }))
+  })
+
+  test('fills a shape when dropping a single image file onto it on the canvas', async ({
+    visit,
+    route,
+  }) => {
+    const page = await visit(route('localized.editor', { locale: 'en' }))
+    await page.setViewportSize({ width: 1440, height: 900 })
+    const fixturePath = app.makePath('tests/fixtures/blue-600x300.png')
+    const fixtureBytes = Array.from(readFileSync(fixturePath))
+
+    await page.getByRole('button', { name: 'Shape', exact: true }).click()
+    await page.getByRole('menuitem', { name: 'Rectangle', exact: true }).click()
+    await page.assertVisible(page.getByRole('heading', { name: 'Rectangle', exact: true }))
+
+    // Drop the PNG onto the center of the active page, where the new rectangle sits.
+    const activePage = page.getByTestId('active-page')
+    const box = await activePage.boundingBox()
+    if (!box) throw new Error('Expected active page bounding box')
+
+    const centerX = box.x + box.width / 2
+    const centerY = box.y + box.height / 2
+
+    const dataTransfer = await page.evaluateHandle((bytes: number[]) => {
+      const BrowserDataTransfer = (
+        globalThis as unknown as {
+          DataTransfer: new () => { items: { add: (file: File) => void } }
+        }
+      ).DataTransfer
+      const dt = new BrowserDataTransfer()
+      const file = new File([new Uint8Array(bytes)], 'blue-600x300.png', { type: 'image/png' })
+      dt.items.add(file)
+      return dt
+    }, fixtureBytes)
+
+    await activePage.dispatchEvent('dragenter', {
+      dataTransfer,
+      clientX: centerX,
+      clientY: centerY,
+    })
+    await activePage.dispatchEvent('dragover', {
+      dataTransfer,
+      clientX: centerX,
+      clientY: centerY,
+    })
+    await activePage.dispatchEvent('drop', {
+      dataTransfer,
+      clientX: centerX,
+      clientY: centerY,
+    })
+
+    await page.assertVisible(page.getByRole('heading', { name: 'Rectangle', exact: true }))
+    await page.assertVisible(page.getByText('blue-600x300.png', { exact: true }))
+    await page.assertVisible(page.getByRole('button', { name: 'Replace image', exact: true }))
+  })
+
+  test('exports a PDF containing an image-filled shape', async ({ visit, route, assert }) => {
+    const page = await visit(route('localized.editor', { locale: 'en' }))
+    await page.setViewportSize({ width: 1440, height: 900 })
+    const fixturePath = app.makePath('tests/fixtures/blue-600x300.png')
+
+    await page.getByRole('button', { name: 'Shape', exact: true }).click()
+    await page.getByRole('menuitem', { name: 'Circle', exact: true }).click()
+
+    const fileChooserPromise = page.waitForEvent('filechooser')
+    await page.getByRole('button', { name: 'Fill with image', exact: true }).click()
+    const fileChooser = await fileChooserPromise
+    await fileChooser.setFiles(fixturePath)
+
+    await page.assertVisible(page.getByText('blue-600x300.png', { exact: true }))
+
+    await page.getByRole('button', { name: 'Review and print', exact: true }).click()
+    await page
+      .getByRole('radiogroup', { name: 'Export format', exact: true })
+      .getByRole('radio', { name: 'Digital PDF', exact: true })
+      .click()
+
+    const [download] = await Promise.all([
+      page.waitForEvent('download'),
+      page.getByRole('button', { name: 'Download digital PDF', exact: true }).click(),
+    ])
+    const downloadPath = await download.path()
+
+    assert.equal(download.suggestedFilename(), 'fanzine-digital.pdf')
+    assert.isNotNull(downloadPath)
+
+    // The centered circle on front-cover carries the solid blue fixture; page 1 stays white.
+    const pdf = inspectPdf(downloadPath!)
+    assert.equal(pdf.pageCount, 8)
+    assert.equal(pdf.pages[0].images[0]?.centerHex, '#2f5bea')
+    assert.equal(pdf.pages[1].images[0]?.centerHex, '#ffffff')
   })
 })
 

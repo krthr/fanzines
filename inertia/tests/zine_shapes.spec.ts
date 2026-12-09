@@ -1,4 +1,6 @@
 import { test } from '@japa/runner'
+import type { Context } from 'konva/lib/Context'
+import type { Shape } from 'konva/lib/Shape'
 import {
   NO_PAINT,
   PATTERN_KINDS,
@@ -6,6 +8,7 @@ import {
   type LineElement,
   type PatternElement,
   type RectElement,
+  type ZineElement,
 } from '../types/zine.js'
 import { PAGE_H, PAGE_W, mmToUnits, unitsToMm } from '../utils/zine_layout.js'
 import {
@@ -15,12 +18,17 @@ import {
   SHAPE_INK,
   circleNodeConfig,
   createShapeDraft,
+  findFillableShapeAtPoint,
+  getCoverImageBox,
   getLineDash,
   getPatternGeometry,
   hasPaint,
+  hasShapeFill,
+  isPointInFillableShape,
   lineNodeConfig,
   patternNodeConfig,
   rectNodeConfig,
+  type ShapeImageSource,
 } from '../utils/zine_shapes.js'
 
 test.group('zineShapes', () => {
@@ -170,5 +178,165 @@ test.group('zineShapes', () => {
     const dotConfig = patternNodeConfig(pattern)
     assert.equal(dotConfig.fill, '#9c968b')
     assert.isUndefined(dotConfig.stroke)
+  })
+
+  test('detects color and image fills on fillable shapes', ({ assert }) => {
+    assert.isFalse(hasShapeFill({ fill: NO_PAINT }))
+    assert.isTrue(hasShapeFill({ fill: '#d25a36' }))
+    assert.isTrue(
+      hasShapeFill({
+        fill: NO_PAINT,
+        fillImage: { src: 'blob:photo', naturalWidth: 600, naturalHeight: 300 },
+      })
+    )
+  })
+
+  test('computes centered cover rectangles for image fills', ({ assert }) => {
+    const landscapeInSquare = getCoverImageBox(600, 300, 100, 100)
+    assert.closeTo(landscapeInSquare.x, -50, 1e-8)
+    assert.closeTo(landscapeInSquare.y, 0, 1e-8)
+    assert.closeTo(landscapeInSquare.width, 200, 1e-8)
+    assert.closeTo(landscapeInSquare.height, 100, 1e-8)
+
+    const portraitInWide = getCoverImageBox(300, 600, 200, 100)
+    assert.closeTo(portraitInWide.x, 0, 1e-8)
+    assert.closeTo(portraitInWide.y, -150, 1e-8)
+    assert.closeTo(portraitInWide.width, 200, 1e-8)
+    assert.closeTo(portraitInWide.height, 400, 1e-8)
+
+    const zeroGuard = getCoverImageBox(0, 100, 80, 60)
+    assert.deepEqual(zeroGuard, { x: 0, y: 0, width: 80, height: 60 })
+  })
+
+  test('hit-tests axis-aligned and rotated rectangles and circles in stacking order', ({
+    assert,
+  }) => {
+    const rect: RectElement = {
+      id: 'rect-1',
+      pageId: 'p1',
+      type: 'rect',
+      x: 100,
+      y: 100,
+      width: 100,
+      height: 50,
+      rotation: 0,
+      opacity: 1,
+      fill: NO_PAINT,
+      stroke: SHAPE_INK,
+      strokeWidth: DEFAULT_STROKE_WIDTH,
+    }
+    const rotatedRect: RectElement = { ...rect, id: 'rect-rot', rotation: 90 }
+    const circle: CircleElement = {
+      id: 'circle-1',
+      pageId: 'p1',
+      type: 'circle',
+      x: 100,
+      y: 100,
+      width: 100,
+      height: 100,
+      rotation: 0,
+      opacity: 1,
+      fill: NO_PAINT,
+      stroke: SHAPE_INK,
+      strokeWidth: DEFAULT_STROKE_WIDTH,
+    }
+    const line: LineElement = {
+      id: 'line-1',
+      pageId: 'p1',
+      type: 'line',
+      x: 100,
+      y: 120,
+      width: 100,
+      height: 0,
+      rotation: 0,
+      opacity: 1,
+      stroke: SHAPE_INK,
+      strokeWidth: DEFAULT_STROKE_WIDTH,
+    }
+
+    assert.isTrue(isPointInFillableShape(rect, 150, 125))
+    assert.isFalse(isPointInFillableShape(rect, 210, 125))
+
+    // Rotated 90° clockwise around (100, 100): occupies x in [50, 100], y in [100, 200].
+    assert.isTrue(isPointInFillableShape(rotatedRect, 75, 160))
+    assert.isFalse(isPointInFillableShape(rotatedRect, 150, 125))
+
+    // Circle center is (150, 150) with radius 50; corner (105, 105) is outside the circle.
+    assert.isTrue(isPointInFillableShape(circle, 150, 150))
+    assert.isFalse(isPointInFillableShape(circle, 105, 105))
+
+    const elements: ZineElement[] = [rect, circle, line]
+    assert.equal(findFillableShapeAtPoint(elements, 150, 125)?.id, 'circle-1')
+    assert.equal(findFillableShapeAtPoint(elements, 105, 105)?.id, 'rect-1')
+    assert.isNull(findFillableShapeAtPoint(elements, 10, 10))
+  })
+
+  test('clips and cover-draws fillImageSource in rect and circle sceneFunc', ({ assert }) => {
+    const fakeImage = { naturalWidth: 600, naturalHeight: 300, width: 600, height: 300 }
+    const rect: RectElement = {
+      id: 'r-img',
+      pageId: 'p1',
+      type: 'rect',
+      x: 0,
+      y: 0,
+      width: 100,
+      height: 100,
+      rotation: 0,
+      opacity: 1,
+      fill: NO_PAINT,
+      fillImage: { src: 'blob:photo', naturalWidth: 600, naturalHeight: 300 },
+      stroke: SHAPE_INK,
+      strokeWidth: DEFAULT_STROKE_WIDTH,
+    }
+    const config = rectNodeConfig(rect, fakeImage as unknown as ShapeImageSource)
+
+    assert.isTrue(config.fillEnabled)
+    assert.isUndefined(config.fill)
+    assert.strictEqual(config.fillImageSource, fakeImage as unknown as ShapeImageSource)
+
+    const calls: string[] = []
+    let drawnArgs: unknown[] = []
+    const fakeContext = {
+      save: () => calls.push('save'),
+      restore: () => calls.push('restore'),
+      beginPath: () => calls.push('beginPath'),
+      rect: () => calls.push('rect'),
+      closePath: () => calls.push('closePath'),
+      clip: () => calls.push('clip'),
+      drawImage: (...args: unknown[]) => {
+        calls.push('drawImage')
+        drawnArgs = args
+      },
+      strokeShape: () => calls.push('strokeShape'),
+      fillStrokeShape: () => calls.push('fillStrokeShape'),
+    } as unknown as Context
+    const fakeShape = {
+      width: () => 100,
+      height: () => 100,
+      getAttr: (key: string) => (key === 'fillImageSource' ? fakeImage : undefined),
+      hasStroke: () => true,
+    } as unknown as Shape
+
+    config.sceneFunc(fakeContext, fakeShape)
+
+    assert.deepEqual(calls, [
+      'save',
+      'beginPath',
+      'rect',
+      'closePath',
+      'clip',
+      'drawImage',
+      'restore',
+      'beginPath',
+      'rect',
+      'closePath',
+      'strokeShape',
+    ])
+    assert.deepEqual(drawnArgs, [fakeImage, -50, 0, 200, 100])
+
+    const circle: CircleElement = { ...rect, id: 'c-img', type: 'circle', stroke: NO_PAINT }
+    const circleConfig = circleNodeConfig(circle, fakeImage as unknown as ShapeImageSource)
+    assert.isTrue(circleConfig.fillEnabled)
+    assert.isFalse(circleConfig.strokeEnabled)
   })
 })

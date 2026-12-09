@@ -2,15 +2,7 @@
 import { computed, ref, useId } from 'vue'
 import type { CSSProperties } from 'vue'
 import { useI18n } from '~/composables/use_i18n'
-import {
-  DEFAULT_RISOGRAPH_COLOR,
-  IMAGE_FILTERS,
-  RISOGRAPH_COLORS,
-  type ImageFilter,
-  type PatternKind,
-  type ZineElement,
-} from '~/types/zine'
-import { RISOGRAPH_COLOR_NAMES } from '~/utils/image_filters'
+import { isFillableShapeElement, type PatternKind, type ZineElement } from '~/types/zine'
 import {
   PAGE_H,
   PAGE_W,
@@ -20,10 +12,18 @@ import {
   unitsToMm,
   unitsToPt,
 } from '~/utils/zine_layout'
-import { MIN_PATTERN_SPACING, PATTERN_PRESETS, hasPaint } from '~/utils/zine_shapes'
+import {
+  DEFAULT_STROKE_WIDTH,
+  MIN_PATTERN_SPACING,
+  PATTERN_PRESETS,
+  hasPaint,
+  hasShapeFill,
+} from '~/utils/zine_shapes'
 import { useZineStore } from '~/composables/use_zine_store'
+import { useZineImageImport } from '~/composables/use_zine_image_import'
 import ColorPicker from '~/components/zine/color_picker.vue'
 import FontPicker from '~/components/zine/font_picker.vue'
+import ImageFilterPicker, { type ImageFilterPatch } from '~/components/zine/image_filter_picker.vue'
 import PageBackgroundPanel from '~/components/zine/page_background_panel.vue'
 import PageLayoutPicker from '~/components/zine/page_layout_picker.vue'
 import ZineStarterPicker from '~/components/zine/zine_starter_picker.vue'
@@ -86,7 +86,14 @@ const measureFields: Array<{ key: MeasureKey; min: number; max: number }> = [
 ]
 
 const { t } = useI18n()
-const { selectedElement, updateElement } = useZineStore()
+const {
+  selectedElement,
+  updateElement,
+  setShapeColorFill,
+  clearShapeImageFill,
+  updateShapeFillImage,
+} = useZineStore()
+const { applyImageFileToShape } = useZineImageImport()
 const {
   coverPage,
   containPage,
@@ -103,6 +110,7 @@ const {
 
 // Names the radio groups, so each one is a single Tab stop with arrow keys.
 const groupId = useId()
+const shapeImageInput = ref<HTMLInputElement | null>(null)
 
 // "Medidas exactas" starts closed.
 const measuresOpen = ref(false)
@@ -124,17 +132,10 @@ const visibleMeasureFields = computed(() =>
     : measureFields
 )
 
-const isPaintedShape = computed(
-  () => selectedElement.value?.type === 'rect' || selectedElement.value?.type === 'circle'
-)
-
-const risographColorLabels = computed<Record<string, string>>(() =>
-  Object.fromEntries(
-    RISOGRAPH_COLORS.map((hex) => [
-      hex,
-      t(`editor.inspector.risographColors.${RISOGRAPH_COLOR_NAMES[hex]}`),
-    ])
-  )
+const selectedFillableShape = computed(() =>
+  selectedElement.value && isFillableShapeElement(selectedElement.value)
+    ? selectedElement.value
+    : null
 )
 
 const opacityPercent = computed(() => Math.round((selectedElement.value?.opacity ?? 1) * 100))
@@ -277,29 +278,55 @@ function setPattern(kind: PatternKind) {
   patch({ pattern: kind, ...PATTERN_PRESETS[kind] })
 }
 
-function imageFilter(element: ZineElement): ImageFilter {
-  if (element.type !== 'image') return 'none'
-  return element.filter ?? 'none'
-}
-
-function setImageFilter(filter: ImageFilter) {
+function setImageFilter(filterPatch: ImageFilterPatch) {
   const element = selectedElement.value
   if (element?.type !== 'image') return
+  patch(filterPatch)
+}
 
-  if (filter === 'none') {
-    patch({ filter: undefined })
+function setShapeFillColor(color: string) {
+  const shape = selectedFillableShape.value
+  if (!shape) return
+  setShapeColorFill(shape.id, color)
+}
+
+function setShapeStroke(color: string) {
+  const element = selectedElement.value
+  if (!element) return
+
+  if (isFillableShapeElement(element) && hasPaint(color) && element.strokeWidth <= 0) {
+    patch({ stroke: color, strokeWidth: DEFAULT_STROKE_WIDTH })
     return
   }
 
-  if (filter === 'risograph') {
-    patch({
-      filter,
-      risographColor: element.risographColor ?? DEFAULT_RISOGRAPH_COLOR,
-    })
-    return
-  }
+  patch({ stroke: color })
+}
 
-  patch({ filter })
+function openShapeImagePicker() {
+  shapeImageInput.value?.click()
+}
+
+async function handleShapeImageChange(event: Event) {
+  const input = event.target as HTMLInputElement
+  const file = input.files?.[0]
+  input.value = ''
+
+  const shape = selectedFillableShape.value
+  if (!file || !shape) return
+
+  await applyImageFileToShape(shape.id, file, { inputMethod: 'shape_inspector' })
+}
+
+function removeShapeImage() {
+  const shape = selectedFillableShape.value
+  if (!shape) return
+  clearShapeImageFill(shape.id)
+}
+
+function patchShapeFillImage(filterPatch: ImageFilterPatch) {
+  const shape = selectedFillableShape.value
+  if (!shape) return
+  updateShapeFillImage(shape.id, filterPatch)
 }
 
 // On paper, "Fill" and "Fit" don't crop anything, so they say what they do.
@@ -310,7 +337,7 @@ function fitHint(action: 'fill' | 'fit') {
 }
 
 function strokeLabel(element: ZineElement) {
-  return element.type === 'rect' || element.type === 'circle'
+  return isFillableShapeElement(element)
     ? { label: t('editor.inspector.border'), group: t('editor.inspector.borderLabel') }
     : {
         label: t('editor.inspector.color'),
@@ -352,44 +379,11 @@ function strokeLabel(element: ZineElement) {
         </p>
       </header>
 
-      <div class="group">
-        <h3 class="group-label">
-          {{ t('editor.inspector.filter') }}
-        </h3>
-        <div class="filter-grid" role="radiogroup" :aria-label="t('editor.inspector.filterLabel')">
-          <label
-            v-for="filter in IMAGE_FILTERS"
-            :key="filter"
-            class="switch-item is-text filter-item"
-            :class="[
-              `is-filter-${filter}`,
-              { 'is-active': imageFilter(selectedElement) === filter },
-            ]"
-            :title="t(`editor.inspector.filters.${filter}`)"
-          >
-            <input
-              type="radio"
-              class="sr-only"
-              :name="`${groupId}-filter`"
-              :aria-label="t(`editor.inspector.filters.${filter}`)"
-              :checked="imageFilter(selectedElement) === filter"
-              @change="setImageFilter(filter)"
-            />
-            <span>{{ t(`editor.inspector.filters.${filter}`) }}</span>
-          </label>
-        </div>
-
-        <ColorPicker
-          v-if="selectedElement.filter === 'risograph'"
-          stacked
-          :label="t('editor.inspector.risographInk')"
-          :group-label="t('editor.inspector.risographInkLabel')"
-          :presets="RISOGRAPH_COLORS"
-          :preset-labels="risographColorLabels"
-          :model-value="selectedElement.risographColor ?? DEFAULT_RISOGRAPH_COLOR"
-          @update:model-value="patch({ risographColor: $event })"
-        />
-      </div>
+      <ImageFilterPicker
+        :filter="selectedElement.filter"
+        :risograph-color="selectedElement.risographColor"
+        @update="setImageFilter"
+      />
     </template>
 
     <template v-else-if="selectedElement.type === 'text'">
@@ -535,27 +529,85 @@ function strokeLabel(element: ZineElement) {
       </div>
 
       <!-- A shape can drop its fill or its border, not both: it would vanish from the page. -->
-      <ColorPicker
-        v-if="selectedElement.type === 'rect' || selectedElement.type === 'circle'"
-        stacked
-        :label="t('editor.inspector.fill')"
-        :group-label="t('editor.inspector.fillLabel')"
-        :none-label="t('editor.inspector.noFill')"
-        :none-disabled="!hasPaint(selectedElement.stroke)"
-        :model-value="selectedElement.fill"
-        @update:model-value="patch({ fill: $event })"
+      <div v-if="selectedFillableShape" class="group">
+        <ColorPicker
+          stacked
+          :label="t('editor.inspector.fill')"
+          :group-label="t('editor.inspector.fillLabel')"
+          :none-label="t('editor.inspector.noFill')"
+          :none-disabled="!hasPaint(selectedFillableShape.stroke)"
+          :model-value="selectedFillableShape.fillImage ? '' : selectedFillableShape.fill"
+          @update:model-value="setShapeFillColor"
+        />
+
+        <input
+          ref="shapeImageInput"
+          type="file"
+          accept="image/*"
+          class="hidden"
+          @change="handleShapeImageChange"
+        />
+
+        <div v-if="selectedFillableShape.fillImage" class="fill-image">
+          <div class="fill-image-card">
+            <img
+              :src="selectedFillableShape.fillImage.src"
+              :alt="selectedFillableShape.fillImage.fileName || t('editor.inspector.image')"
+              class="fill-image-thumb"
+            />
+            <div class="fill-image-meta">
+              <span class="file-name">
+                {{ selectedFillableShape.fillImage.fileName || t('editor.inspector.image') }}
+              </span>
+              <span class="file-size">
+                {{ selectedFillableShape.fillImage.naturalWidth }} ×
+                {{ selectedFillableShape.fillImage.naturalHeight }} px
+              </span>
+            </div>
+          </div>
+          <div class="fill-image-actions">
+            <button type="button" class="ed-btn-line" @click="openShapeImagePicker">
+              <Icon name="i-lucide-image-plus" aria-hidden="true" />
+              {{ t('editor.inspector.replaceImage') }}
+            </button>
+            <button
+              type="button"
+              class="ed-btn-line is-danger is-icon"
+              :aria-label="t('editor.inspector.removeImage')"
+              :title="t('editor.inspector.removeImage')"
+              @click="removeShapeImage"
+            >
+              <Icon name="i-lucide-x" aria-hidden="true" />
+            </button>
+          </div>
+        </div>
+
+        <button
+          v-else
+          type="button"
+          class="ed-btn-line fill-image-trigger"
+          @click="openShapeImagePicker"
+        >
+          <Icon name="i-lucide-image-plus" aria-hidden="true" />
+          {{ t('editor.inspector.fillWithImage') }}
+        </button>
+      </div>
+
+      <ImageFilterPicker
+        v-if="selectedFillableShape?.fillImage"
+        :filter="selectedFillableShape.fillImage.filter"
+        :risograph-color="selectedFillableShape.fillImage.risographColor"
+        @update="patchShapeFillImage"
       />
 
       <ColorPicker
         stacked
         :label="strokeLabel(selectedElement).label"
         :group-label="strokeLabel(selectedElement).group"
-        :none-label="isPaintedShape ? t('editor.inspector.noBorder') : undefined"
-        :none-disabled="
-          isPaintedShape && 'fill' in selectedElement && !hasPaint(selectedElement.fill)
-        "
+        :none-label="selectedFillableShape ? t('editor.inspector.noBorder') : undefined"
+        :none-disabled="Boolean(selectedFillableShape && !hasShapeFill(selectedFillableShape))"
         :model-value="selectedElement.stroke"
-        @update:model-value="patch({ stroke: $event })"
+        @update:model-value="setShapeStroke"
       />
 
       <div class="pair">
@@ -1109,51 +1161,59 @@ function strokeLabel(element: ZineElement) {
   font-weight: 500;
 }
 
-/* Image filters: two balanced rows so every locale fits without truncation. */
+/* Image fill */
 
-.filter-grid {
-  display: grid;
-  grid-template-columns: repeat(12, minmax(0, 1fr));
-  gap: 1px;
+.fill-image {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.fill-image-card {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 6px;
   border: 1px solid var(--ed-hairline);
-  background: var(--ed-hairline);
-}
-
-.filter-item {
-  height: 36px;
-  padding: 0 6px;
   background: #fff;
-  font-weight: 600;
 }
 
-.filter-item:hover:not(.is-active) {
-  background: color-mix(in srgb, var(--ink-dark) 8%, #fff);
+.fill-image-thumb {
+  flex: none;
+  width: 36px;
+  height: 36px;
+  border: 1px solid var(--ed-hairline);
+  object-fit: cover;
 }
 
-.filter-item.is-active {
-  background: var(--ink-dark);
-  color: var(--ink);
+.fill-image-meta {
+  display: flex;
+  min-width: 0;
+  flex: 1;
+  flex-direction: column;
+  gap: 3px;
+  color: var(--text-dark);
+  font-family: var(--font-type);
+  font-size: 12px;
+  line-height: 1.2;
 }
 
-.filter-item:has(:focus-visible) {
-  z-index: 1;
+.fill-image-actions {
+  display: flex;
+  gap: 8px;
 }
 
-.filter-item.is-filter-none {
-  grid-column: span 4;
+.fill-image-actions .ed-btn-line {
+  flex: 1 1 0;
 }
 
-.filter-item.is-filter-bw {
-  grid-column: span 3;
+.fill-image-actions .ed-btn-line.is-icon {
+  flex: none;
+  width: 40px;
 }
 
-.filter-item.is-filter-high-contrast {
-  grid-column: span 5;
-}
-
-.filter-item.is-filter-halftone,
-.filter-item.is-filter-risograph {
-  grid-column: span 6;
+.fill-image-trigger {
+  width: 100%;
 }
 
 /* Medidas exactas */

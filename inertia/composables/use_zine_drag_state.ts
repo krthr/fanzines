@@ -7,6 +7,8 @@ const isDragActive = ref(false)
 const dragFileCount = ref<number | null>(null)
 // The thumbnail under the pointer: a drop there starts the batch at that page.
 const dragStartPageId = ref<PageId | null>(null)
+// The fillable shape under the pointer when dragging a single image over the canvas.
+const shapeDropTargetId = ref<string | null>(null)
 let dragDepth = 0
 
 function countDraggedFiles(event: DragEvent): number | null {
@@ -40,12 +42,25 @@ export function useZineDragState() {
     isDragActive.value = false
     dragFileCount.value = null
     dragStartPageId.value = null
+    shapeDropTargetId.value = null
+  }
+
+  function isShapeImageDrag(hasFillableShapes: boolean): boolean {
+    return (
+      isDragActive.value &&
+      dragStartPageId.value === null &&
+      dragFileCount.value !== 0 &&
+      (dragFileCount.value === null || dragFileCount.value === 1) &&
+      hasFillableShapes
+    )
   }
 
   return {
     isDragActive,
     dragFileCount,
     dragStartPageId,
+    shapeDropTargetId,
+    isShapeImageDrag,
     markDragEnter,
     markDragLeave,
     resetDrag,

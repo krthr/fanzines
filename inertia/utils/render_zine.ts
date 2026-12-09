@@ -3,7 +3,13 @@ import { Shape } from 'konva/lib/Shape'
 import { Image as KonvaImage } from 'konva/lib/shapes/Image'
 import { Rect } from 'konva/lib/shapes/Rect'
 import { Text as KonvaText } from 'konva/lib/shapes/Text'
-import type { ImageElement, PageStyle, TextElement, ZineElement } from '~/types/zine'
+import type {
+  FillableShapeElement,
+  ImageElement,
+  PageStyle,
+  TextElement,
+  ZineElement,
+} from '~/types/zine'
 import { loadCachedHtmlImage } from '~/utils/zine_image_cache'
 import { getFilteredImageSource } from '~/utils/image_filters'
 import { getFontCssStack } from '~/utils/zine_fonts'
@@ -13,6 +19,7 @@ import {
   lineNodeConfig,
   patternNodeConfig,
   rectNodeConfig,
+  type ShapeImageSource,
 } from '~/utils/zine_shapes'
 
 function createImageNode(element: ImageElement, image: HTMLImageElement) {
@@ -77,6 +84,20 @@ function measureTextHeight(element: TextMeasure) {
   return height
 }
 
+async function loadShapeFillImageSource(
+  element: FillableShapeElement
+): Promise<ShapeImageSource | undefined> {
+  if (!element.fillImage) return undefined
+
+  const image = await loadCachedHtmlImage(element.fillImage.src)
+  return getFilteredImageSource(
+    image,
+    element.fillImage.src,
+    element.fillImage.filter,
+    element.fillImage.risographColor
+  )
+}
+
 export async function createElementNode(element: ZineElement) {
   switch (element.type) {
     case 'image':
@@ -84,9 +105,15 @@ export async function createElementNode(element: ZineElement) {
     case 'text':
       return createTextNode(element)
     case 'rect':
-      return new Rect({ ...rectNodeConfig(element), listening: false })
+      return new Shape({
+        ...rectNodeConfig(element, await loadShapeFillImageSource(element)),
+        listening: false,
+      })
     case 'circle':
-      return new Shape({ ...circleNodeConfig(element), listening: false })
+      return new Shape({
+        ...circleNodeConfig(element, await loadShapeFillImageSource(element)),
+        listening: false,
+      })
     case 'line':
       return new Shape({ ...lineNodeConfig(element), listening: false })
     case 'pattern':
