@@ -1,13 +1,17 @@
 <script setup lang="ts">
-import { computed, onBeforeUnmount, onMounted, reactive, ref } from 'vue'
+import { computed, ref } from 'vue'
 import type { CSSProperties } from 'vue'
 import { useI18n } from '~/composables/use_i18n'
-import { getPageNumber, type PageId } from '~/types/zine'
+import type { PageId } from '~/types/zine'
 import {
   getSocialCarouselSlides,
+  getSocialSpineWidth,
+  SOCIAL_BOOK_APPEARANCES,
   SOCIAL_CAROUSEL_BACKDROPS,
+  SOCIAL_COVER_EDGE_WIDTH,
   type SocialSlideSpec,
 } from '~/utils/export_social'
+import { useReviewStageNavigation } from '~/composables/use_review_stage_navigation'
 import { useTrackedZinePageSelection } from '~/composables/use_tracked_zine_page_selection'
 import { useZineEditorView } from '~/composables/use_zine_editor_view'
 import { useZinePageLabels } from '~/composables/use_zine_page_labels'
@@ -36,50 +40,22 @@ const ARROW_GUTTER_DESKTOP = 148
 const ARROW_GUTTER_COMPACT = 92
 const FILENAME_RESERVE_DESKTOP = 36
 const MAX_FRAME_HEIGHT_COMPACT = 420
-const SWIPE_THRESHOLD_PX = 44
-const SWIPE_CLICK_SUPPRESS_MS = 250
 
 const { t } = useI18n()
 const { selectTrackedPage } = useTrackedZinePageSelection()
-const { pageLabel, pageName, pageShortLabel } = useZinePageLabels()
+const { pageName, spreadLabels } = useZinePageLabels()
 const { socialAspect, socialBackdrop, socialSlideIndex } = useZineEditorView()
 
 const stageRef = ref<HTMLElement | null>(null)
 const slideDirection = ref<SlideDirection>('forward')
-const stageSize = reactive({ width: 0, height: 0 })
-
-let resizeObserver: ResizeObserver | null = null
-let swipeStart: { pointerId: number; x: number; y: number } | null = null
-let suppressClickUntil = 0
 
 const slides = computed<SlideItem[]>(() =>
-  getSocialCarouselSlides(socialAspect.value).map((spec, index) => {
-    const isDouble = spec.pageIds.length === 2
-
-    if (isDouble) {
-      const leftNumber = getPageNumber(spec.pageIds[0])
-      const rightNumber = getPageNumber(spec.pageIds[1])
-      return {
-        index,
-        spec,
-        isDouble,
-        shortLabel: `${leftNumber}–${rightNumber}`,
-        fullLabel: t('editor.review.reader.spreadPages', {
-          left: leftNumber,
-          right: rightNumber,
-        }),
-      }
-    }
-
-    const soloPage = spec.pageIds[0]
-    return {
-      index,
-      spec,
-      isDouble,
-      shortLabel: pageShortLabel(soloPage),
-      fullLabel: pageLabel(soloPage),
-    }
-  })
+  getSocialCarouselSlides(socialAspect.value).map((spec, index) => ({
+    index,
+    spec,
+    isDouble: spec.pageIds.length === 2,
+    ...spreadLabels(spec.pageIds),
+  }))
 )
 
 const currentSlide = computed(() => slides.value[socialSlideIndex.value] ?? slides.value[0])
@@ -87,6 +63,15 @@ const canGoPrevious = computed(() => socialSlideIndex.value > 0)
 const canGoNext = computed(() => socialSlideIndex.value < slides.value.length - 1)
 const transitionName = computed(() =>
   slideDirection.value === 'forward' ? 'slide-forward' : 'slide-backward'
+)
+
+const { stageSize, handleStagePointerDown, isSwipeClickSuppressed } = useReviewStageNavigation(
+  stageRef,
+  {
+    onPrevious: goPrevious,
+    onNext: goNext,
+    ignoreSwipeSelector: '.social-arrow, .slide-filename',
+  }
 )
 
 const slideScale = computed(() => {
@@ -123,29 +108,24 @@ const bookStyle = computed<CSSProperties>(() => {
   const { spec } = currentSlide.value
   const scale = slideScale.value
   const totalWidth = spec.pageWidth * spec.pageIds.length
-  const isDark = socialBackdrop.value === 'studio'
-  const shadowBlur = Math.max(8, Math.round((isDark ? 48 : 38) * scale))
-  const shadowOffsetY = Math.max(4, Math.round((isDark ? 20 : 16) * scale))
-  const shadowColor = isDark
-    ? 'rgb(0 0 0 / 65%)'
-    : socialBackdrop.value === 'paper'
-      ? 'rgb(11 10 9 / 22%)'
-      : 'rgb(11 10 9 / 16%)'
-  const edgeWidth = Math.max(4, Math.round(14 * scale))
+  const appearance = SOCIAL_BOOK_APPEARANCES[socialBackdrop.value]
+  const shadowBlur = Math.max(8, Math.round(appearance.shadowBlur * scale))
+  const shadowOffsetY = Math.max(4, Math.round(appearance.shadowOffsetY * scale))
+  const edgeWidth = Math.max(4, Math.round(SOCIAL_COVER_EDGE_WIDTH * scale))
 
   return {
     'left': `${(spec.x / spec.width) * 100}%`,
     'top': `${(spec.y / spec.height) * 100}%`,
     'width': `${(totalWidth / spec.width) * 100}%`,
     'height': `${(spec.pageHeight / spec.height) * 100}%`,
-    'boxShadow': `0 ${shadowOffsetY}px ${shadowBlur}px ${shadowColor}`,
+    'boxShadow': `0 ${shadowOffsetY}px ${shadowBlur}px ${appearance.shadowColor}`,
+    '--book-border': appearance.borderColor,
     '--edge-width': `${edgeWidth}px`,
   }
 })
 
 const spineGutterStyle = computed<CSSProperties>(() => {
-  const { spec } = currentSlide.value
-  const nativeSpineWidth = Math.max(24, Math.round(spec.pageWidth * 0.075))
+  const nativeSpineWidth = getSocialSpineWidth(currentSlide.value.spec.pageWidth)
   const scaledWidth = Math.max(10, Math.round(nativeSpineWidth * slideScale.value))
   return {
     width: `${scaledWidth}px`,
@@ -169,113 +149,11 @@ function goNext() {
 }
 
 function choosePage(pageId: PageId) {
-  if (typeof performance !== 'undefined' && performance.now() < suppressClickUntil) {
-    return
-  }
+  if (isSwipeClickSuppressed()) return
 
   selectTrackedPage(pageId, { input_method: 'review_social' })
   emit('select', pageId)
 }
-
-function handleStagePointerDown(event: PointerEvent) {
-  if (event.button !== 0) return
-
-  const target = event.target as HTMLElement | null
-  if (target?.closest('.social-arrow')) return
-
-  swipeStart = {
-    pointerId: event.pointerId,
-    x: event.clientX,
-    y: event.clientY,
-  }
-}
-
-function handleStagePointerUp(event: PointerEvent) {
-  if (!swipeStart || swipeStart.pointerId !== event.pointerId) return
-
-  const dx = event.clientX - swipeStart.x
-  const dy = event.clientY - swipeStart.y
-  swipeStart = null
-
-  if (Math.abs(dx) < SWIPE_THRESHOLD_PX) return
-  if (Math.abs(dx) <= Math.abs(dy) * 1.2) return
-
-  suppressClickUntil = performance.now() + SWIPE_CLICK_SUPPRESS_MS
-
-  if (dx < 0) {
-    goNext()
-    return
-  }
-
-  goPrevious()
-}
-
-function handleStagePointerCancel() {
-  swipeStart = null
-}
-
-function handleKeydown(event: KeyboardEvent) {
-  if (event.metaKey || event.ctrlKey || event.altKey) return
-  if (event.key !== 'ArrowLeft' && event.key !== 'ArrowRight') return
-
-  const target = event.target as HTMLElement | null
-  const isTyping = target?.matches(
-    'textarea, select, [contenteditable="true"], input:not([type="radio"], [type="range"])'
-  )
-  if (isTyping) return
-
-  const inMenu = Boolean(target?.closest('[role="menu"], [role="listbox"]'))
-  if (inMenu) return
-
-  if (document.querySelector('[role="dialog"], [role="alertdialog"]')) return
-
-  event.preventDefault()
-
-  if (event.key === 'ArrowRight') {
-    goNext()
-    return
-  }
-
-  goPrevious()
-}
-
-function measureStage() {
-  const element = stageRef.value
-  if (!element) return
-
-  const rect = element.getBoundingClientRect()
-  const nextWidth = Math.round(rect.width)
-  const nextHeight = Math.round(rect.height)
-
-  if (nextWidth !== stageSize.width) {
-    stageSize.width = nextWidth
-  }
-
-  if (nextHeight !== stageSize.height) {
-    stageSize.height = nextHeight
-  }
-}
-
-onMounted(() => {
-  measureStage()
-
-  if (stageRef.value && typeof ResizeObserver !== 'undefined') {
-    resizeObserver = new ResizeObserver(measureStage)
-    resizeObserver.observe(stageRef.value)
-  }
-
-  window.addEventListener('keydown', handleKeydown)
-  window.addEventListener('pointerup', handleStagePointerUp)
-  window.addEventListener('pointercancel', handleStagePointerCancel)
-})
-
-onBeforeUnmount(() => {
-  resizeObserver?.disconnect()
-  resizeObserver = null
-  window.removeEventListener('keydown', handleKeydown)
-  window.removeEventListener('pointerup', handleStagePointerUp)
-  window.removeEventListener('pointercancel', handleStagePointerCancel)
-})
 </script>
 
 <template>
@@ -316,7 +194,6 @@ onBeforeUnmount(() => {
                   'is-double': currentSlide.isDouble,
                   'is-front': currentSlide.index === 0,
                   'is-back': currentSlide.index === slides.length - 1,
-                  'is-dark-backdrop': socialBackdrop === 'studio',
                 }"
                 :style="bookStyle"
               >
@@ -517,13 +394,9 @@ onBeforeUnmount(() => {
   position: absolute;
   inset: 0;
   z-index: 3;
-  box-shadow: inset 0 0 0 1px rgb(11 10 9 / 8%);
+  box-shadow: inset 0 0 0 1px var(--book-border, rgb(11 10 9 / 8%));
   content: '';
   pointer-events: none;
-}
-
-.slide-book.is-dark-backdrop::after {
-  box-shadow: inset 0 0 0 1px rgb(255 255 255 / 10%);
 }
 
 .slide-page {
@@ -691,11 +564,16 @@ onBeforeUnmount(() => {
 }
 
 .social-steps .ed-segment-item {
-  flex: none;
+  display: block;
+  flex: 0 1 auto;
+  min-width: 0;
   padding: 6px 12px;
+  overflow: hidden;
   font-family: var(--mc-font-mono);
   font-size: 11.5px;
   line-height: 16px;
+  text-align: center;
+  text-overflow: ellipsis;
 }
 
 .social.is-compact .social-steps {
@@ -704,14 +582,9 @@ onBeforeUnmount(() => {
 }
 
 .social.is-compact .social-steps .ed-segment-item {
-  display: block;
   flex: 1 1 0;
-  min-width: 0;
   padding: 7px 4px;
-  overflow: hidden;
   font-size: 11px;
-  text-align: center;
-  text-overflow: ellipsis;
 }
 
 @media (max-width: 380px) {

@@ -1413,6 +1413,25 @@ test.group('Fanzines editor', () => {
     await page.assertVisible(page.getByText('02-spread-1-2.png', { exact: true }))
   })
 
+  test('does not turn social carousel slides when dragging across the slide filename', async ({
+    visit,
+    route,
+  }) => {
+    const page = await visit(route('localized.editor', { locale: 'en' }))
+    await page.setViewportSize({ width: 1440, height: 900 })
+
+    await page.getByRole('button', { name: 'Review and print', exact: true }).click()
+    await page
+      .getByRole('radiogroup', { name: 'Export format', exact: true })
+      .getByRole('radio', { name: 'Social carousel (ZIP)', exact: true })
+      .click()
+
+    await page.getByTestId('social-slide-filename').dragTo(page.getByTestId('page-tile-p1'))
+
+    await page.assertVisible(page.getByTestId('social-page-front-cover'))
+    await page.assertVisible(page.getByText('01-cover.png', { exact: true }))
+  })
+
   test('ignores social carousel arrow keys while the carousel ready dialog is open', async ({
     visit,
     route,

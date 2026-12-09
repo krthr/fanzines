@@ -29,10 +29,32 @@ export function useZinePageLabels() {
     return String(getPageNumber(pageId))
   }
 
+  // Short and full labels for a solo cover or a 2-page spread in review previews.
+  function spreadLabels(pageIds: readonly PageId[]) {
+    if (pageIds.length === 2) {
+      const leftNumber = getPageNumber(pageIds[0])
+      const rightNumber = getPageNumber(pageIds[1])
+      return {
+        shortLabel: `${leftNumber}–${rightNumber}`,
+        fullLabel: t('editor.review.reader.spreadPages', {
+          left: leftNumber,
+          right: rightNumber,
+        }),
+      }
+    }
+
+    const soloPage = pageIds[0]
+    return {
+      shortLabel: pageShortLabel(soloPage),
+      fullLabel: pageLabel(soloPage),
+    }
+  }
+
   return {
     pageLabel,
     pageName,
     pagePlace,
     pageShortLabel,
+    spreadLabels,
   }
 }

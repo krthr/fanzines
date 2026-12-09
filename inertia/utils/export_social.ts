@@ -18,6 +18,40 @@ export const SOCIAL_CAROUSEL_BACKDROPS: Record<SocialCarouselBackdrop, string> =
   white: '#ffffff',
 }
 
+export const SOCIAL_COVER_EDGE_WIDTH = 14
+
+export type SocialBookAppearance = {
+  shadowColor: string
+  shadowBlur: number
+  shadowOffsetY: number
+  borderColor: string
+}
+
+export const SOCIAL_BOOK_APPEARANCES: Record<SocialCarouselBackdrop, SocialBookAppearance> = {
+  studio: {
+    shadowColor: 'rgba(0, 0, 0, 0.65)',
+    shadowBlur: 48,
+    shadowOffsetY: 20,
+    borderColor: 'rgba(255, 255, 255, 0.10)',
+  },
+  paper: {
+    shadowColor: 'rgba(11, 10, 9, 0.22)',
+    shadowBlur: 38,
+    shadowOffsetY: 16,
+    borderColor: 'rgba(11, 10, 9, 0.08)',
+  },
+  white: {
+    shadowColor: 'rgba(11, 10, 9, 0.16)',
+    shadowBlur: 38,
+    shadowOffsetY: 16,
+    borderColor: 'rgba(11, 10, 9, 0.08)',
+  },
+}
+
+export function getSocialSpineWidth(pageWidth: number): number {
+  return Math.max(24, Math.round(pageWidth * 0.075))
+}
+
 const SLIDE_PADDING_RATIO = 0.085
 const SLIDE_RENDER_PIXEL_RATIO = 2
 
@@ -106,17 +140,13 @@ function drawBookShadow(
   backdrop: SocialCarouselBackdrop
 ) {
   const totalWidth = spec.pageWidth * spec.pageIds.length
-  const isDark = backdrop === 'studio'
+  const appearance = SOCIAL_BOOK_APPEARANCES[backdrop]
 
   ctx.save()
-  ctx.shadowColor = isDark
-    ? 'rgba(0, 0, 0, 0.65)'
-    : backdrop === 'paper'
-      ? 'rgba(11, 10, 9, 0.22)'
-      : 'rgba(11, 10, 9, 0.16)'
-  ctx.shadowBlur = isDark ? 48 : 38
+  ctx.shadowColor = appearance.shadowColor
+  ctx.shadowBlur = appearance.shadowBlur
   ctx.shadowOffsetX = 0
-  ctx.shadowOffsetY = isDark ? 20 : 16
+  ctx.shadowOffsetY = appearance.shadowOffsetY
   ctx.fillStyle = SOCIAL_CAROUSEL_BACKDROPS[backdrop]
   ctx.fillRect(spec.x, spec.y, totalWidth, spec.pageHeight)
   ctx.restore()
@@ -130,7 +160,7 @@ function drawSpineShading(
   const totalWidth = spec.pageWidth * spec.pageIds.length
 
   if (spec.pageIds.length === 2) {
-    const spineWidth = Math.max(24, Math.round(spec.pageWidth * 0.075))
+    const spineWidth = getSocialSpineWidth(spec.pageWidth)
     const spineLeft = spec.x + spec.pageWidth - spineWidth / 2
     const gradient = ctx.createLinearGradient(spineLeft, 0, spineLeft + spineWidth, 0)
     gradient.addColorStop(0, 'rgba(11, 10, 9, 0)')
@@ -144,26 +174,24 @@ function drawSpineShading(
     ctx.fillStyle = gradient
     ctx.fillRect(spineLeft, spec.y, spineWidth, spec.pageHeight)
   } else if (spec.pageIds[0] === 'front-cover') {
-    const edgeWidth = 14
-    const gradient = ctx.createLinearGradient(spec.x, 0, spec.x + edgeWidth, 0)
+    const gradient = ctx.createLinearGradient(spec.x, 0, spec.x + SOCIAL_COVER_EDGE_WIDTH, 0)
     gradient.addColorStop(0, 'rgba(11, 10, 9, 0.18)')
     gradient.addColorStop(1, 'rgba(11, 10, 9, 0)')
 
     ctx.fillStyle = gradient
-    ctx.fillRect(spec.x, spec.y, edgeWidth, spec.pageHeight)
+    ctx.fillRect(spec.x, spec.y, SOCIAL_COVER_EDGE_WIDTH, spec.pageHeight)
   } else if (spec.pageIds[0] === 'back-cover') {
-    const edgeWidth = 14
-    const edgeStart = spec.x + totalWidth - edgeWidth
-    const gradient = ctx.createLinearGradient(edgeStart, 0, edgeStart + edgeWidth, 0)
+    const edgeStart = spec.x + totalWidth - SOCIAL_COVER_EDGE_WIDTH
+    const gradient = ctx.createLinearGradient(edgeStart, 0, edgeStart + SOCIAL_COVER_EDGE_WIDTH, 0)
     gradient.addColorStop(0, 'rgba(11, 10, 9, 0)')
     gradient.addColorStop(1, 'rgba(11, 10, 9, 0.18)')
 
     ctx.fillStyle = gradient
-    ctx.fillRect(edgeStart, spec.y, edgeWidth, spec.pageHeight)
+    ctx.fillRect(edgeStart, spec.y, SOCIAL_COVER_EDGE_WIDTH, spec.pageHeight)
   }
 
   ctx.save()
-  ctx.strokeStyle = backdrop === 'studio' ? 'rgba(255, 255, 255, 0.10)' : 'rgba(11, 10, 9, 0.08)'
+  ctx.strokeStyle = SOCIAL_BOOK_APPEARANCES[backdrop].borderColor
   ctx.lineWidth = 1
   ctx.strokeRect(spec.x + 0.5, spec.y + 0.5, totalWidth - 1, spec.pageHeight - 1)
   ctx.restore()

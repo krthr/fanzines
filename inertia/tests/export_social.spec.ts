@@ -3,8 +3,11 @@ import { PAGE_IDS } from '../types/zine.js'
 import {
   getSocialCarouselSlides,
   getSocialSlideSize,
+  getSocialSpineWidth,
+  SOCIAL_BOOK_APPEARANCES,
   SOCIAL_CAROUSEL_BACKDROPS,
   SOCIAL_CAROUSEL_FILENAME,
+  SOCIAL_COVER_EDGE_WIDTH,
 } from '../utils/export_social.js'
 import { PAGE_H, PAGE_W } from '../utils/zine_layout.js'
 
@@ -19,6 +22,10 @@ test.group('exportSocial', () => {
       paper: '#ede7da',
       white: '#ffffff',
     })
+    assert.equal(SOCIAL_COVER_EDGE_WIDTH, 14)
+    assert.equal(getSocialSpineWidth(200), 24)
+    assert.equal(getSocialSpineWidth(480), 36)
+    assert.deepEqual(Object.keys(SOCIAL_BOOK_APPEARANCES), ['studio', 'paper', 'white'])
   })
 
   test('plans 5 ordered carousel slides with exact filenames and reading-order pages', ({

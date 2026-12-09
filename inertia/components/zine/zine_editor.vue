@@ -1093,6 +1093,7 @@ onBeforeUnmount(() => {
 .review-sync-pill {
   display: inline-flex;
   flex: none;
+  max-width: 100%;
   align-items: center;
   gap: 7px;
   padding: 6px 12px;
@@ -1104,6 +1105,12 @@ onBeforeUnmount(() => {
   font-size: 11.5px;
   line-height: 15px;
   white-space: nowrap;
+}
+
+.review-sync-pill span {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
 }
 
 .review-sync-icon {
@@ -1169,9 +1176,6 @@ onBeforeUnmount(() => {
 
 .is-mobile .canvas-area.is-review .review-sync-pill {
   align-self: flex-start;
-  max-width: 100%;
-  overflow: hidden;
-  text-overflow: ellipsis;
 }
 
 .is-mobile .canvas-area.is-review .review-switch .ed-segment-item {
@@ -1191,11 +1195,7 @@ onBeforeUnmount(() => {
   padding: 0 20px 26px 12px;
 }
 
-.is-mobile .stage.is-reader {
-  flex: none;
-  padding: 4px 12px 20px;
-}
-
+.is-mobile .stage.is-reader,
 .is-mobile .stage.is-social {
   flex: none;
   padding: 4px 12px 20px;
