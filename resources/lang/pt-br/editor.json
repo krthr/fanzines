@@ -256,8 +256,15 @@
       "cover-comic": "Capa de quadrinho",
       "cover-poetry": "Capa poética",
       "cover-punk": "Capa punk",
+      "cover-recipe": "Capa de receitas",
+      "cover-manifesto": "Capa de manifesto",
+      "cover-herbarium": "Capa de herbário",
       "photo-caption": "Foto e legenda",
       "photo-pair": "Duas fotos",
+      "photo-circle": "Foto em círculo",
+      "recipe-photo": "Foto de prato",
+      "specimen-plate": "Prancha botânica",
+      "field-spread": "Círculo botânico",
       "comic-4-panel": "4 quadros",
       "comic-3-strip": "Tira de 3",
       "comic-6-panel": "6 quadros",
@@ -266,6 +273,9 @@
       "pull-quote": "Citação",
       "two-part": "Duas seções",
       "colophon": "Colofão",
+      "colophon-dark": "Colofão escuro",
+      "statement-dark": "Frase em destaque",
+      "numbered-point": "Ponto numerado",
       "poem-page": "Página de poema",
       "story-page": "Página de história",
       "story-back": "Final da história",
@@ -273,6 +283,8 @@
       "daily-schedule": "Agenda do dia",
       "priorities-notes": "Top 3 e notas",
       "tomorrow-back": "Para amanhã",
+      "recipe-card": "Ficha de receita",
+      "step-list": "Lista de passos",
       "lined": "Pautado",
       "dot-grid": "Pontilhado"
     },
@@ -323,12 +335,44 @@
         "title": "CORTA E\nCOLA",
         "stamp": "IMPRIMA · DOBRE · PASSE"
       },
+      "cover-recipe": {
+        "issue": "nº 3",
+        "title": "Receitas da\nminha avó",
+        "footer": "para nunca esquecer"
+      },
+      "cover-manifesto": {
+        "title": "NÃO\nPEÇA\nPERMISSÃO",
+        "footer": "manifesto · uma folha"
+      },
+      "cover-herbarium": {
+        "title": "Pinheiros",
+        "subtitle": "caderno de campo"
+      },
       "photo-caption": {
-        "caption": "01 · Solte uma foto aqui e escreva uma legenda."
+        "caption": "01 · Solte uma foto sobre a forma para trocá-la."
       },
       "photo-pair": {
         "topCaption": "01 · Luz da manhã",
         "bottomCaption": "02 · Detalhe de rua"
+      },
+      "photo-circle": {
+        "folio": "03",
+        "title": "Coloque fotos\ndentro de formas",
+        "body": "Arraste uma imagem sobre qualquer círculo ou retângulo e teste risografia ou meio-tom."
+      },
+      "recipe-photo": {
+        "folio": "01",
+        "title": "Massa de domingo",
+        "note": "Solte uma foto do prato no círculo e conte a memória por trás dela."
+      },
+      "specimen-plate": {
+        "title": "Pinheiro-da-montanha",
+        "meta": "PRANCHA 01 · COLETADO NO OUTONO"
+      },
+      "field-spread": {
+        "folio": "02",
+        "title": "Folhas prensadas",
+        "notes": "Anote o aroma, a data ou solte sua própria foto de campo dentro do círculo."
       },
       "collage-mix": {
         "headline": "SEM REGRAS",
@@ -352,6 +396,22 @@
       "colophon": {
         "title": "OBRIGADO POR LER",
         "credits": "Impresso e dobrado em 1 folha A4\nTiragem de 20 · Sua cidade\n@seuperfil"
+      },
+      "colophon-dark": {
+        "folio": "08",
+        "title": "Faça o seu.",
+        "handle": "@seuperfil",
+        "credits": "Uma folha A4, três dobras, um corte.\nTiragem de 20 · Sua cidade"
+      },
+      "statement-dark": {
+        "folio": "03",
+        "statement": "Imprima pouco.\nEntregue\nem mãos.",
+        "body": "Um fanzine não precisa de editora, algoritmo nem permissão."
+      },
+      "numbered-point": {
+        "number": "01",
+        "title": "Comece com\no que você tem",
+        "body": "Uma folha de papel, uma ideia forte e contraste suficiente para ler sob um poste. Deixe num café ou troque com alguém."
       },
       "poem-page": {
         "title": "Pequeno barco de papel",
@@ -379,6 +439,19 @@
       "tomorrow-back": {
         "title": "AMANHÃ",
         "later": "DEPOIS"
+      },
+      "recipe-card": {
+        "title": "Molho de manjericão",
+        "meta": "20 MIN · 4 PORÇÕES",
+        "ingredients": "INGREDIENTES",
+        "steps": "MODO DE PREPARO"
+      },
+      "step-list": {
+        "folio": "05",
+        "title": "Cozinhe, dobre,\ncompartilhe",
+        "step_a": "Cozinhe devagar em fogo baixo.",
+        "step_b": "Prove e acerte o sal.",
+        "step_c": "Passe a receita para um amigo."
       }
     }
   },
@@ -397,7 +470,7 @@
     "items": {
       "photo-zine": {
         "name": "Fotozine",
-        "tagline": "Molduras de foto, legendas e citação"
+        "tagline": "Formas com foto, círculo riso e contracapa verde"
       },
       "pocket-planner": {
         "name": "Agenda de bolso",
@@ -405,11 +478,11 @@
       },
       "kids-zine": {
         "name": "Livrinho de história",
-        "tagline": "Desenho e linhas em papel creme"
+        "tagline": "Capa ilustrada, desenho e linhas"
       },
       "mini-comic": {
         "name": "Mini HQ",
-        "tagline": "Grades de quadros em papel jornal"
+        "tagline": "Capa em meio-tom e quadros em papel jornal"
       },
       "poetry-essay": {
         "name": "Poesia e ensaio",
@@ -417,7 +490,19 @@
       },
       "collage-punk": {
         "name": "Colagem punk",
-        "tagline": "Recortes e marcador sobre kraft"
+        "tagline": "Recortes com foto e riso sobre kraft"
+      },
+      "recipe-zine": {
+        "name": "Caderno de receitas",
+        "tagline": "Capa terracota, pratos em círculo e fichas"
+      },
+      "manifesto": {
+        "name": "Manifesto",
+        "tagline": "Capa preta, pontos fortes e foto riso"
+      },
+      "field-notebook": {
+        "name": "Herbário",
+        "tagline": "Pranchas botânicas, riso verde e notas"
       }
     }
   },

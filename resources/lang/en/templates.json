@@ -1,8 +1,8 @@
 {
   "seo": {
     "title": "Free printable A4 zine templates",
-    "description": "Browse 6 editable 8-page zine starter templates in your browser or download a blank A4 folding template PDF with cut and fold guides.",
-    "socialDescription": "Six editable 8-page zine starter templates plus a 1-click blank printable A4 folding template PDF.",
+    "description": "Browse 9 editable 8-page zine starter templates in your browser or download a blank A4 folding template PDF with cut and fold guides.",
+    "socialDescription": "Nine editable 8-page zine starter templates plus a 1-click blank printable A4 folding template PDF.",
     "imageAlt": "Foldable eight-page A4 zine templates in Fanzines"
   },
   "anchors": {
@@ -11,10 +11,10 @@
     "printable": "blank-printable-template"
   },
   "hero": {
-    "tag": "6 editable starters · Blank A4 PDF · Free",
+    "tag": "9 editable starters · Blank A4 PDF · Free",
     "title": "A4 zine\ntemplates\nready to fold.",
-    "lede": "Start with a complete 8-page layout for photography, comics, pocket planning, storybooks or collage. Prefer pen and paper? Download the blank A4 folding template PDF with cut and fold guides.",
-    "primaryCta": "Browse 6 templates",
+    "lede": "Start with a complete 8-page layout for photography, recipes, manifestos, field notebooks, comics, pocket planning or collage. Drop your own photos straight into any shape, or download the blank A4 folding template PDF.",
+    "primaryCta": "Browse 9 templates",
     "secondaryCta": "Download blank A4 PDF"
   },
   "gallery": {
@@ -32,19 +32,19 @@
   },
   "items": {
     "photo-zine": {
-      "description": "Full-bleed photo cover, single and paired photo spreads with captions, a pull quote and colophon on subtly grained paper.",
+      "description": "Image-filled photo cover, B&W street captions, paired spreads, a circular risograph feature and a forest-green colophon on grained paper.",
       "bestFor": "Photo essays, travel logs, 35mm series"
     },
     "pocket-planner": {
-      "description": "A PocketMod-style folded daily planner with a dated cover, time blocks, top 3 priorities, checklists, lined notes and dot grid.",
+      "description": "A PocketMod-style folded daily planner with a warm cream cover, tinted time blocks, filled top 3 badges, checklists, lined notes and dot grid.",
       "bestFor": "Daily planning, lists, PocketMod fans"
     },
     "kids-zine": {
-      "description": "A framed cover and six draw-on-top, write-below story pages on warm cream paper, built for short illustrated tales.",
+      "description": "An illustrated framed cover, six draw-on-top and write-below story pages, and a circular author portrait on warm cream paper.",
       "bestFor": "Kids' stories, classroom workshops, prompts"
     },
     "mini-comic": {
-      "description": "Comic cover plus 3-, 4- and 6-panel grids on newsprint paper so you can drop in artwork or print empty panels to ink by hand.",
+      "description": "Halftone comic cover plus crisp white-filled 3-, 4- and 6-panel grids on newsprint paper so you can drop in artwork or ink by hand.",
       "bestFor": "Mini-comics, 3-panel strips, storyboards"
     },
     "poetry-essay": {
@@ -52,8 +52,20 @@
       "bestFor": "Poems, short essays, chapbooks"
     },
     "collage-punk": {
-      "description": "Bold marker cover, cut-out collage frames, pull quote and dot grid set on textured kraft paper.",
-      "bestFor": "Music zines, manifestos, cut-and-paste"
+      "description": "High-contrast photocopy cover, tilted B&W and risograph collage shapes, pull quote and dot grid set on textured kraft paper.",
+      "bestFor": "Music zines, DIY cut-and-paste, flyers"
+    },
+    "recipe-zine": {
+      "description": "Terracotta cover with a circular dish medallion, photo-filled recipe circles, structured ingredient cards, a terracotta step sheet and a forest-green back cover.",
+      "bestFor": "Family recipes, kitchen notes, food zines"
+    },
+    "manifesto": {
+      "description": "Bold ink-black Anton cover, numbered thesis pages, a circular risograph accent, a full dark statement page and a colophon on newsprint.",
+      "bestFor": "Manifestos, essays, bold statements"
+    },
+    "field-notebook": {
+      "description": "Botanical cover plate, specimen sheets, green risograph detail circles, editorial notes and a dot grid on warm grained paper.",
+      "bestFor": "Herbariums, nature walks, architectural sketches"
     }
   },
   "printable": {

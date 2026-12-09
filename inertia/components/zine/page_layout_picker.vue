@@ -39,6 +39,7 @@ const groups = computed(() =>
     layouts: PAGE_LAYOUTS.filter((layout) => layout.category === category).map((layout) => ({
       id: layout.id,
       name: layoutName(layout.id),
+      backgroundColor: 'backgroundColor' in layout ? layout.backgroundColor : undefined,
       elements: buildLayout(layout.id),
     })),
   }))
@@ -90,7 +91,10 @@ function undoLast() {
             @dragend="endLayoutDrag"
           >
             <span class="card-page">
-              <LayoutPreview :elements="layout.elements" />
+              <LayoutPreview
+                :elements="layout.elements"
+                :background-color="layout.backgroundColor"
+              />
             </span>
             <span class="card-name">{{ layout.name }}</span>
           </button>

@@ -256,8 +256,15 @@
       "cover-comic": "Portada de cómic",
       "cover-poetry": "Portada literaria",
       "cover-punk": "Portada punk",
+      "cover-recipe": "Portada de recetario",
+      "cover-manifesto": "Portada de manifiesto",
+      "cover-herbarium": "Portada de herbario",
       "photo-caption": "Foto y pie",
       "photo-pair": "Dos fotos",
+      "photo-circle": "Foto en círculo",
+      "recipe-photo": "Foto de plato",
+      "specimen-plate": "Lámina botánica",
+      "field-spread": "Círculo botánico",
       "comic-4-panel": "4 viñetas",
       "comic-3-strip": "Tira de 3",
       "comic-6-panel": "6 viñetas",
@@ -266,6 +273,9 @@
       "pull-quote": "Cita",
       "two-part": "Dos secciones",
       "colophon": "Colofón",
+      "colophon-dark": "Colofón oscuro",
+      "statement-dark": "Frase en negro",
+      "numbered-point": "Punto numerado",
       "poem-page": "Página de poema",
       "story-page": "Página de cuento",
       "story-back": "Final del cuento",
@@ -273,6 +283,8 @@
       "daily-schedule": "Horario del día",
       "priorities-notes": "Top 3 y notas",
       "tomorrow-back": "Para mañana",
+      "recipe-card": "Ficha de receta",
+      "step-list": "Lista de pasos",
       "lined": "Rayado",
       "dot-grid": "Puntos"
     },
@@ -323,12 +335,44 @@
         "title": "CORTA Y\nPEGA",
         "stamp": "IMPRIME · DOBLA · PASA"
       },
+      "cover-recipe": {
+        "issue": "n.º 3",
+        "title": "Recetas de\nmi abuela",
+        "footer": "para no olvidarlas"
+      },
+      "cover-manifesto": {
+        "title": "NO\nPIDAS\nPERMISO",
+        "footer": "manifiesto · una hoja"
+      },
+      "cover-herbarium": {
+        "title": "Pinos",
+        "subtitle": "cuaderno de campo"
+      },
       "photo-caption": {
-        "caption": "01 · Suelta una foto aquí y escribe un pie breve."
+        "caption": "01 · Suelta una foto sobre la forma para cambiarla."
       },
       "photo-pair": {
         "topCaption": "01 · Luz de mañana",
         "bottomCaption": "02 · Detalle en la calle"
+      },
+      "photo-circle": {
+        "folio": "03",
+        "title": "Pon tus fotos\ndentro de formas",
+        "body": "Arrastra una imagen sobre cualquier círculo o rectángulo y prueba risografía o semitono."
+      },
+      "recipe-photo": {
+        "folio": "01",
+        "title": "Pasta de domingo",
+        "note": "Suelta una foto del plato en el círculo y cuenta la historia que guarda."
+      },
+      "specimen-plate": {
+        "title": "Pino negro",
+        "meta": "LÁMINA 01 · RECOLECTADO EN OTOÑO"
+      },
+      "field-spread": {
+        "folio": "02",
+        "title": "Hojas prensadas",
+        "notes": "Anota el olor, la fecha o suelta tu propia foto de campo dentro del círculo."
       },
       "collage-mix": {
         "headline": "SIN REGLAS",
@@ -352,6 +396,22 @@
       "colophon": {
         "title": "GRACIAS POR LEER",
         "credits": "Impreso y doblado en 1 hoja A4\nTiraje de 20 · Tu ciudad\n@tuusuario"
+      },
+      "colophon-dark": {
+        "folio": "08",
+        "title": "Haz el tuyo.",
+        "handle": "@tuusuario",
+        "credits": "Una hoja A4, tres dobleces, un corte.\nTiraje de 20 · Tu ciudad"
+      },
+      "statement-dark": {
+        "folio": "03",
+        "statement": "Imprime poco.\nRepártelo\nen mano.",
+        "body": "Un fanzine no necesita editorial, algoritmo ni permiso."
+      },
+      "numbered-point": {
+        "number": "01",
+        "title": "Empieza con\nlo que tienes",
+        "body": "Una hoja de papel, una idea clara y contraste suficiente para leer bajo una farola. Déjalo en un bar o cámbialo con alguien."
       },
       "poem-page": {
         "title": "Pequeño barco de papel",
@@ -379,6 +439,19 @@
       "tomorrow-back": {
         "title": "PARA MAÑANA",
         "later": "IDEAS SUELTAS"
+      },
+      "recipe-card": {
+        "title": "Salsa de albahaca",
+        "meta": "20 MIN · 4 PORCIONES",
+        "ingredients": "INGREDIENTES",
+        "steps": "PREPARACIÓN"
+      },
+      "step-list": {
+        "folio": "05",
+        "title": "Cocina, dobla,\ncomparte",
+        "step_a": "Cuece despacio a fuego bajo.",
+        "step_b": "Prueba y ajusta la sal.",
+        "step_c": "Pasa la receta a un amigo."
       }
     }
   },
@@ -397,7 +470,7 @@
     "items": {
       "photo-zine": {
         "name": "Fotozine",
-        "tagline": "Marcos de foto, pies y cita"
+        "tagline": "Formas con foto, círculo riso y contra verde"
       },
       "pocket-planner": {
         "name": "Agenda de bolsillo",
@@ -405,11 +478,11 @@
       },
       "kids-zine": {
         "name": "Cuento ilustrado",
-        "tagline": "Dibujo y renglones en papel crema"
+        "tagline": "Portada ilustrada, dibujo y renglones"
       },
       "mini-comic": {
         "name": "Minicómic",
-        "tagline": "Viñetas y tiras en papel prensa"
+        "tagline": "Portada semitono y viñetas sobre prensa"
       },
       "poetry-essay": {
         "name": "Poesía y ensayo",
@@ -417,7 +490,19 @@
       },
       "collage-punk": {
         "name": "Collage punk",
-        "tagline": "Recortes y rotulador sobre kraft"
+        "tagline": "Recortes con foto y risografía sobre kraft"
+      },
+      "recipe-zine": {
+        "name": "Recetario",
+        "tagline": "Portada terracota, platos en círculo y fichas"
+      },
+      "manifesto": {
+        "name": "Manifiesto",
+        "tagline": "Portada negra, puntos clave y foto riso"
+      },
+      "field-notebook": {
+        "name": "Herbario",
+        "tagline": "Láminas botánicas, riso verde y apuntes"
       }
     }
   },

@@ -1,8 +1,8 @@
 {
   "seo": {
     "title": "Plantillas de fanzine A4 para imprimir y editar gratis",
-    "description": "Explora 6 plantillas de fanzine de 8 páginas editables en el navegador o descarga una plantilla en blanco en PDF A4 con guías de corte y doblez.",
-    "socialDescription": "Seis plantillas de fanzine de 8 páginas listas para editar gratis y una plantilla en blanco en PDF A4 para imprimir y doblar.",
+    "description": "Explora 9 plantillas de fanzine de 8 páginas editables en el navegador o descarga una plantilla en blanco en PDF A4 con guías de corte y doblez.",
+    "socialDescription": "Nueve plantillas de fanzine de 8 páginas listas para editar gratis y una plantilla en blanco en PDF A4 para imprimir y doblar.",
     "imageAlt": "Plantillas de fanzine A4 plegable de ocho páginas en Fanzines"
   },
   "anchors": {
@@ -11,10 +11,10 @@
     "printable": "plantilla-en-blanco"
   },
   "hero": {
-    "tag": "6 plantillas editables · PDF A4 en blanco · Gratis",
+    "tag": "9 plantillas editables · PDF A4 en blanco · Gratis",
     "title": "Plantillas de\nfanzine en\nuna hoja A4.",
-    "lede": "Empieza con un fanzine de 8 páginas ya maquetado para fotos, cómic, agenda, cuento o collage. Si prefieres dibujar a mano, descarga la plantilla A4 en blanco con guías de corte y doblez.",
-    "primaryCta": "Ver las 6 plantillas",
+    "lede": "Empieza con un fanzine de 8 páginas ya maquetado para fotos, recetarios, manifiestos, herbarios, cómic, agenda o collage. Suelta tus fotos dentro de cualquier forma o descarga la plantilla A4 en blanco.",
+    "primaryCta": "Ver las 9 plantillas",
     "secondaryCta": "Descargar plantilla en blanco"
   },
   "gallery": {
@@ -32,19 +32,19 @@
   },
   "items": {
     "photo-zine": {
-      "description": "Portada fotográfica, páginas de una y dos fotos con pies breves, cita destacada y colofón sobre papel con grano suave.",
+      "description": "Portada con forma fotográfica, páginas en blanco y negro, pares con pies breves, foto en círculo con risografía y colofón verde bosque.",
       "bestFor": "Fotoensayos, viajes, series analógicas"
     },
     "pocket-planner": {
-      "description": "Agenda diaria doblada en bolsillo: portada con fecha, horario por bloques, top 3 de prioridades, listas de tareas y hojas de rayas y puntos.",
+      "description": "Agenda diaria doblada en bolsillo: portada crema, bloques horarios suaves, top 3 numerado, listas de tareas y hojas de rayas y puntos.",
       "bestFor": "Día a día, trabajo, estilo PocketMod"
     },
     "kids-zine": {
-      "description": "Portada con marco y seis páginas de dibujo arriba con renglones abajo sobre papel crema cálido, lista para historias cortas.",
+      "description": "Portada ilustrada con marco, seis páginas de dibujo arriba con renglones abajo y retrato circular en contraportada sobre papel crema.",
       "bestFor": "Cuentos, talleres escolares, actividades"
     },
     "mini-comic": {
-      "description": "Portada tipo cómic y secuencias de 3, 4 y 6 viñetas sobre papel prensa para entintar o montar tus dibujos panel por panel.",
+      "description": "Portada con semitono y secuencias de 3, 4 y 6 viñetas blancas sobre papel prensa para soltar tus dibujos o entintar a mano.",
       "bestFor": "Minicómics, tiras cortas, guiones gráficos"
     },
     "poetry-essay": {
@@ -52,8 +52,20 @@
       "bestFor": "Poemas, crónicas, microensayos"
     },
     "collage-punk": {
-      "description": "Portada con rótulo grueso, composiciones de collage, cita y hoja de puntos sobre papel kraft con textura.",
-      "bestFor": "Fanzines musicales, manifiestos, recortes"
+      "description": "Portada de alto contraste, recortes inclinados en blanco y negro y risografía, cita y hoja de puntos sobre papel kraft.",
+      "bestFor": "Fanzines musicales, recortes, fotocopia"
+    },
+    "recipe-zine": {
+      "description": "Portada terracota con medalla circular, platos en círculos fotográficos, fichas de ingredientes, pasos en terracota y contraportada verde.",
+      "bestFor": "Recetas familiares, cocina, cuadernos de bar"
+    },
+    "manifesto": {
+      "description": "Portada en negro tinta con tipografía Anton, puntos numerados, foto circular en risografía, doble página oscura y colofón en papel prensa.",
+      "bestFor": "Manifiestos, ensayos breves, declaraciones"
+    },
+    "field-notebook": {
+      "description": "Portada botánica, láminas de ejemplares, círculos en risografía verde, apuntes editoriales y página de puntos sobre papel con grano.",
+      "bestFor": "Herbarios, salidas de campo, apuntes de dibujo"
     }
   },
   "printable": {

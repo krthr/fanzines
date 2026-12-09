@@ -256,8 +256,15 @@
       "cover-comic": "Comic cover",
       "cover-poetry": "Poetry cover",
       "cover-punk": "Punk cover",
+      "cover-recipe": "Recipe cover",
+      "cover-manifesto": "Manifesto cover",
+      "cover-herbarium": "Field notebook cover",
       "photo-caption": "Photo & caption",
       "photo-pair": "Two photos",
+      "photo-circle": "Circle photo",
+      "recipe-photo": "Dish photo",
+      "specimen-plate": "Specimen plate",
+      "field-spread": "Botanical circle",
       "comic-4-panel": "4-panel grid",
       "comic-3-strip": "3-panel strip",
       "comic-6-panel": "6-panel grid",
@@ -266,6 +273,9 @@
       "pull-quote": "Quote",
       "two-part": "Two sections",
       "colophon": "Colophon",
+      "colophon-dark": "Dark colophon",
+      "statement-dark": "Dark statement",
+      "numbered-point": "Numbered point",
       "poem-page": "Poem page",
       "story-page": "Story page",
       "story-back": "Story ending",
@@ -273,6 +283,8 @@
       "daily-schedule": "Daily schedule",
       "priorities-notes": "Top 3 and notes",
       "tomorrow-back": "Tomorrow",
+      "recipe-card": "Recipe card",
+      "step-list": "Step list",
       "lined": "Lined",
       "dot-grid": "Dot grid"
     },
@@ -323,12 +335,44 @@
         "title": "CUT &\nPASTE",
         "stamp": "PRINT · FOLD · SHARE"
       },
+      "cover-recipe": {
+        "issue": "NO. 03",
+        "title": "Grandma's\nrecipes",
+        "footer": "so we never forget them"
+      },
+      "cover-manifesto": {
+        "title": "DON'T\nASK\nPERMIT",
+        "footer": "manifesto · one sheet"
+      },
+      "cover-herbarium": {
+        "title": "Pines",
+        "subtitle": "field notebook"
+      },
       "photo-caption": {
-        "caption": "01 · Drop a photo here and write a short caption."
+        "caption": "01 · Drop a photo onto the shape to swap it."
       },
       "photo-pair": {
         "topCaption": "01 · Morning light",
         "bottomCaption": "02 · Street detail"
+      },
+      "photo-circle": {
+        "folio": "03",
+        "title": "Drop photos\ninto shapes",
+        "body": "Drag any image onto a circle or rectangle and try risograph or halftone ink."
+      },
+      "recipe-photo": {
+        "folio": "01",
+        "title": "Sunday tomato pasta",
+        "note": "Drop a photo of the dish into the circle and write the memory behind it."
+      },
+      "specimen-plate": {
+        "title": "Mountain pine",
+        "meta": "PLATE 01 · COLLECTED IN AUTUMN"
+      },
+      "field-spread": {
+        "folio": "02",
+        "title": "Pressed needles",
+        "notes": "Sketch details, note the scent, or drop your own specimen photo into the circle."
       },
       "collage-mix": {
         "headline": "NO RULES",
@@ -352,6 +396,22 @@
       "colophon": {
         "title": "THANKS FOR READING",
         "credits": "Printed & folded on 1 A4 sheet\nEdition of 20 · Your city\n@yourhandle"
+      },
+      "colophon-dark": {
+        "folio": "08",
+        "title": "Make yours.",
+        "handle": "@yourhandle",
+        "credits": "One A4 sheet, three folds, one cut.\nEdition of 20 · Your city"
+      },
+      "statement-dark": {
+        "folio": "03",
+        "statement": "Print small.\nShare it\nby hand.",
+        "body": "A zine needs no publisher, no algorithm, and no permission."
+      },
+      "numbered-point": {
+        "number": "01",
+        "title": "Start with\nwhat you have",
+        "body": "One sheet of paper, one strong idea, and enough contrast to read under a streetlamp. Leave it at a café or trade it with a friend."
       },
       "poem-page": {
         "title": "Small paper boat",
@@ -379,6 +439,19 @@
       "tomorrow-back": {
         "title": "TOMORROW",
         "later": "LATER"
+      },
+      "recipe-card": {
+        "title": "Quick basil sauce",
+        "meta": "20 MIN · SERVES 4",
+        "ingredients": "INGREDIENTS",
+        "steps": "METHOD"
+      },
+      "step-list": {
+        "folio": "05",
+        "title": "Cook, fold,\nshare",
+        "step_a": "Simmer slowly on low heat.",
+        "step_b": "Taste and adjust with salt.",
+        "step_c": "Pass the recipe to a friend."
       }
     }
   },
@@ -397,7 +470,7 @@
     "items": {
       "photo-zine": {
         "name": "Photo zine",
-        "tagline": "Framed photos, captions & pull quote"
+        "tagline": "Filled photo shapes, riso circle & dark back"
       },
       "pocket-planner": {
         "name": "Pocket planner",
@@ -405,11 +478,11 @@
       },
       "kids-zine": {
         "name": "Storybook",
-        "tagline": "Draw-and-write pages on warm cream"
+        "tagline": "Illustrated cover, draw boxes & lines"
       },
       "mini-comic": {
         "name": "Mini-comic",
-        "tagline": "Panel grids & strips on newsprint"
+        "tagline": "Halftone cover & white panels on newsprint"
       },
       "poetry-essay": {
         "name": "Poetry & essay",
@@ -417,7 +490,19 @@
       },
       "collage-punk": {
         "name": "Collage punk",
-        "tagline": "Cut-out frames & marker on kraft"
+        "tagline": "Cut-out photo shapes & riso on kraft"
+      },
+      "recipe-zine": {
+        "name": "Recipe zine",
+        "tagline": "Terracotta cover, dish circles & recipe cards"
+      },
+      "manifesto": {
+        "name": "Manifesto",
+        "tagline": "Ink-black cover, bold points & riso photo"
+      },
+      "field-notebook": {
+        "name": "Field notebook",
+        "tagline": "Botanical plates, green riso & field notes"
       }
     }
   },

@@ -419,6 +419,33 @@ test.group('Fanzines editor', () => {
     await page.assertVisible(page.getByText('0 of 8 pages', { exact: true }))
   })
 
+  test('applies and restores the page background when adding and undoing a colored layout', async ({
+    visit,
+    route,
+    assert,
+  }) => {
+    const page = await visit(route('localized.editor', { locale: 'en' }))
+    await page.setViewportSize({ width: 1440, height: 900 })
+
+    const backgroundGroup = page.getByRole('radiogroup', {
+      name: 'Page background color',
+      exact: true,
+    })
+
+    await page
+      .getByRole('button', { name: 'Add Manifesto cover to the front cover', exact: true })
+      .click()
+
+    assert.isTrue(
+      await backgroundGroup.getByRole('radio', { name: 'Ink black', exact: true }).isChecked()
+    )
+
+    await page.getByRole('button', { name: 'Undo', exact: true }).click()
+    assert.isTrue(
+      await backgroundGroup.getByRole('radio', { name: 'White', exact: true }).isChecked()
+    )
+  })
+
   test('applies a whole-zine starter content on an empty zine in one click', async ({
     visit,
     route,
@@ -1945,7 +1972,7 @@ test.group('Fanzines templates landing page', () => {
         assert.include(html, 'hreflang="pt-BR"')
         assert.include(graphJsonLd, '"@type":"CollectionPage"')
         assert.include(graphJsonLd, '"@type":"ItemList"')
-        assert.include(graphJsonLd, '"numberOfItems":6')
+        assert.include(graphJsonLd, '"numberOfItems":9')
         assert.include(graphJsonLd, expectedEditorUrl)
         assert.notInclude(graphJsonLd, '"@type":"FAQPage"')
       }
@@ -2008,6 +2035,36 @@ test.group('Fanzines templates landing page', () => {
     await page.assertQueryString({ template: 'mini-comic' })
     await page.assertVisible(page.getByText('8 of 8 pages', { exact: true }))
     await page.assertVisible(page.getByText('Starter applied: Mini-comic', { exact: true }))
+  })
+
+  test('preloads a new multi-color starter template with image-filled shapes and exports a PDF', async ({
+    visit,
+    route,
+    assert,
+  }) => {
+    const page = await visit(route('localized.templates', { locale: 'en' }))
+    await page.setViewportSize({ width: 1440, height: 900 })
+
+    await page
+      .getByRole('link', { name: 'Use Recipe zine template in the editor', exact: true })
+      .click()
+
+    await page.assertPath(route('localized.editor', { locale: 'en' }))
+    await page.assertQueryString({ template: 'recipe-zine' })
+    await page.assertVisible(page.getByText('8 of 8 pages', { exact: true }))
+    await page.assertVisible(page.getByText('Starter applied: Recipe zine', { exact: true }))
+
+    await page.getByRole('button', { name: 'Review and print', exact: true }).click()
+    await page.assertVisible(page.getByRole('heading', { name: 'Review', exact: true }))
+
+    const [download] = await Promise.all([
+      page.waitForEvent('download'),
+      page.getByRole('button', { name: 'Download PDF', exact: true }).click(),
+    ])
+    const downloadPath = await download.path()
+
+    assert.isNotNull(downloadPath)
+    assert.isAbove(statSync(downloadPath!).size, 5000)
   })
 
   test('asks confirmation when opening another template from /templates over existing content', async ({
