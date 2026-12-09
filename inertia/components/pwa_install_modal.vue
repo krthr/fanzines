@@ -58,7 +58,7 @@ function close() {
       </ol>
 
       <div class="actions">
-        <button type="button" class="ed-btn-primary" @click="close">
+        <button type="button" class="pwa-done-btn" @click="close">
           {{ t('app.pwa.iosClose') }}
         </button>
       </div>
@@ -78,10 +78,8 @@ function close() {
   align-items: flex-start;
   gap: 16px;
   padding: 28px 28px 24px;
-  outline: 2px solid var(--ink-dark);
-  outline-offset: -2px;
-  color: var(--ink-dark);
-  font-family: var(--font-body);
+  color: var(--mc-ink);
+  font-family: var(--mc-font-ui);
 }
 
 .badge {
@@ -90,33 +88,35 @@ function close() {
   gap: 6px;
   margin: 0;
   padding: 5px 10px;
-  background: var(--acid);
-  font-family: var(--font-type);
-  font-size: 13px;
-  line-height: 13px;
+  border-radius: 4px;
+  background: var(--mc-mat);
+  color: var(--mc-mat-text);
+  font-family: var(--mc-font-mono);
+  font-size: 12px;
+  line-height: 1.2;
 }
 
 .badge .iconify {
   width: 14px;
   height: 14px;
+  color: var(--mc-accent-on-mat);
 }
 
 .title {
   margin: 0;
   padding-right: 32px;
-  font-family: var(--font-display);
-  font-size: 28px;
-  font-weight: 400;
-  letter-spacing: 0.5px;
-  line-height: 1.05;
-  text-transform: uppercase;
+  font-family: var(--mc-font-display);
+  font-size: 26px;
+  font-weight: 700;
+  letter-spacing: -0.02em;
+  line-height: 1.1;
 }
 
 .body {
   margin: 0;
-  color: var(--text-dark);
+  color: var(--mc-muted);
   font-size: 14px;
-  line-height: 1.45;
+  line-height: 1.5;
 }
 
 .steps {
@@ -131,9 +131,10 @@ function close() {
   align-items: center;
   gap: 12px;
   padding: 10px 12px;
-  border: 1px solid rgb(11 10 9 / 18%);
-  background: var(--paper);
-  color: var(--ink-dark);
+  border: 1px solid var(--mc-line);
+  border-radius: 4px;
+  background: var(--mc-surface);
+  color: var(--mc-ink);
   font-size: 14px;
   line-height: 1.4;
 }
@@ -144,8 +145,9 @@ function close() {
   width: 30px;
   height: 30px;
   place-items: center;
-  background: var(--ink-dark);
-  color: var(--ink);
+  border-radius: 4px;
+  background: var(--mc-mat);
+  color: var(--mc-mat-text);
 }
 
 .step-icon .iconify {
@@ -160,21 +162,40 @@ function close() {
   margin-top: 4px;
 }
 
+.pwa-done-btn {
+  padding: 11px 18px;
+  border: 0;
+  border-radius: 4px;
+  background: var(--mc-accent);
+  color: var(--mc-ink);
+  font-size: 14px;
+  font-weight: 600;
+  cursor: pointer;
+  transition: background 150ms ease;
+}
+
+.pwa-done-btn:hover {
+  background: var(--mc-accent-hover);
+}
+
 .close {
   position: absolute;
-  top: 10px;
-  right: 10px;
+  top: 12px;
+  right: 12px;
   display: grid;
-  width: 36px;
-  height: 36px;
+  width: 34px;
+  height: 34px;
   place-items: center;
   border: 0;
+  border-radius: 4px;
   background: transparent;
-  color: var(--ink-dark);
+  color: var(--mc-muted);
+  cursor: pointer;
 }
 
 .close:hover {
-  background: rgb(11 10 9 / 8%);
+  background: var(--mc-surface);
+  color: var(--mc-ink);
 }
 
 .close .iconify {
@@ -186,15 +207,16 @@ function close() {
 <style>
 /* The dialog is teleported to <body>, outside this component's scope. */
 .pwa-install-overlay {
-  background: rgb(11 10 9 / 80%);
+  background: rgb(21 23 22 / 60%);
   backdrop-filter: blur(4px);
 }
 
 .pwa-install-content {
   width: min(440px, 100vw - 32px);
   max-width: none;
-  border-radius: 0;
-  background: var(--ink);
-  box-shadow: 10px 10px 0 var(--orange);
+  border: 1px solid var(--mc-line);
+  border-radius: 8px;
+  background: var(--mc-bg);
+  box-shadow: 0 24px 48px rgb(21 23 22 / 24%);
 }
 </style>

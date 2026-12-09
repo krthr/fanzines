@@ -45,18 +45,18 @@ const steps = ['design', 'review', 'print'] as const
   display: flex;
   align-items: center;
   gap: 8px;
-  color: var(--muted);
-  font-size: 14px;
+  color: var(--mc-muted);
+  font-size: 13px;
   font-weight: 500;
   line-height: 18px;
   white-space: nowrap;
 }
 
 .step + .step::before {
-  width: 28px;
+  width: 24px;
   height: 1px;
   margin: 0 4px 0 12px;
-  background: var(--text-dark);
+  background: var(--mc-line);
   content: '';
 }
 
@@ -65,34 +65,40 @@ const steps = ['design', 'review', 'print'] as const
   width: 22px;
   height: 22px;
   place-items: center;
-  box-shadow: inset 0 0 0 1.5px var(--ed-dim);
-  font-size: 13px;
-  font-weight: 800;
-  line-height: 16px;
+  border-radius: 50%;
+  background: var(--mc-surface);
+  box-shadow: inset 0 0 0 1px var(--mc-line);
+  color: var(--mc-muted);
+  font-family: var(--mc-font-mono);
+  font-size: 11px;
+  font-weight: 600;
+  line-height: 1;
 }
 
 .badge .iconify {
-  width: 13px;
-  height: 13px;
+  width: 12px;
+  height: 12px;
 }
 
 .step.is-done {
-  color: var(--ink);
+  color: var(--mc-ink);
 }
 
 .step.is-done .badge {
-  box-shadow: inset 0 0 0 1.5px var(--ink);
+  background: var(--mc-mat);
+  box-shadow: none;
+  color: var(--mc-mat-text);
 }
 
 .step.is-current {
-  color: var(--ink);
+  color: var(--mc-ink);
   font-weight: 700;
 }
 
 .step.is-current .badge {
-  background: var(--acid);
+  background: var(--mc-ink);
   box-shadow: none;
-  color: var(--ink-dark);
+  color: var(--mc-bg);
 }
 
 @media (max-width: 1023.98px) {

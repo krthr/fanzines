@@ -96,34 +96,37 @@ const diagramCount = computed(() => (count.value === null ? 3 : Math.max(1, targ
   flex-direction: column;
   align-items: center;
   justify-content: center;
-  gap: 24px;
+  gap: 20px;
   padding: 16px;
-  background: rgb(11 10 9 / 96%);
+  background: rgb(14 31 26 / 90%);
+  backdrop-filter: blur(4px);
   pointer-events: none;
 }
 
 .drop-title {
   margin: 0;
-  color: var(--ink);
-  font-family: var(--font-display);
-  font-size: 30px;
-  letter-spacing: 1px;
-  line-height: 45px;
+  color: var(--mc-mat-text);
+  font-family: var(--mc-font-display);
+  font-size: 28px;
+  font-weight: 700;
+  letter-spacing: -0.02em;
+  line-height: 1.15;
   text-align: center;
-  text-transform: uppercase;
 }
 
 .drop-card {
   display: flex;
   width: min(420px, 100%);
-  min-height: 270px;
+  min-height: 240px;
   flex-direction: column;
   justify-content: center;
-  gap: 16px;
+  gap: 14px;
   padding: 28px;
-  background: var(--acid);
-  box-shadow: 8px 8px 0 var(--orange);
-  color: var(--ink-dark);
+  border: 1px solid var(--mc-line);
+  border-radius: 8px;
+  background: var(--mc-bg);
+  box-shadow: 0 24px 64px rgb(7 18 15 / 45%);
+  color: var(--mc-ink);
 }
 
 .drop-diagram {
@@ -133,33 +136,41 @@ const diagramCount = computed(() => (count.value === null ? 3 : Math.max(1, targ
 }
 
 .drop-mini {
-  flex: 0 1 44px;
+  flex: 0 1 42px;
   aspect-ratio: 44 / 62;
-  background: var(--ink-dark);
-  box-shadow:
-    inset 0 0 0 1.5px var(--ink-dark),
-    inset 0 0 0 4px #fff;
+  border: 1.5px solid var(--mc-ink);
+  border-radius: 2px;
+  background: var(--mc-surface);
+  box-shadow: inset 0 0 0 3px #ffffff;
+}
+
+.drop-mini:first-child {
+  border-color: var(--mc-accent);
+  background: #fff5f0;
 }
 
 .drop-rule-title {
   margin: 0;
-  font-family: var(--font-display);
-  font-size: 26px;
-  letter-spacing: 0.5px;
-  line-height: 1;
-  text-transform: uppercase;
+  color: var(--mc-ink);
+  font-family: var(--mc-font-display);
+  font-size: 22px;
+  font-weight: 700;
+  letter-spacing: -0.02em;
+  line-height: 1.1;
 }
 
 .drop-rule {
   margin: 0;
-  font-size: 15px;
-  line-height: 1.4;
+  color: var(--mc-muted);
+  font-size: 14px;
+  line-height: 1.45;
 }
 
 .drop-hint {
   margin: 0;
-  color: var(--muted);
-  font-size: 13px;
+  color: var(--mc-mat-muted);
+  font-family: var(--mc-font-mono);
+  font-size: 12px;
   line-height: 16px;
   text-align: center;
 }

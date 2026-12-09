@@ -57,14 +57,14 @@ function runAction(toastId: number, action: ZineToastAction) {
 <style scoped>
 .zine-toaster {
   position: fixed;
-  right: 12px;
+  right: 16px;
   bottom: 20px;
   z-index: 70;
   display: flex;
-  width: min(296px, calc(100vw - 24px));
+  width: min(320px, calc(100vw - 32px));
   flex-direction: column;
-  gap: 12px;
-  font-family: var(--font-body);
+  gap: 10px;
+  font-family: var(--mc-font-ui);
 }
 
 .zine-toast {
@@ -72,28 +72,32 @@ function runAction(toastId: number, action: ZineToastAction) {
   align-items: flex-start;
   justify-content: space-between;
   gap: 12px;
-  padding: 14px;
-  border: 2px solid var(--ink-dark);
-  background: var(--ink);
-  box-shadow: 6px 6px 0 var(--orange);
-  color: var(--ink-dark);
+  padding: 14px 16px;
+  border: 1px solid var(--mc-line);
+  border-left: 3px solid var(--mc-mat);
+  border-radius: 6px;
+  background: var(--mc-bg);
+  box-shadow:
+    0 12px 28px rgb(21 23 22 / 14%),
+    0 2px 6px rgb(21 23 22 / 6%);
+  color: var(--mc-ink);
 }
 
 .zine-toast.is-error {
-  border-color: var(--orange);
-  background: var(--ink-dark);
-  box-shadow: 6px 6px 0 var(--acid);
-  color: var(--ink);
+  border-color: rgb(232 97 47 / 35%);
+  border-left: 3px solid var(--mc-accent);
+  background: var(--mc-ink);
+  color: #ffffff;
 }
 
 .zine-toast.is-error .zine-toast-title,
 .zine-toast.is-error .zine-toast-close:hover {
-  color: var(--ink);
+  color: #ffffff;
 }
 
 .zine-toast.is-error .zine-toast-desc,
 .zine-toast.is-error .zine-toast-close {
-  color: var(--muted);
+  color: var(--mc-mat-muted);
 }
 
 .zine-toast-body {
@@ -105,24 +109,24 @@ function runAction(toastId: number, action: ZineToastAction) {
 
 .zine-toast-title {
   margin: 0;
-  color: var(--ink-dark);
-  font-size: 15px;
-  font-weight: 700;
-  line-height: 19px;
+  color: var(--mc-ink);
+  font-size: 14px;
+  font-weight: 600;
+  line-height: 1.35;
 }
 
 .zine-toast-desc {
-  margin: 10px 0 0;
-  color: var(--text-dark);
+  margin: 6px 0 0;
+  color: var(--mc-muted);
   font-size: 13px;
-  line-height: 1.4;
+  line-height: 1.45;
 }
 
 .zine-toast-actions {
   display: flex;
   flex-wrap: wrap;
   gap: 8px;
-  margin-top: 12px;
+  margin-top: 10px;
 }
 
 .zine-toast-action {
@@ -130,18 +134,23 @@ function runAction(toastId: number, action: ZineToastAction) {
   align-items: center;
   gap: 6px;
   padding: 6px 10px;
-  border: 1px solid var(--ink-dark);
-  background: transparent;
-  color: var(--ink-dark);
+  border: 1px solid var(--mc-line);
+  border-radius: 4px;
+  background: var(--mc-surface);
+  color: var(--mc-ink);
   font-size: 13px;
   font-weight: 600;
   line-height: 16px;
   cursor: pointer;
+  transition:
+    background 140ms ease,
+    border-color 140ms ease;
 }
 
 .zine-toast-action:hover {
-  background: var(--ink-dark);
-  color: var(--ink);
+  border-color: var(--mc-ink);
+  background: var(--mc-ink);
+  color: #ffffff;
 }
 
 .zine-toast-action .iconify {
@@ -154,16 +163,17 @@ function runAction(toastId: number, action: ZineToastAction) {
   flex: none;
   width: 24px;
   height: 24px;
-  margin: -4px -4px 0 0;
+  margin: -2px -4px 0 0;
   place-items: center;
   border: 0;
+  border-radius: 4px;
   background: transparent;
-  color: var(--text-dark);
+  color: var(--mc-muted);
   cursor: pointer;
 }
 
 .zine-toast-close:hover {
-  color: var(--ink-dark);
+  color: var(--mc-ink);
 }
 
 .zine-toast-close .iconify {

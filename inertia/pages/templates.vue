@@ -5,8 +5,11 @@ import { useZineAnalytics } from '~/composables/use_zine_analytics'
 import { useZinePageLabels } from '~/composables/use_zine_page_labels'
 import FanzinesLayout from '~/layouts/fanzines.vue'
 import SeoHead from '~/components/seo_head.vue'
+import SiteHeader from '~/components/site_header.vue'
+import SiteFooter from '~/components/site_footer.vue'
 import LocalizedLink from '~/components/localized_link.vue'
-import LocaleSwitch from '~/components/locale_switch.vue'
+import HouseZinePage, { type HousePageNumber } from '~/components/house_zine_page.vue'
+import SheetImpositionDiagram from '~/components/sheet_imposition_diagram.vue'
 import LayoutPreview from '~/components/zine/layout_preview.vue'
 import Icon from '~/components/ui/icon.vue'
 import { PAGE_IDS, type PageId, type PageTexture } from '~/types/zine'
@@ -18,13 +21,34 @@ import {
   ZINE_TEMPLATES,
   createBlankTemplateState,
   getTemplatePageStyles,
-  getZineTemplate,
   type ZineTemplateId,
 } from '~/utils/zine_templates'
 
 defineOptions({ layout: FanzinesLayout })
 
 type SpreadView = 'cover' | 'interior' | 'back'
+type TemplateCategory = 'all' | 'photo' | 'text' | 'collage' | 'drawing' | 'utility'
+
+const CATEGORY_TABS: readonly TemplateCategory[] = [
+  'all',
+  'photo',
+  'text',
+  'collage',
+  'drawing',
+  'utility',
+]
+
+const TEMPLATE_CATEGORIES: Record<ZineTemplateId, readonly Exclude<TemplateCategory, 'all'>[]> = {
+  'photo-zine': ['photo'],
+  'pocket-planner': ['utility', 'text'],
+  'kids-zine': ['drawing'],
+  'mini-comic': ['drawing'],
+  'poetry-essay': ['text'],
+  'collage-punk': ['collage'],
+  'recipe-zine': ['text', 'photo'],
+  'manifesto': ['text'],
+  'field-notebook': ['collage', 'photo'],
+}
 
 const SPREAD_PAIRS: Record<SpreadView, readonly [PageId, PageId]> = {
   cover: ['front-cover', 'p1'],
@@ -38,14 +62,15 @@ const SPREAD_TABS: ReadonlyArray<{ id: SpreadView; labelKey: string }> = [
   { id: 'back', labelKey: 'templates.gallery.previewBack' },
 ]
 
-const HERO_COVER_IDS: readonly ZineTemplateId[] = ['photo-zine', 'recipe-zine', 'manifesto']
+const FEATURED_HOUSE_PAGES: readonly HousePageNumber[] = [1, 6, 7, 8]
 const PRINT_STEPS = ['print', 'cut', 'fold'] as const
 const PREVIEW_YEAR = new Date().getUTCFullYear()
 
 const { t } = useI18n()
-const { pageLabel, pageShortLabel } = useZinePageLabels()
+const { pageLabel } = useZinePageLabels()
 const { trackZineEvent, trackZineException } = useZineAnalytics()
 
+const activeCategory = ref<TemplateCategory>('all')
 const activeSpreadByTemplate = ref<Record<string, SpreadView>>({})
 const isDownloadingBlank = ref(false)
 const blankDownloadError = ref('')
@@ -80,34 +105,23 @@ function describePaper(backgroundColor: string, texture: PageTexture): string {
   return `${colorLabel} · ${t(`editor.page.textures.${texture}`)}`
 }
 
-const heroCovers = computed(() =>
-  HERO_COVER_IDS.map((id) => {
-    const template = getZineTemplate(id)!
-    const coverStyle = getTemplatePageStyles(template)['front-cover']
-    return {
-      id: template.id,
-      name: t(`editor.starters.items.${template.id}.name`),
-      backgroundColor: coverStyle.backgroundColor,
-      texture: coverStyle.texture,
-      elements: buildPreviewElements(template.pages['front-cover']),
-    }
-  })
-)
-
 const starterCards = computed(() =>
-  ZINE_TEMPLATES.map((template) => {
+  ZINE_TEMPLATES.filter((template) => {
+    if (activeCategory.value === 'all') return true
+    return TEMPLATE_CATEGORIES[template.id].includes(activeCategory.value)
+  }).map((template) => {
     const spreadView = activeSpreadFor(template.id)
     const [leftPageId, rightPageId] = SPREAD_PAIRS[spreadView]
     const pageStyles = getTemplatePageStyles(template)
     const leftStyle = pageStyles[leftPageId]
     const rightStyle = pageStyles[rightPageId]
+    const primaryCategory = TEMPLATE_CATEGORIES[template.id][0]
 
     return {
       id: template.id,
       name: t(`editor.starters.items.${template.id}.name`),
-      tagline: t(`editor.starters.items.${template.id}.tagline`),
+      categoryLabel: t(`templates.filters.${primaryCategory}`),
       description: t(`templates.items.${template.id}.description`),
-      bestFor: t(`templates.items.${template.id}.bestFor`),
       backgroundColor: template.pageStyle.backgroundColor,
       leftBackgroundColor: leftStyle.backgroundColor,
       leftTexture: leftStyle.texture,
@@ -122,18 +136,6 @@ const starterCards = computed(() =>
     }
   })
 )
-
-// Mirrors IMPOSITION_SLOTS in utils/zine_layout.ts: top row prints upside down.
-const sheetPanels = computed(() => [
-  { label: '6', flipped: true },
-  { label: '5', flipped: true },
-  { label: '4', flipped: true },
-  { label: '3', flipped: true },
-  { label: pageShortLabel('back-cover'), word: true },
-  { label: pageShortLabel('front-cover'), word: true, cover: true },
-  { label: '1' },
-  { label: '2' },
-])
 
 async function downloadBlankTemplate() {
   if (isDownloadingBlank.value) return
@@ -203,472 +205,362 @@ async function downloadBlankTemplate() {
   <div class="templates-page">
     <a class="skip-link" :href="`#${t('templates.anchors.content')}`">{{ t('home.skip') }}</a>
 
-    <header class="site-header band">
-      <LocalizedLink to="home" class="brand" :aria-label="t('app.homeLabel')">
-        <Icon class="brand-icon" name="i-lucide-scissors" aria-hidden="true" />
-        <span>Fanzines</span>
-      </LocalizedLink>
-
-      <nav class="site-nav" :aria-label="t('home.nav.label')">
-        <a class="nav-link" :href="`#${t('templates.anchors.gallery')}`">
-          {{ t('home.nav.templates') }}
-        </a>
-        <a class="nav-link" :href="`#${t('templates.anchors.printable')}`">
-          {{ t('home.nav.print') }}
-        </a>
-        <LocaleSwitch class="nav-lang" short />
-        <LocalizedLink to="editor" class="nav-cta">{{ t('home.nav.editor') }}</LocalizedLink>
-      </nav>
-    </header>
+    <SiteHeader active="templates" :how-href="`#${t('templates.anchors.printable')}`" />
 
     <main :id="t('templates.anchors.content')">
-      <section class="hero band" aria-labelledby="templates-hero-title">
-        <div class="hero-copy">
-          <p class="hero-tag">{{ t('templates.hero.tag') }}</p>
-          <h1 id="templates-hero-title" class="display hero-title">
-            <span v-for="line in toLines(t('templates.hero.title'))" :key="line">{{ line }}</span>
-          </h1>
-          <p class="hero-lede">{{ t('templates.hero.lede') }}</p>
-          <div class="hero-actions">
-            <a class="button button-primary" :href="`#${t('templates.anchors.gallery')}`">
-              {{ t('templates.hero.primaryCta') }}
-              <Icon class="button-icon" name="i-lucide-arrow-down" aria-hidden="true" />
-            </a>
-            <a class="text-link" :href="`#${t('templates.anchors.printable')}`">
-              <Icon class="text-link-icon" name="i-lucide-file-down" aria-hidden="true" />
-              {{ t('templates.hero.secondaryCta') }}
-            </a>
+      <!-- Page Head + Filter Bar -->
+      <section class="page-head">
+        <div class="band-inner">
+          <div class="head-row">
+            <h1 class="page-title">{{ t('templates.hero.title') }}</h1>
+            <p class="page-note">{{ t('templates.hero.lede') }}</p>
           </div>
-        </div>
 
-        <div class="hero-fan" aria-hidden="true">
-          <div
-            v-for="(cover, index) in heroCovers"
-            :key="cover.id"
-            class="hero-cover"
-            :class="[`is-slot-${index}`, `is-texture-${cover.texture}`]"
-          >
-            <LayoutPreview :elements="cover.elements" :background-color="cover.backgroundColor" />
+          <div class="filter-bar">
+            <div class="filter-tabs" role="group" :aria-label="t('templates.filters.label')">
+              <button
+                v-for="category in CATEGORY_TABS"
+                :key="category"
+                type="button"
+                class="filter-tab"
+                :class="{ 'is-active': activeCategory === category }"
+                :aria-pressed="activeCategory === category"
+                :data-testid="`filter-tab-${category}`"
+                @click="activeCategory = category"
+              >
+                {{ t(`templates.filters.${category}`) }}
+              </button>
+            </div>
+
+            <div class="filter-meta">
+              <span class="format-label">{{ t('templates.filters.formatLabel') }}</span>
+              <span class="format-value">{{ t('templates.filters.formatValue') }}</span>
+              <a class="blank-jump" :href="`#${t('templates.anchors.printable')}`">
+                <Icon class="blank-jump-icon" name="i-lucide-file-down" aria-hidden="true" />
+                {{ t('templates.hero.secondaryCta') }}
+              </a>
+            </div>
           </div>
         </div>
       </section>
 
-      <section
-        :id="t('templates.anchors.gallery')"
-        class="gallery band"
-        aria-labelledby="gallery-title"
-      >
-        <div class="section-header">
-          <div class="section-heading">
-            <p class="eyebrow">{{ t('templates.gallery.eyebrow') }}</p>
-            <h2 id="gallery-title" class="display section-title">
-              <span v-for="line in toLines(t('templates.gallery.title'))" :key="line">{{
-                line
-              }}</span>
-            </h2>
-          </div>
-          <p class="section-intro">{{ t('templates.gallery.intro') }}</p>
-        </div>
-
-        <div class="templates-grid">
-          <article
-            v-for="starter in starterCards"
-            :key="starter.id"
-            class="template-card"
-            :data-testid="`template-card-${starter.id}`"
-          >
-            <div class="card-stage">
-              <div class="spread-frame" aria-hidden="true">
-                <div class="spread-page" :class="`is-texture-${starter.leftTexture}`">
-                  <LayoutPreview
-                    :elements="starter.leftElements"
-                    :background-color="starter.leftBackgroundColor"
-                  />
-                  <span class="spread-page-label">{{ starter.leftPageLabel }}</span>
-                </div>
-                <div class="spread-page" :class="`is-texture-${starter.rightTexture}`">
-                  <LayoutPreview
-                    :elements="starter.rightElements"
-                    :background-color="starter.rightBackgroundColor"
-                  />
-                  <span class="spread-page-label">{{ starter.rightPageLabel }}</span>
-                </div>
-              </div>
-
-              <div
-                class="spread-tabs"
-                role="group"
-                :aria-label="t('templates.gallery.previewTabsLabel', { template: starter.name })"
-              >
-                <button
-                  v-for="tab in SPREAD_TABS"
-                  :key="tab.id"
-                  type="button"
-                  class="spread-tab"
-                  :class="{ 'is-active': starter.spreadView === tab.id }"
-                  :aria-pressed="starter.spreadView === tab.id"
-                  @click="setSpreadFor(starter.id, tab.id)"
-                >
-                  {{ t(tab.labelKey) }}
-                </button>
-              </div>
-            </div>
-
-            <div class="card-body">
-              <div class="card-meta">
-                <span class="paper-pill">
-                  <span
-                    class="paper-dot"
-                    :style="{ backgroundColor: starter.backgroundColor }"
-                    aria-hidden="true"
-                  />
-                  {{ t('templates.gallery.paperLabel', { paper: starter.paperSummary }) }}
-                </span>
-                <span class="pages-pill">{{ t('templates.gallery.pagesCount') }}</span>
-              </div>
-
-              <div class="card-copy">
-                <h3 class="card-title">{{ starter.name }}</h3>
-                <p class="card-description">{{ starter.description }}</p>
-                <p class="card-best-for">{{ starter.bestFor }}</p>
-              </div>
-
-              <div class="card-footer">
-                <LocalizedLink
-                  to="editor"
-                  :qs="{ template: starter.id }"
-                  class="button button-primary card-cta"
-                  :aria-label="t('templates.gallery.useTemplateAria', { template: starter.name })"
-                >
-                  {{ t('templates.gallery.useTemplate') }}
-                  <Icon class="button-icon" name="i-lucide-arrow-right" aria-hidden="true" />
+      <!-- Featured Cutting-Mat Banner -->
+      <section class="featured-band" aria-labelledby="featured-title">
+        <div class="band-inner">
+          <div class="featured-mat">
+            <div class="featured-copy">
+              <p class="featured-eyebrow">{{ t('templates.featured.eyebrow') }}</p>
+              <h2 id="featured-title" class="featured-title">
+                {{ t('templates.featured.title') }}
+              </h2>
+              <p class="featured-body">
+                {{ t('templates.featured.body') }}
+              </p>
+              <div class="featured-actions">
+                <LocalizedLink to="editor" :qs="{ template: 'house' }" class="btn btn-accent">
+                  {{ t('templates.featured.cta') }}
+                  <Icon class="btn-icon" name="i-lucide-arrow-right" aria-hidden="true" />
                 </LocalizedLink>
               </div>
             </div>
-          </article>
+
+            <div class="featured-pages" aria-hidden="true">
+              <div
+                v-for="pageNum in FEATURED_HOUSE_PAGES"
+                :key="`featured-${pageNum}`"
+                class="featured-page-slot"
+              >
+                <HouseZinePage :page-number="pageNum" />
+              </div>
+            </div>
+          </div>
         </div>
       </section>
 
+      <!-- Gallery Grid -->
+      <section
+        :id="t('templates.anchors.gallery')"
+        class="gallery-band"
+        :aria-label="t('templates.gallery.eyebrow')"
+      >
+        <div class="band-inner">
+          <div v-if="starterCards.length === 0" class="empty-state">
+            <p class="empty-text">{{ t('templates.filters.empty') }}</p>
+            <button type="button" class="btn btn-outline-ink" @click="activeCategory = 'all'">
+              {{ t('templates.filters.showAll') }}
+            </button>
+          </div>
+
+          <div v-else class="templates-grid">
+            <!-- Start from blank sheet card -->
+            <LocalizedLink
+              v-if="activeCategory === 'all'"
+              to="editor"
+              class="blank-card"
+              data-testid="template-card-blank"
+            >
+              <div class="blank-stage">
+                <Icon class="blank-plus" name="i-lucide-plus" aria-hidden="true" />
+                <span class="blank-prompt">{{ t('templates.blankCard.prompt') }}</span>
+              </div>
+              <div class="card-head-row">
+                <h2 class="card-title">{{ t('templates.blankCard.title') }}</h2>
+                <span class="card-cat">{{ t('templates.blankCard.meta') }}</span>
+              </div>
+              <p class="card-description">{{ t('templates.blankCard.description') }}</p>
+            </LocalizedLink>
+
+            <!-- Starter Template Cards -->
+            <article
+              v-for="starter in starterCards"
+              :key="starter.id"
+              class="template-card"
+              :data-testid="`template-card-${starter.id}`"
+            >
+              <div class="card-stage">
+                <div class="spread-frame" aria-hidden="true">
+                  <div class="spread-page">
+                    <LayoutPreview
+                      :elements="starter.leftElements"
+                      :background-color="starter.leftBackgroundColor"
+                      :texture="starter.leftTexture"
+                    />
+                    <span class="spread-page-label">{{ starter.leftPageLabel }}</span>
+                  </div>
+                  <div class="spread-page">
+                    <LayoutPreview
+                      :elements="starter.rightElements"
+                      :background-color="starter.rightBackgroundColor"
+                      :texture="starter.rightTexture"
+                    />
+                    <span class="spread-page-label">{{ starter.rightPageLabel }}</span>
+                  </div>
+                </div>
+
+                <div
+                  class="spread-tabs"
+                  role="group"
+                  :aria-label="t('templates.gallery.previewTabsLabel', { template: starter.name })"
+                >
+                  <button
+                    v-for="tab in SPREAD_TABS"
+                    :key="tab.id"
+                    type="button"
+                    class="spread-tab"
+                    :class="{ 'is-active': starter.spreadView === tab.id }"
+                    :aria-pressed="starter.spreadView === tab.id"
+                    @click="setSpreadFor(starter.id, tab.id)"
+                  >
+                    {{ t(tab.labelKey) }}
+                  </button>
+                </div>
+              </div>
+
+              <div class="card-body">
+                <div class="card-head-row">
+                  <h2 class="card-title">{{ starter.name }}</h2>
+                  <span class="card-cat">{{ starter.categoryLabel }}</span>
+                </div>
+
+                <p class="card-description">{{ starter.description }}</p>
+
+                <div class="card-footer">
+                  <span class="paper-meta">
+                    <span
+                      class="paper-dot"
+                      :style="{ backgroundColor: starter.backgroundColor }"
+                      aria-hidden="true"
+                    />
+                    {{ starter.paperSummary }}
+                  </span>
+
+                  <LocalizedLink
+                    to="editor"
+                    :qs="{ template: starter.id }"
+                    class="card-cta"
+                    :aria-label="t('templates.gallery.useTemplateAria', { template: starter.name })"
+                  >
+                    {{ t('templates.gallery.useTemplate') }}
+                    <Icon class="card-cta-icon" name="i-lucide-arrow-right" aria-hidden="true" />
+                  </LocalizedLink>
+                </div>
+              </div>
+            </article>
+          </div>
+        </div>
+      </section>
+
+      <!-- Printable Blank A4 Template Band -->
       <section
         :id="t('templates.anchors.printable')"
-        class="printable band"
+        class="printable-band"
         aria-labelledby="printable-title"
       >
-        <div class="printable-copy">
-          <p class="eyebrow is-on-dark">{{ t('templates.printable.eyebrow') }}</p>
-          <h2 id="printable-title" class="display section-title">
-            <span v-for="line in toLines(t('templates.printable.title'))" :key="line">{{
-              line
-            }}</span>
-          </h2>
-          <p class="printable-intro">{{ t('templates.printable.intro') }}</p>
-          <p class="printable-note">{{ t('templates.printable.note') }}</p>
-
-          <div class="printable-actions">
-            <button
-              type="button"
-              class="button button-primary"
-              :disabled="isDownloadingBlank"
-              @click="downloadBlankTemplate"
-            >
-              <Icon
-                class="button-icon"
-                :class="{ spinning: isDownloadingBlank }"
-                :name="isDownloadingBlank ? 'i-lucide-loader-circle' : 'i-lucide-download'"
-                aria-hidden="true"
-              />
-              {{
-                isDownloadingBlank
-                  ? t('templates.printable.downloading')
-                  : t('templates.printable.downloadCta')
-              }}
-            </button>
-
-            <LocalizedLink to="editor" class="text-link">
-              {{ t('templates.printable.openEditorCta') }}
-              <Icon class="text-link-icon" name="i-lucide-arrow-right" aria-hidden="true" />
-            </LocalizedLink>
-          </div>
-
-          <p v-if="blankDownloadError" class="download-error" role="alert">
-            {{ blankDownloadError }}
-          </p>
-
-          <ol class="print-steps">
-            <li v-for="(step, index) in PRINT_STEPS" :key="step" class="print-step">
-              <span class="step-num" aria-hidden="true">{{
-                String(index + 1).padStart(2, '0')
+        <div class="band-inner printable-grid">
+          <div class="printable-copy">
+            <p class="printable-eyebrow">{{ t('templates.printable.eyebrow') }}</p>
+            <h2 id="printable-title" class="section-title">
+              <span v-for="line in toLines(t('templates.printable.title'))" :key="line">{{
+                line
               }}</span>
-              <div class="step-copy">
-                <h3 class="step-title">{{ t(`templates.printable.steps.${step}.title`) }}</h3>
-                <p class="step-text">{{ t(`templates.printable.steps.${step}.text`) }}</p>
-              </div>
-            </li>
-          </ol>
-        </div>
+            </h2>
+            <p class="printable-intro">{{ t('templates.printable.intro') }}</p>
+            <p class="printable-note">{{ t('templates.printable.note') }}</p>
 
-        <figure class="sheet">
-          <figcaption class="sheet-label">{{ t('templates.printable.sheetLabel') }}</figcaption>
-          <div class="sheet-grid" role="img" :aria-label="t('templates.printable.sheetAlt')">
-            <span
-              v-for="panel in sheetPanels"
-              :key="panel.label"
-              class="sheet-panel"
-              :class="{
-                'is-flipped': panel.flipped,
-                'is-word': panel.word,
-                'is-cover': panel.cover,
-              }"
-            >
-              {{ panel.label }}
-            </span>
-          </div>
-          <p class="sheet-note">
-            <Icon class="sheet-note-icon" name="i-lucide-scissors" aria-hidden="true" />
-            {{ t('templates.printable.sheetNote') }}
-          </p>
-        </figure>
-      </section>
+            <div class="printable-actions">
+              <button
+                type="button"
+                class="btn btn-accent btn-lg"
+                :disabled="isDownloadingBlank"
+                @click="downloadBlankTemplate"
+              >
+                <Icon
+                  class="btn-icon"
+                  :class="{ spinning: isDownloadingBlank }"
+                  :name="isDownloadingBlank ? 'i-lucide-loader-circle' : 'i-lucide-download'"
+                  aria-hidden="true"
+                />
+                {{
+                  isDownloadingBlank
+                    ? t('templates.printable.downloading')
+                    : t('templates.printable.downloadCta')
+                }}
+              </button>
 
-      <section class="final-cta band" aria-labelledby="templates-cta-title">
-        <div class="cta-copy">
-          <h2 id="templates-cta-title" class="display cta-title">
-            <span v-for="line in toLines(t('templates.cta.title'))" :key="line">{{ line }}</span>
-          </h2>
-          <div class="cta-row">
-            <LocalizedLink to="editor" class="button button-dark">
-              {{ t('templates.cta.button') }}
-              <Icon class="button-icon" name="i-lucide-arrow-right" aria-hidden="true" />
-            </LocalizedLink>
-            <p class="cta-note">{{ t('templates.cta.note') }}</p>
+              <LocalizedLink to="editor" class="btn btn-outline-ink btn-lg">
+                {{ t('templates.printable.openEditorCta') }}
+              </LocalizedLink>
+            </div>
+
+            <p v-if="blankDownloadError" class="download-error" role="alert">
+              {{ blankDownloadError }}
+            </p>
+
+            <ol class="print-steps">
+              <li v-for="(step, index) in PRINT_STEPS" :key="step" class="print-step">
+                <span class="step-num" aria-hidden="true">{{
+                  String(index + 1).padStart(2, '0')
+                }}</span>
+                <div class="step-copy">
+                  <h3 class="step-title">{{ t(`templates.printable.steps.${step}.title`) }}</h3>
+                  <p class="step-text">{{ t(`templates.printable.steps.${step}.text`) }}</p>
+                </div>
+              </li>
+            </ol>
           </div>
+
+          <figure class="sheet-card">
+            <figcaption class="sheet-label">{{ t('templates.printable.sheetLabel') }}</figcaption>
+            <SheetImpositionDiagram :aria-label="t('templates.printable.sheetAlt')" />
+            <p class="sheet-note">
+              <Icon class="sheet-note-icon" name="i-lucide-scissors" aria-hidden="true" />
+              {{ t('templates.printable.sheetNote') }}
+            </p>
+          </figure>
         </div>
       </section>
     </main>
 
-    <footer class="site-footer band">
-      <LocalizedLink to="home" class="footer-brand">Fanzines</LocalizedLink>
-      <div class="footer-links">
-        <span>{{ t('home.footer.by') }}</span>
-        <a href="https://krthr.co" target="_blank" rel="author me noopener noreferrer">krthr.co</a>
-        <a
-          href="https://www.instagram.com/wilson__tovar/"
-          target="_blank"
-          rel="me noopener noreferrer"
-        >
-          Instagram
-        </a>
-        <a
-          class="footer-repo"
-          href="https://github.com/krthr/fanzines.app"
-          target="_blank"
-          rel="noopener noreferrer"
-        >
-          <Icon class="footer-repo-icon" name="i-lucide-github" aria-hidden="true" />
-          {{ t('home.footer.repo') }}
-        </a>
-        <LocalizedLink to="templates">{{ t('home.footer.templates') }}</LocalizedLink>
-        <LocalizedLink to="privacy">{{ t('home.footer.privacy') }}</LocalizedLink>
-        <LocalizedLink to="terms">{{ t('home.footer.terms') }}</LocalizedLink>
-        <LocaleSwitch side="top" />
-      </div>
-    </footer>
+    <SiteFooter />
   </div>
 </template>
 
 <style scoped>
 .templates-page {
-  --content: 1200px;
-  --gutter: 48px;
-  --section-y: 104px;
   display: flex;
-  flex-direction: column;
   min-width: 320px;
   min-height: 100dvh;
+  flex-direction: column;
   overflow-x: clip;
-  background: var(--bg);
-  color: var(--ink);
-  font-family: var(--font-body);
+  background: var(--mc-bg);
+  color: var(--mc-ink);
+  font-family: var(--mc-font-ui);
 }
 
 .templates-page a:focus-visible,
 .templates-page button:focus-visible {
-  outline: 3px solid var(--acid);
-  outline-offset: 4px;
-}
-
-.band {
-  padding-inline: max(var(--gutter), calc((100% - var(--content)) / 2));
-}
-
-.display {
-  margin: 0;
-  font-family: var(--font-display);
-  font-weight: 400;
-  letter-spacing: 0;
-  text-transform: uppercase;
-}
-
-.display span {
-  display: block;
+  outline: 2px solid var(--mc-accent);
+  outline-offset: 3px;
+  border-radius: 2px;
 }
 
 .skip-link {
   position: fixed;
   top: 10px;
   left: 10px;
-  z-index: 5;
+  z-index: 40;
   padding: 10px 14px;
-  background: var(--acid);
-  color: var(--ink-dark);
-  font-weight: 700;
+  border-radius: 4px;
+  background: var(--mc-accent);
+  color: var(--mc-ink);
+  font-weight: 600;
   transform: translateY(-160%);
-  transition: transform 180ms ease;
+  transition: transform 160ms ease;
 }
 
 .skip-link:focus {
   transform: translateY(0);
 }
 
-/* Header */
-
-.site-header {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 24px;
-  padding-block: 28px;
-}
-
-.brand {
-  display: inline-flex;
-  align-items: center;
-  gap: 10px;
-  font-family: var(--font-display);
-  font-size: 22px;
-  letter-spacing: 1px;
-  line-height: 1.5;
-  text-transform: uppercase;
-}
-
-.brand-icon {
-  width: 20px;
-  height: 20px;
-  color: var(--orange);
-}
-
-.site-nav {
-  display: flex;
-  align-items: center;
-  gap: 32px;
-}
-
-.nav-link {
-  color: var(--muted);
-  font-size: 15px;
-  transition: color 180ms ease;
-}
-
-.nav-link:hover,
-.nav-lang:hover {
-  color: var(--ink);
-}
-
-.nav-lang {
-  color: var(--muted);
-  font-size: 15px;
-  font-weight: 600;
-  transition: color 180ms ease;
-}
-
-.nav-cta {
-  flex: none;
-  padding: 10px 18px;
-  background: var(--ink);
-  color: var(--ink-dark);
-  font-size: 14px;
-  font-weight: 600;
-  line-height: 18px;
-  transition: background 180ms ease;
-}
-
-.nav-cta:hover {
-  background: var(--acid);
+.band-inner {
+  max-width: 1440px;
+  margin-inline: auto;
+  padding-inline: 48px;
 }
 
 /* Buttons */
 
-.button {
+.btn {
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  gap: 10px;
-  border: 0;
-  font-weight: 700;
-  line-height: 1.25;
+  gap: 8px;
+  padding: 13px 20px;
+  border: 1px solid transparent;
+  border-radius: 4px;
+  font-family: var(--mc-font-ui);
+  font-size: 15px;
+  font-weight: 600;
+  line-height: 1.2;
   cursor: pointer;
   transition:
-    transform 180ms ease,
-    box-shadow 180ms ease,
-    opacity 180ms ease;
+    background 160ms ease,
+    border-color 160ms ease,
+    color 160ms ease,
+    opacity 160ms ease;
 }
 
-.button:disabled {
+.btn:disabled {
   opacity: 0.65;
   cursor: default;
 }
 
-.button-icon {
-  flex: none;
-  width: 18px;
-  height: 18px;
+.btn-lg {
+  padding: 14px 22px;
+  font-size: 15px;
 }
 
-.button-primary {
-  padding: 16px 24px;
-  background: var(--orange);
-  box-shadow: 4px 4px 0 var(--orange-deep);
-  color: var(--ink-dark);
-  font-size: 16px;
+.btn-accent {
+  background: var(--mc-accent);
+  color: var(--mc-ink);
 }
 
-.button-primary:hover:not(:disabled) {
-  transform: translate(-2px, -2px);
-  box-shadow: 6px 6px 0 var(--orange-deep);
+.btn-accent:hover:not(:disabled) {
+  background: var(--mc-accent-hover);
 }
 
-.button-primary:active:not(:disabled) {
-  transform: translate(4px, 4px);
-  box-shadow: 0 0 0 var(--orange-deep);
+.btn-outline-ink {
+  border-color: var(--mc-ink);
+  background: transparent;
+  color: var(--mc-ink);
 }
 
-.button-dark {
-  padding: 18px 30px;
-  border: 1px solid var(--ink);
-  background: var(--ink-dark);
-  color: var(--ink);
-  font-size: 17px;
+.btn-outline-ink:hover:not(:disabled) {
+  background: var(--mc-ink);
+  color: #ffffff;
 }
 
-.button-dark:hover {
-  transform: translate(-3px, -3px);
-  box-shadow: 4px 4px 0 var(--orange-deep);
-}
-
-.text-link {
-  display: inline-flex;
-  align-items: center;
-  gap: 8px;
-  font-size: 16px;
-  font-weight: 500;
-  text-underline-offset: 5px;
-}
-
-.text-link:hover {
-  text-decoration: underline;
-}
-
-.text-link-icon {
+.btn-icon {
   flex: none;
   width: 16px;
   height: 16px;
@@ -684,371 +576,485 @@ async function downloadBlankTemplate() {
   }
 }
 
-/* Hero */
+/* Page Head + Filters */
 
-.hero {
-  display: grid;
-  grid-template-columns: minmax(0, 1.1fr) minmax(0, 0.9fr);
-  align-items: center;
-  gap: 56px;
-  padding-block: 48px 96px;
+.page-head {
+  padding-top: 64px;
+  background: var(--mc-bg);
 }
 
-.hero-copy {
-  display: flex;
-  flex-direction: column;
-  align-items: flex-start;
-  gap: 28px;
-  min-width: 0;
-}
-
-.hero-tag {
-  margin: 0;
-  padding: 6px 12px;
-  background: var(--acid);
-  color: var(--ink-dark);
-  font-family: var(--font-type);
-  font-size: 14px;
-  line-height: 1.2;
-  transform: rotate(-2deg);
-}
-
-.hero-title {
-  font-size: clamp(3.6rem, 6.8vw, 5.75rem);
-  line-height: 0.95;
-}
-
-.hero-lede {
-  max-width: 540px;
-  margin: 0;
-  color: var(--muted);
-  font-size: 19px;
-  line-height: 1.55;
-}
-
-.hero-actions {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 20px;
-}
-
-.hero-fan {
-  position: relative;
-  width: 100%;
-  max-width: 480px;
-  margin-left: auto;
-  aspect-ratio: 480 / 390;
-}
-
-.hero-cover {
-  position: absolute;
-  width: 46%;
-  aspect-ratio: 74.25 / 105;
-  overflow: hidden;
-  border: 6px solid var(--ink);
-  box-shadow: 0 20px 40px rgb(0 0 0 / 55%);
-}
-
-.hero-cover.is-slot-0 {
-  top: 10%;
-  left: 2%;
-  z-index: 1;
-  transform: rotate(-7deg);
-}
-
-.hero-cover.is-slot-1 {
-  top: 2%;
-  left: 27%;
-  z-index: 3;
-  transform: rotate(1.5deg);
-}
-
-.hero-cover.is-slot-2 {
-  top: 14%;
-  right: 2%;
-  z-index: 2;
-  transform: rotate(7deg);
-}
-
-/* Gallery band (warm cream paper) */
-
-.gallery {
-  display: flex;
-  flex-direction: column;
-  gap: 56px;
-  padding-block: var(--section-y);
-  background: var(--ink);
-  color: var(--ink-dark);
-}
-
-.gallery a:focus-visible,
-.gallery button:focus-visible {
-  outline-color: var(--ink-dark);
-  outline-offset: 2px;
-}
-
-.section-header {
+.head-row {
   display: flex;
   align-items: flex-end;
   justify-content: space-between;
   gap: 32px;
+  margin-bottom: 28px;
 }
 
-.section-heading {
+.page-title {
+  margin: 0;
+  color: var(--mc-ink);
+  font-family: var(--mc-font-display);
+  font-size: clamp(2.75rem, 5vw, 4rem);
+  font-weight: 700;
+  letter-spacing: -0.03em;
+  line-height: 1;
+}
+
+.page-note {
+  max-width: 440px;
+  margin: 0;
+  color: var(--mc-muted);
+  font-size: 16px;
+  line-height: 1.5;
+}
+
+.filter-bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px 24px;
+  border-bottom: 1px solid var(--mc-line);
+}
+
+.filter-tabs {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 24px;
+}
+
+.filter-tab {
+  position: relative;
+  padding: 14px 0;
+  border: 0;
+  border-bottom: 2px solid transparent;
+  margin-bottom: -1px;
+  background: transparent;
+  color: var(--mc-muted);
+  font-size: 15px;
+  font-weight: 400;
+  cursor: pointer;
+  transition:
+    color 150ms ease,
+    border-color 150ms ease;
+}
+
+.filter-tab:hover {
+  color: var(--mc-ink);
+}
+
+.filter-tab.is-active {
+  border-bottom-color: var(--mc-ink);
+  color: var(--mc-ink);
+  font-weight: 600;
+}
+
+.filter-meta {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 16px;
+  padding-bottom: 10px;
+  font-size: 14px;
+}
+
+.format-label {
+  color: var(--mc-muted);
+}
+
+.format-value {
+  color: var(--mc-ink);
+  font-weight: 600;
+}
+
+.blank-jump {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding-left: 16px;
+  border-left: 1px solid var(--mc-line);
+  color: var(--mc-ink);
+  font-weight: 600;
+  transition: color 150ms ease;
+}
+
+.blank-jump:hover {
+  color: var(--mc-accent);
+}
+
+.blank-jump-icon {
+  width: 15px;
+  height: 15px;
+}
+
+/* Featured Cutting-Mat Banner */
+
+.featured-band {
+  padding-top: 40px;
+}
+
+.featured-mat {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1.55fr);
+  align-items: center;
+  gap: 48px;
+  padding: 40px;
+  background-color: var(--mc-mat);
+  background-image:
+    linear-gradient(to right, rgb(255 255 255 / 4.5%) 1px, transparent 1px),
+    linear-gradient(to bottom, rgb(255 255 255 / 4.5%) 1px, transparent 1px);
+  background-size: 48px 48px;
+  color: var(--mc-mat-text);
+}
+
+.featured-copy {
   display: flex;
   flex-direction: column;
-  gap: 14px;
+  align-items: flex-start;
+  gap: 16px;
 }
 
-.eyebrow {
+.featured-eyebrow {
   margin: 0;
-  color: var(--orange-deep);
-  font-family: var(--font-type);
-  font-size: 15px;
-  line-height: 1.2;
+  color: var(--mc-mat-muted);
+  font-family: var(--mc-font-mono);
+  font-size: 12px;
+  letter-spacing: 0.05em;
   text-transform: uppercase;
 }
 
-.eyebrow.is-on-dark {
-  color: var(--acid);
-}
-
-.section-title {
-  font-size: clamp(2.6rem, 6vw, 4.5rem);
-  line-height: 0.95;
-}
-
-.section-intro {
-  flex: 0 1 430px;
+.featured-title {
   margin: 0;
-  color: var(--text-dark);
-  font-size: 18px;
-  line-height: 1.55;
+  color: var(--mc-mat-text);
+  font-family: var(--mc-font-display);
+  font-size: clamp(1.85rem, 2.8vw, 2.5rem);
+  font-weight: 700;
+  letter-spacing: -0.025em;
+  line-height: 1.05;
+}
+
+.featured-body {
+  margin: 0;
+  color: var(--mc-mat-text);
+  font-size: 16px;
+  line-height: 1.5;
+  opacity: 0.92;
+}
+
+.featured-actions {
+  padding-top: 8px;
+}
+
+.featured-pages {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 14px;
+}
+
+.featured-page-slot {
+  position: relative;
+  aspect-ratio: 74.25 / 105;
+  overflow: hidden;
+  box-shadow: 0 16px 32px rgb(8 20 16 / 38%);
+}
+
+.featured-page-slot > * {
+  position: absolute;
+  inset: 0;
+}
+
+/* Gallery Grid */
+
+.gallery-band {
+  padding-block: 56px 96px;
+}
+
+.empty-state {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 16px;
+  padding: 56px 24px;
+  border: 1px dashed var(--mc-line);
+  border-radius: 6px;
+  text-align: center;
+}
+
+.empty-text {
+  margin: 0;
+  color: var(--mc-muted);
+  font-size: 16px;
 }
 
 .templates-grid {
   display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: 32px;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 36px 28px;
 }
+
+/* Blank Starter Card */
+
+.blank-card {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  color: var(--mc-ink);
+}
+
+.blank-stage {
+  display: flex;
+  flex: 1;
+  min-height: 280px;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 12px;
+  padding: 28px;
+  border: 1.5px dashed var(--mc-muted);
+  background: var(--mc-bg);
+  transition:
+    border-color 160ms ease,
+    background 160ms ease;
+}
+
+.blank-card:hover .blank-stage {
+  border-color: var(--mc-accent);
+  background: var(--mc-surface);
+}
+
+.blank-plus {
+  width: 28px;
+  height: 28px;
+  color: var(--mc-ink);
+}
+
+.blank-prompt {
+  font-size: 15px;
+  font-weight: 600;
+  color: var(--mc-ink);
+}
+
+/* Template Card */
 
 .template-card {
   display: flex;
   flex-direction: column;
-  border: 2px solid var(--ink-dark);
-  background: var(--paper);
-  box-shadow: 7px 7px 0 var(--ink-dark);
+  gap: 14px;
 }
 
 .card-stage {
   display: flex;
   flex-direction: column;
-  gap: 14px;
-  padding: 20px;
-  border-bottom: 1.5px solid var(--ed-hairline);
-  background: #e4ddd0;
+  gap: 12px;
+  padding: 18px;
+  border: 1px solid var(--mc-line);
+  background: var(--mc-surface);
 }
 
 .spread-frame {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
-  border: 1.5px solid var(--ink-dark);
-  background: #fff;
-  box-shadow: 0 8px 20px rgb(11 10 9 / 14%);
+  gap: 8px;
 }
 
 .spread-page {
   position: relative;
-  aspect-ratio: 74.25 / 105;
+  display: flex;
+  flex-direction: column;
   overflow: hidden;
-}
-
-.spread-page + .spread-page {
-  border-left: 1px solid var(--ed-hairline);
+  border: 1px solid rgb(21 23 22 / 10%);
+  background: #ffffff;
+  box-shadow: 0 8px 20px rgb(21 23 22 / 8%);
 }
 
 .spread-page-label {
-  position: absolute;
-  right: 6px;
-  bottom: 6px;
-  padding: 2px 6px;
-  background: rgb(11 10 9 / 72%);
-  color: var(--ink);
-  font-family: var(--font-type);
-  font-size: 10px;
+  display: block;
+  padding: 5px 6px;
+  border-top: 1px solid var(--mc-line);
+  background: #ffffff;
+  color: var(--mc-muted);
+  font-family: var(--mc-font-mono);
+  font-size: 11px;
   line-height: 1.2;
-}
-
-.is-texture-paper-grain::after,
-.is-texture-newsprint::after,
-.is-texture-kraft::after {
-  content: '';
-  position: absolute;
-  inset: 0;
-  pointer-events: none;
-}
-
-.is-texture-paper-grain::after {
-  background-image: radial-gradient(rgb(78 68 54 / 10%) 1px, transparent 0);
-  background-size: 6px 6px;
-}
-
-.is-texture-newsprint::after {
-  background-image:
-    repeating-linear-gradient(0deg, rgb(48 42 34 / 5%) 0 1px, transparent 1px 4px),
-    radial-gradient(rgb(40 34 26 / 12%) 1px, transparent 0);
-  background-size:
-    100% 4px,
-    5px 5px;
-}
-
-.is-texture-kraft::after {
-  background-image:
-    repeating-linear-gradient(12deg, rgb(74 48 24 / 8%) 0 1px, transparent 1px 5px),
-    radial-gradient(rgb(62 40 20 / 14%) 1px, transparent 0);
-  background-size:
-    100% 6px,
-    5px 5px;
+  text-align: center;
 }
 
 .spread-tabs {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 6px;
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 4px;
+  padding: 3px;
+  border: 1px solid var(--mc-line);
+  border-radius: 4px;
+  background: var(--mc-bg);
 }
 
 .spread-tab {
-  padding: 5px 10px;
-  border: 1px solid rgb(11 10 9 / 30%);
+  padding: 6px 6px;
+  border: 0;
+  border-radius: 3px;
   background: transparent;
-  color: var(--text-dark);
+  color: var(--mc-muted);
   font-size: 12px;
-  font-weight: 600;
-  line-height: 1.25;
+  font-weight: 500;
+  line-height: 1.2;
   cursor: pointer;
   transition:
-    background 160ms ease,
-    border-color 160ms ease,
-    color 160ms ease;
+    background 140ms ease,
+    color 140ms ease;
 }
 
 .spread-tab:hover {
-  border-color: var(--ink-dark);
-  color: var(--ink-dark);
+  color: var(--mc-ink);
 }
 
 .spread-tab.is-active {
-  border-color: var(--ink-dark);
-  background: var(--ink-dark);
-  color: var(--ink);
+  background: var(--mc-ink);
+  color: #ffffff;
+  font-weight: 600;
 }
 
 .card-body {
   display: flex;
   flex: 1;
   flex-direction: column;
-  gap: 16px;
-  padding: 22px 24px 24px;
+  gap: 10px;
 }
 
-.card-meta {
+.card-head-row {
   display: flex;
-  flex-wrap: wrap;
-  align-items: center;
+  align-items: baseline;
   justify-content: space-between;
-  gap: 8px 14px;
-  font-size: 13px;
-  color: var(--text-dark);
-}
-
-.paper-pill {
-  display: inline-flex;
-  align-items: center;
-  gap: 7px;
-  font-weight: 600;
-}
-
-.paper-dot {
-  width: 12px;
-  height: 12px;
-  border: 1px solid rgb(11 10 9 / 45%);
-  flex: none;
-}
-
-.pages-pill {
-  font-family: var(--font-type);
-  font-size: 12px;
-  color: var(--orange-deep);
-}
-
-.card-copy {
-  display: flex;
-  flex-direction: column;
-  gap: 8px;
+  gap: 12px;
 }
 
 .card-title {
   margin: 0;
-  font-size: 24px;
-  font-weight: 700;
-  line-height: 1.2;
+  color: var(--mc-ink);
+  font-size: 17px;
+  font-weight: 600;
+  line-height: 1.25;
+}
+
+.card-cat {
+  flex: none;
+  color: var(--mc-muted);
+  font-family: var(--mc-font-mono);
+  font-size: 12px;
 }
 
 .card-description {
   margin: 0;
-  color: var(--text-dark);
-  font-size: 15px;
-  line-height: 1.55;
-}
-
-.card-best-for {
-  margin: 4px 0 0;
-  color: var(--ed-faint);
-  font-family: var(--font-type);
-  font-size: 13px;
-  line-height: 1.4;
+  color: var(--mc-muted);
+  font-size: 14px;
+  line-height: 1.5;
 }
 
 .card-footer {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
   margin-top: auto;
-  padding-top: 8px;
+  padding-top: 10px;
+  border-top: 1px solid var(--mc-line);
+}
+
+.paper-meta {
+  display: inline-flex;
+  min-width: 0;
+  align-items: center;
+  gap: 7px;
+  color: var(--mc-muted);
+  font-family: var(--mc-font-mono);
+  font-size: 11px;
+  line-height: 1.3;
+}
+
+.paper-dot {
+  flex: none;
+  width: 10px;
+  height: 10px;
+  border: 1px solid rgb(21 23 22 / 22%);
+  border-radius: 50%;
 }
 
 .card-cta {
-  width: 100%;
-  padding: 14px 20px;
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  gap: 5px;
+  color: var(--mc-ink);
+  font-size: 14px;
+  font-weight: 600;
+  transition: color 150ms ease;
 }
 
-/* Printable blank template band */
+.card-cta:hover {
+  color: var(--mc-accent);
+}
 
-.printable {
+.card-cta-icon {
+  width: 15px;
+  height: 15px;
+}
+
+/* Printable Blank A4 Section */
+
+.printable-band {
+  padding-block: 88px;
+  border-top: 1px solid var(--mc-line);
+  background: var(--mc-surface);
+}
+
+.printable-grid {
   display: grid;
   grid-template-columns: minmax(0, 1.05fr) minmax(0, 0.95fr);
   align-items: start;
-  gap: 64px;
-  padding-block: var(--section-y);
-  background: var(--bg);
-  color: var(--ink);
+  gap: 56px;
 }
 
 .printable-copy {
   display: flex;
   flex-direction: column;
   align-items: flex-start;
-  gap: 20px;
+  gap: 18px;
+}
+
+.printable-eyebrow {
+  margin: 0;
+  color: var(--mc-muted);
+  font-family: var(--mc-font-mono);
+  font-size: 12px;
+  letter-spacing: 0.05em;
+  text-transform: uppercase;
+}
+
+.section-title {
+  margin: 0;
+  color: var(--mc-ink);
+  font-family: var(--mc-font-display);
+  font-size: clamp(2rem, 3.2vw, 2.85rem);
+  font-weight: 700;
+  letter-spacing: -0.025em;
+  line-height: 1.05;
+}
+
+.section-title span {
+  display: block;
 }
 
 .printable-intro {
   margin: 0;
-  color: var(--ink);
-  font-size: 18px;
+  color: var(--mc-ink);
+  font-size: 17px;
   line-height: 1.55;
 }
 
 .printable-note {
   margin: 0;
-  color: var(--muted);
+  color: var(--mc-muted);
   font-size: 15px;
   line-height: 1.55;
 }
@@ -1056,42 +1062,37 @@ async function downloadBlankTemplate() {
 .printable-actions {
   display: flex;
   flex-wrap: wrap;
-  align-items: center;
-  gap: 18px 24px;
+  gap: 10px;
   padding-top: 6px;
 }
 
 .download-error {
   margin: 0;
-  padding: 10px 14px;
-  border: 1px solid var(--orange);
-  color: var(--acid);
+  color: var(--mc-accent-hover);
   font-size: 14px;
-  line-height: 1.45;
+  font-weight: 600;
 }
 
 .print-steps {
   display: flex;
-  flex-direction: column;
-  gap: 20px;
   width: 100%;
+  flex-direction: column;
   margin-top: 12px;
-  padding-top: 24px;
-  border-top: 1px solid var(--line);
 }
 
 .print-step {
   display: flex;
-  align-items: flex-start;
+  align-items: baseline;
   gap: 16px;
+  padding-block: 16px;
+  border-top: 1px solid var(--mc-line);
 }
 
 .step-num {
   flex: none;
-  color: var(--orange);
-  font-family: var(--font-type);
-  font-size: 18px;
-  line-height: 1.3;
+  color: var(--mc-accent);
+  font-family: var(--mc-font-mono);
+  font-size: 13px;
 }
 
 .step-copy {
@@ -1102,279 +1103,129 @@ async function downloadBlankTemplate() {
 
 .step-title {
   margin: 0;
-  font-size: 17px;
-  font-weight: 700;
-  line-height: 1.3;
+  color: var(--mc-ink);
+  font-size: 15px;
+  font-weight: 600;
 }
 
 .step-text {
   margin: 0;
-  color: var(--muted);
-  font-size: 15px;
+  color: var(--mc-muted);
+  font-size: 14px;
   line-height: 1.5;
 }
 
-/* A4 sheet diagram */
+/* A4 Imposition Sheet Diagram */
 
-.sheet {
+.sheet-card {
   display: flex;
   flex-direction: column;
   gap: 14px;
-  padding: 24px;
-  border: 2px solid var(--ink);
-  background: var(--ed-canvas);
-  box-shadow: 10px 10px 0 var(--orange);
+  padding: 28px;
+  border: 1px solid var(--mc-line);
+  background: var(--mc-bg);
+  box-shadow: 0 18px 40px rgb(21 23 22 / 8%);
 }
 
 .sheet-label {
-  color: var(--acid);
-  font-family: var(--font-type);
-  font-size: 14px;
-  line-height: 1.2;
-}
-
-.sheet-grid {
-  position: relative;
-  display: grid;
-  grid-template-columns: repeat(4, minmax(0, 1fr));
-  grid-template-rows: repeat(2, minmax(0, 1fr));
-  aspect-ratio: 297 / 210;
-  border: 2px solid var(--ink-dark);
-  background: var(--paper);
-  color: var(--ink-dark);
-}
-
-.sheet-grid::after {
-  content: '';
-  position: absolute;
-  top: 50%;
-  left: 25%;
-  width: 50%;
-  height: 3px;
-  background: var(--orange);
-  transform: translateY(-50%);
-}
-
-.sheet-panel {
-  display: grid;
-  place-items: center;
-  border-right: 1px dashed rgb(11 10 9 / 35%);
-  border-bottom: 1px dashed rgb(11 10 9 / 35%);
-  font-family: var(--font-display);
-  font-size: clamp(1.3rem, 2.4vw, 2rem);
-  color: var(--text-dark);
-}
-
-.sheet-panel:nth-child(4n) {
-  border-right: 0;
-}
-
-.sheet-panel:nth-child(n + 5) {
-  border-bottom: 0;
-}
-
-.sheet-panel.is-flipped {
-  transform: rotate(180deg);
-}
-
-.sheet-panel.is-word {
-  font-family: var(--font-type);
-  font-size: clamp(0.72rem, 1.15vw, 0.92rem);
-  font-weight: 700;
-  text-transform: uppercase;
-}
-
-.sheet-panel.is-cover {
-  background: rgb(233 255 92 / 35%);
-  color: var(--ink-dark);
+  color: var(--mc-muted);
+  font-family: var(--mc-font-mono);
+  font-size: 12px;
+  letter-spacing: 0.03em;
 }
 
 .sheet-note {
-  display: inline-flex;
+  display: flex;
   align-items: center;
   gap: 8px;
   margin: 0;
-  color: var(--muted);
-  font-family: var(--font-type);
-  font-size: 13px;
+  color: var(--mc-muted);
+  font-family: var(--mc-font-mono);
+  font-size: 12px;
   line-height: 1.4;
 }
 
 .sheet-note-icon {
   flex: none;
-  width: 15px;
-  height: 15px;
-  color: var(--orange);
-}
-
-/* Final CTA */
-
-.final-cta {
-  padding-block: 80px;
-  background: var(--orange);
-  color: var(--ink-dark);
-}
-
-.final-cta a:focus-visible {
-  outline-color: var(--ink-dark);
-}
-
-.cta-copy {
-  display: flex;
-  flex-direction: column;
-  gap: 28px;
-}
-
-.cta-title {
-  font-size: clamp(2.4rem, 5.5vw, 4.25rem);
-  line-height: 0.96;
-}
-
-.cta-row {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 20px 28px;
-}
-
-.cta-note {
-  margin: 0;
-  font-size: 16px;
-  font-weight: 500;
-}
-
-/* Footer */
-
-.site-footer {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 24px;
-  margin-top: auto;
-  padding-block: 32px;
-}
-
-.footer-brand {
-  font-family: var(--font-display);
-  font-size: 18px;
-  line-height: 1.5;
-  text-transform: uppercase;
-}
-
-.footer-links {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 8px 28px;
-  color: var(--muted);
-  font-size: 14px;
-  line-height: 1.3;
-}
-
-.footer-links a {
-  transition: color 180ms ease;
-}
-
-.footer-links a:hover {
-  color: var(--ink);
-}
-
-.footer-repo {
-  display: inline-flex;
-  align-items: center;
-  gap: 6px;
-}
-
-.footer-repo-icon {
-  flex: none;
-  width: 15px;
-  height: 15px;
+  width: 14px;
+  height: 14px;
+  color: var(--mc-accent);
 }
 
 /* Responsive */
 
-@media (max-width: 1040px) {
-  .templates-page {
-    --gutter: 32px;
-    --section-y: 80px;
+@media (max-width: 1120px) {
+  .band-inner {
+    padding-inline: 28px;
   }
 
-  .hero {
+  .featured-mat {
     grid-template-columns: minmax(0, 1fr);
-    gap: 44px;
-    padding-block: 36px 72px;
+    gap: 32px;
+    padding: 32px;
   }
 
-  .hero-fan {
-    margin-inline: auto;
-  }
-
-  .section-header {
-    flex-direction: column;
-    align-items: flex-start;
-    gap: 18px;
-  }
-
-  .section-intro {
-    flex: auto;
-  }
-
-  .printable {
-    grid-template-columns: minmax(0, 1fr);
-    gap: 44px;
-  }
-}
-
-@media (max-width: 860px) {
   .templates-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .printable-grid {
     grid-template-columns: minmax(0, 1fr);
+    gap: 40px;
   }
 }
 
 @media (max-width: 760px) {
-  .templates-page {
-    --gutter: 18px;
-    --section-y: 64px;
+  .band-inner {
+    padding-inline: 18px;
   }
 
-  .site-header {
-    padding-block: 20px;
+  .page-head {
+    padding-top: 40px;
   }
 
-  .site-nav {
-    gap: 18px;
-  }
-
-  .nav-link {
-    display: none;
-  }
-
-  .hero-lede {
-    font-size: 17px;
-  }
-
-  .card-stage {
-    padding: 14px;
-  }
-
-  .card-body {
-    padding: 18px;
-  }
-
-  .sheet {
-    padding: 16px;
-    box-shadow: 7px 7px 0 var(--orange);
-  }
-
-  .site-footer {
+  .head-row {
     flex-direction: column;
     align-items: flex-start;
-    gap: 12px;
+    gap: 14px;
   }
-}
 
-@media (max-width: 340px) {
-  .nav-lang {
-    display: none;
+  .filter-tabs {
+    gap: 16px;
+  }
+
+  .filter-meta {
+    padding-bottom: 12px;
+  }
+
+  .blank-jump {
+    padding-left: 0;
+    border-left: 0;
+  }
+
+  .featured-mat {
+    padding: 24px 18px;
+  }
+
+  .featured-pages {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .gallery-band {
+    padding-block: 40px 64px;
+  }
+
+  .templates-grid {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 28px;
+  }
+
+  .printable-band {
+    padding-block: 64px;
+  }
+
+  .sheet-card {
+    padding: 20px;
   }
 }
 </style>

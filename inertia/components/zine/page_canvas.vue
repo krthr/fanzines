@@ -138,9 +138,10 @@ function cssToken(name: string, fallback: string) {
   return getComputedStyle(document.documentElement).getPropertyValue(name).trim() || fallback
 }
 
-const ORANGE = cssToken('--orange', '#d25a36')
-const ORANGE_DEEP = cssToken('--orange-deep', '#8e3a22')
-const INK = cssToken('--ink', '#ede7da')
+const GUIDE = cssToken('--mc-guide', '#00a3ff')
+const ACCENT = cssToken('--mc-accent', '#e8612f')
+const ACCENT_HOVER = cssToken('--mc-accent-hover', '#d35223')
+const SURFACE = cssToken('--mc-surface', '#f3f4f2')
 
 const {
   state,
@@ -437,10 +438,10 @@ const transformerConfig = computed(() => {
     ...transformerShape(element),
     flipEnabled: false,
     anchorSize,
-    anchorCornerRadius: 0,
-    borderStroke: ORANGE,
+    anchorCornerRadius: 2,
+    borderStroke: GUIDE,
     borderStrokeWidth: 2,
-    anchorStroke: ORANGE,
+    anchorStroke: GUIDE,
     anchorStrokeWidth: 2,
     anchorFill: '#ffffff',
     // The rotation handle is round, so it does not read as a resize handle.
@@ -486,8 +487,8 @@ function imageFallbackConfig(element: ImageElement) {
     height: element.height,
     rotation: element.rotation,
     opacity: element.opacity,
-    fill: failed ? '#f3d9cf' : INK,
-    stroke: failed ? ORANGE_DEEP : '#3a3631',
+    fill: failed ? '#fce7df' : SURFACE,
+    stroke: failed ? ACCENT_HOVER : '#6c706d',
     dash: [12, 8],
     draggable: editingTextId.value !== element.id,
   }
@@ -550,8 +551,8 @@ function fillableShapeConfig(element: FillableShapeElement) {
   const fallbackFill =
     element.fillImage && !fillImageSource
       ? failedImages.has(element.fillImage.src)
-        ? '#f3d9cf'
-        : INK
+        ? '#fce7df'
+        : SURFACE
       : baseConfig.fill
 
   return {
@@ -566,9 +567,9 @@ function shapeDropHighlightConfig(element: FillableShapeElement) {
   const isHovered = shapeDropTargetId.value === element.id
   const previewShape: FillableShapeElement = {
     ...element,
-    fill: isHovered ? 'rgba(210, 90, 54, 0.22)' : 'transparent',
+    fill: isHovered ? 'rgba(232, 97, 47, 0.2)' : 'transparent',
     fillImage: undefined,
-    stroke: ORANGE,
+    stroke: ACCENT,
     strokeWidth: isHovered ? 3 : 2,
     opacity: 1,
   }
@@ -1529,31 +1530,35 @@ defineExpose({
 
 .spread {
   display: flex;
-  gap: 2px;
-  background: var(--ed-canvas);
-  box-shadow: 10px 10px 0 var(--orange-deep);
+  gap: 1px;
+  background: var(--mc-line);
+  box-shadow:
+    0 22px 54px rgb(7 18 15 / 42%),
+    0 2px 6px rgb(7 18 15 / 22%);
 }
 
 .canvas.is-compact .spread {
-  box-shadow: 8px 8px 0 var(--orange-deep);
+  box-shadow:
+    0 14px 32px rgb(7 18 15 / 38%),
+    0 2px 6px rgb(7 18 15 / 20%);
 }
 
 .page {
   position: relative;
   flex: none;
-  background: #fff;
+  background: #ffffff;
 }
 
 .page-active {
   z-index: 1;
 }
 
-/* A layout card is over this page: the acid frame of a drop target, drawn over the page. */
+/* A layout card is over this page: the accent frame of a drop target, drawn over the page. */
 .page.is-layout-target::after {
   position: absolute;
   inset: 0;
   z-index: 5;
-  border: 3px solid var(--acid);
+  border: 3px solid var(--mc-accent);
   content: '';
   pointer-events: none;
 }
@@ -1566,13 +1571,13 @@ defineExpose({
   display: block;
   padding: 0;
   border: 0;
-  opacity: 0.68;
-  transition: opacity 180ms ease;
+  opacity: 0.72;
+  transition: opacity 160ms ease;
 }
 
 .page-facing:hover,
 .page-facing:focus-visible {
-  opacity: 0.85;
+  opacity: 0.9;
 }
 
 .stage {
@@ -1596,8 +1601,8 @@ defineExpose({
   align-items: center;
   gap: 8px;
   margin: 0;
-  color: var(--ink);
-  font-size: 13px;
+  color: var(--mc-mat-text);
+  font-size: 12.5px;
   line-height: 16px;
 }
 
@@ -1606,13 +1611,14 @@ defineExpose({
 }
 
 .label.is-facing {
-  color: var(--muted);
+  color: var(--mc-mat-muted);
 }
 
 .label-state {
-  color: var(--acid);
-  font-family: var(--font-type);
-  line-height: 13px;
+  color: var(--mc-accent-on-mat);
+  font-family: var(--mc-font-mono);
+  font-size: 11px;
+  line-height: 14px;
 }
 
 /* Empty page */
@@ -1624,15 +1630,16 @@ defineExpose({
   z-index: 2;
   display: flex;
   width: min(320px, 100% - 40px);
-  min-height: 280px;
+  min-height: 268px;
   flex-direction: column;
   align-items: center;
   justify-content: center;
-  gap: 14px;
-  padding: 22px 16px;
-  border: 2px solid #c9c2b5;
-  background: #faf8f3;
-  color: var(--ink-dark);
+  gap: 12px;
+  padding: 24px 18px;
+  border: 1.5px dashed var(--mc-line);
+  border-radius: 6px;
+  background: var(--mc-surface);
+  color: var(--mc-ink);
   pointer-events: none;
   text-align: center;
   transform: translate(-50%, -50%);
@@ -1640,40 +1647,41 @@ defineExpose({
 
 .empty-icon {
   display: grid;
-  width: 56px;
-  height: 56px;
+  width: 48px;
+  height: 48px;
   place-items: center;
   border-radius: 50%;
-  background: var(--acid);
+  background: var(--mc-mat);
+  color: var(--mc-mat-text);
 }
 
 .empty-icon .iconify {
-  width: 24px;
-  height: 24px;
+  width: 22px;
+  height: 22px;
 }
 
 .empty-title {
   margin: 0;
-  font-family: var(--font-display);
-  font-size: 26px;
-  letter-spacing: 0.5px;
-  line-height: 39px;
-  text-transform: uppercase;
+  font-family: var(--mc-font-display);
+  font-size: 22px;
+  font-weight: 700;
+  letter-spacing: -0.02em;
+  line-height: 1.15;
 }
 
 .empty-sub {
   margin: 0;
-  color: var(--ed-faint);
-  font-size: 14px;
-  line-height: 18px;
+  color: var(--mc-muted);
+  font-size: 13.5px;
+  line-height: 1.4;
 }
 
 .empty-actions {
   display: flex;
   flex-direction: column;
   align-items: center;
-  gap: 12px;
-  padding-top: 8px;
+  gap: 10px;
+  padding-top: 6px;
 }
 
 .empty-pick,
@@ -1685,75 +1693,79 @@ defineExpose({
   display: inline-flex;
   align-items: center;
   gap: 8px;
-  padding: 10px 14px;
+  height: 36px;
+  padding: 0 14px;
   border: 0;
-  background: var(--ink-dark);
-  color: var(--ink);
-  font-size: 14px;
+  border-radius: 4px;
+  background: var(--mc-ink);
+  color: var(--mc-bg);
+  font-size: 13.5px;
   font-weight: 600;
-  line-height: 18px;
-  transition: background 180ms ease;
+  line-height: 1;
+  transition: background 160ms ease;
 }
 
 .empty-pick:hover {
-  background: var(--text-dark);
+  background: var(--mc-mat);
 }
 
 .empty-pick .iconify {
-  width: 16px;
-  height: 16px;
+  width: 15px;
+  height: 15px;
 }
 
 .empty-pick:focus-visible,
 .empty-link:focus-visible {
-  outline-color: var(--ink-dark);
+  outline-color: var(--mc-ink);
 }
 
 .empty-link {
   padding: 0;
   border: 0;
   background: transparent;
-  color: var(--ink-dark);
-  font-size: 14px;
+  color: var(--mc-ink);
+  font-size: 13px;
   font-weight: 600;
   line-height: 18px;
   text-underline-offset: 4px;
 }
 
 .empty-link:hover {
+  color: var(--mc-accent);
   text-decoration: underline;
 }
 
 .empty.is-dark-paper {
-  border-color: rgb(237 231 218 / 28%);
-  background: rgb(20 18 16 / 84%);
-  color: var(--ink);
+  border-color: rgb(234 241 237 / 28%);
+  background: rgb(21 23 22 / 84%);
+  color: var(--mc-mat-text);
 }
 
 .empty.is-dark-paper .empty-icon {
-  color: var(--ink-dark);
+  background: var(--mc-accent);
+  color: var(--mc-ink);
 }
 
 .empty.is-dark-paper .empty-sub {
-  color: var(--muted);
+  color: var(--mc-mat-muted);
 }
 
 .empty.is-dark-paper .empty-pick {
-  background: var(--ink);
-  color: var(--ink-dark);
+  background: var(--mc-bg);
+  color: var(--mc-ink);
 }
 
 .empty.is-dark-paper .empty-pick:hover {
-  background: #fff;
+  background: var(--mc-surface);
 }
 
 .empty.is-dark-paper .empty-link {
-  color: var(--ink);
+  color: var(--mc-mat-text);
 }
 
 .empty.is-dark-paper .empty-pick:focus-visible,
 .empty.is-dark-paper .empty-link:focus-visible {
-  outline-color: var(--acid);
+  outline-color: var(--mc-mat-text);
 }
 
 /* Inline text editor: the frame and its four corner marks stand in for the transformer. */
@@ -1761,7 +1773,7 @@ defineExpose({
 .text-edit {
   position: absolute;
   z-index: 3;
-  outline: 2px solid var(--orange);
+  outline: 2px solid var(--mc-guide);
   outline-offset: 4px;
 }
 
@@ -1776,7 +1788,7 @@ defineExpose({
   border: 0;
   outline: 0;
   background: transparent;
-  caret-color: var(--orange);
+  caret-color: var(--mc-guide);
   cursor: text;
   overflow-wrap: break-word;
   resize: none;
@@ -1785,28 +1797,29 @@ defineExpose({
 
 .text-edit-handle {
   position: absolute;
-  width: 14px;
-  height: 14px;
-  border: 2px solid var(--orange);
-  background: #fff;
+  width: 12px;
+  height: 12px;
+  border: 2px solid var(--mc-guide);
+  border-radius: 2px;
+  background: #ffffff;
   pointer-events: none;
 }
 
 .text-edit-handle.is-tl {
-  top: -12px;
-  left: -12px;
+  top: -11px;
+  left: -11px;
 }
 .text-edit-handle.is-tr {
-  top: -12px;
-  right: -12px;
+  top: -11px;
+  right: -11px;
 }
 .text-edit-handle.is-bl {
-  bottom: -12px;
-  left: -12px;
+  bottom: -11px;
+  left: -11px;
 }
 .text-edit-handle.is-br {
-  right: -12px;
-  bottom: -12px;
+  right: -11px;
+  bottom: -11px;
 }
 
 /* Floating toolbar */
@@ -1818,10 +1831,10 @@ defineExpose({
   align-items: center;
   gap: 2px;
   padding: 4px;
-  background: var(--paper);
-  box-shadow:
-    inset 0 0 0 1.5px var(--ink-dark),
-    4px 4px 0 var(--orange-deep);
+  border: 1px solid var(--mc-line);
+  border-radius: 6px;
+  background: var(--mc-bg);
+  box-shadow: 0 10px 28px rgb(7 18 15 / 28%);
   white-space: nowrap;
 }
 
@@ -1829,15 +1842,16 @@ defineExpose({
   display: inline-flex;
   align-items: center;
   gap: 6px;
-  height: 32px;
+  height: 30px;
   padding: 0 8px;
   border: 0;
+  border-radius: 4px;
   background: transparent;
-  color: var(--ink-dark);
-  font-size: 13px;
+  color: var(--mc-ink);
+  font-size: 12.5px;
   font-weight: 600;
   line-height: 16px;
-  transition: background 180ms ease;
+  transition: background 140ms ease;
 }
 
 .tool.has-label {
@@ -1845,22 +1859,26 @@ defineExpose({
 }
 
 .tool:hover {
-  background: rgb(11 10 9 / 10%);
+  background: var(--mc-surface);
 }
 
 .tool .iconify {
-  width: 16px;
-  height: 16px;
+  width: 15px;
+  height: 15px;
 }
 
 .tool.is-danger {
-  color: var(--orange-deep);
+  color: var(--mc-accent-hover);
+}
+
+.tool.is-danger:hover {
+  background: #fff3ee;
 }
 
 .tool-sep {
   width: 1px;
-  height: 20px;
-  background: var(--ed-hairline);
+  height: 18px;
+  background: var(--mc-line);
 }
 
 /* Size tag */
@@ -1869,11 +1887,13 @@ defineExpose({
   position: absolute;
   z-index: 4;
   padding: 3px 8px;
-  background: var(--orange);
-  color: var(--ink-dark);
-  font-size: 13px;
-  font-weight: 600;
-  line-height: 16px;
+  border-radius: 4px;
+  background: var(--mc-ink);
+  color: var(--mc-bg);
+  font-family: var(--mc-font-mono);
+  font-size: 11.5px;
+  font-weight: 500;
+  line-height: 15px;
   pointer-events: none;
   transform: translateX(-50%);
   white-space: nowrap;

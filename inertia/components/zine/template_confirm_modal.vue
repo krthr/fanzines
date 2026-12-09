@@ -80,12 +80,10 @@ const dialogDescription = computed(() =>
   display: flex;
   flex-direction: column;
   align-items: flex-start;
-  gap: 16px;
+  gap: 14px;
   padding: 28px 28px 24px;
-  outline: 2px solid var(--ink-dark);
-  outline-offset: -2px;
-  color: var(--ink-dark);
-  font-family: var(--font-body);
+  color: var(--mc-ink);
+  font-family: var(--mc-font-ui);
 }
 
 .badge {
@@ -93,11 +91,15 @@ const dialogDescription = computed(() =>
   align-items: center;
   gap: 6px;
   margin: 0;
-  padding: 5px 10px;
-  background: var(--acid);
-  font-family: var(--font-type);
-  font-size: 13px;
-  line-height: 13px;
+  padding: 4px 10px;
+  border: 1px solid rgb(232 97 47 / 35%);
+  border-radius: 4px;
+  background: #fff6f2;
+  color: var(--mc-accent-hover);
+  font-family: var(--mc-font-mono);
+  font-size: 11.5px;
+  font-weight: 500;
+  line-height: 15px;
 }
 
 .badge .iconify {
@@ -108,19 +110,19 @@ const dialogDescription = computed(() =>
 .title {
   margin: 0;
   padding-right: 32px;
-  font-family: var(--font-display);
-  font-size: 28px;
-  font-weight: 400;
-  letter-spacing: 0.5px;
-  line-height: 1.05;
-  text-transform: uppercase;
+  color: var(--mc-ink);
+  font-family: var(--mc-font-display);
+  font-size: 24px;
+  font-weight: 700;
+  letter-spacing: -0.02em;
+  line-height: 1.15;
 }
 
 .body {
   margin: 0;
-  color: var(--text-dark);
+  color: var(--mc-muted);
   font-size: 14px;
-  line-height: 1.45;
+  line-height: 1.5;
 }
 
 .actions {
@@ -129,49 +131,56 @@ const dialogDescription = computed(() =>
   flex-wrap: wrap;
   justify-content: flex-end;
   gap: 10px;
-  margin-top: 6px;
+  margin-top: 8px;
 }
 
 .actions .ed-btn-line {
-  padding: 12px 16px;
-  font-size: 14px;
+  height: 36px;
+  padding: 0 14px;
+  font-size: 13.5px;
 }
 
 .close {
   position: absolute;
-  top: 10px;
-  right: 10px;
+  top: 12px;
+  right: 12px;
   display: grid;
-  width: 36px;
-  height: 36px;
+  width: 34px;
+  height: 34px;
   place-items: center;
   border: 0;
+  border-radius: 4px;
   background: transparent;
-  color: var(--ink-dark);
+  color: var(--mc-muted);
+  transition:
+    background 160ms ease,
+    color 160ms ease;
 }
 
 .close:hover {
-  background: rgb(11 10 9 / 8%);
+  background: var(--mc-surface);
+  color: var(--mc-ink);
 }
 
 .close .iconify {
-  width: 18px;
-  height: 18px;
+  width: 17px;
+  height: 17px;
 }
 </style>
 
 <style>
 /* The dialog is teleported to <body>, outside the editor shell and this component's scope. */
 .template-confirm-overlay {
-  background: rgb(11 10 9 / 80%);
+  background: rgb(14 31 26 / 76%);
   backdrop-filter: blur(4px);
 }
 
 .template-confirm-content {
   width: min(460px, 100vw - 32px);
   max-width: none;
-  border-radius: 0;
-  background: var(--ink);
-  box-shadow: 10px 10px 0 var(--orange);
+  border: 1px solid var(--mc-line);
+  border-radius: 8px;
+  background: var(--mc-bg);
+  box-shadow: 0 24px 64px rgb(7 18 15 / 36%);
 }
 </style>

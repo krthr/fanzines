@@ -7,33 +7,117 @@
   },
   "anchors": {
     "content": "contenu",
-    "how": "comment-ca-marche",
+    "how": "comment-le-plier",
     "print": "imprimer",
     "faq": "questions"
   },
   "skip": "Aller au contenu",
   "nav": {
     "label": "Sections",
-    "how": "Comment ça marche",
+    "how": "Comment le plier",
     "print": "Imprimer",
     "templates": "Modèles",
     "editor": "Ouvrir l'éditeur"
   },
   "hero": {
+    "eyebrow": "NUMÉRO 0 · LA PLANCHE MAISON",
     "tag": "Gratuit · Sans inscription · 1 feuille A4",
-    "title": "Une feuille.\nHuit pages.\nVotre fanzine.",
-    "lede": "Mettez en page les huit volets dans votre navigateur et exportez un PDF prêt à imprimer. Une seule entaille au milieu, quelques plis, et votre fanzine de poche est prêt.",
+    "title": "Cette page est un fanzine.",
+    "lede": "Ce que vous voyez est une feuille A4 telle qu'elle sort de l'imprimante : huit pages, la moitié à l'envers. Pliez-la ici ou imprimez-la pour la plier vous-même.",
     "cta": "Créer mon fanzine",
+    "printSheet": "Imprimer cette feuille",
+    "printingSheet": "Création du PDF…",
     "more": "Voir comment l'imprimer",
     "foldedAlt": "Un fanzine déplié sur une table",
     "handAlt": "Un petit fanzine ouvert dans une main",
     "sticker": "fait avec une seule feuille"
   },
+  "stage": {
+    "stepsLabel": "Étapes de pliage du fanzine",
+    "steps": {
+      "pliego": {
+        "label": "Planche",
+        "title": "Cette page est un fanzine.",
+        "body": "Ce que vous voyez est une feuille A4 telle qu'elle sort de l'imprimante : huit pages, la moitié à l'envers. Avancez d'une étape pour la plier, ou imprimez-la chez vous.",
+        "caption": "A4 · 297 × 210 mm · impression recto seul",
+        "cue": "Voir le pliage →"
+      },
+      "doblar": {
+        "label": "Plier",
+        "title": "D'abord en longueur, puis en quatre.",
+        "body": "En pliant la feuille dans la longueur, la rangée du haut passe derrière et se remet à l'endroit. Marquez ensuite trois plis pour séparer les huit volets.",
+        "ghostNote": "la moitié du haut passe derrière",
+        "caption": "Pliée en longueur · marquez bien les trois plis",
+        "cue": "Suivant : couper →"
+      },
+      "cortar": {
+        "label": "Couper",
+        "title": "Trois plis et une seule entaille.",
+        "body": "L'entaille au centre, uniquement entre les repères du dos, transforme la feuille en petit livret sans agrafes ni colle.",
+        "ghostNote": "la moitié du haut est déjà repliée derrière",
+        "caption": "Pliée en longueur · coupez le dos entre les repères",
+        "cue": "Ouvrir et lire →"
+      },
+      "leer": {
+        "label": "Lire",
+        "title": "Et il se lit comme n'importe quelle revue.",
+        "body": "Tournez les pages avec les flèches ou cliquez en dessous. Quand vous voulez la version papier, imprimez cette même feuille.",
+        "cue": "← → pour tourner les pages"
+      }
+    },
+    "reader": {
+      "prev": "Double page précédente",
+      "next": "Double page suivante",
+      "pages": "Pages du fanzine",
+      "goToPage": "Aller à la page {page}",
+      "cover": "Couverture · page 1 sur 8",
+      "spread23": "Pages 2–3 sur 8",
+      "spread45": "Pages 4–5 sur 8",
+      "spread67": "Pages 6–7 sur 8",
+      "back": "Dos · page 8 sur 8"
+    }
+  },
+  "houseZine": {
+    "p1PhotoAlt": "Porte classique baignée de soleil",
+    "p1Title": "Un fanzine pour faire des fanzines",
+    "p1Footer": "fanzines.app · n° 0 · gratuit",
+    "p2Title": "Une feuille. Huit pages.",
+    "p2Body": "Un fanzine est une revue que vous faites vous-même. Celui-ci tient sur une feuille A4 : trois plis, une entaille, et c'est un livret.",
+    "p2Spec": "297 × 210 mm",
+    "p3Title": "1. Choisissez un modèle",
+    "p3Body": "Ou partez d'une feuille blanche. L'ordre des pages est déjà réglé.",
+    "p4PhotoAlt": "Kiosque à fleurs éclairé de nuit",
+    "p4Title": "2. Posez vos photos et textes",
+    "p4Body": "Glissez, écrivez, ajustez. Rien de plus.",
+    "p5Title": "3. On assemble la planche",
+    "p5Body": "Les pages sortent orientées et ordonnées, prêtes pour l'impression recto seul.",
+    "p6Title": "4. Imprimez, pliez, coupez",
+    "p6StepA": "Pliez dans la longueur.",
+    "p6StepB": "Pliez en quatre.",
+    "p6StepC": "Coupez au centre.",
+    "p7PhotoAlt": "Intérieur chaleureux d'un bar le soir",
+    "p7Title": "Laissez-le au comptoir.",
+    "p7Body": "Les fanzines s'offrent, s'échangent et s'oublient volontairement.",
+    "p8Title": "Faites le vôtre.",
+    "p8Body": "Une feuille A4, trois plis, une coupe. Photos : Rome.",
+    "pdfFilename": "fanzines-numero-0-a4.pdf",
+    "downloadError": "Impossible de générer le PDF de cette feuille. Réessayez."
+  },
+  "templates": {
+    "title": "Commencez avec un modèle.\nOu par une feuille blanche.",
+    "allLink": "Voir tous les modèles",
+    "categories": {
+      "photo": "Photo",
+      "text": "Texte",
+      "editorial": "Éditorial",
+      "collage": "Collage"
+    }
+  },
   "how": {
     "title": "Du navigateur\nà la table.",
     "intro": "L'éditeur place automatiquement les pages sur la feuille A4, y compris la rangée du haut à l'envers.",
     "sheetLabel": "Feuille A4 · elle s'imprime ainsi",
-    "sheetAlt": "Feuille A4 : en haut, les pages 6, 5, 4 et 3 à l'envers ; en bas, quatrième de couverture, couverture, 1 et 2.",
+    "sheetAlt": "Feuille A4 : en haut, les pages 7, 6, 5 et 4 à l'envers ; en bas, les pages 8, 1, 2 et 3.",
     "sheetNote": "la rangée du haut s'imprime à l'envers · coupez seulement la ligne centrale",
     "steps": {
       "design": {
@@ -89,10 +173,12 @@
     }
   },
   "cta": {
-    "title": "Commencez par une\ncouverture et une image.",
-    "button": "Créer un fanzine gratuitement",
+    "title": "Une feuille A4 et une imprimante. Rien de plus.",
+    "lede": "Composez les huit pages à l'écran, téléchargez un PDF sur une seule feuille et pliez-le chez vous. Puis laissez-le là où quelqu'un le trouvera.",
+    "button": "Faire mon fanzine",
+    "printHouse": "Imprimer la planche maison",
     "note": "Gratuit, dans votre navigateur, sans compte.",
-    "photoAlt": "Une table de travail avec des photos imprimées, un cutter, une règle et des ciseaux"
+    "photoAlt": "Kiosque à fleurs la nuit dans une rue de Rome"
   },
   "footer": {
     "by": "Par Wilson Tovar",

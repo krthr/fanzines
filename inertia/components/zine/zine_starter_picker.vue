@@ -24,7 +24,9 @@ const starters = computed(() =>
       name: templateName(template.id),
       tagline: templateTagline(template.id),
       coverBackground: pageStyles['front-cover'].backgroundColor,
+      coverTexture: pageStyles['front-cover'].texture,
       firstPageBackground: pageStyles.p1.backgroundColor,
+      firstPageTexture: pageStyles.p1.texture,
       coverElements: buildLayout(template.pages['front-cover']),
       firstPageElements: buildLayout(template.pages.p1),
     }
@@ -62,12 +64,14 @@ function choose(templateId: ZineTemplateId) {
               <LayoutPreview
                 :elements="starter.coverElements"
                 :background-color="starter.coverBackground"
+                :texture="starter.coverTexture"
               />
             </span>
             <span class="sheet">
               <LayoutPreview
                 :elements="starter.firstPageElements"
                 :background-color="starter.firstPageBackground"
+                :texture="starter.firstPageTexture"
               />
             </span>
           </span>
@@ -85,20 +89,20 @@ function choose(templateId: ZineTemplateId) {
   flex-direction: column;
   gap: 12px;
   padding-bottom: 16px;
-  border-bottom: 1px solid var(--ed-hairline);
+  border-bottom: 1px solid var(--mc-line);
 }
 
 .head {
   display: flex;
   flex-direction: column;
-  gap: 6px;
+  gap: 4px;
 }
 
 .intro {
   margin: 0;
-  color: var(--text-dark);
-  font-size: 13px;
-  line-height: 16px;
+  color: var(--mc-muted);
+  font-size: 12.5px;
+  line-height: 1.4;
 }
 
 .grid {
@@ -118,7 +122,7 @@ function choose(templateId: ZineTemplateId) {
   padding: 0;
   border: 0;
   background: transparent;
-  color: var(--ink-dark);
+  color: var(--mc-ink);
   text-align: left;
 }
 
@@ -126,16 +130,17 @@ function choose(templateId: ZineTemplateId) {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
   overflow: hidden;
-  border: 1px solid var(--ed-hairline);
-  background: #fff;
+  border: 1px solid var(--mc-line);
+  border-radius: 4px;
+  background: #ffffff;
   transition:
-    border-color 180ms ease,
-    box-shadow 180ms ease;
+    border-color 160ms ease,
+    box-shadow 160ms ease;
 }
 
 .card:hover .spread {
-  border-color: var(--ink-dark);
-  box-shadow: 3px 3px 0 var(--orange-deep);
+  border-color: var(--mc-ink);
+  box-shadow: 0 4px 12px rgb(21 23 22 / 10%);
 }
 
 .sheet {
@@ -145,18 +150,18 @@ function choose(templateId: ZineTemplateId) {
 }
 
 .sheet + .sheet {
-  border-left: 1px solid var(--ed-hairline);
+  border-left: 1px solid var(--mc-line);
 }
 
 .card-name {
   margin-top: 2px;
   font-size: 12px;
-  font-weight: 700;
+  font-weight: 600;
   line-height: 15px;
 }
 
 .card-tagline {
-  color: var(--text-dark);
+  color: var(--mc-muted);
   font-size: 11px;
   line-height: 14px;
 }

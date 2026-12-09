@@ -211,13 +211,17 @@ onBeforeUnmount(() => {
   position: fixed;
   z-index: 50;
   display: flex;
-  min-width: 176px;
+  min-width: 184px;
   flex-direction: column;
-  padding: 4px;
-  border: 2px solid var(--ink-dark);
-  background: var(--paper);
-  box-shadow: 4px 4px 0 var(--orange-deep);
-  font-family: var(--font-body);
+  gap: 2px;
+  padding: 6px;
+  border: 1px solid var(--mc-line);
+  border-radius: 6px;
+  background: var(--mc-bg);
+  box-shadow:
+    0 12px 28px rgb(21 23 22 / 14%),
+    0 2px 6px rgb(21 23 22 / 6%);
+  font-family: var(--mc-font-ui);
 }
 
 .ui-dropdown-item {
@@ -227,26 +231,32 @@ onBeforeUnmount(() => {
   gap: 10px;
   padding: 8px 10px;
   border: 0;
+  border-radius: 4px;
   background: transparent;
-  color: var(--ink-dark);
+  color: var(--mc-ink);
   font-size: 14px;
-  font-weight: 600;
+  font-weight: 500;
   line-height: 18px;
   text-align: left;
   cursor: pointer;
+  transition: background 140ms ease;
 }
 
 .ui-dropdown-item:hover,
 .ui-dropdown-item:focus-visible {
-  background: rgb(11 10 9 / 10%);
+  background: var(--mc-surface);
   outline: none;
+}
+
+.ui-dropdown-item.is-active {
+  font-weight: 600;
 }
 
 .ui-dropdown-icon {
   flex: none;
   width: 16px;
   height: 16px;
-  color: var(--ink-dark);
+  color: var(--mc-muted);
 }
 
 .ui-dropdown-check {
@@ -254,6 +264,6 @@ onBeforeUnmount(() => {
   width: 15px;
   height: 15px;
   margin-left: auto;
-  color: var(--ink-dark);
+  color: var(--mc-accent);
 }
 </style>

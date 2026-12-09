@@ -239,7 +239,7 @@ function closeCustom(event: KeyboardEvent) {
 .color {
   display: flex;
   flex-direction: column;
-  gap: 10px;
+  gap: 8px;
 }
 
 .row {
@@ -250,9 +250,9 @@ function closeCustom(event: KeyboardEvent) {
 
 .row-label {
   flex: none;
-  color: var(--ed-label);
-  font-size: 13px;
-  font-weight: 700;
+  color: var(--mc-muted);
+  font-size: 12px;
+  font-weight: 600;
 }
 
 /* Six equal squares (seven with "None"): 34px in the desktop inspector, up to 40px on a
@@ -283,6 +283,7 @@ function closeCustom(event: KeyboardEvent) {
   aspect-ratio: 1;
   padding: 0;
   border: 2px solid transparent;
+  border-radius: 5px;
   background: transparent;
   cursor: pointer;
 }
@@ -298,18 +299,19 @@ function closeCustom(event: KeyboardEvent) {
   display: block;
   width: 100%;
   height: 100%;
-  border: 1px solid var(--ed-hairline);
+  border: 1px solid rgb(21 23 22 / 14%);
+  border-radius: 3px;
 }
 
 /* A sliver of paper between the frame and the colour, so black reads as selected too. */
 .swatch.is-active {
   padding: 1px;
-  border-color: var(--ink-dark);
+  border-color: var(--mc-ink);
 }
 
 /* "None": paper crossed out. */
 .swatch.is-none span {
-  background: #fff;
+  background: #ffffff;
 }
 
 .swatch.is-none svg {
@@ -319,7 +321,7 @@ function closeCustom(event: KeyboardEvent) {
 }
 
 .swatch.is-none line {
-  stroke: var(--ink-dark);
+  stroke: var(--mc-ink);
   stroke-width: 1.5px;
   vector-effect: non-scaling-stroke;
 }
@@ -333,26 +335,26 @@ function closeCustom(event: KeyboardEvent) {
 .swatch.is-custom span {
   display: grid;
   place-items: center;
-  border: 1px dashed var(--ed-label);
-  color: var(--ink-dark);
-  transition: border-color 180ms ease;
+  border: 1px dashed var(--mc-muted);
+  color: var(--mc-ink);
+  transition: border-color 160ms ease;
 }
 
 .swatch.is-custom:hover:not(.is-active) span {
-  border-color: var(--ink-dark);
+  border-color: var(--mc-ink);
 }
 
 .swatch.is-custom.is-active span {
-  border: 1px solid var(--ed-hairline);
+  border: 1px solid rgb(21 23 22 / 14%);
 }
 
 .swatch.is-custom.is-on-dark span {
-  color: var(--ink);
+  color: #ffffff;
 }
 
 .swatch.is-custom .iconify {
-  width: 16px;
-  height: 16px;
+  width: 15px;
+  height: 15px;
 }
 
 /* Custom colour */
@@ -370,8 +372,8 @@ function closeCustom(event: KeyboardEvent) {
 .picker :deep([data-slot='selector']),
 .picker :deep([data-slot='track']) {
   height: 160px;
-  border: 1px solid var(--ed-hairline);
-  border-radius: 0;
+  border: 1px solid var(--mc-line);
+  border-radius: 4px;
   background-clip: padding-box;
   cursor: pointer;
 }
@@ -382,7 +384,7 @@ function closeCustom(event: KeyboardEvent) {
 }
 
 .picker :deep([data-slot='selectorBackground']) {
-  border-radius: 0;
+  border-radius: 3px;
 }
 
 .picker :deep([data-slot='track']) {
@@ -390,22 +392,21 @@ function closeCustom(event: KeyboardEvent) {
   width: 18px;
 }
 
-/* Square knobs like the editor's sliders: ink frame for light colours, paper ring for
-   dark ones. */
 .picker :deep([data-slot='selectorThumb']),
 .picker :deep([data-slot='trackThumb']) {
-  width: 18px;
-  height: 18px;
-  border: 2px solid var(--ink-dark);
-  border-radius: 0;
-  box-shadow: 0 0 0 2px #fff;
+  width: 16px;
+  height: 16px;
+  border: 2px solid var(--mc-ink);
+  border-radius: 50%;
+  box-shadow: 0 0 0 2px #ffffff;
 }
 
 .picker :deep([data-slot='trackThumb']) {
-  left: -1px;
+  left: 0;
 }
 
 .custom .ed-field input {
+  font-family: var(--mc-font-mono);
   text-transform: uppercase;
 }
 </style>

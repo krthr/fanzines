@@ -53,30 +53,35 @@ const dropCaption = computed(() =>
   height: 100%;
   place-items: center;
   overflow: hidden;
-  background: #fff;
+  border-radius: 2px;
+  background: #ffffff;
+  box-shadow:
+    inset 0 0 0 1px var(--mc-line),
+    0 1px 2px rgb(21 23 22 / 6%);
 }
 
 .mini.is-empty {
-  background: var(--ink);
+  background: var(--mc-surface);
 }
 
 .mini.is-empty:not(.is-active, .is-target) {
-  opacity: var(--mini-empty-opacity, 0.35);
+  opacity: var(--mini-empty-opacity, 0.85);
 }
 
 .mini.is-empty.is-target {
-  background: var(--ed-raised);
+  background: #fff5f0;
 }
 
 .mini-caption {
-  color: var(--ed-faint);
-  font-family: var(--font-type);
-  font-size: 13px;
-  line-height: 13px;
+  color: var(--mc-muted);
+  font-family: var(--mc-font-mono);
+  font-size: 10.5px;
+  line-height: 12px;
 }
 
 .mini.is-target .mini-caption {
-  color: var(--acid);
+  color: var(--mc-accent);
+  font-weight: 600;
 }
 
 /* Inner stroke, drawn over the render. */
@@ -84,12 +89,13 @@ const dropCaption = computed(() =>
 .mini.is-target::after {
   position: absolute;
   inset: 0;
-  border: 2px solid var(--acid);
+  border: 2px solid var(--mc-ink);
+  border-radius: 2px;
   content: '';
   pointer-events: none;
 }
 
-.mini.is-active::after {
-  border-width: 3px;
+.mini.is-target::after {
+  border-color: var(--mc-accent);
 }
 </style>

@@ -12,10 +12,35 @@
   },
   "hero": {
     "tag": "9 plantillas editables · PDF A4 en blanco · Gratis",
-    "title": "Plantillas de\nfanzine en\nuna hoja A4.",
-    "lede": "Empieza con un fanzine de 8 páginas ya maquetado para fotos, recetarios, manifiestos, herbarios, cómic, agenda o collage. Suelta tus fotos dentro de cualquier forma o descarga la plantilla A4 en blanco.",
+    "title": "Plantillas",
+    "lede": "Todas caben en una hoja A4 y traen el orden de páginas resuelto. Cambia fotos, textos y colores; el doblez no cambia.",
     "primaryCta": "Ver las 9 plantillas",
-    "secondaryCta": "Descargar plantilla en blanco"
+    "secondaryCta": "PDF A4 en blanco"
+  },
+  "filters": {
+    "label": "Filtrar plantillas por categoría",
+    "all": "Todas",
+    "photo": "Foto",
+    "text": "Texto",
+    "collage": "Collage",
+    "drawing": "Dibujo",
+    "utility": "Agenda",
+    "formatLabel": "Formato:",
+    "formatValue": "Mini · 8 páginas",
+    "empty": "No hay plantillas en esta categoría.",
+    "showAll": "Ver todas"
+  },
+  "featured": {
+    "eyebrow": "LA HOJA DE LA CASA",
+    "title": "El fanzine de la portada, para que lo cambies.",
+    "body": "Es el mismo que se dobla en la página de inicio. Ábrelo, cambia fotos y textos, y quédate con la estructura de 8 páginas lista para imprimir.",
+    "cta": "Usar esta plantilla"
+  },
+  "blankCard": {
+    "prompt": "Empezar sin plantilla",
+    "title": "Hoja en blanco",
+    "meta": "8 páginas",
+    "description": "Ocho páginas vacías sobre una hoja A4 horizontal. Ideal si prefieres armar tu propio ritmo desde cero."
   },
   "gallery": {
     "eyebrow": "Plantillas editables",
@@ -79,7 +104,7 @@
     "openEditorCta": "O ábrela vacía en el editor",
     "sheetLabel": "Plantilla A4 en blanco · 8 paneles",
     "sheetAlt": "Pliego A4 en blanco con 8 paneles: arriba las páginas 6, 5, 4 y 3 al revés; abajo contraportada, portada, 1 y 2, con guías de doblez y línea central de corte.",
-    "sheetNote": "las líneas punteadas se doblan · la línea roja central es el único corte",
+    "sheetNote": "las líneas punteadas se doblan · la línea naranja central es el único corte",
     "pdfFilename": "plantilla-fanzine-a4.pdf",
     "pdfPanelHint": "↑ parte superior",
     "steps": {
@@ -88,7 +113,7 @@
         "text": "Desactiva «Ajustar a la página» para que los 8 paneles coincidan al milímetro al doblar."
       },
       "cut": {
-        "title": "Dibuja y corta la línea roja",
+        "title": "Dibuja y corta la línea central",
         "text": "La fila superior va boca abajo a propósito: sigue la flecha de cada panel y haz un solo corte central."
       },
       "fold": {

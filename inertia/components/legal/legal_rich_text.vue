@@ -63,20 +63,20 @@ const parts = computed(() =>
 
 <style scoped>
 .legal-inline-link {
-  color: var(--ink-dark);
+  color: var(--mc-ink);
   font-weight: 600;
   text-decoration: underline;
   text-decoration-thickness: 1px;
   text-underline-offset: 3px;
-  transition: color 180ms ease;
+  transition: color 160ms ease;
 }
 
 .legal-inline-link:hover {
-  color: var(--orange-deep);
+  color: var(--mc-accent);
 }
 
 .legal-inline-link:focus-visible {
-  outline: 3px solid var(--ink-dark);
+  outline: 2px solid var(--mc-accent);
   outline-offset: 2px;
 }
 </style>

@@ -39,8 +39,6 @@ export default defineConfig({
       'konva/lib/shapes/Rect',
       'konva/lib/shapes/Text',
       'konva/lib/shapes/Transformer',
-      'gsap',
-      'gsap/ScrollTrigger',
     ],
   },
 

@@ -62,11 +62,11 @@ function applyToAllPages() {
 
     <div class="field-group">
       <span class="field-label">{{ t('editor.page.texture') }}</span>
-      <div class="switch" role="radiogroup" :aria-label="t('editor.page.textureLabel')">
+      <div class="ed-choice switch" role="radiogroup" :aria-label="t('editor.page.textureLabel')">
         <label
           v-for="texture in PAGE_TEXTURES"
           :key="texture"
-          class="switch-item is-text"
+          class="ed-choice-item switch-item"
           :class="{ 'is-active': currentPageStyle.texture === texture }"
           :title="t(`editor.page.textures.${texture}`)"
         >
@@ -101,7 +101,7 @@ function applyToAllPages() {
   flex-direction: column;
   gap: 12px;
   padding-bottom: 16px;
-  border-bottom: 1px solid var(--ed-hairline);
+  border-bottom: 1px solid var(--mc-line);
 }
 
 .field-group {
@@ -111,52 +111,19 @@ function applyToAllPages() {
 }
 
 .field-label {
-  color: var(--ed-label);
-  font-size: 13px;
-  font-weight: 700;
+  color: var(--mc-muted);
+  font-size: 12px;
+  font-weight: 600;
 }
 
 .switch {
-  display: grid;
   grid-template-columns: repeat(4, minmax(0, 1fr));
   height: 36px;
-  border: 1px solid var(--ed-hairline);
-  background: #fff;
 }
 
 .switch-item {
-  position: relative;
-  display: grid;
-  place-items: center;
-  border: 0;
-  background: transparent;
-  color: var(--ink-dark);
-  cursor: pointer;
-  transition:
-    background 180ms ease,
-    color 180ms ease;
-}
-
-.switch-item:has(:focus-visible) {
-  outline: 2px solid var(--ed-focus);
-  outline-offset: 2px;
-}
-
-.switch-item:hover:not(.is-active) {
-  background: rgb(11 10 9 / 8%);
-}
-
-.switch-item.is-active {
-  background: var(--ink-dark);
-  color: var(--ink);
-}
-
-.switch-item.is-text {
   padding: 0 3px;
   font-size: 11.5px;
-  font-weight: 600;
-  line-height: 1;
-  white-space: nowrap;
 }
 
 .apply-all {

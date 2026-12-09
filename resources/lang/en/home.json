@@ -7,33 +7,117 @@
   },
   "anchors": {
     "content": "content",
-    "how": "how-it-works",
+    "how": "how-it-folds",
     "print": "print",
     "faq": "questions"
   },
   "skip": "Skip to content",
   "nav": {
     "label": "Sections",
-    "how": "How it works",
+    "how": "How it folds",
     "print": "Print",
     "templates": "Templates",
     "editor": "Open editor"
   },
   "hero": {
+    "eyebrow": "ISSUE 0 · THE HOUSE SHEET",
     "tag": "Free · No sign-up · 1 A4 sheet",
-    "title": "One sheet.\nEight pages.\nYour zine.",
-    "lede": "Lay out all eight pages in your browser and export a PDF ready to print. Make one cut down the middle, fold it up, and you have a pocket zine.",
+    "title": "This page is a zine.",
+    "lede": "What you're looking at is an A4 sheet straight out of the printer: eight pages, half of them upside down. Fold it right here, or print it and fold it yourself.",
     "cta": "Make my zine",
+    "printSheet": "Print this sheet",
+    "printingSheet": "Generating PDF…",
     "more": "See how it prints",
     "foldedAlt": "An unfolded zine on a table",
     "handAlt": "A small zine held open in one hand",
     "sticker": "made from a single sheet"
   },
+  "stage": {
+    "stepsLabel": "Zine folding steps",
+    "steps": {
+      "pliego": {
+        "label": "Sheet",
+        "title": "This page is a zine.",
+        "body": "What you're looking at is an A4 sheet straight out of the printer: eight pages, half of them upside down. Step through the fold, or print it and fold it yourself.",
+        "caption": "A4 · 297 × 210 mm · prints on one side",
+        "cue": "See how it folds →"
+      },
+      "doblar": {
+        "label": "Fold",
+        "title": "Lengthwise first, then into quarters.",
+        "body": "Folding the sheet lengthwise tucks the top row behind and flips it right-side up. Crease three more folds to separate all eight pages.",
+        "ghostNote": "the top half folds behind",
+        "caption": "Folded lengthwise · crease all three vertical folds",
+        "cue": "Next: cut →"
+      },
+      "cortar": {
+        "label": "Cut",
+        "title": "Three folds and one cut.",
+        "body": "A single slit down the center spine—just between the inner marks—is what turns a flat sheet into a pocket booklet with no staples or glue.",
+        "ghostNote": "the top half is already folded behind",
+        "caption": "Folded lengthwise · cut along the spine between the marks",
+        "cue": "Open and read →"
+      },
+      "leer": {
+        "label": "Read",
+        "title": "And it reads like any little magazine.",
+        "body": "Flip pages with the arrows or pick any page below. Whenever you want the paper version, print this exact sheet.",
+        "cue": "← → to flip pages"
+      }
+    },
+    "reader": {
+      "prev": "Previous spread",
+      "next": "Next spread",
+      "pages": "Zine pages",
+      "goToPage": "Go to page {page}",
+      "cover": "Cover · page 1 of 8",
+      "spread23": "Pages 2–3 of 8",
+      "spread45": "Pages 4–5 of 8",
+      "spread67": "Pages 6–7 of 8",
+      "back": "Back cover · page 8 of 8"
+    }
+  },
+  "houseZine": {
+    "p1PhotoAlt": "Sunlit classic doorway",
+    "p1Title": "A zine about making zines",
+    "p1Footer": "fanzines.app · no. 0 · free",
+    "p2Title": "One sheet. Eight pages.",
+    "p2Body": "A zine is a magazine you make yourself. This one fits on a single A4 sheet: fold it three times, cut it once, and it's a booklet.",
+    "p2Spec": "297 × 210 mm",
+    "p3Title": "1. Pick a template",
+    "p3Body": "Or start from a blank sheet. Every template already has the page order worked out.",
+    "p4PhotoAlt": "Street flower stand lit at night",
+    "p4Title": "2. Add your photos & text",
+    "p4Body": "Drag, type, nudge. Nothing else.",
+    "p5Title": "3. We impose the sheet",
+    "p5Body": "Pages come out rotated and ordered, ready for single-sided printing.",
+    "p6Title": "4. Print, fold, cut",
+    "p6StepA": "Fold lengthwise.",
+    "p6StepB": "Fold in quarters.",
+    "p6StepC": "Cut the center.",
+    "p7PhotoAlt": "Warm evening bar interior",
+    "p7Title": "Leave it at a bar.",
+    "p7Body": "Zines are meant to be gifted, traded, or left behind on purpose.",
+    "p8Title": "Make yours.",
+    "p8Body": "One A4 sheet, three folds, one cut. Photos: Rome.",
+    "pdfFilename": "fanzines-issue-0-a4.pdf",
+    "downloadError": "Could not generate the PDF for this sheet. Please try again."
+  },
+  "templates": {
+    "title": "Start from a template.\nOr from a blank sheet.",
+    "allLink": "Browse all templates",
+    "categories": {
+      "photo": "Photo",
+      "text": "Text",
+      "editorial": "Editorial",
+      "collage": "Collage"
+    }
+  },
   "how": {
     "title": "From the browser\nto the table.",
     "intro": "The editor arranges the pages on the A4 sheet automatically, including the upside-down top row.",
     "sheetLabel": "A4 sheet · it prints like this",
-    "sheetAlt": "A4 sheet: on top, pages 6, 5, 4 and 3 upside down; below, back cover, front cover, 1 and 2.",
+    "sheetAlt": "A4 sheet: on top, pages 7, 6, 5 and 4 upside down; below, pages 8, 1, 2 and 3.",
     "sheetNote": "the top row prints upside down · cut only the center line",
     "steps": {
       "design": {
@@ -89,10 +173,12 @@
     }
   },
   "cta": {
-    "title": "Start with a cover\nand one image.",
-    "button": "Make a zine for free",
+    "title": "One A4 sheet and a printer. Nothing else needed.",
+    "lede": "Design all eight pages on screen, download a single-sheet PDF, and fold it at home. Then leave it somewhere someone will find it.",
+    "button": "Start my zine",
+    "printHouse": "Print the house sheet",
     "note": "Free, in your browser, no account needed.",
-    "photoAlt": "A worktable with printed photos, a craft knife, a ruler and scissors"
+    "photoAlt": "Nighttime street flower stall in Rome"
   },
   "footer": {
     "by": "By Wilson Tovar",

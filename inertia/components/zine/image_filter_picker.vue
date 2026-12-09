@@ -61,11 +61,15 @@ function selectFilter(filter: ImageFilter) {
     <h3 class="group-label">
       {{ t('editor.inspector.filter') }}
     </h3>
-    <div class="filter-grid" role="radiogroup" :aria-label="t('editor.inspector.filterLabel')">
+    <div
+      class="ed-choice filter-grid"
+      role="radiogroup"
+      :aria-label="t('editor.inspector.filterLabel')"
+    >
       <label
         v-for="item in IMAGE_FILTERS"
         :key="item"
-        class="filter-item"
+        class="ed-choice-item filter-item"
         :class="[`is-filter-${item}`, { 'is-active': activeFilter === item }]"
         :title="t(`editor.inspector.filters.${item}`)"
       >
@@ -98,59 +102,26 @@ function selectFilter(filter: ImageFilter) {
 .group {
   display: flex;
   flex-direction: column;
-  gap: 10px;
+  gap: 8px;
 }
 
 .group-label {
   margin: 0;
-  color: var(--text-dark);
-  font-size: 13px;
-  font-weight: 700;
+  color: var(--mc-muted);
+  font-size: 12px;
+  font-weight: 600;
   line-height: 16px;
 }
 
 /* Image filters: two balanced rows so every locale fits without truncation. */
 
 .filter-grid {
-  display: grid;
   grid-template-columns: repeat(12, minmax(0, 1fr));
-  gap: 1px;
-  border: 1px solid var(--ed-hairline);
-  background: var(--ed-hairline);
 }
 
 .filter-item {
-  position: relative;
-  display: grid;
-  height: 36px;
+  height: 32px;
   padding: 0 6px;
-  place-items: center;
-  border: 0;
-  background: #fff;
-  color: var(--ink-dark);
-  cursor: pointer;
-  font-size: 12px;
-  font-weight: 600;
-  line-height: 1;
-  white-space: nowrap;
-  transition:
-    background 180ms ease,
-    color 180ms ease;
-}
-
-.filter-item:hover:not(.is-active) {
-  background: color-mix(in srgb, var(--ink-dark) 8%, #fff);
-}
-
-.filter-item.is-active {
-  background: var(--ink-dark);
-  color: var(--ink);
-}
-
-.filter-item:has(:focus-visible) {
-  z-index: 1;
-  outline: 2px solid var(--ed-focus);
-  outline-offset: 2px;
 }
 
 .filter-item.is-filter-none {

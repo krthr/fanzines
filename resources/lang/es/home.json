@@ -7,33 +7,117 @@
   },
   "anchors": {
     "content": "contenido",
-    "how": "como-se-hace",
+    "how": "como-se-dobla",
     "print": "imprimir",
     "faq": "preguntas"
   },
   "skip": "Saltar al contenido",
   "nav": {
     "label": "Secciones",
-    "how": "Cómo funciona",
+    "how": "Cómo se dobla",
     "print": "Imprimir",
     "templates": "Plantillas",
     "editor": "Abrir editor"
   },
   "hero": {
+    "eyebrow": "NÚMERO 0 · LA HOJA DE LA CASA",
     "tag": "Gratis · Sin registro · 1 hoja A4",
-    "title": "Una hoja.\nOcho páginas.\nTu fanzine.",
-    "lede": "Diseña las ocho páginas en el navegador y exporta un PDF listo para imprimir. Haz un solo corte en el centro, dobla la hoja y ya tienes un fanzine de bolsillo.",
+    "title": "Esta página es un fanzine.",
+    "lede": "Lo que ves es una hoja A4 tal como sale de la impresora: ocho páginas, la mitad cabeza abajo. Dóblala aquí o imprímela y dóblala tú.",
     "cta": "Crear mi fanzine",
+    "printSheet": "Imprimir esta hoja",
+    "printingSheet": "Generando PDF…",
     "more": "Ver cómo se imprime",
     "foldedAlt": "Fanzine desplegado sobre una mesa",
     "handAlt": "Fanzine pequeño abierto en una mano",
     "sticker": "hecho con una sola hoja"
   },
+  "stage": {
+    "stepsLabel": "Pasos del plegado del fanzine",
+    "steps": {
+      "pliego": {
+        "label": "Pliego",
+        "title": "Esta página es un fanzine.",
+        "body": "Lo que ves es una hoja A4 tal como sale de la impresora: ocho páginas, la mitad cabeza abajo. Pasa al siguiente paso para doblarla, o imprímela y dóblala tú.",
+        "caption": "A4 · 297 × 210 mm · se imprime a una cara",
+        "cue": "Ver cómo se dobla →"
+      },
+      "doblar": {
+        "label": "Doblar",
+        "title": "Primero a lo largo, después en cuatro.",
+        "body": "Al doblar la hoja a lo largo, la fila de arriba queda detrás y se gira sola. Luego marcas tres dobleces más para separar las ocho caras.",
+        "ghostNote": "la mitad de arriba se dobla hacia atrás",
+        "caption": "Doblada a lo largo · marca bien los tres dobleces",
+        "cue": "Siguiente: cortar →"
+      },
+      "cortar": {
+        "label": "Cortar",
+        "title": "Tres dobleces y un corte.",
+        "body": "El corte del centro, solo entre las dos marcas del lomo, es lo que convierte la hoja en un librito sin grapas ni pegamento.",
+        "ghostNote": "la mitad de arriba ya está detrás",
+        "caption": "Doblada a lo largo · el corte va por el lomo, entre las marcas",
+        "cue": "Abrir y leer →"
+      },
+      "leer": {
+        "label": "Leer",
+        "title": "Y ya se lee como cualquier revista.",
+        "body": "Pasa las páginas con las flechas o elige cualquiera abajo. Cuando quieras el de papel, imprime esta misma hoja.",
+        "cue": "← → para pasar página"
+      }
+    },
+    "reader": {
+      "prev": "Página anterior",
+      "next": "Página siguiente",
+      "pages": "Páginas del fanzine",
+      "goToPage": "Ir a la página {page}",
+      "cover": "Portada · página 1 de 8",
+      "spread23": "Páginas 2–3 de 8",
+      "spread45": "Páginas 4–5 de 8",
+      "spread67": "Páginas 6–7 de 8",
+      "back": "Contraportada · página 8 de 8"
+    }
+  },
+  "houseZine": {
+    "p1PhotoAlt": "Puerta clásica iluminada por el sol",
+    "p1Title": "Un fanzine sobre hacer fanzines",
+    "p1Footer": "fanzines.app · nº 0 · gratis",
+    "p2Title": "Una hoja. Ocho páginas.",
+    "p2Body": "Un fanzine es una revista que haces tú. Este cabe en una hoja A4: se dobla tres veces, se corta una, y ya es un librito.",
+    "p2Spec": "297 × 210 mm",
+    "p3Title": "1. Elige una plantilla",
+    "p3Body": "O empieza con la hoja en blanco. Las plantillas ya traen resuelto el orden de las páginas.",
+    "p4PhotoAlt": "Puesto callejero iluminado de noche",
+    "p4Title": "2. Pon tus fotos y tu texto",
+    "p4Body": "Arrastra, escribe, mueve. Nada más.",
+    "p5Title": "3. El pliego lo armamos nosotros",
+    "p5Body": "Las páginas salen giradas y en su sitio, listas para imprimir a una cara.",
+    "p6Title": "4. Imprime, dobla, corta",
+    "p6StepA": "Dobla a lo largo.",
+    "p6StepB": "Dobla en cuatro.",
+    "p6StepC": "Corta el centro.",
+    "p7PhotoAlt": "Interior cálido de un bar nocturno",
+    "p7Title": "Déjalo en un bar.",
+    "p7Body": "Los fanzines se regalan, se cambian, se olvidan a propósito.",
+    "p8Title": "Haz el tuyo.",
+    "p8Body": "Una hoja A4, tres dobleces, un corte. Fotos: Roma.",
+    "pdfFilename": "fanzines-numero-0-a4.pdf",
+    "downloadError": "No se pudo generar el PDF de esta hoja. Inténtalo de nuevo."
+  },
+  "templates": {
+    "title": "Empieza por una plantilla.\nO por la hoja en blanco.",
+    "allLink": "Ver todas las plantillas",
+    "categories": {
+      "photo": "Foto",
+      "text": "Texto",
+      "editorial": "Editorial",
+      "collage": "Collage"
+    }
+  },
   "how": {
     "title": "Del navegador\na la mesa.",
     "intro": "El editor acomoda las páginas en la hoja A4 automáticamente, incluida la fila superior al revés.",
     "sheetLabel": "Pliego A4 · se imprime así",
-    "sheetAlt": "Pliego A4: arriba, las páginas 6, 5, 4 y 3 al revés; abajo, contraportada, portada, 1 y 2.",
+    "sheetAlt": "Pliego A4: arriba, las páginas 7, 6, 5 y 4 al revés; abajo, las páginas 8, 1, 2 y 3.",
     "sheetNote": "la fila de arriba se imprime al revés · corta solo la línea central",
     "steps": {
       "design": {
@@ -89,10 +173,12 @@
     }
   },
   "cta": {
-    "title": "Empieza con una portada\ny una imagen.",
-    "button": "Crear fanzine gratis",
+    "title": "Una hoja A4 y una impresora. No hace falta más.",
+    "lede": "Haces las ocho páginas en pantalla, descargas un PDF de una sola hoja y lo doblas en casa. Luego lo dejas donde alguien lo encuentre.",
+    "button": "Hacer mi fanzine",
+    "printHouse": "Imprimir la hoja de la casa",
     "note": "Gratis, en el navegador y sin crear cuenta.",
-    "photoAlt": "Mesa de trabajo con fotos impresas, cutter, regla y tijeras"
+    "photoAlt": "Puesto de flores nocturno en una calle de Roma"
   },
   "footer": {
     "by": "Por Wilson Tovar",
