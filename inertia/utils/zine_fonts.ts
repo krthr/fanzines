@@ -29,7 +29,7 @@ export const DEFAULT_TEXT_FONT: FontOption = 'Outfit'
 export const FONT_LOAD_TIMEOUT_MS = 2500
 
 export const EDITOR_FONTS_STYLESHEET_HREF =
-  'https://fonts.googleapis.com/css2?family=Bangers&family=Caveat:wght@400;700&family=Coming+Soon&family=EB+Garamond:ital,wght@0,400;0,700;1,400&family=Henny+Penny&family=IBM+Plex+Mono:ital,wght@0,400;0,700;1,400&family=Mountains+of+Christmas:wght@400;700&family=Newsreader:ital,wght@0,400;0,700;1,400&family=Permanent+Marker&family=Playfair+Display:ital,wght@0,400;0,700;1,400&family=Space+Grotesk:wght@400;700&family=Syne:wght@400;700&family=Syne+Mono&display=swap'
+  'https://fonts.googleapis.com/css2?family=Archivo:ital,wght@0,400;0,700;1,400&family=Archivo+Black&family=Bangers&family=Bricolage+Grotesque:wght@400;700&family=Caveat:wght@400;700&family=Coming+Soon&family=EB+Garamond:ital,wght@0,400;0,700;1,400&family=Henny+Penny&family=IBM+Plex+Mono:ital,wght@0,400;0,700;1,400&family=Instrument+Sans:ital,wght@0,400;0,700;1,400&family=Instrument+Serif:ital@0;1&family=Mountains+of+Christmas:wght@400;700&family=Newsreader:ital,wght@0,400;0,700;1,400&family=Permanent+Marker&family=Playfair+Display:ital,wght@0,400;0,700;1,400&family=Space+Grotesk:wght@400;700&family=Syne:wght@400;700&family=Syne+Mono&family=Work+Sans:ital,wght@0,400;0,700;1,400&display=swap'
 
 export const ZINE_FONTS: Record<FontOption, ZineFontMeta> = {
   'Anton': {
@@ -37,6 +37,12 @@ export const ZINE_FONTS: Record<FontOption, ZineFontMeta> = {
     category: 'display',
     isWebFont: true,
     fallback: "Impact, 'Arial Narrow Bold', sans-serif",
+  },
+  'Archivo Black': {
+    family: 'Archivo Black',
+    category: 'display',
+    isWebFont: true,
+    fallback: "'Arial Black', Impact, sans-serif",
   },
   'Syne': {
     family: 'Syne',
@@ -76,6 +82,12 @@ export const ZINE_FONTS: Record<FontOption, ZineFontMeta> = {
   },
   'Newsreader': {
     family: 'Newsreader',
+    category: 'serif',
+    isWebFont: true,
+    fallback: 'Georgia, serif',
+  },
+  'Instrument Serif': {
+    family: 'Instrument Serif',
     category: 'serif',
     isWebFont: true,
     fallback: 'Georgia, serif',
@@ -142,6 +154,30 @@ export const ZINE_FONTS: Record<FontOption, ZineFontMeta> = {
   },
   'Space Grotesk': {
     family: 'Space Grotesk',
+    category: 'sans',
+    isWebFont: true,
+    fallback: 'Arial, sans-serif',
+  },
+  'Bricolage Grotesque': {
+    family: 'Bricolage Grotesque',
+    category: 'sans',
+    isWebFont: true,
+    fallback: 'Arial, sans-serif',
+  },
+  'Instrument Sans': {
+    family: 'Instrument Sans',
+    category: 'sans',
+    isWebFont: true,
+    fallback: 'Arial, sans-serif',
+  },
+  'Work Sans': {
+    family: 'Work Sans',
+    category: 'sans',
+    isWebFont: true,
+    fallback: 'Arial, sans-serif',
+  },
+  'Archivo': {
+    family: 'Archivo',
     category: 'sans',
     isWebFont: true,
     fallback: 'Arial, sans-serif',
