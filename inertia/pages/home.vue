@@ -16,9 +16,8 @@ import ClientOnly from '~/components/ui/client_only.vue'
 import Icon from '~/components/ui/icon.vue'
 import { getPageLayout, type PageLayoutId } from '~/utils/page_layouts'
 import { toLines } from '~/utils/text_lines'
-import { EDITOR_FONTS_STYLESHEET_HREF } from '~/utils/zine_fonts'
 import { getTemplatePageStyles, getZineTemplate, type ZineTemplateId } from '~/utils/zine_templates'
-import { createHouseZineState } from '~/utils/house_zine_pdf'
+import { buildHouseZineCopy, createHouseZineState } from '~/utils/house_zine_pdf'
 
 defineOptions({ layout: FanzinesLayout })
 
@@ -92,9 +91,6 @@ const canGoNextSpread = computed(() => readerSpreadIndex.value < READER_SPREADS.
 
 function selectStage(stage: StageId) {
   activeStage.value = stage
-  if (stage === 'leer' && readerSpreadIndex.value < 0) {
-    readerSpreadIndex.value = 1
-  }
 }
 
 function openFoldingGuide(event: MouseEvent) {
@@ -210,30 +206,7 @@ async function downloadHouseSheet() {
   })
 
   try {
-    const state = createHouseZineState({
-      p1Title: t('home.houseZine.p1Title'),
-      p1Footer: t('home.houseZine.p1Footer'),
-      p2Title: t('home.houseZine.p2Title'),
-      p2Body: t('home.houseZine.p2Body'),
-      p2Spec: t('home.houseZine.p2Spec'),
-      p3Title: t('home.houseZine.p3Title'),
-      p3Body: t('home.houseZine.p3Body'),
-      p4Title: t('home.houseZine.p4Title'),
-      p4Body: t('home.houseZine.p4Body'),
-      p5Title: t('home.houseZine.p5Title'),
-      p5Body: t('home.houseZine.p5Body'),
-      p5BackLabel: pageShortLabel('back-cover'),
-      p5FrontLabel: pageShortLabel('front-cover'),
-      p6Title: t('home.houseZine.p6Title'),
-      p6StepA: t('home.houseZine.p6StepA'),
-      p6StepB: t('home.houseZine.p6StepB'),
-      p6StepC: t('home.houseZine.p6StepC'),
-      p7Title: t('home.houseZine.p7Title'),
-      p7Body: t('home.houseZine.p7Body'),
-      p8Title: t('home.houseZine.p8Title'),
-      p8Url: 'fanzines.app',
-      p8Body: t('home.houseZine.p8Body'),
-    })
+    const state = createHouseZineState(buildHouseZineCopy(t, pageShortLabel))
     const { exportZinePdf } = await import('~/utils/export_pdf')
     await exportZinePdf(state, {
       filename: t('home.houseZine.pdfFilename'),
@@ -273,7 +246,6 @@ async function downloadHouseSheet() {
     :image-alt="t('home.seo.imageAlt')"
   >
     <link rel="preload" as="image" href="/images/house/cover.webp" fetchpriority="high" />
-    <link head-key="editor-fonts" rel="stylesheet" :href="EDITOR_FONTS_STYLESHEET_HREF" />
   </SeoHead>
 
   <div class="home-page">
@@ -453,7 +425,7 @@ async function downloadHouseSheet() {
                         :key="`reader-${pageNum}`"
                         class="reader-page"
                       >
-                        <HouseZinePage :page-number="pageNum" scale="reader" />
+                        <HouseZinePage :page-number="pageNum" />
                       </div>
                       <span
                         v-if="currentSpread.pages.length === 2"
@@ -546,8 +518,12 @@ async function downloadHouseSheet() {
               :qs="{ template: card.id }"
               class="tpl-card"
             >
-              <div class="tpl-cover" :class="`is-texture-${card.texture}`">
-                <LayoutPreview :elements="card.elements" :background-color="card.backgroundColor" />
+              <div class="tpl-cover">
+                <LayoutPreview
+                  :elements="card.elements"
+                  :background-color="card.backgroundColor"
+                  :texture="card.texture"
+                />
               </div>
               <div class="tpl-meta">
                 <span class="tpl-name">{{ card.name }}</span>
@@ -1424,17 +1400,6 @@ async function downloadHouseSheet() {
 .tpl-card:hover .tpl-cover {
   transform: translateY(-4px);
   box-shadow: 0 18px 36px rgb(21 23 22 / 14%);
-}
-
-.tpl-cover.is-texture-paper-grain::after,
-.tpl-cover.is-texture-newsprint::after,
-.tpl-cover.is-texture-kraft::after {
-  content: '';
-  position: absolute;
-  inset: 0;
-  pointer-events: none;
-  background-image: radial-gradient(rgb(21 23 22 / 7%) 0.6px, transparent 0.6px);
-  background-size: 6px 6px;
 }
 
 .tpl-meta {

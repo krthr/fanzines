@@ -4,6 +4,7 @@ import {
   PAPER_COLOR_NAMES,
   clearPageTextureCache,
   getPageTextureCanvas,
+  getPageTextureDataUrl,
   isDarkBackgroundColor,
   isDefaultPageStyle,
   pageBackgroundRectConfig,
@@ -21,6 +22,7 @@ function createStubCanvasDocument() {
     height: number
     imageDataBytes: Uint8ClampedArray | null
     drawCalls: number
+    dataUrlCalls: number
   }> = []
 
   const doc = {
@@ -32,6 +34,11 @@ function createStubCanvasDocument() {
         height: 0,
         imageDataBytes: null as Uint8ClampedArray | null,
         drawCalls: 0,
+        dataUrlCalls: 0,
+        toDataURL(mimeType = 'image/png') {
+          record.dataUrlCalls += 1
+          return `data:${mimeType};base64,stub-${createdCanvases.length}-${record.dataUrlCalls}`
+        },
         getContext(kind: string) {
           if (kind !== '2d') return null
           return {
@@ -114,6 +121,7 @@ test.group('pageBackground', (group) => {
     .run(({ assert }, { texture }) => {
       assert.isUndefined(globalThis.document)
       assert.isNull(getPageTextureCanvas(texture))
+      assert.isNull(getPageTextureDataUrl(texture))
       assert.isNull(pageTextureRectConfig({ backgroundColor: '#f4f0e8', texture }))
     })
 
@@ -167,6 +175,45 @@ test.group('pageBackground', (group) => {
       assert.isNotNull(regenerated)
       assert.equal(createdCanvases.length, drawnTextures.length + 1)
       assert.deepEqual(createdCanvases[createdCanvases.length - 1]!.imageDataBytes, firstGrainBytes)
+    } finally {
+      Object.defineProperty(globalThis, 'document', {
+        value: originalDocument,
+        configurable: true,
+        writable: true,
+      })
+    }
+  })
+
+  test('caches PNG data URLs per texture and clears them with clearPageTextureCache', ({
+    assert,
+  }) => {
+    const originalDocument = globalThis.document
+    const { doc, createdCanvases } = createStubCanvasDocument()
+
+    try {
+      Object.defineProperty(globalThis, 'document', {
+        value: doc,
+        configurable: true,
+        writable: true,
+      })
+
+      assert.isNull(getPageTextureDataUrl('none'))
+
+      const firstUrl = getPageTextureDataUrl('paper-grain')
+      const secondUrl = getPageTextureDataUrl('paper-grain')
+
+      assert.isString(firstUrl)
+      assert.isTrue(firstUrl!.startsWith('data:image/png;base64,'))
+      assert.strictEqual(firstUrl, secondUrl)
+      assert.equal(createdCanvases.length, 1)
+      assert.equal(createdCanvases[0]!.dataUrlCalls, 1)
+
+      clearPageTextureCache()
+      const regeneratedUrl = getPageTextureDataUrl('paper-grain')
+
+      assert.isString(regeneratedUrl)
+      assert.equal(createdCanvases.length, 2)
+      assert.equal(createdCanvases[1]!.dataUrlCalls, 1)
     } finally {
       Object.defineProperty(globalThis, 'document', {
         value: originalDocument,

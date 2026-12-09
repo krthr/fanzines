@@ -1,30 +1,44 @@
 <script setup lang="ts">
-import { useId, type CSSProperties } from 'vue'
+import { computed, onMounted, ref, useId, type CSSProperties } from 'vue'
 import type {
   FillableShapeElement,
   ImageFilter,
+  PageTexture,
   PatternElement,
   TextElement,
   ZineElementDraft,
 } from '~/types/zine'
 import { resolveRisographColor } from '~/utils/image_filters'
+import { getPageTextureDataUrl } from '~/utils/page_background'
 import { PAGE_H, PAGE_W } from '~/utils/zine_layout'
 import { getFontCssStack } from '~/utils/zine_fonts'
 import { getLineDash, getPatternGeometry, hasPaint } from '~/utils/zine_shapes'
 
 // The miniature of a page layout on its card: an SVG of the very elements the layout
 // adds, in page units, so it stays sharp at any size and matches what lands on the page.
-withDefaults(
+const props = withDefaults(
   defineProps<{
     elements: ZineElementDraft[]
     backgroundColor?: string
+    texture?: PageTexture
   }>(),
   {
     backgroundColor: '#fff',
+    texture: 'none',
   }
 )
 
 const svgIdPrefix = useId()
+const isMounted = ref(false)
+
+onMounted(() => {
+  isMounted.value = true
+})
+
+const texturePatternId = `${svgIdPrefix}-texture`
+const textureUrl = computed(() =>
+  isMounted.value && props.texture !== 'none' ? getPageTextureDataUrl(props.texture) : null
+)
 
 // At card size a 0.3 mm rule is a third of a pixel; strokes are drawn no thinner than
 // about 0.8 mm so the miniature still shows where they are.
@@ -105,6 +119,15 @@ function textStyle(element: Omit<TextElement, 'id' | 'pageId'>): CSSProperties {
 <template>
   <svg class="layout-preview" :viewBox="`0 0 ${PAGE_W} ${PAGE_H}`" aria-hidden="true">
     <defs>
+      <pattern
+        v-if="textureUrl"
+        :id="texturePatternId"
+        patternUnits="userSpaceOnUse"
+        width="256"
+        height="256"
+      >
+        <image :href="textureUrl" width="256" height="256" />
+      </pattern>
       <template v-for="(element, index) in elements" :key="`defs-${index}`">
         <template v-if="isImageFilledShape(element)">
           <clipPath :id="clipId(index)">
@@ -159,6 +182,7 @@ function textStyle(element: Omit<TextElement, 'id' | 'pageId'>): CSSProperties {
     </defs>
 
     <rect :width="PAGE_W" :height="PAGE_H" :fill="backgroundColor" />
+    <rect v-if="textureUrl" :width="PAGE_W" :height="PAGE_H" :fill="`url(#${texturePatternId})`" />
     <g
       v-for="(element, index) in elements"
       :key="index"

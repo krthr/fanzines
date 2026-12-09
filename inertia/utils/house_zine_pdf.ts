@@ -5,9 +5,12 @@ import {
   type RectElement,
   type TextElement,
   type ZineElement,
+  type ZineElementDraft,
   type ZineState,
 } from '~/types/zine'
 import { PAGE_H, PAGE_W, SAFE_MARGIN } from '~/utils/zine_layout'
+
+export const HOUSE_ZINE_TEMPLATE_ID = 'house' as const
 
 export type HouseZineCopy = {
   p1Title: string
@@ -34,36 +37,62 @@ export type HouseZineCopy = {
   p8Body: string
 }
 
-// Builds a real 8-page ZineState for "Número 0 · La hoja de la casa" so clicking
-// "Print this sheet" on Home exports a genuine printable landscape A4 PDF with
-// 180° top-row imposition and cut/fold guides via `exportZinePdf`.
-export function createHouseZineState(copy: HouseZineCopy): ZineState {
-  const elements: Record<string, ZineElement> = {}
-  const pageElementIds = {} as Record<PageId, string[]>
+export function buildHouseZineCopy(
+  t: (key: string) => string,
+  pageShortLabel: (pageId: PageId) => string
+): HouseZineCopy {
+  return {
+    p1Title: t('home.houseZine.p1Title'),
+    p1Footer: t('home.houseZine.p1Footer'),
+    p2Title: t('home.houseZine.p2Title'),
+    p2Body: t('home.houseZine.p2Body'),
+    p2Spec: t('home.houseZine.p2Spec'),
+    p3Title: t('home.houseZine.p3Title'),
+    p3Body: t('home.houseZine.p3Body'),
+    p4Title: t('home.houseZine.p4Title'),
+    p4Body: t('home.houseZine.p4Body'),
+    p5Title: t('home.houseZine.p5Title'),
+    p5Body: t('home.houseZine.p5Body'),
+    p5BackLabel: pageShortLabel('back-cover'),
+    p5FrontLabel: pageShortLabel('front-cover'),
+    p6Title: t('home.houseZine.p6Title'),
+    p6StepA: t('home.houseZine.p6StepA'),
+    p6StepB: t('home.houseZine.p6StepB'),
+    p6StepC: t('home.houseZine.p6StepC'),
+    p7Title: t('home.houseZine.p7Title'),
+    p7Body: t('home.houseZine.p7Body'),
+    p8Title: t('home.houseZine.p8Title'),
+    p8Url: 'fanzines.app',
+    p8Body: t('home.houseZine.p8Body'),
+  }
+}
+
+// Builds the 8-page drafts and page styles for "Número 0 · La hoja de la casa", shared by
+// the Home PDF export and the `/editor?template=house` starter.
+export function createHouseZineDrafts(copy: HouseZineCopy): {
+  pages: Record<PageId, ZineElementDraft[]>
+  pageStyles: Record<PageId, PageStyle>
+} {
+  const pages = {} as Record<PageId, ZineElementDraft[]>
   const pageStyles = {} as Record<PageId, PageStyle>
 
   for (const pageId of PAGE_IDS) {
-    pageElementIds[pageId] = []
+    pages[pageId] = []
     pageStyles[pageId] = { backgroundColor: '#ffffff', texture: 'paper-grain' }
   }
 
   pageStyles.p5 = { backgroundColor: '#e8612f', texture: 'paper-grain' }
   pageStyles['back-cover'] = { backgroundColor: '#151716', texture: 'paper-grain' }
 
-  let counter = 0
   const pad = SAFE_MARGIN + 24
   const innerW = PAGE_W - pad * 2
 
   function addRect(pageId: PageId, attrs: Omit<RectElement, 'id' | 'type' | 'pageId'>) {
-    const id = `house-rect-${++counter}`
-    elements[id] = { id, type: 'rect', pageId, ...attrs }
-    pageElementIds[pageId].push(id)
+    pages[pageId].push({ type: 'rect', ...attrs })
   }
 
   function addText(pageId: PageId, attrs: Omit<TextElement, 'id' | 'type' | 'pageId'>) {
-    const id = `house-text-${++counter}`
-    elements[id] = { id, type: 'text', pageId, ...attrs }
-    pageElementIds[pageId].push(id)
+    pages[pageId].push({ type: 'text', ...attrs })
   }
 
   // Page 1 (Front cover)
@@ -390,18 +419,21 @@ export function createHouseZineState(copy: HouseZineCopy): ZineState {
         stroke: '#00a3ff',
         strokeWidth: 3,
       })
+      const isTopRow = row === 0
       addText('p4', {
-        x: cx,
-        y: cy + Math.round(cellH / 2 - (isWord ? 14 : 22)),
+        x: isTopRow ? cx + cellW : cx,
+        y: isTopRow
+          ? cy + Math.round(cellH / 2 + 22)
+          : cy + Math.round(cellH / 2 - (isWord ? 14 : 22)),
         width: cellW,
         height: 48,
-        rotation: 0,
+        rotation: isTopRow ? 180 : 0,
         opacity: 1,
         text: isWord ? gridCells[row][col].toUpperCase() : gridCells[row][col],
         fontFamily: isWord ? 'IBM Plex Mono' : 'Bricolage Grotesque',
         fontSize: isWord ? 24 : 38,
         fontStyle: 'bold',
-        fill: isCover ? '#d35223' : row === 0 ? '#6c706d' : '#151716',
+        fill: isCover ? '#d35223' : isTopRow ? '#6c706d' : '#151716',
         align: 'center',
         lineHeight: 1.1,
       })
@@ -591,6 +623,27 @@ export function createHouseZineState(copy: HouseZineCopy): ZineState {
     align: 'left',
     lineHeight: 1.4,
   })
+
+  return { pages, pageStyles }
+}
+
+// Builds a real 8-page ZineState for "Número 0 · La hoja de la casa" so clicking
+// "Print this sheet" on Home exports a genuine printable landscape A4 PDF with
+// 180° top-row imposition and cut/fold guides via `exportZinePdf`.
+export function createHouseZineState(copy: HouseZineCopy): ZineState {
+  const { pages, pageStyles } = createHouseZineDrafts(copy)
+  const elements: Record<string, ZineElement> = {}
+  const pageElementIds = {} as Record<PageId, string[]>
+  let counter = 0
+
+  for (const pageId of PAGE_IDS) {
+    pageElementIds[pageId] = []
+    for (const draft of pages[pageId]) {
+      const id = `house-${draft.type}-${++counter}`
+      elements[id] = { ...draft, id, pageId } as ZineElement
+      pageElementIds[pageId].push(id)
+    }
+  }
 
   return {
     selectedPageId: 'front-cover',

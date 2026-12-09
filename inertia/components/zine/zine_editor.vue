@@ -22,7 +22,6 @@ import Icon from '~/components/ui/icon.vue'
 import Drawer from '~/components/ui/drawer.vue'
 import { PAGE_IDS, isFillableShapeElement, type ShapeKind } from '~/types/zine'
 import { PANEL_SIZE_LABEL } from '~/utils/zine_layout'
-import { getZineTemplate } from '~/utils/zine_templates'
 import { useZineStore } from '~/composables/use_zine_store'
 import { useZineAnalytics } from '~/composables/use_zine_analytics'
 import { useZineImageImport, type ImageInputMethod } from '~/composables/use_zine_image_import'
@@ -38,7 +37,7 @@ import { useTrackedZinePageSelection } from '~/composables/use_tracked_zine_page
 import { useZinePageLabels } from '~/composables/use_zine_page_labels'
 import { usePageLayouts } from '~/composables/use_page_layouts'
 import { usePwa, warmLoadedAssets } from '~/composables/use_pwa'
-import { useZineTemplates } from '~/composables/use_zine_templates'
+import { resolveStarterTemplateId, useZineTemplates } from '~/composables/use_zine_templates'
 
 type TextInputMethod = 'top_bar' | 'empty_state_link' | 'mobile_bar'
 type ShapeInputMethod = 'top_bar' | 'mobile_bar'
@@ -362,10 +361,11 @@ onMounted(() => {
     element_count: elementCount.value,
   })
 
-  const requestedTemplate = new URLSearchParams(window.location.search).get('template')
-  const template = requestedTemplate ? getZineTemplate(requestedTemplate) : undefined
-  if (template) {
-    requestTemplate(template.id, 'url_param')
+  const requestedTemplate = resolveStarterTemplateId(
+    new URLSearchParams(window.location.search).get('template')
+  )
+  if (requestedTemplate) {
+    requestTemplate(requestedTemplate, 'url_param')
   }
 
   if (import.meta.env.PROD && navigator.onLine) {

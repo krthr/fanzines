@@ -2151,6 +2151,23 @@ test.group('Fanzines templates landing page', () => {
     assert.isAbove(statSync(downloadPath!).size, 5000)
   })
 
+  test('opens the house zine from the /templates featured banner into the editor', async ({
+    visit,
+    route,
+  }) => {
+    const page = await visit(route('localized.templates', { locale: 'en' }))
+    await page.setViewportSize({ width: 1440, height: 900 })
+
+    await page.getByRole('link', { name: 'Use this template', exact: true }).click()
+
+    await page.assertPath(route('localized.editor', { locale: 'en' }))
+    await page.assertQueryString({ template: 'house' })
+    await page.assertVisible(page.getByText('8 of 8 pages', { exact: true }))
+    await page.assertVisible(
+      page.getByText('Starter applied: A zine about making zines', { exact: true })
+    )
+  })
+
   test('asks confirmation when opening another template from /templates over existing content', async ({
     visit,
     route,

@@ -10,11 +10,9 @@ withDefaults(
   defineProps<{
     pageNumber: HousePageNumber
     flipped?: boolean
-    scale?: 'sheet' | 'reader' | 'featured'
   }>(),
   {
     flipped: false,
-    scale: 'sheet',
   }
 )
 
@@ -34,7 +32,6 @@ onMounted(() => {
     class="hz-page"
     :class="[
       `is-p${pageNumber}`,
-      `is-scale-${scale}`,
       {
         'is-flipped': flipped,
         'is-orange': pageNumber === 6,

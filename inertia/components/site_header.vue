@@ -12,14 +12,12 @@ withDefaults(
     howHref?: string
     showNav?: boolean
     showAuth?: boolean
-    showEditorCta?: boolean
   }>(),
   {
     active: 'home',
     howHref: undefined,
     showNav: true,
     showAuth: true,
-    showEditorCta: true,
   }
 )
 
@@ -94,7 +92,7 @@ const user = computed(() => page.props.user)
           </LocalizedLink>
         </template>
 
-        <LocalizedLink v-if="showEditorCta" to="editor" class="mc-nav-cta">
+        <LocalizedLink to="editor" class="mc-nav-cta">
           {{ t('home.nav.editor') }}
         </LocalizedLink>
       </nav>

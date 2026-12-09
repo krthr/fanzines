@@ -122,7 +122,6 @@ const starterCards = computed(() =>
       name: t(`editor.starters.items.${template.id}.name`),
       categoryLabel: t(`templates.filters.${primaryCategory}`),
       description: t(`templates.items.${template.id}.description`),
-      bestFor: t(`templates.items.${template.id}.bestFor`),
       backgroundColor: template.pageStyle.backgroundColor,
       leftBackgroundColor: leftStyle.backgroundColor,
       leftTexture: leftStyle.texture,
@@ -258,7 +257,7 @@ async function downloadBlankTemplate() {
                 {{ t('templates.featured.body') }}
               </p>
               <div class="featured-actions">
-                <LocalizedLink to="editor" :qs="{ template: 'photo-zine' }" class="btn btn-accent">
+                <LocalizedLink to="editor" :qs="{ template: 'house' }" class="btn btn-accent">
                   {{ t('templates.featured.cta') }}
                   <Icon class="btn-icon" name="i-lucide-arrow-right" aria-hidden="true" />
                 </LocalizedLink>
@@ -271,7 +270,7 @@ async function downloadBlankTemplate() {
                 :key="`featured-${pageNum}`"
                 class="featured-page-slot"
               >
-                <HouseZinePage :page-number="pageNum" scale="featured" />
+                <HouseZinePage :page-number="pageNum" />
               </div>
             </div>
           </div>
@@ -320,17 +319,19 @@ async function downloadBlankTemplate() {
             >
               <div class="card-stage">
                 <div class="spread-frame" aria-hidden="true">
-                  <div class="spread-page" :class="`is-texture-${starter.leftTexture}`">
+                  <div class="spread-page">
                     <LayoutPreview
                       :elements="starter.leftElements"
                       :background-color="starter.leftBackgroundColor"
+                      :texture="starter.leftTexture"
                     />
                     <span class="spread-page-label">{{ starter.leftPageLabel }}</span>
                   </div>
-                  <div class="spread-page" :class="`is-texture-${starter.rightTexture}`">
+                  <div class="spread-page">
                     <LayoutPreview
                       :elements="starter.rightElements"
                       :background-color="starter.rightBackgroundColor"
+                      :texture="starter.rightTexture"
                     />
                     <span class="spread-page-label">{{ starter.rightPageLabel }}</span>
                   </div>
@@ -865,17 +866,6 @@ async function downloadBlankTemplate() {
   border: 1px solid rgb(21 23 22 / 10%);
   background: #ffffff;
   box-shadow: 0 8px 20px rgb(21 23 22 / 8%);
-}
-
-.spread-page.is-texture-paper-grain::after,
-.spread-page.is-texture-newsprint::after,
-.spread-page.is-texture-kraft::after {
-  content: '';
-  position: absolute;
-  inset: 0;
-  pointer-events: none;
-  background-image: radial-gradient(rgb(21 23 22 / 7%) 0.6px, transparent 0.6px);
-  background-size: 6px 6px;
 }
 
 .spread-page-label {
