@@ -22,6 +22,7 @@ const exportMode = ref<ExportMode>('print')
 const digitalLayout = ref<DigitalPdfLayout>('pages')
 const socialAspect = ref<SocialCarouselAspect>('4:5')
 const socialBackdrop = ref<SocialCarouselBackdrop>('studio')
+const socialSlideIndex = ref(0)
 const prefersSpread = ref(true)
 const isPdfReadyOpen = ref(false)
 const isEditingText = ref(false)
@@ -63,6 +64,7 @@ export function useZineEditorView() {
     digitalLayout.value = 'pages'
     socialAspect.value = '4:5'
     socialBackdrop.value = 'studio'
+    socialSlideIndex.value = 0
     isPdfReadyOpen.value = false
     isEditingText.value = false
   }
@@ -75,6 +77,7 @@ export function useZineEditorView() {
     digitalLayout,
     socialAspect,
     socialBackdrop,
+    socialSlideIndex,
     prefersSpread,
     isPdfReadyOpen,
     isEditingText,

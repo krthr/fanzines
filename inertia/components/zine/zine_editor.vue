@@ -16,12 +16,14 @@ import ReviewPanel from '~/components/zine/review_panel.vue'
 import SheetPreview from '~/components/zine/sheet_preview.vue'
 import TemplateConfirmModal from '~/components/zine/template_confirm_modal.vue'
 import ZineReaderPreview from '~/components/zine/zine_reader_preview.vue'
+import ZineSocialPreview from '~/components/zine/zine_social_preview.vue'
 import ZineToggle from '~/components/zine/zine_toggle.vue'
 import AddShapeMenu from '~/components/zine/add_shape_menu.vue'
 import Icon from '~/components/ui/icon.vue'
 import Drawer from '~/components/ui/drawer.vue'
 import { PAGE_IDS, isFillableShapeElement, type ShapeKind } from '~/types/zine'
-import { PANEL_SIZE_LABEL } from '~/utils/zine_layout'
+import { getSocialSlideSize } from '~/utils/export_social'
+import { PANEL_SIZE_LABEL, READING_SPREADS } from '~/utils/zine_layout'
 import { useZineStore } from '~/composables/use_zine_store'
 import { useZineAnalytics } from '~/composables/use_zine_analytics'
 import { useZineImageImport, type ImageInputMethod } from '~/composables/use_zine_image_import'
@@ -74,6 +76,7 @@ const {
   digitalLayout,
   socialAspect,
   socialBackdrop,
+  socialSlideIndex,
   prefersSpread,
   isPdfReadyOpen,
   isEditingText,
@@ -117,9 +120,29 @@ const downloadButtonLabel = computed(() => {
   }
   return t('editor.topbar.download')
 })
-const reviewFormat = computed(() =>
-  reviewView.value === 'reader' ? t('editor.review.readerFormat') : t('editor.review.format')
+const isSocialPreview = computed(() => exportMode.value === 'social')
+const reviewHeading = computed(() =>
+  isSocialPreview.value ? t('editor.review.social.previewHeading') : t('editor.review.heading')
 )
+const socialSlideDimensions = computed(() => getSocialSlideSize(socialAspect.value))
+const reviewFormat = computed(() => {
+  if (isSocialPreview.value) {
+    const { width, height } = socialSlideDimensions.value
+    return t('editor.review.social.previewMeta', {
+      current: socialSlideIndex.value + 1,
+      total: READING_SPREADS.length,
+      width,
+      height,
+      backdrop: t(`editor.review.social.backdrops.${socialBackdrop.value}`),
+    })
+  }
+
+  return reviewView.value === 'reader' ? t('editor.review.readerFormat') : t('editor.review.format')
+})
+const reviewStageClass = computed(() => {
+  if (isSocialPreview.value) return 'is-social'
+  return reviewView.value === 'sheet' ? 'is-sheet' : 'is-reader'
+})
 
 const pageMeta = computed(() => {
   const facing = facingPageId.value
@@ -625,11 +648,17 @@ onBeforeUnmount(() => {
 
         <div class="canvas-head">
           <div class="page-title">
-            <h2>{{ t('editor.review.heading') }}</h2>
-            <p>{{ reviewFormat }}</p>
+            <h2>{{ reviewHeading }}</h2>
+            <p :aria-live="isSocialPreview ? 'polite' : undefined">{{ reviewFormat }}</p>
+          </div>
+
+          <div v-if="isSocialPreview" class="review-sync-pill" data-testid="social-export-pill">
+            <Icon name="i-lucide-eye" class="review-sync-icon" aria-hidden="true" />
+            <span>{{ t('editor.review.social.exactPreviewBadge', { aspect: socialAspect }) }}</span>
           </div>
 
           <div
+            v-else
             class="ed-segment is-fit review-switch"
             role="group"
             :aria-label="t('editor.review.viewLabel')"
@@ -659,8 +688,13 @@ onBeforeUnmount(() => {
           </div>
         </div>
 
-        <div class="stage" :class="reviewView === 'sheet' ? 'is-sheet' : 'is-reader'">
-          <div v-if="reviewView === 'sheet'" class="sheet-wrap">
+        <div class="stage" :class="reviewStageClass">
+          <ZineSocialPreview
+            v-if="isSocialPreview"
+            :compact="!isDesktopLayout"
+            @select="backToDesign"
+          />
+          <div v-else-if="reviewView === 'sheet'" class="sheet-wrap">
             <SheetPreview review @select="backToDesign" />
           </div>
           <ZineReaderPreview v-else :compact="!isDesktopLayout" @select="backToDesign" />
@@ -1049,6 +1083,36 @@ onBeforeUnmount(() => {
   padding: 8px 24px 16px;
 }
 
+.stage.is-social {
+  display: flex;
+  align-items: stretch;
+  justify-content: center;
+  padding: 8px 24px 18px;
+}
+
+.review-sync-pill {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  gap: 7px;
+  padding: 6px 12px;
+  border: 1px solid var(--mc-mat-line);
+  border-radius: 999px;
+  background: rgb(19 43 37 / 48%);
+  color: var(--mc-mat-text);
+  font-family: var(--mc-font-mono);
+  font-size: 11.5px;
+  line-height: 15px;
+  white-space: nowrap;
+}
+
+.review-sync-icon {
+  flex: none;
+  width: 14px;
+  height: 14px;
+  color: var(--mc-accent-on-mat);
+}
+
 /* As wide as the column allows, without growing taller than the space under the headers. */
 .sheet-wrap {
   width: min(100%, (100dvh - 178px) * 297 / 210);
@@ -1103,6 +1167,13 @@ onBeforeUnmount(() => {
   width: 100%;
 }
 
+.is-mobile .canvas-area.is-review .review-sync-pill {
+  align-self: flex-start;
+  max-width: 100%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
 .is-mobile .canvas-area.is-review .review-switch .ed-segment-item {
   flex: 1 1 0;
 }
@@ -1121,6 +1192,11 @@ onBeforeUnmount(() => {
 }
 
 .is-mobile .stage.is-reader {
+  flex: none;
+  padding: 4px 12px 20px;
+}
+
+.is-mobile .stage.is-social {
   flex: none;
   padding: 4px 12px 20px;
 }
