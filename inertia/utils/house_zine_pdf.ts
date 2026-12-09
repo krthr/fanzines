@@ -21,6 +21,8 @@ export type HouseZineCopy = {
   p4Body: string
   p5Title: string
   p5Body: string
+  p5BackLabel: string
+  p5FrontLabel: string
   p6Title: string
   p6StepA: string
   p6StepB: string
@@ -46,7 +48,7 @@ export function createHouseZineState(copy: HouseZineCopy): ZineState {
   }
 
   pageStyles.p5 = { backgroundColor: '#e8612f', texture: 'paper-grain' }
-  pageStyles['back-cover'] = { backgroundColor: '#1d3f36', texture: 'paper-grain' }
+  pageStyles['back-cover'] = { backgroundColor: '#151716', texture: 'paper-grain' }
 
   let counter = 0
   const pad = SAFE_MARGIN + 24
@@ -362,17 +364,21 @@ export function createHouseZineState(copy: HouseZineCopy): ZineState {
     align: 'left',
     lineHeight: 1.45,
   })
-  const cellW = Math.floor(innerW / 4)
-  const cellH = 112
+  const gridW = innerW
+  const gridH = Math.round((gridW * 210) / 297)
+  const cellW = Math.floor(gridW / 4)
+  const cellH = Math.floor(gridH / 2)
   const gridY = PAGE_H - pad - cellH * 2
   const gridCells = [
-    ['5', '4', '3', '2'],
-    ['6', '7', '8', '1'],
+    ['6', '5', '4', '3'],
+    [copy.p5BackLabel, copy.p5FrontLabel, '1', '2'],
   ]
   for (let row = 0; row < 2; row++) {
     for (let col = 0; col < 4; col++) {
       const cx = pad + col * cellW
       const cy = gridY + row * cellH
+      const isCover = row === 1 && col === 1
+      const isWord = row === 1 && col < 2
       addRect('p4', {
         x: cx,
         y: cy,
@@ -380,27 +386,49 @@ export function createHouseZineState(copy: HouseZineCopy): ZineState {
         height: cellH,
         rotation: 0,
         opacity: 1,
-        fill: '#ffffff',
-        stroke: '#151716',
-        strokeWidth: 4,
+        fill: isCover ? '#fce7df' : '#ffffff',
+        stroke: '#00a3ff',
+        strokeWidth: 3,
       })
       addText('p4', {
         x: cx,
-        y: cy + 36,
+        y: cy + Math.round(cellH / 2 - (isWord ? 14 : 22)),
         width: cellW,
         height: 48,
         rotation: 0,
         opacity: 1,
-        text: gridCells[row][col],
-        fontFamily: 'IBM Plex Mono',
-        fontSize: 34,
-        fontStyle: 'normal',
-        fill: '#151716',
+        text: isWord ? gridCells[row][col].toUpperCase() : gridCells[row][col],
+        fontFamily: isWord ? 'IBM Plex Mono' : 'Bricolage Grotesque',
+        fontSize: isWord ? 24 : 38,
+        fontStyle: 'bold',
+        fill: isCover ? '#d35223' : row === 0 ? '#6c706d' : '#151716',
         align: 'center',
         lineHeight: 1.1,
       })
     }
   }
+  addRect('p4', {
+    x: pad,
+    y: gridY,
+    width: cellW * 4,
+    height: cellH * 2,
+    rotation: 0,
+    opacity: 1,
+    fill: 'transparent',
+    stroke: '#151716',
+    strokeWidth: 4,
+  })
+  addRect('p4', {
+    x: pad + cellW,
+    y: gridY + cellH - 3,
+    width: cellW * 2,
+    height: 6,
+    rotation: 0,
+    opacity: 1,
+    fill: '#e8612f',
+    stroke: 'transparent',
+    strokeWidth: 0,
+  })
 
   // Page 6 (p5 — orange accent page)
   addText('p5', {
@@ -502,7 +530,7 @@ export function createHouseZineState(copy: HouseZineCopy): ZineState {
     lineHeight: 1.38,
   })
 
-  // Page 8 (Back cover — cutting mat green)
+  // Page 8 (Back cover — ink black)
   addText('back-cover', {
     x: pad,
     y: pad,
@@ -514,7 +542,7 @@ export function createHouseZineState(copy: HouseZineCopy): ZineState {
     fontFamily: 'IBM Plex Mono',
     fontSize: 30,
     fontStyle: 'normal',
-    fill: '#a7bdb4',
+    fill: '#9ca39f',
     align: 'left',
     lineHeight: 1.2,
   })
@@ -529,7 +557,7 @@ export function createHouseZineState(copy: HouseZineCopy): ZineState {
     fontFamily: 'Bricolage Grotesque',
     fontSize: 88,
     fontStyle: 'bold',
-    fill: '#eaf1ed',
+    fill: '#f5f6f4',
     align: 'left',
     lineHeight: 1.02,
   })
@@ -559,7 +587,7 @@ export function createHouseZineState(copy: HouseZineCopy): ZineState {
     fontFamily: 'Instrument Sans',
     fontSize: 36,
     fontStyle: 'normal',
-    fill: '#a7bdb4',
+    fill: '#b4bab6',
     align: 'left',
     lineHeight: 1.4,
   })

@@ -1,5 +1,8 @@
 <script setup lang="ts">
+import { onMounted, ref, type CSSProperties } from 'vue'
 import { useI18n } from '~/composables/use_i18n'
+import SheetImpositionDiagram from '~/components/sheet_imposition_diagram.vue'
+import { getPageTextureDataUrl } from '~/utils/page_background'
 
 export type HousePageNumber = 1 | 2 | 3 | 4 | 5 | 6 | 7 | 8
 
@@ -17,8 +20,13 @@ withDefaults(
 
 const { t } = useI18n()
 
-const IMPOSITION_TOP = ['5', '4', '3', '2'] as const
-const IMPOSITION_BOTTOM = ['6', '7', '8', '1'] as const
+const grainStyle = ref<CSSProperties>({})
+
+onMounted(() => {
+  const url = getPageTextureDataUrl('paper-grain')
+  if (!url) return
+  grainStyle.value = { backgroundImage: `url("${url}")` }
+})
 </script>
 
 <template>
@@ -30,10 +38,11 @@ const IMPOSITION_BOTTOM = ['6', '7', '8', '1'] as const
       {
         'is-flipped': flipped,
         'is-orange': pageNumber === 6,
-        'is-mat': pageNumber === 8,
+        'is-back': pageNumber === 8,
       },
     ]"
   >
+    <span class="hz-grain" :style="grainStyle" aria-hidden="true" />
     <!-- Page 1: Front Cover -->
     <template v-if="pageNumber === 1">
       <div class="hz-photo-wrap">
@@ -113,18 +122,7 @@ const IMPOSITION_BOTTOM = ['6', '7', '8', '1'] as const
         <p class="hz-title hz-title-md">{{ t('home.houseZine.p5Title') }}</p>
         <p class="hz-body">{{ t('home.houseZine.p5Body') }}</p>
         <span class="hz-spacer" aria-hidden="true" />
-        <div class="hz-scheme" aria-hidden="true">
-          <div class="hz-scheme-row">
-            <span v-for="num in IMPOSITION_TOP" :key="num" class="hz-scheme-cell is-upside-down">
-              <span>{{ num }}</span>
-            </span>
-          </div>
-          <div class="hz-scheme-row">
-            <span v-for="num in IMPOSITION_BOTTOM" :key="num" class="hz-scheme-cell">
-              <span>{{ num }}</span>
-            </span>
-          </div>
-        </div>
+        <SheetImpositionDiagram aria-hidden />
       </div>
     </template>
 
@@ -172,11 +170,11 @@ const IMPOSITION_BOTTOM = ['6', '7', '8', '1'] as const
     <!-- Page 8: Back cover -->
     <template v-else>
       <div class="hz-padded">
-        <span class="hz-folio is-on-mat">08</span>
+        <span class="hz-folio is-on-dark">08</span>
         <span class="hz-spacer" aria-hidden="true" />
         <p class="hz-title hz-title-xl">{{ t('home.houseZine.p8Title') }}</p>
         <p class="hz-url">fanzines.app</p>
-        <p class="hz-body is-on-mat">{{ t('home.houseZine.p8Body') }}</p>
+        <p class="hz-body is-on-dark">{{ t('home.houseZine.p8Body') }}</p>
       </div>
     </template>
   </article>
@@ -184,16 +182,26 @@ const IMPOSITION_BOTTOM = ['6', '7', '8', '1'] as const
 
 <style scoped>
 .hz-page {
+  position: relative;
   container-type: inline-size;
   display: flex;
   width: 100%;
   height: 100%;
   flex-direction: column;
   overflow: hidden;
-  background: #ffffff;
+  background: #f8f6f1;
   color: var(--mc-ink);
   font-family: var(--mc-font-ui);
   user-select: none;
+}
+
+.hz-grain {
+  position: absolute;
+  inset: 0;
+  z-index: 2;
+  background-repeat: repeat;
+  background-size: 140px 140px;
+  pointer-events: none;
 }
 
 .hz-page.is-flipped {
@@ -205,9 +213,9 @@ const IMPOSITION_BOTTOM = ['6', '7', '8', '1'] as const
   color: var(--mc-ink);
 }
 
-.hz-page.is-mat {
-  background: var(--mc-mat);
-  color: var(--mc-mat-text);
+.hz-page.is-back {
+  background: var(--mc-ink);
+  color: #f5f6f4;
 }
 
 .hz-padded {
@@ -220,13 +228,16 @@ const IMPOSITION_BOTTOM = ['6', '7', '8', '1'] as const
 }
 
 .hz-photo-wrap {
-  flex: 1;
+  position: relative;
+  flex: 1 1 0;
   min-height: 0;
   overflow: hidden;
   background: var(--mc-surface);
 }
 
 .hz-photo-wrap img {
+  position: absolute;
+  inset: 0;
   display: block;
   width: 100%;
   height: 100%;
@@ -239,7 +250,7 @@ const IMPOSITION_BOTTOM = ['6', '7', '8', '1'] as const
   flex-direction: column;
   gap: 2.5cqi;
   padding: 5.8cqi 7.5cqi;
-  background: #ffffff;
+  background: #f8f6f1;
 }
 
 .hz-folio {
@@ -253,8 +264,8 @@ const IMPOSITION_BOTTOM = ['6', '7', '8', '1'] as const
   color: var(--mc-ink);
 }
 
-.hz-folio.is-on-mat {
-  color: var(--mc-mat-muted);
+.hz-folio.is-on-dark {
+  color: #9ca39f;
 }
 
 .hz-title {
@@ -283,7 +294,7 @@ const IMPOSITION_BOTTOM = ['6', '7', '8', '1'] as const
 
 .hz-title-xl {
   font-size: 12.6cqi;
-  color: var(--mc-mat-text);
+  color: #f5f6f4;
 }
 
 .hz-body {
@@ -293,8 +304,8 @@ const IMPOSITION_BOTTOM = ['6', '7', '8', '1'] as const
   line-height: 1.42;
 }
 
-.hz-body.is-on-mat {
-  color: var(--mc-mat-muted);
+.hz-body.is-on-dark {
+  color: #b4bab6;
 }
 
 .hz-meta {
@@ -324,8 +335,9 @@ const IMPOSITION_BOTTOM = ['6', '7', '8', '1'] as const
 }
 
 .hz-mini-cover {
+  position: relative;
   display: block;
-  aspect-ratio: 3 / 4.1;
+  aspect-ratio: 74.25 / 105;
   overflow: hidden;
   border-radius: 1px;
 }
@@ -339,42 +351,11 @@ const IMPOSITION_BOTTOM = ['6', '7', '8', '1'] as const
 }
 
 .hz-mini-cover.is-photo img {
+  position: absolute;
+  inset: 0;
   width: 100%;
   height: 100%;
   object-fit: cover;
-}
-
-.hz-scheme {
-  display: flex;
-  flex-direction: column;
-  border: 1px solid var(--mc-ink);
-}
-
-.hz-scheme-row {
-  display: grid;
-  grid-template-columns: repeat(4, minmax(0, 1fr));
-}
-
-.hz-scheme-row + .hz-scheme-row {
-  border-top: 1px solid var(--mc-ink);
-}
-
-.hz-scheme-cell {
-  display: grid;
-  place-items: center;
-  aspect-ratio: 1.55 / 1;
-  font-family: var(--mc-font-mono);
-  font-size: 3.8cqi;
-  color: var(--mc-ink);
-}
-
-.hz-scheme-cell + .hz-scheme-cell {
-  border-left: 1px solid var(--mc-ink);
-}
-
-.hz-scheme-cell.is-upside-down span {
-  display: inline-block;
-  transform: rotate(180deg);
 }
 
 .hz-steps {

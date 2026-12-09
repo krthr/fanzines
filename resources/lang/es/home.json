@@ -117,7 +117,7 @@
     "title": "Del navegador\na la mesa.",
     "intro": "El editor acomoda las páginas en la hoja A4 automáticamente, incluida la fila superior al revés.",
     "sheetLabel": "Pliego A4 · se imprime así",
-    "sheetAlt": "Pliego A4: arriba, las páginas 5, 4, 3 y 2 al revés; abajo, las páginas 6, 7, 8 y 1.",
+    "sheetAlt": "Pliego A4: arriba, las páginas 7, 6, 5 y 4 al revés; abajo, las páginas 8, 1, 2 y 3.",
     "sheetNote": "la fila de arriba se imprime al revés · corta solo la línea central",
     "steps": {
       "design": {

@@ -23,6 +23,10 @@ withDefaults(
   }
 )
 
+const emit = defineEmits<{
+  howClick: [event: MouseEvent]
+}>()
+
 const { t, locale, currentLocale } = useI18n()
 const page = usePage()
 const user = computed(() => page.props.user)
@@ -45,7 +49,12 @@ const user = computed(() => page.props.user)
           {{ t('home.nav.templates') }}
         </LocalizedLink>
 
-        <a v-if="howHref" class="mc-nav-link mc-nav-how" :href="howHref">
+        <a
+          v-if="howHref"
+          class="mc-nav-link mc-nav-how"
+          :href="howHref"
+          @click="emit('howClick', $event)"
+        >
           {{ t('home.nav.how') }}
         </a>
 

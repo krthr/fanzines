@@ -9,6 +9,7 @@ import SiteHeader from '~/components/site_header.vue'
 import SiteFooter from '~/components/site_footer.vue'
 import LocalizedLink from '~/components/localized_link.vue'
 import HouseZinePage, { type HousePageNumber } from '~/components/house_zine_page.vue'
+import SheetImpositionDiagram from '~/components/sheet_imposition_diagram.vue'
 import LayoutPreview from '~/components/zine/layout_preview.vue'
 import Icon from '~/components/ui/icon.vue'
 import { PAGE_IDS, type PageId, type PageTexture } from '~/types/zine'
@@ -66,7 +67,7 @@ const PRINT_STEPS = ['print', 'cut', 'fold'] as const
 const PREVIEW_YEAR = new Date().getUTCFullYear()
 
 const { t } = useI18n()
-const { pageLabel, pageShortLabel } = useZinePageLabels()
+const { pageLabel } = useZinePageLabels()
 const { trackZineEvent, trackZineException } = useZineAnalytics()
 
 const activeCategory = ref<TemplateCategory>('all')
@@ -136,18 +137,6 @@ const starterCards = computed(() =>
     }
   })
 )
-
-// Mirrors IMPOSITION_SLOTS in utils/zine_layout.ts: top row prints upside down.
-const sheetPanels = computed(() => [
-  { label: '6', flipped: true },
-  { label: '5', flipped: true },
-  { label: '4', flipped: true },
-  { label: '3', flipped: true },
-  { label: pageShortLabel('back-cover'), word: true },
-  { label: pageShortLabel('front-cover'), word: true, cover: true },
-  { label: '1' },
-  { label: '2' },
-])
 
 async function downloadBlankTemplate() {
   if (isDownloadingBlank.value) return
@@ -461,24 +450,7 @@ async function downloadBlankTemplate() {
 
           <figure class="sheet-card">
             <figcaption class="sheet-label">{{ t('templates.printable.sheetLabel') }}</figcaption>
-            <div class="sheet-grid" role="img" :aria-label="t('templates.printable.sheetAlt')">
-              <span
-                v-for="panel in sheetPanels"
-                :key="panel.label"
-                class="sheet-panel"
-                :class="{
-                  'is-flipped': panel.flipped,
-                  'is-word': panel.word,
-                  'is-cover': panel.cover,
-                }"
-              >
-                {{ panel.label }}
-              </span>
-              <span class="sheet-cut-line" aria-hidden="true" />
-              <span class="sheet-cut-badge" aria-hidden="true">
-                <Icon class="sheet-cut-icon" name="i-lucide-scissors" />
-              </span>
-            </div>
+            <SheetImpositionDiagram :aria-label="t('templates.printable.sheetAlt')" />
             <p class="sheet-note">
               <Icon class="sheet-note-icon" name="i-lucide-scissors" aria-hidden="true" />
               {{ t('templates.printable.sheetNote') }}
@@ -780,9 +752,15 @@ async function downloadBlankTemplate() {
 }
 
 .featured-page-slot {
-  aspect-ratio: 240 / 340;
+  position: relative;
+  aspect-ratio: 74.25 / 105;
   overflow: hidden;
   box-shadow: 0 16px 32px rgb(8 20 16 / 38%);
+}
+
+.featured-page-slot > * {
+  position: absolute;
+  inset: 0;
 }
 
 /* Gallery Grid */
@@ -1164,84 +1142,6 @@ async function downloadBlankTemplate() {
   font-family: var(--mc-font-mono);
   font-size: 12px;
   letter-spacing: 0.03em;
-}
-
-.sheet-grid {
-  position: relative;
-  display: grid;
-  aspect-ratio: 297 / 210;
-  grid-template-columns: repeat(4, minmax(0, 1fr));
-  grid-template-rows: repeat(2, minmax(0, 1fr));
-  border: 1px solid var(--mc-ink);
-  background: #ffffff;
-}
-
-.sheet-panel {
-  display: grid;
-  place-items: center;
-  padding: 6px;
-  border-right: 1px dashed var(--mc-guide);
-  border-bottom: 1px dashed var(--mc-guide);
-  color: var(--mc-ink);
-  font-family: var(--mc-font-display);
-  font-size: clamp(1.1rem, 2vw, 1.5rem);
-  font-weight: 700;
-  text-align: center;
-}
-
-.sheet-panel:nth-child(4n) {
-  border-right: 0;
-}
-
-.sheet-panel:nth-child(n + 5) {
-  border-bottom: 0;
-}
-
-.sheet-panel.is-flipped {
-  color: var(--mc-muted);
-  transform: rotate(180deg);
-}
-
-.sheet-panel.is-word {
-  font-family: var(--mc-font-mono);
-  font-size: 12px;
-  font-weight: 500;
-  text-transform: uppercase;
-}
-
-.sheet-panel.is-cover {
-  background: rgb(232 97 47 / 12%);
-  color: var(--mc-accent-hover);
-}
-
-.sheet-cut-line {
-  position: absolute;
-  top: 50%;
-  left: 25%;
-  width: 50%;
-  height: 0;
-  border-top: 2px solid var(--mc-accent);
-  pointer-events: none;
-}
-
-.sheet-cut-badge {
-  position: absolute;
-  top: 50%;
-  left: 50%;
-  display: grid;
-  width: 24px;
-  height: 24px;
-  place-items: center;
-  border-radius: 50%;
-  background: var(--mc-accent);
-  color: var(--mc-ink);
-  transform: translate(-50%, -50%);
-  pointer-events: none;
-}
-
-.sheet-cut-icon {
-  width: 13px;
-  height: 13px;
 }
 
 .sheet-note {

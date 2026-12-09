@@ -22,6 +22,7 @@ export const PAPER_COLOR_NAMES = {
 } as const satisfies Record<(typeof PAGE_COLOR_OPTIONS)[number], string>
 
 const textureCache = new Map<PageTexture, HTMLCanvasElement>()
+const textureDataUrlCache = new Map<PageTexture, string>()
 
 export function isDefaultPageStyle(style?: PageStyle): boolean {
   if (!style) return true
@@ -322,8 +323,23 @@ export function getPageTextureCanvas(texture: PageTexture): HTMLCanvasElement | 
   return canvas
 }
 
+export function getPageTextureDataUrl(texture: PageTexture): string | null {
+  if (texture === 'none') return null
+
+  const cached = textureDataUrlCache.get(texture)
+  if (cached) return cached
+
+  const canvas = getPageTextureCanvas(texture)
+  if (!canvas) return null
+
+  const dataUrl = canvas.toDataURL('image/png')
+  textureDataUrlCache.set(texture, dataUrl)
+  return dataUrl
+}
+
 export function clearPageTextureCache() {
   textureCache.clear()
+  textureDataUrlCache.clear()
 }
 
 export function pageBackgroundRectConfig(

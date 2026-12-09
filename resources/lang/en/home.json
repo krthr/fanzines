@@ -117,7 +117,7 @@
     "title": "From the browser\nto the table.",
     "intro": "The editor arranges the pages on the A4 sheet automatically, including the upside-down top row.",
     "sheetLabel": "A4 sheet · it prints like this",
-    "sheetAlt": "A4 sheet: on top, pages 5, 4, 3 and 2 upside down; below, pages 6, 7, 8 and 1.",
+    "sheetAlt": "A4 sheet: on top, pages 7, 6, 5 and 4 upside down; below, pages 8, 1, 2 and 3.",
     "sheetNote": "the top row prints upside down · cut only the center line",
     "steps": {
       "design": {

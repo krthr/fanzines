@@ -115,6 +115,19 @@ test.group('Fanzines landing and locale switching', () => {
     await page.assertVisible(page.getByRole('heading', { name: 'Zine editor', exact: true }))
   })
 
+  test('activates the fold stage when clicking the header How it folds link on home', async ({
+    visit,
+    route,
+  }) => {
+    const page = await visit(route('localized.home', { locale: 'en' }))
+    await page.setViewportSize({ width: 1280, height: 900 })
+
+    await page.getByRole('link', { name: 'How it folds', exact: true }).click()
+    await page.assertVisible(
+      page.getByRole('heading', { name: 'Lengthwise first, then into quarters.', exact: true })
+    )
+  })
+
   test('steps through the cutting-mat folding stages and flips pages in the home reader', async ({
     visit,
     route,

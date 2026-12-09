@@ -117,7 +117,7 @@
     "title": "Do navegador\npara a mesa.",
     "intro": "O editor organiza as páginas automaticamente na folha A4, incluindo a fileira de cima de cabeça para baixo.",
     "sheetLabel": "Folha A4 · sai impressa assim",
-    "sheetAlt": "Folha A4: em cima, páginas 5, 4, 3 e 2 de cabeça para baixo; embaixo, páginas 6, 7, 8 e 1.",
+    "sheetAlt": "Folha A4: em cima, páginas 7, 6, 5 e 4 de cabeça para baixo; embaixo, páginas 8, 1, 2 e 3.",
     "sheetNote": "a fileira de cima sai de cabeça para baixo · corte apenas a linha central",
     "steps": {
       "design": {

@@ -3,6 +3,7 @@ import { computed, onBeforeUnmount, onMounted, ref } from 'vue'
 import { useI18n } from '~/composables/use_i18n'
 import { usePwa } from '~/composables/use_pwa'
 import { useZineAnalytics } from '~/composables/use_zine_analytics'
+import { useZinePageLabels } from '~/composables/use_zine_page_labels'
 import { useZineToast } from '~/composables/use_zine_toast'
 import FanzinesLayout from '~/layouts/fanzines.vue'
 import SeoHead from '~/components/seo_head.vue'
@@ -36,8 +37,9 @@ const STAGES: readonly { id: StageId; num: string }[] = [
   { id: 'leer', num: '04' },
 ]
 
-const TOP_ROW_PAGES: readonly HousePageNumber[] = [5, 4, 3, 2]
-const BOTTOM_ROW_PAGES: readonly HousePageNumber[] = [6, 7, 8, 1]
+// Mirrors IMPOSITION_SLOTS in utils/zine_layout.ts (1 = front-cover, 2..7 = p1..p6, 8 = back-cover).
+const TOP_ROW_PAGES: readonly HousePageNumber[] = [7, 6, 5, 4]
+const BOTTOM_ROW_PAGES: readonly HousePageNumber[] = [8, 1, 2, 3]
 
 const READER_SPREADS: readonly ReaderSpread[] = [
   { id: 'cover', pages: [1], labelKey: 'home.stage.reader.cover' },
@@ -50,17 +52,15 @@ const READER_SPREADS: readonly ReaderSpread[] = [
 const THUMBNAILS: readonly {
   page: HousePageNumber
   spreadIndex: number
-  kind: 'photo' | 'white' | 'orange' | 'mat'
-  image?: string
 }[] = [
-  { page: 1, spreadIndex: 0, kind: 'photo', image: '/images/house/cover.webp' },
-  { page: 2, spreadIndex: 1, kind: 'white' },
-  { page: 3, spreadIndex: 1, kind: 'white' },
-  { page: 4, spreadIndex: 2, kind: 'photo', image: '/images/house/market.webp' },
-  { page: 5, spreadIndex: 2, kind: 'white' },
-  { page: 6, spreadIndex: 3, kind: 'orange' },
-  { page: 7, spreadIndex: 3, kind: 'photo', image: '/images/house/bar.webp' },
-  { page: 8, spreadIndex: 4, kind: 'mat' },
+  { page: 1, spreadIndex: 0 },
+  { page: 2, spreadIndex: 1 },
+  { page: 3, spreadIndex: 1 },
+  { page: 4, spreadIndex: 2 },
+  { page: 5, spreadIndex: 2 },
+  { page: 6, spreadIndex: 3 },
+  { page: 7, spreadIndex: 3 },
+  { page: 8, spreadIndex: 4 },
 ]
 
 const SHOWCASE_TEMPLATES: readonly { id: ZineTemplateId; categoryKey: string }[] = [
@@ -77,6 +77,7 @@ const PREVIEW_YEAR = new Date().getUTCFullYear()
 
 const { t } = useI18n()
 const { canInstall, promptInstall } = usePwa()
+const { pageShortLabel } = useZinePageLabels()
 const { trackZineEvent, trackZineException } = useZineAnalytics()
 const { add: addToast } = useZineToast()
 
@@ -93,6 +94,24 @@ function selectStage(stage: StageId) {
   activeStage.value = stage
   if (stage === 'leer' && readerSpreadIndex.value < 0) {
     readerSpreadIndex.value = 1
+  }
+}
+
+function openFoldingGuide(event: MouseEvent) {
+  event.preventDefault()
+  activeStage.value = 'doblar'
+  const anchorId = t('home.anchors.how')
+  const section = document.getElementById(anchorId)
+  section?.scrollIntoView({ behavior: 'smooth', block: 'start' })
+  if (window.location.hash !== `#${anchorId}`) {
+    window.history.replaceState(null, '', `#${anchorId}`)
+  }
+}
+
+function syncStageFromHash() {
+  const howHash = `#${t('home.anchors.how')}`
+  if (window.location.hash === howHash) {
+    activeStage.value = 'doblar'
   }
 }
 
@@ -138,11 +157,14 @@ function handleKeydown(event: KeyboardEvent) {
 }
 
 onMounted(() => {
+  syncStageFromHash()
   window.addEventListener('keydown', handleKeydown)
+  window.addEventListener('hashchange', syncStageFromHash)
 })
 
 onBeforeUnmount(() => {
   window.removeEventListener('keydown', handleKeydown)
+  window.removeEventListener('hashchange', syncStageFromHash)
 })
 
 function buildPreviewElements(layoutId: PageLayoutId) {
@@ -200,6 +222,8 @@ async function downloadHouseSheet() {
       p4Body: t('home.houseZine.p4Body'),
       p5Title: t('home.houseZine.p5Title'),
       p5Body: t('home.houseZine.p5Body'),
+      p5BackLabel: pageShortLabel('back-cover'),
+      p5FrontLabel: pageShortLabel('front-cover'),
       p6Title: t('home.houseZine.p6Title'),
       p6StepA: t('home.houseZine.p6StepA'),
       p6StepB: t('home.houseZine.p6StepB'),
@@ -255,7 +279,11 @@ async function downloadHouseSheet() {
   <div class="home-page">
     <a class="skip-link" :href="`#${t('home.anchors.content')}`">{{ t('home.skip') }}</a>
 
-    <SiteHeader active="home" :how-href="`#${t('home.anchors.how')}`" />
+    <SiteHeader
+      active="home"
+      :how-href="`#${t('home.anchors.how')}`"
+      @how-click="openFoldingGuide"
+    />
 
     <main :id="t('home.anchors.content')">
       <!-- Act 1: Interactive Cutting Mat -->
@@ -415,22 +443,24 @@ async function downloadHouseSheet() {
                     <Icon class="reader-arrow-icon" name="i-lucide-arrow-left" aria-hidden="true" />
                   </button>
 
-                  <div
-                    class="reader-book"
-                    :class="{ 'is-single': currentSpread.pages.length === 1 }"
-                  >
+                  <div class="reader-book-slot">
                     <div
-                      v-for="pageNum in currentSpread.pages"
-                      :key="`reader-${pageNum}`"
-                      class="reader-page"
+                      class="reader-book"
+                      :class="{ 'is-single': currentSpread.pages.length === 1 }"
                     >
-                      <HouseZinePage :page-number="pageNum" scale="reader" />
+                      <div
+                        v-for="pageNum in currentSpread.pages"
+                        :key="`reader-${pageNum}`"
+                        class="reader-page"
+                      >
+                        <HouseZinePage :page-number="pageNum" scale="reader" />
+                      </div>
+                      <span
+                        v-if="currentSpread.pages.length === 2"
+                        class="reader-crease"
+                        aria-hidden="true"
+                      />
                     </div>
-                    <span
-                      v-if="currentSpread.pages.length === 2"
-                      class="reader-crease"
-                      aria-hidden="true"
-                    />
                   </div>
 
                   <button
@@ -459,16 +489,10 @@ async function downloadHouseSheet() {
                     :aria-label="t('home.stage.reader.goToPage', { page: thumb.page })"
                     @click="jumpToPage(thumb.spreadIndex)"
                   >
-                    <span class="reader-thumb-sheet" :class="`is-${thumb.kind}`">
-                      <img
-                        v-if="thumb.image"
-                        :src="thumb.image"
-                        alt=""
-                        width="80"
-                        height="114"
-                        loading="lazy"
-                        decoding="async"
-                      />
+                    <span class="reader-thumb-sheet" aria-hidden="true">
+                      <span class="reader-thumb-render">
+                        <HouseZinePage :page-number="thumb.page" />
+                      </span>
                     </span>
                     <span class="reader-thumb-num">{{ thumb.page }}</span>
                   </button>
@@ -754,11 +778,11 @@ async function downloadHouseSheet() {
 .mat-inner {
   display: grid;
   grid-template-columns: 344px minmax(0, 1fr);
+  align-items: stretch;
   gap: 40px;
   max-width: 1440px;
-  min-height: calc(100dvh - 64px);
   margin-inline: auto;
-  padding: 40px 48px;
+  padding: 44px 48px 52px;
 }
 
 .mat-copy {
@@ -766,7 +790,6 @@ async function downloadHouseSheet() {
   flex-direction: column;
   align-items: flex-start;
   gap: 20px;
-  padding-top: 8px;
 }
 
 .mat-eyebrow {
@@ -881,22 +904,21 @@ async function downloadHouseSheet() {
   display: flex;
   min-width: 0;
   flex-direction: column;
-  justify-content: center;
+  justify-content: flex-start;
   gap: 14px;
 }
 
 .stage-viewport {
   position: relative;
   width: 100%;
-  aspect-ratio: 960 / 680;
+  aspect-ratio: 297 / 210;
 }
 
 /* Stage 01: Full Pliego */
 
 .pliego-sheet {
-  position: relative;
-  width: 100%;
-  height: 100%;
+  position: absolute;
+  inset: 0;
   overflow: hidden;
   background: #ffffff;
   box-shadow: 0 24px 56px rgb(8 20 16 / 42%);
@@ -991,9 +1013,9 @@ async function downloadHouseSheet() {
 /* Stage 02 & 03: Folded Strip */
 
 .folded-stage {
+  position: absolute;
+  inset: 0;
   display: flex;
-  width: 100%;
-  height: 100%;
   flex-direction: column;
 }
 
@@ -1111,23 +1133,23 @@ async function downloadHouseSheet() {
 /* Stage 04: Interactive Reader */
 
 .reader-stage {
+  position: absolute;
+  inset: 0;
   display: flex;
-  width: 100%;
-  height: 100%;
   flex-direction: column;
   align-items: center;
   justify-content: center;
-  gap: 24px;
+  gap: 20px;
 }
 
 .reader-main {
   display: flex;
   width: 100%;
-  flex: 1;
+  flex: 1 1 0;
   min-height: 0;
   align-items: center;
   justify-content: center;
-  gap: 24px;
+  gap: 20px;
 }
 
 .reader-arrow {
@@ -1162,12 +1184,21 @@ async function downloadHouseSheet() {
   height: 20px;
 }
 
+.reader-book-slot {
+  container-type: size;
+  display: grid;
+  flex: 1 1 0;
+  height: 100%;
+  min-width: 0;
+  min-height: 0;
+  place-items: center;
+}
+
 .reader-book {
   position: relative;
   display: grid;
-  height: 100%;
-  max-height: 510px;
-  aspect-ratio: 720 / 510;
+  width: min(100cqi, calc(100cqb * 148.5 / 105), 720px);
+  aspect-ratio: 148.5 / 105;
   grid-template-columns: repeat(2, minmax(0, 1fr));
   overflow: hidden;
   background: #ffffff;
@@ -1175,11 +1206,16 @@ async function downloadHouseSheet() {
 }
 
 .reader-book.is-single {
-  aspect-ratio: 360 / 510;
+  width: min(100cqi, calc(100cqb * 74.25 / 105), 360px);
+  aspect-ratio: 74.25 / 105;
   grid-template-columns: minmax(0, 1fr);
+  box-shadow:
+    0 28px 64px rgb(8 20 16 / 52%),
+    0 0 0 1px rgb(255 255 255 / 12%);
 }
 
 .reader-page {
+  position: relative;
   min-width: 0;
   min-height: 0;
   overflow: hidden;
@@ -1212,6 +1248,9 @@ async function downloadHouseSheet() {
 }
 
 .reader-thumb {
+  --thumb-w: 42px;
+  --thumb-h: 59.4px;
+  --thumb-scale: 0.21;
   display: flex;
   flex-direction: column;
   align-items: center;
@@ -1224,33 +1263,28 @@ async function downloadHouseSheet() {
 }
 
 .reader-thumb-sheet {
+  position: relative;
   display: block;
-  width: 40px;
-  height: 56px;
+  width: var(--thumb-w);
+  height: var(--thumb-h);
   overflow: hidden;
-  border: 1.5px solid transparent;
+  border: 1.5px solid rgb(255 255 255 / 18%);
   border-radius: 2px;
+  background: #ffffff;
   transition:
     border-color 150ms ease,
     transform 150ms ease;
 }
 
-.reader-thumb-sheet.is-white {
-  background: #ffffff;
-}
-
-.reader-thumb-sheet.is-orange {
-  background: var(--mc-accent);
-}
-
-.reader-thumb-sheet.is-mat {
-  background: var(--mc-mat-line);
-}
-
-.reader-thumb-sheet.is-photo img {
-  width: 100%;
-  height: 100%;
-  object-fit: cover;
+.reader-thumb-render {
+  position: absolute;
+  top: 0;
+  left: 0;
+  width: 200px;
+  height: 282.84px;
+  transform: scale(var(--thumb-scale));
+  transform-origin: top left;
+  pointer-events: none;
 }
 
 .reader-thumb:hover .reader-thumb-sheet {
@@ -1621,14 +1655,17 @@ async function downloadHouseSheet() {
   }
 
   .pliego-sheet {
-    aspect-ratio: 960 / 680;
+    position: relative;
+    aspect-ratio: 297 / 210;
   }
 
   .folded-stage {
-    aspect-ratio: 960 / 680;
+    position: relative;
+    aspect-ratio: 297 / 210;
   }
 
   .reader-stage {
+    position: relative;
     padding-block: 12px;
   }
 
@@ -1641,14 +1678,23 @@ async function downloadHouseSheet() {
     height: 38px;
   }
 
-  .reader-book {
-    width: 100%;
+  .reader-book-slot {
+    container-type: normal;
     height: auto;
   }
 
-  .reader-thumb-sheet {
-    width: 30px;
-    height: 42px;
+  .reader-book {
+    width: 100%;
+  }
+
+  .reader-book.is-single {
+    width: 50%;
+  }
+
+  .reader-thumb {
+    --thumb-w: 32px;
+    --thumb-h: 45.25px;
+    --thumb-scale: 0.16;
   }
 
   .stage-footer {

@@ -117,7 +117,7 @@
     "title": "Du navigateur\nà la table.",
     "intro": "L'éditeur place automatiquement les pages sur la feuille A4, y compris la rangée du haut à l'envers.",
     "sheetLabel": "Feuille A4 · elle s'imprime ainsi",
-    "sheetAlt": "Feuille A4 : en haut, les pages 5, 4, 3 et 2 à l'envers ; en bas, les pages 6, 7, 8 et 1.",
+    "sheetAlt": "Feuille A4 : en haut, les pages 7, 6, 5 et 4 à l'envers ; en bas, les pages 8, 1, 2 et 3.",
     "sheetNote": "la rangée du haut s'imprime à l'envers · coupez seulement la ligne centrale",
     "steps": {
       "design": {
