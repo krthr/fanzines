@@ -1,7 +1,7 @@
-import { existsSync } from 'node:fs'
+import { existsSync, readFileSync } from 'node:fs'
 import { resolve } from 'node:path'
 import { test } from '@japa/runner'
-import { FONT_OPTIONS, IMAGE_FILTERS, isFillableShapeElement } from '../types/zine.js'
+import { FONT_OPTIONS, IMAGE_FILTERS } from '../types/zine.js'
 import { parseHex } from '../utils/page_background.js'
 import { PAGE_LAYOUTS, PAGE_LAYOUT_CATEGORIES, getPageLayout } from '../utils/page_layouts.js'
 import { PAGE_H, PAGE_W, SAFE_MARGIN, getRotatedBounds } from '../utils/zine_layout.js'
@@ -20,6 +20,12 @@ test.group('pageLayouts', () => {
     for (const layout of PAGE_LAYOUTS) {
       assert.include(PAGE_LAYOUT_CATEGORIES, layout.category)
       assert.equal(getPageLayout(layout.id), layout)
+      if ('backgroundColor' in layout && layout.backgroundColor) {
+        assert.isNotNull(
+          parseHex(layout.backgroundColor),
+          `${layout.id}: invalid backgroundColor "${layout.backgroundColor}"`
+        )
+      }
     }
 
     assert.isUndefined(getPageLayout('does-not-exist'))
@@ -62,6 +68,7 @@ test.group('pageLayouts', () => {
     .with(LOCALES)
     .run(({ assert }, { localeName, localeLayouts }) => {
       const epsilon = 1e-6
+      const swSource = readFileSync(resolve(process.cwd(), 'public/sw.js'), 'utf8')
 
       for (const layout of PAGE_LAYOUTS) {
         const drafts = layout.build((key) =>
@@ -94,7 +101,7 @@ test.group('pageLayouts', () => {
             assert.isAtLeast(draft.spacing, MIN_PATTERN_SPACING)
           }
 
-          if (isFillableShapeElement(draft as never) && 'fillImage' in draft && draft.fillImage) {
+          if ((draft.type === 'rect' || draft.type === 'circle') && draft.fillImage) {
             assert.isAbove(draft.fillImage.naturalWidth, 0)
             assert.isAbove(draft.fillImage.naturalHeight, 0)
             assert.isTrue(
@@ -104,6 +111,11 @@ test.group('pageLayouts', () => {
             assert.isTrue(
               existsSync(resolve(process.cwd(), 'public', draft.fillImage.src.slice(1))),
               `${localeName}/${layout.id}: missing public asset "${draft.fillImage.src}"`
+            )
+            assert.include(
+              swSource,
+              `'${draft.fillImage.src}'`,
+              `${localeName}/${layout.id}: missing "${draft.fillImage.src}" from public/sw.js PRECACHE_URLS`
             )
             if (draft.fillImage.filter) {
               assert.include(IMAGE_FILTERS, draft.fillImage.filter)

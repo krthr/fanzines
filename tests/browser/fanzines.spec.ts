@@ -419,6 +419,33 @@ test.group('Fanzines editor', () => {
     await page.assertVisible(page.getByText('0 of 8 pages', { exact: true }))
   })
 
+  test('applies and restores the page background when adding and undoing a colored layout', async ({
+    visit,
+    route,
+    assert,
+  }) => {
+    const page = await visit(route('localized.editor', { locale: 'en' }))
+    await page.setViewportSize({ width: 1440, height: 900 })
+
+    const backgroundGroup = page.getByRole('radiogroup', {
+      name: 'Page background color',
+      exact: true,
+    })
+
+    await page
+      .getByRole('button', { name: 'Add Manifesto cover to the front cover', exact: true })
+      .click()
+
+    assert.isTrue(
+      await backgroundGroup.getByRole('radio', { name: 'Ink black', exact: true }).isChecked()
+    )
+
+    await page.getByRole('button', { name: 'Undo', exact: true }).click()
+    assert.isTrue(
+      await backgroundGroup.getByRole('radio', { name: 'White', exact: true }).isChecked()
+    )
+  })
+
   test('applies a whole-zine starter content on an empty zine in one click', async ({
     visit,
     route,

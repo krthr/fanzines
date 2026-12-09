@@ -17,12 +17,14 @@ export type LayoutInputMethod = 'click' | 'drag_drop'
 export type LayoutDropTarget = 'canvas' | 'facing_page' | 'page_tile'
 export type LayoutRemoveMethod = 'toast' | 'inspector'
 
-// One layout added to one page: the elements it created, so it can be taken back.
+// One layout added to one page: the elements it created (and any background color it
+// replaced), so it can be taken back cleanly.
 type LayoutStamp = {
   key: number
   layoutId: PageLayoutId
   pageId: PageId
   elementIds: string[]
+  previousBackgroundColor?: string
   toastId?: string | number
 }
 
@@ -47,7 +49,8 @@ function isPageLayoutId(value: string): value is PageLayoutId {
 }
 
 export function usePageLayouts() {
-  const { state, elementCount, addElementDrafts, updateElement, deleteElements } = useZineStore()
+  const { state, elementCount, addElementDrafts, setPageStyle, updateElement, deleteElements } =
+    useZineStore()
   const { t, locale, currentLocale } = useI18n()
   const toast = useZineToast()
   const { trackZineEvent } = useZineAnalytics()
@@ -102,13 +105,18 @@ export function usePageLayouts() {
     const remaining = stamp.elementIds.filter((id) => state.value.elements[id])
 
     deleteElements(remaining)
+    if (stamp.previousBackgroundColor !== undefined) {
+      setPageStyle(stamp.pageId, { backgroundColor: stamp.previousBackgroundColor })
+    }
     stamps.value = stamps.value.filter((item) => item.key !== stamp.key)
 
     if (inputMethod !== 'toast' && stamp.toastId !== undefined) {
       toast.remove(stamp.toastId)
     }
 
-    if (remaining.length > 0) trackRemoval(stamp, inputMethod)
+    if (remaining.length > 0 || stamp.previousBackgroundColor !== undefined) {
+      trackRemoval(stamp, inputMethod)
+    }
   }
 
   // A reset leaves nothing to take back: the history and its toasts go with the zine.
@@ -143,10 +151,23 @@ export function usePageLayouts() {
     inputMethod: LayoutInputMethod,
     dropTarget?: LayoutDropTarget
   ) {
+    const layout = getPageLayout(layoutId)
+    const previousBackgroundColor = layout?.backgroundColor
+      ? state.value.pageStyles[pageId].backgroundColor
+      : undefined
     const drafts = buildLayout(layoutId)
     const elementIds = addElementDrafts(pageId, fitTextHeights(drafts))
+    if (layout?.backgroundColor) {
+      setPageStyle(pageId, { backgroundColor: layout.backgroundColor })
+    }
     refitTextHeightsAfterFontLoad(drafts, elementIds)
-    const stamp: LayoutStamp = { key: ++stampCount, layoutId, pageId, elementIds }
+    const stamp: LayoutStamp = {
+      key: ++stampCount,
+      layoutId,
+      pageId,
+      elementIds,
+      previousBackgroundColor,
+    }
 
     stamps.value.push(stamp)
     trackZineEvent('zine_page_layout_added', {

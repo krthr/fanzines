@@ -1,5 +1,5 @@
 const CACHE_PREFIX = 'fanzines-'
-const CACHE_VERSION = 'v1'
+const CACHE_VERSION = 'v2'
 
 const STATIC_CACHE = `${CACHE_PREFIX}static-${CACHE_VERSION}`
 const ASSETS_CACHE = `${CACHE_PREFIX}assets-${CACHE_VERSION}`
@@ -25,6 +25,12 @@ const PRECACHE_URLS = [
   '/icons/icon-maskable-512.png',
   '/images/fold-guide.webp',
   '/images/fold-guide-en.webp',
+  '/images/templates/botanical-specimen.webp',
+  '/images/templates/comic-action.webp',
+  '/images/templates/photo-street.webp',
+  '/images/templates/photo-sunlit.webp',
+  '/images/templates/recipe-kitchen.webp',
+  '/images/templates/storybook-scene.webp',
 ]
 
 const MAX_ASSETS_ENTRIES = 120

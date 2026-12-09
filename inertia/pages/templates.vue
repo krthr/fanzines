@@ -109,7 +109,6 @@ const starterCards = computed(() =>
       description: t(`templates.items.${template.id}.description`),
       bestFor: t(`templates.items.${template.id}.bestFor`),
       backgroundColor: template.pageStyle.backgroundColor,
-      texture: template.pageStyle.texture,
       leftBackgroundColor: leftStyle.backgroundColor,
       leftTexture: leftStyle.texture,
       rightBackgroundColor: rightStyle.backgroundColor,

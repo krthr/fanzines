@@ -33,6 +33,7 @@ export type PageLayoutCopy = (key: string) => string
 export type PageLayout = {
   id: string
   category: PageLayoutCategory
+  backgroundColor?: string
   build: (copy: PageLayoutCopy) => ZineElementDraft[]
 }
 
@@ -42,11 +43,7 @@ const LEFT = 8
 const RIGHT = W - 8
 const COLUMN = RIGHT - LEFT
 
-// Full-card inset box for solid poster pages: stays inside the 5 mm safe margin while
-// blending cleanly into matching full-bleed template page backgrounds.
-const CARD_INSET = 5.5
-const CARD_W = W - CARD_INSET * 2
-const CARD_H = 105 - CARD_INSET * 2
+// Poster layouts sit slightly further in (10 mm) so bold full-page color covers breathe.
 const CARD_TEXT_X = 10
 const CARD_TEXT_W = W - CARD_TEXT_X * 2
 
@@ -67,7 +64,7 @@ type TemplatePlaceholderAsset = Pick<
 >
 
 // CC0 / Public Domain curated editorial photographs stored in public/images/templates/.
-export const TEMPLATE_PLACEHOLDER_IMAGES = {
+const TEMPLATE_PLACEHOLDER_IMAGES = {
   photoSunlit: {
     src: '/images/templates/photo-sunlit.webp',
     fileName: 'photo-sunlit.webp',
@@ -158,18 +155,7 @@ function frame(
   strokeWidth = 0.45,
   rotation = 0
 ): ZineElementDraft {
-  return {
-    type: 'rect',
-    x: mm(x),
-    y: mm(y),
-    width: mm(width),
-    height: mm(height),
-    rotation,
-    opacity: 1,
-    fill: NO_PAINT,
-    stroke,
-    strokeWidth: mm(strokeWidth),
-  }
+  return filledFrame(x, y, width, height, NO_PAINT, stroke, strokeWidth, rotation)
 }
 
 function filledFrame(
@@ -551,8 +537,8 @@ export const PAGE_LAYOUTS = [
   {
     id: 'cover-recipe',
     category: 'covers',
+    backgroundColor: ACCENT,
     build: (copy) => [
-      bar(CARD_INSET, CARD_INSET, CARD_W, CARD_H, ACCENT),
       text(copy('issue'), {
         font: 'IBM Plex Mono',
         color: INK,
@@ -587,8 +573,8 @@ export const PAGE_LAYOUTS = [
   {
     id: 'cover-manifesto',
     category: 'covers',
+    backgroundColor: DARK_INK,
     build: (copy) => [
-      bar(CARD_INSET, CARD_INSET, CARD_W, CARD_H, DARK_INK),
       text(copy('title'), {
         font: 'Anton',
         color: '#ffffff',
@@ -942,8 +928,8 @@ export const PAGE_LAYOUTS = [
   {
     id: 'colophon-dark',
     category: 'editorial',
+    backgroundColor: FOREST,
     build: (copy) => [
-      bar(CARD_INSET, CARD_INSET, CARD_W, CARD_H, FOREST),
       text(copy('folio'), {
         font: 'IBM Plex Mono',
         color: MUTED_ON_DARK,
@@ -982,8 +968,8 @@ export const PAGE_LAYOUTS = [
   {
     id: 'statement-dark',
     category: 'editorial',
+    backgroundColor: DARK_INK,
     build: (copy) => [
-      bar(CARD_INSET, CARD_INSET, CARD_W, CARD_H, DARK_INK),
       text(copy('folio'), {
         font: 'IBM Plex Mono',
         color: MUTED_ON_DARK,
@@ -1220,8 +1206,8 @@ export const PAGE_LAYOUTS = [
   {
     id: 'step-list',
     category: 'structured',
+    backgroundColor: ACCENT,
     build: (copy) => [
-      bar(CARD_INSET, CARD_INSET, CARD_W, CARD_H, ACCENT),
       text(copy('folio'), {
         font: 'IBM Plex Mono',
         color: INK,
