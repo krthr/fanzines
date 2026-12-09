@@ -443,11 +443,11 @@ function strokeLabel(element: ZineElement) {
 
       <div class="row">
         <span class="row-label">{{ t('editor.inspector.style') }}</span>
-        <div class="switch" role="radiogroup" :aria-label="t('editor.inspector.style')">
+        <div class="ed-choice switch" role="radiogroup" :aria-label="t('editor.inspector.style')">
           <label
             v-for="style in styleItems"
             :key="style"
-            class="switch-item is-text"
+            class="ed-choice-item switch-item is-text"
             :class="[`is-style-${style}`, { 'is-active': selectedElement.fontStyle === style }]"
             :title="t(`editor.inspector.styles.${style}`)"
           >
@@ -466,11 +466,15 @@ function strokeLabel(element: ZineElement) {
 
       <div class="row">
         <span class="row-label">{{ t('editor.inspector.align') }}</span>
-        <div class="switch" role="radiogroup" :aria-label="t('editor.inspector.alignLabel')">
+        <div
+          class="ed-choice switch"
+          role="radiogroup"
+          :aria-label="t('editor.inspector.alignLabel')"
+        >
           <label
             v-for="item in textAlignItems"
             :key="item.value"
-            class="switch-item"
+            class="ed-choice-item switch-item"
             :class="{ 'is-active': selectedElement.align === item.value }"
             :title="t(`editor.inspector.${item.label}`)"
           >
@@ -507,11 +511,15 @@ function strokeLabel(element: ZineElement) {
 
       <div v-if="selectedElement.type === 'pattern'" class="row">
         <span class="row-label">{{ t('editor.inspector.paper') }}</span>
-        <div class="switch" role="radiogroup" :aria-label="t('editor.inspector.paperLabel')">
+        <div
+          class="ed-choice switch"
+          role="radiogroup"
+          :aria-label="t('editor.inspector.paperLabel')"
+        >
           <label
             v-for="item in patternItems"
             :key="item.value"
-            class="switch-item"
+            class="ed-choice-item switch-item"
             :class="{ 'is-active': selectedElement.pattern === item.value }"
             :title="t(`editor.inspector.patterns.${item.value}`)"
           >
@@ -722,12 +730,16 @@ function strokeLabel(element: ZineElement) {
 
         <div class="row">
           <span class="row-label">{{ t('editor.inspector.horizontal') }}</span>
-          <div class="switch" role="group" :aria-label="t('editor.inspector.horizontalLabel')">
+          <div
+            class="ed-choice switch"
+            role="group"
+            :aria-label="t('editor.inspector.horizontalLabel')"
+          >
             <button
               v-for="item in horizontalAlignItems"
               :key="item.value"
               type="button"
-              class="switch-item"
+              class="ed-choice-item switch-item"
               :class="{ 'is-active': isHorizontallyAligned(item.value) }"
               :aria-pressed="isHorizontallyAligned(item.value)"
               :aria-label="t(`editor.inspector.${item.label}`)"
@@ -742,12 +754,16 @@ function strokeLabel(element: ZineElement) {
 
         <div class="row">
           <span class="row-label">{{ t('editor.inspector.vertical') }}</span>
-          <div class="switch" role="group" :aria-label="t('editor.inspector.verticalLabel')">
+          <div
+            class="ed-choice switch"
+            role="group"
+            :aria-label="t('editor.inspector.verticalLabel')"
+          >
             <button
               v-for="item in verticalAlignItems"
               :key="item.value"
               type="button"
-              class="switch-item"
+              class="ed-choice-item switch-item"
               :class="{ 'is-active': isVerticallyAligned(item.value) }"
               :aria-pressed="isVerticallyAligned(item.value)"
               :aria-label="t(`editor.inspector.${item.label}`)"
@@ -1077,13 +1093,6 @@ function strokeLabel(element: ZineElement) {
   outline-offset: -2px;
 }
 
-/* The style and alignment options are labels around hidden radio inputs: the label
-   shows the focus ring its input cannot. */
-.switch-item:has(:focus-visible) {
-  outline: 2px solid var(--ed-focus);
-  outline-offset: 2px;
-}
-
 /* Two fields side by side */
 
 .pair {
@@ -1109,42 +1118,9 @@ function strokeLabel(element: ZineElement) {
 }
 
 .switch {
-  display: grid;
   flex: 1;
   grid-template-columns: repeat(3, minmax(0, 1fr));
-  gap: 2px;
   height: 36px;
-  padding: 2px;
-  border: 1px solid var(--mc-line);
-  border-radius: 6px;
-  background: var(--mc-surface);
-}
-
-.switch-item {
-  position: relative;
-  display: grid;
-  place-items: center;
-  border: 0;
-  border-radius: 4px;
-  background: transparent;
-  color: var(--mc-ink);
-  cursor: pointer;
-  transition:
-    background 160ms ease,
-    color 160ms ease;
-}
-
-.switch-item:hover:not(:disabled, .is-active) {
-  background: rgb(21 23 22 / 6%);
-}
-
-.switch-item.is-active {
-  background: var(--mc-ink);
-  color: var(--mc-bg);
-}
-
-.switch-item:disabled {
-  opacity: 0.35;
 }
 
 .switch-item .iconify {
@@ -1154,9 +1130,6 @@ function strokeLabel(element: ZineElement) {
 
 .switch-item.is-text {
   padding: 0 4px;
-  font-size: 12px;
-  line-height: 1;
-  white-space: nowrap;
 }
 
 .switch-item.is-style-normal {

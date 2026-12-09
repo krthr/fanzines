@@ -437,10 +437,6 @@ const calloutText = computed(() => {
 }
 
 .buttons {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 14px;
   padding-top: 6px;
 }
 
@@ -537,6 +533,7 @@ const calloutText = computed(() => {
   }
 
   .close {
+    --ed-focus: var(--mc-mat-text);
     color: var(--mc-mat-text);
   }
 

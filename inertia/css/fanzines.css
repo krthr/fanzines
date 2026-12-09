@@ -447,6 +447,58 @@ body {
   opacity: 0.45;
 }
 
+/* Segmented choice group inside light inspector and review panels (ink-filled active pill). */
+
+.ed-choice {
+  display: grid;
+  gap: 2px;
+  padding: 2px;
+  border: 1px solid var(--mc-line);
+  border-radius: 6px;
+  background: var(--mc-surface);
+}
+
+.ed-choice-item {
+  position: relative;
+  display: inline-flex;
+  min-width: 0;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  border: 0;
+  border-radius: 4px;
+  background: transparent;
+  color: var(--mc-ink);
+  cursor: pointer;
+  font-size: 12px;
+  font-weight: 600;
+  line-height: 1;
+  white-space: nowrap;
+  transition:
+    background 160ms ease,
+    color 160ms ease;
+}
+
+.ed-choice-item:hover:not(:disabled, .is-active) {
+  background: rgb(21 23 22 / 6%);
+}
+
+.ed-choice-item.is-active {
+  background: var(--mc-ink);
+  color: var(--mc-bg);
+}
+
+.ed-choice-item:disabled {
+  opacity: 0.4;
+}
+
+/* Radio options are labels around sr-only inputs: the label shows the focus ring. */
+.ed-choice-item:has(:focus-visible) {
+  z-index: 1;
+  outline: 2px solid var(--ed-focus);
+  outline-offset: 2px;
+}
+
 /* Toggle */
 
 .ed-toggle {

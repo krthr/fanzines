@@ -160,10 +160,14 @@ const socialAspectHelp = computed(() => {
         {{ t('editor.review.digital.layoutLabel') }}
       </h2>
 
-      <div class="layout-switch" role="group" :aria-label="t('editor.review.digital.layoutLabel')">
+      <div
+        class="ed-choice layout-switch"
+        role="group"
+        :aria-label="t('editor.review.digital.layoutLabel')"
+      >
         <button
           type="button"
-          class="layout-option"
+          class="ed-choice-item layout-option"
           :class="{ 'is-active': digitalLayout === 'pages' }"
           :aria-pressed="digitalLayout === 'pages'"
           :disabled="isExporting"
@@ -174,7 +178,7 @@ const socialAspectHelp = computed(() => {
         </button>
         <button
           type="button"
-          class="layout-option"
+          class="ed-choice-item layout-option"
           :class="{ 'is-active': digitalLayout === 'spreads' }"
           :aria-pressed="digitalLayout === 'spreads'"
           :disabled="isExporting"
@@ -197,13 +201,13 @@ const socialAspectHelp = computed(() => {
         </h2>
 
         <div
-          class="layout-switch is-three"
+          class="ed-choice layout-switch is-three"
           role="group"
           :aria-label="t('editor.review.social.aspectLabel')"
         >
           <button
             type="button"
-            class="layout-option"
+            class="ed-choice-item layout-option"
             :class="{ 'is-active': socialAspect === '4:5' }"
             :aria-pressed="socialAspect === '4:5'"
             :disabled="isExporting"
@@ -214,7 +218,7 @@ const socialAspectHelp = computed(() => {
           </button>
           <button
             type="button"
-            class="layout-option"
+            class="ed-choice-item layout-option"
             :class="{ 'is-active': socialAspect === '1:1' }"
             :aria-pressed="socialAspect === '1:1'"
             :disabled="isExporting"
@@ -225,7 +229,7 @@ const socialAspectHelp = computed(() => {
           </button>
           <button
             type="button"
-            class="layout-option"
+            class="ed-choice-item layout-option"
             :class="{ 'is-active': socialAspect === '9:16' }"
             :aria-pressed="socialAspect === '9:16'"
             :disabled="isExporting"
@@ -247,7 +251,7 @@ const socialAspectHelp = computed(() => {
         </h3>
 
         <div
-          class="layout-switch is-three"
+          class="ed-choice layout-switch is-three"
           role="group"
           :aria-label="t('editor.review.social.backdropLabel')"
         >
@@ -255,7 +259,7 @@ const socialAspectHelp = computed(() => {
             v-for="option in BACKDROP_OPTIONS"
             :key="option.id"
             type="button"
-            class="layout-option"
+            class="ed-choice-item layout-option"
             :class="{ 'is-active': socialBackdrop === option.id }"
             :aria-pressed="socialBackdrop === option.id"
             :disabled="isExporting"
@@ -445,14 +449,8 @@ const socialAspectHelp = computed(() => {
 }
 
 .layout-switch {
-  display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: 2px;
   height: 36px;
-  padding: 2px;
-  border: 1px solid var(--mc-line);
-  border-radius: 6px;
-  background: var(--mc-surface);
 }
 
 .layout-switch.is-three {
@@ -472,36 +470,9 @@ const socialAspectHelp = computed(() => {
 }
 
 .layout-option {
-  display: inline-flex;
-  min-width: 0;
-  align-items: center;
-  justify-content: center;
-  gap: 6px;
   padding: 0 8px;
-  border: 0;
-  border-radius: 4px;
-  background: transparent;
-  color: var(--mc-ink);
   font-size: 12.5px;
-  font-weight: 600;
   line-height: 16px;
-  white-space: nowrap;
-  transition:
-    background 160ms ease,
-    color 160ms ease;
-}
-
-.layout-option:hover:not(:disabled):not(.is-active) {
-  background: rgb(21 23 22 / 6%);
-}
-
-.layout-option.is-active {
-  background: var(--mc-ink);
-  color: #ffffff;
-}
-
-.layout-option:disabled {
-  opacity: 0.55;
 }
 
 .layout-option .iconify {

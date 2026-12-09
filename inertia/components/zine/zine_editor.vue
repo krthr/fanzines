@@ -615,7 +615,7 @@ onBeforeUnmount(() => {
         class="canvas-area is-review ed-scroll"
         :aria-label="t('editor.review.label')"
       >
-        <div v-if="!isDesktopLayout" class="review-nav">
+        <div v-if="!isDesktopLayout" class="review-nav ed-light">
           <button type="button" class="back" @click="backToDesign">
             <Icon name="i-lucide-arrow-left" aria-hidden="true" />
             {{ t('editor.topbar.backToDesign') }}
@@ -849,7 +849,7 @@ onBeforeUnmount(() => {
 
 .inspector {
   flex: none;
-  width: 308px;
+  width: 320px;
   padding: 20px;
   overflow-y: auto;
   border-left: 1px solid var(--mc-line);
@@ -890,7 +890,7 @@ onBeforeUnmount(() => {
   box-shadow: 0 1px 2px rgb(7 18 15 / 24%);
 }
 
-.canvas-area :deep(.ed-toggle) {
+.view-controls :deep(.ed-toggle) {
   --toggle-off: rgb(234 241 237 / 24%);
   color: var(--mc-mat-text);
 }
