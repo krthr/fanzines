@@ -1,7 +1,7 @@
 {
   "brand": {
     "title": "Zine editor",
-    "status": "A4 sheet · 8 pages"
+    "status": "A4 · 8 pages"
   },
   "steps": {
     "label": "Steps to print",
@@ -17,7 +17,6 @@
     "progressLabel": "{filled} of {total} pages have content",
     "guides": "Guides",
     "review": "Review",
-    "reviewAndPrint": "Review and print",
     "backToDesign": "Back to editing",
     "download": "Download PDF",
     "downloadDigital": "Download digital PDF",
@@ -520,6 +519,7 @@
     "readingOrder": "Reading order is correct",
     "formatTitle": "Export format",
     "formatLabel": "Export format",
+    "downloadZip": "Download ZIP (5 PNG)",
     "printFormatTitle": "Print & fold (A4)",
     "printFormatHelp": "1 A4 sheet to cut and fold.",
     "options": "Print options",

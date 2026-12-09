@@ -1,7 +1,7 @@
 {
   "brand": {
     "title": "Editor de fanzines",
-    "status": "Pliego A4 · 8 páginas"
+    "status": "A4 · 8 pág."
   },
   "steps": {
     "label": "Pasos para imprimir",
@@ -17,7 +17,6 @@
     "progressLabel": "{filled} de {total} páginas con contenido",
     "guides": "Guías",
     "review": "Revisar",
-    "reviewAndPrint": "Revisar e imprimir",
     "backToDesign": "Volver a editar",
     "download": "Descargar PDF",
     "downloadDigital": "Descargar PDF digital",
@@ -520,6 +519,7 @@
     "readingOrder": "Orden de lectura correcto",
     "formatTitle": "Formato",
     "formatLabel": "Formato de descarga",
+    "downloadZip": "Descargar ZIP (5 PNG)",
     "printFormatTitle": "Imprimir y doblar (A4)",
     "printFormatHelp": "1 hoja A4 para cortar y doblar.",
     "options": "Opciones de impresión",

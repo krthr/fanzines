@@ -367,6 +367,31 @@ test.group('Fanzines landing and locale switching', () => {
 })
 
 test.group('Fanzines editor', () => {
+  test('renders the compact brand status on desktop, hides it on mobile, and links back home', async ({
+    visit,
+    route,
+  }) => {
+    const page = await visit(route('localized.editor', { locale: 'en' }))
+    await page.setViewportSize({ width: 1440, height: 900 })
+
+    const topbar = page.getByTestId('editor-topbar')
+    await page.assertVisible(topbar.getByRole('heading', { name: 'Zine editor', exact: true }))
+    await page.assertVisible(topbar.getByText('A4 · 8 pages', { exact: true }))
+    await page.assertVisible(topbar.getByRole('button', { name: 'Review', exact: true }))
+    await page.assertNotExists(
+      topbar.getByRole('button', { name: 'Review and print', exact: true })
+    )
+
+    await page.setViewportSize({ width: 1024, height: 900 })
+    await page.assertNotVisible(topbar.getByText('A4 · 8 pages', { exact: true }))
+
+    await page.setViewportSize({ width: 390, height: 844 })
+    await page.assertNotVisible(topbar.getByText('A4 · 8 pages', { exact: true }))
+
+    await topbar.getByRole('link', { name: 'Fanzines home', exact: true }).click()
+    await page.assertPath(route('localized.home', { locale: 'en' }))
+  })
+
   test('adds text and updates the filled page counter', async ({ visit, route }) => {
     const page = await visit(route('localized.editor', { locale: 'en' }))
 
@@ -711,7 +736,7 @@ test.group('Fanzines editor', () => {
     await page.assertVisible(page.getByRole('heading', { name: 'Page 1', exact: true }))
     await page.assertVisible(page.getByTestId('facing-page'))
 
-    await page.getByRole('button', { name: 'Review and print', exact: true }).click()
+    await page.getByRole('button', { name: 'Review', exact: true }).click()
     await page.assertVisible(
       page.getByRole('heading', { name: 'Review before you download', exact: true })
     )
@@ -726,7 +751,7 @@ test.group('Fanzines editor', () => {
     const page = await visit(route('localized.editor', { locale: 'en' }))
     await page.setViewportSize({ width: 1440, height: 900 })
 
-    await page.getByRole('button', { name: 'Review and print', exact: true }).click()
+    await page.getByRole('button', { name: 'Review', exact: true }).click()
     await page.assertVisible(page.getByTestId('sheet-preview'))
     await page.assertVisible(page.getByText('A4 landscape · 297 × 210 mm', { exact: true }))
 
@@ -754,7 +779,7 @@ test.group('Fanzines editor', () => {
     const page = await visit(route('localized.editor', { locale: 'en' }))
     await page.setViewportSize({ width: 1440, height: 900 })
 
-    await page.getByRole('button', { name: 'Review and print', exact: true }).click()
+    await page.getByRole('button', { name: 'Review', exact: true }).click()
     await page.getByRole('button', { name: 'Reader', exact: true }).click()
 
     const previousButton = page.getByRole('button', { name: 'Previous spread', exact: true })
@@ -794,7 +819,7 @@ test.group('Fanzines editor', () => {
     const page = await visit(route('localized.editor', { locale: 'en' }))
     await page.setViewportSize({ width: 1440, height: 900 })
 
-    await page.getByRole('button', { name: 'Review and print', exact: true }).click()
+    await page.getByRole('button', { name: 'Review', exact: true }).click()
     await page.getByRole('button', { name: 'Reader', exact: true }).click()
 
     await page.assertVisible(page.getByTestId('reader-page-front-cover'))
@@ -826,7 +851,7 @@ test.group('Fanzines editor', () => {
     const page = await visit(route('localized.editor', { locale: 'en' }))
     await page.setViewportSize({ width: 1440, height: 900 })
 
-    await page.getByRole('button', { name: 'Review and print', exact: true }).click()
+    await page.getByRole('button', { name: 'Review', exact: true }).click()
     await page.getByRole('button', { name: 'Reader', exact: true }).click()
 
     await page.getByRole('button', { name: 'Pages 3–4', exact: true }).click()
@@ -864,7 +889,7 @@ test.group('Fanzines editor', () => {
     const page = await visit(route('localized.editor', { locale: 'en' }))
     await page.setViewportSize({ width: 1440, height: 900 })
 
-    await page.getByRole('button', { name: 'Review and print', exact: true }).click()
+    await page.getByRole('button', { name: 'Review', exact: true }).click()
     await page.getByRole('button', { name: 'Reader', exact: true }).click()
 
     const coverButton = page.getByTestId('reader-page-front-cover')
@@ -892,7 +917,7 @@ test.group('Fanzines editor', () => {
     const page = await visit(route('localized.editor', { locale: 'en' }))
     await page.setViewportSize({ width: 1440, height: 900 })
 
-    await page.getByRole('button', { name: 'Review and print', exact: true }).click()
+    await page.getByRole('button', { name: 'Review', exact: true }).click()
     await page.getByRole('button', { name: 'Reader', exact: true }).click()
     await page.assertVisible(page.getByTestId('reader-page-front-cover'))
 
@@ -919,7 +944,7 @@ test.group('Fanzines editor', () => {
     await page
       .getByRole('button', { name: 'Add Classic cover to the front cover', exact: true })
       .click()
-    await page.getByRole('button', { name: 'Review and print', exact: true }).click()
+    await page.getByRole('button', { name: 'Review', exact: true }).click()
     await page.assertVisible(page.getByTestId('sheet-preview'))
 
     const downloadPromise = page.waitForEvent('download')
@@ -934,7 +959,7 @@ test.group('Fanzines editor', () => {
     await page.assertVisible(page.getByRole('dialog', { name: 'Your zine is ready', exact: true }))
   })
 
-  test('syncs the review preview and top-bar download CTA when switching export format', async ({
+  test('syncs the review preview and sidebar download CTA when switching export format', async ({
     visit,
     route,
     assert,
@@ -942,11 +967,16 @@ test.group('Fanzines editor', () => {
     const page = await visit(route('localized.editor', { locale: 'en' }))
     await page.setViewportSize({ width: 1440, height: 900 })
 
-    await page.getByRole('button', { name: 'Review and print', exact: true }).click()
+    await page.getByRole('button', { name: 'Review', exact: true }).click()
     await page.assertVisible(page.getByTestId('sheet-preview'))
-    await page.assertVisible(page.getByRole('button', { name: 'Download PDF', exact: true }))
+
+    const topbar = page.getByTestId('editor-topbar')
+    const reviewPanel = page.getByTestId('review-panel')
+    await page.assertVisible(topbar.getByRole('button', { name: 'Back to editing', exact: true }))
+    await page.assertNotExists(topbar.getByRole('button', { name: /Download/i }))
+    await page.assertVisible(reviewPanel.getByRole('button', { name: 'Download PDF', exact: true }))
     await page.assertNotVisible(
-      page.getByRole('button', { name: 'Download digital PDF', exact: true })
+      reviewPanel.getByRole('button', { name: 'Download digital PDF', exact: true })
     )
 
     const formatGroup = page.getByRole('radiogroup', { name: 'Export format', exact: true })
@@ -957,16 +987,19 @@ test.group('Fanzines editor', () => {
     await digitalOption.click()
     await page.assertVisible(page.getByTestId('reader-preview'))
     await page.assertNotVisible(page.getByTestId('sheet-preview'))
+    await page.assertNotExists(topbar.getByRole('button', { name: /Download/i }))
     await page.assertVisible(
-      page.getByRole('button', { name: 'Download digital PDF', exact: true })
+      reviewPanel.getByRole('button', { name: 'Download digital PDF', exact: true })
     )
-    await page.assertNotVisible(page.getByRole('button', { name: 'Download PDF', exact: true }))
+    await page.assertNotVisible(
+      reviewPanel.getByRole('button', { name: 'Download PDF', exact: true })
+    )
     assert.equal(await digitalOption.getAttribute('aria-checked'), 'true')
 
     await printOption.click()
     await page.assertVisible(page.getByTestId('sheet-preview'))
     await page.assertNotVisible(page.getByTestId('reader-preview'))
-    await page.assertVisible(page.getByRole('button', { name: 'Download PDF', exact: true }))
+    await page.assertVisible(reviewPanel.getByRole('button', { name: 'Download PDF', exact: true }))
   })
 
   test('downloads an 8-page reading-order digital PDF with portrait pages in order', async ({
@@ -978,7 +1011,7 @@ test.group('Fanzines editor', () => {
     await page.setViewportSize({ width: 1440, height: 900 })
 
     await applyDistinctPageColors(page)
-    await page.getByRole('button', { name: 'Review and print', exact: true }).click()
+    await page.getByRole('button', { name: 'Review', exact: true }).click()
     await page
       .getByRole('radiogroup', { name: 'Export format', exact: true })
       .getByRole('radio', { name: 'Digital PDF', exact: true })
@@ -1018,7 +1051,7 @@ test.group('Fanzines editor', () => {
     await page
       .getByRole('button', { name: 'Add Classic cover to the front cover', exact: true })
       .click()
-    await page.getByRole('button', { name: 'Review and print', exact: true }).click()
+    await page.getByRole('button', { name: 'Review', exact: true }).click()
     await page
       .getByRole('radiogroup', { name: 'Export format', exact: true })
       .getByRole('radio', { name: 'Digital PDF', exact: true })
@@ -1047,7 +1080,7 @@ test.group('Fanzines editor', () => {
     await page.setViewportSize({ width: 1440, height: 900 })
 
     await applyDistinctPageColors(page)
-    await page.getByRole('button', { name: 'Review and print', exact: true }).click()
+    await page.getByRole('button', { name: 'Review', exact: true }).click()
     await page
       .getByRole('radiogroup', { name: 'Export format', exact: true })
       .getByRole('radio', { name: 'Digital PDF', exact: true })
@@ -1093,7 +1126,7 @@ test.group('Fanzines editor', () => {
     await page.setViewportSize({ width: 1440, height: 900 })
 
     await applyDistinctPageColors(page)
-    await page.getByRole('button', { name: 'Review and print', exact: true }).click()
+    await page.getByRole('button', { name: 'Review', exact: true }).click()
     await page
       .getByRole('radiogroup', { name: 'Export format', exact: true })
       .getByRole('radio', { name: 'Digital PDF', exact: true })
@@ -1164,7 +1197,7 @@ test.group('Fanzines editor', () => {
     await page
       .getByRole('button', { name: 'Add Classic cover to the front cover', exact: true })
       .click()
-    await page.getByRole('button', { name: 'Review and print', exact: true }).click()
+    await page.getByRole('button', { name: 'Review', exact: true }).click()
     await page
       .getByRole('radiogroup', { name: 'Export format', exact: true })
       .getByRole('radio', { name: 'Digital PDF', exact: true })
@@ -1194,7 +1227,7 @@ test.group('Fanzines editor', () => {
     const page = await visit(route('localized.editor', { locale: 'en' }))
     await page.setViewportSize({ width: 1440, height: 900 })
 
-    await page.getByRole('button', { name: 'Review and print', exact: true }).click()
+    await page.getByRole('button', { name: 'Review', exact: true }).click()
     await page.assertVisible(page.getByTestId('sheet-preview'))
 
     const digitalOption = page
@@ -1211,18 +1244,24 @@ test.group('Fanzines editor', () => {
     await page.getByRole('button', { name: 'Back to editing', exact: true }).click()
     await page.assertVisible(page.getByRole('heading', { name: 'Front cover', exact: true }))
 
-    await page.getByRole('button', { name: 'Review and print', exact: true }).click()
+    await page.getByRole('button', { name: 'Review', exact: true }).click()
     await page.assertVisible(page.getByTestId('reader-preview'))
     assert.equal(await digitalOption.getAttribute('aria-checked'), 'true')
     assert.equal(await spreadsButton.getAttribute('aria-pressed'), 'true')
 
     await page.setViewportSize({ width: 800, height: 900 })
     await page.assertVisible(spreadsButton)
+    await page.assertVisible(
+      page.getByTestId('editor-topbar').getByRole('button', { name: 'Download PDF', exact: true })
+    )
+    await page.assertNotExists(
+      page.getByTestId('review-panel').getByRole('button', { name: /Download/i })
+    )
     assert.equal(await digitalOption.getAttribute('aria-checked'), 'true')
     assert.equal(await spreadsButton.getAttribute('aria-pressed'), 'true')
   })
 
-  test('selects the social carousel format, shows the WYSIWYG social preview, and updates the top-bar CTA to Download ZIP', async ({
+  test('selects the social carousel format, shows the WYSIWYG social preview, and updates the sidebar CTA to Download ZIP (5 PNG)', async ({
     visit,
     route,
     assert,
@@ -1230,7 +1269,7 @@ test.group('Fanzines editor', () => {
     const page = await visit(route('localized.editor', { locale: 'en' }))
     await page.setViewportSize({ width: 1440, height: 900 })
 
-    await page.getByRole('button', { name: 'Review and print', exact: true }).click()
+    await page.getByRole('button', { name: 'Review', exact: true }).click()
     await page.assertVisible(page.getByTestId('sheet-preview'))
     await page.assertVisible(page.getByRole('group', { name: 'Review view', exact: true }))
 
@@ -1253,7 +1292,14 @@ test.group('Fanzines editor', () => {
     await page.assertVisible(page.getByText('Exact export preview · 4:5', { exact: true }))
     await page.assertVisible(page.getByText('01-cover.png', { exact: true }))
     await page.assertVisible(page.getByText('Reading order is correct', { exact: true }))
-    await page.assertVisible(page.getByRole('button', { name: 'Download ZIP', exact: true }))
+    await page.assertNotExists(
+      page.getByTestId('editor-topbar').getByRole('button', { name: /Download/i })
+    )
+    await page.assertVisible(
+      page
+        .getByTestId('review-panel')
+        .getByRole('button', { name: 'Download ZIP (5 PNG)', exact: true })
+    )
 
     await page
       .getByRole('radiogroup', { name: 'Export format', exact: true })
@@ -1272,7 +1318,7 @@ test.group('Fanzines editor', () => {
     const page = await visit(route('localized.editor', { locale: 'en' }))
     await page.setViewportSize({ width: 1440, height: 900 })
 
-    await page.getByRole('button', { name: 'Review and print', exact: true }).click()
+    await page.getByRole('button', { name: 'Review', exact: true }).click()
     await page
       .getByRole('radiogroup', { name: 'Export format', exact: true })
       .getByRole('radio', { name: 'Social carousel (ZIP)', exact: true })
@@ -1319,7 +1365,7 @@ test.group('Fanzines editor', () => {
     const page = await visit(route('localized.editor', { locale: 'en' }))
     await page.setViewportSize({ width: 1440, height: 900 })
 
-    await page.getByRole('button', { name: 'Review and print', exact: true }).click()
+    await page.getByRole('button', { name: 'Review', exact: true }).click()
     await page
       .getByRole('radiogroup', { name: 'Export format', exact: true })
       .getByRole('radio', { name: 'Social carousel (ZIP)', exact: true })
@@ -1379,7 +1425,7 @@ test.group('Fanzines editor', () => {
     const page = await visit(route('localized.editor', { locale: 'en' }))
     await page.setViewportSize({ width: 1440, height: 900 })
 
-    await page.getByRole('button', { name: 'Review and print', exact: true }).click()
+    await page.getByRole('button', { name: 'Review', exact: true }).click()
     await page
       .getByRole('radiogroup', { name: 'Export format', exact: true })
       .getByRole('radio', { name: 'Social carousel (ZIP)', exact: true })
@@ -1399,7 +1445,7 @@ test.group('Fanzines editor', () => {
     const page = await visit(route('localized.editor', { locale: 'en' }))
     await page.setViewportSize({ width: 1440, height: 900 })
 
-    await page.getByRole('button', { name: 'Review and print', exact: true }).click()
+    await page.getByRole('button', { name: 'Review', exact: true }).click()
     await page
       .getByRole('radiogroup', { name: 'Export format', exact: true })
       .getByRole('radio', { name: 'Social carousel (ZIP)', exact: true })
@@ -1420,7 +1466,7 @@ test.group('Fanzines editor', () => {
     const page = await visit(route('localized.editor', { locale: 'en' }))
     await page.setViewportSize({ width: 1440, height: 900 })
 
-    await page.getByRole('button', { name: 'Review and print', exact: true }).click()
+    await page.getByRole('button', { name: 'Review', exact: true }).click()
     await page
       .getByRole('radiogroup', { name: 'Export format', exact: true })
       .getByRole('radio', { name: 'Social carousel (ZIP)', exact: true })
@@ -1439,7 +1485,7 @@ test.group('Fanzines editor', () => {
     const page = await visit(route('localized.editor', { locale: 'en' }))
     await page.setViewportSize({ width: 1440, height: 900 })
 
-    await page.getByRole('button', { name: 'Review and print', exact: true }).click()
+    await page.getByRole('button', { name: 'Review', exact: true }).click()
     await page
       .getByRole('radiogroup', { name: 'Export format', exact: true })
       .getByRole('radio', { name: 'Social carousel (ZIP)', exact: true })
@@ -1448,7 +1494,7 @@ test.group('Fanzines editor', () => {
 
     await Promise.all([
       page.waitForEvent('download'),
-      page.getByRole('button', { name: 'Download ZIP', exact: true }).click(),
+      page.getByRole('button', { name: 'Download ZIP (5 PNG)', exact: true }).click(),
     ])
     const dialog = page.getByRole('dialog', { name: 'Your carousel ZIP is ready', exact: true })
     await page.assertVisible(dialog)
@@ -1488,7 +1534,7 @@ test.group('Fanzines editor', () => {
     await page.setViewportSize({ width: 1440, height: 900 })
 
     await applyDistinctPageColors(page)
-    await page.getByRole('button', { name: 'Review and print', exact: true }).click()
+    await page.getByRole('button', { name: 'Review', exact: true }).click()
     await page
       .getByRole('radiogroup', { name: 'Export format', exact: true })
       .getByRole('radio', { name: 'Social carousel (ZIP)', exact: true })
@@ -1496,7 +1542,7 @@ test.group('Fanzines editor', () => {
 
     const [download] = await Promise.all([
       page.waitForEvent('download'),
-      page.getByRole('button', { name: 'Download ZIP', exact: true }).click(),
+      page.getByRole('button', { name: 'Download ZIP (5 PNG)', exact: true }).click(),
     ])
     const downloadPath = await download.path()
 
@@ -1551,7 +1597,7 @@ test.group('Fanzines editor', () => {
     await page
       .getByRole('button', { name: 'Add Classic cover to the front cover', exact: true })
       .click()
-    await page.getByRole('button', { name: 'Review and print', exact: true }).click()
+    await page.getByRole('button', { name: 'Review', exact: true }).click()
     await page
       .getByRole('radiogroup', { name: 'Export format', exact: true })
       .getByRole('radio', { name: 'Social carousel (ZIP)', exact: true })
@@ -1564,7 +1610,7 @@ test.group('Fanzines editor', () => {
 
     const [download] = await Promise.all([
       page.waitForEvent('download'),
-      page.getByRole('button', { name: 'Download ZIP', exact: true }).click(),
+      page.getByRole('button', { name: 'Download ZIP (5 PNG)', exact: true }).click(),
     ])
     const downloadPath = await download.path()
 
@@ -1594,7 +1640,7 @@ test.group('Fanzines editor', () => {
     await page
       .getByRole('button', { name: 'Add Classic cover to the front cover', exact: true })
       .click()
-    await page.getByRole('button', { name: 'Review and print', exact: true }).click()
+    await page.getByRole('button', { name: 'Review', exact: true }).click()
     await page
       .getByRole('radiogroup', { name: 'Export format', exact: true })
       .getByRole('radio', { name: 'Social carousel (ZIP)', exact: true })
@@ -1607,7 +1653,7 @@ test.group('Fanzines editor', () => {
 
     const [download] = await Promise.all([
       page.waitForEvent('download'),
-      page.getByRole('button', { name: 'Download ZIP', exact: true }).click(),
+      page.getByRole('button', { name: 'Download ZIP (5 PNG)', exact: true }).click(),
     ])
     const downloadPath = await download.path()
 
@@ -1637,7 +1683,7 @@ test.group('Fanzines editor', () => {
     await page
       .getByRole('button', { name: 'Add Classic cover to the front cover', exact: true })
       .click()
-    await page.getByRole('button', { name: 'Review and print', exact: true }).click()
+    await page.getByRole('button', { name: 'Review', exact: true }).click()
     await page
       .getByRole('radiogroup', { name: 'Export format', exact: true })
       .getByRole('radio', { name: 'Social carousel (ZIP)', exact: true })
@@ -1650,7 +1696,7 @@ test.group('Fanzines editor', () => {
 
     const [download] = await Promise.all([
       page.waitForEvent('download'),
-      page.getByRole('button', { name: 'Download ZIP', exact: true }).click(),
+      page.getByRole('button', { name: 'Download ZIP (5 PNG)', exact: true }).click(),
     ])
     const downloadPath = await download.path()
 
@@ -1675,7 +1721,7 @@ test.group('Fanzines editor', () => {
     await page
       .getByRole('button', { name: 'Add Classic cover to the front cover', exact: true })
       .click()
-    await page.getByRole('button', { name: 'Review and print', exact: true }).click()
+    await page.getByRole('button', { name: 'Review', exact: true }).click()
     await page
       .getByRole('radiogroup', { name: 'Export format', exact: true })
       .getByRole('radio', { name: 'Social carousel (ZIP)', exact: true })
@@ -1683,7 +1729,7 @@ test.group('Fanzines editor', () => {
 
     await Promise.all([
       page.waitForEvent('download'),
-      page.getByRole('button', { name: 'Download ZIP', exact: true }).click(),
+      page.getByRole('button', { name: 'Download ZIP (5 PNG)', exact: true }).click(),
     ])
 
     const dialog = page.getByRole('dialog', { name: 'Your carousel ZIP is ready', exact: true })
@@ -1706,7 +1752,7 @@ test.group('Fanzines editor', () => {
     await page
       .getByRole('button', { name: 'Add Classic cover to the front cover', exact: true })
       .click()
-    await page.getByRole('button', { name: 'Review and print', exact: true }).click()
+    await page.getByRole('button', { name: 'Review', exact: true }).click()
     await page
       .getByRole('radiogroup', { name: 'Export format', exact: true })
       .getByRole('radio', { name: 'Social carousel (ZIP)', exact: true })
@@ -1719,7 +1765,7 @@ test.group('Fanzines editor', () => {
 
     await Promise.all([
       page.waitForEvent('download'),
-      page.getByRole('button', { name: 'Download ZIP', exact: true }).click(),
+      page.getByRole('button', { name: 'Download ZIP (5 PNG)', exact: true }).click(),
     ])
 
     const dialog = page.getByRole('dialog', { name: 'Your carousel ZIP is ready', exact: true })
@@ -1752,7 +1798,7 @@ test.group('Fanzines editor', () => {
     const page = await visit(route('localized.editor', { locale: 'en' }))
     await page.setViewportSize({ width: 1440, height: 900 })
 
-    await page.getByRole('button', { name: 'Review and print', exact: true }).click()
+    await page.getByRole('button', { name: 'Review', exact: true }).click()
     await page.assertVisible(page.getByTestId('sheet-preview'))
 
     const socialOption = page
@@ -1776,7 +1822,7 @@ test.group('Fanzines editor', () => {
     await page.getByRole('button', { name: 'Back to editing', exact: true }).click()
     await page.assertVisible(page.getByRole('heading', { name: 'Front cover', exact: true }))
 
-    await page.getByRole('button', { name: 'Review and print', exact: true }).click()
+    await page.getByRole('button', { name: 'Review', exact: true }).click()
     await page.assertVisible(page.getByTestId('social-preview'))
     await page.assertVisible(page.getByText('Exact export preview · 1:1', { exact: true }))
     await page.assertVisible(
@@ -1788,7 +1834,12 @@ test.group('Fanzines editor', () => {
 
     await page.setViewportSize({ width: 800, height: 900 })
     await page.assertVisible(squareButton)
-    await page.assertVisible(page.getByRole('button', { name: 'Download ZIP', exact: true }))
+    await page.assertVisible(
+      page.getByTestId('editor-topbar').getByRole('button', { name: 'Download ZIP', exact: true })
+    )
+    await page.assertNotExists(
+      page.getByTestId('review-panel').getByRole('button', { name: /Download/i })
+    )
     assert.equal(await socialOption.getAttribute('aria-checked'), 'true')
     assert.equal(await squareButton.getAttribute('aria-pressed'), 'true')
     assert.equal(await paperBackdropButton.getAttribute('aria-pressed'), 'true')
@@ -1861,7 +1912,7 @@ test.group('Fanzines editor', () => {
       .getByRole('radio', { name: 'Kraft', exact: true })
       .click({ force: true })
 
-    await page.getByRole('button', { name: 'Review and print', exact: true }).click()
+    await page.getByRole('button', { name: 'Review', exact: true }).click()
     await page.assertVisible(page.getByTestId('sheet-preview').locator('img'))
 
     const [download] = await Promise.all([
@@ -2034,7 +2085,7 @@ test.group('Fanzines editor', () => {
       .getByRole('radio', { name: 'Risograph', exact: true })
       .click({ force: true })
 
-    await page.getByRole('button', { name: 'Review and print', exact: true }).click()
+    await page.getByRole('button', { name: 'Review', exact: true }).click()
     await page.assertVisible(page.getByTestId('sheet-preview').locator('img'))
 
     const [download] = await Promise.all([
@@ -2208,7 +2259,7 @@ test.group('Fanzines editor', () => {
 
     await page.assertVisible(page.getByText('blue-600x300.png', { exact: true }))
 
-    await page.getByRole('button', { name: 'Review and print', exact: true }).click()
+    await page.getByRole('button', { name: 'Review', exact: true }).click()
     await page
       .getByRole('radiogroup', { name: 'Export format', exact: true })
       .getByRole('radio', { name: 'Digital PDF', exact: true })
@@ -2377,7 +2428,7 @@ test.group('Fanzines templates landing page', () => {
     await page.assertVisible(page.getByText('8 of 8 pages', { exact: true }))
     await page.assertVisible(page.getByText('Starter applied: Recipe zine', { exact: true }))
 
-    await page.getByRole('button', { name: 'Review and print', exact: true }).click()
+    await page.getByRole('button', { name: 'Review', exact: true }).click()
     await page.assertVisible(page.getByRole('heading', { name: 'Review', exact: true }))
 
     const [download] = await Promise.all([
