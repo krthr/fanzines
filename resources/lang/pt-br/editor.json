@@ -1,7 +1,7 @@
 {
   "brand": {
     "title": "Editor de fanzine",
-    "status": "Folha A4 · 8 páginas"
+    "status": "A4 · 8 pág."
   },
   "steps": {
     "label": "Passos para imprimir",
@@ -17,7 +17,6 @@
     "progressLabel": "{filled} de {total} páginas com conteúdo",
     "guides": "Guias",
     "review": "Revisar",
-    "reviewAndPrint": "Revisar e imprimir",
     "backToDesign": "Voltar à edição",
     "download": "Baixar PDF",
     "downloadDigital": "Baixar PDF digital",
@@ -520,6 +519,7 @@
     "readingOrder": "Ordem de leitura correta",
     "formatTitle": "Formato",
     "formatLabel": "Formato de exportação",
+    "downloadZip": "Baixar ZIP (5 PNG)",
     "printFormatTitle": "Imprimir e dobrar (A4)",
     "printFormatHelp": "1 folha A4 para cortar e dobrar.",
     "options": "Opções de impressão",

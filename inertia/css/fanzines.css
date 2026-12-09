@@ -169,7 +169,7 @@ body {
   display: flex;
   min-width: 0;
   align-items: center;
-  gap: 12px;
+  gap: 8px;
 }
 
 .ed-brand-mark {
@@ -204,16 +204,17 @@ body {
 .ed-brand-text {
   display: flex;
   min-width: 0;
-  flex-direction: column;
-  gap: 1px;
+  align-items: baseline;
+  gap: 10px;
 }
 
 .ed-brand-name {
   margin: 0;
+  min-width: 0;
   overflow: hidden;
   color: var(--mc-ink);
   font-family: var(--mc-font-display);
-  font-size: 16px;
+  font-size: 15px;
   font-weight: 700;
   letter-spacing: -0.02em;
   line-height: 20px;
@@ -223,13 +224,20 @@ body {
 
 .ed-brand-status {
   margin: 0;
+  min-width: 0;
   overflow: hidden;
   color: var(--mc-muted);
   font-family: var(--mc-font-mono);
-  font-size: 11px;
-  line-height: 15px;
+  font-size: 11.5px;
+  line-height: 16px;
   text-overflow: ellipsis;
   white-space: nowrap;
+}
+
+@media (max-width: 1179.98px) {
+  .ed-brand-status {
+    display: none;
+  }
 }
 
 @media (max-width: 1023.98px) {
@@ -238,22 +246,8 @@ body {
     padding: 0 12px;
   }
 
-  .ed-brand {
-    gap: 8px;
-  }
-
-  .ed-brand-icon {
-    width: 18px;
-    height: 18px;
-  }
-
   .ed-brand-name {
-    font-size: 15px;
     line-height: 19px;
-  }
-
-  .ed-brand-status {
-    display: none;
   }
 }
 
@@ -300,6 +294,7 @@ body {
 }
 
 .ed-btn-primary .iconify {
+  flex: none;
   width: 16px;
   height: 16px;
 }
@@ -687,6 +682,18 @@ body {
   font-family: var(--mc-font-mono);
   font-size: 11px;
   line-height: 14px;
+}
+
+/* Loading spinner shared across editor export buttons */
+
+.ed-spinning {
+  animation: ed-spin 900ms linear infinite;
+}
+
+@keyframes ed-spin {
+  to {
+    transform: rotate(360deg);
+  }
 }
 
 /* Thin scrollbars inside the panels */

@@ -113,13 +113,9 @@ const activeReviewExportFormat = computed<PdfExportFormat>(() => {
   return digitalLayout.value === 'spreads' ? 'digital_spreads' : 'digital_pages'
 })
 
-const downloadButtonLabel = computed(() => {
-  if (exportMode.value === 'social') return t('editor.topbar.downloadZip')
-  if (exportMode.value === 'digital' && isDesktopLayout.value) {
-    return t('editor.topbar.downloadDigital')
-  }
-  return t('editor.topbar.download')
-})
+const mobileDownloadButtonLabel = computed(() =>
+  exportMode.value === 'social' ? t('editor.topbar.downloadZip') : t('editor.topbar.download')
+)
 const isSocialPreview = computed(() => exportMode.value === 'social')
 const reviewHeading = computed(() =>
   isSocialPreview.value ? t('editor.review.social.previewHeading') : t('editor.review.heading')
@@ -425,7 +421,7 @@ onBeforeUnmount(() => {
       @change="handleFileChange"
     />
 
-    <header class="ed-topbar">
+    <header class="ed-topbar" data-testid="editor-topbar">
       <EditorBrand />
 
       <template v-if="mode === 'design'">
@@ -491,7 +487,7 @@ onBeforeUnmount(() => {
             :class="{ 'is-quiet': filledPageIds.length === 0, 'is-small': !isDesktopLayout }"
             @click="openReview"
           >
-            {{ isDesktopLayout ? t('editor.topbar.reviewAndPrint') : t('editor.topbar.review') }}
+            {{ t('editor.topbar.review') }}
             <Icon name="i-lucide-arrow-right" aria-hidden="true" />
           </button>
         </div>
@@ -501,21 +497,21 @@ onBeforeUnmount(() => {
         <FlowSteps v-if="isDesktopLayout" :current="isPdfReadyOpen ? 3 : 2" />
 
         <div class="topbar-right">
-          <button v-if="isDesktopLayout" type="button" class="back" @click="backToDesign">
+          <button v-if="isDesktopLayout" type="button" class="ed-btn-outline" @click="backToDesign">
             <Icon name="i-lucide-arrow-left" aria-hidden="true" />
             {{ t('editor.topbar.backToDesign') }}
           </button>
           <button
+            v-else
             type="button"
-            class="ed-btn-primary"
-            :class="{ 'is-small': !isDesktopLayout }"
+            class="ed-btn-primary is-small"
             :disabled="isExporting"
             @click="downloadPdf('review')"
           >
-            {{ downloadButtonLabel }}
+            {{ mobileDownloadButtonLabel }}
             <Icon
               :name="isExporting ? 'i-lucide-loader-circle' : 'i-lucide-download'"
-              :class="{ spinning: isExporting }"
+              :class="{ 'ed-spinning': isExporting }"
               aria-hidden="true"
             />
           </button>
@@ -708,7 +704,7 @@ onBeforeUnmount(() => {
 
       <aside v-if="isDesktopLayout" class="inspector ed-light ed-scroll">
         <ElementInspector v-if="mode === 'design'" />
-        <ReviewPanel v-else />
+        <ReviewPanel v-else show-download @download="downloadPdf('review')" />
       </aside>
 
       <template v-else>
@@ -818,40 +814,6 @@ onBeforeUnmount(() => {
   }
 }
 
-.back {
-  display: inline-flex;
-  align-items: center;
-  gap: 6px;
-  padding: 6px 10px;
-  border: 0;
-  border-radius: 4px;
-  background: transparent;
-  color: var(--mc-ink);
-  font-size: 13.5px;
-  font-weight: 600;
-  line-height: 18px;
-  transition: background 160ms ease;
-}
-
-.back:hover {
-  background: var(--mc-surface);
-}
-
-.back .iconify {
-  width: 16px;
-  height: 16px;
-}
-
-.spinning {
-  animation: ed-spin 900ms linear infinite;
-}
-
-@keyframes ed-spin {
-  to {
-    transform: rotate(360deg);
-  }
-}
-
 /* The previewGuides toggle lives in the canvas header on desktop. Tablets keep
    it in the top bar, where it was before; phones never had it. */
 .guides-tablet {
@@ -887,6 +849,11 @@ onBeforeUnmount(() => {
   padding: 20px;
   overflow-y: auto;
   border-left: 1px solid var(--mc-line);
+}
+
+.is-review .inspector {
+  display: flex;
+  flex-direction: column;
 }
 
 .canvas-area {
@@ -1218,14 +1185,25 @@ onBeforeUnmount(() => {
 }
 
 .review-nav .back {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
   padding: 0;
+  border: 0;
+  background: transparent;
+  color: var(--mc-ink);
   font-size: 13.5px;
+  font-weight: 600;
   line-height: 18px;
 }
 
 .review-nav .back:hover {
-  background: transparent;
   text-decoration: underline;
+}
+
+.review-nav .back .iconify {
+  width: 16px;
+  height: 16px;
 }
 
 .review-options {

@@ -10,7 +10,21 @@ import type { SocialCarouselBackdrop } from '~/utils/zine_layout'
 import ZineToggle from '~/components/zine/zine_toggle.vue'
 import Icon from '~/components/ui/icon.vue'
 
-// The right panel in review: readiness checks, export format selector, and format-specific options.
+// The right panel in review: readiness checks, export format selector, format-specific options,
+// and (on desktop) the pinned primary download action.
+const props = withDefaults(
+  defineProps<{
+    showDownload?: boolean
+  }>(),
+  {
+    showDownload: false,
+  }
+)
+
+const emit = defineEmits<{
+  download: []
+}>()
+
 const { t } = useI18n()
 const { state } = useZineStore()
 const { filledPageIds, exportMode, digitalLayout, socialAspect, socialBackdrop, selectExportMode } =
@@ -37,10 +51,15 @@ const socialAspectHelp = computed(() => {
   if (socialAspect.value === '9:16') return t('editor.review.social.storyHelp')
   return t('editor.review.social.portraitHelp')
 })
+const downloadLabel = computed(() => {
+  if (exportMode.value === 'social') return t('editor.review.downloadZip')
+  if (exportMode.value === 'digital') return t('editor.topbar.downloadDigital')
+  return t('editor.topbar.download')
+})
 </script>
 
 <template>
-  <section class="review">
+  <section class="review" data-testid="review-panel">
     <div class="block">
       <h2 class="ed-display">
         {{ t('editor.review.title') }}
@@ -276,16 +295,34 @@ const socialAspectHelp = computed(() => {
       </div>
     </div>
 
-    <p v-if="exportError" class="error" role="alert">
-      <Icon name="i-lucide-triangle-alert" aria-hidden="true" />
-      {{ exportError }}
-    </p>
+    <div v-if="exportError || props.showDownload" class="review-footer">
+      <p v-if="exportError" class="error" role="alert">
+        <Icon name="i-lucide-triangle-alert" aria-hidden="true" />
+        {{ exportError }}
+      </p>
+
+      <button
+        v-if="props.showDownload"
+        type="button"
+        class="ed-btn-primary download-btn"
+        :disabled="isExporting"
+        @click="emit('download')"
+      >
+        {{ downloadLabel }}
+        <Icon
+          :name="isExporting ? 'i-lucide-loader-circle' : 'i-lucide-download'"
+          :class="{ 'ed-spinning': isExporting }"
+          aria-hidden="true"
+        />
+      </button>
+    </div>
   </section>
 </template>
 
 <style scoped>
 .review {
   display: flex;
+  flex: 1 0 auto;
   flex-direction: column;
   gap: 20px;
   color: var(--mc-ink);
@@ -500,5 +537,23 @@ const socialAspectHelp = computed(() => {
   height: 16px;
   margin-top: 1px;
   color: var(--mc-accent-hover);
+}
+
+.review-footer {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  margin-top: auto;
+  padding-top: 4px;
+}
+
+.download-btn {
+  width: 100%;
+  min-height: 44px;
+  height: auto;
+  padding: 10px 16px;
+  border-radius: 6px;
+  font-size: 14px;
+  line-height: 1.25;
 }
 </style>

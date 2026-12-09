@@ -12,7 +12,7 @@ const { t } = useI18n()
 <template>
   <div class="ed-brand">
     <LocalizedLink to="home" class="ed-brand-mark" :aria-label="t('app.homeLabel')">
-      <Icon class="ed-brand-icon" name="i-lucide-scissors" aria-hidden="true" />
+      <Icon class="ed-brand-icon" name="i-lucide-arrow-left" aria-hidden="true" />
     </LocalizedLink>
     <div class="ed-brand-text">
       <h1 class="ed-brand-name">

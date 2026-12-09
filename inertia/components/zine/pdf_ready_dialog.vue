@@ -151,7 +151,7 @@ const calloutText = computed(() => {
             {{ t('editor.ready.downloadAgain') }}
             <Icon
               :name="isExporting ? 'i-lucide-loader-circle' : 'i-lucide-download'"
-              :class="{ 'is-spinning': isExporting }"
+              :class="{ 'ed-spinning': isExporting }"
               aria-hidden="true"
             />
           </button>
@@ -489,16 +489,6 @@ const calloutText = computed(() => {
 .close .iconify {
   width: 17px;
   height: 17px;
-}
-
-.is-spinning {
-  animation: ready-spin 900ms linear infinite;
-}
-
-@keyframes ready-spin {
-  to {
-    transform: rotate(360deg);
-  }
 }
 
 @media (max-width: 1023.98px) {
