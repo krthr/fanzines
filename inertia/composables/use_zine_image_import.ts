@@ -5,8 +5,9 @@ import { useZineAnalytics } from '~/composables/use_zine_analytics'
 import { useZineToast } from '~/composables/use_zine_toast'
 
 // 'file_picker' is the top bar button and a click on an empty page, as before.
-export type ImageInputMethod = 'file_picker' | 'empty_state_button' | 'mobile_bar' | 'drag_drop'
-export type ImageDropTarget = 'canvas' | 'page_tile' | 'shell'
+export type ImageInputMethod =
+  'file_picker' | 'empty_state_button' | 'mobile_bar' | 'drag_drop' | 'shape_inspector'
+export type ImageDropTarget = 'canvas' | 'page_tile' | 'shell' | 'shape'
 
 export type ProcessImageFilesOptions = {
   inputMethod: ImageInputMethod
@@ -15,7 +16,7 @@ export type ProcessImageFilesOptions = {
 }
 
 export function useZineImageImport() {
-  const { state, elementCount, addImageElements } = useZineStore()
+  const { state, elementCount, addImageElements, setShapeImageFill } = useZineStore()
   const { trackZineEvent } = useZineAnalytics()
   const toast = useZineToast()
   const { t } = useI18n()
@@ -91,5 +92,55 @@ export function useZineImageImport() {
     }
   }
 
-  return { processImageFiles }
+  async function applyImageFileToShape(
+    shapeId: string,
+    file: File,
+    options: { inputMethod: 'shape_inspector' | 'drag_drop' }
+  ) {
+    const shape = state.value.elements[shapeId]
+    if (!shape) return false
+
+    const result = await setShapeImageFill(shapeId, file)
+
+    trackZineEvent('zine_images_uploaded', {
+      page_id: shape.pageId,
+      input_method: options.inputMethod,
+      drop_target: options.inputMethod === 'drag_drop' ? 'shape' : undefined,
+      file_count: 1,
+      imported_count: result.ok ? 1 : 0,
+      skipped_count: result.ok ? 0 : 1,
+      failed_count: result.ok ? 0 : 1,
+      overflow_count: 0,
+      large_file_count: result.ok && result.largeFile ? 1 : 0,
+      status: result.ok ? 'succeeded' : 'failed',
+      element_count: elementCount.value,
+    })
+
+    if (!result.ok) {
+      if (result.reason !== 'not-found') {
+        toast.add({
+          color: 'error',
+          title: t('editor.import.failedTitle', 1),
+          description: t('editor.import.failedText', {
+            skipped: formatSkippedCount(1),
+            files: formatSkippedFiles([{ fileName: file.name, reason: result.reason }]),
+          }),
+        })
+      }
+
+      return false
+    }
+
+    if (result.largeFile) {
+      toast.add({
+        color: 'warning',
+        title: t('editor.import.largeTitle', 1),
+        description: t('editor.import.largeText', 1),
+      })
+    }
+
+    return true
+  }
+
+  return { processImageFiles, applyImageFileToShape }
 }

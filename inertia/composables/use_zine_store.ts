@@ -1,13 +1,17 @@
 import { computed, ref } from 'vue'
 import {
   DEFAULT_PAGE_STYLE,
+  NO_PAINT,
   PAGE_IDS,
   TEXT_COLOR_OPTIONS,
+  getElementImageSrc,
+  isFillableShapeElement,
   type ImageBatchInsertResult,
   type ImageBatchSkippedFile,
   type ImageElement,
   type PageId,
   type PageStyle,
+  type ShapeImageFill,
   type ShapeKind,
   type TextElement,
   type ZineElement,
@@ -18,10 +22,14 @@ import { DEFAULT_TEXT_FONT } from '~/utils/zine_fonts'
 import { isDarkBackgroundColor, isDefaultPageStyle } from '~/utils/page_background'
 import { clearCachedHtmlImages, forgetCachedHtmlImage } from '~/utils/zine_image_cache'
 import { PAGE_H, PAGE_W } from '~/utils/zine_layout'
-import { createShapeDraft } from '~/utils/zine_shapes'
+import { DEFAULT_STROKE_WIDTH, createShapeDraft, hasPaint } from '~/utils/zine_shapes'
 
 const MAX_WARN_SIZE = 8 * 1024 * 1024
 const MAX_IMAGE_LONG_EDGE = 2400
+
+export type ShapeImageFillResult =
+  | { ok: true; largeFile: boolean }
+  | { ok: false; reason: 'browser-only' | 'not-image' | 'load-error' | 'not-found' }
 
 export type ZineSnapshot = {
   elements: Record<string, ZineElement>
@@ -30,9 +38,17 @@ export type ZineSnapshot = {
   selectedPageId: PageId
 }
 
+function cloneElement(element: ZineElement): ZineElement {
+  if (isFillableShapeElement(element) && element.fillImage) {
+    return { ...element, fillImage: { ...element.fillImage } }
+  }
+
+  return { ...element }
+}
+
 function cloneElements(elements: Record<string, ZineElement>): Record<string, ZineElement> {
   return Object.fromEntries(
-    Object.entries(elements).map(([id, element]) => [id, { ...element }])
+    Object.entries(elements).map(([id, element]) => [id, cloneElement(element)])
   ) as Record<string, ZineElement>
 }
 
@@ -59,7 +75,8 @@ function clonePageStyles(pageStyles: Record<PageId, PageStyle>): Record<PageId, 
 function collectImageSrcs(elements: Record<string, ZineElement>): Set<string> {
   const srcs = new Set<string>()
   for (const element of Object.values(elements)) {
-    if (element.type === 'image') srcs.add(element.src)
+    const src = getElementImageSrc(element)
+    if (src) srcs.add(src)
   }
   return srcs
 }
@@ -107,14 +124,14 @@ function createInitialZineState(): ZineState {
 
 const zineState = ref<ZineState>(createInitialZineState())
 
-function revokeIfObjectUrl(element?: ZineElement) {
-  if (
-    typeof window !== 'undefined' &&
-    element?.type === 'image' &&
-    element.src.startsWith('blob:')
-  ) {
-    URL.revokeObjectURL(element.src)
+function revokeObjectUrl(src?: string | null) {
+  if (typeof window !== 'undefined' && src?.startsWith('blob:')) {
+    URL.revokeObjectURL(src)
   }
+}
+
+function revokeIfObjectUrl(element?: ZineElement) {
+  revokeObjectUrl(getElementImageSrc(element))
 }
 
 function loadImageFromObjectUrl(src: string): Promise<HTMLImageElement> {
@@ -433,6 +450,116 @@ export function useZineStore() {
     return ids
   }
 
+  function releaseUnusedImageSrc(src: string | null, excludeId?: string) {
+    if (!src) return
+
+    const stillUsed = Object.values(state.value.elements).some(
+      (element) => element.id !== excludeId && getElementImageSrc(element) === src
+    )
+    if (stillUsed) return
+
+    forgetCachedHtmlImage(src)
+    revokeObjectUrl(src)
+  }
+
+  async function setShapeImageFill(id: string, file: File): Promise<ShapeImageFillResult> {
+    if (typeof window === 'undefined') {
+      return { ok: false, reason: 'browser-only' }
+    }
+
+    if (!file.type.startsWith('image/')) {
+      return { ok: false, reason: 'not-image' }
+    }
+
+    const existing = state.value.elements[id]
+    if (!existing || !isFillableShapeElement(existing)) {
+      return { ok: false, reason: 'not-found' }
+    }
+
+    try {
+      const { src, image } = await prepareImageFile(file)
+      const current = state.value.elements[id]
+      if (!current || !isFillableShapeElement(current)) {
+        revokeObjectUrl(src)
+        return { ok: false, reason: 'not-found' }
+      }
+
+      const previousSrc = current.fillImage?.src ?? null
+      const nextFillImage: ShapeImageFill = {
+        src,
+        fileName: file.name,
+        naturalWidth: image.naturalWidth,
+        naturalHeight: image.naturalHeight,
+        filter: current.fillImage?.filter,
+        risographColor: current.fillImage?.risographColor,
+      }
+
+      state.value.elements[id] = {
+        ...current,
+        fill: NO_PAINT,
+        fillImage: nextFillImage,
+      }
+      state.value.selectedElementId = id
+
+      if (previousSrc && previousSrc !== src) {
+        releaseUnusedImageSrc(previousSrc, id)
+      }
+
+      return { ok: true, largeFile: file.size > MAX_WARN_SIZE }
+    } catch {
+      return { ok: false, reason: 'load-error' }
+    }
+  }
+
+  function setShapeColorFill(id: string, fill: string) {
+    const current = state.value.elements[id]
+    if (!current || !isFillableShapeElement(current)) return
+
+    const previousSrc = current.fillImage?.src ?? null
+    state.value.elements[id] = {
+      ...current,
+      fill,
+      fillImage: undefined,
+    }
+
+    releaseUnusedImageSrc(previousSrc, id)
+  }
+
+  function clearShapeImageFill(id: string) {
+    const current = state.value.elements[id]
+    if (!current || !isFillableShapeElement(current) || !current.fillImage) return
+
+    const previousSrc = current.fillImage.src
+    const restoreBorder = !hasPaint(current.stroke)
+
+    state.value.elements[id] = {
+      ...current,
+      fill: NO_PAINT,
+      fillImage: undefined,
+      stroke: restoreBorder ? defaultInkForPage(current.pageId) : current.stroke,
+      strokeWidth:
+        restoreBorder && current.strokeWidth <= 0 ? DEFAULT_STROKE_WIDTH : current.strokeWidth,
+    }
+
+    releaseUnusedImageSrc(previousSrc, id)
+  }
+
+  function updateShapeFillImage(
+    id: string,
+    patch: Partial<Pick<ShapeImageFill, 'filter' | 'risographColor'>>
+  ) {
+    const current = state.value.elements[id]
+    if (!current || !isFillableShapeElement(current) || !current.fillImage) return
+
+    state.value.elements[id] = {
+      ...current,
+      fillImage: {
+        ...current.fillImage,
+        ...patch,
+      },
+    }
+  }
+
   function updateElement(id: string, patch: Partial<ZineElement>) {
     const current = state.value.elements[id]
     if (!current) return
@@ -447,14 +574,12 @@ export function useZineStore() {
     const current = state.value.elements[id]
     if (!current) return
 
-    if (current.type === 'image') {
-      forgetCachedHtmlImage(current.src)
-    }
-    revokeIfObjectUrl(current)
+    const imageSrc = getElementImageSrc(current)
     delete state.value.elements[id]
     state.value.pageElementIds[current.pageId] = state.value.pageElementIds[current.pageId].filter(
       (item) => item !== id
     )
+    releaseUnusedImageSrc(imageSrc)
 
     if (state.value.selectedElementId === id) {
       state.value.selectedElementId = null
@@ -553,9 +678,10 @@ export function useZineStore() {
     const keptSrcs = collectImageSrcs(snapshot.elements)
 
     for (const element of Object.values(state.value.elements)) {
-      if (element.type !== 'image' || keptSrcs.has(element.src)) continue
-      forgetCachedHtmlImage(element.src)
-      revokeIfObjectUrl(element)
+      const src = getElementImageSrc(element)
+      if (!src || keptSrcs.has(src)) continue
+      forgetCachedHtmlImage(src)
+      revokeObjectUrl(src)
     }
 
     state.value.elements = cloneElements(snapshot.elements)
@@ -569,9 +695,10 @@ export function useZineStore() {
     const activeSrcs = collectImageSrcs(state.value.elements)
 
     for (const element of Object.values(snapshot.elements)) {
-      if (element.type !== 'image' || activeSrcs.has(element.src)) continue
-      forgetCachedHtmlImage(element.src)
-      revokeIfObjectUrl(element)
+      const src = getElementImageSrc(element)
+      if (!src || activeSrcs.has(src)) continue
+      forgetCachedHtmlImage(src)
+      revokeObjectUrl(src)
     }
   }
 
@@ -596,6 +723,10 @@ export function useZineStore() {
     addImageElements,
     addTextElement,
     addShapeElement,
+    setShapeImageFill,
+    setShapeColorFill,
+    clearShapeImageFill,
+    updateShapeFillImage,
     addElementDrafts,
     updateElement,
     deleteElement,

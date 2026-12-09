@@ -111,10 +111,20 @@ export type ShapePaint = string
 
 export const NO_PAINT = 'transparent'
 
+export type ShapeImageFill = {
+  src: string
+  fileName?: string
+  naturalWidth: number
+  naturalHeight: number
+  filter?: ImageFilter
+  risographColor?: string
+}
+
 // x/y is the top-left corner of the box the shape is drawn in, like every element.
 export type RectElement = BaseElement & {
   type: 'rect'
   fill: ShapePaint
+  fillImage?: ShapeImageFill
   stroke: ShapePaint
   // In page units.
   strokeWidth: number
@@ -123,6 +133,7 @@ export type RectElement = BaseElement & {
 export type CircleElement = BaseElement & {
   type: 'circle'
   fill: ShapePaint
+  fillImage?: ShapeImageFill
   stroke: ShapePaint
   strokeWidth: number
 }
@@ -152,7 +163,9 @@ export type PatternElement = BaseElement & {
   strokeWidth: number
 }
 
-export type ShapeElement = RectElement | CircleElement | LineElement
+export type FillableShapeElement = RectElement | CircleElement
+
+export type ShapeElement = FillableShapeElement | LineElement
 
 export type ShapeKind = ShapeElement['type']
 
@@ -162,8 +175,19 @@ export type ZineElement = ImageElement | TextElement | ShapeElement | PatternEle
 
 export type ZineElementType = ZineElement['type']
 
+export function isFillableShapeElement(element: ZineElement): element is FillableShapeElement {
+  return element.type === 'rect' || element.type === 'circle'
+}
+
 export function isShapeElement(element: ZineElement): element is ShapeElement {
-  return element.type === 'rect' || element.type === 'circle' || element.type === 'line'
+  return isFillableShapeElement(element) || element.type === 'line'
+}
+
+export function getElementImageSrc(element?: ZineElement): string | null {
+  if (!element) return null
+  if (element.type === 'image') return element.src
+  if (isFillableShapeElement(element) && element.fillImage) return element.fillImage.src
+  return null
 }
 
 type DistributiveOmit<T, K extends PropertyKey> = T extends unknown ? Omit<T, K> : never

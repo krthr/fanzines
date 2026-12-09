@@ -31,6 +31,9 @@ import type { Rect as KonvaRect } from 'konva/lib/shapes/Rect'
 import type { Box, Transformer as KonvaTransformer } from 'konva/lib/shapes/Transformer'
 import {
   PAGE_IDS,
+  getElementImageSrc,
+  isFillableShapeElement,
+  type FillableShapeElement,
   type ImageElement,
   type PageId,
   type TextElement,
@@ -56,6 +59,7 @@ import {
 } from '~/utils/zine_layout'
 import {
   circleNodeConfig,
+  findFillableShapeAtPoint,
   lineNodeConfig,
   patternNodeConfig,
   rectNodeConfig,
@@ -147,8 +151,9 @@ const {
   deleteElement,
 } = useZineStore()
 
-const { processImageFiles } = useZineImageImport()
-const { isDragActive, resetDrag } = useZineDragState()
+const { processImageFiles, applyImageFileToShape } = useZineImageImport()
+const { isDragActive, dragFileCount, dragStartPageId, shapeDropTargetId, resetDrag } =
+  useZineDragState()
 const { isEditingText, facingPageId } = useZineEditorView()
 const { coverPage, containPage, bringForward, sendBackward, removeSelected } =
   useZineElementActions()
@@ -189,14 +194,25 @@ const editingTextElement = computed(() => {
   return element?.type === 'text' ? element : null
 })
 const isEmptyPage = computed(() => currentPageElements.value.length === 0)
-const activeImageSources = computed(
-  () =>
-    new Set(
-      Object.values(state.value.elements)
-        .filter((element): element is ImageElement => element.type === 'image')
-        .map((element) => element.src)
-    )
+const fillableShapesOnPage = computed(() =>
+  currentPageElements.value.filter(isFillableShapeElement)
 )
+const showsShapeDropTargets = computed(
+  () =>
+    isDragActive.value &&
+    dragStartPageId.value === null &&
+    dragFileCount.value !== 0 &&
+    (dragFileCount.value === null || dragFileCount.value === 1) &&
+    fillableShapesOnPage.value.length > 0
+)
+const activeImageSources = computed(() => {
+  const sources = new Set<string>()
+  for (const element of Object.values(state.value.elements)) {
+    const src = getElementImageSrc(element)
+    if (src) sources.add(src)
+  }
+  return sources
+})
 
 const activePageId = computed(() => state.value.selectedPageId)
 const activeSide = computed(() => getPageSide(activePageId.value))
@@ -520,6 +536,59 @@ function interactiveConfig(element: ZineElement) {
   }
 }
 
+function shapeFillImageSource(element: FillableShapeElement) {
+  const fillImage = element.fillImage
+  if (!fillImage) return undefined
+
+  const rawImage = loadedImages.get(fillImage.src)
+  if (!rawImage) return undefined
+
+  return getFilteredImageSource(rawImage, fillImage.src, fillImage.filter, fillImage.risographColor)
+}
+
+function fillableShapeConfig(element: FillableShapeElement) {
+  const fillImageSource = shapeFillImageSource(element)
+  const baseConfig =
+    element.type === 'rect'
+      ? rectNodeConfig(element, fillImageSource)
+      : circleNodeConfig(element, fillImageSource)
+
+  const fallbackFill =
+    element.fillImage && !fillImageSource
+      ? failedImages.has(element.fillImage.src)
+        ? '#f3d9cf'
+        : INK
+      : baseConfig.fill
+
+  return {
+    ...baseConfig,
+    fill: fallbackFill,
+    ...interactiveConfig(element),
+    hitStrokeWidth: Math.max(element.strokeWidth, hitBand.value),
+  }
+}
+
+function shapeDropHighlightConfig(element: FillableShapeElement) {
+  const isHovered = shapeDropTargetId.value === element.id
+  const previewShape: FillableShapeElement = {
+    ...element,
+    fill: isHovered ? 'rgba(210, 90, 54, 0.22)' : 'transparent',
+    fillImage: undefined,
+    stroke: ORANGE,
+    strokeWidth: isHovered ? 3 : 2,
+    opacity: 1,
+  }
+  const baseConfig =
+    previewShape.type === 'rect' ? rectNodeConfig(previewShape) : circleNodeConfig(previewShape)
+
+  return {
+    ...baseConfig,
+    dash: isHovered ? undefined : [8, 6],
+    strokeScaleEnabled: false,
+    listening: false,
+  }
+}
+
 function nodeComponent(element: ZineElement) {
   switch (element.type) {
     case 'image':
@@ -527,7 +596,6 @@ function nodeComponent(element: ZineElement) {
     case 'text':
       return VText
     case 'rect':
-      return VRect
     case 'line':
     case 'circle':
     case 'pattern':
@@ -542,17 +610,8 @@ function nodeConfig(element: ZineElement) {
     case 'text':
       return textConfig(element)
     case 'rect':
-      return {
-        ...rectNodeConfig(element),
-        ...interactiveConfig(element),
-        hitStrokeWidth: Math.max(element.strokeWidth, hitBand.value),
-      }
     case 'circle':
-      return {
-        ...circleNodeConfig(element),
-        ...interactiveConfig(element),
-        hitStrokeWidth: Math.max(element.strokeWidth, hitBand.value),
-      }
+      return fillableShapeConfig(element)
     case 'line':
       return {
         ...lineNodeConfig(element, LINE_BAND_PX / scale.value),
@@ -652,17 +711,57 @@ function isFileDrag(event: DragEvent): boolean {
   return Boolean(event.dataTransfer?.types.includes('Files'))
 }
 
+function pagePointFromDragEvent(event: DragEvent) {
+  const rect = activePageRef.value?.getBoundingClientRect()
+  if (!rect || rect.width <= 0 || rect.height <= 0) return null
+
+  const x = ((event.clientX - rect.left) / rect.width) * PAGE_W
+  const y = ((event.clientY - rect.top) / rect.height) * PAGE_H
+  if (x < 0 || x > PAGE_W || y < 0 || y > PAGE_H) return null
+
+  return { x, y }
+}
+
 function handleCanvasDragOver(event: DragEvent) {
   if (!isFileDrag(event)) return
   event.preventDefault()
+
+  if (!showsShapeDropTargets.value) {
+    shapeDropTargetId.value = null
+    return
+  }
+
+  const point = pagePointFromDragEvent(event)
+  const target = point
+    ? findFillableShapeAtPoint(currentPageElements.value, point.x, point.y)
+    : null
+  shapeDropTargetId.value = target?.id ?? null
+}
+
+function handleCanvasDragLeave(event: DragEvent) {
+  if (!isFileDrag(event)) return
+  if (containerRef.value?.contains(event.relatedTarget as Node | null)) return
+  shapeDropTargetId.value = null
 }
 
 function handleCanvasDrop(event: DragEvent) {
   if (!isFileDrag(event)) return
   event.preventDefault()
   event.stopPropagation()
-  resetDrag()
+
   const files = Array.from(event.dataTransfer?.files ?? [])
+  const point = files.length === 1 ? pagePointFromDragEvent(event) : null
+  const targetShape = point
+    ? findFillableShapeAtPoint(currentPageElements.value, point.x, point.y)
+    : null
+
+  resetDrag()
+
+  if (targetShape && files.length === 1) {
+    void applyImageFileToShape(targetShape.id, files[0], { inputMethod: 'drag_drop' })
+    return
+  }
+
   void processImageFiles(files, { inputMethod: 'drag_drop', dropTarget: 'canvas' })
 }
 
@@ -996,13 +1095,10 @@ function handleWindowKeydown(event: KeyboardEvent) {
 
 function loadCanvasImages() {
   pruneCanvasImageMaps()
-  const images = currentPageElements.value.filter(
-    (element): element is ImageElement => element.type === 'image'
-  )
 
-  for (const element of images) {
-    const src = element.src
-    if (loadedImages.has(src) || failedImages.has(src)) continue
+  for (const element of currentPageElements.value) {
+    const src = getElementImageSrc(element)
+    if (!src || loadedImages.has(src) || failedImages.has(src)) continue
 
     loadCachedHtmlImage(src)
       .then((image) => {
@@ -1200,6 +1296,7 @@ defineExpose({
     class="canvas"
     :class="{ 'is-compact': compact }"
     @dragover="handleCanvasDragOver"
+    @dragleave="handleCanvasDragLeave"
     @drop="handleCanvasDrop"
     @mouseleave="handleCanvasMouseLeave"
   >
@@ -1264,6 +1361,13 @@ defineExpose({
                   @dblclick="(event: KonvaEvent) => handleElementDoubleClick(element, event)"
                   @dbltap="(event: KonvaEvent) => handleElementDoubleClick(element, event)"
                 />
+                <template v-if="showsShapeDropTargets">
+                  <VShape
+                    v-for="shape in fillableShapesOnPage"
+                    :key="`drop-target-${shape.id}`"
+                    :config="shapeDropHighlightConfig(shape)"
+                  />
+                </template>
               </VGroup>
 
               <VRect v-if="state.previewGuides" :config="safeMarginConfig" />

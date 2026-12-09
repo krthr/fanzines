@@ -2,12 +2,15 @@ import type { Context } from 'konva/lib/Context'
 import type { Shape } from 'konva/lib/Shape'
 import {
   NO_PAINT,
+  isFillableShapeElement,
   type CircleElement,
+  type FillableShapeElement,
   type LineElement,
   type PatternElement,
   type PatternKind,
   type RectElement,
   type ShapeKind,
+  type ZineElement,
   type ZineElementDraft,
 } from '../types/zine.js'
 import { PAGE_H, PAGE_W, mmToUnits } from './zine_layout.js'
@@ -26,8 +29,78 @@ export const GRID_GREY = '#d6d2ca'
 
 export const DEFAULT_STROKE_WIDTH = mmToUnits(0.5)
 
+export type ShapeImageSource = HTMLImageElement | HTMLCanvasElement
+
 export function hasPaint(paint: string | undefined): paint is string {
   return Boolean(paint) && paint !== NO_PAINT
+}
+
+export function hasShapeFill(element: Pick<FillableShapeElement, 'fill' | 'fillImage'>): boolean {
+  return hasPaint(element.fill) || Boolean(element.fillImage?.src)
+}
+
+// Centered "cover" box: fills the shape completely while keeping the image's aspect ratio.
+export function getCoverImageBox(
+  imageWidth: number,
+  imageHeight: number,
+  boxWidth: number,
+  boxHeight: number
+) {
+  if (imageWidth <= 0 || imageHeight <= 0 || boxWidth <= 0 || boxHeight <= 0) {
+    return { x: 0, y: 0, width: boxWidth, height: boxHeight }
+  }
+
+  const scale = Math.max(boxWidth / imageWidth, boxHeight / imageHeight)
+  const width = imageWidth * scale
+  const height = imageHeight * scale
+
+  return {
+    x: (boxWidth - width) / 2,
+    y: (boxHeight - height) / 2,
+    width,
+    height,
+  }
+}
+
+export function isPointInFillableShape(
+  element: Pick<FillableShapeElement, 'type' | 'x' | 'y' | 'width' | 'height' | 'rotation'>,
+  pageX: number,
+  pageY: number
+): boolean {
+  if (element.width <= 0 || element.height <= 0) return false
+
+  const dx = pageX - element.x
+  const dy = pageY - element.y
+  const radians = (-element.rotation * Math.PI) / 180
+  const cos = Math.cos(radians)
+  const sin = Math.sin(radians)
+  const localX = dx * cos - dy * sin
+  const localY = dx * sin + dy * cos
+
+  if (element.type === 'rect') {
+    return localX >= 0 && localX <= element.width && localY >= 0 && localY <= element.height
+  }
+
+  const rx = element.width / 2
+  const ry = element.height / 2
+  const nx = (localX - rx) / rx
+  const ny = (localY - ry) / ry
+
+  return nx * nx + ny * ny <= 1
+}
+
+export function findFillableShapeAtPoint(
+  elements: ZineElement[],
+  pageX: number,
+  pageY: number
+): FillableShapeElement | null {
+  for (let index = elements.length - 1; index >= 0; index--) {
+    const element = elements[index]
+    if (!isFillableShapeElement(element)) continue
+    if (isPointInFillableShape(element, pageX, pageY)) return element
+  }
+
+  return null
 }
 
 // What "+ Shape" adds: centred on the page, an ink outline with no fill.
@@ -155,27 +228,28 @@ function boxConfig(element: NodeBox) {
 // With no fill, the fill is switched off rather than made transparent: Konva would
 // still count the inside of the shape as hit, and an empty frame would catch every
 // click meant for what lies under it.
-function paintConfig(element: RectElement | CircleElement) {
+function paintConfig(element: FillableShapeElement, fillImageSource?: ShapeImageSource) {
+  const hasImageFill = Boolean(element.fillImage?.src)
   const filled = hasPaint(element.fill)
   const stroked = hasPaint(element.stroke)
 
   return {
-    fill: filled ? element.fill : undefined,
-    fillEnabled: filled,
+    fill: hasImageFill ? undefined : filled ? element.fill : undefined,
+    fillEnabled: hasImageFill || filled,
+    fillImageSource,
     stroke: stroked ? element.stroke : undefined,
     strokeEnabled: stroked,
     strokeWidth: element.strokeWidth,
   }
 }
 
-export function rectNodeConfig(element: RectElement) {
-  return { ...boxConfig(element), ...paintConfig(element) }
+function traceRectPath(context: Context, width: number, height: number) {
+  context.beginPath()
+  context.rect(0, 0, width, height)
+  context.closePath()
 }
 
-function drawEllipse(context: Context, shape: Shape) {
-  const width = shape.width()
-  const height = shape.height()
-
+function traceEllipsePath(context: Context, width: number, height: number) {
   context.beginPath()
   context.ellipse(
     width / 2,
@@ -187,13 +261,86 @@ function drawEllipse(context: Context, shape: Shape) {
     Math.PI * 2
   )
   context.closePath()
+}
+
+function getImageSourceDimensions(source: ShapeImageSource) {
+  if ('naturalWidth' in source) {
+    return {
+      width: source.naturalWidth || source.width,
+      height: source.naturalHeight || source.height,
+    }
+  }
+
+  return { width: source.width, height: source.height }
+}
+
+function drawFilledShape(
+  context: Context,
+  shape: Shape,
+  tracePath: (context: Context, width: number, height: number) => void
+) {
+  const width = shape.width()
+  const height = shape.height()
+  const image = shape.getAttr('fillImageSource') as ShapeImageSource | undefined
+
+  if (image) {
+    const dims = getImageSourceDimensions(image)
+    const cover = getCoverImageBox(dims.width, dims.height, width, height)
+
+    context.save()
+    tracePath(context, width, height)
+    context.clip()
+    context.drawImage(image, cover.x, cover.y, cover.width, cover.height)
+    context.restore()
+
+    if (shape.hasStroke()) {
+      tracePath(context, width, height)
+      context.strokeShape(shape)
+    }
+
+    return
+  }
+
+  tracePath(context, width, height)
   context.fillStrokeShape(shape)
+}
+
+function drawRect(context: Context, shape: Shape) {
+  drawFilledShape(context, shape, traceRectPath)
+}
+
+function hitRect(context: Context, shape: Shape) {
+  traceRectPath(context, shape.width(), shape.height())
+  context.fillStrokeShape(shape)
+}
+
+function drawEllipse(context: Context, shape: Shape) {
+  drawFilledShape(context, shape, traceEllipsePath)
+}
+
+function hitEllipse(context: Context, shape: Shape) {
+  traceEllipsePath(context, shape.width(), shape.height())
+  context.fillStrokeShape(shape)
+}
+
+export function rectNodeConfig(element: RectElement, fillImageSource?: ShapeImageSource) {
+  return {
+    ...boxConfig(element),
+    ...paintConfig(element, fillImageSource),
+    sceneFunc: drawRect,
+    hitFunc: hitRect,
+  }
 }
 
 // A Konva.Shape rather than a Konva.Ellipse: the ellipse is drawn inside its box, so it
 // moves, rotates and resizes from the top-left corner like every other element.
-export function circleNodeConfig(element: CircleElement) {
-  return { ...boxConfig(element), ...paintConfig(element), sceneFunc: drawEllipse }
+export function circleNodeConfig(element: CircleElement, fillImageSource?: ShapeImageSource) {
+  return {
+    ...boxConfig(element),
+    ...paintConfig(element, fillImageSource),
+    sceneFunc: drawEllipse,
+    hitFunc: hitEllipse,
+  }
 }
 
 function drawLine(context: Context, shape: Shape) {

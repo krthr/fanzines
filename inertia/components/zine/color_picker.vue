@@ -53,6 +53,7 @@ const currentHex = computed(() => parseHex(color.value))
 const isNone = computed(() => color.value === NO_PAINT)
 const isCustom = computed(
   () =>
+    Boolean(color.value) &&
     !isNone.value &&
     !activePresets.value.some((preset) => preset.toLowerCase() === color.value.toLowerCase())
 )
