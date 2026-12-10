@@ -3,7 +3,12 @@ import { resolve } from 'node:path'
 import { test } from '@japa/runner'
 import { FONT_OPTIONS, IMAGE_FILTERS } from '../types/zine.js'
 import { parseHex } from '../utils/page_background.js'
-import { PAGE_LAYOUTS, PAGE_LAYOUT_CATEGORIES, getPageLayout } from '../utils/page_layouts.js'
+import {
+  PAGE_LAYOUTS,
+  PAGE_LAYOUT_CATEGORIES,
+  TEMPLATE_PLACEHOLDER_IMAGE_SRCS,
+  getPageLayout,
+} from '../utils/page_layouts.js'
 import { PAGE_H, PAGE_W, SAFE_MARGIN, getRotatedBounds } from '../utils/zine_layout.js'
 import { MIN_PATTERN_SPACING, hasPaint } from '../utils/zine_shapes.js'
 import { interpolateSampleCopy, loadLocaleLayouts } from './helpers.js'
@@ -113,9 +118,14 @@ test.group('pageLayouts', () => {
               `${localeName}/${layout.id}: missing public asset "${draft.fillImage.src}"`
             )
             assert.include(
+              TEMPLATE_PLACEHOLDER_IMAGE_SRCS,
+              draft.fillImage.src,
+              `${localeName}/${layout.id}: missing "${draft.fillImage.src}" from TEMPLATE_PLACEHOLDER_IMAGE_SRCS`
+            )
+            assert.notInclude(
               swSource,
               `'${draft.fillImage.src}'`,
-              `${localeName}/${layout.id}: missing "${draft.fillImage.src}" from public/sw.js PRECACHE_URLS`
+              `${localeName}/${layout.id}: "${draft.fillImage.src}" should be warmed in the editor, not precached on landing install`
             )
             if (draft.fillImage.filter) {
               assert.include(IMAGE_FILTERS, draft.fillImage.filter)

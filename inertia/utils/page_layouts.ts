@@ -103,6 +103,10 @@ const TEMPLATE_PLACEHOLDER_IMAGES = {
   },
 } as const satisfies Record<string, TemplatePlaceholderAsset>
 
+export const TEMPLATE_PLACEHOLDER_IMAGE_SRCS = Object.values(TEMPLATE_PLACEHOLDER_IMAGES).map(
+  (image) => image.src
+)
+
 const mm = mmToUnits
 const PT_PER_MM = 72 / 25.4
 

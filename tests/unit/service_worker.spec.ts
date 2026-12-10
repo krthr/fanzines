@@ -47,4 +47,77 @@ test.group('Service worker route allowlist', () => {
         `Unexpected match for ${path}`
       )
     })
+
+  test('warms same-origin build assets into ASSETS_CACHE and images into STATIC_CACHE', async ({
+    assert,
+  }) => {
+    const source = await readFile(app.publicPath('sw.js'), 'utf8')
+    const stores = new Map<string, Map<string, unknown>>()
+    const fetchedUrls: string[] = []
+
+    const sandbox: Record<string, unknown> = {
+      URL,
+      Response,
+      caches: {
+        open: async (name: string) => {
+          let store = stores.get(name)
+          if (!store) {
+            store = new Map<string, unknown>()
+            stores.set(name, store)
+          }
+          return {
+            match: async (key: string) => store.get(key),
+            put: async (key: string, value: unknown) => {
+              store.set(key, value)
+            },
+            keys: async () => Array.from(store.keys()),
+            delete: async (key: string) => store.delete(key),
+          }
+        },
+      },
+      fetch: async (url: string) => {
+        fetchedUrls.push(url)
+        return {
+          ok: true,
+          status: 200,
+          type: 'basic',
+          clone() {
+            return this
+          },
+        }
+      },
+      self: {
+        location: { origin: 'https://fanzines.app' },
+        addEventListener: () => {},
+      },
+    }
+
+    const script = `${source}\n;globalThis.__testExports = { ASSETS_CACHE, STATIC_CACHE, warmAssets }`
+    vm.runInNewContext(script, sandbox)
+
+    const { ASSETS_CACHE, STATIC_CACHE, warmAssets } = sandbox.__testExports as {
+      ASSETS_CACHE: string
+      STATIC_CACHE: string
+      warmAssets: (urls: string[]) => Promise<void>
+    }
+
+    await warmAssets([
+      '/assets/home-abc.js',
+      '/images/house/cover-240.webp',
+      '/images/house/cover-240.webp',
+      'https://cdn.example.com/images/house/cover-240.webp',
+      '/login',
+    ])
+
+    assert.deepEqual(Array.from(stores.get(ASSETS_CACHE)?.keys() ?? []), [
+      'https://fanzines.app/assets/home-abc.js',
+    ])
+    assert.deepEqual(Array.from(stores.get(STATIC_CACHE)?.keys() ?? []), [
+      'https://fanzines.app/images/house/cover-240.webp',
+    ])
+    assert.deepEqual(fetchedUrls, [
+      'https://fanzines.app/assets/home-abc.js',
+      'https://fanzines.app/images/house/cover-240.webp',
+    ])
+  })
 })

@@ -1,22 +1,27 @@
 <script setup lang="ts">
-import { onMounted, ref, type CSSProperties } from 'vue'
+import { computed, onMounted, ref, type CSSProperties } from 'vue'
 import { useI18n } from '~/composables/use_i18n'
 import SheetImpositionDiagram from '~/components/sheet_imposition_diagram.vue'
+import { HOUSE_ZINE_IMAGES, HOUSE_ZINE_SIZES, type HousePageSize } from '~/utils/house_zine_images'
 import { getPageTextureDataUrl } from '~/utils/page_background'
 
 export type HousePageNumber = 1 | 2 | 3 | 4 | 5 | 6 | 7 | 8
 
-withDefaults(
+const props = withDefaults(
   defineProps<{
     pageNumber: HousePageNumber
     flipped?: boolean
+    size?: HousePageSize
   }>(),
   {
     flipped: false,
+    size: 'pliego',
   }
 )
 
 const { t } = useI18n()
+
+const imageSizes = computed(() => HOUSE_ZINE_SIZES[props.size])
 
 const grainStyle = ref<CSSProperties>({})
 
@@ -44,12 +49,14 @@ onMounted(() => {
     <template v-if="pageNumber === 1">
       <div class="hz-photo-wrap">
         <img
-          src="/images/house/cover.webp"
+          :src="HOUSE_ZINE_IMAGES.cover.src"
+          :srcset="HOUSE_ZINE_IMAGES.cover.srcset"
+          :sizes="imageSizes.photo"
           :alt="t('home.houseZine.p1PhotoAlt')"
-          width="960"
-          height="1708"
+          :width="HOUSE_ZINE_IMAGES.cover.width"
+          :height="HOUSE_ZINE_IMAGES.cover.height"
           loading="eager"
-          fetchpriority="high"
+          :fetchpriority="size === 'pliego' ? 'high' : undefined"
           decoding="async"
         />
       </div>
@@ -81,10 +88,12 @@ onMounted(() => {
           <span class="hz-mini-cover is-accent" />
           <span class="hz-mini-cover is-photo">
             <img
-              src="/images/house/arch.webp"
+              :src="HOUSE_ZINE_IMAGES.arch.src"
+              :srcset="HOUSE_ZINE_IMAGES.arch.srcset"
+              :sizes="imageSizes.miniCover"
               alt=""
-              width="480"
-              height="640"
+              :width="HOUSE_ZINE_IMAGES.arch.width"
+              :height="HOUSE_ZINE_IMAGES.arch.height"
               loading="lazy"
               decoding="async"
             />
@@ -98,10 +107,12 @@ onMounted(() => {
     <template v-else-if="pageNumber === 4">
       <div class="hz-photo-wrap">
         <img
-          src="/images/house/market.webp"
+          :src="HOUSE_ZINE_IMAGES.market.src"
+          :srcset="HOUSE_ZINE_IMAGES.market.srcset"
+          :sizes="imageSizes.photo"
           :alt="t('home.houseZine.p4PhotoAlt')"
-          width="1040"
-          height="832"
+          :width="HOUSE_ZINE_IMAGES.market.width"
+          :height="HOUSE_ZINE_IMAGES.market.height"
           loading="lazy"
           decoding="async"
         />
@@ -150,10 +161,12 @@ onMounted(() => {
     <template v-else-if="pageNumber === 7">
       <div class="hz-photo-wrap">
         <img
-          src="/images/house/bar.webp"
+          :src="HOUSE_ZINE_IMAGES.bar.src"
+          :srcset="HOUSE_ZINE_IMAGES.bar.srcset"
+          :sizes="imageSizes.photo"
           :alt="t('home.houseZine.p7PhotoAlt')"
-          width="960"
-          height="768"
+          :width="HOUSE_ZINE_IMAGES.bar.width"
+          :height="HOUSE_ZINE_IMAGES.bar.height"
           loading="lazy"
           decoding="async"
         />

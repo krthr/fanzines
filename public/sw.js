@@ -1,5 +1,5 @@
 const CACHE_PREFIX = 'fanzines-'
-const CACHE_VERSION = 'v3'
+const CACHE_VERSION = 'v4'
 
 const STATIC_CACHE = `${CACHE_PREFIX}static-${CACHE_VERSION}`
 const ASSETS_CACHE = `${CACHE_PREFIX}assets-${CACHE_VERSION}`
@@ -7,13 +7,7 @@ const PAGES_CACHE = `${CACHE_PREFIX}pages-${CACHE_VERSION}`
 const INERTIA_CACHE = `${CACHE_PREFIX}inertia-${CACHE_VERSION}`
 const FONTS_CACHE = `${CACHE_PREFIX}fonts-${CACHE_VERSION}`
 
-const ACTIVE_CACHES = new Set([
-  STATIC_CACHE,
-  ASSETS_CACHE,
-  PAGES_CACHE,
-  INERTIA_CACHE,
-  FONTS_CACHE,
-])
+const ACTIVE_CACHES = new Set([STATIC_CACHE, ASSETS_CACHE, PAGES_CACHE, INERTIA_CACHE, FONTS_CACHE])
 
 const PRECACHE_URLS = [
   '/offline.html',
@@ -25,16 +19,6 @@ const PRECACHE_URLS = [
   '/icons/icon-maskable-512.png',
   '/images/fold-guide.webp',
   '/images/fold-guide-en.webp',
-  '/images/house/cover.webp',
-  '/images/house/market.webp',
-  '/images/house/bar.webp',
-  '/images/house/arch.webp',
-  '/images/templates/botanical-specimen.webp',
-  '/images/templates/comic-action.webp',
-  '/images/templates/photo-street.webp',
-  '/images/templates/photo-sunlit.webp',
-  '/images/templates/recipe-kitchen.webp',
-  '/images/templates/storybook-scene.webp',
 ]
 
 const MAX_ASSETS_ENTRIES = 120
@@ -113,7 +97,8 @@ async function warmHtmlRoute(pathname) {
 }
 
 async function warmAssets(urls) {
-  const cache = await caches.open(ASSETS_CACHE)
+  const assetsCache = await caches.open(ASSETS_CACHE)
+  const staticCache = await caches.open(STATIC_CACHE)
 
   for (const rawUrl of urls.slice(0, MAX_ASSETS_ENTRIES)) {
     if (typeof rawUrl !== 'string') {
@@ -127,10 +112,17 @@ async function warmAssets(urls) {
       continue
     }
 
-    if (assetUrl.origin !== self.location.origin || !assetUrl.pathname.startsWith('/assets/')) {
+    if (assetUrl.origin !== self.location.origin) {
       continue
     }
 
+    const isBuildAsset = assetUrl.pathname.startsWith('/assets/')
+    const isImageAsset = assetUrl.pathname.startsWith('/images/')
+    if (!isBuildAsset && !isImageAsset) {
+      continue
+    }
+
+    const cache = isBuildAsset ? assetsCache : staticCache
     const existing = await cache.match(assetUrl.href)
     if (existing) {
       continue
@@ -290,9 +282,7 @@ self.addEventListener('activate', (event) => {
     caches
       .keys()
       .then((keys) => {
-        const stale = keys.filter(
-          (key) => key.startsWith(CACHE_PREFIX) && !ACTIVE_CACHES.has(key)
-        )
+        const stale = keys.filter((key) => key.startsWith(CACHE_PREFIX) && !ACTIVE_CACHES.has(key))
         return Promise.all(stale.map((key) => caches.delete(key)))
       })
       .then(() => self.clients.claim())
@@ -366,10 +356,7 @@ self.addEventListener('fetch', (event) => {
   }
 
   if (request.headers.get('X-Inertia') === 'true') {
-    if (
-      !CACHEABLE_PAGE_PATH.test(url.pathname) ||
-      request.headers.get('X-Inertia-Partial-Data')
-    ) {
+    if (!CACHEABLE_PAGE_PATH.test(url.pathname) || request.headers.get('X-Inertia-Partial-Data')) {
       return
     }
 

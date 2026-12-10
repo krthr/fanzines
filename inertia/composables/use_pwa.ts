@@ -101,7 +101,10 @@ function collectLoadedAssetUrls(): string[] {
   for (const entry of performance.getEntriesByType('resource')) {
     try {
       const url = new URL(entry.name)
-      if (url.origin === window.location.origin && url.pathname.startsWith('/assets/')) {
+      if (
+        url.origin === window.location.origin &&
+        (url.pathname.startsWith('/assets/') || url.pathname.startsWith('/images/'))
+      ) {
         urls.add(url.href)
       }
     } catch {
@@ -121,7 +124,7 @@ function resolveServiceWorkerUrl(): string | null {
   return meta?.content || null
 }
 
-export async function warmLoadedAssets() {
+export async function warmLoadedAssets(extraUrls: readonly string[] = []) {
   if (typeof window === 'undefined' || !('serviceWorker' in navigator)) {
     return
   }
@@ -137,12 +140,20 @@ export async function warmLoadedAssets() {
       return
     }
 
-    const assetUrls = collectLoadedAssetUrls()
-    if (assetUrls.length === 0) {
+    const assetUrls = new Set(collectLoadedAssetUrls())
+    for (const rawUrl of extraUrls) {
+      try {
+        assetUrls.add(new URL(rawUrl, window.location.origin).href)
+      } catch {
+        continue
+      }
+    }
+
+    if (assetUrls.size === 0) {
       return
     }
 
-    worker.postMessage({ type: 'WARM_ASSETS', urls: assetUrls })
+    worker.postMessage({ type: 'WARM_ASSETS', urls: Array.from(assetUrls) })
   } catch {
     // Ignore warming failures in restricted contexts.
   }
