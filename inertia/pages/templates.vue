@@ -270,7 +270,7 @@ async function downloadBlankTemplate() {
                 :key="`featured-${pageNum}`"
                 class="featured-page-slot"
               >
-                <HouseZinePage :page-number="pageNum" />
+                <HouseZinePage :page-number="pageNum" size="featured" />
               </div>
             </div>
           </div>
@@ -324,6 +324,7 @@ async function downloadBlankTemplate() {
                       :elements="starter.leftElements"
                       :background-color="starter.leftBackgroundColor"
                       :texture="starter.leftTexture"
+                      defer-images
                     />
                     <span class="spread-page-label">{{ starter.leftPageLabel }}</span>
                   </div>
@@ -332,6 +333,7 @@ async function downloadBlankTemplate() {
                       :elements="starter.rightElements"
                       :background-color="starter.rightBackgroundColor"
                       :texture="starter.rightTexture"
+                      defer-images
                     />
                     <span class="spread-page-label">{{ starter.rightPageLabel }}</span>
                   </div>

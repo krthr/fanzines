@@ -7,8 +7,8 @@ import {
   type ZineElement,
   type ZineElementDraft,
   type ZineState,
-} from '~/types/zine'
-import { PAGE_H, PAGE_W, SAFE_MARGIN } from '~/utils/zine_layout'
+} from '../types/zine.js'
+import { PAGE_H, PAGE_W, SAFE_MARGIN } from './zine_layout.js'
 
 export const HOUSE_ZINE_TEMPLATE_ID = 'house' as const
 

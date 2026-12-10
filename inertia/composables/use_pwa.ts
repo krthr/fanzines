@@ -101,7 +101,10 @@ function collectLoadedAssetUrls(): string[] {
   for (const entry of performance.getEntriesByType('resource')) {
     try {
       const url = new URL(entry.name)
-      if (url.origin === window.location.origin && url.pathname.startsWith('/assets/')) {
+      if (
+        url.origin === window.location.origin &&
+        (url.pathname.startsWith('/assets/') || url.pathname.startsWith('/images/'))
+      ) {
         urls.add(url.href)
       }
     } catch {

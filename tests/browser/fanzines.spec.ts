@@ -174,6 +174,71 @@ test.group('Fanzines landing and locale switching', () => {
     assert.isAbove(statSync(downloadPath!).size, 1000)
   })
 
+  test('loads compact responsive house images and defers below-the-fold template SVG images on mobile', async ({
+    browser,
+    route,
+    cleanup,
+    assert,
+  }) => {
+    const mobileContext = await browser.newContext({
+      baseURL: `http://${process.env.HOST}:${process.env.PORT}`,
+      viewport: { width: 412, height: 823 },
+      deviceScaleFactor: 2,
+    })
+    cleanup(() => mobileContext.close())
+
+    const page = await mobileContext.newPage()
+    const requestedImages = new Set<string>()
+    page.on('request', (request) => {
+      const { pathname } = new URL(request.url())
+      if (pathname.startsWith('/images/')) {
+        requestedImages.add(pathname)
+      }
+    })
+
+    await page.goto(route('home'))
+    await page.waitForLoadState('networkidle')
+
+    const preload = page.locator('head link[rel="preload"][as="image"]')
+    const coverImg = page.locator('.pliego-sheet .is-p1 img').first()
+    assert.equal(await preload.getAttribute('imagesrcset'), await coverImg.getAttribute('srcset'))
+    assert.equal(await preload.getAttribute('imagesizes'), await coverImg.getAttribute('sizes'))
+    assert.notEqual(await preload.getAttribute('href'), '/images/house/cover.webp')
+
+    assert.isTrue(requestedImages.has('/images/house/cover-240.webp'))
+    assert.isTrue(requestedImages.has('/images/house/bar-240.webp'))
+    assert.isTrue(requestedImages.has('/images/house/arch-120.webp'))
+    assert.isTrue(requestedImages.has('/images/house/market-240.webp'))
+
+    assert.isFalse(requestedImages.has('/images/house/cover.webp'))
+    assert.isFalse(requestedImages.has('/images/house/bar.webp'))
+    assert.isFalse(requestedImages.has('/images/house/arch.webp'))
+    assert.isFalse(requestedImages.has('/images/house/market.webp'))
+
+    assert.isFalse(requestedImages.has('/images/templates/photo-sunlit.webp'))
+    assert.isFalse(requestedImages.has('/images/templates/recipe-kitchen.webp'))
+    assert.isFalse(requestedImages.has('/images/templates/botanical-specimen.webp'))
+
+    for (const expected of [
+      { index: 0, href: '/images/templates/photo-sunlit.webp' },
+      { index: 1, href: '/images/templates/recipe-kitchen.webp' },
+      { index: 3, href: '/images/templates/botanical-specimen.webp' },
+    ]) {
+      const card = page.locator('.templates-band .tpl-card').nth(expected.index)
+      await card.scrollIntoViewIfNeeded()
+      await card.locator(`svg image[href="${expected.href}"]`).waitFor({ state: 'attached' })
+    }
+
+    const closingImg = page.locator('.closing-photo img')
+    await closingImg.scrollIntoViewIfNeeded()
+    await page.waitForLoadState('networkidle')
+    const closingCurrentSrc = await closingImg.evaluate(
+      (element) => (element as { currentSrc: string }).currentSrc
+    )
+    assert.isTrue(closingCurrentSrc.endsWith('/images/house/market-760.webp'))
+    assert.isFalse(requestedImages.has('/images/house/market.webp'))
+  })
+
   test('serves static SEO files and omits removed starter-kit auth routes', async ({
     visit,
     route,

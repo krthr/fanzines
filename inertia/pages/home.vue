@@ -18,6 +18,11 @@ import { getPageLayout, type PageLayoutId } from '~/utils/page_layouts'
 import { toLines } from '~/utils/text_lines'
 import { getTemplatePageStyles, getZineTemplate, type ZineTemplateId } from '~/utils/zine_templates'
 import { buildHouseZineCopy, createHouseZineState } from '~/utils/house_zine_pdf'
+import {
+  HOUSE_ZINE_CLOSING_MARKET,
+  HOUSE_ZINE_IMAGES,
+  HOUSE_ZINE_SIZES,
+} from '~/utils/house_zine_images'
 
 defineOptions({ layout: FanzinesLayout })
 
@@ -245,7 +250,14 @@ async function downloadHouseSheet() {
     :social-description="t('home.seo.socialDescription')"
     :image-alt="t('home.seo.imageAlt')"
   >
-    <link rel="preload" as="image" href="/images/house/cover.webp" fetchpriority="high" />
+    <link
+      rel="preload"
+      as="image"
+      :href="HOUSE_ZINE_IMAGES.cover.src"
+      :imagesrcset="HOUSE_ZINE_IMAGES.cover.srcset"
+      :imagesizes="HOUSE_ZINE_SIZES.pliego.photo"
+      fetchpriority="high"
+    />
   </SeoHead>
 
   <div class="home-page">
@@ -425,7 +437,7 @@ async function downloadHouseSheet() {
                         :key="`reader-${pageNum}`"
                         class="reader-page"
                       >
-                        <HouseZinePage :page-number="pageNum" />
+                        <HouseZinePage :page-number="pageNum" size="reader" />
                       </div>
                       <span
                         v-if="currentSpread.pages.length === 2"
@@ -463,7 +475,7 @@ async function downloadHouseSheet() {
                   >
                     <span class="reader-thumb-sheet" aria-hidden="true">
                       <span class="reader-thumb-render">
-                        <HouseZinePage :page-number="thumb.page" />
+                        <HouseZinePage :page-number="thumb.page" size="thumb" />
                       </span>
                     </span>
                     <span class="reader-thumb-num">{{ thumb.page }}</span>
@@ -523,6 +535,7 @@ async function downloadHouseSheet() {
                   :elements="card.elements"
                   :background-color="card.backgroundColor"
                   :texture="card.texture"
+                  defer-images
                 />
               </div>
               <div class="tpl-meta">
@@ -581,10 +594,12 @@ async function downloadHouseSheet() {
         <div class="band-inner closing-grid">
           <figure class="closing-photo">
             <img
-              src="/images/house/market.webp"
+              :src="HOUSE_ZINE_CLOSING_MARKET.src"
+              :srcset="HOUSE_ZINE_CLOSING_MARKET.srcset"
+              :sizes="HOUSE_ZINE_CLOSING_MARKET.sizes"
               :alt="t('home.cta.photoAlt')"
-              width="1040"
-              height="832"
+              :width="HOUSE_ZINE_CLOSING_MARKET.width"
+              :height="HOUSE_ZINE_CLOSING_MARKET.height"
               loading="lazy"
               decoding="async"
             />
