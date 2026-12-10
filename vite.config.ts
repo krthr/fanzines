@@ -25,6 +25,27 @@ export default defineConfig({
     },
   },
 
+  environments: {
+    client: {
+      build: {
+        rolldownOptions: {
+          output: {
+            codeSplitting: {
+              groups: [
+                {
+                  name: 'site-shell',
+                  // Consolidate shared layout, navigation chrome, and tiny shared preview styles
+                  // into one cached stylesheet instead of emitting many small render-blocking CSS files.
+                  test: /inertia[\\/](?:css[\\/](?:fanzines|fonts)\.css|layouts[\\/]fanzines\.vue|components[\\/](?:site_header|site_footer|locale_switch|localized_link|seo_head|pwa_install_modal)\.vue|components[\\/]ui[\\/](?:modal|dropdown_menu|icon|client_only)\.vue|components[\\/]zine[\\/](?:zine_toaster|layout_preview)\.vue)/,
+                },
+              ],
+            },
+          },
+        },
+      },
+    },
+  },
+
   optimizeDeps: {
     include: [
       'vue-konva',

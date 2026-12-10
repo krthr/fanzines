@@ -274,6 +274,35 @@ test.group('Fanzines landing and locale switching', () => {
     assert.notInclude(graphJsonLd, '"@type":"FAQPage"')
   })
 
+  test('omits render-blocking Google Fonts stylesheets from SSR HTML on {pageName}')
+    .with([
+      { pageName: 'home' as const, hasPreconnect: false },
+      { pageName: 'privacy' as const, hasPreconnect: false },
+      { pageName: 'templates' as const, hasPreconnect: true },
+      { pageName: 'editor' as const, hasPreconnect: true },
+    ])
+    .run(async ({ browserContext, route, assert }, { pageName, hasPreconnect }) => {
+      const response = await browserContext.request.get(route(pageName))
+      const html = await response.text()
+
+      assert.equal(response.status(), 200)
+      assert.notMatch(html, /<link[^>]+rel="stylesheet"[^>]+fonts\.googleapis\.com/i)
+      assert.equal(
+        html.includes('rel="preconnect" href="https://fonts.googleapis.com"'),
+        hasPreconnect
+      )
+      if (pageName !== 'editor') {
+        assert.notMatch(html, /\/assets\/(?:editor|zine_editor)-[^"]+\.css/)
+      }
+    })
+
+  test('loads editor web fonts stylesheet on mount on {pageName}')
+    .with([{ pageName: 'editor' as const }, { pageName: 'templates' as const }])
+    .run(async ({ visit, route }, { pageName }) => {
+      const page = await visit(route(pageName))
+      await page.assertExists('link[data-zine-fonts="editor"][rel="stylesheet"]')
+    })
+
   test('renders page-specific WebPage JSON-LD without FAQPage on {doc}')
     .with([
       { doc: 'privacy' as const, path: 'https://fanzines.app/privacy' },

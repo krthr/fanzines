@@ -22,14 +22,33 @@ export type ZineFontGroup = {
   fonts: readonly ZineFontMeta[]
 }
 
-// Outfit is loaded globally in inertia_layout.edge, so newly inserted text renders crisply
-// immediately without waiting on an editor-only font download.
+// Default font for newly inserted text elements; loaded via EDITOR_FONTS_STYLESHEET_HREF
+// when the editor or templates page mounts, with a clean sans-serif fallback until ready.
 export const DEFAULT_TEXT_FONT: FontOption = 'Outfit'
 
 export const FONT_LOAD_TIMEOUT_MS = 2500
 
+export const HOME_PREVIEW_FONTS_STYLESHEET_HREF =
+  'https://fonts.googleapis.com/css2?family=Anton&family=Instrument+Serif&display=swap'
+
 export const EDITOR_FONTS_STYLESHEET_HREF =
-  'https://fonts.googleapis.com/css2?family=Archivo:ital,wght@0,400;0,700;1,400&family=Archivo+Black&family=Bangers&family=Bricolage+Grotesque:wght@400;700&family=Caveat:wght@400;700&family=Coming+Soon&family=EB+Garamond:ital,wght@0,400;0,700;1,400&family=Henny+Penny&family=IBM+Plex+Mono:ital,wght@0,400;0,700;1,400&family=Instrument+Sans:ital,wght@0,400;0,700;1,400&family=Instrument+Serif:ital@0;1&family=Mountains+of+Christmas:wght@400;700&family=Newsreader:ital,wght@0,400;0,700;1,400&family=Permanent+Marker&family=Playfair+Display:ital,wght@0,400;0,700;1,400&family=Space+Grotesk:wght@400;700&family=Syne:wght@400;700&family=Syne+Mono&family=Work+Sans:ital,wght@0,400;0,700;1,400&display=swap'
+  'https://fonts.googleapis.com/css2?family=Anton&family=Archivo:ital,wght@0,400;0,700;1,400&family=Archivo+Black&family=Bangers&family=Bricolage+Grotesque:wght@400;700&family=Caveat:wght@400;700&family=Coming+Soon&family=EB+Garamond:ital,wght@0,400;0,700;1,400&family=Henny+Penny&family=IBM+Plex+Mono:ital,wght@0,400;0,700;1,400&family=Instrument+Sans:ital,wght@0,400;0,700;1,400&family=Instrument+Serif:ital@0;1&family=Mountains+of+Christmas:wght@400;700&family=Newsreader:ital,wght@0,400;0,700;1,400&family=Outfit:wght@400;700&family=Permanent+Marker&family=Playfair+Display:ital,wght@0,400;0,700;1,400&family=Space+Grotesk:wght@400;700&family=Special+Elite&family=Syne:wght@400;700&family=Syne+Mono&family=Work+Sans:ital,wght@0,400;0,700;1,400&display=swap'
+
+export function ensureFontStylesheet(href: string, key: string): void {
+  if (typeof document === 'undefined' || !document.head) {
+    return
+  }
+
+  if (document.head.querySelector(`link[data-zine-fonts="${key}"]`)) {
+    return
+  }
+
+  const link = document.createElement('link')
+  link.rel = 'stylesheet'
+  link.href = href
+  link.dataset.zineFonts = key
+  document.head.appendChild(link)
+}
 
 export const ZINE_FONTS: Record<FontOption, ZineFontMeta> = {
   'Anton': {
@@ -282,8 +301,8 @@ function resolveFontSet(options?: EnsureFontOptions): FontFaceLoader | null {
   return document.fonts
 }
 
-// When navigating from `/` to `/editor`, Inertia appends the editor Google Fonts `<link>`
-// asynchronously. Waiting for pending stylesheets ensures `document.fonts.load` sees them.
+// Editor and template font stylesheets are appended asynchronously on client mount.
+// Waiting for pending stylesheets ensures `document.fonts.load` sees their `@font-face` rules.
 function waitForPendingStylesheets(timeoutMs: number): Promise<boolean> {
   if (typeof document === 'undefined' || !document.head || timeoutMs <= 0) {
     return Promise.resolve(false)

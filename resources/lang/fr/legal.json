@@ -59,7 +59,7 @@
         "items": {
           "posthog": "PostHog (lorsqu'il est activé) : enregistre les pages vues, des événements basiques de l'éditeur (comme l'ajout d'éléments ou l'export PDF) et les erreurs JavaScript côté client pour les corriger. Il fonctionne uniquement en mémoire (sans cookies ni stockage local d'analyse), et l'enregistrement de session, la capture automatique des clics, les cartes de chaleur et les sondages sont désactivés.",
           "google": "Google OAuth : intervient uniquement lorsque vous cliquez sur « Continuer avec Google » pour vous authentifier.",
-          "fonts": "Google Fonts : fournit les polices web du site et de l'éditeur (comme Anton, Outfit, Special Elite, Syne, Playfair Display, EB Garamond, Newsreader, Space Grotesk et d'autres polices de l'éditeur), ce qui implique des requêtes standard de votre navigateur vers les serveurs de polices de Google."
+          "fonts": "Google Fonts : fournit les polices web utilisées dans l'éditeur et dans les aperçus de modèles (comme Anton, Outfit, Special Elite, Syne, Playfair Display, EB Garamond, Newsreader, Space Grotesk et d'autres polices de l'éditeur), tandis que les polices principales de l'interface sont auto-hébergées ; l'affichage de ces vues implique des requêtes standard de votre navigateur vers les serveurs de polices de Google."
         },
         "p2": "Nous ne vendons, ne louons et ne partageons jamais vos données personnelles avec des annonceurs ou des courtiers en données."
       },

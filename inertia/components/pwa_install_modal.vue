@@ -26,7 +26,7 @@ function close() {
     :title="title"
     :description="intro"
     overlay-class="pwa-install-overlay"
-    content-class="pwa-install-content ed-light"
+    content-class="pwa-install-content"
   >
     <div class="guide">
       <p class="badge">
@@ -217,6 +217,18 @@ function close() {
   border: 1px solid var(--mc-line);
   border-radius: 8px;
   background: var(--mc-bg);
+  color: var(--mc-ink);
   box-shadow: 0 24px 48px rgb(21 23 22 / 24%);
+}
+
+.pwa-install-content :focus-visible {
+  outline: 2px solid var(--mc-ink);
+  outline-offset: 2px;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .pwa-install-content * {
+    transition-duration: 0ms !important;
+  }
 }
 </style>

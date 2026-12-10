@@ -41,7 +41,6 @@
 @let(ogImage = locale.imageVariant === 'en' ? `${siteUrl}/images/og-fanzines-en.webp` : `${siteUrl}/images/og-fanzines.webp`)
 @let(editorShot = locale.imageVariant === 'en' ? `${siteUrl}/images/editor-shot-en-1200.webp` : `${siteUrl}/images/editor-shot-1200.webp`)
 @let(workTranslations = locales.filter((item) => !item.isDefault).map((item) => ({ '@id': `${siteUrl}/${item.code}#website` })))
-@let(fontsHref = 'https://fonts.googleapis.com/css2?family=Anton&family=Bricolage+Grotesque:wght@600;700;800&family=IBM+Plex+Mono:wght@400;500&family=Instrument+Sans:wght@400;500;600;700&family=Instrument+Serif:ital@0;1&family=Outfit:wght@400;500;600;700&family=Special+Elite&display=swap')
 @let(serializeJsonLd = (data) => JSON.stringify(data).replace(/</g, '\\u003c'))
 @let(author = {
   '@type': 'Person',
@@ -165,9 +164,10 @@
       <meta name="service-worker" content="{{ serviceWorkerUrl }}" />
     @end
     <link rel="describedby" href="/llms.txt" />
-    <link rel="preconnect" href="https://fonts.googleapis.com" />
-    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
-    <link rel="stylesheet" href="{{ fontsHref }}" />
+    @if(isEditorPage || isTemplatesPage)
+      <link rel="preconnect" href="https://fonts.googleapis.com" />
+      <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    @end
     @if(!isErrorPage)
       <script id="fanzines-jsonld" type="application/ld+json">{{{ jsonLd }}}</script>
       <script id="fanzines-graph-jsonld" type="application/ld+json">{{{ graphJsonLd }}}</script>

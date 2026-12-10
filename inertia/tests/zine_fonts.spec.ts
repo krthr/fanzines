@@ -4,6 +4,7 @@ import {
   DEFAULT_TEXT_FONT,
   EDITOR_FONTS_STYLESHEET_HREF,
   FONT_CATEGORIES,
+  HOME_PREVIEW_FONTS_STYLESHEET_HREF,
   ZINE_FONTS,
   ZINE_FONT_GROUPS,
   ensureFontLoaded,
@@ -28,12 +29,18 @@ test.group('zineFonts', (group) => {
     assert.equal(FONT_OPTIONS.length, 26)
     assert.include(FONT_OPTIONS, DEFAULT_TEXT_FONT)
 
-    const globalWebFonts = new Set(['Anton', 'Outfit', 'Special Elite'])
+    const editorStylesheetUrl = new URL(EDITOR_FONTS_STYLESHEET_HREF)
+    assert.equal(editorStylesheetUrl.searchParams.get('display'), 'swap')
     const editorStylesheetFamilies = new Set(
-      new URL(EDITOR_FONTS_STYLESHEET_HREF).searchParams
-        .getAll('family')
-        .map((entry) => entry.split(':')[0])
+      editorStylesheetUrl.searchParams.getAll('family').map((entry) => entry.split(':')[0])
     )
+
+    const homePreviewUrl = new URL(HOME_PREVIEW_FONTS_STYLESHEET_HREF)
+    assert.equal(homePreviewUrl.searchParams.get('display'), 'swap')
+    const homePreviewFamilies = new Set(
+      homePreviewUrl.searchParams.getAll('family').map((entry) => entry.split(':')[0])
+    )
+    assert.deepEqual([...homePreviewFamilies].sort(), ['Anton', 'Instrument Serif'])
 
     for (const family of FONT_OPTIONS) {
       const meta = ZINE_FONTS[family]
@@ -44,7 +51,7 @@ test.group('zineFonts', (group) => {
       assert.isAbove(meta.fallback.trim().length, 0)
       assert.include(getFontCssStack(family), `"${family}"`)
 
-      if (meta.isWebFont && !globalWebFonts.has(family)) {
+      if (meta.isWebFont) {
         assert.isTrue(
           editorStylesheetFamilies.has(family),
           `missing "${family}" from EDITOR_FONTS_STYLESHEET_HREF`
