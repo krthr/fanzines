@@ -59,7 +59,7 @@
         "items": {
           "posthog": "PostHog (quando ativado): registra visualizações de página, eventos básicos do editor (como adicionar elementos ou exportar um PDF) e erros de JavaScript no cliente para correção de bugs. Ele roda apenas em memória (sem cookies nem armazenamento local de métricas), e gravação de sessão, autocaptura de cliques, mapas de calor e pesquisas ficam desativados.",
           "google": "Google OAuth: atua somente quando você clica em «Continuar com o Google» para autenticar sua conta.",
-          "fonts": "Google Fonts: carrega as fontes web do site e do editor (como Anton, Outfit, Special Elite, Syne, Playfair Display, EB Garamond, Newsreader, Space Grotesk e outras fontes do editor), o que faz seu navegador realizar requisições padrão aos servidores de fontes do Google."
+          "fonts": "Google Fonts: carrega as fontes web usadas no editor e nas prévias de modelos (como Anton, Outfit, Special Elite, Syne, Playfair Display, EB Garamond, Newsreader, Space Grotesk e outras fontes do editor), enquanto as fontes principais da interface são auto-hospedadas; ao acessar essas telas, seu navegador realiza requisições padrão aos servidores de fontes do Google."
         },
         "p2": "Nunca vendemos, alugamos nem compartilhamos seus dados pessoais com anunciantes ou corretores de dados."
       },

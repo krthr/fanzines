@@ -20,7 +20,7 @@ function runAction(toastId: number, action: ZineToastAction) {
         <div
           v-for="item in toasts"
           :key="item.id"
-          class="zine-toast ed-light"
+          class="zine-toast"
           :class="{ 'is-error': item.color === 'error' }"
           :role="item.color === 'error' ? 'alert' : 'status'"
         >
@@ -179,5 +179,20 @@ function runAction(toastId: number, action: ZineToastAction) {
 .zine-toast-close .iconify {
   width: 16px;
   height: 16px;
+}
+
+.zine-toast :focus-visible {
+  outline: 2px solid var(--mc-ink);
+  outline-offset: 2px;
+}
+
+.zine-toast.is-error :focus-visible {
+  outline-color: #ffffff;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .zine-toast * {
+    transition-duration: 0ms !important;
+  }
 }
 </style>

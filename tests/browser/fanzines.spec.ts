@@ -341,6 +341,60 @@ test.group('Fanzines landing and locale switching', () => {
     assert.notInclude(graphJsonLd, '"@type":"FAQPage"')
   })
 
+  test('omits render-blocking Google Fonts stylesheets from SSR HTML on {pageName}')
+    .with([
+      { pageName: 'home' as const, hasPreconnect: false, hasEditorCss: false },
+      { pageName: 'privacy' as const, hasPreconnect: false, hasEditorCss: false },
+      { pageName: 'templates' as const, hasPreconnect: true, hasEditorCss: false },
+      { pageName: 'editor' as const, hasPreconnect: true, hasEditorCss: true },
+    ])
+    .run(async ({ browserContext, route, assert }, { pageName, hasPreconnect, hasEditorCss }) => {
+      const response = await browserContext.request.get(route(pageName))
+      const html = await response.text()
+
+      assert.equal(response.status(), 200)
+      assert.notMatch(html, /<link[^>]+rel="stylesheet"[^>]+fonts\.googleapis\.com/i)
+      assert.equal(
+        html.includes('rel="preconnect" href="https://fonts.googleapis.com"'),
+        hasPreconnect
+      )
+
+      const isBuiltAssets = /\/assets\/[^"]+\.css/.test(html)
+      if (hasEditorCss) {
+        assert.match(html, /\/(?:assets\/editor-[^"]+\.css|inertia\/css\/editor\.css)/)
+      } else if (isBuiltAssets) {
+        // Vite's dev module graph walks import.meta.glob dynamic edges across routes;
+        // production builds isolate editor CSS via manifest static imports.
+        assert.notMatch(html, /\/assets\/(?:editor|zine_editor)-[^"]+\.css/)
+      }
+
+      const stylesheetHrefs = Array.from(
+        html.matchAll(/<link[^>]+rel="stylesheet"[^>]+href="([^"]+)"/gi),
+        (match) => match[1]
+      )
+      assert.equal(
+        new Set(stylesheetHrefs).size,
+        stylesheetHrefs.length,
+        `duplicate stylesheet tags found on ${pageName}: ${stylesheetHrefs.join(', ')}`
+      )
+    })
+
+  test('loads editor web fonts stylesheet on mount on {pageName}')
+    .with([{ pageName: 'editor' as const }, { pageName: 'templates' as const }])
+    .run(async ({ visit, route }, { pageName }) => {
+      const page = await visit(route(pageName))
+      await page.assertExists('link[data-zine-fonts="editor"][rel="stylesheet"]')
+    })
+
+  test('loads home preview web fonts lazily when scrolling to the templates showcase', async ({
+    visit,
+    route,
+  }) => {
+    const page = await visit(route('home'))
+    await page.locator('#home-templates-title').scrollIntoViewIfNeeded()
+    await page.assertExists('link[data-zine-fonts="home-preview"][rel="stylesheet"]')
+  })
+
   test('renders page-specific WebPage JSON-LD without FAQPage on {doc}')
     .with([
       { doc: 'privacy' as const, path: 'https://fanzines.app/privacy' },

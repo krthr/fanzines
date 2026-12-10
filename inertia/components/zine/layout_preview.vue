@@ -306,30 +306,12 @@ function textStyle(element: Omit<TextElement, 'id' | 'pageId'>): CSSProperties {
       />
       <foreignObject
         v-else-if="element.type === 'text'"
-        class="text-box"
+        class="layout-preview-text-box"
         :width="element.width"
         :height="element.height"
       >
-        <p class="text" :style="textStyle(element)">{{ element.text }}</p>
+        <p class="layout-preview-text" :style="textStyle(element)">{{ element.text }}</p>
       </foreignObject>
     </g>
   </svg>
 </template>
-
-<style scoped>
-.layout-preview {
-  display: block;
-  width: 100%;
-  height: auto;
-}
-
-.text-box {
-  overflow: visible;
-}
-
-.text {
-  margin: 0;
-  overflow-wrap: break-word;
-  white-space: pre-wrap;
-}
-</style>

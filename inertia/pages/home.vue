@@ -16,6 +16,7 @@ import ClientOnly from '~/components/ui/client_only.vue'
 import Icon from '~/components/ui/icon.vue'
 import { getPageLayout, type PageLayoutId } from '~/utils/page_layouts'
 import { toLines } from '~/utils/text_lines'
+import { HOME_PREVIEW_FONTS_STYLESHEET_HREF, ensureFontStylesheet } from '~/utils/zine_fonts'
 import { getTemplatePageStyles, getZineTemplate, type ZineTemplateId } from '~/utils/zine_templates'
 import { buildHouseZineCopy, createHouseZineState } from '~/utils/house_zine_pdf'
 import {
@@ -89,6 +90,8 @@ const activeStage = ref<StageId>('pliego')
 // Default to pages 2-3 when entering Leer so the upside-down top row is immediately legible.
 const readerSpreadIndex = ref(1)
 const isDownloadingHouse = ref(false)
+const templatesBandRef = ref<HTMLElement | null>(null)
+let templatesObserver: IntersectionObserver | null = null
 
 const currentSpread = computed(() => READER_SPREADS[readerSpreadIndex.value] ?? READER_SPREADS[1])
 const canGoPrevSpread = computed(() => readerSpreadIndex.value > 0)
@@ -157,15 +160,44 @@ function handleKeydown(event: KeyboardEvent) {
   }
 }
 
+function loadHomePreviewFonts() {
+  if (document.head.querySelector('link[data-zine-fonts="editor"]')) {
+    return
+  }
+
+  ensureFontStylesheet(HOME_PREVIEW_FONTS_STYLESHEET_HREF, 'home-preview')
+}
+
 onMounted(() => {
   syncStageFromHash()
   window.addEventListener('keydown', handleKeydown)
   window.addEventListener('hashchange', syncStageFromHash)
+
+  if (typeof IntersectionObserver === 'undefined' || !templatesBandRef.value) {
+    loadHomePreviewFonts()
+    return
+  }
+
+  templatesObserver = new IntersectionObserver(
+    (entries) => {
+      if (!entries.some((entry) => entry.isIntersecting)) {
+        return
+      }
+
+      loadHomePreviewFonts()
+      templatesObserver?.disconnect()
+      templatesObserver = null
+    },
+    { rootMargin: '200px 0px' }
+  )
+  templatesObserver.observe(templatesBandRef.value)
 })
 
 onBeforeUnmount(() => {
   window.removeEventListener('keydown', handleKeydown)
   window.removeEventListener('hashchange', syncStageFromHash)
+  templatesObserver?.disconnect()
+  templatesObserver = null
 })
 
 function buildPreviewElements(layoutId: PageLayoutId) {
@@ -509,7 +541,7 @@ async function downloadHouseSheet() {
       </section>
 
       <!-- Act 2: Templates Showcase -->
-      <section class="templates-band" aria-labelledby="home-templates-title">
+      <section ref="templatesBandRef" class="templates-band" aria-labelledby="home-templates-title">
         <div class="band-inner">
           <div class="band-head">
             <h2 id="home-templates-title" class="section-title">

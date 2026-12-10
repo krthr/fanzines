@@ -59,7 +59,7 @@
         "items": {
           "posthog": "PostHog (when enabled): records page views, basic editor events (such as adding elements or exporting a PDF), and client-side JavaScript errors so we can fix bugs. It runs in memory only (no analytics cookies or localStorage persistence), and session recording, autocapture, heatmaps, dead clicks, and surveys are explicitly disabled.",
           "google": "Google OAuth: involved only when you click \"Continue with Google\" to sign in.",
-          "fonts": "Google Fonts: serves the web fonts used on the site and in the editor (such as Anton, Outfit, Special Elite, Syne, Playfair Display, EB Garamond, Newsreader, Space Grotesk, and other curated editor fonts), which means your browser makes standard requests to Google's font servers."
+          "fonts": "Google Fonts: serves the curated web fonts used in the editor and in zine template previews (such as Anton, Outfit, Special Elite, Syne, Playfair Display, EB Garamond, Newsreader, Space Grotesk, and other editor fonts), while the core interface fonts are self-hosted; visiting those views causes your browser to make standard requests to Google's font servers."
         },
         "p2": "We never sell, rent, or share your personal data with advertisers or data brokers."
       },
