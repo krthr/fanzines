@@ -157,6 +157,7 @@ test.group('Fanzines PWA and offline support', (group) => {
     visit,
     route,
     browserContext,
+    assert,
   }) => {
     const page = await visit(route('localized.home', { locale: 'en' }))
     await waitForAppServiceWorker(page)
@@ -167,6 +168,16 @@ test.group('Fanzines PWA and offline support', (group) => {
     await browserContext.setOffline(true)
     await page.reload({ waitUntil: 'domcontentloaded' })
     await page.assertVisible(page.getByRole('link', { name: 'Make my zine', exact: true }))
+
+    const coverCurrentSrc = await page
+      .locator('.pliego-sheet .is-p1 img')
+      .first()
+      .evaluate((element) => (element as { currentSrc: string }).currentSrc)
+    const coverStatus = await page.evaluate(async (assetUrl: string) => {
+      const res = await fetch(assetUrl)
+      return res.status
+    }, coverCurrentSrc)
+    assert.equal(coverStatus, 200)
   })
 
   test('serves the localized offline fallback for an uncached route when offline', async ({

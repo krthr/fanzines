@@ -12,6 +12,13 @@ import { PAGE_H, PAGE_W, SAFE_MARGIN } from './zine_layout.js'
 
 export const HOUSE_ZINE_TEMPLATE_ID = 'house' as const
 
+export const HOUSE_ZINE_PDF_IMAGE_SRCS = [
+  '/images/house/cover.webp',
+  '/images/house/arch.webp',
+  '/images/house/market.webp',
+  '/images/house/bar.webp',
+] as const
+
 export type HouseZineCopy = {
   p1Title: string
   p1Footer: string

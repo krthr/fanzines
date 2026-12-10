@@ -3,7 +3,11 @@ import { resolve } from 'node:path'
 import { test } from '@japa/runner'
 import { PAGE_IDS } from '../types/zine.js'
 import { HOUSE_ZINE_CLOSING_MARKET, HOUSE_ZINE_IMAGES } from '../utils/house_zine_images.js'
-import { buildHouseZineCopy, createHouseZineDrafts } from '../utils/house_zine_pdf.js'
+import {
+  HOUSE_ZINE_PDF_IMAGE_SRCS,
+  buildHouseZineCopy,
+  createHouseZineDrafts,
+} from '../utils/house_zine_pdf.js'
 
 test.group('houseZineImages', () => {
   test('declares existing WebP variants for every responsive house zine srcset', ({ assert }) => {
@@ -36,7 +40,7 @@ test.group('houseZineImages', () => {
     }
   })
 
-  test('preserves full-resolution house assets for PDF export and service worker precaching', ({
+  test('preserves full-resolution house assets for PDF export without precaching them on SW install', ({
     assert,
   }) => {
     const swSource = readFileSync(resolve(process.cwd(), 'public/sw.js'), 'utf8')
@@ -56,19 +60,18 @@ test.group('houseZineImages', () => {
       }
     }
 
-    assert.sameMembers(Array.from(pdfImages), [
-      '/images/house/cover.webp',
-      '/images/house/arch.webp',
-      '/images/house/market.webp',
-      '/images/house/bar.webp',
-    ])
+    assert.sameMembers(Array.from(pdfImages), [...HOUSE_ZINE_PDF_IMAGE_SRCS])
 
     for (const src of pdfImages) {
       assert.isTrue(
         existsSync(resolve(process.cwd(), 'public', src.slice(1))),
         `missing full-resolution PDF asset "${src}"`
       )
-      assert.include(swSource, `'${src}'`, `missing "${src}" from public/sw.js PRECACHE_URLS`)
+      assert.notInclude(
+        swSource,
+        `'${src}'`,
+        `"${src}" should not be eagerly precached on landing SW install`
+      )
     }
   })
 })

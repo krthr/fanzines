@@ -165,11 +165,14 @@ export default defineConfig({
             hash = Math.imul(hash, 16777619)
           }
           const version = `v-${(hash >>> 0).toString(16).padStart(8, '0')}`
-          await writeFile(
-            swPath,
-            swSource.replace("const CACHE_VERSION = 'v1'", `const CACHE_VERSION = '${version}'`),
-            'utf8'
+          const updatedSwSource = swSource.replace(
+            /const CACHE_VERSION = '[^']+'/,
+            `const CACHE_VERSION = '${version}'`
           )
+          if (updatedSwSource === swSource) {
+            throw new Error(`Failed to stamp CACHE_VERSION in ${swPath}`)
+          }
+          await writeFile(swPath, updatedSwSource, 'utf8')
         },
       }),
     ],

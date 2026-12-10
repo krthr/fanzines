@@ -14,6 +14,7 @@ import {
   inspectZipPngArchive,
   SOCIAL_CAROUSEL_BACKDROP_HEX,
 } from '#tests/helpers/zip_inspect'
+import { waitForAppServiceWorker } from '#tests/helpers/pwa'
 
 test.group('Fanzines landing and locale switching', () => {
   test('hydrates pages without Vue hydration mismatches', async ({
@@ -189,7 +190,7 @@ test.group('Fanzines landing and locale switching', () => {
 
     const page = await mobileContext.newPage()
     const requestedImages = new Set<string>()
-    page.on('request', (request) => {
+    mobileContext.on('request', (request) => {
       const { pathname } = new URL(request.url())
       if (pathname.startsWith('/images/')) {
         requestedImages.add(pathname)
@@ -197,13 +198,14 @@ test.group('Fanzines landing and locale switching', () => {
     })
 
     await page.goto(route('home'))
+    await waitForAppServiceWorker(page)
     await page.waitForLoadState('networkidle')
 
     const preload = page.locator('head link[rel="preload"][as="image"]')
     const coverImg = page.locator('.pliego-sheet .is-p1 img').first()
     assert.equal(await preload.getAttribute('imagesrcset'), await coverImg.getAttribute('srcset'))
     assert.equal(await preload.getAttribute('imagesizes'), await coverImg.getAttribute('sizes'))
-    assert.notEqual(await preload.getAttribute('href'), '/images/house/cover.webp')
+    assert.isNull(await preload.getAttribute('href'))
 
     assert.isTrue(requestedImages.has('/images/house/cover-240.webp'))
     assert.isTrue(requestedImages.has('/images/house/bar-240.webp'))

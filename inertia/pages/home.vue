@@ -253,7 +253,6 @@ async function downloadHouseSheet() {
     <link
       rel="preload"
       as="image"
-      :href="HOUSE_ZINE_IMAGES.cover.src"
       :imagesrcset="HOUSE_ZINE_IMAGES.cover.srcset"
       :imagesizes="HOUSE_ZINE_SIZES.pliego.photo"
       fetchpriority="high"
