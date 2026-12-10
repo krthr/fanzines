@@ -8,6 +8,7 @@ import {
   ZINE_FONTS,
   ZINE_FONT_GROUPS,
   ensureFontLoaded,
+  ensureFontStylesheet,
   ensureZineFontsLoaded,
   formatFontLoadDescriptor,
   getFontCssStack,
@@ -348,5 +349,114 @@ test.group('zineFonts', (group) => {
       ['400 16px "Anton"', undefined],
       ['700 16px "IBM Plex Mono"', ' ćśПвеирт'],
     ])
+  })
+
+  test('ensureFontStylesheet inserts before local stylesheets, deduplicates, and removes failed links for retry', ({
+    assert,
+  }) => {
+    // SSR no-op when document is absent.
+    assert.doesNotThrow(() => ensureFontStylesheet(EDITOR_FONTS_STYLESHEET_HREF, 'editor'))
+
+    type FakeLink = {
+      tag: string
+      rel: string
+      href: string
+      dataset: Record<string, string>
+      listeners: Record<string, Array<() => void>>
+      addEventListener: (type: string, cb: () => void) => void
+      remove: () => void
+    }
+
+    const existingSheet: FakeLink = {
+      tag: 'link',
+      rel: 'stylesheet',
+      href: '/assets/app.css',
+      dataset: {},
+      listeners: {},
+      addEventListener: () => {},
+      remove: () => {},
+    }
+    const children: FakeLink[] = [existingSheet]
+
+    const fakeDocument = {
+      createElement: (tag: string): FakeLink => {
+        const node: FakeLink = {
+          tag,
+          rel: '',
+          href: '',
+          dataset: {},
+          listeners: {},
+          addEventListener: (type, cb) => {
+            node.listeners[type] ??= []
+            node.listeners[type].push(cb)
+          },
+          remove: () => {
+            const index = children.indexOf(node)
+            if (index !== -1) {
+              children.splice(index, 1)
+            }
+          },
+        }
+        return node
+      },
+      head: {
+        querySelector: (selector: string) => {
+          const keyMatch = selector.match(/^link\[data-zine-fonts="([^"]+)"\]$/)
+          if (keyMatch) {
+            return children.find((node) => node.dataset.zineFonts === keyMatch[1]) ?? null
+          }
+          if (selector === 'link[rel="stylesheet"], style') {
+            return children.find((node) => node.rel === 'stylesheet') ?? null
+          }
+          return null
+        },
+        insertBefore: (node: FakeLink, reference: FakeLink | null) => {
+          if (!reference) {
+            children.push(node)
+            return node
+          }
+          const index = children.indexOf(reference)
+          if (index === -1) {
+            children.push(node)
+            return node
+          }
+          children.splice(index, 0, node)
+          return node
+        },
+      },
+    }
+
+    const previousDocument = globalThis.document
+    Object.defineProperty(globalThis, 'document', {
+      value: fakeDocument,
+      configurable: true,
+      writable: true,
+    })
+
+    try {
+      ensureFontStylesheet(EDITOR_FONTS_STYLESHEET_HREF, 'editor')
+      ensureFontStylesheet(EDITOR_FONTS_STYLESHEET_HREF, 'editor')
+
+      assert.equal(children.length, 2)
+      assert.equal(children[0].dataset.zineFonts, 'editor')
+      assert.equal(children[0].href, EDITOR_FONTS_STYLESHEET_HREF)
+      assert.equal(children[1], existingSheet)
+
+      // Simulate a failed load (e.g. offline PWA): the dead link is removed so later retries work.
+      for (const listener of children[0].listeners.error ?? []) {
+        listener()
+      }
+      assert.deepEqual(children, [existingSheet])
+
+      ensureFontStylesheet(EDITOR_FONTS_STYLESHEET_HREF, 'editor')
+      assert.equal(children.length, 2)
+      assert.equal(children[0].dataset.zineFonts, 'editor')
+    } finally {
+      Object.defineProperty(globalThis, 'document', {
+        value: previousDocument,
+        configurable: true,
+        writable: true,
+      })
+    }
   })
 })
