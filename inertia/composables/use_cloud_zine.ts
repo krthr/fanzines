@@ -2,7 +2,7 @@ import { computed, ref } from 'vue'
 import { useRouter } from '@adonisjs/inertia/vue'
 import type { Data } from '@generated/data'
 import { useI18n } from '~/composables/use_i18n'
-import { useZineStore } from '~/composables/use_zine_store'
+import { registerZineSessionReset, useZineStore } from '~/composables/use_zine_store'
 import { useZineToast } from '~/composables/use_zine_toast'
 import type {
   ZineAssetRecord,
@@ -64,6 +64,7 @@ let lastSavedSignature = ''
 let lastSavedCoverSignature = ''
 let autosaveTimer: number | null = null
 let activeSavePromise: Promise<boolean> | null = null
+let cloudContextVersion = 0
 
 function readXsrfToken(): string | null {
   if (typeof document === 'undefined') return null
@@ -152,6 +153,30 @@ async function uploadLocalAsset(src: string): Promise<UploadedAssetInfo> {
   return uploaded
 }
 
+function clearAutosaveTimer() {
+  if (autosaveTimer === null || typeof window === 'undefined') return
+  window.clearTimeout(autosaveTimer)
+  autosaveTimer = null
+}
+
+function resetCloudContext() {
+  cloudContextVersion += 1
+  clearAutosaveTimer()
+  activeSavePromise = null
+  isSaving.value = false
+  cloudZineId.value = null
+  cloudVersion.value = 1
+  cloudPublication.value = null
+  saveStatus.value = 'idle'
+  lastErrorMessage.value = null
+  conflictInfo.value = null
+  syncedSrcToAsset.clear()
+  lastSavedSignature = ''
+  lastSavedCoverSignature = ''
+}
+
+registerZineSessionReset(resetCloudContext)
+
 export function useCloudZine() {
   const { state, hasContent, loadDocument } = useZineStore()
   const { t, locale, currentLocale } = useI18n()
@@ -166,27 +191,11 @@ export function useCloudZine() {
     return cloudVersion.value > cloudPublication.value.publishedVersion
   })
 
-  function clearAutosaveTimer() {
-    if (autosaveTimer === null || typeof window === 'undefined') return
-    window.clearTimeout(autosaveTimer)
-    autosaveTimer = null
-  }
-
-  function resetCloudContext() {
-    clearAutosaveTimer()
-    cloudZineId.value = null
-    cloudVersion.value = 1
-    cloudPublication.value = null
-    saveStatus.value = 'idle'
-    lastErrorMessage.value = null
-    conflictInfo.value = null
-    syncedSrcToAsset.clear()
-    lastSavedSignature = ''
-    lastSavedCoverSignature = ''
-  }
-
   function hydrateCloudZine(zine: Data.Zine.Variants['forEditor']) {
+    cloudContextVersion += 1
     clearAutosaveTimer()
+    activeSavePromise = null
+    isSaving.value = false
     syncedSrcToAsset.clear()
 
     const doc = zine.document as ZineDocumentV1
@@ -352,14 +361,17 @@ export function useCloudZine() {
       ? `/zines/${zineId}/edit`
       : `/${locale.value}/zines/${zineId}/edit`
     if (window.location.pathname === targetPath) return
-    window.history.replaceState(window.history.state, '', targetPath)
+    // Clear Inertia's /editor history payload so browser Back fetches the saved draft from the server.
+    window.history.replaceState({}, '', targetPath)
   }
 
   async function saveToCloud(
     options: { silent?: boolean; forceNew?: boolean } = {}
   ): Promise<boolean> {
+    const contextVersion = cloudContextVersion
     if (activeSavePromise) {
       const previousResult = await activeSavePromise
+      if (contextVersion !== cloudContextVersion) return false
       if (!previousResult) return false
       if (!options.forceNew && computeDocumentSignature(state.value) === lastSavedSignature) {
         return true
@@ -380,10 +392,15 @@ export function useCloudZine() {
           state.value.pageStyles
         )
         const creatingNew = options.forceNew === true || cloudZineId.value === null
+        const targetZineId = cloudZineId.value
+        const expectedVersion = cloudVersion.value
         const needsCover = creatingNew || coverSig !== lastSavedCoverSignature
 
         const doc = await buildCloudDocumentPayload()
+        if (contextVersion !== cloudContextVersion) return false
+
         const preview = needsCover ? await renderCoverPreview(state.value) : null
+        if (contextVersion !== cloudContextVersion) return false
 
         const form = new FormData()
         form.append('title', doc.metadata.title)
@@ -392,7 +409,7 @@ export function useCloudZine() {
         }
         form.append('document', JSON.stringify(doc))
         if (!creatingNew) {
-          form.append('expectedVersion', String(cloudVersion.value))
+          form.append('expectedVersion', String(expectedVersion))
         }
         if (preview) {
           const ext = preview.mimeType === 'image/png' ? 'png' : 'webp'
@@ -403,7 +420,7 @@ export function useCloudZine() {
           )
         }
 
-        const url = creatingNew ? '/zines' : `/zines/${cloudZineId.value}`
+        const url = creatingNew ? '/zines' : `/zines/${targetZineId}`
         const method = creatingNew ? 'POST' : 'PATCH'
 
         const response = await fetch(url, {
@@ -412,14 +429,16 @@ export function useCloudZine() {
           headers: buildJsonHeaders(),
           body: form,
         })
+        if (contextVersion !== cloudContextVersion) return false
 
         if (response.status === 409) {
           const conflictBody = (await response.json().catch(() => null)) as {
             currentVersion?: number
             updatedAt?: string
           } | null
+          if (contextVersion !== cloudContextVersion) return false
           conflictInfo.value = {
-            currentVersion: conflictBody?.currentVersion ?? cloudVersion.value + 1,
+            currentVersion: conflictBody?.currentVersion ?? expectedVersion + 1,
             updatedAt: conflictBody?.updatedAt ?? new Date().toISOString(),
           }
           saveStatus.value = 'conflict'
@@ -430,6 +449,7 @@ export function useCloudZine() {
           const errorBody = (await response.json().catch(() => null)) as {
             message?: string
           } | null
+          if (contextVersion !== cloudContextVersion) return false
           const message = errorBody?.message || t('zines.errors.saveFailed')
           lastErrorMessage.value = message
           saveStatus.value = 'error'
@@ -442,6 +462,7 @@ export function useCloudZine() {
         const json = (await response.json()) as {
           data: Data.Zine.Variants['forSaveResult']
         }
+        if (contextVersion !== cloudContextVersion) return false
 
         const wasNew = creatingNew
         cloudZineId.value = json.data.id
@@ -471,6 +492,7 @@ export function useCloudZine() {
 
         return true
       } catch (error) {
+        if (contextVersion !== cloudContextVersion) return false
         const message =
           error instanceof Error && error.message ? error.message : t('zines.errors.saveFailed')
         lastErrorMessage.value = message
@@ -480,13 +502,16 @@ export function useCloudZine() {
         }
         return false
       } finally {
-        isSaving.value = false
-        activeSavePromise = null
+        if (contextVersion === cloudContextVersion) {
+          isSaving.value = false
+          activeSavePromise = null
+        }
       }
     }
 
     activeSavePromise = run()
     const ok = await activeSavePromise
+    if (contextVersion !== cloudContextVersion) return false
     if (
       ok &&
       computeDocumentSignature(state.value) !== lastSavedSignature &&
@@ -523,8 +548,9 @@ export function useCloudZine() {
   async function consumePendingHandoff(
     isAuthenticated: boolean
   ): Promise<PendingDraftIntent | null> {
+    const contextVersion = cloudContextVersion
     const pending = await loadPendingCloudDraft()
-    if (!pending) return null
+    if (!pending || contextVersion !== cloudContextVersion) return null
 
     // Only auto-consume save/publish handoff once authenticated; remix works for anyone.
     if (pending.intent !== 'remix' && !isAuthenticated) {
@@ -534,6 +560,7 @@ export function useCloudZine() {
     try {
       const unpacked = await unpackFanzineArchive(pending.bytes)
       const hydrated = await hydrateUnpackedFanzineInBrowser(unpacked)
+      if (contextVersion !== cloudContextVersion) return null
       loadDocument(hydrated)
       void ensureZineFontsLoaded(Object.values(state.value.elements))
 
@@ -578,6 +605,5 @@ export function useCloudZine() {
     prepareGuestSignInHandoff,
     consumePendingHandoff,
     setPublication,
-    clearAutosaveTimer,
   }
 }

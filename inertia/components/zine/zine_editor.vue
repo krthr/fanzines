@@ -77,6 +77,7 @@ const {
   addShapeElement,
   selectElement,
   resetZine,
+  resetSession,
 } = useZineStore()
 
 const { t, locale, currentLocale } = useI18n()
@@ -96,7 +97,6 @@ const {
   saveToCloud,
   prepareGuestSignInHandoff,
   consumePendingHandoff,
-  clearAutosaveTimer,
 } = useCloudZine()
 const isShareModalOpen = ref(false)
 const isConflictModalOpen = computed({
@@ -681,6 +681,7 @@ function handleVisibilityChange() {
 onMounted(() => {
   resetView()
   if (props.initialZine) {
+    forgetLayouts()
     hydrateCloudZine(props.initialZine)
   } else {
     resetCloudContext()
@@ -740,7 +741,6 @@ onMounted(() => {
 })
 
 onBeforeUnmount(() => {
-  clearAutosaveTimer()
   removeDesktopMediaQueryListener?.()
   unsubscribeLaunchFiles?.()
   unsubscribeLaunchFiles = null
@@ -755,6 +755,11 @@ onBeforeUnmount(() => {
   cancelPendingImport()
   forgetFileImportUndo()
   resetDrag()
+  if (isCloudDraft.value) {
+    resetSession()
+  } else {
+    resetCloudContext()
+  }
 })
 </script>
 

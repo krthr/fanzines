@@ -1,3 +1,10 @@
+import string from '@adonisjs/core/helpers/string'
+import { DateTime } from 'luxon'
+import { UserFactory } from '#database/factories/user_factory'
+import Zine from '#models/zine'
+import ZinePublication from '#models/zine_publication'
+import { ZinePublicationStatus } from '#values/zine_publication_status'
+import { ZineVisibility } from '#values/zine_visibility'
 import type { ZineDocumentV1 } from '../../types/fanzine.js'
 
 export async function getXsrfHeader(browserContext: {
@@ -139,4 +146,54 @@ export function createSampleZineDocument(
     ],
     assets,
   }
+}
+
+export async function setupPublishedZine(
+  options: {
+    title?: string
+    coverText?: string
+    guides?: boolean
+    safeMargins?: boolean
+    locale?: string
+    allowDownloadFanzine?: boolean
+  } = {}
+) {
+  const title = options.title ?? 'Printable Zine'
+  const locale = options.locale ?? 'en'
+  const document = createSampleZineDocument({
+    title,
+    coverText: options.coverText ?? 'Print Me',
+  })
+  document.print.guides = options.guides ?? true
+  document.print.safeMargins = options.safeMargins ?? true
+
+  const author = await UserFactory.merge({ fullName: 'Ada Ink' }).create()
+  const zine = await Zine.create({
+    userId: author.id,
+    title,
+    locale,
+    schemaVersion: document.schemaVersion,
+    format: document.format,
+    paperSize: document.paperSize,
+    document,
+    elementCount: 1,
+    filledPageCount: 1,
+    version: 1,
+  })
+  const publication = await ZinePublication.create({
+    zineId: zine.id,
+    userId: author.id,
+    publicId: string.random(22),
+    status: ZinePublicationStatus.ACTIVE,
+    visibility: ZineVisibility.UNLISTED,
+    title,
+    authorName: author.fullName,
+    locale,
+    document,
+    allowDownloadFanzine: options.allowDownloadFanzine ?? false,
+    publishedVersion: 1,
+    publishedAt: DateTime.now(),
+  })
+
+  return { author, zine, publication }
 }

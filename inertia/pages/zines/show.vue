@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import '~/css/editor.css'
-import { computed, onMounted, ref } from 'vue'
+import { computed, onMounted, ref, watch } from 'vue'
 import { Head } from '@inertiajs/vue3'
 import { useRouter } from '@adonisjs/inertia/vue'
 import type { Data } from '@generated/data'
@@ -11,6 +11,7 @@ import Icon from '~/components/ui/icon.vue'
 import Modal from '~/components/ui/modal.vue'
 import FoldGuide from '~/components/zine/fold_guide.vue'
 import ZineReaderPreview from '~/components/zine/zine_reader_preview.vue'
+import ZineToggle from '~/components/zine/zine_toggle.vue'
 import { useI18n } from '~/composables/use_i18n'
 import { useZineToast } from '~/composables/use_zine_toast'
 import type { ZineDocumentV1 } from '~/types/fanzine_file'
@@ -45,6 +46,9 @@ const isExportingPdf = ref(false)
 const isExportingFanzine = ref(false)
 const isRemixing = ref(false)
 const isFoldGuideOpen = ref(false)
+const isPrintModalOpen = ref(false)
+const printExportGuides = ref(true)
+const printExportSafeMargins = ref(true)
 
 const displayTitle = computed(() => props.publication.title.trim() || t('zines.untitled'))
 const seoTitle = computed(() => `${displayTitle.value} | Fanzines`)
@@ -82,7 +86,18 @@ const elementsByPage = computed(() => {
 
 const pageStyles = computed<Record<PageId, PageStyle>>(() => hydrated.value.pageStyles)
 
-function buildExportState(): ZineState {
+watch(
+  () => props.publication.publicId,
+  () => {
+    printExportGuides.value = hydrated.value.exportGuides
+    printExportSafeMargins.value = hydrated.value.exportSafeMargins !== false
+  },
+  { immediate: true }
+)
+
+function buildExportState(
+  overrides?: Partial<Pick<ZineState, 'exportGuides' | 'exportSafeMargins'>>
+): ZineState {
   return {
     selectedPageId: 'front-cover',
     selectedElementId: null,
@@ -90,8 +105,8 @@ function buildExportState(): ZineState {
     pageElementIds: hydrated.value.pageElementIds,
     pageStyles: hydrated.value.pageStyles,
     previewGuides: false,
-    exportGuides: hydrated.value.exportGuides,
-    exportSafeMargins: hydrated.value.exportSafeMargins,
+    exportGuides: overrides?.exportGuides ?? hydrated.value.exportGuides,
+    exportSafeMargins: overrides?.exportSafeMargins ?? hydrated.value.exportSafeMargins,
     documentMeta: hydrated.value.documentMeta,
   }
 }
@@ -100,9 +115,16 @@ async function handlePrintPdf() {
   if (isExportingPdf.value) return
   isExportingPdf.value = true
   try {
-    await exportZinePdf(buildExportState(), {
-      filename: `${displayTitle.value.toLowerCase().replace(/[^a-z0-9]+/g, '-') || 'fanzine'}.pdf`,
-    })
+    await exportZinePdf(
+      buildExportState({
+        exportGuides: printExportGuides.value,
+        exportSafeMargins: printExportSafeMargins.value,
+      }),
+      {
+        filename: `${displayTitle.value.toLowerCase().replace(/[^a-z0-9]+/g, '-') || 'fanzine'}.pdf`,
+      }
+    )
+    isPrintModalOpen.value = false
     toast.add({ title: t('reader.pdfReady') })
   } catch {
     toast.add({ color: 'error', title: t('reader.pdfFailed') })
@@ -222,7 +244,7 @@ onMounted(() => {
           class="pub-btn-primary"
           :disabled="isExportingPdf"
           data-testid="reader-print-pdf-btn"
-          @click="handlePrintPdf"
+          @click="isPrintModalOpen = true"
         >
           <Icon
             :name="isExportingPdf ? 'i-lucide-loader-circle' : 'i-lucide-printer'"
@@ -285,6 +307,59 @@ onMounted(() => {
     </footer>
 
     <Modal
+      v-model:open="isPrintModalOpen"
+      :title="t('editor.review.options')"
+      overlay-class="pub-modal-overlay"
+      content-class="pub-print-modal-card ed-light"
+    >
+      <div class="pub-print-modal" data-testid="reader-print-modal">
+        <div class="pub-modal-head">
+          <h3>{{ t('editor.review.options') }}</h3>
+          <button
+            type="button"
+            class="pub-modal-close"
+            :aria-label="t('editor.ready.close')"
+            @click="isPrintModalOpen = false"
+          >
+            <Icon name="i-lucide-x" aria-hidden="true" />
+          </button>
+        </div>
+
+        <div class="pub-print-options">
+          <div class="pub-print-option">
+            <ZineToggle v-model="printExportGuides">
+              {{ t('editor.review.guides') }}
+            </ZineToggle>
+            <p>{{ t('editor.review.guidesHelp') }}</p>
+          </div>
+          <div class="pub-print-option">
+            <ZineToggle v-model="printExportSafeMargins">
+              {{ t('editor.review.safeMargin') }}
+            </ZineToggle>
+            <p>{{ t('editor.review.safeMarginHelp') }}</p>
+          </div>
+        </div>
+
+        <button
+          type="button"
+          class="ed-btn-primary pub-print-submit"
+          :disabled="isExportingPdf"
+          data-testid="reader-confirm-print-pdf-btn"
+          @click="handlePrintPdf"
+        >
+          <span>{{
+            isExportingPdf ? t('reader.actions.exportingPdf') : t('editor.topbar.download')
+          }}</span>
+          <Icon
+            :name="isExportingPdf ? 'i-lucide-loader-circle' : 'i-lucide-download'"
+            :class="{ 'ed-spinning': isExportingPdf }"
+            aria-hidden="true"
+          />
+        </button>
+      </div>
+    </Modal>
+
+    <Modal
       v-model:open="isFoldGuideOpen"
       :title="t('reader.actions.foldGuide')"
       overlay-class="pub-modal-overlay"
@@ -292,7 +367,12 @@ onMounted(() => {
     >
       <div class="pub-modal-head">
         <h3>{{ t('reader.actions.foldGuide') }}</h3>
-        <button type="button" class="pub-modal-close" @click="isFoldGuideOpen = false">
+        <button
+          type="button"
+          class="pub-modal-close"
+          :aria-label="t('editor.ready.close')"
+          @click="isFoldGuideOpen = false"
+        >
           <Icon name="i-lucide-x" aria-hidden="true" />
         </button>
       </div>
@@ -304,8 +384,9 @@ onMounted(() => {
 <style scoped>
 .pub-reader-shell {
   display: flex;
-  min-height: 100dvh;
+  height: 100dvh;
   flex-direction: column;
+  overflow: hidden;
   background-color: var(--mc-mat);
   background-image:
     linear-gradient(to right, rgb(255 255 255 / 4%) 1px, transparent 1px),
@@ -315,8 +396,28 @@ onMounted(() => {
   font-family: var(--mc-font-ui);
 }
 
+.pub-reader-shell :deep(.ed-segment) {
+  border-color: var(--mc-mat-line);
+  background: rgb(19 43 37 / 44%);
+}
+
+.pub-reader-shell :deep(.ed-segment-item) {
+  color: var(--mc-mat-muted);
+}
+
+.pub-reader-shell :deep(.ed-segment-item:hover:not(:disabled):not(.is-active)) {
+  color: var(--mc-mat-text);
+}
+
+.pub-reader-shell :deep(.ed-segment-item.is-active) {
+  background: var(--mc-bg);
+  color: var(--mc-ink);
+  box-shadow: 0 1px 2px rgb(7 18 15 / 24%);
+}
+
 .pub-header {
   display: flex;
+  flex: none;
   flex-wrap: wrap;
   align-items: center;
   justify-content: space-between;
@@ -435,6 +536,7 @@ onMounted(() => {
 .pub-stage {
   display: flex;
   flex: 1;
+  flex-direction: column;
   min-height: 0;
   padding: 20px 16px 12px;
 }
@@ -457,6 +559,7 @@ onMounted(() => {
 
 .pub-footer {
   display: flex;
+  flex: none;
   align-items: center;
   justify-content: space-between;
   gap: 12px;
@@ -509,6 +612,50 @@ onMounted(() => {
   border: 0;
   border-radius: 4px;
   background: transparent;
+  color: var(--mc-ink);
+}
+
+.pub-modal-close:hover {
+  background: var(--mc-surface);
+}
+
+.pub-print-modal {
+  display: flex;
+  flex-direction: column;
+  gap: 18px;
+}
+
+.pub-print-modal .pub-modal-head {
+  margin-bottom: 0;
+}
+
+.pub-print-options {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+
+.pub-print-option {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.pub-print-option p {
+  margin: 0;
+  color: var(--mc-muted);
+  font-size: 12.5px;
+  line-height: 1.4;
+}
+
+.pub-print-submit {
+  width: 100%;
+  min-height: 44px;
+  height: auto;
+  padding: 10px 16px;
+  border-radius: 6px;
+  font-size: 14px;
+  line-height: 1.25;
 }
 
 @media (max-width: 700px) {
@@ -519,6 +666,22 @@ onMounted(() => {
   .pub-btn-label {
     display: none;
   }
+
+  .pub-stage :deep(.reader-hints) {
+    display: none;
+  }
+}
+
+@media (max-height: 520px) {
+  .pub-reader-shell {
+    height: auto;
+    min-height: 100dvh;
+    overflow: visible;
+  }
+
+  .pub-stage {
+    min-height: 360px;
+  }
 }
 </style>
 
@@ -527,13 +690,22 @@ onMounted(() => {
   background: rgb(11 10 9 / 64%);
 }
 
-.pub-modal-card {
-  width: min(560px, 100%);
+.pub-modal-card,
+.pub-print-modal-card {
   max-height: calc(100dvh - 32px);
   overflow-y: auto;
   padding: 20px;
   border-radius: 8px;
   background: var(--mc-bg);
   color: var(--mc-ink);
+  font-family: var(--mc-font-ui);
+}
+
+.pub-modal-card {
+  width: min(560px, 100%);
+}
+
+.pub-print-modal-card {
+  width: min(380px, 100%);
 }
 </style>
