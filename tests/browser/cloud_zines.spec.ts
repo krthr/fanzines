@@ -1095,10 +1095,9 @@ test.group('Cloud drafts and shareable digital zines', (group) => {
     visit,
     route,
     browserContext,
-    cleanup,
   }) => {
-    drive.fake('fs')
-    cleanup(() => drive.restore('fs'))
+    // @ts-ignore
+    using fakeDisk = drive.fake('fs')
     const author = await UserFactory.create()
     await browserContext.loginAs(author)
 
@@ -1143,10 +1142,9 @@ test.group('Cloud drafts and shareable digital zines', (group) => {
     visit,
     route,
     browserContext,
-    cleanup,
   }) => {
-    drive.fake('fs')
-    cleanup(() => drive.restore('fs'))
+    // @ts-ignore
+    using fakeDisk = drive.fake('fs')
     const author = await UserFactory.create()
     await browserContext.loginAs(author)
 
@@ -1211,10 +1209,9 @@ test.group('Cloud drafts and shareable digital zines', (group) => {
     visit,
     route,
     browserContext,
-    cleanup,
   }) => {
-    drive.fake('fs')
-    cleanup(() => drive.restore('fs'))
+    // @ts-ignore
+    using fakeDisk = drive.fake('fs')
     const author = await UserFactory.create()
     await browserContext.loginAs(author)
 
@@ -1248,10 +1245,10 @@ test.group('Cloud drafts and shareable digital zines', (group) => {
     route,
     browserContext,
     assert,
-    cleanup,
+    db,
   }) => {
-    drive.fake('fs')
-    cleanup(() => drive.restore('fs'))
+    // @ts-ignore
+    using fakeDisk = drive.fake('fs')
     const author = await UserFactory.create()
     await browserContext.loginAs(author)
 
@@ -1320,6 +1317,7 @@ test.group('Cloud drafts and shareable digital zines', (group) => {
     releasePatch()
     const patchResponse = await patchResponsePromise
     assert.equal(patchResponse.status(), 200)
+    await patchResponse.finished()
 
     await page.assertPath(route('localized.editor', { locale: 'en' }))
     await page.assertInputValue(page.getByTestId('editor-title-input'), '')
@@ -1327,6 +1325,19 @@ test.group('Cloud drafts and shareable digital zines', (group) => {
     await page.assertVisible(page.getByRole('button', { name: 'Use a template', exact: true }))
     await page.assertNotExists(page.getByTestId('cloud-save-status'))
 
+    // Save in the new editor to prove the late response finished without re-attaching the old draft
+    const createNewResponsePromise = page.waitForResponse(
+      (res) => res.url().endsWith('/zines') && res.request().method() === 'POST'
+    )
+    await page.getByTestId('editor-title-input').fill('Brand New Zine')
+    await page.getByTestId('editor-cloud-save-btn').click()
+    const createNewResponse = await createNewResponsePromise
+    assert.equal(createNewResponse.status(), 200)
+    const createdNew = (await createNewResponse.json()) as { data: { id: number } }
+    assert.notEqual(createdNew.data.id, created.data.id)
+    await page.assertPath(route('localized.zines.edit', { locale: 'en', id: createdNew.data.id }))
+
+    await db.assertCount('zines', 2)
     const savedZine = await Zine.findOrFail(created.data.id)
     assert.equal(patchCount, 1)
     assert.equal(savedZine.title, 'Slow Save Zine v2')
