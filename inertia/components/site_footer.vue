@@ -22,6 +22,7 @@ const { t } = useI18n()
 
       <div class="mc-footer-links">
         <LocalizedLink to="templates">{{ t('home.footer.templates') }}</LocalizedLink>
+        <LocalizedLink to="guide">{{ t('home.footer.guide') }}</LocalizedLink>
         <LocalizedLink to="privacy">{{ t('home.footer.privacy') }}</LocalizedLink>
         <LocalizedLink to="terms">{{ t('home.footer.terms') }}</LocalizedLink>
         <a
@@ -143,11 +144,30 @@ const { t } = useI18n()
   .mc-footer-inner {
     flex-direction: column;
     align-items: flex-start;
-    padding: 24px 18px;
+    padding: 20px 18px;
+    gap: 8px;
+  }
+
+  .mc-footer-brand-group {
+    align-items: center;
+    gap: 4px 14px;
+  }
+
+  .mc-footer-brand,
+  .mc-footer-by a {
+    display: inline-flex;
+    min-height: 44px;
+    align-items: center;
   }
 
   .mc-footer-links {
-    gap: 10px 20px;
+    gap: 2px 18px;
+  }
+
+  .mc-footer-links a {
+    display: inline-flex;
+    min-height: 44px;
+    align-items: center;
   }
 }
 </style>

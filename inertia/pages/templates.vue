@@ -451,6 +451,11 @@ async function downloadBlankTemplate() {
                 </div>
               </li>
             </ol>
+
+            <LocalizedLink to="guide" class="printable-guide-link">
+              {{ t('templates.printable.guideLink') }}
+              <Icon class="btn-icon" name="i-lucide-arrow-right" aria-hidden="true" />
+            </LocalizedLink>
           </div>
 
           <figure class="sheet-card">
@@ -1119,6 +1124,21 @@ async function downloadBlankTemplate() {
   line-height: 1.5;
 }
 
+.printable-guide-link {
+  display: inline-flex;
+  min-height: 44px;
+  align-items: center;
+  gap: 6px;
+  color: var(--mc-ink);
+  font-size: 15px;
+  font-weight: 600;
+  transition: color 150ms ease;
+}
+
+.printable-guide-link:hover {
+  color: var(--mc-accent);
+}
+
 /* A4 Imposition Sheet Diagram */
 
 .sheet-card {
@@ -1198,13 +1218,34 @@ async function downloadBlankTemplate() {
     gap: 16px;
   }
 
+  .filter-tab {
+    display: inline-flex;
+    min-height: 44px;
+    align-items: center;
+  }
+
   .filter-meta {
     padding-bottom: 12px;
   }
 
   .blank-jump {
+    min-height: 44px;
     padding-left: 0;
     border-left: 0;
+  }
+
+  .spread-tab {
+    display: inline-flex;
+    min-height: 44px;
+    align-items: center;
+    justify-content: center;
+    padding: 10px 8px;
+    font-size: 13px;
+  }
+
+  .card-cta {
+    min-height: 44px;
+    padding-inline: 4px;
   }
 
   .featured-mat {

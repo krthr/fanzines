@@ -102,6 +102,7 @@
     "downloading": "Generating PDF…",
     "downloadError": "Could not generate the blank template PDF. Please try again.",
     "openEditorCta": "Or start blank in the editor",
+    "guideLink": "Read the step-by-step printing & folding guide",
     "sheetLabel": "Blank A4 template · 8 panels",
     "sheetAlt": "Blank A4 sheet with 8 panels: top row shows pages 6, 5, 4 and 3 upside down; bottom row shows back cover, front cover, 1 and 2, with fold lines and center cut line.",
     "sheetNote": "dashed lines are folds · the orange center line is the only cut",

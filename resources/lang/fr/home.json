@@ -17,6 +17,7 @@
     "how": "Comment le plier",
     "print": "Imprimer",
     "templates": "Modèles",
+    "guide": "Guide",
     "editor": "Ouvrir l'éditeur"
   },
   "hero": {
@@ -149,6 +150,7 @@
   "faq": {
     "title": "Avant de\ncommencer.",
     "sticker": "5 questions, 5 réponses",
+    "guideLink": "Lire le guide complet d'impression et de pliage",
     "items": {
       "need": {
         "question": "De quoi ai-je besoin ?",
@@ -184,6 +186,7 @@
     "by": "Par Wilson Tovar",
     "repo": "Open source sur GitHub",
     "templates": "Modèles",
+    "guide": "Comment faire un fanzine",
     "privacy": "Confidentialité",
     "terms": "Conditions d'utilisation"
   }

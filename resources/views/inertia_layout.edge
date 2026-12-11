@@ -5,6 +5,7 @@
 @let(isHomePage = page.component === 'home')
 @let(isEditorPage = page.component === 'editor')
 @let(isTemplatesPage = page.component === 'templates')
+@let(isGuidePage = page.component === 'guide')
 @let(isPrivacyPage = page.component === 'legal/privacy')
 @let(isTermsPage = page.component === 'legal/terms')
 @let(siteUrl = 'https://fanzines.app')
@@ -15,30 +16,36 @@
   ? `${siteUrl}${localePrefix}/editor`
   : isTemplatesPage
     ? `${siteUrl}${localePrefix}/templates`
-    : isPrivacyPage
-      ? `${siteUrl}${localePrefix}/privacy`
-      : isTermsPage
-        ? `${siteUrl}${localePrefix}/terms`
-        : siteOriginUrl)
+    : isGuidePage
+      ? `${siteUrl}${localePrefix}/guide`
+      : isPrivacyPage
+        ? `${siteUrl}${localePrefix}/privacy`
+        : isTermsPage
+          ? `${siteUrl}${localePrefix}/terms`
+          : siteOriginUrl)
 @let(webpageId = `${pageUrl}#webpage`)
 @let(pageTitle = isEditorPage
   ? t('editorPage.seo.title')
   : isTemplatesPage
     ? t('templates.seo.title')
-    : isPrivacyPage
-      ? t('legal.privacy.seo.title')
-      : isTermsPage
-        ? t('legal.terms.seo.title')
-        : t('home.seo.title'))
+    : isGuidePage
+      ? t('guide.seo.title')
+      : isPrivacyPage
+        ? t('legal.privacy.seo.title')
+        : isTermsPage
+          ? t('legal.terms.seo.title')
+          : t('home.seo.title'))
 @let(pageDescription = isEditorPage
   ? t('editorPage.seo.description')
   : isTemplatesPage
     ? t('templates.seo.description')
-    : isPrivacyPage
-      ? t('legal.privacy.seo.description')
-      : isTermsPage
-        ? t('legal.terms.seo.description')
-        : t('home.seo.description'))
+    : isGuidePage
+      ? t('guide.seo.description')
+      : isPrivacyPage
+        ? t('legal.privacy.seo.description')
+        : isTermsPage
+          ? t('legal.terms.seo.description')
+          : t('home.seo.description'))
 @let(ogImage = locale.imageVariant === 'en' ? `${siteUrl}/images/og-fanzines-en.webp` : `${siteUrl}/images/og-fanzines.webp`)
 @let(editorShot = locale.imageVariant === 'en' ? `${siteUrl}/images/editor-shot-en-1200.webp` : `${siteUrl}/images/editor-shot-1200.webp`)
 @let(workTranslations = locales.filter((item) => !item.isDefault).map((item) => ({ '@id': `${siteUrl}/${item.code}#website` })))
@@ -50,6 +57,69 @@
   'sameAs': ['https://www.instagram.com/wilson__tovar/'],
 })
 @let(faqKeys = ['need', 'account', 'blackAndWhite', 'fold', 'origin'])
+@let(guideStepKeys = ['print', 'foldLengthwise', 'foldQuarters', 'cutCenter', 'foldBooklet'])
+@let(guideFaqKeys = ['paperSize', 'scale', 'blackAndWhite', 'photocopy', 'noAccount'])
+@let(foldGuideImage = locale.imageVariant === 'en' ? `${siteUrl}/images/fold-guide-en.webp` : `${siteUrl}/images/fold-guide.webp`)
+@let(guideArticleId = `${pageUrl}#article`)
+@let(guideHowToId = `${pageUrl}#howto`)
+@let(guideArticleNode = isGuidePage
+  ? {
+      '@id': guideArticleId,
+      '@type': 'Article',
+      'headline': pageTitle,
+      'description': pageDescription,
+      'url': pageUrl,
+      'inLanguage': lang,
+      'image': [ogImage, foldGuideImage],
+      'author': author,
+      'publisher': {
+        '@type': 'Organization',
+        'name': 'Fanzines',
+        'url': siteOriginUrl,
+      },
+      'mainEntityOfPage': { '@id': webpageId },
+    }
+  : null)
+@let(guideHowToNode = isGuidePage
+  ? {
+      '@id': guideHowToId,
+      '@type': 'HowTo',
+      'name': t('guide.sections.steps.title'),
+      'description': t('guide.sections.steps.intro'),
+      'inLanguage': lang,
+      'isPartOf': { '@id': webpageId },
+      'image': foldGuideImage,
+      'totalTime': 'PT15M',
+      'supply': [{ '@type': 'HowToSupply', 'name': t('guide.schema.supplyPaper') }],
+      'tool': [
+        { '@type': 'HowToTool', 'name': t('guide.schema.toolPrinter') },
+        { '@type': 'HowToTool', 'name': t('guide.schema.toolScissors') },
+      ],
+      'step': guideStepKeys.map((key, index) => ({
+        '@type': 'HowToStep',
+        'position': index + 1,
+        'name': t(`guide.sections.steps.items.${key}.title`),
+        'text': t(`guide.sections.steps.items.${key}.text`),
+      })),
+    }
+  : null)
+@let(guideFaqNode = isGuidePage
+  ? {
+      '@id': `${pageUrl}#faq`,
+      '@type': 'FAQPage',
+      'url': `${pageUrl}#${t('guide.anchors.faq')}`,
+      'inLanguage': lang,
+      'isPartOf': { '@id': webpageId },
+      'mainEntity': guideFaqKeys.map((key) => ({
+        '@type': 'Question',
+        'name': t(`guide.sections.faq.items.${key}.question`),
+        'acceptedAnswer': {
+          '@type': 'Answer',
+          'text': t(`guide.sections.faq.items.${key}.answer`),
+        },
+      })),
+    }
+  : null)
 @let(templateIds = ['photo-zine', 'pocket-planner', 'kids-zine', 'mini-comic', 'poetry-essay', 'collage-punk', 'recipe-zine', 'manifesto', 'field-notebook'])
 @let(templatesListId = `${pageUrl}#templates-list`)
 @let(templatesListNode = isTemplatesPage
@@ -140,9 +210,13 @@
       'isPartOf': { '@id': websiteId },
       'about': { '@id': appId },
       ...(templatesListNode ? { mainEntity: { '@id': templatesListId } } : {}),
+      ...(guideArticleNode ? { mainEntity: { '@id': guideArticleId } } : {}),
       'potentialAction': [{ '@type': 'ReadAction', 'target': [pageUrl] }],
     },
     ...(templatesListNode ? [templatesListNode] : []),
+    ...(guideArticleNode ? [guideArticleNode] : []),
+    ...(guideHowToNode ? [guideHowToNode] : []),
+    ...(guideFaqNode ? [guideFaqNode] : []),
     ...(faqNode ? [faqNode] : []),
   ],
 }))

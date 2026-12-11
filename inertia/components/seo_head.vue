@@ -4,14 +4,21 @@ import { Head } from '@inertiajs/vue3'
 import { useI18n } from '~/composables/use_i18n'
 import { useLocalizedImage } from '~/composables/use_localized_image'
 
-const props = defineProps<{
-  path: '/' | '/editor' | '/templates' | '/privacy' | '/terms'
-  title: string
-  socialTitle: string
-  description: string
-  socialDescription?: string
-  imageAlt: string
-}>()
+const props = withDefaults(
+  defineProps<{
+    path: '/' | '/editor' | '/templates' | '/guide' | '/privacy' | '/terms'
+    title: string
+    socialTitle: string
+    description: string
+    socialDescription?: string
+    imageAlt: string
+    ogType?: 'website' | 'article'
+  }>(),
+  {
+    socialDescription: undefined,
+    ogType: 'website',
+  }
+)
 
 const SITE_URL = 'https://fanzines.app'
 
@@ -69,7 +76,7 @@ const socialImage = computed(() => localizedImage(`${SITE_URL}/images/og-fanzine
     <slot />
     <meta property="og:title" :content="socialTitle" />
     <meta property="og:description" :content="ogDescription" />
-    <meta property="og:type" content="website" />
+    <meta property="og:type" :content="props.ogType" />
     <meta property="og:site_name" content="Fanzines" />
     <meta property="og:url" :content="canonicalUrl" />
     <meta property="og:locale" :content="ogLocale" />

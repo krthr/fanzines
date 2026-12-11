@@ -22,10 +22,11 @@ const { locale, locales, currentLocale, t } = useI18n()
 const page = usePage()
 
 const currentTarget = computed<
-  'editor' | 'templates' | 'login' | 'signup' | 'privacy' | 'terms' | 'home'
+  'editor' | 'templates' | 'guide' | 'login' | 'signup' | 'privacy' | 'terms' | 'home'
 >(() => {
   if (page.component === 'editor') return 'editor'
   if (page.component === 'templates') return 'templates'
+  if (page.component === 'guide') return 'guide'
   if (page.component === 'auth/login') return 'login'
   if (page.component === 'auth/signup') return 'signup'
   if (page.component === 'legal/privacy') return 'privacy'
@@ -159,5 +160,24 @@ function linkAttrs(item: { code: string; language: string }) {
   outline: 2px solid var(--mc-accent);
   outline-offset: 3px;
   border-radius: 2px;
+}
+
+@media (max-width: 760px) {
+  .locale-trigger {
+    min-width: 44px;
+    min-height: 44px;
+    justify-content: center;
+    padding-inline: 6px;
+  }
+
+  .locale-inline {
+    gap: 2px 14px;
+  }
+
+  .locale-inline-link {
+    display: inline-flex;
+    min-height: 44px;
+    align-items: center;
+  }
 }
 </style>

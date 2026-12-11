@@ -25,7 +25,7 @@ const MAX_ASSETS_ENTRIES = 120
 const MAX_FONTS_ENTRIES = 60
 
 const CACHEABLE_PAGE_PATH =
-  /^(?:\/|\/(?:en|fr|pt-br)\/?|(?:\/(?:en|fr|pt-br))?\/(?:editor|templates|privacy|terms)\/?)$/
+  /^(?:\/|\/(?:en|fr|pt-br)\/?|(?:\/(?:en|fr|pt-br))?\/(?:editor|templates|guide|privacy|terms)\/?)$/
 const EDITOR_PAGE_PATH = /^(?:\/(?:en|fr|pt-br))?\/editor\/?$/
 const EDITOR_FALLBACK_PATHS = ['/editor', '/en/editor', '/fr/editor', '/pt-br/editor']
 const AUTH_MUTATION_PATH = /^(?:\/(?:en|fr|pt-br))?\/logout\/?$|^\/oauth\//

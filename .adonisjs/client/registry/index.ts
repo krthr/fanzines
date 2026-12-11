@@ -38,6 +38,12 @@ const routes = {
     tokens: [[0,"templates"]],
     types: placeholder as Registry['templates']['types'],
   },
+  'guide': {
+    methods: ["GET","HEAD"],
+    pattern: '/guide',
+    tokens: [[0,"guide"]],
+    types: placeholder as Registry['guide']['types'],
+  },
   'privacy': {
     methods: ["GET","HEAD"],
     pattern: '/privacy',
@@ -97,6 +103,12 @@ const routes = {
     pattern: '/:locale/templates',
     tokens: [[1,"locale"],[0,"templates"]],
     types: placeholder as Registry['localized.templates']['types'],
+  },
+  'localized.guide': {
+    methods: ["GET","HEAD"],
+    pattern: '/:locale/guide',
+    tokens: [[1,"locale"],[0,"guide"]],
+    types: placeholder as Registry['localized.guide']['types'],
   },
   'localized.privacy': {
     methods: ["GET","HEAD"],

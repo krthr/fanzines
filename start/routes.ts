@@ -19,6 +19,9 @@ router.on('/').renderInertia('home', {}).as('home')
 router.on('/editor').renderInertia('editor', {}).as('editor')
 router.on('/templates').renderInertia('templates', {}).as('templates')
 router.on('/plantillas').redirect('templates', {}, { status: 301 })
+router.on('/guide').renderInertia('guide', {}).as('guide')
+router.on('/guia').redirect('guide', {}, { status: 301 })
+router.on('/como-hacer-un-fanzine').redirect('guide', {}, { status: 301 })
 router.on('/privacy').renderInertia('legal/privacy', {}).as('privacy')
 router.on('/terms').renderInertia('legal/terms', {}).as('terms')
 
@@ -44,6 +47,9 @@ router
     router.on('/editor').redirect('editor', {}, { status: 301 })
     router.on('/templates').redirect('templates', {}, { status: 301 })
     router.on('/plantillas').redirect('templates', {}, { status: 301 })
+    router.on('/guide').redirect('guide', {}, { status: 301 })
+    router.on('/guia').redirect('guide', {}, { status: 301 })
+    router.on('/como-hacer-un-fanzine').redirect('guide', {}, { status: 301 })
     router.on('/privacy').redirect('privacy', {}, { status: 301 })
     router.on('/terms').redirect('terms', {}, { status: 301 })
     router.on('/login').redirect('sessions.create', {}, { status: 301 })
@@ -51,14 +57,23 @@ router
   })
   .prefix('/es')
 
+router.on('/en/how-to-make-a-zine').redirect('localized.guide', { locale: 'en' }, { status: 301 })
 router.on('/fr/modeles').redirect('localized.templates', { locale: 'fr' }, { status: 301 })
+router
+  .on('/fr/comment-faire-un-fanzine')
+  .redirect('localized.guide', { locale: 'fr' }, { status: 301 })
 router.on('/pt-br/modelos').redirect('localized.templates', { locale: 'pt-br' }, { status: 301 })
+router.on('/pt-br/guia').redirect('localized.guide', { locale: 'pt-br' }, { status: 301 })
+router
+  .on('/pt-br/como-fazer-um-fanzine')
+  .redirect('localized.guide', { locale: 'pt-br' }, { status: 301 })
 
 router
   .group(() => {
     router.on('/').renderInertia('home', {}).as('home')
     router.on('/editor').renderInertia('editor', {}).as('editor')
     router.on('/templates').renderInertia('templates', {}).as('templates')
+    router.on('/guide').renderInertia('guide', {}).as('guide')
     router.on('/privacy').renderInertia('legal/privacy', {}).as('privacy')
     router.on('/terms').renderInertia('legal/terms', {}).as('terms')
 

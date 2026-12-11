@@ -9,6 +9,7 @@ export type ScannedRoutes = {
     'home': { paramsTuple?: []; params?: {} }
     'editor': { paramsTuple?: []; params?: {} }
     'templates': { paramsTuple?: []; params?: {} }
+    'guide': { paramsTuple?: []; params?: {} }
     'privacy': { paramsTuple?: []; params?: {} }
     'terms': { paramsTuple?: []; params?: {} }
     'sessions.create': { paramsTuple?: []; params?: {} }
@@ -19,6 +20,7 @@ export type ScannedRoutes = {
     'localized.home': { paramsTuple: [ParamValue]; params: {'locale': ParamValue} }
     'localized.editor': { paramsTuple: [ParamValue]; params: {'locale': ParamValue} }
     'localized.templates': { paramsTuple: [ParamValue]; params: {'locale': ParamValue} }
+    'localized.guide': { paramsTuple: [ParamValue]; params: {'locale': ParamValue} }
     'localized.privacy': { paramsTuple: [ParamValue]; params: {'locale': ParamValue} }
     'localized.terms': { paramsTuple: [ParamValue]; params: {'locale': ParamValue} }
     'localized.sessions.create': { paramsTuple: [ParamValue]; params: {'locale': ParamValue} }
@@ -31,6 +33,7 @@ export type ScannedRoutes = {
     'home': { paramsTuple?: []; params?: {} }
     'editor': { paramsTuple?: []; params?: {} }
     'templates': { paramsTuple?: []; params?: {} }
+    'guide': { paramsTuple?: []; params?: {} }
     'privacy': { paramsTuple?: []; params?: {} }
     'terms': { paramsTuple?: []; params?: {} }
     'sessions.create': { paramsTuple?: []; params?: {} }
@@ -39,6 +42,7 @@ export type ScannedRoutes = {
     'localized.home': { paramsTuple: [ParamValue]; params: {'locale': ParamValue} }
     'localized.editor': { paramsTuple: [ParamValue]; params: {'locale': ParamValue} }
     'localized.templates': { paramsTuple: [ParamValue]; params: {'locale': ParamValue} }
+    'localized.guide': { paramsTuple: [ParamValue]; params: {'locale': ParamValue} }
     'localized.privacy': { paramsTuple: [ParamValue]; params: {'locale': ParamValue} }
     'localized.terms': { paramsTuple: [ParamValue]; params: {'locale': ParamValue} }
     'localized.sessions.create': { paramsTuple: [ParamValue]; params: {'locale': ParamValue} }
@@ -50,6 +54,7 @@ export type ScannedRoutes = {
     'home': { paramsTuple?: []; params?: {} }
     'editor': { paramsTuple?: []; params?: {} }
     'templates': { paramsTuple?: []; params?: {} }
+    'guide': { paramsTuple?: []; params?: {} }
     'privacy': { paramsTuple?: []; params?: {} }
     'terms': { paramsTuple?: []; params?: {} }
     'sessions.create': { paramsTuple?: []; params?: {} }
@@ -58,6 +63,7 @@ export type ScannedRoutes = {
     'localized.home': { paramsTuple: [ParamValue]; params: {'locale': ParamValue} }
     'localized.editor': { paramsTuple: [ParamValue]; params: {'locale': ParamValue} }
     'localized.templates': { paramsTuple: [ParamValue]; params: {'locale': ParamValue} }
+    'localized.guide': { paramsTuple: [ParamValue]; params: {'locale': ParamValue} }
     'localized.privacy': { paramsTuple: [ParamValue]; params: {'locale': ParamValue} }
     'localized.terms': { paramsTuple: [ParamValue]; params: {'locale': ParamValue} }
     'localized.sessions.create': { paramsTuple: [ParamValue]; params: {'locale': ParamValue} }

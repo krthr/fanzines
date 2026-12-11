@@ -266,4 +266,10 @@ onBeforeUnmount(() => {
   margin-left: auto;
   color: var(--mc-accent);
 }
+
+@media (max-width: 760px) {
+  .ui-dropdown-item {
+    min-height: 44px;
+  }
+}
 </style>

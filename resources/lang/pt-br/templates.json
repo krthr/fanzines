@@ -102,6 +102,7 @@
     "downloading": "Gerando PDF…",
     "downloadError": "Não foi possível gerar o molde em PDF. Tente novamente.",
     "openEditorCta": "Ou comece em branco no editor",
+    "guideLink": "Ler o guia passo a passo de impressão e dobra",
     "sheetLabel": "Molde A4 em branco · 8 painéis",
     "sheetAlt": "Folha A4 em branco com 8 painéis: em cima as páginas 6, 5, 4 e 3 de cabeça para baixo; embaixo contracapa, capa, 1 e 2, com guias de dobra e linha central de corte.",
     "sheetNote": "as linhas tracejadas são dobras · a linha laranja central é o único corte",

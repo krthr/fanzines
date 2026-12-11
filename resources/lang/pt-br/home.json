@@ -17,6 +17,7 @@
     "how": "Como dobrar",
     "print": "Imprimir",
     "templates": "Modelos",
+    "guide": "Guia",
     "editor": "Abrir editor"
   },
   "hero": {
@@ -149,6 +150,7 @@
   "faq": {
     "title": "Antes de\ncomeçar.",
     "sticker": "5 dúvidas, 5 respostas",
+    "guideLink": "Ler o guia completo de impressão e dobra",
     "items": {
       "need": {
         "question": "Do que eu preciso?",
@@ -184,6 +186,7 @@
     "by": "Por Wilson Tovar",
     "repo": "Código aberto no GitHub",
     "templates": "Modelos",
+    "guide": "Como fazer um fanzine",
     "privacy": "Privacidade",
     "terms": "Condições de uso"
   }
