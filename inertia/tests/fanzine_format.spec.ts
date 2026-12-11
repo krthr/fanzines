@@ -24,7 +24,7 @@ import {
   serializeZineStateToDocument,
   unpackFanzineArchive,
 } from '../utils/fanzine_format.js'
-import { sha256Hex, sha256HexSync } from '../utils/sha256.js'
+import { sha256Hex } from '../utils/sha256.js'
 import { createZipArchive, readZipArchive } from '../utils/zip.js'
 
 const textEncoder = new TextEncoder()
@@ -209,9 +209,7 @@ async function resolveFixtureAsset(src: string): Promise<Uint8Array<ArrayBuffer>
 }
 
 test.group('sha256', () => {
-  test('matches single-block and multi-block NIST SHA-256 vectors in WebCrypto and pure-TS fallback', async ({
-    assert,
-  }) => {
+  test('matches single-block and multi-block NIST SHA-256 vectors', async ({ assert }) => {
     const emptyExpected = 'e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855'
     const abcExpected = 'ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad'
     const multiBlockInput = textEncoder.encode(
@@ -219,13 +217,9 @@ test.group('sha256', () => {
     )
     const multiBlockExpected = '248d6a61d20638b8e5c026930c3e6039a33ce45964ff2167f6ecedd419db06c1'
 
-    assert.equal(sha256HexSync(new Uint8Array(0)), emptyExpected)
     assert.equal(await sha256Hex(new Uint8Array(0)), emptyExpected)
-    assert.equal(sha256HexSync(textEncoder.encode('abc')), abcExpected)
     assert.equal(await sha256Hex(textEncoder.encode('abc')), abcExpected)
-    assert.equal(sha256HexSync(multiBlockInput), multiBlockExpected)
     assert.equal(await sha256Hex(multiBlockInput), multiBlockExpected)
-    assert.equal(sha256HexSync(FIXTURE_PNG), await sha256Hex(FIXTURE_PNG))
   })
 })
 

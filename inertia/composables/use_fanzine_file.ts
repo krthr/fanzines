@@ -30,6 +30,7 @@ export type FanzineImportInputMethod =
 export type PendingFanzineImport = {
   fileName: string
   displayName: string
+  previewUrl: string | null
   unpacked: UnpackedFanzine
   inputMethod: FanzineImportInputMethod
 }
@@ -50,6 +51,21 @@ let beforeExportHook: (() => void) | null = null
 
 export function registerBeforeFanzineExport(hook: (() => void) | null) {
   beforeExportHook = hook
+}
+
+function revokePendingPreviewUrl(pending: PendingFanzineImport | null) {
+  if (typeof window !== 'undefined' && pending?.previewUrl?.startsWith('blob:')) {
+    URL.revokeObjectURL(pending.previewUrl)
+  }
+}
+
+function createPreviewObjectUrl(unpacked: UnpackedFanzine): string | null {
+  if (typeof window === 'undefined' || !unpacked.preview) {
+    return null
+  }
+  return URL.createObjectURL(
+    new Blob([unpacked.preview.bytes], { type: unpacked.preview.mimeType })
+  )
 }
 
 function getDisplayName(fileName: string, title: string): string {
@@ -256,9 +272,11 @@ export function useFanzineFile() {
       return applyUnpackedFanzine(file.name, unpacked, inputMethod, false)
     }
 
+    revokePendingPreviewUrl(pendingImport.value)
     pendingImport.value = {
       fileName: file.name,
       displayName: getDisplayName(file.name, unpacked.document.metadata.title),
+      previewUrl: createPreviewObjectUrl(unpacked),
       unpacked,
       inputMethod,
     }
@@ -270,10 +288,12 @@ export function useFanzineFile() {
     if (!pending) return false
 
     pendingImport.value = null
+    revokePendingPreviewUrl(pending)
     return applyUnpackedFanzine(pending.fileName, pending.unpacked, pending.inputMethod, true)
   }
 
   function cancelPendingImport() {
+    revokePendingPreviewUrl(pendingImport.value)
     pendingImport.value = null
   }
 

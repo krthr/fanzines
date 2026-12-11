@@ -110,13 +110,14 @@ test.group('Fanzines .fanzine export and import', () => {
       .setInputFiles(app.makePath('tests/fixtures/blue-600x300.png'))
     await page.assertVisible(page.getByText('1 of 8 pages', { exact: true }))
 
-    // Attempt import: confirmation modal must appear; cancelling keeps the 1-page draft.
+    // Attempt import: confirmation modal must appear with cover thumbnail; cancelling keeps the 1-page draft.
     await page.getByTestId('fanzine-file-input').setInputFiles(savedPath)
     const confirmDialog = page.getByRole('dialog', {
       name: 'Replace your zine with planner.fanzine?',
       exact: true,
     })
     await page.assertVisible(confirmDialog)
+    await page.assertVisible(confirmDialog.getByTestId('confirm-cover-preview'))
     await confirmDialog.getByRole('button', { name: 'Keep my zine', exact: true }).click()
     await page.assertNotVisible(confirmDialog)
     await page.assertVisible(page.getByText('1 of 8 pages', { exact: true }))

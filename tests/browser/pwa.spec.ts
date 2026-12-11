@@ -275,6 +275,7 @@ test.group('Fanzines PWA and offline support', (group) => {
       file_handlers?: Array<{
         action: string
         accept: Record<string, string[]>
+        icons?: Array<{ src: string; sizes: string; type: string }>
       }>
     }
 
@@ -284,6 +285,8 @@ test.group('Fanzines PWA and offline support', (group) => {
     assert.deepEqual(manifest.file_handlers![0].accept, {
       'application/vnd.fanzines+zip': ['.fanzine'],
     })
+    assert.isArray(manifest.file_handlers![0].icons)
+    assert.isAtLeast(manifest.file_handlers![0].icons!.length, 1)
 
     const archiveBytes = createMinimalFanzineArchiveBytes({
       title: 'OS Launch Zine',

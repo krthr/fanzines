@@ -14,9 +14,13 @@ const props = withDefaults(
     body: string
     cancelLabel: string
     confirmLabel: string
+    previewUrl?: string | null
+    previewAlt?: string
     busy?: boolean
   }>(),
   {
+    previewUrl: null,
+    previewAlt: '',
     busy: false,
   }
 )
@@ -44,18 +48,31 @@ function handleUpdateOpen(value: boolean) {
     @update:open="handleUpdateOpen"
   >
     <div class="confirm">
-      <p class="badge">
-        <Icon name="i-lucide-triangle-alert" aria-hidden="true" />
-        {{ props.badge }}
-      </p>
+      <div class="confirm-head" :class="{ 'has-preview': Boolean(props.previewUrl) }">
+        <div v-if="props.previewUrl" class="preview-frame">
+          <img
+            :src="props.previewUrl"
+            :alt="props.previewAlt || props.title"
+            class="preview-img"
+            data-testid="confirm-cover-preview"
+          />
+        </div>
 
-      <h2 class="title">
-        {{ props.title }}
-      </h2>
+        <div class="confirm-copy">
+          <p class="badge">
+            <Icon name="i-lucide-triangle-alert" aria-hidden="true" />
+            {{ props.badge }}
+          </p>
 
-      <p class="body">
-        {{ props.body }}
-      </p>
+          <h2 class="title">
+            {{ props.title }}
+          </h2>
+
+          <p class="body">
+            {{ props.body }}
+          </p>
+        </div>
+      </div>
 
       <div class="actions">
         <button type="button" class="ed-btn-line" :disabled="props.busy" @click="emit('cancel')">
@@ -93,6 +110,68 @@ function handleUpdateOpen(value: boolean) {
   padding: 28px 28px 24px;
   color: var(--mc-ink);
   font-family: var(--mc-font-ui);
+}
+
+.confirm-head {
+  display: flex;
+  width: 100%;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 14px;
+}
+
+.confirm-head.has-preview {
+  flex-direction: row;
+  align-items: flex-start;
+  gap: 18px;
+}
+
+.confirm-copy {
+  display: flex;
+  min-width: 0;
+  flex: 1;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 12px;
+}
+
+.preview-frame {
+  position: relative;
+  flex: none;
+  width: 84px;
+  aspect-ratio: 148.5 / 210;
+  overflow: hidden;
+  border: 1px solid var(--mc-line);
+  border-radius: 3px;
+  background: #ffffff;
+  box-shadow: 0 8px 20px rgb(7 18 15 / 16%);
+}
+
+.preview-frame::before {
+  position: absolute;
+  inset: 0 auto 0 0;
+  z-index: 1;
+  width: 6px;
+  background: linear-gradient(to right, rgb(11 10 9 / 16%), transparent);
+  content: '';
+  pointer-events: none;
+}
+
+.preview-img {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+
+@media (max-width: 479.98px) {
+  .confirm-head.has-preview {
+    flex-direction: column;
+  }
+
+  .preview-frame {
+    width: 72px;
+  }
 }
 
 .badge {
