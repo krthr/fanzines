@@ -3,6 +3,9 @@ services:
     build:
       context: .
       dockerfile: Dockerfile
+      args:
+        APP_VERSION: ${APP_VERSION:-${SOURCE_COMMIT:-0.0.0}}
+        GIT_SHA: ${GIT_SHA:-${SOURCE_COMMIT:-}}
       secrets:
         - ADONISJS_PLUS_TOKEN
     restart: unless-stopped
@@ -12,7 +15,7 @@ services:
       TZ: ${TZ:-UTC}
       LOG_LEVEL: ${LOG_LEVEL:-info}
       APP_NAME: ${APP_NAME:-fanzines}
-      APP_VERSION: ${APP_VERSION:-0.0.0}
+      APP_VERSION: ${APP_VERSION:-${SOURCE_COMMIT:-0.0.0}}
       APP_ENV: ${APP_ENV:-production}
       APP_KEY: ${APP_KEY:-${SERVICE_BASE64_64_APPKEY}}
       APP_URL: ${SERVICE_URL_APP:-http://localhost:3333}
