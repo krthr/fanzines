@@ -219,6 +219,7 @@ onBeforeUnmount(() => {
         :id="listboxId"
         ref="menuRef"
         class="font-picker-menu ed-light ed-scroll"
+        data-text-edit-keep-open
         :style="menuStyle"
         role="listbox"
         :aria-label="label"

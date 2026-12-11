@@ -7,12 +7,16 @@
     "label": "Pasos para imprimir",
     "design": "Diseñar",
     "review": "Revisar",
-    "print": "Imprimir y doblar"
+    "export": "Exportar",
+    "print": "Imprimir y doblar",
+    "digital": "Exportar PDF",
+    "social": "Publicar carrusel"
   },
   "topbar": {
     "addText": "Texto",
     "addImage": "Imagen",
     "addShape": "Forma",
+    "templates": "Plantillas",
     "progress": "{filled} de {total} páginas",
     "progressLabel": "{filled} de {total} páginas con contenido",
     "guides": "Guías",
@@ -40,12 +44,16 @@
     "editText": "Editar texto del fanzine",
     "defaultText": "Escribe aquí"
   },
+  "dock": {
+    "label": "Añadir elementos"
+  },
   "empty": {
     "title": "Suelta tus fotos",
     "upTo": "Hasta {count} a la vez: va una en cada página",
     "lastPage": "Aquí va una: es la última página",
     "choose": "Elegir fotos",
-    "orWrite": "o empieza escribiendo el título"
+    "useTemplate": "Usar plantilla",
+    "writeTitle": "Escribir título"
   },
   "hints": {
     "deleteKey": "Supr",
@@ -73,6 +81,7 @@
   "settings": {
     "title": "Ajustes",
     "description": "Opciones del elemento seleccionado",
+    "pageDescription": "Color de papel, textura y plantillas para la página abierta",
     "layoutsDescription": "Diseños de página para añadir a la página abierta"
   },
   "sidebar": {
@@ -83,9 +92,23 @@
     "orderLabel": "Orden de las páginas",
     "reading": "Lectura",
     "sheet": "Pliego",
-    "empty": "vacía",
     "addPhoto": "+ foto",
-    "addLayout": "+ diseño"
+    "addLayout": "+ diseño",
+    "sheetCoverSymbol": "P",
+    "sheetBackSymbol": "C",
+    "sheetNoteTitle": "Fila superior girada",
+    "sheetNoteBody": "Las páginas 3–6 se imprimen boca abajo para que al doblar el A4 queden al derecho.",
+    "editingPage": "Editando · {page}",
+    "sheetPosition": {
+      "topLeft": "Fila superior izquierda",
+      "topCenterLeft": "Fila superior centro-izquierda",
+      "topCenterRight": "Fila superior centro-derecha",
+      "topRight": "Fila superior derecha",
+      "bottomLeft": "Fila inferior izquierda",
+      "bottomCenterLeft": "Fila inferior centro-izquierda",
+      "bottomCenterRight": "Fila inferior centro-derecha",
+      "bottomRight": "Fila inferior derecha"
+    }
   },
   "drop": {
     "onlyImages": "Solo se pueden añadir imágenes",
@@ -100,10 +123,14 @@
     "hint": "{count, plural, one {Suéltala sobre otra miniatura para ponerla en esa página.} other {Suéltalas sobre otra miniatura para empezar desde esa página.}}"
   },
   "inspector": {
+    "tabsLabel": "Panel de página",
+    "tabPage": "Página",
+    "tabLayouts": "Diseños",
+    "backToPage": "Volver a {page}",
+    "editingText": "Editando texto",
     "empty": "Selecciona una foto, texto o forma en la página para ver sus opciones aquí.",
     "image": "Imagen",
     "text": "Texto",
-    "selected": "seleccionado",
     "filter": "Filtro",
     "filterLabel": "Filtro de imagen",
     "filters": {
@@ -124,6 +151,7 @@
     },
     "fitToPage": "Ajustar a la página",
     "font": "Fuente",
+    "fontCurated": "Fuente ({count} curadas)",
     "fontCategories": {
       "display": "Títulos",
       "serif": "Editorial serif",
@@ -238,11 +266,12 @@
     "addedTo": "Se añadió «{layout}» a {page}.",
     "undo": "Deshacer",
     "remove": "Quitar «{layout}»",
+    "categoryFilterLabel": "Categorías de diseños",
     "categories": {
       "covers": "Portadas",
       "visual": "Visual",
       "editorial": "Texto",
-      "structured": "Para imprimir y escribir",
+      "structured": "Escribir",
       "paper": "Papel"
     },
     "names": {
@@ -457,6 +486,8 @@
   "starters": {
     "title": "Plantillas de 8 páginas",
     "intro": "Rellena las 8 páginas de una vez con papel y diseños a juego.",
+    "cardDescription": "Rellena todo el fanzine de una vez con papel y diseños a juego: Fotozine, Agenda, Minicómic y más.",
+    "exploreCount": "Explorar {count} plantillas",
     "apply": "Empezar con {template}",
     "applied": "Plantilla aplicada: {template}",
     "appliedDescription": "Las 8 páginas están listas para editar. Deshaz para recuperar lo anterior.",

@@ -7,12 +7,16 @@
     "label": "Steps to print",
     "design": "Design",
     "review": "Review",
-    "print": "Print and fold"
+    "export": "Export",
+    "print": "Print and fold",
+    "digital": "Export PDF",
+    "social": "Publish carousel"
   },
   "topbar": {
     "addText": "Text",
     "addImage": "Image",
     "addShape": "Shape",
+    "templates": "Templates",
     "progress": "{filled} of {total} pages",
     "progressLabel": "{filled} of {total} pages have content",
     "guides": "Guides",
@@ -40,12 +44,16 @@
     "editText": "Edit the zine text",
     "defaultText": "Type here"
   },
+  "dock": {
+    "label": "Add elements"
+  },
   "empty": {
     "title": "Drop your photos",
     "upTo": "Up to {count} at once: one goes on each page",
     "lastPage": "One goes here: it's the last page",
     "choose": "Choose photos",
-    "orWrite": "or start by typing the title"
+    "useTemplate": "Use a template",
+    "writeTitle": "Write a title"
   },
   "hints": {
     "deleteKey": "Del",
@@ -73,6 +81,7 @@
   "settings": {
     "title": "Settings",
     "description": "Options for the selected element",
+    "pageDescription": "Paper color, texture, and starters for the open page",
     "layoutsDescription": "Page layouts to add to the open page"
   },
   "sidebar": {
@@ -83,9 +92,23 @@
     "orderLabel": "Page order",
     "reading": "Reading",
     "sheet": "Sheet",
-    "empty": "empty",
     "addPhoto": "+ photo",
-    "addLayout": "+ layout"
+    "addLayout": "+ layout",
+    "sheetCoverSymbol": "F",
+    "sheetBackSymbol": "B",
+    "sheetNoteTitle": "Top row is rotated",
+    "sheetNoteBody": "Pages 3–6 print upside down so they sit right-side up once you fold the A4 sheet.",
+    "editingPage": "Editing · {page}",
+    "sheetPosition": {
+      "topLeft": "Top row, left",
+      "topCenterLeft": "Top row, center-left",
+      "topCenterRight": "Top row, center-right",
+      "topRight": "Top row, right",
+      "bottomLeft": "Bottom row, left",
+      "bottomCenterLeft": "Bottom row, center-left",
+      "bottomCenterRight": "Bottom row, center-right",
+      "bottomRight": "Bottom row, right"
+    }
   },
   "drop": {
     "onlyImages": "Only images can be added",
@@ -100,10 +123,14 @@
     "hint": "{count, plural, one {Drop it on another thumbnail to put it on that page.} other {Drop them on another thumbnail to start from that page.}}"
   },
   "inspector": {
+    "tabsLabel": "Page panel",
+    "tabPage": "Page",
+    "tabLayouts": "Layouts",
+    "backToPage": "Back to {page}",
+    "editingText": "Editing text",
     "empty": "Select a photo, text, or shape on the page to edit its options here.",
     "image": "Image",
     "text": "Text",
-    "selected": "selected",
     "filter": "Filter",
     "filterLabel": "Image filter",
     "filters": {
@@ -124,6 +151,7 @@
     },
     "fitToPage": "Fit to the page",
     "font": "Font",
+    "fontCurated": "Font ({count} curated)",
     "fontCategories": {
       "display": "Display",
       "serif": "Editorial serif",
@@ -238,11 +266,12 @@
     "addedTo": "Added “{layout}” to {page}.",
     "undo": "Undo",
     "remove": "Remove “{layout}”",
+    "categoryFilterLabel": "Layout categories",
     "categories": {
       "covers": "Covers",
       "visual": "Visual",
       "editorial": "Text",
-      "structured": "Print and write",
+      "structured": "Write",
       "paper": "Paper"
     },
     "names": {
@@ -457,6 +486,8 @@
   "starters": {
     "title": "8-page starters",
     "intro": "Fill all 8 pages at once with matching paper and layouts.",
+    "cardDescription": "Fill all 8 pages at once with matching paper and layouts: Photo zine, Planner, Mini-comic, and more.",
+    "exploreCount": "Explore {count} templates",
     "apply": "Start with {template}",
     "applied": "Starter applied: {template}",
     "appliedDescription": "All 8 pages are ready to edit. Undo to restore what you had.",

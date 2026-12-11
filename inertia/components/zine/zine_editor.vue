@@ -15,6 +15,7 @@ import PdfReadyDialog from '~/components/zine/pdf_ready_dialog.vue'
 import ReviewPanel from '~/components/zine/review_panel.vue'
 import SheetPreview from '~/components/zine/sheet_preview.vue'
 import TemplateConfirmModal from '~/components/zine/template_confirm_modal.vue'
+import TemplatesModal from '~/components/zine/templates_modal.vue'
 import ZineReaderPreview from '~/components/zine/zine_reader_preview.vue'
 import ZineSocialPreview from '~/components/zine/zine_social_preview.vue'
 import ZineToggle from '~/components/zine/zine_toggle.vue'
@@ -28,7 +29,7 @@ import { useZineStore } from '~/composables/use_zine_store'
 import { useZineAnalytics } from '~/composables/use_zine_analytics'
 import { useZineImageImport, type ImageInputMethod } from '~/composables/use_zine_image_import'
 import { useZineDragState } from '~/composables/use_zine_drag_state'
-import { useZineEditorView } from '~/composables/use_zine_editor_view'
+import { useZineEditorView, type InspectorTab } from '~/composables/use_zine_editor_view'
 import { useZineElementActions } from '~/composables/use_zine_element_actions'
 import {
   useZineExport,
@@ -41,8 +42,8 @@ import { usePageLayouts } from '~/composables/use_page_layouts'
 import { usePwa, warmLoadedAssets } from '~/composables/use_pwa'
 import { resolveStarterTemplateId, useZineTemplates } from '~/composables/use_zine_templates'
 
-type TextInputMethod = 'top_bar' | 'empty_state_link' | 'mobile_bar'
-type ShapeInputMethod = 'top_bar' | 'mobile_bar'
+type TextInputMethod = 'canvas_dock' | 'empty_state_link' | 'mobile_bar'
+type ShapeInputMethod = 'canvas_dock' | 'mobile_bar'
 
 const {
   state,
@@ -71,6 +72,7 @@ const { pendingTemplateId, requestTemplate, cancelPendingTemplate, forgetTemplat
   useZineTemplates()
 const {
   mode,
+  inspectorTab,
   reviewView,
   exportMode,
   digitalLayout,
@@ -78,6 +80,7 @@ const {
   socialBackdrop,
   socialSlideIndex,
   prefersSpread,
+  isTemplatesModalOpen,
   isPdfReadyOpen,
   isEditingText,
   pageIndex,
@@ -116,6 +119,18 @@ const activeReviewExportFormat = computed<PdfExportFormat>(() => {
 const mobileDownloadButtonLabel = computed(() =>
   exportMode.value === 'social' ? t('editor.topbar.downloadZip') : t('editor.topbar.download')
 )
+const mobileDrawerTitle = computed(() => {
+  if (selectedElement.value) return t('editor.settings.title')
+  return inspectorTab.value === 'layouts'
+    ? t('editor.layouts.title')
+    : t('editor.inspector.tabPage')
+})
+const mobileDrawerDescription = computed(() => {
+  if (selectedElement.value) return t('editor.settings.description')
+  return inspectorTab.value === 'layouts'
+    ? t('editor.settings.layoutsDescription')
+    : t('editor.settings.pageDescription')
+})
 const isSocialPreview = computed(() => exportMode.value === 'social')
 const reviewHeading = computed(() =>
   isSocialPreview.value ? t('editor.review.social.previewHeading') : t('editor.review.heading')
@@ -228,6 +243,15 @@ function handleAddShapeElement(kind: ShapeKind, inputMethod: ShapeInputMethod) {
   })
 }
 
+function openMobileTools(tab: InspectorTab) {
+  inspectorTab.value = tab
+  mobileToolsOpen.value = true
+}
+
+function openTemplatesModal() {
+  isTemplatesModalOpen.value = true
+}
+
 function goToPage(pageId: (typeof PAGE_IDS)[number] | null) {
   if (pageId) selectTrackedPage(pageId, { input_method: 'page_arrows' })
 }
@@ -336,8 +360,11 @@ function handleKeydown(event: KeyboardEvent) {
   if (
     isTyping ||
     inMenu ||
+    isEditingText.value ||
     mode.value !== 'design' ||
     mobileToolsOpen.value ||
+    isTemplatesModalOpen.value ||
+    isPdfReadyOpen.value ||
     pendingTemplateId.value !== null
   ) {
     return
@@ -355,6 +382,11 @@ function handleKeydown(event: KeyboardEvent) {
 
 watch(pendingTemplateId, (templateId) => {
   if (templateId === null) return
+  mobileToolsOpen.value = false
+})
+
+watch(isTemplatesModalOpen, (isOpen) => {
+  if (!isOpen) return
   mobileToolsOpen.value = false
 })
 
@@ -424,25 +456,13 @@ onBeforeUnmount(() => {
     <header class="ed-topbar" data-testid="editor-topbar">
       <EditorBrand />
 
-      <template v-if="mode === 'design'">
-        <div v-if="isDesktopLayout" class="add">
-          <button type="button" class="ed-btn-outline" @click="handleAddTextElement('top_bar')">
-            <Icon name="i-lucide-plus" aria-hidden="true" />
-            {{ t('editor.topbar.addText') }}
-          </button>
-          <button type="button" class="ed-btn-outline" @click="openFilePicker('file_picker')">
-            <Icon name="i-lucide-plus" aria-hidden="true" />
-            {{ t('editor.topbar.addImage') }}
-          </button>
-          <AddShapeMenu @add="handleAddShapeElement($event, 'top_bar')">
-            <button type="button" class="ed-btn-outline">
-              <Icon name="i-lucide-plus" aria-hidden="true" />
-              {{ t('editor.topbar.addShape') }}
-              <Icon name="i-lucide-chevron-down" class="add-caret" aria-hidden="true" />
-            </button>
-          </AddShapeMenu>
-        </div>
+      <FlowSteps
+        v-if="isDesktopLayout"
+        :current="mode === 'design' ? 1 : isPdfReadyOpen ? 3 : 2"
+        :export-mode="exportMode"
+      />
 
+      <template v-if="mode === 'design'">
         <div class="topbar-right">
           <button
             v-if="canInstall && isDesktopLayout"
@@ -454,6 +474,15 @@ onBeforeUnmount(() => {
             {{ t('app.pwa.install') }}
           </button>
           <LocaleSwitch class="lang" short />
+          <button
+            v-if="isDesktopLayout"
+            type="button"
+            class="ed-btn-outline"
+            @click="openTemplatesModal"
+          >
+            <Icon name="i-lucide-layout-template" aria-hidden="true" />
+            {{ t('editor.topbar.templates') }}
+          </button>
           <div
             v-if="isDesktopLayout"
             class="progress"
@@ -494,8 +523,6 @@ onBeforeUnmount(() => {
       </template>
 
       <template v-else>
-        <FlowSteps v-if="isDesktopLayout" :current="isPdfReadyOpen ? 3 : 2" />
-
         <div class="topbar-right">
           <button v-if="isDesktopLayout" type="button" class="ed-btn-outline" @click="backToDesign">
             <Icon name="i-lucide-arrow-left" aria-hidden="true" />
@@ -615,16 +642,51 @@ onBeforeUnmount(() => {
             :compact="!isDesktopLayout"
             @request-upload="openFilePicker"
             @add-text="handleAddTextElement('empty_state_link')"
+            @open-templates="openTemplatesModal"
           />
           <DropOverlay v-if="showDesignDropOverlay" />
         </div>
 
-        <!-- The row keeps its height when empty so the page does not jump on select. -->
-        <div v-if="isDesktopLayout" class="hints" :class="{ 'is-hidden': isDragActive }">
-          <p v-for="hint in hints" :key="hint.label" class="hint">
-            <kbd class="ed-key">{{ hint.key }}</kbd>
-            {{ hint.label }}
-          </p>
+        <!-- Bottom bar keeps a fixed height so the canvas never jumps across selection or typing. -->
+        <div
+          v-if="isDesktopLayout"
+          class="canvas-footer"
+          :class="{
+            'is-hidden': isDragActive,
+            'has-selection': Boolean(selectedElement) && !isEditingText,
+          }"
+          data-testid="canvas-footer"
+        >
+          <div
+            v-if="!isEditingText"
+            class="canvas-dock ed-light"
+            role="toolbar"
+            :aria-label="t('editor.dock.label')"
+            data-testid="canvas-add-dock"
+          >
+            <button type="button" class="dock-btn" @click="handleAddTextElement('canvas_dock')">
+              <Icon name="i-lucide-type" aria-hidden="true" />
+              {{ t('editor.topbar.addText') }}
+            </button>
+            <button type="button" class="dock-btn" @click="openFilePicker('file_picker')">
+              <Icon name="i-lucide-image-plus" aria-hidden="true" />
+              {{ t('editor.topbar.addImage') }}
+            </button>
+            <AddShapeMenu side="top" @add="handleAddShapeElement($event, 'canvas_dock')">
+              <button type="button" class="dock-btn">
+                <Icon name="i-lucide-shapes" aria-hidden="true" />
+                {{ t('editor.topbar.addShape') }}
+                <Icon name="i-lucide-chevron-down" class="add-caret" aria-hidden="true" />
+              </button>
+            </AddShapeMenu>
+          </div>
+
+          <div v-if="hints.length > 0" class="hints">
+            <p v-for="hint in hints" :key="hint.label" class="hint">
+              <kbd class="ed-key">{{ hint.key }}</kbd>
+              {{ hint.label }}
+            </p>
+          </div>
         </div>
       </section>
 
@@ -639,7 +701,7 @@ onBeforeUnmount(() => {
             <Icon name="i-lucide-arrow-left" aria-hidden="true" />
             {{ t('editor.topbar.backToDesign') }}
           </button>
-          <FlowSteps :current="isPdfReadyOpen ? 3 : 2" />
+          <FlowSteps :current="isPdfReadyOpen ? 3 : 2" :export-mode="exportMode" />
         </div>
 
         <div class="canvas-head">
@@ -702,7 +764,7 @@ onBeforeUnmount(() => {
         </div>
       </section>
 
-      <aside v-if="isDesktopLayout" class="inspector ed-light ed-scroll">
+      <aside v-if="isDesktopLayout" class="inspector ed-light ed-scroll" data-text-edit-keep-open>
         <ElementInspector v-if="mode === 'design'" />
         <ReviewPanel v-else show-download @download="downloadPdf('review')" />
       </aside>
@@ -713,8 +775,8 @@ onBeforeUnmount(() => {
           @add-text="handleAddTextElement('mobile_bar')"
           @add-image="openFilePicker('mobile_bar')"
           @add-shape="handleAddShapeElement($event, 'mobile_bar')"
-          @open-settings="mobileToolsOpen = true"
-          @open-layouts="mobileToolsOpen = true"
+          @open-settings="openMobileTools('page')"
+          @open-layouts="openMobileTools('layouts')"
         />
         <PageStrip />
       </template>
@@ -722,14 +784,14 @@ onBeforeUnmount(() => {
 
     <Drawer
       v-model:open="mobileToolsOpen"
-      :title="selectedElement ? t('editor.settings.title') : t('editor.layouts.title')"
-      :description="
-        selectedElement ? t('editor.settings.description') : t('editor.settings.layoutsDescription')
-      "
+      :title="mobileDrawerTitle"
+      :description="mobileDrawerDescription"
       overlay-class="ed-drawer-overlay"
       content-class="ed-drawer ed-light"
     >
-      <ElementInspector @layout-applied="mobileToolsOpen = false" />
+      <div data-text-edit-keep-open>
+        <ElementInspector @layout-applied="mobileToolsOpen = false" />
+      </div>
     </Drawer>
 
     <PdfReadyDialog
@@ -738,6 +800,8 @@ onBeforeUnmount(() => {
       @back-to-editor="backToDesign"
     />
 
+    <TemplatesModal v-model:open="isTemplatesModalOpen" />
+
     <TemplateConfirmModal />
   </div>
 </template>
@@ -745,23 +809,21 @@ onBeforeUnmount(() => {
 <style scoped>
 /* Top bar */
 
-.add {
-  display: flex;
-  align-items: center;
-  gap: 10px;
-}
-
-.add .ed-btn-outline .add-caret {
-  width: 14px;
-  height: 14px;
-  margin-left: -2px;
-}
-
 .topbar-right {
   display: flex;
   flex: none;
   align-items: center;
-  gap: 16px;
+  gap: 12px;
+}
+
+@media (max-width: 1279.98px) {
+  .topbar-right {
+    gap: 8px;
+  }
+
+  .ticks {
+    display: none;
+  }
 }
 
 .progress {
@@ -1010,28 +1072,97 @@ onBeforeUnmount(() => {
   flex: 1;
 }
 
+.canvas-footer {
+  display: flex;
+  flex: none;
+  align-items: center;
+  justify-content: center;
+  gap: 16px;
+  height: 64px;
+  padding: 0 24px 10px;
+}
+
+.canvas-footer.has-selection {
+  justify-content: space-between;
+}
+
+.canvas-footer.is-hidden {
+  visibility: hidden;
+}
+
+@container (max-width: 580px) {
+  .canvas-footer.has-selection {
+    justify-content: center;
+  }
+
+  .canvas-footer.has-selection .hints {
+    display: none;
+  }
+}
+
+.canvas-dock {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  gap: 4px;
+  padding: 5px;
+  border: 1px solid var(--mc-line);
+  border-radius: 10px;
+  background: var(--mc-bg);
+  box-shadow:
+    0 12px 28px rgb(7 18 15 / 26%),
+    0 2px 6px rgb(7 18 15 / 14%);
+}
+
+.dock-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  height: 34px;
+  padding: 0 12px;
+  border: 0;
+  border-radius: 6px;
+  background: transparent;
+  color: var(--mc-ink);
+  font-size: 13px;
+  font-weight: 600;
+  line-height: 1;
+  transition: background 140ms ease;
+}
+
+.dock-btn:hover {
+  background: var(--mc-surface);
+}
+
+.dock-btn .iconify {
+  width: 15px;
+  height: 15px;
+}
+
+.dock-btn .add-caret {
+  width: 13px;
+  height: 13px;
+  margin-left: -3px;
+  color: var(--mc-muted);
+}
+
 .hints {
   display: flex;
   flex: none;
   align-items: center;
   justify-content: center;
-  gap: 24px;
-  height: 41px;
-  padding: 0 24px;
-}
-
-.hints.is-hidden {
-  visibility: hidden;
+  gap: 18px;
 }
 
 .hint {
   display: flex;
   align-items: center;
-  gap: 8px;
+  gap: 7px;
   margin: 0;
   color: var(--mc-mat-muted);
   font-size: 12px;
   line-height: 16px;
+  white-space: nowrap;
 }
 
 /* Review: the sheet, large */

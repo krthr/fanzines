@@ -11,12 +11,14 @@ import {
 
 export type EditorMode = 'design' | 'review'
 export type SidebarView = 'reading' | 'sheet'
+export type InspectorTab = 'page' | 'layouts'
 export type ReviewView = 'sheet' | 'reader'
 export type ExportMode = 'print' | 'digital' | 'social'
 
 // View state only: none of this is part of the zine, and none of it is exported.
 const mode = ref<EditorMode>('design')
 const sidebarView = ref<SidebarView>('reading')
+const inspectorTab = ref<InspectorTab>('page')
 const reviewView = ref<ReviewView>('sheet')
 const exportMode = ref<ExportMode>('print')
 const digitalLayout = ref<DigitalPdfLayout>('pages')
@@ -24,6 +26,7 @@ const socialAspect = ref<SocialCarouselAspect>('4:5')
 const socialBackdrop = ref<SocialCarouselBackdrop>('studio')
 const socialSlideIndex = ref(0)
 const prefersSpread = ref(true)
+const isTemplatesModalOpen = ref(false)
 const isPdfReadyOpen = ref(false)
 const isEditingText = ref(false)
 
@@ -59,12 +62,14 @@ export function useZineEditorView() {
 
   function resetView() {
     mode.value = 'design'
+    inspectorTab.value = 'page'
     reviewView.value = 'sheet'
     exportMode.value = 'print'
     digitalLayout.value = 'pages'
     socialAspect.value = '4:5'
     socialBackdrop.value = 'studio'
     socialSlideIndex.value = 0
+    isTemplatesModalOpen.value = false
     isPdfReadyOpen.value = false
     isEditingText.value = false
   }
@@ -72,6 +77,7 @@ export function useZineEditorView() {
   return {
     mode,
     sidebarView,
+    inspectorTab,
     reviewView,
     exportMode,
     digitalLayout,
@@ -79,6 +85,7 @@ export function useZineEditorView() {
     socialBackdrop,
     socialSlideIndex,
     prefersSpread,
+    isTemplatesModalOpen,
     isPdfReadyOpen,
     isEditingText,
     pageIndex,

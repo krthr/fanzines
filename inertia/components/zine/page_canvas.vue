@@ -108,6 +108,7 @@ const props = defineProps<{
 const emit = defineEmits<{
   'request-upload': [inputMethod: ImageInputMethod]
   'add-text': []
+  'open-templates': []
 }>()
 
 const PAGE_RATIO = PAGE_H / PAGE_W
@@ -184,6 +185,9 @@ const toolbarWidth = ref(298)
 let resizeObserver: ResizeObserver | null = null
 let isMounted = false
 let fontLoadVersion = 0
+let keepingTextEditOnPointer = false
+let editingInitialText = ''
+let editingInitialHeight = 0
 
 const selectedId = computed(() => state.value.selectedElementId)
 const selectedElement = computed(() =>
@@ -964,6 +968,8 @@ function updateTextEditorHeight() {
 
 function startEditingText(element: TextElement) {
   selectElement(element.id)
+  editingInitialText = element.text
+  editingInitialHeight = element.height
   editingTextId.value = element.id
   editingTextValue.value = element.text
   resetStageCursor()
@@ -1016,6 +1022,14 @@ function commitTextEdit() {
 }
 
 function cancelTextEdit() {
+  const element = editingTextElement.value
+  if (element && element.text !== editingInitialText) {
+    updateElement(element.id, {
+      text: editingInitialText,
+      height: editingInitialHeight,
+    })
+  }
+
   editingTextId.value = null
   editingTextValue.value = ''
   updateTransformer()
@@ -1026,6 +1040,73 @@ function handleElementDoubleClick(element: ZineElement, event: KonvaEvent) {
 
   event.cancelBubble = true
   startEditingText(element)
+}
+
+function isTextEditKeepOpenTarget(target: HTMLElement | null) {
+  return Boolean(
+    target?.closest('[data-text-edit-keep-open]') && !target.closest('[data-text-edit-commit]')
+  )
+}
+
+function clearKeepingTextEditOnPointer() {
+  keepingTextEditOnPointer = false
+  if (typeof window === 'undefined') return
+  window.removeEventListener('pointerup', clearKeepingTextEditOnPointer)
+  window.removeEventListener('pointercancel', clearKeepingTextEditOnPointer)
+}
+
+function syncEditingTextDraft() {
+  const element = editingTextElement.value
+  if (!element) return
+
+  const text = editingTextValue.value
+  if (text.trim().length === 0) return
+
+  updateElement(element.id, {
+    text,
+    height: Math.max(element.height, fitTextHeight({ ...element, text })),
+  })
+}
+
+function handleTextEditorBlur(event: FocusEvent) {
+  if (keepingTextEditOnPointer) {
+    clearKeepingTextEditOnPointer()
+    return
+  }
+
+  const nextTarget = event.relatedTarget as HTMLElement | null
+  if (isTextEditKeepOpenTarget(nextTarget)) {
+    syncEditingTextDraft()
+    return
+  }
+
+  commitTextEdit()
+}
+
+function handleDocumentPointerDownWhileEditing(event: PointerEvent) {
+  if (!editingTextId.value) return
+
+  const target = event.target as HTMLElement | null
+  if (!target || target.closest('.text-edit')) return
+
+  if (isTextEditKeepOpenTarget(target)) {
+    keepingTextEditOnPointer = true
+    syncEditingTextDraft()
+    window.addEventListener('pointerup', clearKeepingTextEditOnPointer, { once: true })
+    window.addEventListener('pointercancel', clearKeepingTextEditOnPointer, { once: true })
+    return
+  }
+
+  commitTextEdit()
+}
+
+function handleDocumentFocusInWhileEditing(event: FocusEvent) {
+  if (!editingTextId.value) return
+
+  const target = event.target as HTMLElement | null
+  if (!target || target.closest('.text-edit') || isTextEditKeepOpenTarget(target)) return
+
+  commitTextEdit()
 }
 
 function handleTextEditorInput(event: Event) {
@@ -1077,7 +1158,26 @@ function isInteractiveTarget(target: EventTarget | null) {
 }
 
 function handleWindowKeydown(event: KeyboardEvent) {
-  if (event.key !== 'Enter' || isInteractiveTarget(event.target)) return
+  const target = event.target as HTMLElement | null
+  if (target?.closest('[role="dialog"]')) return
+
+  if (editingTextId.value) {
+    if (event.key === 'Escape') {
+      event.preventDefault()
+      event.stopImmediatePropagation()
+      cancelTextEdit()
+      return
+    }
+
+    if (event.key === 'Enter' && (event.metaKey || event.ctrlKey)) {
+      event.preventDefault()
+      event.stopImmediatePropagation()
+      commitTextEdit()
+    }
+    return
+  }
+
+  if (event.key !== 'Enter' || isInteractiveTarget(target)) return
 
   const element = selectedElement.value
   if (element?.type !== 'text') return
@@ -1204,14 +1304,41 @@ onBeforeUnmount(() => {
   isMounted = false
   fontLoadVersion++
   resizeObserver?.disconnect()
+  clearKeepingTextEditOnPointer()
   window.removeEventListener('keydown', handleWindowKeydown)
+  document.removeEventListener('pointerdown', handleDocumentPointerDownWhileEditing, true)
+  document.removeEventListener('focusin', handleDocumentFocusInWhileEditing, true)
   document.fonts?.removeEventListener?.('loadingdone', handleFontsLoadingDone)
   isEditingText.value = false
 })
 
 watch(editingTextId, (id) => {
   isEditingText.value = id !== null
+  if (typeof document === 'undefined') return
+
+  if (id !== null) {
+    document.addEventListener('pointerdown', handleDocumentPointerDownWhileEditing, true)
+    document.addEventListener('focusin', handleDocumentFocusInWhileEditing, true)
+    return
+  }
+
+  clearKeepingTextEditOnPointer()
+  document.removeEventListener('pointerdown', handleDocumentPointerDownWhileEditing, true)
+  document.removeEventListener('focusin', handleDocumentFocusInWhileEditing, true)
 })
+
+watch(selectedId, (nextSelectedId) => {
+  if (!editingTextId.value || nextSelectedId === editingTextId.value) return
+  commitTextEdit()
+})
+
+watch(
+  () => editingTextElement.value?.fontFamily,
+  () => {
+    if (!editingTextId.value) return
+    updateTextEditorHeight()
+  }
+)
 
 watch(
   () => [
@@ -1389,9 +1516,16 @@ defineExpose({
                 <Icon name="i-lucide-upload" aria-hidden="true" />
                 {{ t('editor.empty.choose') }}
               </button>
-              <button type="button" class="empty-link" @click="emit('add-text')">
-                {{ t('editor.empty.orWrite') }}
-              </button>
+              <div class="empty-secondary">
+                <button type="button" class="empty-secondary-btn" @click="emit('open-templates')">
+                  <Icon name="i-lucide-layout-template" aria-hidden="true" />
+                  {{ t('editor.empty.useTemplate') }}
+                </button>
+                <button type="button" class="empty-secondary-btn" @click="emit('add-text')">
+                  <Icon name="i-lucide-type" aria-hidden="true" />
+                  {{ t('editor.empty.writeTitle') }}
+                </button>
+              </div>
             </div>
           </div>
 
@@ -1402,7 +1536,7 @@ defineExpose({
               class="text-edit-input"
               :style="textEditorFontStyle"
               :value="editingTextValue"
-              @blur="commitTextEdit"
+              @blur="handleTextEditorBlur"
               @input="handleTextEditorInput"
               @keydown="handleTextEditorKeydown"
             />
@@ -1678,35 +1812,41 @@ defineExpose({
 
 .empty-actions {
   display: flex;
+  width: 100%;
+  max-width: 268px;
   flex-direction: column;
-  align-items: center;
-  gap: 10px;
+  align-items: stretch;
+  gap: 8px;
   padding-top: 6px;
 }
 
 .empty-pick,
-.empty-link {
+.empty-secondary-btn {
   pointer-events: auto;
 }
 
 .empty-pick {
   display: inline-flex;
   align-items: center;
+  justify-content: center;
   gap: 8px;
-  height: 36px;
+  height: 38px;
   padding: 0 14px;
   border: 0;
-  border-radius: 4px;
-  background: var(--mc-ink);
-  color: var(--mc-bg);
+  border-radius: 5px;
+  background: var(--mc-accent);
+  color: var(--mc-ink);
   font-size: 13.5px;
   font-weight: 600;
   line-height: 1;
-  transition: background 160ms ease;
+  transition:
+    background 160ms ease,
+    color 160ms ease;
 }
 
 .empty-pick:hover {
-  background: var(--mc-mat);
+  background: var(--mc-accent-hover);
+  color: #ffffff;
 }
 
 .empty-pick .iconify {
@@ -1714,25 +1854,48 @@ defineExpose({
   height: 15px;
 }
 
-.empty-pick:focus-visible,
-.empty-link:focus-visible {
-  outline-color: var(--mc-ink);
+.empty-secondary {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
 }
 
-.empty-link {
-  padding: 0;
-  border: 0;
-  background: transparent;
+.empty-secondary-btn {
+  display: inline-flex;
+  min-width: 0;
+  flex: 1 1 118px;
+  align-items: center;
+  justify-content: center;
+  gap: 5px;
+  min-height: 34px;
+  padding: 6px 8px;
+  border: 1px solid var(--mc-line);
+  border-radius: 5px;
+  background: var(--mc-bg);
   color: var(--mc-ink);
-  font-size: 13px;
+  font-size: 12px;
   font-weight: 600;
-  line-height: 18px;
-  text-underline-offset: 4px;
+  line-height: 1.2;
+  transition:
+    border-color 160ms ease,
+    background 160ms ease;
 }
 
-.empty-link:hover {
-  color: var(--mc-accent);
-  text-decoration: underline;
+.empty-secondary-btn:hover {
+  border-color: var(--mc-ink);
+  background: var(--mc-surface);
+}
+
+.empty-secondary-btn .iconify {
+  flex: none;
+  width: 13.5px;
+  height: 13.5px;
+  color: var(--mc-muted);
+}
+
+.empty-pick:focus-visible,
+.empty-secondary-btn:focus-visible {
+  outline-color: var(--mc-ink);
 }
 
 .empty.is-dark-paper {
@@ -1757,14 +1920,26 @@ defineExpose({
 
 .empty.is-dark-paper .empty-pick:hover {
   background: var(--mc-surface);
+  color: var(--mc-ink);
 }
 
-.empty.is-dark-paper .empty-link {
+.empty.is-dark-paper .empty-secondary-btn {
+  border-color: rgb(234 241 237 / 24%);
+  background: rgb(234 241 237 / 10%);
   color: var(--mc-mat-text);
 }
 
+.empty.is-dark-paper .empty-secondary-btn:hover {
+  border-color: rgb(234 241 237 / 48%);
+  background: rgb(234 241 237 / 18%);
+}
+
+.empty.is-dark-paper .empty-secondary-btn .iconify {
+  color: var(--mc-mat-muted);
+}
+
 .empty.is-dark-paper .empty-pick:focus-visible,
-.empty.is-dark-paper .empty-link:focus-visible {
+.empty.is-dark-paper .empty-secondary-btn:focus-visible {
   outline-color: var(--mc-mat-text);
 }
 

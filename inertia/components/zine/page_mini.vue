@@ -14,7 +14,7 @@ const props = defineProps<{
   active?: boolean
   // This page receives a photo (or the layout) being dragged if it is dropped now.
   dropTarget?: boolean
-  // Spell out "vacía" / "+ foto" on empty pages (the mobile strip is too small).
+  // Spell out "+ foto" / "+ diseño" when actively dragging over an empty page.
   captions?: boolean
 }>()
 
@@ -39,9 +39,10 @@ const dropCaption = computed(() =>
     }"
   >
     <ZinePageRender v-if="hasVisualContent" :page-id="pageId" :width="width" />
-    <span v-else-if="captions" class="mini-caption">
-      {{ dropTarget ? dropCaption : t('editor.sidebar.empty') }}
+    <span v-else-if="captions && dropTarget" class="mini-caption">
+      {{ dropCaption }}
     </span>
+    <span v-else class="mini-empty-guide" aria-hidden="true" />
   </span>
 </template>
 
@@ -61,15 +62,23 @@ const dropCaption = computed(() =>
 }
 
 .mini.is-empty {
-  background: var(--mc-surface);
+  background: #ffffff;
 }
 
 .mini.is-empty:not(.is-active, .is-target) {
-  opacity: var(--mini-empty-opacity, 0.85);
+  opacity: var(--mini-empty-opacity, 0.92);
 }
 
 .mini.is-empty.is-target {
   background: #fff5f0;
+}
+
+.mini-empty-guide {
+  position: absolute;
+  inset: 5px;
+  border: 1px dashed var(--mc-line);
+  border-radius: 1px;
+  pointer-events: none;
 }
 
 .mini-caption {

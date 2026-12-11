@@ -4,6 +4,7 @@ import type { CSSProperties } from 'vue'
 import { useI18n } from '~/composables/use_i18n'
 import { getPageNumber, type PageId } from '~/types/zine'
 import { useZineStore } from '~/composables/use_zine_store'
+import { useZineEditorView } from '~/composables/use_zine_editor_view'
 import { useTrackedZinePageSelection } from '~/composables/use_tracked_zine_page_selection'
 import { useZinePageLabels } from '~/composables/use_zine_page_labels'
 import { renderSheetBlob } from '~/utils/render_sheet'
@@ -30,6 +31,7 @@ const RESIZE_RENDER_THRESHOLD_PX = 24
 
 const { t } = useI18n()
 const { state } = useZineStore()
+const { mode } = useZineEditorView()
 const { selectTrackedPage } = useTrackedZinePageSelection()
 const { pageLabel, pageName } = useZinePageLabels()
 const sheetRef = ref<HTMLElement | null>(null)
@@ -42,9 +44,11 @@ let renderTimeoutId: number | null = null
 let resizeObserver: ResizeObserver | null = null
 let lastRenderedWidth = 0
 
-const showGuides = computed(() =>
-  props.review ? state.value.exportGuides : state.value.previewGuides
-)
+const showGuides = computed(() => !props.review || state.value.exportGuides)
+
+function isSlotActive(pageId: PageId) {
+  return !props.review && mode.value === 'design' && state.value.selectedPageId === pageId
+}
 
 const renderKey = computed(() =>
   JSON.stringify({
@@ -54,10 +58,16 @@ const renderKey = computed(() =>
   })
 )
 
-// "Portada", "p. 1": the label printed on a slot of the small sheet.
-function slotLabel(pageId: PageId) {
-  const number = getPageNumber(pageId)
-  return number === null ? pageLabel(pageId) : t('pages.abbr', { n: number })
+// Crisp short symbol for each slot in the sidebar mini sheet ("6", "5", "4", "3" rotated;
+// "C", "P", "1", "2" upright in Spanish, localized across all locales).
+function miniSlotSymbol(pageId: PageId) {
+  if (pageId === 'front-cover') return t('editor.sidebar.sheetCoverSymbol')
+  if (pageId === 'back-cover') return t('editor.sidebar.sheetBackSymbol')
+  return String(getPageNumber(pageId))
+}
+
+function isTopRowSlot(pageId: PageId) {
+  return IMPOSITION_SLOTS[pageId].rotation === 180
 }
 
 function slotStyle(pageId: PageId): CSSProperties {
@@ -201,17 +211,22 @@ watch(renderKey, schedulePreviewRender, { flush: 'post' })
       :key="pageId"
       type="button"
       class="slot"
-      :class="{ 'is-active': !review && state.selectedPageId === pageId }"
+      :class="{
+        'is-active': isSlotActive(pageId),
+        'is-mini': !review,
+      }"
       :style="slotStyle(pageId)"
-      :title="review ? t('editor.canvas.editPage', { page: pageName(pageId) }) : undefined"
+      :title="review ? t('editor.canvas.editPage', { page: pageName(pageId) }) : pageLabel(pageId)"
+      :aria-current="isSlotActive(pageId) ? 'page' : undefined"
       @click="choosePage(pageId)"
     >
       <span
         v-if="!review"
-        class="slot-label"
-        :class="{ 'is-shown': showGuides || state.selectedPageId === pageId }"
+        class="slot-num"
+        :class="{ 'is-rotated': isTopRowSlot(pageId) }"
+        aria-hidden="true"
       >
-        {{ slotLabel(pageId) }}
+        {{ miniSlotSymbol(pageId) }}
       </span>
       <span class="sr-only">{{ pageLabel(pageId) }}</span>
     </button>
@@ -261,15 +276,21 @@ watch(renderKey, schedulePreviewRender, { flush: 'post' })
 .slot {
   position: absolute;
   z-index: 1;
+  display: grid;
+  place-items: center;
   padding: 0;
   overflow: hidden;
   border: 0;
   background: transparent;
-  text-align: left;
+}
+
+.slot.is-mini {
+  box-shadow: inset 0 0 0 0.5px rgb(21 23 22 / 14%);
 }
 
 .slot:hover,
 .slot:focus-visible {
+  z-index: 2;
   box-shadow: inset 0 0 0 2px var(--mc-accent);
 }
 
@@ -278,41 +299,39 @@ watch(renderKey, schedulePreviewRender, { flush: 'post' })
 }
 
 .slot.is-active {
+  z-index: 2;
   box-shadow: inset 0 0 0 2px var(--mc-accent);
 }
 
-.slot-label {
-  position: absolute;
-  top: 3px;
-  left: 3px;
-  max-width: calc(100% - 6px);
-  padding: 1px 4px;
-  overflow: hidden;
-  border-radius: 2px;
-  background: var(--mc-ink);
-  color: #ffffff;
+.slot-num {
+  display: inline-flex;
+  min-width: 18px;
+  height: 18px;
+  align-items: center;
+  justify-content: center;
+  padding: 0 3px;
+  border-radius: 3px;
+  background: rgb(255 255 255 / 84%);
+  color: var(--mc-ink);
   font-family: var(--mc-font-mono);
-  font-size: 9px;
-  line-height: 11px;
-  opacity: 0;
-  text-overflow: ellipsis;
-  white-space: nowrap;
+  font-size: 11px;
+  font-weight: 700;
+  line-height: 1;
+  user-select: none;
 }
 
-.slot.is-active .slot-label {
-  background: var(--mc-accent);
-  color: #ffffff;
+.slot-num.is-rotated {
+  transform: rotate(180deg);
 }
 
-.slot-label.is-shown,
-.slot:hover .slot-label,
-.slot:focus-visible .slot-label {
-  opacity: 1;
+.slot.is-active .slot-num {
+  background: rgb(255 246 242 / 94%);
+  color: var(--mc-accent);
 }
 
 .guide {
   position: absolute;
-  z-index: 2;
+  z-index: 3;
   pointer-events: none;
 }
 
@@ -325,6 +344,11 @@ watch(renderKey, schedulePreviewRender, { flush: 'post' })
 .guide.fold-h {
   top: 50%;
   border-top: 1px dashed rgb(0 163 255 / 55%);
+}
+
+.sheet:not(.is-review) .guide.fold-v,
+.sheet:not(.is-review) .guide.fold-h {
+  border-color: rgb(21 23 22 / 18%);
 }
 
 .guide.cut {

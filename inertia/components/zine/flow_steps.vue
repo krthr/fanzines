@@ -1,21 +1,37 @@
 <script setup lang="ts">
+import { computed } from 'vue'
 import { useI18n } from '~/composables/use_i18n'
+import type { ExportMode } from '~/composables/use_zine_editor_view'
 import Icon from '~/components/ui/icon.vue'
 
-// Diseñar → Revisar → Imprimir y doblar. Step 3 is current while the
-// "PDF listo" dialog is open.
-defineProps<{ current: 2 | 3 }>()
+// 1 Design → 2 Review → 3 Export (adapts to the chosen export format in Review/Ready).
+const props = withDefaults(
+  defineProps<{
+    current: 1 | 2 | 3
+    exportMode?: ExportMode
+  }>(),
+  {
+    exportMode: 'print',
+  }
+)
 
 const { t } = useI18n()
 
-const steps = ['design', 'review', 'print'] as const
+const finalStepKey = computed(() => {
+  if (props.current === 1) return 'export'
+  if (props.exportMode === 'digital') return 'digital'
+  if (props.exportMode === 'social') return 'social'
+  return 'print'
+})
+
+const steps = computed(() => ['design', 'review', finalStepKey.value] as const)
 </script>
 
 <template>
-  <ol class="steps" :aria-label="t('editor.steps.label')">
+  <ol class="steps" :aria-label="t('editor.steps.label')" data-testid="flow-steps">
     <li
       v-for="(step, index) in steps"
-      :key="step"
+      :key="index"
       class="step"
       :class="{
         'is-done': index + 1 < current,
@@ -99,6 +115,18 @@ const steps = ['design', 'review', 'print'] as const
   background: var(--mc-ink);
   box-shadow: none;
   color: var(--mc-bg);
+}
+
+@media (max-width: 1279.98px) {
+  .step {
+    gap: 6px;
+    font-size: 12.5px;
+  }
+
+  .step + .step::before {
+    width: 14px;
+    margin: 0 2px 0 8px;
+  }
 }
 
 @media (max-width: 1023.98px) {

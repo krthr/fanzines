@@ -2,7 +2,12 @@
 import { computed, ref, useId } from 'vue'
 import type { CSSProperties } from 'vue'
 import { useI18n } from '~/composables/use_i18n'
-import { isFillableShapeElement, type PatternKind, type ZineElement } from '~/types/zine'
+import {
+  FONT_OPTIONS,
+  isFillableShapeElement,
+  type PatternKind,
+  type ZineElement,
+} from '~/types/zine'
 import {
   PAGE_H,
   PAGE_W,
@@ -19,14 +24,16 @@ import {
   hasPaint,
   hasShapeFill,
 } from '~/utils/zine_shapes'
+import { ZINE_TEMPLATES } from '~/utils/zine_templates'
 import { useZineStore } from '~/composables/use_zine_store'
+import { useZineEditorView, type InspectorTab } from '~/composables/use_zine_editor_view'
 import { useZineImageImport } from '~/composables/use_zine_image_import'
+import { useZinePageLabels } from '~/composables/use_zine_page_labels'
 import ColorPicker from '~/components/zine/color_picker.vue'
 import FontPicker from '~/components/zine/font_picker.vue'
 import ImageFilterPicker, { type ImageFilterPatch } from '~/components/zine/image_filter_picker.vue'
 import PageBackgroundPanel from '~/components/zine/page_background_panel.vue'
 import PageLayoutPicker from '~/components/zine/page_layout_picker.vue'
-import ZineStarterPicker from '~/components/zine/zine_starter_picker.vue'
 import Icon from '~/components/ui/icon.vue'
 import {
   canFitToPage,
@@ -87,12 +94,16 @@ const measureFields: Array<{ key: MeasureKey; min: number; max: number }> = [
 
 const { t } = useI18n()
 const {
+  state,
   selectedElement,
+  selectElement,
   updateElement,
   setShapeColorFill,
   clearShapeImageFill,
   updateShapeFillImage,
 } = useZineStore()
+const { inspectorTab, isEditingText, isTemplatesModalOpen } = useZineEditorView()
+const { pageLabel, pagePlace } = useZinePageLabels()
 const { applyImageFileToShape } = useZineImageImport()
 const {
   coverPage,
@@ -108,12 +119,64 @@ const {
   removeSelected,
 } = useZineElementActions()
 
-// Names the radio groups, so each one is a single Tab stop with arrow keys.
+// Names the radio groups and tabs, so each one is a single Tab stop with arrow keys.
 const groupId = useId()
+const pageTabId = `${groupId}-tab-page`
+const layoutsTabId = `${groupId}-tab-layouts`
+const pagePanelId = `${groupId}-panel-page`
+const layoutsPanelId = `${groupId}-panel-layouts`
+const pageTabRef = ref<HTMLButtonElement | null>(null)
+const layoutsTabRef = ref<HTMLButtonElement | null>(null)
 const shapeImageInput = ref<HTMLInputElement | null>(null)
+
+function activateInspectorTab(tab: InspectorTab) {
+  inspectorTab.value = tab
+  const button = tab === 'page' ? pageTabRef.value : layoutsTabRef.value
+  button?.focus()
+}
+
+function handleTablistKeydown(event: KeyboardEvent) {
+  if (event.key === 'Home') {
+    event.preventDefault()
+    activateInspectorTab('page')
+    return
+  }
+
+  if (event.key === 'End') {
+    event.preventDefault()
+    activateInspectorTab('layouts')
+    return
+  }
+
+  if (event.key !== 'ArrowLeft' && event.key !== 'ArrowRight') return
+
+  event.preventDefault()
+  activateInspectorTab(inspectorTab.value === 'page' ? 'layouts' : 'page')
+}
 
 // "Medidas exactas" starts closed.
 const measuresOpen = ref(false)
+
+const isEditingSelectedText = computed(
+  () => isEditingText.value && selectedElement.value?.type === 'text'
+)
+
+const selectedElementLabel = computed(() => {
+  const element = selectedElement.value
+  if (!element) return ''
+  if (isEditingSelectedText.value) return t('editor.inspector.editingText')
+  if (element.type === 'image') return t('editor.inspector.image')
+  if (element.type === 'text') return t('editor.inspector.text')
+  return t(`editor.shapes.${element.type}`)
+})
+
+function returnToPage() {
+  selectElement(null)
+}
+
+function openTemplatesModal() {
+  isTemplatesModalOpen.value = true
+}
 
 const sizeLabel = computed(() =>
   selectedElement.value
@@ -353,22 +416,109 @@ function strokeLabel(element: ZineElement) {
 <template>
   <section
     class="insp"
-    :class="{ 'is-dense': selectedElement && selectedElement.type !== 'image' }"
+    :class="{
+      'is-dense': selectedElement && selectedElement.type !== 'image',
+      'is-page-tab': !selectedElement && inspectorTab === 'page',
+    }"
   >
     <template v-if="!selectedElement">
-      <PageBackgroundPanel />
-      <ZineStarterPicker @applied="emit('layout-applied')" />
-      <PageLayoutPicker @applied="emit('layout-applied')" />
-      <p class="note">
-        {{ t('editor.inspector.empty') }}
-      </p>
+      <div
+        class="ed-segment inspector-tabs"
+        role="tablist"
+        :aria-label="t('editor.inspector.tabsLabel')"
+        @keydown="handleTablistKeydown"
+      >
+        <button
+          :id="pageTabId"
+          ref="pageTabRef"
+          type="button"
+          role="tab"
+          class="ed-segment-item"
+          :class="{ 'is-active': inspectorTab === 'page' }"
+          :aria-selected="inspectorTab === 'page'"
+          :aria-controls="pagePanelId"
+          :tabindex="inspectorTab === 'page' ? 0 : -1"
+          @click="inspectorTab = 'page'"
+        >
+          {{ t('editor.inspector.tabPage') }}
+        </button>
+        <button
+          :id="layoutsTabId"
+          ref="layoutsTabRef"
+          type="button"
+          role="tab"
+          class="ed-segment-item"
+          :class="{ 'is-active': inspectorTab === 'layouts' }"
+          :aria-selected="inspectorTab === 'layouts'"
+          :aria-controls="layoutsPanelId"
+          :tabindex="inspectorTab === 'layouts' ? 0 : -1"
+          @click="inspectorTab = 'layouts'"
+        >
+          {{ t('editor.inspector.tabLayouts') }}
+        </button>
+      </div>
+
+      <div
+        v-if="inspectorTab === 'page'"
+        :id="pagePanelId"
+        role="tabpanel"
+        :aria-labelledby="pageTabId"
+        class="tab-panel is-page"
+      >
+        <PageBackgroundPanel />
+
+        <section class="templates-promo" data-testid="inspector-templates-card">
+          <h3 class="promo-title">
+            <Icon name="i-lucide-sparkles" class="promo-icon" aria-hidden="true" />
+            {{ t('editor.starters.title') }}
+          </h3>
+          <p class="promo-body">
+            {{ t('editor.starters.cardDescription') }}
+          </p>
+          <button type="button" class="ed-btn-line promo-btn" @click="openTemplatesModal">
+            {{ t('editor.starters.exploreCount', { count: ZINE_TEMPLATES.length }) }}
+            <Icon name="i-lucide-arrow-right" aria-hidden="true" />
+          </button>
+        </section>
+
+        <p class="note">
+          {{ t('editor.inspector.empty') }}
+        </p>
+      </div>
+
+      <div
+        v-else
+        :id="layoutsPanelId"
+        role="tabpanel"
+        :aria-labelledby="layoutsTabId"
+        class="tab-panel"
+      >
+        <PageLayoutPicker @applied="emit('layout-applied')" />
+      </div>
     </template>
 
-    <template v-else-if="selectedElement.type === 'image'">
-      <header class="head">
-        <h2 class="ed-display">
-          {{ t('editor.inspector.image') }}
-        </h2>
+    <template v-else>
+      <div
+        class="breadcrumb-bar"
+        :class="{ 'is-editing-text': isEditingSelectedText }"
+        data-testid="inspector-breadcrumb"
+      >
+        <button
+          type="button"
+          class="breadcrumb-back"
+          data-text-edit-commit
+          :aria-label="t('editor.inspector.backToPage', { page: pagePlace(state.selectedPageId) })"
+          @click="returnToPage"
+        >
+          <Icon name="i-lucide-arrow-left" class="breadcrumb-arrow" aria-hidden="true" />
+          <span class="breadcrumb-page">{{ pageLabel(state.selectedPageId) }}</span>
+          <Icon name="i-lucide-chevron-right" class="breadcrumb-sep" aria-hidden="true" />
+          <span class="breadcrumb-current">{{ selectedElementLabel }}</span>
+        </button>
+        <kbd v-if="!isEditingSelectedText" class="breadcrumb-esc">Esc</kbd>
+      </div>
+
+      <template v-if="selectedElement.type === 'image'">
         <p class="file">
           <span class="file-name">{{
             selectedElement.fileName || t('editor.inspector.image')
@@ -377,495 +527,501 @@ function strokeLabel(element: ZineElement) {
             · {{ selectedElement.naturalWidth }} × {{ selectedElement.naturalHeight }} px</span
           >
         </p>
-      </header>
 
-      <ImageFilterPicker
-        :filter="selectedElement.filter"
-        :risograph-color="selectedElement.risographColor"
-        @update="setImageFilter"
-      />
-    </template>
+        <ImageFilterPicker
+          :filter="selectedElement.filter"
+          :risograph-color="selectedElement.risographColor"
+          @update="setImageFilter"
+        />
+      </template>
 
-    <template v-else-if="selectedElement.type === 'text'">
-      <header class="head is-row">
-        <h2 class="ed-display">
-          {{ t('editor.inspector.text') }}
-        </h2>
-        <p class="file">
-          {{ t('editor.inspector.selected') }}
-        </p>
-      </header>
-
-      <FontPicker
-        :label="t('editor.inspector.font')"
-        :model-value="selectedElement.fontFamily"
-        @update:model-value="patch({ fontFamily: $event })"
-      />
-
-      <div class="row">
-        <span class="row-label">{{ t('editor.inspector.size') }}</span>
-        <div class="stepper">
-          <button
-            type="button"
-            class="stepper-btn"
-            :aria-label="t('editor.inspector.decreaseSize')"
-            :title="t('editor.inspector.decreaseSize')"
-            :disabled="fontSizePt(selectedElement) <= round1(unitsToPt(MIN_FONT_SIZE))"
-            @click="stepFontSize(-1)"
-          >
-            <Icon name="i-lucide-minus" aria-hidden="true" />
-          </button>
-          <label class="stepper-field">
-            <span class="sr-only">{{ t('editor.inspector.size') }}</span>
-            <input
-              type="number"
-              inputmode="decimal"
-              step="0.5"
-              :min="round1(unitsToPt(MIN_FONT_SIZE))"
-              :max="round1(unitsToPt(MAX_FONT_SIZE))"
-              :value="fontSizePt(selectedElement)"
-              @change="setFontSize"
-            />
-            <span>pt</span>
-          </label>
-          <button
-            type="button"
-            class="stepper-btn"
-            :aria-label="t('editor.inspector.increaseSize')"
-            :title="t('editor.inspector.increaseSize')"
-            :disabled="fontSizePt(selectedElement) >= round1(unitsToPt(MAX_FONT_SIZE))"
-            @click="stepFontSize(1)"
-          >
-            <Icon name="i-lucide-plus" aria-hidden="true" />
-          </button>
+      <template v-else-if="selectedElement.type === 'text' && isEditingSelectedText">
+        <div class="group">
+          <span class="group-label">
+            {{ t('editor.inspector.fontCurated', { count: FONT_OPTIONS.length }) }}
+          </span>
+          <FontPicker
+            :label="t('editor.inspector.font')"
+            :model-value="selectedElement.fontFamily"
+            @update:model-value="patch({ fontFamily: $event })"
+          />
         </div>
-      </div>
 
-      <div class="row">
-        <span class="row-label">{{ t('editor.inspector.style') }}</span>
-        <div class="ed-choice switch" role="radiogroup" :aria-label="t('editor.inspector.style')">
-          <label
-            v-for="style in styleItems"
-            :key="style"
-            class="ed-choice-item switch-item is-text"
-            :class="[`is-style-${style}`, { 'is-active': selectedElement.fontStyle === style }]"
-            :title="t(`editor.inspector.styles.${style}`)"
-          >
-            <input
-              type="radio"
-              class="sr-only"
-              :name="`${groupId}-style`"
-              :aria-label="t(`editor.inspector.styles.${style}`)"
-              :checked="selectedElement.fontStyle === style"
-              @change="patch({ fontStyle: style })"
-            />
-            <span>{{ t(`editor.inspector.styles.${style}`) }}</span>
-          </label>
-        </div>
-      </div>
-
-      <div class="row">
-        <span class="row-label">{{ t('editor.inspector.align') }}</span>
-        <div
-          class="ed-choice switch"
-          role="radiogroup"
-          :aria-label="t('editor.inspector.alignLabel')"
-        >
-          <label
-            v-for="item in textAlignItems"
-            :key="item.value"
-            class="ed-choice-item switch-item"
-            :class="{ 'is-active': selectedElement.align === item.value }"
-            :title="t(`editor.inspector.${item.label}`)"
-          >
-            <input
-              type="radio"
-              class="sr-only"
-              :name="`${groupId}-align`"
-              :aria-label="t(`editor.inspector.${item.label}`)"
-              :checked="selectedElement.align === item.value"
-              @change="patch({ align: item.value })"
-            />
-            <Icon :name="item.icon" aria-hidden="true" />
-          </label>
-        </div>
-      </div>
-
-      <ColorPicker
-        :label="t('editor.inspector.color')"
-        :group-label="t('editor.inspector.colorLabel')"
-        :model-value="selectedElement.fill"
-        @update:model-value="patch({ fill: $event })"
-      />
-    </template>
-
-    <template v-else>
-      <header class="head is-row">
-        <h2 class="ed-display">
-          {{ t(`editor.shapes.${selectedElement.type}`) }}
-        </h2>
-        <p class="file">
-          {{ t('editor.inspector.selected') }}
-        </p>
-      </header>
-
-      <div v-if="selectedElement.type === 'pattern'" class="row">
-        <span class="row-label">{{ t('editor.inspector.paper') }}</span>
-        <div
-          class="ed-choice switch"
-          role="radiogroup"
-          :aria-label="t('editor.inspector.paperLabel')"
-        >
-          <label
-            v-for="item in patternItems"
-            :key="item.value"
-            class="ed-choice-item switch-item"
-            :class="{ 'is-active': selectedElement.pattern === item.value }"
-            :title="t(`editor.inspector.patterns.${item.value}`)"
-          >
-            <input
-              type="radio"
-              class="sr-only"
-              :name="`${groupId}-pattern`"
-              :aria-label="t(`editor.inspector.patterns.${item.value}`)"
-              :checked="selectedElement.pattern === item.value"
-              @change="setPattern(item.value)"
-            />
-            <Icon :name="item.icon" aria-hidden="true" />
-          </label>
-        </div>
-      </div>
-
-      <!-- A shape can drop its fill or its border, not both: it would vanish from the page. -->
-      <div v-if="selectedFillableShape" class="group">
         <ColorPicker
           stacked
-          :label="t('editor.inspector.fill')"
-          :group-label="t('editor.inspector.fillLabel')"
-          :none-label="t('editor.inspector.noFill')"
-          :none-disabled="!hasPaint(selectedFillableShape.stroke)"
-          :model-value="selectedFillableShape.fillImage ? '' : selectedFillableShape.fill"
-          @update:model-value="setShapeFillColor"
+          :label="t('editor.inspector.colorLabel')"
+          :group-label="t('editor.inspector.colorLabel')"
+          :model-value="selectedElement.fill"
+          @update:model-value="patch({ fill: $event })"
         />
+      </template>
 
-        <input
-          ref="shapeImageInput"
-          type="file"
-          accept="image/*"
-          class="hidden"
-          @change="handleShapeImageChange"
+      <template v-else-if="selectedElement.type === 'text'">
+        <div class="group">
+          <span class="group-label">{{ t('editor.inspector.font') }}</span>
+          <FontPicker
+            :label="t('editor.inspector.font')"
+            :model-value="selectedElement.fontFamily"
+            @update:model-value="patch({ fontFamily: $event })"
+          />
+        </div>
+
+        <div class="row">
+          <span class="row-label">{{ t('editor.inspector.size') }}</span>
+          <div class="stepper">
+            <button
+              type="button"
+              class="stepper-btn"
+              :aria-label="t('editor.inspector.decreaseSize')"
+              :title="t('editor.inspector.decreaseSize')"
+              :disabled="fontSizePt(selectedElement) <= round1(unitsToPt(MIN_FONT_SIZE))"
+              @click="stepFontSize(-1)"
+            >
+              <Icon name="i-lucide-minus" aria-hidden="true" />
+            </button>
+            <label class="stepper-field">
+              <span class="sr-only">{{ t('editor.inspector.size') }}</span>
+              <input
+                type="number"
+                inputmode="decimal"
+                step="0.5"
+                :min="round1(unitsToPt(MIN_FONT_SIZE))"
+                :max="round1(unitsToPt(MAX_FONT_SIZE))"
+                :value="fontSizePt(selectedElement)"
+                @change="setFontSize"
+              />
+              <span>pt</span>
+            </label>
+            <button
+              type="button"
+              class="stepper-btn"
+              :aria-label="t('editor.inspector.increaseSize')"
+              :title="t('editor.inspector.increaseSize')"
+              :disabled="fontSizePt(selectedElement) >= round1(unitsToPt(MAX_FONT_SIZE))"
+              @click="stepFontSize(1)"
+            >
+              <Icon name="i-lucide-plus" aria-hidden="true" />
+            </button>
+          </div>
+        </div>
+
+        <div class="row">
+          <span class="row-label">{{ t('editor.inspector.style') }}</span>
+          <div class="ed-choice switch" role="radiogroup" :aria-label="t('editor.inspector.style')">
+            <label
+              v-for="style in styleItems"
+              :key="style"
+              class="ed-choice-item switch-item is-text"
+              :class="[`is-style-${style}`, { 'is-active': selectedElement.fontStyle === style }]"
+              :title="t(`editor.inspector.styles.${style}`)"
+            >
+              <input
+                type="radio"
+                class="sr-only"
+                :name="`${groupId}-style`"
+                :aria-label="t(`editor.inspector.styles.${style}`)"
+                :checked="selectedElement.fontStyle === style"
+                @change="patch({ fontStyle: style })"
+              />
+              <span>{{ t(`editor.inspector.styles.${style}`) }}</span>
+            </label>
+          </div>
+        </div>
+
+        <div class="row">
+          <span class="row-label">{{ t('editor.inspector.align') }}</span>
+          <div
+            class="ed-choice switch"
+            role="radiogroup"
+            :aria-label="t('editor.inspector.alignLabel')"
+          >
+            <label
+              v-for="item in textAlignItems"
+              :key="item.value"
+              class="ed-choice-item switch-item"
+              :class="{ 'is-active': selectedElement.align === item.value }"
+              :title="t(`editor.inspector.${item.label}`)"
+            >
+              <input
+                type="radio"
+                class="sr-only"
+                :name="`${groupId}-align`"
+                :aria-label="t(`editor.inspector.${item.label}`)"
+                :checked="selectedElement.align === item.value"
+                @change="patch({ align: item.value })"
+              />
+              <Icon :name="item.icon" aria-hidden="true" />
+            </label>
+          </div>
+        </div>
+
+        <ColorPicker
+          :label="t('editor.inspector.color')"
+          :group-label="t('editor.inspector.colorLabel')"
+          :model-value="selectedElement.fill"
+          @update:model-value="patch({ fill: $event })"
         />
+      </template>
 
-        <div v-if="selectedFillableShape.fillImage" class="fill-image">
-          <div class="fill-image-card">
-            <img
-              :src="selectedFillableShape.fillImage.src"
-              :alt="selectedFillableShape.fillImage.fileName || t('editor.inspector.image')"
-              class="fill-image-thumb"
-            />
-            <div class="fill-image-meta">
-              <span class="file-name">
-                {{ selectedFillableShape.fillImage.fileName || t('editor.inspector.image') }}
-              </span>
-              <span class="file-size">
-                {{ selectedFillableShape.fillImage.naturalWidth }} ×
-                {{ selectedFillableShape.fillImage.naturalHeight }} px
-              </span>
+      <template v-else>
+        <div v-if="selectedElement.type === 'pattern'" class="row">
+          <span class="row-label">{{ t('editor.inspector.paper') }}</span>
+          <div
+            class="ed-choice switch"
+            role="radiogroup"
+            :aria-label="t('editor.inspector.paperLabel')"
+          >
+            <label
+              v-for="item in patternItems"
+              :key="item.value"
+              class="ed-choice-item switch-item"
+              :class="{ 'is-active': selectedElement.pattern === item.value }"
+              :title="t(`editor.inspector.patterns.${item.value}`)"
+            >
+              <input
+                type="radio"
+                class="sr-only"
+                :name="`${groupId}-pattern`"
+                :aria-label="t(`editor.inspector.patterns.${item.value}`)"
+                :checked="selectedElement.pattern === item.value"
+                @change="setPattern(item.value)"
+              />
+              <Icon :name="item.icon" aria-hidden="true" />
+            </label>
+          </div>
+        </div>
+
+        <!-- A shape can drop its fill or its border, not both: it would vanish from the page. -->
+        <div v-if="selectedFillableShape" class="group">
+          <ColorPicker
+            stacked
+            :label="t('editor.inspector.fill')"
+            :group-label="t('editor.inspector.fillLabel')"
+            :none-label="t('editor.inspector.noFill')"
+            :none-disabled="!hasPaint(selectedFillableShape.stroke)"
+            :model-value="selectedFillableShape.fillImage ? '' : selectedFillableShape.fill"
+            @update:model-value="setShapeFillColor"
+          />
+
+          <input
+            ref="shapeImageInput"
+            type="file"
+            accept="image/*"
+            class="hidden"
+            @change="handleShapeImageChange"
+          />
+
+          <div v-if="selectedFillableShape.fillImage" class="fill-image">
+            <div class="fill-image-card">
+              <img
+                :src="selectedFillableShape.fillImage.src"
+                :alt="selectedFillableShape.fillImage.fileName || t('editor.inspector.image')"
+                class="fill-image-thumb"
+              />
+              <div class="fill-image-meta">
+                <span class="file-name">
+                  {{ selectedFillableShape.fillImage.fileName || t('editor.inspector.image') }}
+                </span>
+                <span class="file-size">
+                  {{ selectedFillableShape.fillImage.naturalWidth }} ×
+                  {{ selectedFillableShape.fillImage.naturalHeight }} px
+                </span>
+              </div>
+            </div>
+            <div class="fill-image-actions">
+              <button type="button" class="ed-btn-line" @click="openShapeImagePicker">
+                <Icon name="i-lucide-image-plus" aria-hidden="true" />
+                {{ t('editor.inspector.replaceImage') }}
+              </button>
+              <button
+                type="button"
+                class="ed-btn-line is-danger is-icon"
+                :aria-label="t('editor.inspector.removeImage')"
+                :title="t('editor.inspector.removeImage')"
+                @click="removeShapeImage"
+              >
+                <Icon name="i-lucide-x" aria-hidden="true" />
+              </button>
             </div>
           </div>
-          <div class="fill-image-actions">
-            <button type="button" class="ed-btn-line" @click="openShapeImagePicker">
-              <Icon name="i-lucide-image-plus" aria-hidden="true" />
-              {{ t('editor.inspector.replaceImage') }}
+
+          <button
+            v-else
+            type="button"
+            class="ed-btn-line fill-image-trigger"
+            @click="openShapeImagePicker"
+          >
+            <Icon name="i-lucide-image-plus" aria-hidden="true" />
+            {{ t('editor.inspector.fillWithImage') }}
+          </button>
+        </div>
+
+        <ImageFilterPicker
+          v-if="selectedFillableShape?.fillImage"
+          :filter="selectedFillableShape.fillImage.filter"
+          :risograph-color="selectedFillableShape.fillImage.risographColor"
+          @update="patchShapeFillImage"
+        />
+
+        <ColorPicker
+          stacked
+          :label="strokeLabel(selectedElement).label"
+          :group-label="strokeLabel(selectedElement).group"
+          :none-label="selectedFillableShape ? t('editor.inspector.noBorder') : undefined"
+          :none-disabled="Boolean(selectedFillableShape && !hasShapeFill(selectedFillableShape))"
+          :model-value="selectedElement.stroke"
+          @update:model-value="setShapeStroke"
+        />
+
+        <div class="pair">
+          <label class="ed-field">
+            <span class="ed-field-label">{{
+              t(
+                selectedElement.type === 'pattern' && selectedElement.pattern === 'dot-grid'
+                  ? 'editor.inspector.dotSize'
+                  : 'editor.inspector.thickness'
+              )
+            }}</span>
+            <span class="ed-field-value">
+              <input
+                type="number"
+                inputmode="decimal"
+                step="0.1"
+                :min="MIN_STROKE_MM"
+                :max="MAX_STROKE_MM"
+                :value="strokeMm(selectedElement)"
+                @change="setStrokeWidth"
+              />
+              <span>mm</span>
+            </span>
+          </label>
+
+          <label v-if="selectedElement.type === 'line'" class="ed-field">
+            <span class="ed-field-label">{{ t('editor.inspector.style') }}</span>
+            <span class="ed-field-value">
+              <select :value="lineStyle(selectedElement)" @change="setLineStyle">
+                <option v-for="style in lineStyleItems" :key="style" :value="style">
+                  {{ t(`editor.inspector.lineStyles.${style}`) }}
+                </option>
+              </select>
+            </span>
+          </label>
+
+          <label v-else-if="selectedElement.type === 'pattern'" class="ed-field">
+            <span class="ed-field-label">{{ t('editor.inspector.spacing') }}</span>
+            <span class="ed-field-value">
+              <input
+                type="number"
+                inputmode="decimal"
+                step="0.5"
+                :min="round1(unitsToMm(MIN_PATTERN_SPACING))"
+                :max="MAX_SPACING_MM"
+                :value="spacingMm(selectedElement)"
+                @change="setSpacing"
+              />
+              <span>mm</span>
+            </span>
+          </label>
+        </div>
+      </template>
+
+      <template v-if="!isEditingSelectedText">
+        <!-- Right under the header for a photo; under its own settings for paper. -->
+        <div v-if="canFitToPage(selectedElement)" class="group">
+          <h3 class="group-label">
+            {{ t('editor.inspector.fitToPage') }}
+          </h3>
+          <div class="fit">
+            <button type="button" class="fit-action" :title="fitHint('fill')" @click="coverPage">
+              <Icon name="i-lucide-expand" aria-hidden="true" />
+              {{ t('editor.actions.fill') }}
             </button>
-            <button
-              type="button"
-              class="ed-btn-line is-danger is-icon"
-              :aria-label="t('editor.inspector.removeImage')"
-              :title="t('editor.inspector.removeImage')"
-              @click="removeShapeImage"
-            >
-              <Icon name="i-lucide-x" aria-hidden="true" />
+            <button type="button" class="fit-action" :title="fitHint('fit')" @click="containPage">
+              <Icon name="i-lucide-scan" aria-hidden="true" />
+              {{ t('editor.actions.fit') }}
             </button>
           </div>
         </div>
 
-        <button
-          v-else
-          type="button"
-          class="ed-btn-line fill-image-trigger"
-          @click="openShapeImagePicker"
-        >
-          <Icon name="i-lucide-image-plus" aria-hidden="true" />
-          {{ t('editor.inspector.fillWithImage') }}
-        </button>
-      </div>
-
-      <ImageFilterPicker
-        v-if="selectedFillableShape?.fillImage"
-        :filter="selectedFillableShape.fillImage.filter"
-        :risograph-color="selectedFillableShape.fillImage.risographColor"
-        @update="patchShapeFillImage"
-      />
-
-      <ColorPicker
-        stacked
-        :label="strokeLabel(selectedElement).label"
-        :group-label="strokeLabel(selectedElement).group"
-        :none-label="selectedFillableShape ? t('editor.inspector.noBorder') : undefined"
-        :none-disabled="Boolean(selectedFillableShape && !hasShapeFill(selectedFillableShape))"
-        :model-value="selectedElement.stroke"
-        @update:model-value="setShapeStroke"
-      />
-
-      <div class="pair">
-        <label class="ed-field">
-          <span class="ed-field-label">{{
-            t(
-              selectedElement.type === 'pattern' && selectedElement.pattern === 'dot-grid'
-                ? 'editor.inspector.dotSize'
-                : 'editor.inspector.thickness'
-            )
-          }}</span>
-          <span class="ed-field-value">
-            <input
-              type="number"
-              inputmode="decimal"
-              step="0.1"
-              :min="MIN_STROKE_MM"
-              :max="MAX_STROKE_MM"
-              :value="strokeMm(selectedElement)"
-              @change="setStrokeWidth"
-            />
-            <span>mm</span>
-          </span>
-        </label>
-
-        <label v-if="selectedElement.type === 'line'" class="ed-field">
-          <span class="ed-field-label">{{ t('editor.inspector.style') }}</span>
-          <span class="ed-field-value">
-            <select :value="lineStyle(selectedElement)" @change="setLineStyle">
-              <option v-for="style in lineStyleItems" :key="style" :value="style">
-                {{ t(`editor.inspector.lineStyles.${style}`) }}
-              </option>
-            </select>
-          </span>
-        </label>
-
-        <label v-else-if="selectedElement.type === 'pattern'" class="ed-field">
-          <span class="ed-field-label">{{ t('editor.inspector.spacing') }}</span>
-          <span class="ed-field-value">
-            <input
-              type="number"
-              inputmode="decimal"
-              step="0.5"
-              :min="round1(unitsToMm(MIN_PATTERN_SPACING))"
-              :max="MAX_SPACING_MM"
-              :value="spacingMm(selectedElement)"
-              @change="setSpacing"
-            />
-            <span>mm</span>
-          </span>
-        </label>
-      </div>
-    </template>
-
-    <template v-if="selectedElement">
-      <!-- Right under the header for a photo; under its own settings for paper. -->
-      <div v-if="canFitToPage(selectedElement)" class="group">
-        <h3 class="group-label">
-          {{ t('editor.inspector.fitToPage') }}
-        </h3>
-        <div class="fit">
-          <button type="button" class="fit-action" :title="fitHint('fill')" @click="coverPage">
-            <Icon name="i-lucide-expand" aria-hidden="true" />
-            {{ t('editor.actions.fill') }}
-          </button>
-          <button type="button" class="fit-action" :title="fitHint('fit')" @click="containPage">
-            <Icon name="i-lucide-scan" aria-hidden="true" />
-            {{ t('editor.actions.fit') }}
-          </button>
-        </div>
-      </div>
-
-      <!-- Images, shapes and patterns show their sliders up front; text keeps them under
+        <!-- Images, shapes and patterns show their sliders up front; text keeps them under
            "Exact measurements". -->
-      <div v-if="selectedElement.type !== 'text'" class="sliders">
-        <label class="slider">
-          <span class="slider-label">{{ t('editor.inspector.opacity') }}</span>
-          <input
-            type="range"
-            class="ed-range"
-            :min="MIN_OPACITY"
-            max="100"
-            step="1"
-            :value="opacityPercent"
-            :style="opacityFill"
-            @input="setOpacity"
-          />
-          <span class="slider-value">{{ opacityPercent }}%</span>
-        </label>
-        <label class="slider">
-          <span class="slider-label">{{ t('editor.inspector.rotation') }}</span>
-          <input
-            type="range"
-            class="ed-range"
-            min="-180"
-            max="180"
-            step="1"
-            :value="rotationDegrees"
-            :style="rotationFill"
-            @input="setRotation"
-          />
-          <span class="slider-value">{{ rotationDegrees }}°</span>
-        </label>
-      </div>
-
-      <!-- Always shown, so the panel doesn't jump when a page-sized element is nudged and
-           snapped back; a row that can't move its element is disabled. -->
-      <div class="group">
-        <h3 class="group-label">
-          {{ t('editor.inspector.position') }}
-        </h3>
-
-        <div class="row">
-          <span class="row-label">{{ t('editor.inspector.horizontal') }}</span>
-          <div
-            class="ed-choice switch"
-            role="group"
-            :aria-label="t('editor.inspector.horizontalLabel')"
-          >
-            <button
-              v-for="item in horizontalAlignItems"
-              :key="item.value"
-              type="button"
-              class="ed-choice-item switch-item"
-              :class="{ 'is-active': isHorizontallyAligned(item.value) }"
-              :aria-pressed="isHorizontallyAligned(item.value)"
-              :aria-label="t(`editor.inspector.${item.label}`)"
-              :title="t(`editor.inspector.${item.label}`)"
-              :disabled="!canAlignHorizontal()"
-              @click="alignHorizontal(item.value)"
-            >
-              <Icon :name="item.icon" aria-hidden="true" />
-            </button>
-          </div>
-        </div>
-
-        <div class="row">
-          <span class="row-label">{{ t('editor.inspector.vertical') }}</span>
-          <div
-            class="ed-choice switch"
-            role="group"
-            :aria-label="t('editor.inspector.verticalLabel')"
-          >
-            <button
-              v-for="item in verticalAlignItems"
-              :key="item.value"
-              type="button"
-              class="ed-choice-item switch-item"
-              :class="{ 'is-active': isVerticallyAligned(item.value) }"
-              :aria-pressed="isVerticallyAligned(item.value)"
-              :aria-label="t(`editor.inspector.${item.label}`)"
-              :title="t(`editor.inspector.${item.label}`)"
-              :disabled="!canAlignVertical()"
-              @click="alignVertical(item.value)"
-            >
-              <Icon :name="item.icon" aria-hidden="true" />
-            </button>
-          </div>
-        </div>
-      </div>
-
-      <div class="order">
-        <button type="button" class="ed-btn-line" @click="bringForward">
-          <Icon name="i-lucide-bring-to-front" aria-hidden="true" />
-          {{ t('editor.actions.forward') }}
-        </button>
-        <button type="button" class="ed-btn-line" @click="sendBackward">
-          <Icon name="i-lucide-send-to-back" aria-hidden="true" />
-          {{ t('editor.actions.backward') }}
-        </button>
-        <button
-          v-if="selectedElement.type !== 'image'"
-          type="button"
-          class="ed-btn-line is-danger is-icon"
-          :aria-label="t('editor.actions.delete')"
-          :title="t('editor.actions.delete')"
-          @click="removeSelected('inspector')"
-        >
-          <Icon name="i-lucide-trash-2" aria-hidden="true" />
-        </button>
-      </div>
-
-      <div class="measures">
-        <button
-          type="button"
-          class="measures-toggle"
-          :aria-expanded="measuresOpen"
-          aria-controls="ed-measures"
-          @click="measuresOpen = !measuresOpen"
-        >
-          <span class="measures-title">
-            <Icon
-              name="i-lucide-chevron-right"
-              :class="{ 'is-open': measuresOpen }"
-              aria-hidden="true"
+        <div v-if="selectedElement.type !== 'text'" class="sliders">
+          <label class="slider">
+            <span class="slider-label">{{ t('editor.inspector.opacity') }}</span>
+            <input
+              type="range"
+              class="ed-range"
+              :min="MIN_OPACITY"
+              max="100"
+              step="1"
+              :value="opacityPercent"
+              :style="opacityFill"
+              @input="setOpacity"
             />
-            {{ t('editor.inspector.measures') }}
-          </span>
-          <span class="measures-summary">{{ sizeLabel }}</span>
-        </button>
+            <span class="slider-value">{{ opacityPercent }}%</span>
+          </label>
+          <label class="slider">
+            <span class="slider-label">{{ t('editor.inspector.rotation') }}</span>
+            <input
+              type="range"
+              class="ed-range"
+              min="-180"
+              max="180"
+              step="1"
+              :value="rotationDegrees"
+              :style="rotationFill"
+              @input="setRotation"
+            />
+            <span class="slider-value">{{ rotationDegrees }}°</span>
+          </label>
+        </div>
 
-        <div v-if="measuresOpen" id="ed-measures" class="measures-body">
-          <div class="pair is-grid">
-            <label v-for="field in visibleMeasureFields" :key="field.key" class="ed-field">
-              <span class="ed-field-label">{{ measureLabel(field.key) }}</span>
-              <span class="ed-field-value">
-                <input
-                  type="number"
-                  inputmode="decimal"
-                  step="1"
-                  :value="measureMm(field.key)"
-                  @change="setMeasure(field, $event)"
-                />
-                <span>mm</span>
-              </span>
-            </label>
+        <!-- Always shown, so the panel doesn't jump when a page-sized element is nudged and
+           snapped back; a row that can't move its element is disabled. -->
+        <div class="group">
+          <h3 class="group-label">
+            {{ t('editor.inspector.position') }}
+          </h3>
+
+          <div class="row">
+            <span class="row-label">{{ t('editor.inspector.horizontal') }}</span>
+            <div
+              class="ed-choice switch"
+              role="group"
+              :aria-label="t('editor.inspector.horizontalLabel')"
+            >
+              <button
+                v-for="item in horizontalAlignItems"
+                :key="item.value"
+                type="button"
+                class="ed-choice-item switch-item"
+                :class="{ 'is-active': isHorizontallyAligned(item.value) }"
+                :aria-pressed="isHorizontallyAligned(item.value)"
+                :aria-label="t(`editor.inspector.${item.label}`)"
+                :title="t(`editor.inspector.${item.label}`)"
+                :disabled="!canAlignHorizontal()"
+                @click="alignHorizontal(item.value)"
+              >
+                <Icon :name="item.icon" aria-hidden="true" />
+              </button>
+            </div>
           </div>
 
-          <div v-if="selectedElement.type === 'text'" class="sliders">
-            <label class="slider">
-              <span class="slider-label">{{ t('editor.inspector.opacity') }}</span>
-              <input
-                type="range"
-                class="ed-range"
-                :min="MIN_OPACITY"
-                max="100"
-                step="1"
-                :value="opacityPercent"
-                :style="opacityFill"
-                @input="setOpacity"
-              />
-              <span class="slider-value">{{ opacityPercent }}%</span>
-            </label>
-            <label class="slider">
-              <span class="slider-label">{{ t('editor.inspector.rotation') }}</span>
-              <input
-                type="range"
-                class="ed-range"
-                min="-180"
-                max="180"
-                step="1"
-                :value="rotationDegrees"
-                :style="rotationFill"
-                @input="setRotation"
-              />
-              <span class="slider-value">{{ rotationDegrees }}°</span>
-            </label>
+          <div class="row">
+            <span class="row-label">{{ t('editor.inspector.vertical') }}</span>
+            <div
+              class="ed-choice switch"
+              role="group"
+              :aria-label="t('editor.inspector.verticalLabel')"
+            >
+              <button
+                v-for="item in verticalAlignItems"
+                :key="item.value"
+                type="button"
+                class="ed-choice-item switch-item"
+                :class="{ 'is-active': isVerticallyAligned(item.value) }"
+                :aria-pressed="isVerticallyAligned(item.value)"
+                :aria-label="t(`editor.inspector.${item.label}`)"
+                :title="t(`editor.inspector.${item.label}`)"
+                :disabled="!canAlignVertical()"
+                @click="alignVertical(item.value)"
+              >
+                <Icon :name="item.icon" aria-hidden="true" />
+              </button>
+            </div>
           </div>
         </div>
-      </div>
+
+        <div class="order">
+          <button type="button" class="ed-btn-line" @click="bringForward">
+            <Icon name="i-lucide-bring-to-front" aria-hidden="true" />
+            {{ t('editor.actions.forward') }}
+          </button>
+          <button type="button" class="ed-btn-line" @click="sendBackward">
+            <Icon name="i-lucide-send-to-back" aria-hidden="true" />
+            {{ t('editor.actions.backward') }}
+          </button>
+          <button
+            v-if="selectedElement.type !== 'image'"
+            type="button"
+            class="ed-btn-line is-danger is-icon"
+            :aria-label="t('editor.actions.delete')"
+            :title="t('editor.actions.delete')"
+            @click="removeSelected('inspector')"
+          >
+            <Icon name="i-lucide-trash-2" aria-hidden="true" />
+          </button>
+        </div>
+
+        <div class="measures">
+          <button
+            type="button"
+            class="measures-toggle"
+            :aria-expanded="measuresOpen"
+            aria-controls="ed-measures"
+            @click="measuresOpen = !measuresOpen"
+          >
+            <span class="measures-title">
+              <Icon
+                name="i-lucide-chevron-right"
+                :class="{ 'is-open': measuresOpen }"
+                aria-hidden="true"
+              />
+              {{ t('editor.inspector.measures') }}
+            </span>
+            <span class="measures-summary">{{ sizeLabel }}</span>
+          </button>
+
+          <div v-if="measuresOpen" id="ed-measures" class="measures-body">
+            <div class="pair is-grid">
+              <label v-for="field in visibleMeasureFields" :key="field.key" class="ed-field">
+                <span class="ed-field-label">{{ measureLabel(field.key) }}</span>
+                <span class="ed-field-value">
+                  <input
+                    type="number"
+                    inputmode="decimal"
+                    step="1"
+                    :value="measureMm(field.key)"
+                    @change="setMeasure(field, $event)"
+                  />
+                  <span>mm</span>
+                </span>
+              </label>
+            </div>
+
+            <div v-if="selectedElement.type === 'text'" class="sliders">
+              <label class="slider">
+                <span class="slider-label">{{ t('editor.inspector.opacity') }}</span>
+                <input
+                  type="range"
+                  class="ed-range"
+                  :min="MIN_OPACITY"
+                  max="100"
+                  step="1"
+                  :value="opacityPercent"
+                  :style="opacityFill"
+                  @input="setOpacity"
+                />
+                <span class="slider-value">{{ opacityPercent }}%</span>
+              </label>
+              <label class="slider">
+                <span class="slider-label">{{ t('editor.inspector.rotation') }}</span>
+                <input
+                  type="range"
+                  class="ed-range"
+                  min="-180"
+                  max="180"
+                  step="1"
+                  :value="rotationDegrees"
+                  :style="rotationFill"
+                  @input="setRotation"
+                />
+                <span class="slider-value">{{ rotationDegrees }}°</span>
+              </label>
+            </div>
+          </div>
+        </div>
+      </template>
     </template>
   </section>
 </template>
@@ -878,32 +1034,159 @@ function strokeLabel(element: ZineElement) {
   color: var(--mc-ink);
 }
 
+.insp.is-page-tab {
+  min-height: 100%;
+}
+
 /* The text and shape panels are denser than the image one. */
 .insp.is-dense {
   gap: 14px;
 }
 
-.note {
-  margin: 0;
+.inspector-tabs {
+  flex: none;
+}
+
+.tab-panel {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+}
+
+.tab-panel.is-page {
+  flex: 1;
+}
+
+.templates-promo {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
   padding: 14px;
-  border: 1px solid rgb(232 97 47 / 40%);
-  border-radius: 6px;
-  background: #fff6f2;
+  border: 1px solid var(--mc-line);
+  border-radius: 8px;
+  background: var(--mc-surface);
+}
+
+.promo-title {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  margin: 0;
   color: var(--mc-ink);
-  font-size: 13.5px;
+  font-family: var(--mc-font-display);
+  font-size: 14.5px;
+  font-weight: 700;
+  letter-spacing: -0.01em;
+  line-height: 18px;
+}
+
+.promo-icon {
+  flex: none;
+  width: 15px;
+  height: 15px;
+  color: var(--mc-accent);
+}
+
+.promo-body {
+  margin: 0;
+  color: var(--mc-muted);
+  font-size: 12px;
   line-height: 1.45;
 }
 
-.head {
-  display: flex;
-  flex-direction: column;
-  gap: 8px;
+.promo-btn {
+  width: 100%;
+  margin-top: 2px;
 }
 
-.head.is-row {
-  flex-direction: row;
+.note {
+  margin: auto 0 0;
+  padding: 12px 2px 0;
+  color: var(--mc-muted);
+  font-size: 12px;
+  line-height: 1.45;
+}
+
+.breadcrumb-bar {
+  display: flex;
   align-items: center;
   justify-content: space-between;
+  gap: 8px;
+  padding: 4px 8px 4px 4px;
+  border: 1px solid var(--mc-line);
+  border-radius: 6px;
+  background: var(--mc-surface);
+  transition:
+    border-color 160ms ease,
+    background 160ms ease;
+}
+
+.breadcrumb-bar.is-editing-text {
+  border-color: var(--mc-accent);
+  background: #fffaf7;
+}
+
+.breadcrumb-back {
+  display: inline-flex;
+  min-width: 0;
+  flex: 1;
+  align-items: center;
+  gap: 5px;
+  padding: 4px 6px;
+  border: 0;
+  border-radius: 4px;
+  background: transparent;
+  color: var(--mc-ink);
+  font-size: 12.5px;
+  font-weight: 600;
+  line-height: 16px;
+  text-align: left;
+  transition: background 140ms ease;
+}
+
+.breadcrumb-back:hover {
+  background: rgb(21 23 22 / 6%);
+}
+
+.breadcrumb-arrow {
+  flex: none;
+  width: 14px;
+  height: 14px;
+  color: var(--mc-muted);
+}
+
+.breadcrumb-page {
+  min-width: 0;
+  overflow: hidden;
+  color: var(--mc-ink);
+  font-weight: 700;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.breadcrumb-sep {
+  flex: none;
+  width: 13px;
+  height: 13px;
+  color: var(--mc-muted);
+}
+
+.breadcrumb-current {
+  flex: none;
+  color: var(--mc-accent-hover);
+  font-weight: 700;
+  white-space: nowrap;
+}
+
+.breadcrumb-esc {
+  flex: none;
+  padding: 2px 5px;
+  border-radius: 3px;
+  color: var(--mc-muted);
+  font-family: var(--mc-font-mono);
+  font-size: 11px;
+  font-weight: 500;
+  line-height: 14px;
 }
 
 .file {

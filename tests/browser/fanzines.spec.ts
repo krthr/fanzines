@@ -421,7 +421,9 @@ test.group('Fanzines editor', () => {
     await textInput.press('Escape')
 
     await page.assertNotVisible(textInput)
-    await page.assertVisible(page.getByRole('heading', { name: 'Text', exact: true }))
+    await page.assertVisible(
+      page.getByTestId('inspector-breadcrumb').getByText('Text', { exact: true })
+    )
     await page.assertVisible(page.getByText('1 of 8 pages', { exact: true }))
   })
 
@@ -449,7 +451,9 @@ test.group('Fanzines editor', () => {
     await page.getByRole('button', { name: 'Shape', exact: true }).click()
     await page.getByRole('menuitem', { name: 'Rectangle', exact: true }).click()
 
-    await page.assertVisible(page.getByRole('heading', { name: 'Rectangle', exact: true }))
+    await page.assertVisible(
+      page.getByTestId('inspector-breadcrumb').getByText('Rectangle', { exact: true })
+    )
     await page.assertVisible(page.getByText('1 of 8 pages', { exact: true }))
 
     const customFillButton = page.getByRole('button', { name: 'Custom color', exact: true }).first()
@@ -480,7 +484,9 @@ test.group('Fanzines editor', () => {
     const fileChooser = await fileChooserPromise
     await fileChooser.setFiles(fixturePath)
 
-    await page.assertVisible(page.getByRole('heading', { name: 'Image', exact: true }))
+    await page.assertVisible(
+      page.getByTestId('inspector-breadcrumb').getByText('Image', { exact: true })
+    )
     await page.assertVisible(page.getByText('1 of 8 pages', { exact: true }))
 
     page.once('dialog', (dialog) => dialog.accept())
@@ -492,6 +498,7 @@ test.group('Fanzines editor', () => {
   test('applies a page layout and undoes it via the toast action', async ({ visit, route }) => {
     const page = await visit(route('localized.editor', { locale: 'en' }))
 
+    await page.getByRole('tab', { name: 'Layouts', exact: true }).click()
     await page
       .getByRole('button', { name: 'Add Classic cover to the front cover', exact: true })
       .click()
@@ -511,14 +518,16 @@ test.group('Fanzines editor', () => {
     const page = await visit(route('localized.editor', { locale: 'en' }))
     await page.setViewportSize({ width: 1440, height: 900 })
 
+    await page.getByRole('tab', { name: 'Layouts', exact: true }).click()
+    await page
+      .getByRole('button', { name: 'Add Manifesto cover to the front cover', exact: true })
+      .click()
+
+    await page.getByRole('tab', { name: 'Page', exact: true }).click()
     const backgroundGroup = page.getByRole('radiogroup', {
       name: 'Page background color',
       exact: true,
     })
-
-    await page
-      .getByRole('button', { name: 'Add Manifesto cover to the front cover', exact: true })
-      .click()
 
     assert.isTrue(
       await backgroundGroup.getByRole('radio', { name: 'Ink black', exact: true }).isChecked()
@@ -537,8 +546,17 @@ test.group('Fanzines editor', () => {
     const page = await visit(route('localized.editor', { locale: 'en' }))
     await page.setViewportSize({ width: 1440, height: 900 })
 
-    await page.getByRole('button', { name: 'Start with Mini-comic', exact: true }).click()
+    await page
+      .getByTestId('editor-topbar')
+      .getByRole('button', { name: 'Templates', exact: true })
+      .click()
+    const templatesDialog = page.getByRole('dialog', { name: '8-page starters', exact: true })
+    await page.assertVisible(templatesDialog)
+    await templatesDialog
+      .getByRole('button', { name: 'Start with Mini-comic', exact: true })
+      .click()
 
+    await page.assertNotVisible(templatesDialog)
     await page.assertVisible(page.getByText('8 of 8 pages', { exact: true }))
     await page.assertVisible(page.getByText('Starter applied: Mini-comic', { exact: true }))
   })
@@ -551,7 +569,14 @@ test.group('Fanzines editor', () => {
     const page = await visit(route('localized.editor', { locale: 'en' }))
     await page.setViewportSize({ width: 1440, height: 900 })
 
-    await page.getByRole('button', { name: 'Start with Mini-comic', exact: true }).click()
+    await page
+      .getByTestId('editor-topbar')
+      .getByRole('button', { name: 'Templates', exact: true })
+      .click()
+    await page
+      .getByRole('dialog', { name: '8-page starters', exact: true })
+      .getByRole('button', { name: 'Start with Mini-comic', exact: true })
+      .click()
 
     assert.isTrue(
       await page
@@ -568,7 +593,14 @@ test.group('Fanzines editor', () => {
     const page = await visit(route('localized.editor', { locale: 'en' }))
     await page.setViewportSize({ width: 1440, height: 900 })
 
-    await page.getByRole('button', { name: 'Start with Mini-comic', exact: true }).click()
+    await page
+      .getByTestId('editor-topbar')
+      .getByRole('button', { name: 'Templates', exact: true })
+      .click()
+    await page
+      .getByRole('dialog', { name: '8-page starters', exact: true })
+      .getByRole('button', { name: 'Start with Mini-comic', exact: true })
+      .click()
     await page.getByRole('button', { name: 'Undo', exact: true }).click()
 
     await page.assertVisible(page.getByText('0 of 8 pages', { exact: true }))
@@ -582,7 +614,14 @@ test.group('Fanzines editor', () => {
     const page = await visit(route('localized.editor', { locale: 'en' }))
     await page.setViewportSize({ width: 1440, height: 900 })
 
-    await page.getByRole('button', { name: 'Start with Mini-comic', exact: true }).click()
+    await page
+      .getByTestId('editor-topbar')
+      .getByRole('button', { name: 'Templates', exact: true })
+      .click()
+    await page
+      .getByRole('dialog', { name: '8-page starters', exact: true })
+      .getByRole('button', { name: 'Start with Mini-comic', exact: true })
+      .click()
     await page.getByRole('button', { name: 'Undo', exact: true }).click()
 
     assert.isTrue(
@@ -607,12 +646,21 @@ test.group('Fanzines editor', () => {
     await textInput.press('ControlOrMeta+Enter')
     await page.keyboard.press('Escape')
 
-    await page.getByRole('button', { name: 'Start with Photo zine', exact: true }).click()
+    await page
+      .getByTestId('editor-topbar')
+      .getByRole('button', { name: 'Templates', exact: true })
+      .click()
+    const templatesDialog = page.getByRole('dialog', { name: '8-page starters', exact: true })
+    await page.assertVisible(templatesDialog)
+    await templatesDialog
+      .getByRole('button', { name: 'Start with Photo zine', exact: true })
+      .click()
 
     const confirmDialog = page.getByRole('dialog', {
       name: 'Replace your zine with Photo zine?',
       exact: true,
     })
+    await page.assertNotVisible(templatesDialog)
     await page.assertVisible(confirmDialog)
     await page.assertVisible(page.getByText('1 of 8 pages', { exact: true }))
   })
@@ -631,7 +679,14 @@ test.group('Fanzines editor', () => {
     await textInput.press('ControlOrMeta+Enter')
     await page.keyboard.press('Escape')
 
-    await page.getByRole('button', { name: 'Start with Photo zine', exact: true }).click()
+    await page
+      .getByTestId('editor-topbar')
+      .getByRole('button', { name: 'Templates', exact: true })
+      .click()
+    await page
+      .getByRole('dialog', { name: '8-page starters', exact: true })
+      .getByRole('button', { name: 'Start with Photo zine', exact: true })
+      .click()
 
     const confirmDialog = page.getByRole('dialog', {
       name: 'Replace your zine with Photo zine?',
@@ -658,7 +713,14 @@ test.group('Fanzines editor', () => {
     await textInput.press('ControlOrMeta+Enter')
     await page.keyboard.press('Escape')
 
-    await page.getByRole('button', { name: 'Start with Photo zine', exact: true }).click()
+    await page
+      .getByTestId('editor-topbar')
+      .getByRole('button', { name: 'Templates', exact: true })
+      .click()
+    await page
+      .getByRole('dialog', { name: '8-page starters', exact: true })
+      .getByRole('button', { name: 'Start with Photo zine', exact: true })
+      .click()
 
     const confirmDialog = page.getByRole('dialog', {
       name: 'Replace your zine with Photo zine?',
@@ -687,7 +749,14 @@ test.group('Fanzines editor', () => {
     await textInput.press('ControlOrMeta+Enter')
     await page.keyboard.press('Escape')
 
-    await page.getByRole('button', { name: 'Start with Photo zine', exact: true }).click()
+    await page
+      .getByTestId('editor-topbar')
+      .getByRole('button', { name: 'Templates', exact: true })
+      .click()
+    await page
+      .getByRole('dialog', { name: '8-page starters', exact: true })
+      .getByRole('button', { name: 'Start with Photo zine', exact: true })
+      .click()
 
     const confirmDialog = page.getByRole('dialog', {
       name: 'Replace your zine with Photo zine?',
@@ -941,6 +1010,7 @@ test.group('Fanzines editor', () => {
   }) => {
     const page = await visit(route('localized.editor', { locale: 'en' }))
 
+    await page.getByRole('tab', { name: 'Layouts', exact: true }).click()
     await page
       .getByRole('button', { name: 'Add Classic cover to the front cover', exact: true })
       .click()
@@ -1048,6 +1118,7 @@ test.group('Fanzines editor', () => {
     const page = await visit(route('localized.editor', { locale: 'en' }))
     await page.setViewportSize({ width: 1440, height: 900 })
 
+    await page.getByRole('tab', { name: 'Layouts', exact: true }).click()
     await page
       .getByRole('button', { name: 'Add Classic cover to the front cover', exact: true })
       .click()
@@ -1194,6 +1265,7 @@ test.group('Fanzines editor', () => {
     const page = await visit(route('localized.editor', { locale: 'en' }))
     await page.setViewportSize({ width: 1440, height: 900 })
 
+    await page.getByRole('tab', { name: 'Layouts', exact: true }).click()
     await page
       .getByRole('button', { name: 'Add Classic cover to the front cover', exact: true })
       .click()
@@ -1594,6 +1666,7 @@ test.group('Fanzines editor', () => {
     const page = await visit(route('localized.editor', { locale: 'en' }))
     await page.setViewportSize({ width: 1440, height: 900 })
 
+    await page.getByRole('tab', { name: 'Layouts', exact: true }).click()
     await page
       .getByRole('button', { name: 'Add Classic cover to the front cover', exact: true })
       .click()
@@ -1637,6 +1710,7 @@ test.group('Fanzines editor', () => {
     const page = await visit(route('localized.editor', { locale: 'en' }))
     await page.setViewportSize({ width: 1440, height: 900 })
 
+    await page.getByRole('tab', { name: 'Layouts', exact: true }).click()
     await page
       .getByRole('button', { name: 'Add Classic cover to the front cover', exact: true })
       .click()
@@ -1680,6 +1754,7 @@ test.group('Fanzines editor', () => {
     const page = await visit(route('localized.editor', { locale: 'en' }))
     await page.setViewportSize({ width: 1440, height: 900 })
 
+    await page.getByRole('tab', { name: 'Layouts', exact: true }).click()
     await page
       .getByRole('button', { name: 'Add Classic cover to the front cover', exact: true })
       .click()
@@ -1718,6 +1793,7 @@ test.group('Fanzines editor', () => {
     const page = await visit(route('localized.editor', { locale: 'en' }))
     await page.setViewportSize({ width: 1440, height: 900 })
 
+    await page.getByRole('tab', { name: 'Layouts', exact: true }).click()
     await page
       .getByRole('button', { name: 'Add Classic cover to the front cover', exact: true })
       .click()
@@ -1749,6 +1825,7 @@ test.group('Fanzines editor', () => {
     const page = await visit(route('localized.editor', { locale: 'en' }))
     await page.setViewportSize({ width: 1440, height: 900 })
 
+    await page.getByRole('tab', { name: 'Layouts', exact: true }).click()
     await page
       .getByRole('button', { name: 'Add Classic cover to the front cover', exact: true })
       .click()
@@ -1995,6 +2072,9 @@ test.group('Fanzines editor', () => {
     await page.getByRole('button', { name: 'Layouts', exact: true }).click()
     const layoutsDialog = page.getByRole('dialog', { name: 'Layouts', exact: true })
     await page.assertVisible(layoutsDialog)
+    await page.assertVisible(
+      layoutsDialog.getByRole('tab', { name: 'Layouts', exact: true, selected: true })
+    )
 
     await page.keyboard.press('Escape')
     await page.assertNotVisible(layoutsDialog)
@@ -2033,7 +2113,9 @@ test.group('Fanzines editor', () => {
     const fileChooser = await fileChooserPromise
     await fileChooser.setFiles(fixturePath)
 
-    await page.assertVisible(page.getByRole('heading', { name: 'Image', exact: true }))
+    await page.assertVisible(
+      page.getByTestId('inspector-breadcrumb').getByText('Image', { exact: true })
+    )
 
     const halftoneRadio = page
       .getByRole('radiogroup', { name: 'Image filter', exact: true })
@@ -2110,7 +2192,9 @@ test.group('Fanzines editor', () => {
 
     await page.getByRole('button', { name: 'Shape', exact: true }).click()
     await page.getByRole('menuitem', { name: 'Rectangle', exact: true }).click()
-    await page.assertVisible(page.getByRole('heading', { name: 'Rectangle', exact: true }))
+    await page.assertVisible(
+      page.getByTestId('inspector-breadcrumb').getByText('Rectangle', { exact: true })
+    )
 
     const fileChooserPromise = page.waitForEvent('filechooser')
     await page.getByRole('button', { name: 'Fill with image', exact: true }).click()
@@ -2144,7 +2228,9 @@ test.group('Fanzines editor', () => {
 
     await page.getByRole('button', { name: 'Shape', exact: true }).click()
     await page.getByRole('menuitem', { name: 'Circle', exact: true }).click()
-    await page.assertVisible(page.getByRole('heading', { name: 'Circle', exact: true }))
+    await page.assertVisible(
+      page.getByTestId('inspector-breadcrumb').getByText('Circle', { exact: true })
+    )
 
     const fileChooserPromise = page.waitForEvent('filechooser')
     await page.getByRole('button', { name: 'Fill with image', exact: true }).click()
@@ -2201,7 +2287,9 @@ test.group('Fanzines editor', () => {
 
     await page.getByRole('button', { name: 'Shape', exact: true }).click()
     await page.getByRole('menuitem', { name: 'Rectangle', exact: true }).click()
-    await page.assertVisible(page.getByRole('heading', { name: 'Rectangle', exact: true }))
+    await page.assertVisible(
+      page.getByTestId('inspector-breadcrumb').getByText('Rectangle', { exact: true })
+    )
 
     // Drop the PNG onto the center of the active page, where the new rectangle sits.
     const activePage = page.getByTestId('active-page')
@@ -2239,7 +2327,9 @@ test.group('Fanzines editor', () => {
       clientY: centerY,
     })
 
-    await page.assertVisible(page.getByRole('heading', { name: 'Rectangle', exact: true }))
+    await page.assertVisible(
+      page.getByTestId('inspector-breadcrumb').getByText('Rectangle', { exact: true })
+    )
     await page.assertVisible(page.getByText('blue-600x300.png', { exact: true }))
     await page.assertVisible(page.getByRole('button', { name: 'Replace image', exact: true }))
   })
@@ -2279,6 +2369,353 @@ test.group('Fanzines editor', () => {
     assert.equal(pdf.pageCount, 8)
     assert.equal(pdf.pages[0].images[0]?.centerHex, '#2f5bea')
     assert.equal(pdf.pages[1].images[0]?.centerHex, '#ffffff')
+  })
+
+  test('opens the templates modal from the empty canvas button and applies a starter', async ({
+    visit,
+    route,
+  }) => {
+    const page = await visit(route('localized.editor', { locale: 'en' }))
+    await page.setViewportSize({ width: 1440, height: 900 })
+
+    await page.getByRole('button', { name: 'Use a template', exact: true }).click()
+    const templatesDialog = page.getByRole('dialog', { name: '8-page starters', exact: true })
+    await page.assertVisible(templatesDialog)
+
+    await templatesDialog
+      .getByRole('button', { name: 'Start with Mini-comic', exact: true })
+      .click()
+    await page.assertNotVisible(templatesDialog)
+    await page.assertVisible(page.getByText('8 of 8 pages', { exact: true }))
+  })
+
+  test('opens the templates modal from the inspector promo card with the live template count', async ({
+    visit,
+    route,
+  }) => {
+    const page = await visit(route('localized.editor', { locale: 'en' }))
+    await page.setViewportSize({ width: 1440, height: 900 })
+
+    const promoCard = page.getByTestId('inspector-templates-card')
+    await page.assertVisible(promoCard)
+    await promoCard.getByRole('button', { name: 'Explore 9 templates', exact: true }).click()
+
+    const templatesDialog = page.getByRole('dialog', { name: '8-page starters', exact: true })
+    await page.assertVisible(templatesDialog)
+    await templatesDialog
+      .getByRole('button', { name: 'Start with Photo zine', exact: true })
+      .click()
+
+    await page.assertNotVisible(templatesDialog)
+    await page.assertVisible(page.getByText('8 of 8 pages', { exact: true }))
+  })
+
+  test('shows the 1-2-3 flow steps in design mode and adapts step 3 across review export formats', async ({
+    visit,
+    route,
+    assert,
+  }) => {
+    const page = await visit(route('localized.editor', { locale: 'en' }))
+    await page.setViewportSize({ width: 1440, height: 900 })
+
+    const steps = page.getByTestId('flow-steps')
+    await page.assertVisible(steps)
+    await page.assertVisible(steps.getByText('Design', { exact: true }))
+    await page.assertVisible(steps.getByText('Review', { exact: true }))
+    await page.assertVisible(steps.getByText('Export', { exact: true }))
+    assert.equal(await steps.locator('li').nth(0).getAttribute('aria-current'), 'step')
+
+    await page.getByRole('button', { name: 'Review', exact: true }).click()
+    assert.equal(await steps.locator('li').nth(1).getAttribute('aria-current'), 'step')
+    await page.assertVisible(steps.getByText('Print and fold', { exact: true }))
+
+    const formatGroup = page.getByRole('radiogroup', { name: 'Export format', exact: true })
+    await formatGroup.getByRole('radio', { name: 'Digital PDF', exact: true }).click()
+    await page.assertVisible(steps.getByText('Export PDF', { exact: true }))
+
+    await formatGroup.getByRole('radio', { name: 'Social carousel (ZIP)', exact: true }).click()
+    await page.assertVisible(steps.getByText('Publish carousel', { exact: true }))
+  })
+
+  test('adds elements from the floating canvas dock and hides the dock while editing text', async ({
+    visit,
+    route,
+  }) => {
+    const page = await visit(route('localized.editor', { locale: 'en' }))
+    await page.setViewportSize({ width: 1440, height: 900 })
+
+    const dock = page.getByTestId('canvas-add-dock')
+    await page.assertVisible(dock)
+    await page.assertVisible(dock.getByRole('button', { name: 'Text', exact: true }))
+    await page.assertVisible(dock.getByRole('button', { name: 'Image', exact: true }))
+    await page.assertVisible(dock.getByRole('button', { name: 'Shape', exact: true }))
+
+    await dock.getByRole('button', { name: 'Text', exact: true }).click()
+    const textInput = page.getByLabel('Edit the zine text', { exact: true })
+    await page.assertVisible(textInput)
+    await page.assertNotVisible(dock)
+
+    await textInput.fill('Dock title')
+    await textInput.press('ControlOrMeta+Enter')
+    await page.assertVisible(dock)
+
+    await dock.getByRole('button', { name: 'Shape', exact: true }).click()
+    await page.getByRole('menuitem', { name: 'Circle', exact: true }).click()
+    await page.assertVisible(
+      page.getByTestId('inspector-breadcrumb').getByText('Circle', { exact: true })
+    )
+  })
+
+  test('updates reading spread status dots as pages are selected and filled', async ({
+    visit,
+    route,
+    assert,
+  }) => {
+    const page = await visit(route('localized.editor', { locale: 'en' }))
+    await page.setViewportSize({ width: 1440, height: 900 })
+
+    const coverDot = page.getByTestId('spread-card-front-cover').locator('[data-status]')
+    const firstSpreadDot = page.getByTestId('spread-card-p1-p2').locator('[data-status]')
+
+    assert.equal(await coverDot.getAttribute('data-status'), 'active-empty')
+    assert.equal(await firstSpreadDot.getAttribute('data-status'), 'empty')
+
+    await page.getByRole('button', { name: 'Text', exact: true }).click()
+    const textInput = page.getByLabel('Edit the zine text', { exact: true })
+    await page.assertVisible(textInput)
+    await textInput.fill('Cover heading')
+    await textInput.press('ControlOrMeta+Enter')
+
+    assert.equal(await coverDot.getAttribute('data-status'), 'active-filled')
+
+    await page.getByTestId('page-tile-p1').click()
+    assert.equal(await coverDot.getAttribute('data-status'), 'filled')
+    assert.equal(await firstSpreadDot.getAttribute('data-status'), 'active-empty')
+  })
+
+  test('shows the rotated top row explanation and active page position in sidebar sheet view', async ({
+    visit,
+    route,
+  }) => {
+    const page = await visit(route('localized.editor', { locale: 'en' }))
+    await page.setViewportSize({ width: 1440, height: 900 })
+
+    await page.getByRole('button', { name: 'Sheet', exact: true }).click()
+
+    const rotationNote = page.getByTestId('sheet-rotation-note')
+    await page.assertVisible(rotationNote.getByText('Top row is rotated', { exact: true }))
+
+    const activePosition = page.getByTestId('sheet-active-position')
+    await page.assertVisible(activePosition.getByText('Editing · Front cover', { exact: true }))
+    await page.assertVisible(activePosition.getByText('Bottom row, center-left', { exact: true }))
+
+    await page.getByRole('button', { name: 'Page 3', exact: true }).click()
+    await page.assertVisible(activePosition.getByText('Editing · Page 3', { exact: true }))
+    await page.assertVisible(activePosition.getByText('Top row, right', { exact: true }))
+  })
+
+  test('filters page layouts by category chip in the inspector Layouts tab', async ({
+    visit,
+    route,
+    assert,
+  }) => {
+    const page = await visit(route('localized.editor', { locale: 'en' }))
+    await page.setViewportSize({ width: 1440, height: 900 })
+
+    await page.getByRole('tab', { name: 'Layouts', exact: true }).click()
+
+    const coversChip = page.getByTestId('layout-category-covers')
+    const visualChip = page.getByTestId('layout-category-visual')
+    const paperChip = page.getByTestId('layout-category-paper')
+
+    assert.equal(await coversChip.getAttribute('aria-pressed'), 'true')
+    await page.assertVisible(
+      page.getByRole('button', { name: 'Add Classic cover to the front cover', exact: true })
+    )
+
+    await visualChip.click()
+    assert.equal(await visualChip.getAttribute('aria-pressed'), 'true')
+    await page.assertVisible(
+      page.getByRole('button', { name: 'Add Photo & caption to the front cover', exact: true })
+    )
+    await page.assertNotExists(
+      page.getByRole('button', { name: 'Add Classic cover to the front cover', exact: true })
+    )
+
+    await paperChip.click()
+    assert.equal(await paperChip.getAttribute('aria-pressed'), 'true')
+    await page.assertVisible(
+      page.getByRole('button', { name: 'Add Lined to the front cover', exact: true })
+    )
+  })
+
+  test('returns to the page panel when clicking the inspector element breadcrumb', async ({
+    visit,
+    route,
+  }) => {
+    const page = await visit(route('localized.editor', { locale: 'en' }))
+    await page.setViewportSize({ width: 1440, height: 900 })
+
+    await page.getByRole('button', { name: 'Shape', exact: true }).click()
+    await page.getByRole('menuitem', { name: 'Rectangle', exact: true }).click()
+
+    const breadcrumb = page.getByTestId('inspector-breadcrumb')
+    await page.assertVisible(breadcrumb.getByText('Front cover', { exact: true }))
+    await page.assertVisible(breadcrumb.getByText('Rectangle', { exact: true }))
+
+    await breadcrumb.getByRole('button', { name: 'Back to the front cover', exact: true }).click()
+    await page.assertNotExists(breadcrumb)
+    await page.assertVisible(page.getByRole('tab', { name: 'Page', exact: true }))
+    await page.assertVisible(page.getByRole('tab', { name: 'Layouts', exact: true }))
+  })
+
+  test('preserves typed text when changing font and color in the focused text-editing inspector', async ({
+    visit,
+    route,
+    assert,
+  }) => {
+    const page = await visit(route('localized.editor', { locale: 'en' }))
+    await page.setViewportSize({ width: 1440, height: 900 })
+
+    await page.getByRole('button', { name: 'Text', exact: true }).click()
+    const textInput = page.getByLabel('Edit the zine text', { exact: true })
+    await page.assertVisible(textInput)
+
+    const breadcrumb = page.getByTestId('inspector-breadcrumb')
+    await page.assertVisible(breadcrumb.getByText('Editing text', { exact: true }))
+    await page.assertVisible(page.getByText('Font (26 curated)', { exact: true }))
+
+    await textInput.fill('Zine live draft')
+
+    await page.getByRole('button', { name: /^Font:/ }).click()
+    await page.getByRole('option', { name: 'Anton', exact: true }).click()
+
+    await page.assertVisible(textInput)
+    await page.assertInputValue(textInput, 'Zine live draft')
+
+    const orangeSwatch = page
+      .getByRole('radiogroup', { name: 'Text color', exact: true })
+      .getByRole('radio', { name: 'Orange', exact: true })
+    await orangeSwatch.click({ force: true })
+
+    await page.assertVisible(textInput)
+    await page.assertInputValue(textInput, 'Zine live draft')
+
+    await breadcrumb.getByRole('button', { name: 'Back to the front cover', exact: true }).click()
+    await page.assertNotVisible(textInput)
+    await page.assertVisible(page.getByText('1 of 8 pages', { exact: true }))
+
+    await page.getByTestId('active-page').dblclick({ position: { x: 180, y: 125 } })
+    await page.assertVisible(textInput)
+    await page.assertInputValue(textInput, 'Zine live draft')
+    await page.assertVisible(page.getByRole('button', { name: 'Font: Anton', exact: true }))
+    assert.isTrue(await orangeSwatch.isChecked())
+  })
+
+  test('does not delete text on Backspace from inspector controls and reverts draft on Escape', async ({
+    visit,
+    route,
+  }) => {
+    const page = await visit(route('localized.editor', { locale: 'en' }))
+    await page.setViewportSize({ width: 1440, height: 900 })
+
+    await page.getByRole('button', { name: 'Text', exact: true }).click()
+    const textInput = page.getByLabel('Edit the zine text', { exact: true })
+    await page.assertVisible(textInput)
+    await textInput.fill('Temporary draft')
+
+    await page.getByRole('button', { name: /^Font:/ }).click()
+    await page.getByRole('option', { name: 'Anton', exact: true }).click()
+
+    const fontTrigger = page.getByRole('button', { name: 'Font: Anton', exact: true })
+    await fontTrigger.press('Backspace')
+
+    await page.assertVisible(textInput)
+    await page.assertVisible(page.getByText('1 of 8 pages', { exact: true }))
+
+    await fontTrigger.press('Escape')
+
+    await page.assertNotVisible(textInput)
+    await page.assertVisible(
+      page.getByTestId('inspector-breadcrumb').getByText('Text', { exact: true })
+    )
+
+    await page.getByTestId('active-page').dblclick({ position: { x: 180, y: 125 } })
+    await page.assertVisible(textInput)
+    await page.assertInputValue(textInput, 'Type here')
+  })
+
+  test('navigates inspector Page and Layouts tabs with arrow keys', async ({
+    visit,
+    route,
+    assert,
+  }) => {
+    const page = await visit(route('localized.editor', { locale: 'en' }))
+    await page.setViewportSize({ width: 1440, height: 900 })
+
+    const pageTab = page.getByRole('tab', { name: 'Page', exact: true })
+    const layoutsTab = page.getByRole('tab', { name: 'Layouts', exact: true })
+
+    assert.equal(await pageTab.getAttribute('tabindex'), '0')
+    assert.equal(await layoutsTab.getAttribute('tabindex'), '-1')
+
+    await pageTab.focus()
+    await pageTab.press('ArrowRight')
+
+    assert.equal(await layoutsTab.getAttribute('aria-selected'), 'true')
+    assert.equal(await layoutsTab.getAttribute('tabindex'), '0')
+    assert.equal(await pageTab.getAttribute('tabindex'), '-1')
+    await page.assertVisible(page.getByTestId('layout-category-covers'))
+
+    await layoutsTab.press('ArrowLeft')
+
+    assert.equal(await pageTab.getAttribute('aria-selected'), 'true')
+    assert.equal(await pageTab.getAttribute('tabindex'), '0')
+    await page.assertVisible(page.getByTestId('inspector-templates-card'))
+  })
+
+  test('updates mobile drawer accessible name across tabs and opens templates modal cleanly', async ({
+    visit,
+    route,
+  }) => {
+    const page = await visit(route('localized.editor', { locale: 'en' }))
+    await page.setViewportSize({ width: 390, height: 844 })
+
+    await page.getByRole('button', { name: 'Layouts', exact: true }).click()
+    await page.assertVisible(page.getByRole('dialog', { name: 'Layouts', exact: true }))
+
+    await page.getByRole('tab', { name: 'Page', exact: true }).click()
+    const pageDialog = page.getByRole('dialog', { name: 'Page', exact: true })
+    await page.assertVisible(pageDialog)
+
+    await pageDialog.getByRole('button', { name: 'Explore 9 templates', exact: true }).click()
+    const templatesDialog = page.getByRole('dialog', { name: '8-page starters', exact: true })
+    await page.assertVisible(templatesDialog)
+
+    await page.keyboard.press('Escape')
+    await page.assertNotVisible(templatesDialog)
+  })
+
+  test('clears sidebar sheet active page highlight in review mode', async ({
+    visit,
+    route,
+    assert,
+  }) => {
+    const page = await visit(route('localized.editor', { locale: 'en' }))
+    await page.setViewportSize({ width: 1440, height: 900 })
+
+    const sidebar = page.getByRole('complementary', { name: 'Zine pages', exact: true })
+    await sidebar.getByRole('button', { name: 'Sheet', exact: true }).click()
+
+    const frontCoverSlot = sidebar.getByRole('button', { name: 'Front cover', exact: true })
+    assert.equal(await frontCoverSlot.getAttribute('aria-current'), 'page')
+
+    await page
+      .getByTestId('editor-topbar')
+      .getByRole('button', { name: 'Review', exact: true })
+      .click()
+
+    assert.isNull(await frontCoverSlot.getAttribute('aria-current'))
   })
 })
 
