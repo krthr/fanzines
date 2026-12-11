@@ -1469,47 +1469,72 @@ test.group('Cloud drafts and shareable digital zines', (group) => {
       }
     })
 
-  test('omits marketing JSON-LD and uses localized PNG fallback OG image on unlisted reader pages', async ({
-    visit,
-    route,
-    browserContext,
-    assert,
-  }) => {
-    const user = await UserFactory.create()
-    const zine = await Zine.create({
-      userId: user.id,
-      title: 'Unlisted Reader Zine',
-      locale: 'en',
-      document: createSampleZineDocument({ title: 'Unlisted Reader Zine' }),
-      version: 1,
+  test(
+    'omits marketing JSON-LD and uses localized PNG fallback OG image on {locale} unlisted reader pages'
+  )
+    .with([
+      {
+        locale: 'es' as const,
+        publicId: 'pubSEOcheckEs1',
+        expectedOgPath: '/images/og-fanzines.png',
+      },
+      {
+        locale: 'en' as const,
+        publicId: 'pubSEOcheckEn1',
+        expectedOgPath: '/images/og-fanzines-en.png',
+      },
+    ])
+    .run(async ({ visit, route, browserContext, assert }, { locale, publicId, expectedOgPath }) => {
+      const user = await UserFactory.create()
+      const zine = await Zine.create({
+        userId: user.id,
+        title: 'Unlisted Reader Zine',
+        locale,
+        document: createSampleZineDocument({ title: 'Unlisted Reader Zine' }),
+        version: 1,
+      })
+
+      const publication = await ZinePublication.create({
+        zineId: zine.id,
+        userId: user.id,
+        publicId,
+        title: 'Unlisted Reader Zine',
+        locale,
+        document: createSampleZineDocument({ title: 'Unlisted Reader Zine' }),
+        ogImageKey: null,
+        publishedVersion: 1,
+        publishedAt: DateTime.now(),
+      })
+
+      const readerPath = route('published_zines.show', { publicId: publication.publicId })
+      const readerResponse = await browserContext.request.get(readerPath)
+      assert.equal(readerResponse.status(), 200)
+      assert.equal(readerResponse.headers()['x-robots-tag'], 'noindex, nofollow')
+      const readerHtml = await readerResponse.text()
+      assert.notInclude(readerHtml, 'id="fanzines-jsonld"')
+      assert.notInclude(readerHtml, 'id="fanzines-graph-jsonld"')
+      assert.include(readerHtml, expectedOgPath)
+      assert.notInclude(readerHtml, 'og-fanzines.webp')
+
+      const page = await visit(readerPath)
+      await page.assertNotExists('#fanzines-jsonld')
+      await page.assertNotExists('#fanzines-graph-jsonld')
+      const robotsMeta = await page.locator('meta[name="robots"]').getAttribute('content')
+      assert.equal(robotsMeta, 'noindex, nofollow')
+
+      const ogImageMeta = await page.locator('meta[property="og:image"]').getAttribute('content')
+      const ogImageTypeMeta = await page
+        .locator('meta[property="og:image:type"]')
+        .getAttribute('content')
+      const twitterImageMeta = await page
+        .locator('meta[name="twitter:image"]')
+        .getAttribute('content')
+
+      assert.isTrue(
+        ogImageMeta?.endsWith(expectedOgPath),
+        `Expected og:image to end with ${expectedOgPath}, got ${ogImageMeta}`
+      )
+      assert.equal(ogImageTypeMeta, 'image/png')
+      assert.equal(twitterImageMeta, ogImageMeta)
     })
-
-    const publication = await ZinePublication.create({
-      zineId: zine.id,
-      userId: user.id,
-      publicId: 'pubSEOcheck12',
-      title: 'Unlisted Reader Zine',
-      locale: 'en',
-      document: createSampleZineDocument({ title: 'Unlisted Reader Zine' }),
-      ogImageKey: null,
-      publishedVersion: 1,
-      publishedAt: DateTime.now(),
-    })
-
-    const readerPath = route('published_zines.show', { publicId: publication.publicId })
-    const readerResponse = await browserContext.request.get(readerPath)
-    assert.equal(readerResponse.status(), 200)
-    assert.equal(readerResponse.headers()['x-robots-tag'], 'noindex, nofollow')
-    const readerHtml = await readerResponse.text()
-    assert.notInclude(readerHtml, 'id="fanzines-jsonld"')
-    assert.notInclude(readerHtml, 'id="fanzines-graph-jsonld"')
-    assert.include(readerHtml, '/images/og-fanzines-en.png')
-    assert.notInclude(readerHtml, 'og-fanzines.webp')
-
-    const page = await visit(readerPath)
-    await page.assertNotExists('#fanzines-jsonld')
-    await page.assertNotExists('#fanzines-graph-jsonld')
-    const robotsMeta = await page.locator('meta[name="robots"]').getAttribute('content')
-    assert.equal(robotsMeta, 'noindex, nofollow')
-  })
 })

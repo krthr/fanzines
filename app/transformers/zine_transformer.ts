@@ -57,6 +57,7 @@ export default class ZineTransformer extends BaseTransformer<Zine> {
 
     return {
       ...base,
+      displayTitle: this.resource.title.trim() || ctx.i18n.t('zines.untitled'),
       document: this.resource.document,
       assetUrls,
     }

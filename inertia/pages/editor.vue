@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import '~/css/editor.css'
-import { computed, defineAsyncComponent, onMounted } from 'vue'
+import { defineAsyncComponent, onMounted } from 'vue'
 import { Head } from '@inertiajs/vue3'
 import type { Data } from '@generated/data'
 import { useI18n } from '~/composables/use_i18n'
@@ -21,21 +21,13 @@ const ZineEditor = defineAsyncComponent(() => import('~/components/zine/zine_edi
 
 const { t } = useI18n()
 
-const cloudDraftHeadTitle = computed(() => {
-  if (!props.zine) {
-    return ''
-  }
-
-  return props.zine.title.trim() || t('zines.untitled')
-})
-
 onMounted(() => {
   ensureFontStylesheet(EDITOR_FONTS_STYLESHEET_HREF, 'editor')
 })
 </script>
 
 <template>
-  <Head v-if="props.zine" :title="cloudDraftHeadTitle">
+  <Head v-if="props.zine" :title="props.zine.displayTitle">
     <meta name="robots" content="noindex, nofollow" />
   </Head>
   <SeoHead
