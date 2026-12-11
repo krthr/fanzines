@@ -20,10 +20,8 @@
     "editor": "Abrir editor"
   },
   "hero": {
-    "eyebrow": "NÚMERO 0 · LA HOJA DE LA CASA",
+    "eyebrow": "NÚMERO 0 · ESTA PÁGINA ES UN FANZINE",
     "tag": "Gratis · Sin registro · 1 hoja A4",
-    "title": "Esta página es un fanzine.",
-    "lede": "Lo que ves es una hoja A4 tal como sale de la impresora: ocho páginas, la mitad cabeza abajo. Dóblala aquí o imprímela y dóblala tú.",
     "cta": "Crear mi fanzine",
     "printSheet": "Imprimir esta hoja",
     "printingSheet": "Generando PDF…",
@@ -37,8 +35,8 @@
     "steps": {
       "pliego": {
         "label": "Pliego",
-        "title": "Esta página es un fanzine.",
-        "body": "Lo que ves es una hoja A4 tal como sale de la impresora: ocho páginas, la mitad cabeza abajo. Pasa al siguiente paso para doblarla, o imprímela y dóblala tú.",
+        "title": "Crea tu fanzine digital en hoja A4.",
+        "body": "Diseña un fanzine de 8 páginas online, gratis y sin registro. Esta hoja A4 sale así de la impresora: pasa al siguiente paso para doblarla, o imprímela y dóblala tú.",
         "caption": "A4 · 297 × 210 mm · se imprime a una cara",
         "cue": "Ver cómo se dobla →"
       },
@@ -105,7 +103,7 @@
   },
   "templates": {
     "title": "Empieza por una plantilla.\nO por la hoja en blanco.",
-    "allLink": "Ver todas las plantillas",
+    "allLink": "Ver plantillas de fanzine A4",
     "categories": {
       "photo": "Foto",
       "text": "Texto",
@@ -183,7 +181,7 @@
   "footer": {
     "by": "Por Wilson Tovar",
     "repo": "Código abierto en GitHub",
-    "templates": "Plantillas",
+    "templates": "Plantillas de fanzine A4",
     "privacy": "Privacidad",
     "terms": "Condiciones de uso"
   }

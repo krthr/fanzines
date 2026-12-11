@@ -87,21 +87,21 @@ test.group('Fanzines landing and locale switching', () => {
     await page.getByRole('menuitem', { name: 'English', exact: true }).click()
 
     await page.assertPath(route('localized.home', { locale: 'en' }))
-    await page.assertTitleContains('Make and print an A4 zine')
+    await page.assertTitleContains('Free Online Zine Maker — 8-Page Printable A4 PDF')
     await page.assertVisible(page.getByRole('link', { name: 'Make my zine', exact: true }))
 
     await page.getByRole('button', { name: 'Language: English', exact: true }).first().click()
     await page.getByRole('menuitem', { name: 'Français', exact: true }).click()
 
     await page.assertPath(route('localized.home', { locale: 'fr' }))
-    await page.assertTitleContains('Créez et imprimez un fanzine A4')
+    await page.assertTitleContains('Créer un fanzine en ligne gratuit (PDF A4 8 pages)')
     await page.assertVisible(page.getByRole('link', { name: 'Créer mon fanzine', exact: true }))
 
     await page.getByRole('button', { name: 'Langue: Français', exact: true }).first().click()
     await page.getByRole('menuitem', { name: 'Português (Brasil)', exact: true }).click()
 
     await page.assertPath(route('localized.home', { locale: 'pt-br' }))
-    await page.assertTitleContains('Crie e imprima um fanzine A4')
+    await page.assertTitleContains('Criar fanzine online grátis em folha A4 (PDF)')
     await page.assertVisible(page.getByRole('link', { name: 'Criar meu fanzine', exact: true }))
   })
 
@@ -256,6 +256,7 @@ test.group('Fanzines landing and locale switching', () => {
     await page.getByRole('link', { name: 'Open editor', exact: true }).click()
 
     await page.assertPath(route('localized.editor', { locale: 'en' }))
+    await page.assertTitleContains('Online Zine Editor — Free 8-Page A4 Layout Tool')
     await page.assertVisible(page.getByRole('heading', { name: 'Zine editor', exact: true }))
   })
 
@@ -279,7 +280,7 @@ test.group('Fanzines landing and locale switching', () => {
     const page = await visit(route('localized.home', { locale: 'en' }))
 
     await page.assertVisible(
-      page.getByRole('heading', { name: 'This page is a zine.', exact: true })
+      page.getByRole('heading', { name: 'Free online A4 zine maker.', exact: true })
     )
 
     await page.getByTestId('stage-step-doblar').click()
@@ -437,7 +438,18 @@ test.group('Fanzines landing and locale switching', () => {
     assert.notInclude(llmsBody, 'es-CO')
     assert.notInclude(llmsBody, 'en-US')
     assert.notInclude(llmsBody, 'fr-FR')
-    assert.include(llmsBody, 'https://fanzines.app/templates')
+    assert.include(
+      llmsBody,
+      '[Free Online Zine Maker — 8-Page Printable A4 PDF | Fanzines](https://fanzines.app/en)'
+    )
+    assert.include(
+      llmsBody,
+      '[Online Zine Editor — Free 8-Page A4 Layout Tool | Fanzines](https://fanzines.app/en/editor)'
+    )
+    assert.include(
+      llmsBody,
+      '[Plantillas de fanzine A4 para imprimir (PDF gratis) | Fanzines](https://fanzines.app/templates)'
+    )
     assert.include(llmsBody, 'Explora 9 plantillas de fanzine de 8 páginas')
     assert.include(llmsBody, 'https://fanzines.app/en/templates')
     assert.include(llmsBody, 'Browse 9 editable 8-page zine starter templates')
@@ -2417,23 +2429,27 @@ test.group('Fanzines editor', () => {
   test('switches language inside the editor', async ({ visit, route }) => {
     const page = await visit(route('editor'))
 
+    await page.assertTitleContains('Editor de fanzines online gratis — 8 páginas A4 PDF')
     await page.assertVisible(page.getByRole('heading', { name: 'Editor de fanzines', exact: true }))
     await page.getByRole('button', { name: 'Idioma: Español', exact: true }).click()
     await page.getByRole('menuitem', { name: 'English', exact: true }).click()
 
     await page.assertPath(route('localized.editor', { locale: 'en' }))
+    await page.assertTitleContains('Online Zine Editor — Free 8-Page A4 Layout Tool')
     await page.assertVisible(page.getByRole('heading', { name: 'Zine editor', exact: true }))
 
     await page.getByRole('button', { name: 'Language: English', exact: true }).click()
     await page.getByRole('menuitem', { name: 'Français', exact: true }).click()
 
     await page.assertPath(route('localized.editor', { locale: 'fr' }))
+    await page.assertTitleContains('Éditeur de fanzine en ligne gratuit — PDF A4 8 pages')
     await page.assertVisible(page.getByRole('heading', { name: 'Éditeur de fanzine', exact: true }))
 
     await page.getByRole('button', { name: 'Langue: Français', exact: true }).click()
     await page.getByRole('menuitem', { name: 'Português (Brasil)', exact: true }).click()
 
     await page.assertPath(route('localized.editor', { locale: 'pt-br' }))
+    await page.assertTitleContains('Editor de fanzine online grátis — 8 páginas A4 PDF')
     await page.assertVisible(page.getByRole('heading', { name: 'Editor de fanzine', exact: true }))
   })
 
@@ -3106,22 +3122,34 @@ test.group('Fanzines templates landing page', () => {
 
     await page.getByRole('link', { name: 'Plantillas', exact: true }).first().click()
     await page.assertPath(route('templates'))
-    await page.assertTitleContains('Plantillas de fanzine A4 para imprimir y editar gratis')
+    await page.assertTitleContains('Plantillas de fanzine A4 para imprimir (PDF gratis)')
+    await page.assertVisible(
+      page.getByRole('heading', { name: 'Plantillas de fanzine A4 para imprimir', exact: true })
+    )
 
     await page.getByRole('button', { name: 'Idioma: Español', exact: true }).first().click()
     await page.getByRole('menuitem', { name: 'English', exact: true }).click()
     await page.assertPath(route('localized.templates', { locale: 'en' }))
-    await page.assertTitleContains('Free printable A4 zine templates')
+    await page.assertTitleContains('Free Printable A4 Zine Templates (8-Page PDF)')
+    await page.assertVisible(
+      page.getByRole('heading', { name: 'Printable A4 Zine Templates', exact: true })
+    )
 
     await page.getByRole('button', { name: 'Language: English', exact: true }).first().click()
     await page.getByRole('menuitem', { name: 'Français', exact: true }).click()
     await page.assertPath(route('localized.templates', { locale: 'fr' }))
-    await page.assertTitleContains('Modèles de fanzine A4 gratuits à imprimer et éditer')
+    await page.assertTitleContains('Modèles de fanzine A4 à imprimer (PDF gratuit)')
+    await page.assertVisible(
+      page.getByRole('heading', { name: 'Modèles de fanzine A4 à imprimer', exact: true })
+    )
 
     await page.getByRole('button', { name: 'Langue: Français', exact: true }).first().click()
     await page.getByRole('menuitem', { name: 'Português (Brasil)', exact: true }).click()
     await page.assertPath(route('localized.templates', { locale: 'pt-br' }))
-    await page.assertTitleContains('Modelos de fanzine A4 grátis para imprimir e editar')
+    await page.assertTitleContains('Modelos de fanzine A4 para imprimir (PDF grátis)')
+    await page.assertVisible(
+      page.getByRole('heading', { name: 'Modelos de fanzine A4 para imprimir', exact: true })
+    )
   })
 
   test('filters templates by category and restores all templates on the templates page', async ({

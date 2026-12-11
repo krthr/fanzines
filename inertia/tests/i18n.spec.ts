@@ -1,3 +1,4 @@
+import { readFileSync } from 'node:fs'
 import { test } from '@japa/runner'
 import { formatI18nMessage } from '../i18n/index.js'
 import { listLocaleCodes, loadFlattenedLocale } from './helpers.js'
@@ -22,9 +23,18 @@ test.group('formatI18nMessage', () => {
       formatI18nMessage(es, 'es', 'home.seo.title'),
       'Crea tu fanzine digital online gratis en hoja A4'
     )
-    assert.equal(formatI18nMessage(en, 'en', 'home.seo.title'), 'Make and print an A4 zine')
-    assert.equal(formatI18nMessage(fr, 'fr', 'home.seo.title'), 'Créez et imprimez un fanzine A4')
-    assert.equal(formatI18nMessage(ptBr, 'pt-BR', 'home.seo.title'), 'Crie e imprima um fanzine A4')
+    assert.equal(
+      formatI18nMessage(en, 'en', 'home.seo.title'),
+      'Free Online Zine Maker — 8-Page Printable A4 PDF'
+    )
+    assert.equal(
+      formatI18nMessage(fr, 'fr', 'home.seo.title'),
+      'Créer un fanzine en ligne gratuit (PDF A4 8 pages)'
+    )
+    assert.equal(
+      formatI18nMessage(ptBr, 'pt-BR', 'home.seo.title'),
+      'Criar fanzine online grátis em folha A4 (PDF)'
+    )
     assert.equal(
       formatI18nMessage(en, 'en', 'editor.topbar.progress', { filled: 3, total: 8 }),
       '3 of 8 pages'
@@ -74,5 +84,37 @@ test.group('formatI18nMessage', () => {
       formatI18nMessage(ptBr, 'pt-BR', 'editor.import.skipped', 3),
       '3 arquivos foram ignorados'
     )
+  })
+
+  test('keeps public/llms.txt in sync with localized SEO titles and descriptions', ({ assert }) => {
+    const llms = readFileSync(new URL('../../public/llms.txt', import.meta.url), 'utf-8')
+    const pages = [
+      { path: '', titleKey: 'home.seo.title', descriptionKey: 'home.seo.description' },
+      {
+        path: '/editor',
+        titleKey: 'editorPage.seo.title',
+        descriptionKey: 'editorPage.seo.description',
+      },
+      {
+        path: '/templates',
+        titleKey: 'templates.seo.title',
+        descriptionKey: 'templates.seo.description',
+      },
+    ] as const
+
+    for (const code of listLocaleCodes()) {
+      const messages = loadFlattenedLocale(code)
+      const prefix = code === 'es' ? '' : `/${code}`
+
+      for (const page of pages) {
+        const url = `https://fanzines.app${prefix}${page.path || (prefix ? '' : '/')}`
+        const expected = `- [${messages[page.titleKey]} | Fanzines](${url}): ${messages[page.descriptionKey]}`
+        assert.include(
+          llms,
+          expected,
+          `${code} (${page.path || '/'}) out of sync in public/llms.txt`
+        )
+      }
+    }
   })
 })

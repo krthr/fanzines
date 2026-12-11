@@ -827,10 +827,11 @@ async function downloadHouseSheet() {
   margin: 0;
   color: var(--mc-mat-text);
   font-family: var(--mc-font-display);
-  font-size: clamp(2.4rem, 3.6vw, 3.25rem);
+  font-size: clamp(2.15rem, 3.1vw, 2.85rem);
   font-weight: 700;
   letter-spacing: -0.03em;
-  line-height: 1;
+  line-height: 1.04;
+  text-wrap: balance;
 }
 
 .mat-lede {

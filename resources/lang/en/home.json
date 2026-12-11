@@ -1,8 +1,8 @@
 {
   "seo": {
-    "title": "Make and print an A4 zine",
-    "description": "Fanzines is an editor for laying out a foldable zine on a single A4 sheet: add text and images, then export it as a PDF.",
-    "socialDescription": "A simple editor to design, preview, print and fold your own zine.",
+    "title": "Free Online Zine Maker — 8-Page Printable A4 PDF",
+    "description": "Free online zine maker — no sign-up required. Lay out an 8-page zine with photos and text in your browser, then export a printable A4 PDF to fold at home.",
+    "socialDescription": "Free online zine maker with no sign-up: design an 8-page zine and export a printable A4 PDF ready to fold.",
     "imageAlt": "A folded zine and the editing tools in Fanzines"
   },
   "anchors": {
@@ -20,10 +20,8 @@
     "editor": "Open editor"
   },
   "hero": {
-    "eyebrow": "ISSUE 0 · THE HOUSE SHEET",
+    "eyebrow": "ISSUE 0 · THIS PAGE IS A ZINE",
     "tag": "Free · No sign-up · 1 A4 sheet",
-    "title": "This page is a zine.",
-    "lede": "What you're looking at is an A4 sheet straight out of the printer: eight pages, half of them upside down. Fold it right here, or print it and fold it yourself.",
     "cta": "Make my zine",
     "printSheet": "Print this sheet",
     "printingSheet": "Generating PDF…",
@@ -37,8 +35,8 @@
     "steps": {
       "pliego": {
         "label": "Sheet",
-        "title": "This page is a zine.",
-        "body": "What you're looking at is an A4 sheet straight out of the printer: eight pages, half of them upside down. Step through the fold, or print it and fold it yourself.",
+        "title": "Free online A4 zine maker.",
+        "body": "Lay out an 8-page zine in your browser — free, no sign-up. This A4 sheet is how it comes out of the printer: step through the fold, or print it and fold it yourself.",
         "caption": "A4 · 297 × 210 mm · prints on one side",
         "cue": "See how it folds →"
       },
@@ -105,7 +103,7 @@
   },
   "templates": {
     "title": "Start from a template.\nOr from a blank sheet.",
-    "allLink": "Browse all templates",
+    "allLink": "Browse printable A4 zine templates",
     "categories": {
       "photo": "Photo",
       "text": "Text",
@@ -183,7 +181,7 @@
   "footer": {
     "by": "By Wilson Tovar",
     "repo": "Open source on GitHub",
-    "templates": "Templates",
+    "templates": "A4 zine templates",
     "privacy": "Privacy",
     "terms": "Terms of use"
   }
