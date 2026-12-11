@@ -12,7 +12,7 @@ import ZineAsset from '#models/zine_asset'
 import ZinePolicy from '#policies/zine_policy'
 import ZineAssetTransformer from '#transformers/zine_asset_transformer'
 import { uploadZineAssetValidator } from '#validators/zine_asset'
-import { MAX_ASSET_BYTES_PER_USER, MAX_SINGLE_ASSET_BYTES } from '#values/zine_limits'
+import { MAX_SINGLE_ASSET_BYTES } from '#values/zine_limits'
 
 export default class ZineAssetsController {
   async store({ auth, bouncer, i18n, request, serialize }: HttpContext) {
@@ -37,8 +37,11 @@ export default class ZineAssetsController {
       return serialize(ZineAssetTransformer.transform(existing))
     }
 
-    const usedBytes = await ZineAsset.totalBytesForUser(user.id)
-    if (usedBytes + image.byteLength() > MAX_ASSET_BYTES_PER_USER) {
+    const [usedBytes, limits] = await Promise.all([
+      ZineAsset.totalBytesForUser(user.id),
+      user.limits(),
+    ])
+    if (usedBytes + image.byteLength() > limits.maxAssetBytes) {
       throw new ZineQuotaExceededException(i18n.t('zines.errors.storageQuotaExceeded'))
     }
 
@@ -69,8 +72,11 @@ export default class ZineAssetsController {
         return { asset: existingInTrx, created: false }
       }
 
-      const currentBytes = await ZineAsset.totalBytesForUser(user.id, trx)
-      if (currentBytes + image.byteLength() > MAX_ASSET_BYTES_PER_USER) {
+      const [currentBytes, trxLimits] = await Promise.all([
+        ZineAsset.totalBytesForUser(user.id, trx),
+        user.limits(trx),
+      ])
+      if (currentBytes + image.byteLength() > trxLimits.maxAssetBytes) {
         throw new ZineQuotaExceededException(i18n.t('zines.errors.storageQuotaExceeded'))
       }
 

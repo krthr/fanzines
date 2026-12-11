@@ -6,9 +6,29 @@
 
 import { BaseModel, column } from '@adonisjs/lucid/orm'
 import { DateTime } from 'luxon'
+import { type BillingKind } from '#values/billing_kind'
+import { type UserPlan } from '#values/user_plan'
+import { type EntitlementStatus } from '#values/entitlement_status'
 import { type ZineDocumentV1 } from '../types/fanzine.js'
 import { type ZinePublicationStatus } from '#values/zine_publication_status'
 import { type ZineVisibility } from '#values/zine_visibility'
+
+export class BillingWebhookEventSchema extends BaseModel {
+  static $columns = ['createdAt', 'eventType', 'id', 'processedAt', 'provider', 'providerEventId'] as const
+  $columns = BillingWebhookEventSchema.$columns
+  @column.dateTime({ autoCreate: true })
+  declare createdAt: DateTime
+  @column()
+  declare eventType: string
+  @column({ isPrimary: true })
+  declare id: number
+  @column.dateTime()
+  declare processedAt: DateTime
+  @column()
+  declare provider: string
+  @column()
+  declare providerEventId: string
+}
 
 export class RateLimitSchema extends BaseModel {
   static $columns = ['expire', 'key', 'points'] as const
@@ -59,6 +79,37 @@ export class SocialIdentitySchema extends BaseModel {
   declare provider: string
   @column()
   declare providerUserId: string
+  @column.dateTime({ autoCreate: true, autoUpdate: true })
+  declare updatedAt: DateTime
+  @column()
+  declare userId: number
+}
+
+export class UserEntitlementSchema extends BaseModel {
+  static $columns = ['billingKind', 'cancelAtPeriodEnd', 'createdAt', 'currentPeriodEnd', 'id', 'plan', 'provider', 'providerCustomerId', 'providerOrderId', 'providerSubscriptionId', 'status', 'updatedAt', 'userId'] as const
+  $columns = UserEntitlementSchema.$columns
+  @column()
+  declare billingKind: BillingKind | null
+  @column()
+  declare cancelAtPeriodEnd: boolean
+  @column.dateTime({ autoCreate: true })
+  declare createdAt: DateTime
+  @column.dateTime()
+  declare currentPeriodEnd: DateTime | null
+  @column({ isPrimary: true })
+  declare id: number
+  @column()
+  declare plan: UserPlan
+  @column()
+  declare provider: string | null
+  @column()
+  declare providerCustomerId: string | null
+  @column()
+  declare providerOrderId: string | null
+  @column()
+  declare providerSubscriptionId: string | null
+  @column()
+  declare status: EntitlementStatus
   @column.dateTime({ autoCreate: true, autoUpdate: true })
   declare updatedAt: DateTime
   @column()

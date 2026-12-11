@@ -10,7 +10,7 @@ import ZineQuotaExceededException from '#exceptions/zine_quota_exceeded_exceptio
 import Zine from '#models/zine'
 import ZinePolicy from '#policies/zine_policy'
 import { LOCALE_BY_CODE, type AppLocale } from '#values/locales'
-import { MAX_TITLE_LENGTH, MAX_ZINES_PER_USER } from '#values/zine_limits'
+import { MAX_TITLE_LENGTH } from '#values/zine_limits'
 
 export default class ZineDuplicatesController {
   async store({ auth, bouncer, i18n, params, response, session }: HttpContext) {
@@ -20,9 +20,10 @@ export default class ZineDuplicatesController {
     await bouncer.with(ZinePolicy).authorize('view', source)
     await bouncer.with(ZinePolicy).authorize('create')
 
-    if ((await Zine.countForUser(user.id)) >= MAX_ZINES_PER_USER) {
+    const [currentCount, limits] = await Promise.all([Zine.countForUser(user.id), user.limits()])
+    if (currentCount >= limits.maxZines) {
       throw new ZineQuotaExceededException(
-        i18n.t('zines.errors.maxZinesReached', { max: MAX_ZINES_PER_USER })
+        i18n.t('zines.errors.maxZinesReached', { max: limits.maxZines })
       )
     }
 
@@ -60,9 +61,10 @@ export default class ZineDuplicatesController {
         })
       }
 
-      if ((await Zine.countForUser(user.id, trx)) >= MAX_ZINES_PER_USER) {
+      const trxLimits = await user.limits(trx)
+      if ((await Zine.countForUser(user.id, trx)) >= trxLimits.maxZines) {
         throw new ZineQuotaExceededException(
-          i18n.t('zines.errors.maxZinesReached', { max: MAX_ZINES_PER_USER })
+          i18n.t('zines.errors.maxZinesReached', { max: trxLimits.maxZines })
         )
       }
 

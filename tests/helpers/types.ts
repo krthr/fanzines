@@ -109,3 +109,23 @@ export type InspectedFanzineArchive = {
   allCrcsValid: boolean
   allHashesValid: boolean
 }
+
+export type ZinesIndexTestProps = {
+  zines?: {
+    data: Array<{ id: number; title: string }>
+  }
+  quota: {
+    usedZines: number
+    usedBytes: { raw: number; formatted: string }
+  }
+  plan?: {
+    plan: 'free' | 'pro'
+    isPro: boolean
+    billingKind: 'annual' | 'lifetime' | null
+    status: 'active' | 'canceled' | 'expired'
+    cancelAtPeriodEnd: boolean
+    currentPeriodEnd: { raw: string | null; formatted: string } | null
+    maxZines: number
+    maxBytes: { raw: number; formatted: string }
+  }
+}

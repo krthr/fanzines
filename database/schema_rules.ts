@@ -51,5 +51,29 @@ export default {
         },
       },
     },
+    user_entitlements: {
+      columns: {
+        plan: {
+          tsType: 'UserPlan',
+          imports: [{ source: '#values/user_plan', namedImports: ['type UserPlan'] }],
+          decorators: [{ name: '@column' }],
+        },
+        billing_kind: {
+          tsType: 'BillingKind',
+          imports: [{ source: '#values/billing_kind', namedImports: ['type BillingKind'] }],
+          decorators: [{ name: '@column' }],
+        },
+        status: {
+          tsType: 'EntitlementStatus',
+          imports: [
+            {
+              source: '#values/entitlement_status',
+              namedImports: ['type EntitlementStatus'],
+            },
+          ],
+          decorators: [{ name: '@column' }],
+        },
+      },
+    },
   },
 } satisfies SchemaRules

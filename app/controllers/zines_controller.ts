@@ -10,19 +10,15 @@ import FanzineDocument from '#fanzine/fanzine_document'
 import ImagePayload from '#fanzine/image_payload'
 import ZineConflictException from '#exceptions/zine_conflict_exception'
 import ZineQuotaExceededException from '#exceptions/zine_quota_exceeded_exception'
+import UserEntitlement from '#models/user_entitlement'
 import Zine from '#models/zine'
 import ZineAsset from '#models/zine_asset'
 import ZinePolicy from '#policies/zine_policy'
+import UserPlanTransformer from '#transformers/user_plan_transformer'
 import ZineTransformer from '#transformers/zine_transformer'
 import { createZineValidator, listZinesValidator, updateZineValidator } from '#validators/zine'
 import { DEFAULT_LOCALE, LOCALE_BY_CODE, type AppLocale } from '#values/locales'
-import {
-  ALLOWED_COVER_MIME_TYPES,
-  MAX_ASSET_BYTES_PER_USER,
-  MAX_COVER_BYTES,
-  MAX_COVER_EDGE_PX,
-  MAX_ZINES_PER_USER,
-} from '#values/zine_limits'
+import { ALLOWED_COVER_MIME_TYPES, MAX_COVER_BYTES, MAX_COVER_EDGE_PX } from '#values/zine_limits'
 
 export default class ZinesController {
   async index({ auth, inertia, request, response }: HttpContext) {
@@ -46,6 +42,11 @@ export default class ZinesController {
 
         return ZineTransformer.paginate(paginator.all(), paginator.getMeta())
       },
+      plan: async () => {
+        const entitlement =
+          (await UserEntitlement.forUser(user.id)) ?? UserEntitlement.defaultFreeFor(user.id)
+        return UserPlanTransformer.transform(entitlement)
+      },
       quota: async () => {
         const [usedZines, usedBytes] = await Promise.all([
           Zine.countForUser(user.id),
@@ -54,14 +55,9 @@ export default class ZinesController {
 
         return {
           usedZines,
-          maxZines: MAX_ZINES_PER_USER,
           usedBytes: {
             raw: usedBytes,
             formatted: string.bytes.format(usedBytes) ?? '0 B',
-          },
-          maxBytes: {
-            raw: MAX_ASSET_BYTES_PER_USER,
-            formatted: string.bytes.format(MAX_ASSET_BYTES_PER_USER) ?? '150 MB',
           },
         }
       },
@@ -93,10 +89,10 @@ export default class ZinesController {
 
     const payload = await request.validateUsing(createZineValidator)
 
-    const currentCount = await Zine.countForUser(user.id)
-    if (currentCount >= MAX_ZINES_PER_USER) {
+    const [currentCount, limits] = await Promise.all([Zine.countForUser(user.id), user.limits()])
+    if (currentCount >= limits.maxZines) {
       throw new ZineQuotaExceededException(
-        i18n.t('zines.errors.maxZinesReached', { max: MAX_ZINES_PER_USER })
+        i18n.t('zines.errors.maxZinesReached', { max: limits.maxZines })
       )
     }
 
@@ -144,9 +140,10 @@ export default class ZinesController {
         })
       }
 
-      if ((await Zine.countForUser(user.id, trx)) >= MAX_ZINES_PER_USER) {
+      const trxLimits = await user.limits(trx)
+      if ((await Zine.countForUser(user.id, trx)) >= trxLimits.maxZines) {
         throw new ZineQuotaExceededException(
-          i18n.t('zines.errors.maxZinesReached', { max: MAX_ZINES_PER_USER })
+          i18n.t('zines.errors.maxZinesReached', { max: trxLimits.maxZines })
         )
       }
 
