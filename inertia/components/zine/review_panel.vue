@@ -5,6 +5,7 @@ import { PAGE_IDS } from '~/types/zine'
 import { useZineStore } from '~/composables/use_zine_store'
 import { useZineEditorView } from '~/composables/use_zine_editor_view'
 import { useZineExport } from '~/composables/use_zine_export'
+import { useFanzineFile } from '~/composables/use_fanzine_file'
 import { SOCIAL_CAROUSEL_BACKDROPS } from '~/utils/export_social'
 import type { SocialCarouselBackdrop } from '~/utils/zine_layout'
 import ZineToggle from '~/components/zine/zine_toggle.vue'
@@ -30,6 +31,7 @@ const { state } = useZineStore()
 const { filledPageIds, exportMode, digitalLayout, socialAspect, socialBackdrop, selectExportMode } =
   useZineEditorView()
 const { isExporting, exportError } = useZineExport()
+const { isExportingFile, exportFanzine } = useFanzineFile()
 
 const BACKDROP_OPTIONS: ReadonlyArray<{ id: SocialCarouselBackdrop; color: string }> = [
   { id: 'studio', color: SOCIAL_CAROUSEL_BACKDROPS.studio },
@@ -295,7 +297,7 @@ const downloadLabel = computed(() => {
       </div>
     </div>
 
-    <div v-if="exportError || props.showDownload" class="review-footer">
+    <div class="review-footer">
       <p v-if="exportError" class="error" role="alert">
         <Icon name="i-lucide-triangle-alert" aria-hidden="true" />
         {{ exportError }}
@@ -314,6 +316,20 @@ const downloadLabel = computed(() => {
           :class="{ 'ed-spinning': isExporting }"
           aria-hidden="true"
         />
+      </button>
+
+      <button
+        type="button"
+        class="ed-btn-line save-file-btn"
+        :disabled="isExportingFile"
+        @click="exportFanzine('review_panel')"
+      >
+        <Icon
+          :name="isExportingFile ? 'i-lucide-loader-circle' : 'i-lucide-save'"
+          :class="{ 'ed-spinning': isExportingFile }"
+          aria-hidden="true"
+        />
+        {{ t('editor.file.saveEditable') }}
       </button>
     </div>
   </section>
@@ -555,5 +571,11 @@ const downloadLabel = computed(() => {
   border-radius: 6px;
   font-size: 14px;
   line-height: 1.25;
+}
+
+.save-file-btn {
+  width: 100%;
+  min-height: 38px;
+  border-radius: 6px;
 }
 </style>

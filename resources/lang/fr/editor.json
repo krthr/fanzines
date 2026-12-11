@@ -53,7 +53,8 @@
     "lastPage": "Une ici : c'est la dernière page",
     "choose": "Choisir des photos",
     "useTemplate": "Utiliser un modèle",
-    "writeTitle": "Écrire un titre"
+    "writeTitle": "Écrire un titre",
+    "openFile": "Ouvrir .fanzine"
   },
   "hints": {
     "deleteKey": "Suppr",
@@ -112,6 +113,9 @@
   },
   "drop": {
     "onlyImages": "Seules les images peuvent être ajoutées",
+    "fanzineTitle": "Déposez pour ouvrir le fanzine",
+    "fanzineCardTitle": "Ouvrir un fichier .fanzine",
+    "fanzineCardBody": "Charge les 8 pages, les styles et les images intégrées dans l'éditeur.",
     "title": "{count, plural, =1 {Déposez la photo} other {Déposez les # photos}}",
     "titleUnknown": "Déposez vos photos",
     "ruleTitle": "Une par page",
@@ -651,5 +655,36 @@
     "overflowText": "{skipped} car il ne restait plus de pages disponibles.",
     "largeTitle": "{count, plural, =1 {Image volumineuse} other {Images volumineuses}}",
     "largeText": "{count, plural, =1 {L'image est volumineuse ; si l'éditeur ralentit, essayez une version plus petite.} other {# images sont volumineuses ; si l'éditeur ralentit, essayez des versions plus petites.}}"
+  },
+  "file": {
+    "menu": "Fichier",
+    "open": "Ouvrir .fanzine…",
+    "save": "Enregistrer .fanzine",
+    "saveEditable": "Enregistrer .fanzine modifiable",
+    "exportSuccess": "Fanzine enregistré",
+    "exportSuccessDescription": "{filename} téléchargé. Ouvrez-le à tout moment pour continuer l'édition.",
+    "importSuccess": "{name} ouvert",
+    "importSuccessDescription": "Les 8 pages sont prêtes à être modifiées.",
+    "importSuccessUndoDescription": "Les 8 pages ont été chargées. Annulez pour retrouver votre travail.",
+    "confirmBadge": "Remplace les 8 pages",
+    "confirmTitle": "Remplacer votre fanzine par {name} ?",
+    "confirmBody": "Ouvrir « {name} » remplacera vos pages et arrière-plans actuels. Vous pourrez annuler juste après.",
+    "confirmCancel": "Garder mon fanzine",
+    "confirmReplace": "Ouvrir le fanzine",
+    "warnings": {
+      "title": "Ouvert avec des remplacements",
+      "unknownFont": "Certaines polices de ce fichier ne sont pas disponibles et ont été remplacées par la police par défaut.",
+      "generic": "Certains styles non pris en charge de ce fichier ont été remplacés par des valeurs par défaut."
+    },
+    "errors": {
+      "exportTitle": "Impossible d'enregistrer .fanzine",
+      "exportFailed": "Le fichier modifiable n'a pas pu être généré. Vérifiez vos images et réessayez.",
+      "importTitle": "Impossible d'ouvrir .fanzine",
+      "tooLarge": "Ce fichier dépasse la taille maximale autorisée.",
+      "unsupportedVersion": "Ce fichier a été créé avec une version plus récente de Fanzines. Rechargez l'app pour la mettre à jour.",
+      "unsupportedFormat": "Ce format de fanzine ou ce format de papier n'est pas encore pris en charge.",
+      "invalidAsset": "Une ou plusieurs images intégrées dans ce fichier sont manquantes ou corrompues.",
+      "corrupt": "Ce fichier n'est pas une archive .fanzine valide ou intacte."
+    }
   }
 }

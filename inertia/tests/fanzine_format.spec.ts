@@ -1,0 +1,827 @@
+import { readFileSync } from 'node:fs'
+import { test } from '@japa/runner'
+import {
+  DEFAULT_PAGE_STYLE,
+  PAGE_IDS,
+  type PageId,
+  type PageStyle,
+  type ZineElement,
+  type ZineState,
+} from '../types/zine.js'
+import {
+  FANZINE_CONTAINER_VERSION,
+  FANZINE_MIME_TYPE,
+  FANZINE_SCHEMA_VERSION,
+  MAX_FANZINE_ELEMENT_COUNT,
+} from '../types/fanzine_file.js'
+import {
+  FanzineFileError,
+  buildFanzineFilename,
+  detectImageMime,
+  hydrateZineDocumentToState,
+  isFanzineFile,
+  packFanzineArchive,
+  serializeZineStateToDocument,
+  unpackFanzineArchive,
+} from '../utils/fanzine_format.js'
+import { sha256Hex } from '../utils/sha256.js'
+import { createZipArchive, readZipArchive } from '../utils/zip.js'
+
+const textEncoder = new TextEncoder()
+const textDecoder = new TextDecoder()
+
+const FIXTURE_PNG = new Uint8Array(
+  readFileSync(new URL('../../tests/fixtures/blue-600x300.png', import.meta.url))
+)
+const STARTER_WEBP = new Uint8Array(
+  readFileSync(new URL('../../public/images/templates/photo-sunlit.webp', import.meta.url))
+)
+
+// Minimal synthetic magic headers for format sniffing checks
+const FAKE_JPEG = new Uint8Array([0xff, 0xd8, 0xff, 0xe0, 0, 16, 0x4a, 0x46, 0x49, 0x46, 0, 1])
+const FAKE_GIF = textEncoder.encode('GIF89a\x01\x00\x01\x00\x00\x00')
+const FAKE_AVIF = new Uint8Array([
+  0, 0, 0, 20, 0x66, 0x74, 0x79, 0x70, 0x61, 0x76, 0x69, 0x66, 0, 0, 0, 0, 0x6d, 0x69, 0x66, 0x31,
+])
+
+function createRichZineState(): ZineState {
+  const pageElementIds = PAGE_IDS.reduce(
+    (acc, pageId) => {
+      acc[pageId] = []
+      return acc
+    },
+    {} as Record<PageId, string[]>
+  )
+  const pageStyles = PAGE_IDS.reduce(
+    (acc, pageId) => {
+      acc[pageId] = { ...DEFAULT_PAGE_STYLE }
+      return acc
+    },
+    {} as Record<PageId, PageStyle>
+  )
+
+  pageStyles['front-cover'] = { backgroundColor: '#141210', texture: 'paper-grain' }
+  pageStyles.p1 = { backgroundColor: '#ebe5d8', texture: 'newsprint' }
+  pageStyles.p2 = { backgroundColor: '#dfcfb8', texture: 'kraft' }
+
+  const elements: Record<string, ZineElement> = {
+    'el-cover-title': {
+      id: 'el-cover-title',
+      pageId: 'front-cover',
+      type: 'text',
+      x: 80,
+      y: 120,
+      width: 840,
+      height: 220,
+      rotation: -2.5,
+      opacity: 0.95,
+      text: 'Issue #01 — Risograph Nights',
+      fontFamily: 'Bricolage Grotesque',
+      fontSize: 72,
+      fontStyle: 'bold',
+      fill: '#e9ff5c',
+      align: 'center',
+      lineHeight: 1.1,
+    },
+    'el-cover-photo': {
+      id: 'el-cover-photo',
+      pageId: 'front-cover',
+      type: 'image',
+      x: 100,
+      y: 400,
+      width: 800,
+      height: 400,
+      rotation: 0,
+      opacity: 1,
+      src: 'blob:https://fanzines.app/user-photo-1',
+      fileName: 'blue-600x300.png',
+      naturalWidth: 600,
+      naturalHeight: 300,
+      filter: 'risograph',
+      risographColor: '#1f57c3',
+    },
+    'el-p1-rect-fill': {
+      id: 'el-p1-rect-fill',
+      pageId: 'p1',
+      type: 'rect',
+      x: 60,
+      y: 80,
+      width: 500,
+      height: 500,
+      rotation: 4,
+      opacity: 0.9,
+      fill: 'transparent',
+      stroke: '#0b0a09',
+      strokeWidth: 8,
+      // Intentionally shares identical bytes with el-cover-photo to test SHA-256 deduplication.
+      fillImage: {
+        src: 'blob:https://fanzines.app/user-photo-duplicate',
+        fileName: 'copy.png',
+        naturalWidth: 600,
+        naturalHeight: 300,
+        filter: 'halftone',
+      },
+    },
+    'el-p2-circle-starter': {
+      id: 'el-p2-circle-starter',
+      pageId: 'p2',
+      type: 'circle',
+      x: 200,
+      y: 250,
+      width: 600,
+      height: 600,
+      rotation: 0,
+      opacity: 1,
+      fill: 'transparent',
+      stroke: 'transparent',
+      strokeWidth: 0,
+      fillImage: {
+        src: '/images/templates/photo-sunlit.webp',
+        fileName: 'photo-sunlit.webp',
+        naturalWidth: 480,
+        naturalHeight: 640,
+        filter: 'bw',
+      },
+    },
+    'el-p3-line': {
+      id: 'el-p3-line',
+      pageId: 'p3',
+      type: 'line',
+      x: 100,
+      y: 500,
+      width: 750,
+      height: 0,
+      rotation: 12,
+      opacity: 1,
+      stroke: '#d25a36',
+      strokeWidth: 6,
+      dash: 'dashed',
+    },
+    'el-p4-pattern': {
+      id: 'el-p4-pattern',
+      pageId: 'p4',
+      type: 'pattern',
+      x: 100,
+      y: 120,
+      width: 800,
+      height: 1100,
+      rotation: 0,
+      opacity: 0.85,
+      pattern: 'dot-grid',
+      spacing: 65,
+      stroke: '#9c968b',
+      strokeWidth: 10,
+    },
+  }
+
+  pageElementIds['front-cover'] = ['el-cover-photo', 'el-cover-title']
+  pageElementIds.p1 = ['el-p1-rect-fill']
+  pageElementIds.p2 = ['el-p2-circle-starter']
+  pageElementIds.p3 = ['el-p3-line']
+  pageElementIds.p4 = ['el-p4-pattern']
+
+  return {
+    // Ephemeral UI state that must NOT leak into zine.json
+    selectedPageId: 'p3',
+    selectedElementId: 'el-p3-line',
+    previewGuides: false,
+    // Serializable print & document state
+    exportGuides: false,
+    exportSafeMargins: true,
+    documentMeta: {
+      title: 'Risograph Nights #1',
+      createdAt: '2026-06-15T10:30:00.000Z',
+    },
+    elements,
+    pageElementIds,
+    pageStyles,
+  }
+}
+
+async function resolveFixtureAsset(src: string): Promise<Uint8Array<ArrayBuffer>> {
+  if (src.includes('user-photo')) {
+    return FIXTURE_PNG
+  }
+  if (src === '/images/templates/photo-sunlit.webp') {
+    return STARTER_WEBP
+  }
+  throw new Error(`Unexpected test asset src: ${src}`)
+}
+
+test.group('sha256', () => {
+  test('matches single-block and multi-block NIST SHA-256 vectors', async ({ assert }) => {
+    const emptyExpected = 'e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855'
+    const abcExpected = 'ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad'
+    const multiBlockInput = textEncoder.encode(
+      'abcdbcdecdefdefgefghfghighijhijkijkljklmklmnlmnomnopnopq'
+    )
+    const multiBlockExpected = '248d6a61d20638b8e5c026930c3e6039a33ce45964ff2167f6ecedd419db06c1'
+
+    assert.equal(await sha256Hex(new Uint8Array(0)), emptyExpected)
+    assert.equal(await sha256Hex(textEncoder.encode('abc')), abcExpected)
+    assert.equal(await sha256Hex(multiBlockInput), multiBlockExpected)
+  })
+})
+
+test.group('fanzine_format', () => {
+  test('detects allowed raster image MIME types by magic bytes and rejects SVG/text', ({
+    assert,
+  }) => {
+    assert.equal(detectImageMime(FIXTURE_PNG), 'image/png')
+    assert.equal(detectImageMime(STARTER_WEBP), 'image/webp')
+    assert.equal(detectImageMime(FAKE_JPEG), 'image/jpeg')
+    assert.equal(detectImageMime(FAKE_GIF), 'image/gif')
+    assert.equal(detectImageMime(FAKE_AVIF), 'image/avif')
+    assert.isNull(
+      detectImageMime(textEncoder.encode('<svg xmlns="http://www.w3.org/2000/svg"></svg>'))
+    )
+    assert.isNull(detectImageMime(textEncoder.encode('plain text file')))
+  })
+
+  test('builds clean .fanzine filenames and identifies .fanzine files', ({ assert }) => {
+    assert.equal(buildFanzineFilename('Edición Especial #01!'), 'edicion-especial-01.fanzine')
+    assert.equal(buildFanzineFilename('   '), 'fanzine.fanzine')
+    assert.isTrue(isFanzineFile({ name: 'summer.fanzine', type: '' }))
+    assert.isTrue(isFanzineFile({ name: 'SUMMER.FANZINE', type: 'application/octet-stream' }))
+    assert.isTrue(isFanzineFile({ name: 'untitled', type: FANZINE_MIME_TYPE }))
+    assert.isFalse(isFanzineFile({ name: 'photo.png', type: 'image/png' }))
+  })
+
+  test('round-trips a full zine with deduplicated assets, bundled starters, preview, and no UI state', async ({
+    assert,
+  }) => {
+    const state = createRichZineState()
+    const pkg = await serializeZineStateToDocument(state, resolveFixtureAsset, {
+      locale: 'en',
+      updatedAt: '2026-06-16T12:00:00.000Z',
+      preview: {
+        path: 'preview/cover.webp',
+        mimeType: 'image/webp',
+        bytes: STARTER_WEBP,
+      },
+    })
+
+    // Two distinct unique images (user PNG deduplicated across 2 elements + 1 starter WebP)
+    assert.equal(pkg.assets.size, 2)
+    assert.equal(pkg.manifest.containerVersion, FANZINE_CONTAINER_VERSION)
+    assert.equal(pkg.manifest.schemaVersion, FANZINE_SCHEMA_VERSION)
+    assert.equal(pkg.manifest.assetCount, 2)
+    assert.equal(pkg.manifest.elementCount, 6)
+    assert.equal(pkg.manifest.preview, 'preview/cover.webp')
+
+    const archiveBytes = await packFanzineArchive(pkg)
+
+    // Verify zine.json excludes ephemeral UI state keys
+    const rawZipEntries = await readZipArchive(archiveBytes)
+    const rawZineJson = rawZipEntries.find((e) => e.name === 'zine.json')
+    assert.isDefined(rawZineJson)
+    const parsedRawDoc = JSON.parse(textDecoder.decode(rawZineJson!.data))
+    assert.notProperty(parsedRawDoc, 'selectedPageId')
+    assert.notProperty(parsedRawDoc, 'selectedElementId')
+    assert.notProperty(parsedRawDoc, 'previewGuides')
+
+    // Unpack & hydrate back into runtime state
+    const unpacked = await unpackFanzineArchive(archiveBytes)
+    assert.deepEqual(unpacked.warnings, [])
+    assert.equal(unpacked.assets.size, 2)
+    assert.isNotNull(unpacked.preview)
+    assert.equal(unpacked.preview!.path, 'preview/cover.webp')
+
+    const hydrated = hydrateZineDocumentToState(unpacked.document, (assetId) => ({
+      src: `blob:hydrated/${assetId}`,
+    }))
+
+    assert.equal(hydrated.exportGuides, false)
+    assert.equal(hydrated.exportSafeMargins, true)
+    assert.deepEqual(hydrated.documentMeta, {
+      title: 'Risograph Nights #1',
+      createdAt: '2026-06-15T10:30:00.000Z',
+    })
+    assert.deepEqual(hydrated.pageElementIds, state.pageElementIds)
+    assert.deepEqual(hydrated.pageStyles, state.pageStyles)
+
+    // Verify shared PNG got deduplicated to the exact same runtime URL across ImageElement & Rect fillImage
+    const coverPhoto = hydrated.elements['el-cover-photo']
+    const p1Rect = hydrated.elements['el-p1-rect-fill']
+    assert.equal(coverPhoto.type, 'image')
+    assert.equal(p1Rect.type, 'rect')
+    if (coverPhoto.type === 'image' && p1Rect.type === 'rect') {
+      assert.equal(coverPhoto.src, p1Rect.fillImage?.src)
+      assert.equal(coverPhoto.filter, 'risograph')
+      assert.equal(coverPhoto.risographColor, '#1f57c3')
+      assert.equal(p1Rect.fillImage?.filter, 'halftone')
+    }
+
+    // Verify starter asset was bundled and hydrated cleanly
+    const p2Circle = hydrated.elements['el-p2-circle-starter']
+    assert.equal(p2Circle.type, 'circle')
+    if (p2Circle.type === 'circle') {
+      const starterHash = await sha256Hex(STARTER_WEBP)
+      assert.equal(p2Circle.fillImage?.src, `blob:hydrated/${starterHash}`)
+      assert.equal(p2Circle.fillImage?.filter, 'bw')
+    }
+
+    // Verify text, line, and pattern fidelity
+    assert.deepEqual(hydrated.elements['el-cover-title'], state.elements['el-cover-title'])
+    assert.deepEqual(hydrated.elements['el-p3-line'], state.elements['el-p3-line'])
+    assert.deepEqual(hydrated.elements['el-p4-pattern'], state.elements['el-p4-pattern'])
+  })
+
+  test('applies graceful fallbacks with deduplicated warnings for unknown font, texture, filter, and extra keys', async ({
+    assert,
+  }) => {
+    const assetHash = await sha256Hex(FIXTURE_PNG)
+    const manifest = {
+      containerVersion: 1,
+      schemaVersion: 1,
+      type: FANZINE_MIME_TYPE,
+      app: { name: 'fanzines.app' },
+      entry: 'zine.json',
+      preview: null,
+      title: 'Forward compat test',
+      format: 'mini-8',
+      paperSize: 'a4',
+      pageCount: 8,
+      elementCount: 3,
+      assetCount: 1,
+      createdAt: '2026-06-15T00:00:00.000Z',
+      updatedAt: '2026-06-15T00:00:00.000Z',
+      futureField: 'ignored',
+    }
+    const zineDoc = {
+      schemaVersion: 1,
+      format: 'mini-8',
+      paperSize: 'a4',
+      metadata: { title: 'Forward compat test', createdAt: '2026-06-15T00:00:00.000Z' },
+      print: { guides: true, safeMargins: true },
+      pages: [
+        {
+          id: 'front-cover',
+          style: { backgroundColor: '#ffffff', texture: 'linen-weave' },
+          elements: [
+            {
+              id: 't1',
+              type: 'text',
+              x: 10,
+              y: 10,
+              width: 300,
+              height: 100,
+              rotation: 0,
+              opacity: 1,
+              text: 'Hello',
+              fontFamily: 'FutureDisplay',
+              fontSize: 48,
+              fontStyle: 'normal',
+              fill: '#0b0a09',
+              align: 'left',
+              lineHeight: 1.2,
+              futureProp: true,
+            },
+            {
+              id: 't2',
+              type: 'text',
+              x: 10,
+              y: 120,
+              width: 300,
+              height: 100,
+              rotation: 0,
+              opacity: 1,
+              text: 'World',
+              fontFamily: 'FutureDisplay',
+              fontSize: 48,
+              fontStyle: 'normal',
+              fill: '#0b0a09',
+              align: 'left',
+              lineHeight: 1.2,
+            },
+            {
+              id: 'img1',
+              type: 'image',
+              x: 0,
+              y: 0,
+              width: 200,
+              height: 100,
+              rotation: 0,
+              opacity: 1,
+              src: `asset://${assetHash}`,
+              naturalWidth: 600,
+              naturalHeight: 300,
+              filter: 'cyber-duotone',
+            },
+          ],
+        },
+      ],
+      assets: {
+        [assetHash]: {
+          id: assetHash,
+          path: `assets/${assetHash}.png`,
+          mimeType: 'image/png',
+          bytes: FIXTURE_PNG.byteLength,
+        },
+      },
+    }
+
+    const archive = createZipArchive([
+      { name: 'manifest.json', data: textEncoder.encode(JSON.stringify(manifest)) },
+      { name: 'zine.json', data: textEncoder.encode(JSON.stringify(zineDoc)) },
+      { name: `assets/${assetHash}.png`, data: FIXTURE_PNG },
+      // Extra forward-compatible file in archive should be safely ignored
+      { name: 'extra/notes.txt', data: textEncoder.encode('future sidecar') },
+    ])
+
+    const unpacked = await unpackFanzineArchive(archive)
+    assert.deepEqual(unpacked.warnings, [
+      { code: 'UNKNOWN_TEXTURE', value: 'linen-weave' },
+      { code: 'UNKNOWN_FONT', value: 'FutureDisplay' },
+      { code: 'UNKNOWN_FILTER', value: 'cyber-duotone' },
+    ])
+
+    const cover = unpacked.document.pages[0]
+    assert.equal(cover.style.texture, 'none')
+    assert.equal(cover.elements[0].type, 'text')
+    if (cover.elements[0].type === 'text') {
+      assert.equal(cover.elements[0].fontFamily, 'Outfit')
+    }
+    if (cover.elements[2].type === 'image') {
+      assert.equal(cover.elements[2].filter, 'none')
+    }
+  })
+
+  test('rejects newer versions and unsupported formats with typed error codes')
+    .with([
+      {
+        label: 'newer containerVersion',
+        manifest: { containerVersion: 2, schemaVersion: 1, format: 'mini-8', paperSize: 'a4' },
+        doc: { schemaVersion: 1, format: 'mini-8', paperSize: 'a4', pages: [] },
+        expectedCode: 'UNSUPPORTED_VERSION',
+      },
+      {
+        label: 'newer schemaVersion',
+        manifest: { containerVersion: 1, schemaVersion: 2, format: 'mini-8', paperSize: 'a4' },
+        doc: { schemaVersion: 2, format: 'mini-8', paperSize: 'a4', pages: [] },
+        expectedCode: 'UNSUPPORTED_VERSION',
+      },
+      {
+        label: 'unsupported paperSize',
+        manifest: { containerVersion: 1, schemaVersion: 1, format: 'mini-8', paperSize: 'letter' },
+        doc: { schemaVersion: 1, format: 'mini-8', paperSize: 'letter', pages: [] },
+        expectedCode: 'UNSUPPORTED_FORMAT',
+      },
+      {
+        label: 'unsupported format',
+        manifest: { containerVersion: 1, schemaVersion: 1, format: 'saddle-16', paperSize: 'a4' },
+        doc: { schemaVersion: 1, format: 'saddle-16', paperSize: 'a4', pages: [] },
+        expectedCode: 'UNSUPPORTED_FORMAT',
+      },
+      {
+        label: 'unsupported pageUnits',
+        manifest: { containerVersion: 1, schemaVersion: 1, format: 'mini-8', paperSize: 'a4' },
+        doc: {
+          schemaVersion: 1,
+          format: 'mini-8',
+          paperSize: 'a4',
+          pageUnits: { width: 500, height: 700 },
+          pages: [],
+        },
+        expectedCode: 'UNSUPPORTED_FORMAT',
+      },
+    ])
+    .run(async ({ assert }, { manifest, doc, expectedCode }) => {
+      const archive = createZipArchive([
+        { name: 'manifest.json', data: textEncoder.encode(JSON.stringify(manifest)) },
+        { name: 'zine.json', data: textEncoder.encode(JSON.stringify(doc)) },
+      ])
+
+      try {
+        await unpackFanzineArchive(archive)
+        assert.fail(`Expected ${expectedCode} error`)
+      } catch (error) {
+        assert.instanceOf(error, FanzineFileError)
+        assert.equal((error as FanzineFileError).code, expectedCode)
+      }
+    })
+
+  test('rejects corrupt, tampered, SVG-disguised, missing-asset, and over-limit archives', async ({
+    assert,
+  }) => {
+    const validManifest = {
+      containerVersion: 1,
+      schemaVersion: 1,
+      format: 'mini-8',
+      paperSize: 'a4',
+    }
+
+    // 1. Missing manifest.json
+    const noManifest = createZipArchive([{ name: 'zine.json', data: textEncoder.encode('{}') }])
+    try {
+      await unpackFanzineArchive(noManifest)
+      assert.fail('Expected MISSING_MANIFEST')
+    } catch (error) {
+      assert.equal((error as FanzineFileError).code, 'MISSING_MANIFEST')
+    }
+
+    // 2. Missing referenced asset
+    const missingHash = 'a'.repeat(64)
+    const missingAssetZip = createZipArchive([
+      { name: 'manifest.json', data: textEncoder.encode(JSON.stringify(validManifest)) },
+      {
+        name: 'zine.json',
+        data: textEncoder.encode(
+          JSON.stringify({
+            schemaVersion: 1,
+            format: 'mini-8',
+            paperSize: 'a4',
+            pages: [
+              {
+                id: 'front-cover',
+                elements: [
+                  {
+                    id: 'img-1',
+                    type: 'image',
+                    x: 0,
+                    y: 0,
+                    width: 100,
+                    height: 100,
+                    rotation: 0,
+                    opacity: 1,
+                    src: `asset://${missingHash}`,
+                    naturalWidth: 100,
+                    naturalHeight: 100,
+                  },
+                ],
+              },
+            ],
+            assets: {
+              [missingHash]: {
+                id: missingHash,
+                path: `assets/${missingHash}.png`,
+                mimeType: 'image/png',
+                bytes: 10,
+              },
+            },
+          })
+        ),
+      },
+    ])
+    try {
+      await unpackFanzineArchive(missingAssetZip)
+      assert.fail('Expected MISSING_ASSET')
+    } catch (error) {
+      assert.equal((error as FanzineFileError).code, 'MISSING_ASSET')
+    }
+
+    // 3. SVG disguised as .png
+    const svgBytes = textEncoder.encode(
+      '<svg xmlns="http://www.w3.org/2000/svg"><script>alert(1)</script></svg>'
+    )
+    const svgHash = await sha256Hex(svgBytes)
+    const svgDisguiseZip = createZipArchive([
+      { name: 'manifest.json', data: textEncoder.encode(JSON.stringify(validManifest)) },
+      {
+        name: 'zine.json',
+        data: textEncoder.encode(
+          JSON.stringify({
+            schemaVersion: 1,
+            format: 'mini-8',
+            paperSize: 'a4',
+            pages: [
+              {
+                id: 'front-cover',
+                elements: [
+                  {
+                    id: 'img-svg',
+                    type: 'image',
+                    x: 0,
+                    y: 0,
+                    width: 100,
+                    height: 100,
+                    rotation: 0,
+                    opacity: 1,
+                    src: `asset://${svgHash}`,
+                    naturalWidth: 100,
+                    naturalHeight: 100,
+                  },
+                ],
+              },
+            ],
+            assets: {
+              [svgHash]: {
+                id: svgHash,
+                path: `assets/${svgHash}.png`,
+                mimeType: 'image/png',
+                bytes: svgBytes.byteLength,
+              },
+            },
+          })
+        ),
+      },
+      { name: `assets/${svgHash}.png`, data: svgBytes },
+    ])
+    try {
+      await unpackFanzineArchive(svgDisguiseZip)
+      assert.fail('Expected INVALID_ASSET for SVG disguise')
+    } catch (error) {
+      assert.equal((error as FanzineFileError).code, 'INVALID_ASSET')
+    }
+
+    // 4. Tampered PNG bytes (valid PNG magic bytes, wrong SHA-256 hash)
+    const wrongHash = 'b'.repeat(64)
+    const tamperedZip = createZipArchive([
+      { name: 'manifest.json', data: textEncoder.encode(JSON.stringify(validManifest)) },
+      {
+        name: 'zine.json',
+        data: textEncoder.encode(
+          JSON.stringify({
+            schemaVersion: 1,
+            format: 'mini-8',
+            paperSize: 'a4',
+            pages: [
+              {
+                id: 'front-cover',
+                elements: [
+                  {
+                    id: 'img-tampered',
+                    type: 'image',
+                    x: 0,
+                    y: 0,
+                    width: 100,
+                    height: 100,
+                    rotation: 0,
+                    opacity: 1,
+                    src: `asset://${wrongHash}`,
+                    naturalWidth: 600,
+                    naturalHeight: 300,
+                  },
+                ],
+              },
+            ],
+            assets: {
+              [wrongHash]: {
+                id: wrongHash,
+                path: `assets/${wrongHash}.png`,
+                mimeType: 'image/png',
+                bytes: FIXTURE_PNG.byteLength,
+              },
+            },
+          })
+        ),
+      },
+      { name: `assets/${wrongHash}.png`, data: FIXTURE_PNG },
+    ])
+    try {
+      await unpackFanzineArchive(tamperedZip)
+      assert.fail('Expected INVALID_ASSET for SHA-256 tamper')
+    } catch (error) {
+      assert.equal((error as FanzineFileError).code, 'INVALID_ASSET')
+    }
+
+    // 5. Over max element limit
+    const tooManyElements = Array.from({ length: MAX_FANZINE_ELEMENT_COUNT + 1 }, (_, i) => ({
+      id: `el-${i}`,
+      type: 'line',
+      x: 0,
+      y: 0,
+      width: 100,
+      height: 0,
+      rotation: 0,
+      opacity: 1,
+      stroke: '#0b0a09',
+      strokeWidth: 2,
+    }))
+    const overLimitZip = createZipArchive([
+      { name: 'manifest.json', data: textEncoder.encode(JSON.stringify(validManifest)) },
+      {
+        name: 'zine.json',
+        data: textEncoder.encode(
+          JSON.stringify({
+            schemaVersion: 1,
+            format: 'mini-8',
+            paperSize: 'a4',
+            pages: [{ id: 'front-cover', elements: tooManyElements }],
+            assets: {},
+          })
+        ),
+      },
+    ])
+    try {
+      await unpackFanzineArchive(overLimitZip)
+      assert.fail('Expected INVALID_DOCUMENT for element count limit')
+    } catch (error) {
+      assert.equal((error as FanzineFileError).code, 'INVALID_DOCUMENT')
+    }
+
+    // 6. Oversized pattern box that would otherwise OOM dot-grid generation
+    const hugePatternZip = createZipArchive([
+      { name: 'manifest.json', data: textEncoder.encode(JSON.stringify(validManifest)) },
+      {
+        name: 'zine.json',
+        data: textEncoder.encode(
+          JSON.stringify({
+            schemaVersion: 1,
+            format: 'mini-8',
+            paperSize: 'a4',
+            pages: [
+              {
+                id: 'front-cover',
+                elements: [
+                  {
+                    id: 'pat-bomb',
+                    type: 'pattern',
+                    x: 0,
+                    y: 0,
+                    width: 1_000_000,
+                    height: 1_000_000,
+                    rotation: 0,
+                    opacity: 1,
+                    pattern: 'dot-grid',
+                    spacing: 27,
+                    stroke: '#0b0a09',
+                    strokeWidth: 4,
+                  },
+                ],
+              },
+            ],
+            assets: {},
+          })
+        ),
+      },
+    ])
+    try {
+      await unpackFanzineArchive(hugePatternZip)
+      assert.fail('Expected INVALID_DOCUMENT for oversized pattern')
+    } catch (error) {
+      assert.equal((error as FanzineFileError).code, 'INVALID_DOCUMENT')
+    }
+  })
+
+  test('deduplicates colliding element IDs across pages during hydration', async ({ assert }) => {
+    const validManifest = {
+      containerVersion: 1,
+      schemaVersion: 1,
+      format: 'mini-8',
+      paperSize: 'a4',
+    }
+    const collidingZip = createZipArchive([
+      { name: 'manifest.json', data: textEncoder.encode(JSON.stringify(validManifest)) },
+      {
+        name: 'zine.json',
+        data: textEncoder.encode(
+          JSON.stringify({
+            schemaVersion: 1,
+            format: 'mini-8',
+            paperSize: 'a4',
+            pages: [
+              {
+                id: 'front-cover',
+                elements: [
+                  {
+                    id: 'dup-id',
+                    type: 'line',
+                    x: 10,
+                    y: 10,
+                    width: 200,
+                    height: 0,
+                    rotation: 0,
+                    opacity: 1,
+                    stroke: '#0b0a09',
+                    strokeWidth: 4,
+                  },
+                ],
+              },
+              {
+                id: 'p1',
+                elements: [
+                  {
+                    id: 'dup-id',
+                    type: 'line',
+                    x: 20,
+                    y: 20,
+                    width: 300,
+                    height: 0,
+                    rotation: 0,
+                    opacity: 1,
+                    stroke: '#d25a36',
+                    strokeWidth: 6,
+                  },
+                ],
+              },
+            ],
+            assets: {},
+          })
+        ),
+      },
+    ])
+
+    const unpacked = await unpackFanzineArchive(collidingZip)
+    const hydrated = hydrateZineDocumentToState(unpacked.document, () => ({ src: '' }))
+
+    const coverIds = hydrated.pageElementIds['front-cover']
+    const p1Ids = hydrated.pageElementIds.p1
+    assert.lengthOf(coverIds, 1)
+    assert.lengthOf(p1Ids, 1)
+    assert.notEqual(coverIds[0], p1Ids[0])
+    assert.equal(Object.keys(hydrated.elements).length, 2)
+    assert.equal(hydrated.elements[coverIds[0]].pageId, 'front-cover')
+    assert.equal(hydrated.elements[p1Ids[0]].pageId, 'p1')
+  })
+})

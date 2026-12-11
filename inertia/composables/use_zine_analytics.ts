@@ -30,6 +30,11 @@ export type ZineAnalyticsEvent =
   | 'zine_pdf_export_started'
   | 'zine_pdf_export_succeeded'
   | 'zine_pdf_export_failed'
+  | 'zine_file_exported'
+  | 'zine_file_export_failed'
+  | 'zine_file_imported'
+  | 'zine_file_import_failed'
+  | 'zine_file_import_undone'
   | 'zine_reset_confirmed'
 
 export function useZineAnalytics() {

@@ -3,7 +3,12 @@ import { useI18n } from '~/composables/use_i18n'
 import { usePageLayouts } from '~/composables/use_page_layouts'
 import { useZineAnalytics } from '~/composables/use_zine_analytics'
 import { useZinePageLabels } from '~/composables/use_zine_page_labels'
-import { useZineStore, type ZineSnapshot } from '~/composables/use_zine_store'
+import {
+  clearActiveReplaceUndo,
+  setActiveReplaceUndoCleanup,
+  useZineStore,
+  type ZineSnapshot,
+} from '~/composables/use_zine_store'
 import { useZineToast } from '~/composables/use_zine_toast'
 import { PAGE_IDS, type PageId, type PageStyle, type ZineElementDraft } from '~/types/zine'
 import {
@@ -75,6 +80,7 @@ export function useZineTemplates() {
     if (activeUndo !== entry) return
 
     activeUndo = null
+    setActiveReplaceUndoCleanup(null)
     restoreSnapshot(entry.snapshot)
     forgetLayouts()
     trackZineEvent('zine_template_undone', {
@@ -118,7 +124,7 @@ export function useZineTemplates() {
     const content = buildStarterContent(id)
     if (!content) return
 
-    forgetTemplateUndo()
+    clearActiveReplaceUndo()
     forgetLayouts()
 
     const previousSnapshot = captureSnapshot()
@@ -155,11 +161,13 @@ export function useZineTemplates() {
         if (activeUndo !== entry) return
 
         activeUndo = null
+        setActiveReplaceUndoCleanup(null)
         revokeSnapshotObjectUrls(entry.snapshot)
       },
     }).id
 
     activeUndo = entry
+    setActiveReplaceUndoCleanup(() => forgetTemplateUndo())
   }
 
   function requestTemplate(

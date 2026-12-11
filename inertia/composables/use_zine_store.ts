@@ -14,10 +14,12 @@ import {
   type ShapeImageFill,
   type ShapeKind,
   type TextElement,
+  type ZineDocumentMeta,
   type ZineElement,
   type ZineElementDraft,
   type ZineState,
 } from '~/types/zine'
+import type { HydratedZineDocument } from '~/types/fanzine_file'
 import { DEFAULT_TEXT_FONT } from '~/utils/zine_fonts'
 import { isDarkBackgroundColor, isDefaultPageStyle } from '~/utils/page_background'
 import { clearCachedHtmlImages, forgetCachedHtmlImage } from '~/utils/zine_image_cache'
@@ -36,6 +38,9 @@ export type ZineSnapshot = {
   pageElementIds: Record<PageId, string[]>
   pageStyles: Record<PageId, PageStyle>
   selectedPageId: PageId
+  exportGuides: boolean
+  exportSafeMargins: boolean
+  documentMeta: ZineDocumentMeta
 }
 
 function cloneElement(element: ZineElement): ZineElement {
@@ -113,6 +118,20 @@ function createInitialPageStyles(): Record<PageId, PageStyle> {
   )
 }
 
+function createInitialDocumentMeta(): ZineDocumentMeta {
+  return {
+    title: '',
+    createdAt: null,
+  }
+}
+
+function cloneDocumentMeta(meta?: ZineDocumentMeta): ZineDocumentMeta {
+  return {
+    title: meta?.title ?? '',
+    createdAt: meta?.createdAt ?? null,
+  }
+}
+
 function createInitialZineState(): ZineState {
   return {
     selectedPageId: 'front-cover',
@@ -123,11 +142,29 @@ function createInitialZineState(): ZineState {
     previewGuides: true,
     exportGuides: true,
     exportSafeMargins: true,
+    documentMeta: createInitialDocumentMeta(),
   }
 }
 
 const zineState = ref<ZineState>(createInitialZineState())
 const shapeFillVersions = new Map<string, number>()
+let activeReplaceUndoCleanup: (() => void) | null = null
+
+export function setActiveReplaceUndoCleanup(cleanup: (() => void) | null) {
+  if (activeReplaceUndoCleanup && activeReplaceUndoCleanup !== cleanup) {
+    const previous = activeReplaceUndoCleanup
+    activeReplaceUndoCleanup = null
+    previous()
+  }
+  activeReplaceUndoCleanup = cleanup
+}
+
+export function clearActiveReplaceUndo() {
+  if (!activeReplaceUndoCleanup) return
+  const cleanup = activeReplaceUndoCleanup
+  activeReplaceUndoCleanup = null
+  cleanup()
+}
 
 function bumpShapeFillVersion(id: string) {
   const next = (shapeFillVersions.get(id) ?? 0) + 1
@@ -659,7 +696,31 @@ export function useZineStore() {
       pageElementIds: clonePageElementIds(state.value.pageElementIds),
       pageStyles: clonePageStyles(state.value.pageStyles),
       selectedPageId: state.value.selectedPageId,
+      exportGuides: state.value.exportGuides,
+      exportSafeMargins: state.value.exportSafeMargins,
+      documentMeta: cloneDocumentMeta(state.value.documentMeta),
     }
+  }
+
+  function loadDocument(
+    document: HydratedZineDocument,
+    options: { preserveObjectUrls?: boolean } = {}
+  ) {
+    shapeFillVersions.clear()
+
+    if (!options.preserveObjectUrls) {
+      Object.values(state.value.elements).forEach(revokeIfObjectUrl)
+      clearCachedHtmlImages()
+    }
+
+    state.value.elements = cloneElements(document.elements)
+    state.value.pageElementIds = clonePageElementIds(document.pageElementIds)
+    state.value.pageStyles = clonePageStyles(document.pageStyles)
+    state.value.exportGuides = document.exportGuides
+    state.value.exportSafeMargins = document.exportSafeMargins
+    state.value.documentMeta = cloneDocumentMeta(document.documentMeta)
+    state.value.selectedPageId = 'front-cover'
+    state.value.selectedElementId = null
   }
 
   function replaceZine(
@@ -696,6 +757,7 @@ export function useZineStore() {
     state.value.elements = nextElements
     state.value.pageElementIds = nextPageElementIds
     state.value.pageStyles = nextPageStyles
+    state.value.documentMeta = createInitialDocumentMeta()
     state.value.selectedPageId = 'front-cover'
     state.value.selectedElementId = null
 
@@ -717,6 +779,9 @@ export function useZineStore() {
     state.value.pageElementIds = clonePageElementIds(snapshot.pageElementIds)
     state.value.pageStyles = clonePageStyles(snapshot.pageStyles)
     state.value.selectedPageId = snapshot.selectedPageId
+    state.value.exportGuides = snapshot.exportGuides
+    state.value.exportSafeMargins = snapshot.exportSafeMargins
+    state.value.documentMeta = cloneDocumentMeta(snapshot.documentMeta)
     state.value.selectedElementId = null
   }
 
@@ -732,6 +797,7 @@ export function useZineStore() {
   }
 
   function resetZine() {
+    clearActiveReplaceUndo()
     shapeFillVersions.clear()
     Object.values(state.value.elements).forEach(revokeIfObjectUrl)
     clearCachedHtmlImages()
@@ -764,6 +830,7 @@ export function useZineStore() {
     moveElementForward,
     moveElementBackward,
     captureSnapshot,
+    loadDocument,
     replaceZine,
     restoreSnapshot,
     revokeSnapshotObjectUrls,
