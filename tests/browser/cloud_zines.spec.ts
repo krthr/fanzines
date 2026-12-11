@@ -409,6 +409,73 @@ test.group('Cloud drafts and shareable digital zines', (group) => {
     await page.assertVisible(page.getByText('1 of 8 pages', { exact: true }))
   })
 
+  test('lets readers configure print options before downloading the PDF', async ({
+    visit,
+    route,
+    browserContext,
+    assert,
+    cleanup,
+  }) => {
+    drive.fake('fs')
+    cleanup(() => drive.restore('fs'))
+
+    const author = await UserFactory.merge({ fullName: 'Ada Ink' }).create()
+    await browserContext.loginAs(author)
+
+    await visit(route('localized.zines.index', { locale: 'en' }))
+    const headers = await getXsrfHeader(browserContext)
+
+    const createRes = await browserContext.request.post(urlFor.post('zines.store').url, {
+      headers,
+      data: {
+        title: 'Printable Zine',
+        locale: 'en',
+        document: JSON.stringify(
+          createSampleZineDocument({ title: 'Printable Zine', coverText: 'Print Me' })
+        ),
+      },
+    })
+    const created = (await createRes.json()) as { data: { id: number } }
+
+    const publishRes = await browserContext.request.post(
+      urlFor.post('zine_publications.store', { zine_id: created.data.id }).url,
+      {
+        headers,
+        data: { title: 'Printable Zine' },
+      }
+    )
+    assert.equal(publishRes.status(), 200)
+    const pubJson = (await publishRes.json()) as { data: { publicId: string } }
+
+    const readerPage = await visit(
+      route('published_zines.show', { publicId: pubJson.data.publicId })
+    )
+    await readerPage.assertVisible(readerPage.getByTestId('published-zine-reader'))
+
+    await readerPage.getByRole('button', { name: 'Print PDF', exact: true }).click()
+
+    const dialog = readerPage.getByRole('dialog', { name: 'Print options', exact: true })
+    await readerPage.assertVisible(dialog)
+
+    const guidesSwitch = dialog.getByRole('switch', { name: 'Cut and fold guides', exact: true })
+    const safeMarginSwitch = dialog.getByRole('switch', { name: '5 mm safe margin', exact: true })
+    assert.equal(await guidesSwitch.getAttribute('aria-checked'), 'true')
+    assert.equal(await safeMarginSwitch.getAttribute('aria-checked'), 'true')
+
+    await guidesSwitch.click()
+    await safeMarginSwitch.click()
+    assert.equal(await guidesSwitch.getAttribute('aria-checked'), 'false')
+    assert.equal(await safeMarginSwitch.getAttribute('aria-checked'), 'false')
+
+    const downloadPromise = readerPage.waitForEvent('download')
+    await dialog.getByRole('button', { name: 'Download PDF', exact: true }).click()
+    const download = await downloadPromise
+    assert.equal(download.suggestedFilename(), 'printable-zine.pdf')
+
+    await readerPage.assertNotExists(dialog)
+    await readerPage.assertVisible(readerPage.getByText('Print PDF downloaded', { exact: true }))
+  })
+
   test('exposes Share in the File menu on mobile viewports', async ({
     visit,
     route,
