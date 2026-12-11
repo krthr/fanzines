@@ -2,7 +2,6 @@
 import { computed } from 'vue'
 import { Head } from '@inertiajs/vue3'
 import { useI18n } from '~/composables/use_i18n'
-import { useLocalizedImage } from '~/composables/use_localized_image'
 
 const props = withDefaults(
   defineProps<{
@@ -23,7 +22,6 @@ const props = withDefaults(
 const SITE_URL = 'https://fanzines.app'
 
 const { locales, currentLocale } = useI18n()
-const localizedImage = useLocalizedImage()
 
 function urlForLocale(code: string, isDefault: boolean): string {
   if (isDefault) return `${SITE_URL}${props.path}`
@@ -61,7 +59,14 @@ const ogAlternateLocales = computed(() =>
     .map((item) => item.ogLocale)
 )
 const ogDescription = computed(() => props.socialDescription ?? props.description)
-const socialImage = computed(() => localizedImage(`${SITE_URL}/images/og-fanzines.webp`))
+const socialImage = computed(() => {
+  const locale = currentLocale.value
+  if (!locale || locale.isDefault) {
+    return `${SITE_URL}/images/og-fanzines.png`
+  }
+
+  return `${SITE_URL}/images/og-fanzines-${locale.code}.png`
+})
 </script>
 
 <template>
@@ -91,10 +96,14 @@ const socialImage = computed(() => localizedImage(`${SITE_URL}/images/og-fanzine
       :content="altLocale"
     />
     <meta property="og:image" :content="socialImage" />
+    <meta property="og:image:type" content="image/png" />
+    <meta property="og:image:width" content="1200" />
+    <meta property="og:image:height" content="630" />
     <meta property="og:image:alt" :content="imageAlt" />
     <meta name="twitter:card" content="summary_large_image" />
     <meta name="twitter:title" :content="socialTitle" />
     <meta name="twitter:description" :content="ogDescription" />
     <meta name="twitter:image" :content="socialImage" />
+    <meta name="twitter:image:alt" :content="imageAlt" />
   </Head>
 </template>

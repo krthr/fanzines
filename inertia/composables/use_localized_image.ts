@@ -1,6 +1,6 @@
 import { useI18n } from '~/composables/use_i18n'
 
-// Images with lettering in them (the editor screenshot, the fold guide, the social card)
+// Images with lettering in them (the editor screenshot, the fold guide)
 // have an English twin next to the Spanish original, named with an -en suffix.
 export function useLocalizedImage() {
   const { currentLocale } = useI18n()
