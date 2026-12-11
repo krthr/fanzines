@@ -4,8 +4,19 @@ import { Link } from '@adonisjs/inertia/vue'
 import { useI18n } from '~/composables/use_i18n'
 
 const props = defineProps<{
-  to: 'home' | 'editor' | 'zines' | 'templates' | 'guide' | 'login' | 'signup' | 'privacy' | 'terms'
+  to:
+    | 'home'
+    | 'editor'
+    | 'zines'
+    | 'zineEdit'
+    | 'templates'
+    | 'guide'
+    | 'login'
+    | 'signup'
+    | 'privacy'
+    | 'terms'
   locale?: string
+  zineId?: number
   qs?: Record<string, string | number | boolean>
 }>()
 
@@ -48,6 +59,22 @@ const isDefaultLocale = computed(() => resolvedLocale.value?.isDefault ?? false)
     v-else-if="to === 'zines'"
     route="localized.zines.index"
     :params="{ locale: targetCode }"
+    :qs="props.qs"
+  >
+    <slot />
+  </Link>
+  <Link
+    v-else-if="to === 'zineEdit' && props.zineId !== undefined && isDefaultLocale"
+    route="zines.edit"
+    :params="{ id: props.zineId }"
+    :qs="props.qs"
+  >
+    <slot />
+  </Link>
+  <Link
+    v-else-if="to === 'zineEdit' && props.zineId !== undefined"
+    route="localized.zines.edit"
+    :params="{ locale: targetCode, id: props.zineId }"
     :qs="props.qs"
   >
     <slot />

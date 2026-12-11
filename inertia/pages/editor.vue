@@ -36,7 +36,10 @@ onMounted(() => {
 
   <main class="editor-page">
     <ClientOnly>
-      <ZineEditor :initial-zine="props.zine" />
+      <ZineEditor
+        :key="props.zine ? `${props.zine.id}:${props.zine.version}` : 'local'"
+        :initial-zine="props.zine"
+      />
       <template #fallback>
         <div>
           <header class="ed-topbar">

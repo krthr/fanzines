@@ -36,19 +36,23 @@ function wrapTextLines(
     const candidate = `${current} ${words[i]}`
     if (ctx.measureText(candidate).width <= maxWidth) {
       current = candidate
-    } else {
-      lines.push(current)
-      current = words[i]
-      if (lines.length === maxLines - 1) {
-        break
-      }
+      continue
     }
+
+    if (lines.length === maxLines - 1) {
+      let truncated = `${current}…`
+      while (truncated.length > 1 && ctx.measureText(truncated).width > maxWidth) {
+        truncated = `${truncated.slice(0, -2).trimEnd()}…`
+      }
+      current = truncated
+      break
+    }
+
+    lines.push(current)
+    current = words[i]
   }
 
   lines.push(current)
-  if (lines.length > maxLines) {
-    lines.length = maxLines
-  }
   return lines
 }
 

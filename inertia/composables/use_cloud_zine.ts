@@ -71,7 +71,7 @@ function readXsrfToken(): string | null {
   return match ? decodeURIComponent(match[1]) : null
 }
 
-function buildJsonHeaders(): Record<string, string> {
+export function buildJsonHeaders(): Record<string, string> {
   const headers: Record<string, string> = {
     Accept: 'application/json',
   }
@@ -361,7 +361,11 @@ export function useCloudZine() {
     options: { silent?: boolean; forceNew?: boolean } = {}
   ): Promise<boolean> {
     if (activeSavePromise) {
-      return activeSavePromise
+      const previousResult = await activeSavePromise
+      if (!previousResult) return false
+      if (!options.forceNew && computeDocumentSignature(state.value) === lastSavedSignature) {
+        return true
+      }
     }
 
     clearAutosaveTimer()
@@ -453,9 +457,15 @@ export function useCloudZine() {
         if (needsCover) {
           lastSavedCoverSignature = coverSig
         }
-        saveStatus.value = 'saved'
 
-        if (!options.silent) {
+        const editedDuringSave = computeDocumentSignature(state.value) !== snapshotSig
+        if (editedDuringSave) {
+          saveStatus.value = 'dirty'
+        } else {
+          saveStatus.value = 'saved'
+        }
+
+        if (!options.silent && !editedDuringSave) {
           toast.add({
             title: wasNew ? t('zines.toast.savedNew') : t('zines.toast.saved'),
           })
@@ -478,7 +488,11 @@ export function useCloudZine() {
     }
 
     activeSavePromise = run()
-    return activeSavePromise
+    const ok = await activeSavePromise
+    if (ok && computeDocumentSignature(state.value) !== lastSavedSignature && saveStatus.value !== 'conflict') {
+      return saveToCloud({ silent: options.silent })
+    }
+    return ok
   }
 
   async function prepareGuestSignInHandoff(intent: PendingDraftIntent = 'save') {

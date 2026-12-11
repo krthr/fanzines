@@ -2,7 +2,7 @@
 import '~/css/editor.css'
 import { computed, onMounted, ref } from 'vue'
 import { Head } from '@inertiajs/vue3'
-import { Link, useRouter } from '@adonisjs/inertia/vue'
+import { useRouter } from '@adonisjs/inertia/vue'
 import type { Data } from '@generated/data'
 import FanzinesLayout from '~/layouts/fanzines.vue'
 import LocalizedLink from '~/components/localized_link.vue'
@@ -236,15 +236,15 @@ onMounted(() => {
           }}</span>
         </button>
 
-        <Link
+        <LocalizedLink
           v-if="publication.canManage"
-          route="zines.edit"
-          :params="{ id: publication.zineId }"
+          to="zineEdit"
+          :zine-id="publication.zineId"
           class="pub-btn-outline"
         >
           <Icon name="i-lucide-pencil" aria-hidden="true" />
           <span class="pub-btn-label">{{ t('reader.actions.edit') }}</span>
-        </Link>
+        </LocalizedLink>
       </div>
     </header>
 

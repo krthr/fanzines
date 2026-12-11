@@ -26,7 +26,7 @@ const props = defineProps<{
   }
 }>()
 
-const { t, locale, currentLocale } = useI18n()
+const { t } = useI18n()
 const router = useRouter()
 const toast = useZineToast()
 
@@ -192,12 +192,7 @@ function publicationBadge(zine: Data.Zine): { label: string; kind: string } {
           class="zine-card"
           :data-testid="`zine-card-${zine.id}`"
         >
-          <Link
-            v-if="currentLocale?.isDefault"
-            route="zines.edit"
-            :params="{ id: zine.id }"
-            class="zine-cover-link"
-          >
+          <LocalizedLink to="zineEdit" :zine-id="zine.id" class="zine-cover-link">
             <img
               v-if="zine.coverUrl"
               :src="zine.coverUrl"
@@ -209,35 +204,14 @@ function publicationBadge(zine: Data.Zine): { label: string; kind: string } {
               <Icon name="i-lucide-file-text" aria-hidden="true" />
               <span>{{ zine.title || t('zines.untitled') }}</span>
             </div>
-          </Link>
-          <Link
-            v-else
-            route="localized.zines.edit"
-            :params="{ locale, id: zine.id }"
-            class="zine-cover-link"
-          >
-            <img
-              v-if="zine.coverUrl"
-              :src="zine.coverUrl"
-              :alt="zine.title || t('zines.untitled')"
-              class="zine-cover-img"
-              loading="lazy"
-            />
-            <div v-else class="zine-cover-placeholder">
-              <Icon name="i-lucide-file-text" aria-hidden="true" />
-              <span>{{ zine.title || t('zines.untitled') }}</span>
-            </div>
-          </Link>
+          </LocalizedLink>
 
           <div class="zine-card-body">
             <div class="zine-card-head">
               <h2 class="zine-card-title">
-                <Link v-if="currentLocale?.isDefault" route="zines.edit" :params="{ id: zine.id }">
+                <LocalizedLink to="zineEdit" :zine-id="zine.id">
                   {{ zine.title || t('zines.untitled') }}
-                </Link>
-                <Link v-else route="localized.zines.edit" :params="{ locale, id: zine.id }">
-                  {{ zine.title || t('zines.untitled') }}
-                </Link>
+                </LocalizedLink>
               </h2>
 
               <DropdownMenu :items="cardMenuItems(zine)" side="bottom">

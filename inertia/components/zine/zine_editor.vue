@@ -213,6 +213,17 @@ const fileMenuItems = computed<DropdownItem[]>(() => {
         },
       })
     }
+    if (isCloudDraft.value || hasContent.value) {
+      items.push({
+        label: hasUnpublishedChanges.value
+          ? t('zines.share.updateShort')
+          : t('zines.actions.share'),
+        icon: 'i-lucide-share',
+        onSelect: () => {
+          void handleShareButton()
+        },
+      })
+    }
   } else {
     items.push({
       label: t('zines.actions.signInToSave'),
@@ -222,6 +233,15 @@ const fileMenuItems = computed<DropdownItem[]>(() => {
         void prepareGuestSignInHandoff('save')
       },
     })
+    if (hasContent.value) {
+      items.push({
+        label: t('zines.actions.share'),
+        icon: 'i-lucide-share',
+        onSelect: () => {
+          void handleShareButton()
+        },
+      })
+    }
   }
 
   items.push(

@@ -5,7 +5,7 @@ import type { Data } from '@generated/data'
 import Icon from '~/components/ui/icon.vue'
 import Modal from '~/components/ui/modal.vue'
 import ZineToggle from '~/components/zine/zine_toggle.vue'
-import { useCloudZine } from '~/composables/use_cloud_zine'
+import { buildJsonHeaders, useCloudZine } from '~/composables/use_cloud_zine'
 import { useI18n } from '~/composables/use_i18n'
 import { useZineStore } from '~/composables/use_zine_store'
 import { useZineToast } from '~/composables/use_zine_toast'
@@ -50,19 +50,6 @@ watch(open, (isOpen) => {
   allowDownload.value = cloudPublication.value?.allowDownloadFanzine ?? false
 })
 
-function readXsrfToken(): string | null {
-  if (typeof document === 'undefined') return null
-  const match = document.cookie.match(/(?:^|;\s*)XSRF-TOKEN=([^;]+)/)
-  return match ? decodeURIComponent(match[1]) : null
-}
-
-function buildHeaders(): Record<string, string> {
-  const headers: Record<string, string> = { Accept: 'application/json' }
-  const token = readXsrfToken()
-  if (token) headers['X-XSRF-TOKEN'] = token
-  return headers
-}
-
 async function handlePublish() {
   if (isPublishing.value || isTakenDown.value) return
   isPublishing.value = true
@@ -72,7 +59,7 @@ async function handlePublish() {
     // Ensure latest edits are saved to the cloud draft before snapshotting.
     if (!isCloudDraft.value || saveStatus.value !== 'saved') {
       const saved = await saveToCloud({ silent: true })
-      if (!saved || !cloudZineId.value) {
+      if (!saved || !cloudZineId.value || saveStatus.value !== 'saved') {
         errorMessage.value = t('zines.errors.saveFailed')
         return
       }
@@ -103,7 +90,7 @@ async function handlePublish() {
     const response = await fetch(`/zines/${cloudZineId.value}/publication`, {
       method: 'POST',
       credentials: 'same-origin',
-      headers: buildHeaders(),
+      headers: buildJsonHeaders(),
       body: form,
     })
 
@@ -113,10 +100,11 @@ async function handlePublish() {
       return
     }
 
+    const wasLive = isLive.value
     const json = (await response.json()) as { data: Data.ZinePublication }
     setPublication(json.data)
     toast.add({
-      title: isLive.value ? t('zines.share.updatedToast') : t('zines.share.publishedToast'),
+      title: wasLive ? t('zines.share.updatedToast') : t('zines.share.publishedToast'),
     })
   } catch {
     errorMessage.value = t('zines.share.publishFailed')
@@ -134,7 +122,7 @@ async function handleUnpublish() {
     const response = await fetch(`/zines/${cloudZineId.value}/publication`, {
       method: 'DELETE',
       credentials: 'same-origin',
-      headers: buildHeaders(),
+      headers: buildJsonHeaders(),
     })
 
     if (!response.ok) {
