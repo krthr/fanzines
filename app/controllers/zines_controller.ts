@@ -7,7 +7,6 @@ import drive from '@adonisjs/drive/services/main'
 import db from '@adonisjs/lucid/services/db'
 import FanzineDocument from '#fanzine/fanzine_document'
 import ImagePayload from '#fanzine/image_payload'
-import InvalidZinePayloadException from '#exceptions/invalid_zine_payload_exception'
 import ZineConflictException from '#exceptions/zine_conflict_exception'
 import ZineQuotaExceededException from '#exceptions/zine_quota_exceeded_exception'
 import Zine from '#models/zine'
@@ -72,7 +71,6 @@ export default class ZinesController {
       .related('zines')
       .query()
       .where('id', params.id)
-      .preload('assets')
       .preload('publication')
       .firstOrFail()
 
@@ -111,9 +109,7 @@ export default class ZinesController {
             .whereIn('sha256', [...referencedIds])
         : []
 
-    if (ownedAssets.length !== referencedIds.length) {
-      throw new InvalidZinePayloadException('One or more referenced image assets do not exist')
-    }
+    parsed = parsed.withVerifiedAssets(ownedAssets)
 
     let coverKey: string | null = null
     if (payload.cover?.tmpPath) {
@@ -159,10 +155,6 @@ export default class ZinesController {
         },
         { client: trx }
       )
-
-      if (ownedAssets.length > 0) {
-        await created.related('assets').sync(ownedAssets.map((asset) => asset.id))
-      }
 
       return created
     })
@@ -224,9 +216,7 @@ export default class ZinesController {
             .whereIn('sha256', [...referencedIds])
         : []
 
-    if (ownedAssets.length !== referencedIds.length) {
-      throw new InvalidZinePayloadException('One or more referenced image assets do not exist')
-    }
+    parsed = parsed.withVerifiedAssets(ownedAssets)
 
     const previousCoverKey = zine.coverKey
     let nextCoverKey = previousCoverKey
@@ -290,13 +280,6 @@ export default class ZinesController {
           .firstOrFail()
         throw new ZineConflictException(latest.version, latest.updatedAt.toISO()!)
       }
-
-      const boundZine = await Zine.query({ client: trx })
-        .where('id', zine.id)
-        .where('userId', user.id)
-        .firstOrFail()
-
-      await boundZine.related('assets').sync(ownedAssets.map((asset) => asset.id))
 
       if (uploadedNewCoverKey && previousCoverKey && previousCoverKey !== uploadedNewCoverKey) {
         trx.after('commit', async () => {

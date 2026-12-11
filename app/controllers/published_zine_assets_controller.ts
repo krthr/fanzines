@@ -1,12 +1,13 @@
 import type { HttpContext } from '@adonisjs/core/http'
 import drive from '@adonisjs/drive/services/main'
+import ZineAsset from '#models/zine_asset'
 import ZinePublication from '#models/zine_publication'
 import ZinePolicy from '#policies/zine_policy'
 
 export default class PublishedZineAssetsController {
   async show({ bouncer, params, response }: HttpContext) {
     // Global touch: public reader asset lookup by publicId, gated by ZinePolicy.viewPublished
-    // and restricted strictly to assets attached to zine_publication_assets.
+    // and restricted strictly to assets referenced in the published snapshot document.
     const publication = await ZinePublication.query()
       .where('publicId', params.publicId)
       .firstOrFail()
@@ -16,9 +17,12 @@ export default class PublishedZineAssetsController {
       return response.status(publication.isTakenDown() ? 410 : 404)
     }
 
-    const asset = await publication
-      .related('assets')
-      .query()
+    if (!publication.referencesAsset(params.sha256)) {
+      return response.notFound()
+    }
+
+    const asset = await ZineAsset.query()
+      .where('userId', publication.userId)
       .where('sha256', params.sha256)
       .firstOrFail()
 

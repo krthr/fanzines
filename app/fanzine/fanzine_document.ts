@@ -40,6 +40,13 @@ const EXT_TO_MIME: Record<string, AllowedAssetMimeType> = {
   gif: 'image/gif',
   avif: 'image/avif',
 }
+const MIME_TO_EXT: Record<AllowedAssetMimeType, string> = {
+  'image/png': 'png',
+  'image/jpeg': 'jpg',
+  'image/webp': 'webp',
+  'image/gif': 'gif',
+  'image/avif': 'avif',
+}
 
 const DEFAULT_PAGE_STYLE: ZinePageStyle = {
   backgroundColor: '#ffffff',
@@ -278,7 +285,36 @@ export default class FanzineDocument {
     )
   }
 
-  withSyncedAssetRecords(records: Record<string, ZineAssetRecord>): FanzineDocument {
+  withVerifiedAssets(
+    ownedAssets: ReadonlyArray<{
+      sha256: string
+      mimeType: string
+      bytes: number
+      naturalWidth: number | null
+      naturalHeight: number | null
+    }>
+  ): FanzineDocument {
+    const ownedByHash = new Map(ownedAssets.map((asset) => [asset.sha256, asset]))
+    const records: Record<string, ZineAssetRecord> = {}
+
+    for (const sha256 of this.#referencedAssetIds) {
+      const owned = ownedByHash.get(sha256)
+      if (!owned || !ALLOWED_MIME_SET.has(owned.mimeType)) {
+        throw new InvalidZinePayloadException('One or more referenced image assets do not exist')
+      }
+      const mimeType = owned.mimeType as AllowedAssetMimeType
+      const existingFileName = this.#value.assets[sha256]?.fileName
+      records[sha256] = {
+        id: sha256,
+        path: `assets/${sha256}.${MIME_TO_EXT[mimeType]}`,
+        mimeType,
+        bytes: owned.bytes,
+        ...(owned.naturalWidth ? { naturalWidth: owned.naturalWidth } : {}),
+        ...(owned.naturalHeight ? { naturalHeight: owned.naturalHeight } : {}),
+        ...(existingFileName ? { fileName: existingFileName } : {}),
+      }
+    }
+
     const updated: ZineDocumentV1 = {
       ...this.#value,
       assets: records,

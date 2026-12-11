@@ -1,9 +1,8 @@
 import { DateTime } from 'luxon'
-import { belongsTo, column, hasOne, manyToMany, scope } from '@adonisjs/lucid/orm'
-import type { BelongsTo, HasOne, ManyToMany } from '@adonisjs/lucid/types/relations'
+import { belongsTo, column, hasOne, scope } from '@adonisjs/lucid/orm'
+import type { BelongsTo, HasOne } from '@adonisjs/lucid/types/relations'
 import { ZineSchema } from '#database/schema'
 import User from '#models/user'
-import ZineAsset from '#models/zine_asset'
 import ZinePublication from '#models/zine_publication'
 import { ZinePublicationStatus } from '#values/zine_publication_status'
 import type { ZineDocumentV1 } from '../../types/fanzine.js'
@@ -23,13 +22,6 @@ export default class Zine extends ZineSchema {
   @hasOne(() => ZinePublication)
   declare publication: HasOne<typeof ZinePublication>
 
-  @manyToMany(() => ZineAsset, {
-    pivotTable: 'zine_draft_assets',
-    pivotForeignKey: 'zine_id',
-    pivotRelatedForeignKey: 'zine_asset_id',
-  })
-  declare assets: ManyToMany<typeof ZineAsset>
-
   static forUser = scope((query, userId: number) => {
     query.where('userId', userId)
   })
@@ -44,6 +36,10 @@ export default class Zine extends ZineSchema {
     }
 
     return this.version > this.publication.publishedVersion
+  }
+
+  referencesAsset(sha256: string): boolean {
+    return Object.hasOwn(this.document?.assets ?? {}, sha256)
   }
 
   touchUpdatedAt() {

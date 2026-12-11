@@ -114,24 +114,6 @@ export class ZineAssetSchema extends BaseModel {
   declare userId: number
 }
 
-export class ZineDraftAssetSchema extends BaseModel {
-  static $columns = ['zineAssetId', 'zineId'] as const
-  $columns = ZineDraftAssetSchema.$columns
-  @column()
-  declare zineAssetId: number
-  @column({ isPrimary: true })
-  declare zineId: number
-}
-
-export class ZinePublicationAssetSchema extends BaseModel {
-  static $columns = ['zineAssetId', 'zinePublicationId'] as const
-  $columns = ZinePublicationAssetSchema.$columns
-  @column()
-  declare zineAssetId: number
-  @column({ isPrimary: true })
-  declare zinePublicationId: number
-}
-
 export class ZinePublicationSchema extends BaseModel {
   static $columns = ['allowDownloadFanzine', 'authorName', 'coverKey', 'createdAt', 'description', 'document', 'id', 'locale', 'moderatedAt', 'moderatedByUserId', 'moderationReason', 'ogImageKey', 'publicId', 'publishedAt', 'publishedVersion', 'status', 'title', 'updatedAt', 'userId', 'visibility', 'zineId'] as const
   $columns = ZinePublicationSchema.$columns

@@ -77,9 +77,8 @@ test.group('Command zines:prune-assets', (group) => {
       elementCount: 2,
       filledPageCount: 1,
     })
-    await zine.related('assets').sync([usedInDraft.id])
 
-    const pub = await ZinePublication.create({
+    await ZinePublication.create({
       zineId: zine.id,
       userId: user.id,
       publicId: 'prune-test-pub-id-01',
@@ -91,7 +90,6 @@ test.group('Command zines:prune-assets', (group) => {
       document: createSampleZineDocument({ assetSha256: usedInPub.sha256 }),
       publishedAt: DateTime.now(),
     })
-    await pub.related('assets').sync([usedInPub.id])
 
     // Dry-run does not delete
     const dryRun = await ace.create(PruneZineAssets, ['--dry-run', '--json'])

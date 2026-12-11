@@ -10,7 +10,6 @@ export default class PublishedZinesController {
     // gated below by ZinePolicy.viewPublished (active snapshot, owner, or moderator).
     const publication = await ZinePublication.query()
       .where('publicId', params.publicId)
-      .preload('assets')
       .firstOrFail()
 
     const canView = await bouncer.with(ZinePolicy).allows('viewPublished', publication)

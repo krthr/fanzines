@@ -14,12 +14,7 @@ import { MAX_TITLE_LENGTH, MAX_ZINES_PER_USER } from '#values/zine_limits'
 export default class ZineDuplicatesController {
   async store({ auth, bouncer, i18n, params, response, session }: HttpContext) {
     const user = auth.getUserOrFail()
-    const source = await user
-      .related('zines')
-      .query()
-      .where('id', params.id)
-      .preload('assets')
-      .firstOrFail()
+    const source = await user.related('zines').query().where('id', params.id).firstOrFail()
 
     await bouncer.with(ZinePolicy).authorize('view', source)
     await bouncer.with(ZinePolicy).authorize('create')
@@ -65,7 +60,7 @@ export default class ZineDuplicatesController {
         })
       }
 
-      const duplicate = await Zine.create(
+      await Zine.create(
         {
           userId: user.id,
           title: copyTitle,
@@ -81,10 +76,6 @@ export default class ZineDuplicatesController {
         },
         { client: trx }
       )
-
-      if (source.assets.length > 0) {
-        await duplicate.related('assets').sync(source.assets.map((asset) => asset.id))
-      }
     })
 
     session.flash('success', i18n.t('zines.flash.duplicated'))

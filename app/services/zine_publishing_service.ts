@@ -66,9 +66,6 @@ export default class ZinePublishingService {
         await this.#deleteKeysQuietly(uploadedKeys)
       })
 
-      const draftAssets = await zine.related('assets').query().useTransaction(trx).select('id')
-      const assetIds = draftAssets.map((asset) => asset.id)
-
       const now = DateTime.now()
       let publication: ZinePublication
 
@@ -112,8 +109,6 @@ export default class ZinePublishingService {
           { client: trx }
         )
       }
-
-      await publication.related('assets').sync(assetIds)
 
       const staleKeys: string[] = []
       if (oldCoverKey && oldCoverKey !== nextCoverKey) {

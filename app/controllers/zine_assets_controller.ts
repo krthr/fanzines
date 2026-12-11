@@ -62,7 +62,15 @@ export default class ZineAssetsController {
 
     await bouncer.with(ZinePolicy).authorize('view', zine)
 
-    const asset = await zine.related('assets').query().where('sha256', params.sha256).firstOrFail()
+    if (!zine.referencesAsset(params.sha256)) {
+      return response.notFound()
+    }
+
+    const asset = await user
+      .related('zineAssets')
+      .query()
+      .where('sha256', params.sha256)
+      .firstOrFail()
 
     const stream = await drive.use().getStream(asset.storageKey)
     response.header('Content-Type', asset.mimeType)

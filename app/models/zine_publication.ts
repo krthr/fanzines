@@ -1,9 +1,8 @@
-import { belongsTo, column, manyToMany, scope } from '@adonisjs/lucid/orm'
-import type { BelongsTo, ManyToMany } from '@adonisjs/lucid/types/relations'
+import { belongsTo, column, scope } from '@adonisjs/lucid/orm'
+import type { BelongsTo } from '@adonisjs/lucid/types/relations'
 import { ZinePublicationSchema } from '#database/schema'
 import User from '#models/user'
 import Zine from '#models/zine'
-import ZineAsset from '#models/zine_asset'
 import { ZinePublicationStatus } from '#values/zine_publication_status'
 import { ZineVisibility } from '#values/zine_visibility'
 import type { ZineDocumentV1 } from '../../types/fanzine.js'
@@ -31,13 +30,6 @@ export default class ZinePublication extends ZinePublicationSchema {
   @belongsTo(() => User, { foreignKey: 'moderatedByUserId' })
   declare moderatedBy: BelongsTo<typeof User>
 
-  @manyToMany(() => ZineAsset, {
-    pivotTable: 'zine_publication_assets',
-    pivotForeignKey: 'zine_publication_id',
-    pivotRelatedForeignKey: 'zine_asset_id',
-  })
-  declare assets: ManyToMany<typeof ZineAsset>
-
   static active = scope((query) => {
     query.where('status', ZinePublicationStatus.ACTIVE)
   })
@@ -56,5 +48,9 @@ export default class ZinePublication extends ZinePublicationSchema {
 
   isIndexable(): boolean {
     return this.isPubliclyReadable() && this.visibility === ZineVisibility.PUBLIC
+  }
+
+  referencesAsset(sha256: string): boolean {
+    return Object.hasOwn(this.document?.assets ?? {}, sha256)
   }
 }

@@ -51,10 +51,8 @@ export default class ZineTransformer extends BaseTransformer<Zine> {
     const base = await this.toObject(ctx)
     const assetUrls: Record<string, string> = {}
 
-    if (Array.isArray(this.resource.assets)) {
-      for (const asset of this.resource.assets) {
-        assetUrls[asset.sha256] = `/zines/${this.resource.id}/assets/${asset.sha256}`
-      }
+    for (const sha256 of Object.keys(this.resource.document?.assets ?? {})) {
+      assetUrls[sha256] = `/zines/${this.resource.id}/assets/${sha256}`
     }
 
     return {
