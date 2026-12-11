@@ -130,7 +130,7 @@ async function fetchRawBrowserAssetBytes(src: string): Promise<Uint8Array<ArrayB
   return new Uint8Array(await response.arrayBuffer())
 }
 
-async function resolveBrowserAssetBytes(src: string): Promise<Uint8Array<ArrayBuffer>> {
+export async function resolveBrowserAssetBytes(src: string): Promise<Uint8Array<ArrayBuffer>> {
   const rawBytes = await fetchRawBrowserAssetBytes(src)
   if (detectImageMime(rawBytes)) {
     return rawBytes
@@ -156,7 +156,7 @@ function canvasToPreviewBlob(canvas: HTMLCanvasElement): Promise<Blob | null> {
   })
 }
 
-async function renderCoverPreview(state: ZineState): Promise<FanzinePreviewData | null> {
+export async function renderCoverPreview(state: ZineState): Promise<FanzinePreviewData | null> {
   if (typeof window === 'undefined') return null
 
   const coverElements = state.pageElementIds['front-cover']
@@ -207,10 +207,16 @@ export type ExportFanzineResult = {
   hasPreview: boolean
 }
 
-export async function exportZineToFanzineFile(
+export async function packZineStateToBytes(
   state: ZineState,
-  options: { locale?: string; filename?: string } = {}
-): Promise<ExportFanzineResult> {
+  options: { locale?: string } = {}
+): Promise<{
+  bytes: Uint8Array<ArrayBuffer>
+  filename: string
+  assetCount: number
+  elementCount: number
+  hasPreview: boolean
+}> {
   if (typeof window === 'undefined') {
     throw new FanzineFileError('INVALID_ARCHIVE', 'Export is only available in the browser')
   }
@@ -223,16 +229,32 @@ export async function exportZineToFanzineFile(
     preview,
   })
   const archiveBytes = await packFanzineArchive(pkg)
-  const filename = options.filename ?? buildFanzineFilename(pkg.document.metadata.title)
-
-  triggerBlobDownload(new Blob([archiveBytes], { type: FANZINE_MIME_TYPE }), filename)
+  const filename = buildFanzineFilename(pkg.document.metadata.title)
 
   return {
+    bytes: archiveBytes,
     filename,
-    bytes: archiveBytes.byteLength,
     assetCount: pkg.manifest.assetCount,
     elementCount: pkg.manifest.elementCount,
     hasPreview: Boolean(pkg.preview),
+  }
+}
+
+export async function exportZineToFanzineFile(
+  state: ZineState,
+  options: { locale?: string; filename?: string } = {}
+): Promise<ExportFanzineResult> {
+  const packed = await packZineStateToBytes(state, { locale: options.locale })
+  const filename = options.filename ?? packed.filename
+
+  triggerBlobDownload(new Blob([packed.bytes], { type: FANZINE_MIME_TYPE }), filename)
+
+  return {
+    filename,
+    bytes: packed.bytes.byteLength,
+    assetCount: packed.assetCount,
+    elementCount: packed.elementCount,
+    hasPreview: packed.hasPreview,
   }
 }
 

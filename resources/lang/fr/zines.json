@@ -1,0 +1,131 @@
+{
+  "untitled": "Fanzine sans titre",
+  "copyTitle": "{title} (copie)",
+  "nav": {
+    "myFanzines": "Mes fanzines",
+    "moderation": "Modération"
+  },
+  "page": {
+    "headTitle": "Mes fanzines | Fanzines",
+    "kicker": "Brouillons cloud",
+    "title": "Mes fanzines"
+  },
+  "quota": {
+    "label": "Quota de stockage cloud",
+    "summary": "{used}/{max} fanzines · {bytes} / {maxBytes}"
+  },
+  "empty": {
+    "title": "Aucun fanzine enregistré",
+    "description": "Créez un fanzine de 8 pages de zéro ou choisissez un modèle, puis enregistrez-le pour le retrouver sur tous vos appareils."
+  },
+  "card": {
+    "pages": "{filled}/{total} pages"
+  },
+  "status": {
+    "draft": "Brouillon privé",
+    "shared": "Lien partagé",
+    "unpublished": "Dépublié",
+    "unpublishedChanges": "Modifications non publiées",
+    "takenDown": "Retiré"
+  },
+  "saveStatus": {
+    "saved": "Enregistré",
+    "saving": "Enregistrement…",
+    "unsaved": "Non enregistré",
+    "error": "Échec",
+    "conflict": "Conflit"
+  },
+  "actions": {
+    "newFanzine": "Nouveau fanzine",
+    "browseTemplates": "Voir les modèles",
+    "saveToCloud": "Enregistrer dans le cloud",
+    "saveNow": "Enregistrer",
+    "saveCopy": "Enregistrer une copie",
+    "signInToSave": "Se connecter pour enregistrer",
+    "retrySave": "Réessayer",
+    "share": "Partager",
+    "rename": "Renommer",
+    "duplicate": "Dupliquer",
+    "copyLink": "Copier le lien",
+    "viewLink": "Ouvrir le lien",
+    "delete": "Supprimer",
+    "cancel": "Annuler",
+    "close": "Fermer",
+    "saveName": "Enregistrer le nom",
+    "confirmDelete": "Supprimer le fanzine",
+    "more": "Plus d'options"
+  },
+  "renameModal": {
+    "title": "Renommer le fanzine",
+    "label": "Titre du fanzine"
+  },
+  "deleteModal": {
+    "title": "Supprimer le fanzine ?",
+    "description": "« {title} » et tout lien de partage publié seront définitivement supprimés."
+  },
+  "conflict": {
+    "title": "Modifié dans un autre onglet",
+    "description": "Une version plus récente de ce fanzine a été enregistrée ailleurs. Rechargez la dernière version ou enregistrez vos modifications comme nouvelle copie.",
+    "reloadLatest": "Recharger la dernière version",
+    "saveAsCopy": "Enregistrer mes modifications en copie"
+  },
+  "share": {
+    "title": "Partager le fanzine numérique",
+    "subtitle": "Publiez un instantané de votre fanzine via un lien non répertorié. Vos modifications suivantes restent privées jusqu'à la mise à jour du lien.",
+    "unlistedBadge": "Lien non répertorié",
+    "unlistedHint": "Toute personne disposant de ce lien peut lire et imprimer le fanzine. Les liens non répertoriés sont masqués aux moteurs de recherche (noindex).",
+    "linkLabel": "Lien de partage du fanzine",
+    "copy": "Copier",
+    "copied": "Copié",
+    "openReader": "Ouvrir le lecteur numérique",
+    "publish": "Publier le lien",
+    "publishing": "Publication…",
+    "updateSnapshot": "Mettre à jour la version publiée",
+    "updateShort": "Mettre à jour",
+    "unpublish": "Dépublier",
+    "unpublishing": "Dépublication…",
+    "publishedToast": "Lien de partage publié",
+    "updatedToast": "Version publiée mise à jour",
+    "unpublishedToast": "Fanzine dépublié",
+    "linkCopied": "Lien copié",
+    "copyFailed": "Impossible de copier le lien",
+    "publishFailed": "Impossible de publier ce fanzine",
+    "unpublishFailed": "Impossible de dépublier ce fanzine",
+    "takenDownTitle": "Retiré par la modération",
+    "takenDownBody": "Ce fanzine n'est plus accessible publiquement et ne peut pas être republié.",
+    "fields": {
+      "title": "Titre",
+      "author": "Nom d'auteur (optionnel)",
+      "authorPlaceholder": "Votre nom ou pseudo",
+      "description": "Courte description (optionnelle)",
+      "descriptionPlaceholder": "De quoi parle ce fanzine ?",
+      "allowDownload": "Autoriser le téléchargement .fanzine et le remix",
+      "allowDownloadHint": "Les lecteurs peuvent toujours imprimer le PDF. Activez cette option pour autoriser le téléchargement du fichier .fanzine ou son remix dans l'éditeur."
+    }
+  },
+  "toast": {
+    "savedNew": "Enregistré dans vos fanzines",
+    "saved": "Brouillon enregistré"
+  },
+  "flash": {
+    "created": "Fanzine enregistré sur votre compte",
+    "renamed": "Fanzine renommé",
+    "duplicated": "Fanzine dupliqué",
+    "deleted": "Fanzine supprimé",
+    "unpublished": "Fanzine dépublié"
+  },
+  "errors": {
+    "saveTitle": "Impossible d'enregistrer",
+    "saveFailed": "Impossible d'enregistrer votre brouillon pour le moment.",
+    "handoffFailed": "Impossible de préparer votre brouillon avant la connexion.",
+    "uploadFailed": "Impossible d'envoyer l'image.",
+    "maxZinesReached": "Vous avez atteint la limite de {max} fanzines enregistrés.",
+    "storageQuotaExceeded": "Vous avez atteint votre limite de stockage cloud."
+  },
+  "pagination": {
+    "label": "Pagination des fanzines",
+    "previous": "Précédent",
+    "next": "Suivant",
+    "indicator": "Page {current} sur {total}"
+  }
+}

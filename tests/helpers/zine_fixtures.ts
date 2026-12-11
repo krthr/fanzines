@@ -1,0 +1,120 @@
+import type { ZineDocumentV1 } from '../../types/fanzine.js'
+
+export async function getXsrfHeader(browserContext: {
+  cookies: () => Promise<Array<{ name: string; value: string }>>
+}): Promise<Record<string, string>> {
+  const cookies = await browserContext.cookies()
+  const xsrf = cookies.find((cookie) => cookie.name === 'XSRF-TOKEN')
+  return {
+    Accept: 'application/json',
+    ...(xsrf ? { 'X-XSRF-TOKEN': decodeURIComponent(xsrf.value) } : {}),
+  }
+}
+
+// Valid 1x1 red PNG
+export const TINY_PNG_BYTES = Buffer.from(
+  'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg==',
+  'base64'
+)
+
+// Minimal valid JPEG containing an APP1 EXIF segment ("Exif\0\0GPS_SECRET") before SOF0 (1x1)
+export function createJpegWithExifBytes(): Uint8Array {
+  const exifPayload = Buffer.from('Exif\0\0FAKE_GPS_COORDINATES_42', 'ascii')
+  const app1Length = exifPayload.length + 2
+  const app1 = Buffer.concat([
+    Buffer.from([0xff, 0xe1, (app1Length >> 8) & 0xff, app1Length & 0xff]),
+    exifPayload,
+  ])
+
+  // SOF0 1x1 baseline + SOS + EOI
+  const sof0 = Buffer.from([
+    0xff, 0xc0, 0x00, 0x0b, 0x08, 0x00, 0x01, 0x00, 0x01, 0x01, 0x01, 0x11, 0x00,
+  ])
+  const sosAndData = Buffer.from([0xff, 0xda, 0x00, 0x08, 0x01, 0x01, 0x00, 0x00, 0x3f, 0x00, 0x00])
+  const eoi = Buffer.from([0xff, 0xd9])
+
+  return new Uint8Array(Buffer.concat([Buffer.from([0xff, 0xd8]), app1, sof0, sosAndData, eoi]))
+}
+
+export function createSampleZineDocument(
+  options: {
+    title?: string
+    coverText?: string
+    assetSha256?: string
+  } = {}
+): ZineDocumentV1 {
+  const now = new Date().toISOString()
+  const coverElements: ZineDocumentV1['pages'][number]['elements'] = [
+    {
+      id: 'title-1',
+      type: 'text',
+      text: options.coverText ?? 'Hello Zine',
+      x: 40,
+      y: 60,
+      width: 400,
+      height: 120,
+      rotation: 0,
+      opacity: 1,
+      fontFamily: 'Anton',
+      fontSize: 48,
+      fontStyle: 'normal',
+      fill: '#0b0a09',
+      align: 'left',
+      lineHeight: 1.2,
+    },
+  ]
+
+  const assets: ZineDocumentV1['assets'] = {}
+  if (options.assetSha256) {
+    coverElements.push({
+      id: 'img-1',
+      type: 'image',
+      src: `asset://${options.assetSha256}`,
+      naturalWidth: 1,
+      naturalHeight: 1,
+      x: 50,
+      y: 220,
+      width: 200,
+      height: 200,
+      rotation: 0,
+      opacity: 1,
+    })
+    assets[options.assetSha256] = {
+      id: options.assetSha256,
+      path: `assets/${options.assetSha256}.png`,
+      mimeType: 'image/png',
+      bytes: TINY_PNG_BYTES.byteLength,
+      naturalWidth: 1,
+      naturalHeight: 1,
+    }
+  }
+
+  return {
+    schemaVersion: 1,
+    format: 'mini-8',
+    paperSize: 'a4',
+    pageUnits: { width: 1000, height: 1000 * (105 / 74.25) },
+    metadata: {
+      title: options.title ?? 'Test Zine',
+      createdAt: now,
+      updatedAt: now,
+      locale: 'en',
+    },
+    print: { guides: true, safeMargins: true },
+    pages: [
+      {
+        id: 'front-cover',
+        style: { backgroundColor: '#ffffff', texture: 'none' },
+        elements: coverElements,
+      },
+      { id: 'p1', style: { backgroundColor: '#ffffff', texture: 'none' }, elements: [] },
+      { id: 'p2', style: { backgroundColor: '#ffffff', texture: 'none' }, elements: [] },
+      { id: 'p3', style: { backgroundColor: '#ffffff', texture: 'none' }, elements: [] },
+      { id: 'p4', style: { backgroundColor: '#ffffff', texture: 'none' }, elements: [] },
+      { id: 'p5', style: { backgroundColor: '#ffffff', texture: 'none' }, elements: [] },
+      { id: 'p6', style: { backgroundColor: '#ffffff', texture: 'none' }, elements: [] },
+      { id: 'back-cover', style: { backgroundColor: '#ffffff', texture: 'none' }, elements: [] },
+    ],
+    assets,
+  }
+}

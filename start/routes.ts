@@ -10,8 +10,17 @@
 import router from '@adonisjs/core/services/router'
 import { controllers } from '#generated/controllers'
 import { middleware } from '#start/kernel'
+import {
+  publicZineReadThrottle,
+  zineAssetUploadThrottle,
+  zinePublishThrottle,
+  zineWriteThrottle,
+} from '#start/limiter'
 import { LOCALE_MATCHER } from '#values/locales'
 import { SOCIAL_PROVIDER_MATCHER } from '#values/social_providers'
+
+const SHA256_MATCHER = /^[0-9a-f]{64}$/
+const PUBLIC_ID_MATCHER = /^[A-Za-z0-9_-]{8,32}$/
 
 router.get('/health', ({ response }) => response.ok({ status: 'ok' })).as('health')
 
@@ -41,10 +50,78 @@ router
   })
   .where('provider', SOCIAL_PROVIDER_MATCHER)
 
+// Cloud drafts & assets (authenticated, owner-scoped)
+router
+  .resource('zines', controllers.Zines)
+  .only(['index', 'edit', 'store', 'update', 'destroy'])
+  .where('id', router.matchers.number())
+  .use('*', middleware.auth())
+  .use(['store', 'update', 'destroy'], zineWriteThrottle)
+
+router
+  .post('/zines/:id/duplicates', [controllers.ZineDuplicates, 'store'])
+  .where('id', router.matchers.number())
+  .use([middleware.auth(), zineWriteThrottle])
+
+router
+  .get('/zines/:id/cover', [controllers.ZineCovers, 'show'])
+  .where('id', router.matchers.number())
+  .use(middleware.auth())
+
+router
+  .post('/zine-assets', [controllers.ZineAssets, 'store'])
+  .use([middleware.auth(), zineAssetUploadThrottle])
+
+router
+  .get('/zines/:zine_id/assets/:sha256', [controllers.ZineAssets, 'show'])
+  .where('zine_id', router.matchers.number())
+  .where('sha256', SHA256_MATCHER)
+  .use(middleware.auth())
+
+router
+  .group(() => {
+    router
+      .post('/zines/:zine_id/publication', [controllers.ZinePublications, 'store'])
+      .use(zinePublishThrottle)
+    router
+      .patch('/zines/:zine_id/publication', [controllers.ZinePublications, 'update'])
+      .use(zineWriteThrottle)
+    router
+      .delete('/zines/:zine_id/publication', [controllers.ZinePublications, 'destroy'])
+      .use(zineWriteThrottle)
+  })
+  .where('zine_id', router.matchers.number())
+  .use(middleware.auth())
+
+// Public shareable digital zine reader & assets
+router
+  .group(() => {
+    router.get('/z/:publicId', [controllers.PublishedZines, 'show'])
+    router
+      .get('/z/:publicId/assets/:sha256', [controllers.PublishedZineAssets, 'show'])
+      .where('sha256', SHA256_MATCHER)
+    router.get('/z/:publicId/cover', [controllers.PublishedZineCovers, 'show'])
+    router.get('/z/:publicId/og.png', [controllers.PublishedZineOgImages])
+  })
+  .where('publicId', PUBLIC_ID_MATCHER)
+  .use(publicZineReadThrottle)
+
+// Admin moderation
+router
+  .group(() => {
+    router.get('/zines', [controllers.ZineModerations, 'index'])
+    router
+      .post('/zines/:id/moderation', [controllers.ZineModerations, 'store'])
+      .where('id', router.matchers.number())
+  })
+  .prefix('/admin')
+  .use([middleware.auth(), middleware.authorize('admin.moderateZines')])
+
 router
   .group(() => {
     router.on('/').redirect('home', {}, { status: 301 })
     router.on('/editor').redirect('editor', {}, { status: 301 })
+    router.on('/zines').redirect('zines.index', {}, { status: 301 })
     router.on('/templates').redirect('templates', {}, { status: 301 })
     router.on('/plantillas').redirect('templates', {}, { status: 301 })
     router.on('/guide').redirect('guide', {}, { status: 301 })
@@ -76,6 +153,15 @@ router
     router.on('/guide').renderInertia('guide', {}).as('guide')
     router.on('/privacy').renderInertia('legal/privacy', {}).as('privacy')
     router.on('/terms').renderInertia('legal/terms', {}).as('terms')
+
+    router
+      .group(() => {
+        router.get('/zines', [controllers.Zines, 'index'])
+        router
+          .get('/zines/:id/edit', [controllers.Zines, 'edit'])
+          .where('id', router.matchers.number())
+      })
+      .use(middleware.auth())
 
     router
       .group(() => {

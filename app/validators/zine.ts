@@ -1,0 +1,32 @@
+import vine from '@vinejs/vine'
+import { MAX_TITLE_LENGTH } from '#values/zine_limits'
+
+export const listZinesValidator = vine.create({
+  page: vine.number().positive().withoutDecimals().optional(),
+  perPage: vine.number().range([1, 50]).withoutDecimals().optional(),
+})
+
+export const createZineValidator = vine.create({
+  title: vine.string().trim().maxLength(MAX_TITLE_LENGTH).nullable().optional(),
+  locale: vine.string().trim().maxLength(10).nullable().optional(),
+  document: vine.any(),
+  cover: vine
+    .file({
+      size: '2mb',
+      extnames: ['webp', 'png'],
+    })
+    .optional(),
+})
+
+export const updateZineValidator = vine.create({
+  expectedVersion: vine.number().positive().withoutDecimals().optional(),
+  title: vine.string().trim().maxLength(MAX_TITLE_LENGTH).nullable().optional(),
+  locale: vine.string().trim().maxLength(10).nullable().optional(),
+  document: vine.any().optional(),
+  cover: vine
+    .file({
+      size: '2mb',
+      extnames: ['webp', 'png'],
+    })
+    .optional(),
+})

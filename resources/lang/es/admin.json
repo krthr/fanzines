@@ -1,0 +1,25 @@
+{
+  "zines": {
+    "headTitle": "Moderación de fanzines | Fanzines",
+    "kicker": "Administración",
+    "title": "Fanzines publicados",
+    "searchPlaceholder": "Buscar por título o ID…",
+    "reasonPlaceholder": "Motivo (opcional)",
+    "empty": "No hay fanzines publicados con este filtro.",
+    "filters": {
+      "all": "Todos los estados",
+      "active": "Activos",
+      "takenDown": "Retirados",
+      "apply": "Filtrar"
+    },
+    "actions": {
+      "inspect": "Inspeccionar",
+      "takeDown": "Retirar",
+      "restore": "Restaurar a despublicado"
+    },
+    "flash": {
+      "takenDown": "Fanzine retirado",
+      "restored": "Fanzine restaurado a despublicado"
+    }
+  }
+}

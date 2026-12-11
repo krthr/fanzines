@@ -8,12 +8,6 @@ export type { Route, Path } from './schema.d.ts'
 const placeholder: any = {}
 
 const routes = {
-  'drive.fs.serve': {
-    methods: ["GET","HEAD"],
-    pattern: '/uploads/*',
-    tokens: [[0,"uploads"],[2,"*"]],
-    types: placeholder as Registry['drive.fs.serve']['types'],
-  },
   'health': {
     methods: ["GET","HEAD"],
     pattern: '/health',
@@ -86,6 +80,114 @@ const routes = {
     tokens: [[0,"oauth"],[1,"provider"],[0,"callback"]],
     types: placeholder as Registry['social_auth.callback']['types'],
   },
+  'zines.index': {
+    methods: ["GET","HEAD"],
+    pattern: '/zines',
+    tokens: [[0,"zines"]],
+    types: placeholder as Registry['zines.index']['types'],
+  },
+  'zines.store': {
+    methods: ["POST"],
+    pattern: '/zines',
+    tokens: [[0,"zines"]],
+    types: placeholder as Registry['zines.store']['types'],
+  },
+  'zines.edit': {
+    methods: ["GET","HEAD"],
+    pattern: '/zines/:id/edit',
+    tokens: [[0,"zines"],[1,"id"],[0,"edit"]],
+    types: placeholder as Registry['zines.edit']['types'],
+  },
+  'zines.update': {
+    methods: ["PUT","PATCH"],
+    pattern: '/zines/:id',
+    tokens: [[0,"zines"],[1,"id"]],
+    types: placeholder as Registry['zines.update']['types'],
+  },
+  'zines.destroy': {
+    methods: ["DELETE"],
+    pattern: '/zines/:id',
+    tokens: [[0,"zines"],[1,"id"]],
+    types: placeholder as Registry['zines.destroy']['types'],
+  },
+  'zine_duplicates.store': {
+    methods: ["POST"],
+    pattern: '/zines/:id/duplicates',
+    tokens: [[0,"zines"],[1,"id"],[0,"duplicates"]],
+    types: placeholder as Registry['zine_duplicates.store']['types'],
+  },
+  'zine_covers.show': {
+    methods: ["GET","HEAD"],
+    pattern: '/zines/:id/cover',
+    tokens: [[0,"zines"],[1,"id"],[0,"cover"]],
+    types: placeholder as Registry['zine_covers.show']['types'],
+  },
+  'zine_assets.store': {
+    methods: ["POST"],
+    pattern: '/zine-assets',
+    tokens: [[0,"zine-assets"]],
+    types: placeholder as Registry['zine_assets.store']['types'],
+  },
+  'zine_assets.show': {
+    methods: ["GET","HEAD"],
+    pattern: '/zines/:zine_id/assets/:sha256',
+    tokens: [[0,"zines"],[1,"zine_id"],[0,"assets"],[1,"sha256"]],
+    types: placeholder as Registry['zine_assets.show']['types'],
+  },
+  'zine_publications.store': {
+    methods: ["POST"],
+    pattern: '/zines/:zine_id/publication',
+    tokens: [[0,"zines"],[1,"zine_id"],[0,"publication"]],
+    types: placeholder as Registry['zine_publications.store']['types'],
+  },
+  'zine_publications.update': {
+    methods: ["PATCH"],
+    pattern: '/zines/:zine_id/publication',
+    tokens: [[0,"zines"],[1,"zine_id"],[0,"publication"]],
+    types: placeholder as Registry['zine_publications.update']['types'],
+  },
+  'zine_publications.destroy': {
+    methods: ["DELETE"],
+    pattern: '/zines/:zine_id/publication',
+    tokens: [[0,"zines"],[1,"zine_id"],[0,"publication"]],
+    types: placeholder as Registry['zine_publications.destroy']['types'],
+  },
+  'published_zines.show': {
+    methods: ["GET","HEAD"],
+    pattern: '/z/:publicId',
+    tokens: [[0,"z"],[1,"publicId"]],
+    types: placeholder as Registry['published_zines.show']['types'],
+  },
+  'published_zine_assets.show': {
+    methods: ["GET","HEAD"],
+    pattern: '/z/:publicId/assets/:sha256',
+    tokens: [[0,"z"],[1,"publicId"],[0,"assets"],[1,"sha256"]],
+    types: placeholder as Registry['published_zine_assets.show']['types'],
+  },
+  'published_zine_covers.show': {
+    methods: ["GET","HEAD"],
+    pattern: '/z/:publicId/cover',
+    tokens: [[0,"z"],[1,"publicId"],[0,"cover"]],
+    types: placeholder as Registry['published_zine_covers.show']['types'],
+  },
+  'published_zine_og_images': {
+    methods: ["GET","HEAD"],
+    pattern: '/z/:publicId/og.png',
+    tokens: [[0,"z"],[1,"publicId"],[0,"og.png"]],
+    types: placeholder as Registry['published_zine_og_images']['types'],
+  },
+  'zine_moderations.index': {
+    methods: ["GET","HEAD"],
+    pattern: '/admin/zines',
+    tokens: [[0,"admin"],[0,"zines"]],
+    types: placeholder as Registry['zine_moderations.index']['types'],
+  },
+  'zine_moderations.store': {
+    methods: ["POST"],
+    pattern: '/admin/zines/:id/moderation',
+    tokens: [[0,"admin"],[0,"zines"],[1,"id"],[0,"moderation"]],
+    types: placeholder as Registry['zine_moderations.store']['types'],
+  },
   'localized.home': {
     methods: ["GET","HEAD"],
     pattern: '/:locale',
@@ -121,6 +223,18 @@ const routes = {
     pattern: '/:locale/terms',
     tokens: [[1,"locale"],[0,"terms"]],
     types: placeholder as Registry['localized.terms']['types'],
+  },
+  'localized.zines.index': {
+    methods: ["GET","HEAD"],
+    pattern: '/:locale/zines',
+    tokens: [[1,"locale"],[0,"zines"]],
+    types: placeholder as Registry['localized.zines.index']['types'],
+  },
+  'localized.zines.edit': {
+    methods: ["GET","HEAD"],
+    pattern: '/:locale/zines/:id/edit',
+    tokens: [[1,"locale"],[0,"zines"],[1,"id"],[0,"edit"]],
+    types: placeholder as Registry['localized.zines.edit']['types'],
   },
   'localized.sessions.create': {
     methods: ["GET","HEAD"],

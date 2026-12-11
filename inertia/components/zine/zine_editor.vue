@@ -1,5 +1,8 @@
 <script setup lang="ts">
 import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue'
+import { usePage } from '@inertiajs/vue3'
+import { useRouter } from '@adonisjs/inertia/vue'
+import type { Data } from '@generated/data'
 import { useI18n } from '~/composables/use_i18n'
 import { useLocalizedImage } from '~/composables/use_localized_image'
 import LocaleSwitch from '~/components/locale_switch.vue'
@@ -13,6 +16,7 @@ import PageStrip from '~/components/zine/page_strip.vue'
 import PagesSidebar from '~/components/zine/pages_sidebar.vue'
 import PdfReadyDialog from '~/components/zine/pdf_ready_dialog.vue'
 import ReviewPanel from '~/components/zine/review_panel.vue'
+import ShareZineModal from '~/components/zine/share_zine_modal.vue'
 import SheetPreview from '~/components/zine/sheet_preview.vue'
 import ReplaceConfirmModal from '~/components/zine/replace_confirm_modal.vue'
 import TemplatesModal from '~/components/zine/templates_modal.vue'
@@ -23,6 +27,8 @@ import AddShapeMenu from '~/components/zine/add_shape_menu.vue'
 import DropdownMenu, { type DropdownItem } from '~/components/ui/dropdown_menu.vue'
 import Icon from '~/components/ui/icon.vue'
 import Drawer from '~/components/ui/drawer.vue'
+import Modal from '~/components/ui/modal.vue'
+import { useCloudZine } from '~/composables/use_cloud_zine'
 import { PAGE_IDS, isFillableShapeElement, type ShapeKind } from '~/types/zine'
 import { getSocialSlideSize } from '~/utils/export_social'
 import { PANEL_SIZE_LABEL, READING_SPREADS } from '~/utils/zine_layout'
@@ -53,8 +59,17 @@ import { resolveStarterTemplateId, useZineTemplates } from '~/composables/use_zi
 type TextInputMethod = 'canvas_dock' | 'empty_state_link' | 'mobile_bar'
 type ShapeInputMethod = 'canvas_dock' | 'mobile_bar'
 
+const props = defineProps<{
+  initialZine?: Data.Zine.Variants['forEditor']
+}>()
+
+const page = usePage()
+const router = useRouter()
+const currentUser = computed(() => page.props.user)
+
 const {
   state,
+  hasContent,
   currentPageElements,
   elementCount,
   selectedElement,
@@ -64,7 +79,36 @@ const {
   resetZine,
 } = useZineStore()
 
-const { t } = useI18n()
+const { t, locale, currentLocale } = useI18n()
+const {
+  cloudZineId,
+  cloudPublication,
+  isCloudDraft,
+  hasUnpublishedChanges,
+  saveStatus,
+  conflictInfo,
+  isSaving,
+  isStartingHandoff,
+  hydrateCloudZine,
+  resetCloudContext,
+  setTitle,
+  markDirtyAndScheduleAutosave,
+  saveToCloud,
+  prepareGuestSignInHandoff,
+  consumePendingHandoff,
+  clearAutosaveTimer,
+} = useCloudZine()
+const isShareModalOpen = ref(false)
+const isConflictModalOpen = computed({
+  get: () => conflictInfo.value !== null,
+  set: (value) => {
+    if (!value) conflictInfo.value = null
+  },
+})
+const zineTitle = computed({
+  get: () => state.value.documentMeta?.title ?? '',
+  set: (value: string) => setTitle(value),
+})
 const localizedImage = useLocalizedImage()
 const { canInstall, promptInstall } = usePwa()
 const { pageLabel, pagePlace } = useZinePageLabels()
@@ -136,20 +180,125 @@ let removeDesktopMediaQueryListener: (() => void) | null = null
 let unsubscribeLaunchFiles: (() => void) | null = null
 let preloadedFoldGuideImage: HTMLImageElement | null = null
 
-const fileMenuItems = computed<DropdownItem[]>(() => [
-  {
-    label: t('editor.file.open'),
-    icon: 'i-lucide-folder-open',
-    onSelect: () => openFanzinePicker('topbar_menu'),
-  },
-  {
-    label: t('editor.file.save'),
-    icon: 'i-lucide-save',
-    onSelect: () => {
-      void exportFanzine('topbar_menu')
+const fileMenuItems = computed<DropdownItem[]>(() => {
+  const items: DropdownItem[] = []
+
+  if (currentUser.value) {
+    items.push({
+      label: t('zines.nav.myFanzines'),
+      icon: 'i-lucide-book-open',
+      onSelect: () => {
+        if (currentLocale.value?.isDefault) {
+          router.visit({ route: 'zines.index' })
+        } else {
+          router.visit({ route: 'localized.zines.index', routeParams: { locale: locale.value } })
+        }
+      },
+    })
+    items.push({
+      label: isCloudDraft.value ? t('zines.actions.saveNow') : t('zines.actions.saveToCloud'),
+      icon: 'i-lucide-cloud-upload',
+      onSelect: () => {
+        pageCanvasRef.value?.commitTextEdit()
+        void saveToCloud()
+      },
+    })
+    if (isCloudDraft.value) {
+      items.push({
+        label: t('zines.actions.saveCopy'),
+        icon: 'i-lucide-copy',
+        onSelect: () => {
+          pageCanvasRef.value?.commitTextEdit()
+          void saveToCloud({ forceNew: true })
+        },
+      })
+    }
+  } else {
+    items.push({
+      label: t('zines.actions.signInToSave'),
+      icon: 'i-lucide-cloud-upload',
+      onSelect: () => {
+        pageCanvasRef.value?.commitTextEdit()
+        void prepareGuestSignInHandoff('save')
+      },
+    })
+  }
+
+  items.push(
+    {
+      label: t('editor.file.open'),
+      icon: 'i-lucide-folder-open',
+      onSelect: () => openFanzinePicker('topbar_menu'),
     },
-  },
-])
+    {
+      label: t('editor.file.save'),
+      icon: 'i-lucide-save',
+      onSelect: () => {
+        void exportFanzine('topbar_menu')
+      },
+    }
+  )
+
+  return items
+})
+
+const cloudStatusLabel = computed(() => {
+  if (!isCloudDraft.value) return ''
+  switch (saveStatus.value) {
+    case 'saving':
+      return t('zines.saveStatus.saving')
+    case 'dirty':
+      return t('zines.saveStatus.unsaved')
+    case 'error':
+      return t('zines.saveStatus.error')
+    case 'conflict':
+      return t('zines.saveStatus.conflict')
+    case 'saved':
+      return t('zines.saveStatus.saved')
+    default:
+      return ''
+  }
+})
+
+async function handleCloudSaveButton() {
+  pageCanvasRef.value?.commitTextEdit()
+  if (!currentUser.value) {
+    await prepareGuestSignInHandoff('save')
+    return
+  }
+  await saveToCloud()
+}
+
+async function handleShareButton() {
+  pageCanvasRef.value?.commitTextEdit()
+  if (!currentUser.value) {
+    await prepareGuestSignInHandoff('publish')
+    return
+  }
+  if (!isCloudDraft.value) {
+    const saved = await saveToCloud({ silent: true })
+    if (!saved) return
+  }
+  isShareModalOpen.value = true
+}
+
+function reloadLatestCloudVersion() {
+  if (!cloudZineId.value) return
+  conflictInfo.value = null
+  if (currentLocale.value?.isDefault) {
+    router.visit({ route: 'zines.edit', routeParams: { id: cloudZineId.value } })
+  } else {
+    router.visit({
+      route: 'localized.zines.edit',
+      routeParams: { locale: locale.value, id: cloudZineId.value },
+    })
+  }
+}
+
+async function saveConflictAsCopy() {
+  conflictInfo.value = null
+  await saveToCloud({ forceNew: true })
+}
 
 const pendingTemplateName = computed(() =>
   pendingTemplateId.value ? templateName(pendingTemplateId.value) : ''
@@ -428,6 +577,8 @@ function handleKeydown(event: KeyboardEvent) {
     mobileToolsOpen.value ||
     isTemplatesModalOpen.value ||
     isPdfReadyOpen.value ||
+    isShareModalOpen.value ||
+    isConflictModalOpen.value ||
     pendingTemplateId.value !== null ||
     pendingImport.value !== null
 
@@ -435,7 +586,12 @@ function handleKeydown(event: KeyboardEvent) {
     const key = event.key.toLowerCase()
     if (key === 's') {
       event.preventDefault()
-      void exportFanzine('keyboard')
+      if (isCloudDraft.value && currentUser.value) {
+        pageCanvasRef.value?.commitTextEdit()
+        void saveToCloud()
+      } else {
+        void exportFanzine('keyboard')
+      }
       return
     }
     if (key === 'o' && !isTyping && !isEditingText.value) {
@@ -474,8 +630,41 @@ watch(isTemplatesModalOpen, (isOpen) => {
   mobileToolsOpen.value = false
 })
 
+watch(
+  () => [
+    state.value.elements,
+    state.value.pageElementIds,
+    state.value.pageStyles,
+    state.value.exportGuides,
+    state.value.exportSafeMargins,
+    state.value.documentMeta?.title,
+  ],
+  () => {
+    markDirtyAndScheduleAutosave()
+  },
+  { deep: true }
+)
+
+function handleBeforeUnload(event: BeforeUnloadEvent) {
+  if (isCloudDraft.value && (saveStatus.value === 'dirty' || saveStatus.value === 'saving')) {
+    event.preventDefault()
+    event.returnValue = ''
+  }
+}
+
+function handleVisibilityChange() {
+  if (document.visibilityState === 'hidden' && isCloudDraft.value && saveStatus.value === 'dirty') {
+    void saveToCloud({ silent: true })
+  }
+}
+
 onMounted(() => {
   resetView()
+  if (props.initialZine) {
+    hydrateCloudZine(props.initialZine)
+  } else {
+    resetCloudContext()
+  }
   desktopMediaQuery = window.matchMedia('(min-width: 1024px)')
   const syncDesktopLayout = () => {
     isDesktopLayout.value = Boolean(desktopMediaQuery?.matches)
@@ -489,12 +678,22 @@ onMounted(() => {
   window.addEventListener('keydown', handleKeydown)
   window.addEventListener('dragover', preventDefaultFileDragOver)
   window.addEventListener('drop', preventDefaultFileDrop)
+  window.addEventListener('beforeunload', handleBeforeUnload)
+  document.addEventListener('visibilitychange', handleVisibilityChange)
   trackZineEvent('zine_editor_opened', {
     layout: isDesktopLayout.value ? 'desktop' : 'mobile',
     initial_page_id: state.value.selectedPageId,
     page_count: Object.keys(state.value.pageElementIds).length,
     element_count: elementCount.value,
   })
+
+  if (!props.initialZine) {
+    void consumePendingHandoff(Boolean(currentUser.value)).then((intent) => {
+      if (intent === 'publish') {
+        isShareModalOpen.value = true
+      }
+    })
+  }
 
   const requestedTemplate = resolveStarterTemplateId(
     new URLSearchParams(window.location.search).get('template')
@@ -521,6 +720,7 @@ onMounted(() => {
 })
 
 onBeforeUnmount(() => {
+  clearAutosaveTimer()
   removeDesktopMediaQueryListener?.()
   unsubscribeLaunchFiles?.()
   unsubscribeLaunchFiles = null
@@ -528,6 +728,8 @@ onBeforeUnmount(() => {
   window.removeEventListener('keydown', handleKeydown)
   window.removeEventListener('dragover', preventDefaultFileDragOver)
   window.removeEventListener('drop', preventDefaultFileDrop)
+  window.removeEventListener('beforeunload', handleBeforeUnload)
+  document.removeEventListener('visibilitychange', handleVisibilityChange)
   cancelPendingTemplate()
   forgetTemplateUndo()
   cancelPendingImport()
@@ -563,7 +765,28 @@ onBeforeUnmount(() => {
     />
 
     <header class="ed-topbar" data-testid="editor-topbar">
-      <EditorBrand />
+      <div class="topbar-left">
+        <EditorBrand />
+        <input
+          v-if="isDesktopLayout && (isCloudDraft || currentUser)"
+          v-model="zineTitle"
+          type="text"
+          maxlength="200"
+          class="ed-title-input"
+          :placeholder="t('zines.untitled')"
+          :aria-label="t('zines.renameModal.label')"
+          data-testid="editor-title-input"
+        />
+        <span
+          v-if="isDesktopLayout && cloudStatusLabel"
+          class="ed-cloud-status"
+          :class="`is-${saveStatus}`"
+          role="status"
+          data-testid="cloud-save-status"
+        >
+          {{ cloudStatusLabel }}
+        </span>
+      </div>
 
       <FlowSteps
         v-if="isDesktopLayout"
@@ -636,6 +859,47 @@ onBeforeUnmount(() => {
           <ZineToggle v-else v-model="state.previewGuides" class="guides-tablet">
             {{ t('editor.topbar.guides') }}
           </ZineToggle>
+
+          <button
+            v-if="isDesktopLayout && (!isCloudDraft || saveStatus === 'error')"
+            type="button"
+            class="ed-btn-outline"
+            :disabled="isSaving || isStartingHandoff"
+            data-testid="editor-cloud-save-btn"
+            @click="handleCloudSaveButton"
+          >
+            <Icon
+              :name="
+                isSaving || isStartingHandoff ? 'i-lucide-loader-circle' : 'i-lucide-cloud-upload'
+              "
+              :class="{ 'ed-spinning': isSaving || isStartingHandoff }"
+              aria-hidden="true"
+            />
+            <span>
+              {{
+                saveStatus === 'error'
+                  ? t('zines.actions.retrySave')
+                  : currentUser
+                    ? t('zines.actions.saveToCloud')
+                    : t('zines.actions.saveToCloud')
+              }}
+            </span>
+          </button>
+
+          <button
+            v-if="isDesktopLayout && (isCloudDraft || (currentUser && hasContent))"
+            type="button"
+            class="ed-btn-outline"
+            :class="{ 'is-share-live': cloudPublication?.isPubliclyReadable }"
+            :disabled="isSaving"
+            data-testid="editor-share-btn"
+            @click="handleShareButton"
+          >
+            <Icon name="i-lucide-share" aria-hidden="true" />
+            <span>
+              {{ hasUnpublishedChanges ? t('zines.share.updateShort') : t('zines.actions.share') }}
+            </span>
+          </button>
 
           <button
             type="button"
@@ -930,6 +1194,28 @@ onBeforeUnmount(() => {
 
     <TemplatesModal v-model:open="isTemplatesModalOpen" />
 
+    <ShareZineModal v-model:open="isShareModalOpen" />
+
+    <Modal
+      v-model:open="isConflictModalOpen"
+      :title="t('zines.conflict.title')"
+      overlay-class="ed-conflict-overlay"
+      content-class="ed-conflict-card ed-light"
+    >
+      <div data-testid="cloud-conflict-modal">
+        <h3 class="ed-conflict-title">{{ t('zines.conflict.title') }}</h3>
+        <p class="ed-conflict-body">{{ t('zines.conflict.description') }}</p>
+        <div class="ed-conflict-actions">
+          <button type="button" class="ed-btn-outline" @click="reloadLatestCloudVersion">
+            {{ t('zines.conflict.reloadLatest') }}
+          </button>
+          <button type="button" class="ed-btn-primary" @click="saveConflictAsCopy">
+            {{ t('zines.conflict.saveAsCopy') }}
+          </button>
+        </div>
+      </div>
+    </Modal>
+
     <ReplaceConfirmModal
       :open="pendingTemplateId !== null"
       :badge="t('editor.starters.confirmBadge')"
@@ -958,6 +1244,72 @@ onBeforeUnmount(() => {
 </template>
 
 <style scoped>
+.topbar-left {
+  display: flex;
+  min-width: 0;
+  align-items: center;
+  gap: 10px;
+}
+
+.ed-title-input {
+  width: 170px;
+  min-width: 110px;
+  padding: 5px 8px;
+  border: 1px solid transparent;
+  border-radius: 4px;
+  background: transparent;
+  color: var(--mc-ink);
+  font-size: 13px;
+  font-weight: 600;
+  transition:
+    border-color 140ms ease,
+    background 140ms ease;
+}
+
+.ed-title-input:hover,
+.ed-title-input:focus {
+  border-color: var(--mc-line);
+  background: var(--mc-surface);
+  outline: none;
+}
+
+.ed-cloud-status {
+  flex: none;
+  color: var(--mc-muted);
+  font-family: var(--mc-font-mono);
+  font-size: 11px;
+  white-space: nowrap;
+}
+
+.ed-cloud-status.is-error,
+.ed-cloud-status.is-conflict {
+  color: #b42318;
+}
+
+.is-share-live {
+  border-color: var(--mc-mat);
+  color: var(--mc-mat);
+}
+
+.ed-conflict-title {
+  margin: 0 0 8px;
+  font-family: var(--mc-font-display);
+  font-size: 19px;
+}
+
+.ed-conflict-body {
+  margin: 0 0 18px;
+  color: var(--mc-muted);
+  font-size: 14px;
+  line-height: 1.5;
+}
+
+.ed-conflict-actions {
+  display: flex;
+  justify-content: flex-end;
+  gap: 10px;
+}
+
 /* Top bar */
 
 .topbar-right {
@@ -1523,5 +1875,19 @@ onBeforeUnmount(() => {
   font-family: var(--mc-font-ui);
   font-size: 13px;
   line-height: 1.25;
+}
+
+.ed-conflict-overlay {
+  background: rgb(11 10 9 / 58%);
+}
+
+.ed-conflict-card {
+  width: min(440px, 100%);
+  padding: 24px;
+  border: 1px solid var(--mc-line);
+  border-radius: 8px;
+  background: var(--mc-bg);
+  color: var(--mc-ink);
+  box-shadow: 0 24px 56px rgb(8 20 16 / 34%);
 }
 </style>

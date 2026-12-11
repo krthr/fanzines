@@ -1,0 +1,31 @@
+export const MAX_ZINES_PER_USER = 25
+export const MAX_ASSET_BYTES_PER_USER = 150 * 1024 * 1024
+export const MAX_SINGLE_ASSET_BYTES = 15 * 1024 * 1024
+export const MAX_COVER_BYTES = 2 * 1024 * 1024
+export const MAX_OG_IMAGE_BYTES = 2 * 1024 * 1024
+export const MAX_ZINE_JSON_BYTES = 2 * 1024 * 1024
+export const MAX_ZINE_ELEMENT_COUNT = 1000
+export const MAX_IMAGE_EDGE_PX = 8192
+export const MAX_IMAGE_PIXELS = 40_000_000
+export const MAX_COVER_EDGE_PX = 1600
+export const MAX_TITLE_LENGTH = 200
+export const MAX_DESCRIPTION_LENGTH = 300
+export const MAX_AUTHOR_NAME_LENGTH = 120
+export const MAX_MODERATION_REASON_LENGTH = 500
+export const DEFAULT_ORPHAN_GRACE_HOURS = 24
+
+export const ALLOWED_ASSET_MIME_TYPES = [
+  'image/png',
+  'image/jpeg',
+  'image/webp',
+  'image/gif',
+  'image/avif',
+] as const
+
+export type AllowedAssetMimeType = (typeof ALLOWED_ASSET_MIME_TYPES)[number]
+
+export const ALLOWED_COVER_MIME_TYPES = ['image/webp', 'image/png'] as const
+export type AllowedCoverMimeType = (typeof ALLOWED_COVER_MIME_TYPES)[number]
+
+export const ALLOWED_OG_MIME_TYPES = ['image/png', 'image/jpeg'] as const
+export type AllowedOgMimeType = (typeof ALLOWED_OG_MIME_TYPES)[number]

@@ -70,6 +70,7 @@ export default defineConfig({
     () => import('@adonisplus/persona/persona_provider'),
     () => import('@adonisjs/bouncer/bouncer_provider'),
     () => import('@adonisjs/drive/drive_provider'),
+    () => import('@adonisjs/limiter/limiter_provider'),
   ],
 
   /*

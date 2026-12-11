@@ -14,7 +14,8 @@
     "@adonisplus/permissions",
     "@adonisplus/persona",
     "@vinejs/vine",
-    "edge.js"
+    "edge.js",
+    "@adonisjs/limiter"
   ],
   "exclude": []
 }

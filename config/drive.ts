@@ -13,9 +13,8 @@ const driveConfig = defineConfig({
   services: {
     fs: services.fs({
       location: resolve(app.makePath(), env.get('DRIVE_LOCATION') ?? 'storage'),
-      serveFiles: true,
-      routeBasePath: '/uploads',
-      visibility: 'public',
+      serveFiles: false,
+      visibility: 'private',
     }),
   },
 })

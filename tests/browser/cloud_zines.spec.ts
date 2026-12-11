@@ -1,0 +1,347 @@
+import { test } from '@japa/runner'
+import testUtils from '@adonisjs/core/services/test_utils'
+import { urlFor } from '@adonisjs/core/services/url_builder'
+import drive from '@adonisjs/drive/services/main'
+import limiter from '@adonisjs/limiter/services/main'
+import { UserFactory } from '#database/factories/user_factory'
+import Role from '#models/role'
+import Zine from '#models/zine'
+import ZinePublication from '#models/zine_publication'
+import { Roles } from '#values/roles'
+import { useFakeGoogleOAuth } from '#tests/helpers/fake_google_oauth'
+import {
+  TINY_PNG_BYTES,
+  createSampleZineDocument,
+  getXsrfHeader,
+} from '#tests/helpers/zine_fixtures'
+
+test.group('Cloud drafts and shareable digital zines', (group) => {
+  group.each.setup(() => testUtils.db().truncate())
+  group.each.teardown(() => limiter.clear(['memory']))
+
+  test('hands off a guest editor draft into a cloud draft after Google sign-in', async ({
+    visit,
+    route,
+    db,
+    assert,
+  }) => {
+    using fakeDisk = drive.fake('fs')
+    useFakeGoogleOAuth({
+      user: {
+        id: 'google-handoff-1',
+        name: 'Zine Maker',
+        email: 'maker@example.com',
+        emailVerificationState: 'verified',
+      },
+    })
+
+    const page = await visit(route('localized.editor', { locale: 'en' }))
+    await page.setViewportSize({ width: 1280, height: 800 })
+    await page.assertVisible(page.getByTestId('editor-cloud-save-btn'))
+
+    // Add real text content so the guest draft has content before signing in
+    await page.getByRole('button', { name: 'Text', exact: true }).first().click()
+    await page.locator('textarea').fill('Cloud Handoff Zine')
+
+    await page.getByTestId('editor-cloud-save-btn').click()
+
+    // Returns authenticated to editor and saves draft automatically
+    await page.assertPathMatches(/^\/en\/zines\/\d+\/edit$/)
+    await page.assertVisible(page.getByTestId('cloud-save-status'))
+
+    const savedZine = await Zine.query().firstOrFail()
+    await db.assertModelExists(savedZine)
+    assert.include(JSON.stringify(savedZine.document), 'Cloud Handoff Zine')
+    if (savedZine.coverKey) {
+      fakeDisk.assertExists(savedZine.coverKey)
+    }
+  })
+
+  test('manages cloud drafts in My Fanzines (create, rename, duplicate, delete)', async ({
+    visit,
+    route,
+    browserContext,
+    db,
+    cleanup,
+  }) => {
+    drive.fake('fs')
+    cleanup(() => drive.restore('fs'))
+    const user = await UserFactory.create()
+    await browserContext.loginAs(user)
+
+    // Empty state first
+    const page = await visit(route('localized.zines.index', { locale: 'en' }))
+    await page.assertVisible(page.getByTestId('zines-empty'))
+
+    // Create a draft via the editor
+    const headers = await getXsrfHeader(browserContext)
+    const createRes = await browserContext.request.post(urlFor.post('zines.store').url, {
+      headers,
+      data: {
+        title: 'Issue Zero',
+        locale: 'en',
+        document: JSON.stringify(createSampleZineDocument({ title: 'Issue Zero' })),
+      },
+    })
+    const created = (await createRes.json()) as { data: { id: number } }
+
+    await page.goto(route('localized.zines.index', { locale: 'en' }))
+    await page.assertVisible(page.getByRole('heading', { name: 'Issue Zero', exact: true }))
+
+    // Rename draft
+    await page.getByTestId(`zine-menu-${created.data.id}`).click()
+    await page.getByRole('menuitem', { name: 'Rename', exact: true }).click()
+    await page.getByLabel('Fanzine title', { exact: true }).fill('Issue One')
+    await page.getByRole('button', { name: 'Save name', exact: true }).click()
+    await page.assertVisible(page.getByRole('heading', { name: 'Issue One', exact: true }))
+
+    // Duplicate draft
+    await page.getByTestId(`zine-menu-${created.data.id}`).click()
+    await page.getByRole('menuitem', { name: 'Duplicate', exact: true }).click()
+    await page.assertVisible(page.getByRole('heading', { name: 'Issue One (copy)', exact: true }))
+    await db.assertCount('zines', 2)
+
+    // Delete original draft
+    await page.getByTestId(`zine-menu-${created.data.id}`).click()
+    await page.getByRole('menuitem', { name: 'Delete', exact: true }).click()
+    await page.getByRole('button', { name: 'Delete fanzine', exact: true }).click()
+    await db.assertCount('zines', 1)
+  })
+
+  test('enforces cross-user isolation, asset deduplication, and optimistic concurrency conflicts', async ({
+    visit,
+    route,
+    browserContext,
+    assert,
+  }) => {
+    using fakeDisk = drive.fake('fs')
+    const owner = await UserFactory.create()
+    const otherUser = await UserFactory.create()
+
+    await browserContext.loginAs(owner)
+    await visit(route('localized.zines.index', { locale: 'en' }))
+    const ownerHeaders = await getXsrfHeader(browserContext)
+
+    // Upload the same image twice -> deduplicated with same sha256
+    const upload1 = await browserContext.request.post(urlFor.post('zine_assets.store').url, {
+      headers: ownerHeaders,
+      multipart: {
+        file: { name: 'pixel.png', mimeType: 'image/png', buffer: TINY_PNG_BYTES },
+      },
+    })
+    assert.equal(upload1.status(), 200)
+    const asset1 = (await upload1.json()) as { data: { id: number; sha256: string } }
+
+    const upload2 = await browserContext.request.post(urlFor.post('zine_assets.store').url, {
+      headers: ownerHeaders,
+      multipart: {
+        file: { name: 'pixel-copy.png', mimeType: 'image/png', buffer: TINY_PNG_BYTES },
+      },
+    })
+    assert.equal(upload2.status(), 200)
+    const asset2 = (await upload2.json()) as { data: { id: number; sha256: string } }
+    assert.equal(asset1.data.id, asset2.data.id)
+    fakeDisk.assertExists(`zine-assets/${owner.id}/${asset1.data.sha256}.png`)
+
+    // Save draft referencing uploaded asset
+    const createRes = await browserContext.request.post(urlFor.post('zines.store').url, {
+      headers: ownerHeaders,
+      data: {
+        title: 'Private Zine',
+        document: JSON.stringify(
+          createSampleZineDocument({ title: 'Private Zine', assetSha256: asset1.data.sha256 })
+        ),
+      },
+    })
+    assert.equal(createRes.status(), 200)
+    const created = (await createRes.json()) as { data: { id: number; version: number } }
+    assert.equal(created.data.version, 1)
+
+    // Update succeeds with expectedVersion=1 -> bumps to 2
+    const updateOk = await browserContext.request.patch(
+      urlFor.patch('zines.update', { id: created.data.id }).url,
+      {
+        headers: ownerHeaders,
+        data: {
+          expectedVersion: 1,
+          title: 'Private Zine v2',
+          document: JSON.stringify(
+            createSampleZineDocument({ title: 'Private Zine v2', assetSha256: asset1.data.sha256 })
+          ),
+        },
+      }
+    )
+    assert.equal(updateOk.status(), 200)
+
+    // Stale expectedVersion=1 returns 409 Conflict
+    const conflictRes = await browserContext.request.patch(
+      urlFor.patch('zines.update', { id: created.data.id }).url,
+      {
+        headers: ownerHeaders,
+        data: {
+          expectedVersion: 1,
+          title: 'Stale Overwrite',
+          document: JSON.stringify(createSampleZineDocument({ title: 'Stale Overwrite' })),
+        },
+      }
+    )
+    assert.equal(conflictRes.status(), 409)
+    const conflictBody = (await conflictRes.json()) as { currentVersion: number }
+    assert.equal(conflictBody.currentVersion, 2)
+
+    // Switch to otherUser -> blocked from reading draft, reading asset, or referencing owner's asset
+    await browserContext.loginAs(otherUser)
+    await visit(route('localized.zines.index', { locale: 'en' }))
+    const otherHeaders = await getXsrfHeader(browserContext)
+
+    const stolenEdit = await browserContext.request.get(
+      route('zines.edit', { id: created.data.id })
+    )
+    assert.equal(stolenEdit.status(), 404)
+
+    const stolenAsset = await browserContext.request.get(
+      route('zine_assets.show', { zine_id: created.data.id, sha256: asset1.data.sha256 })
+    )
+    assert.equal(stolenAsset.status(), 404)
+
+    const stolenRef = await browserContext.request.post(urlFor.post('zines.store').url, {
+      headers: otherHeaders,
+      data: {
+        title: 'Stolen Ref',
+        document: JSON.stringify(
+          createSampleZineDocument({ title: 'Stolen Ref', assetSha256: asset1.data.sha256 })
+        ),
+      },
+    })
+    assert.equal(stolenRef.status(), 422)
+  })
+
+  test('publishes an unlisted snapshot reader with OG card, Print PDF, and admin takedown', async ({
+    visit,
+    route,
+    browserContext,
+    assert,
+  }) => {
+    using fakeDisk = drive.fake('fs')
+    await testUtils.db().seed()
+    const adminRole = await Role.findByOrFail('name', Roles.ADMIN)
+
+    const author = await UserFactory.merge({ fullName: 'Frida Print' }).create()
+    const admin = await UserFactory.merge({ fullName: 'Mod User' }).create()
+    await admin.assignRole(adminRole)
+
+    await browserContext.loginAs(author)
+    const editorPage = await visit(route('localized.zines.index', { locale: 'en' }))
+    const authorHeaders = await getXsrfHeader(browserContext)
+
+    // Create draft
+    const createRes = await browserContext.request.post(urlFor.post('zines.store').url, {
+      headers: authorHeaders,
+      data: {
+        title: 'Riso Dreams',
+        locale: 'en',
+        document: JSON.stringify(
+          createSampleZineDocument({ title: 'Riso Dreams', coverText: 'Published Version 1' })
+        ),
+      },
+    })
+    const created = (await createRes.json()) as { data: { id: number } }
+
+    // Open draft in editor and publish via Share modal
+    await editorPage.setViewportSize({ width: 1280, height: 800 })
+    await editorPage.goto(route('localized.zines.edit', { locale: 'en', id: created.data.id }))
+    await editorPage.assertVisible(editorPage.getByTestId('editor-share-btn'))
+    await editorPage.getByTestId('editor-share-btn').click()
+    await editorPage.getByTestId('publish-zine-btn').click()
+    await editorPage.assertVisible(editorPage.getByTestId('share-link-box'))
+
+    const publication = await ZinePublication.findByOrFail('zineId', created.data.id)
+    assert.equal(publication.title, 'Riso Dreams')
+    assert.isFalse(publication.allowDownloadFanzine)
+    if (publication.ogImageKey) {
+      fakeDisk.assertExists(publication.ogImageKey)
+    }
+
+    // Edit draft after publishing -> published snapshot stays isolated at version 1
+    await browserContext.request.patch(urlFor.patch('zines.update', { id: created.data.id }).url, {
+      headers: authorHeaders,
+      data: {
+        expectedVersion: 1,
+        title: 'Riso Dreams Draft v2',
+        document: JSON.stringify(
+          createSampleZineDocument({
+            title: 'Riso Dreams Draft v2',
+            coverText: 'Unpublished Draft v2',
+          })
+        ),
+      },
+    })
+
+    const baseOrigin = new URL(editorPage.url()).origin
+
+    // Verify public reader headers, OG image, and noindex as anonymous request
+    const anonReaderRes = await fetch(
+      `${baseOrigin}${route('published_zines.show', { publicId: publication.publicId })}`
+    )
+    assert.equal(anonReaderRes.status, 200)
+    assert.equal(anonReaderRes.headers.get('x-robots-tag'), 'noindex, nofollow')
+    const html = await anonReaderRes.text()
+    assert.include(html, 'Riso Dreams')
+    assert.notInclude(html, 'Riso Dreams Draft v2')
+    assert.include(html, `/z/${publication.publicId}/og.png?v=1`)
+
+    const ogRes = await fetch(
+      `${baseOrigin}${route('published_zine_og_images', { publicId: publication.publicId })}?v=1`
+    )
+    assert.equal(ogRes.status, 200)
+    assert.equal(ogRes.headers.get('content-type'), 'image/png')
+
+    // Visit reader in browser: Print PDF visible, Download .fanzine hidden by default
+    await editorPage.goto(route('published_zines.show', { publicId: publication.publicId }))
+    await editorPage.assertVisible(editorPage.getByTestId('published-zine-reader'))
+    await editorPage.assertVisible(editorPage.getByTestId('reader-print-pdf-btn'))
+    await editorPage.assertNotExists(editorPage.getByTestId('reader-download-fanzine-btn'))
+
+    // Non-admin cannot access admin moderation
+    const forbiddenAdmin = await browserContext.request.get(route('zine_moderations.index'))
+    assert.equal(forbiddenAdmin.status(), 403)
+
+    // Admin takes down the publication
+    await browserContext.loginAs(admin)
+    await editorPage.goto(route('zine_moderations.index'))
+    await editorPage.assertVisible(editorPage.getByTestId(`moderation-row-${publication.publicId}`))
+    await editorPage
+      .getByTestId(`moderation-row-${publication.publicId}`)
+      .getByRole('button', { name: 'Retirar', exact: true })
+      .click()
+    await editorPage.assertVisible(
+      editorPage
+        .getByTestId(`moderation-row-${publication.publicId}`)
+        .getByRole('button', { name: 'Restaurar a despublicado', exact: true })
+    )
+
+    // Public reader and OG image now return 410 Gone to guests
+    const takenDownReader = await fetch(
+      `${baseOrigin}${route('published_zines.show', { publicId: publication.publicId })}`
+    )
+    assert.equal(takenDownReader.status, 410)
+
+    const takenDownOg = await fetch(
+      `${baseOrigin}${route('published_zine_og_images', { publicId: publication.publicId })}?v=1`
+    )
+    assert.equal(takenDownOg.status, 410)
+
+    // Author cannot self-republish a taken-down zine
+    await browserContext.loginAs(author)
+    await visit(route('localized.zines.index', { locale: 'en' }))
+    const authorHeadersAfter = await getXsrfHeader(browserContext)
+    const republishRes = await browserContext.request.post(
+      urlFor.post('zine_publications.store', { zine_id: created.data.id }).url,
+      {
+        headers: authorHeadersAfter,
+        data: { title: 'Trying to bypass' },
+      }
+    )
+    assert.equal(republishRes.status(), 403)
+  })
+})

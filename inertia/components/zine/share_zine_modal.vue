@@ -1,0 +1,544 @@
+<script setup lang="ts">
+import { computed, ref, watch } from 'vue'
+import { usePage } from '@inertiajs/vue3'
+import type { Data } from '@generated/data'
+import Icon from '~/components/ui/icon.vue'
+import Modal from '~/components/ui/modal.vue'
+import ZineToggle from '~/components/zine/zine_toggle.vue'
+import { useCloudZine } from '~/composables/use_cloud_zine'
+import { useI18n } from '~/composables/use_i18n'
+import { useZineStore } from '~/composables/use_zine_store'
+import { useZineToast } from '~/composables/use_zine_toast'
+import { renderCoverPreview } from '~/utils/fanzine_browser'
+import { renderOgCardPng } from '~/utils/render_og_card'
+
+const open = defineModel<boolean>('open', { required: true })
+
+const { state } = useZineStore()
+const {
+  cloudZineId,
+  cloudPublication,
+  isCloudDraft,
+  hasUnpublishedChanges,
+  saveStatus,
+  saveToCloud,
+  setPublication,
+} = useCloudZine()
+const { t } = useI18n()
+const toast = useZineToast()
+const page = usePage()
+
+const titleInput = ref('')
+const descriptionInput = ref('')
+const authorInput = ref('')
+const allowDownload = ref(false)
+const isPublishing = ref(false)
+const isUnpublishing = ref(false)
+const errorMessage = ref<string | null>(null)
+const copied = ref(false)
+
+const isLive = computed(() => Boolean(cloudPublication.value?.isPubliclyReadable))
+const isTakenDown = computed(() => Boolean(cloudPublication.value?.isTakenDown))
+
+watch(open, (isOpen) => {
+  if (!isOpen) return
+  errorMessage.value = null
+  copied.value = false
+  titleInput.value = cloudPublication.value?.title || state.value.documentMeta?.title || ''
+  descriptionInput.value = cloudPublication.value?.description ?? ''
+  authorInput.value = cloudPublication.value?.authorName ?? page.props.user?.fullName ?? ''
+  allowDownload.value = cloudPublication.value?.allowDownloadFanzine ?? false
+})
+
+function readXsrfToken(): string | null {
+  if (typeof document === 'undefined') return null
+  const match = document.cookie.match(/(?:^|;\s*)XSRF-TOKEN=([^;]+)/)
+  return match ? decodeURIComponent(match[1]) : null
+}
+
+function buildHeaders(): Record<string, string> {
+  const headers: Record<string, string> = { Accept: 'application/json' }
+  const token = readXsrfToken()
+  if (token) headers['X-XSRF-TOKEN'] = token
+  return headers
+}
+
+async function handlePublish() {
+  if (isPublishing.value || isTakenDown.value) return
+  isPublishing.value = true
+  errorMessage.value = null
+
+  try {
+    // Ensure latest edits are saved to the cloud draft before snapshotting.
+    if (!isCloudDraft.value || saveStatus.value !== 'saved') {
+      const saved = await saveToCloud({ silent: true })
+      if (!saved || !cloudZineId.value) {
+        errorMessage.value = t('zines.errors.saveFailed')
+        return
+      }
+    }
+
+    const [cover, ogPng] = await Promise.all([
+      renderCoverPreview(state.value),
+      renderOgCardPng(state.value, {
+        title: titleInput.value.trim() || state.value.documentMeta?.title || t('zines.untitled'),
+        authorName: authorInput.value.trim() || null,
+        badgeText: t('reader.ogBadge'),
+      }),
+    ])
+
+    const form = new FormData()
+    form.append('title', titleInput.value.trim())
+    form.append('description', descriptionInput.value.trim())
+    form.append('authorName', authorInput.value.trim())
+    form.append('allowDownloadFanzine', allowDownload.value ? 'true' : 'false')
+    if (cover) {
+      const ext = cover.mimeType === 'image/png' ? 'png' : 'webp'
+      form.append('cover', new Blob([cover.bytes], { type: cover.mimeType }), `cover.${ext}`)
+    }
+    if (ogPng) {
+      form.append('ogImage', new Blob([ogPng], { type: 'image/png' }), 'og.png')
+    }
+
+    const response = await fetch(`/zines/${cloudZineId.value}/publication`, {
+      method: 'POST',
+      credentials: 'same-origin',
+      headers: buildHeaders(),
+      body: form,
+    })
+
+    if (!response.ok) {
+      const body = (await response.json().catch(() => null)) as { message?: string } | null
+      errorMessage.value = body?.message || t('zines.share.publishFailed')
+      return
+    }
+
+    const json = (await response.json()) as { data: Data.ZinePublication }
+    setPublication(json.data)
+    toast.add({
+      title: isLive.value ? t('zines.share.updatedToast') : t('zines.share.publishedToast'),
+    })
+  } catch {
+    errorMessage.value = t('zines.share.publishFailed')
+  } finally {
+    isPublishing.value = false
+  }
+}
+
+async function handleUnpublish() {
+  if (isUnpublishing.value || !cloudZineId.value) return
+  isUnpublishing.value = true
+  errorMessage.value = null
+
+  try {
+    const response = await fetch(`/zines/${cloudZineId.value}/publication`, {
+      method: 'DELETE',
+      credentials: 'same-origin',
+      headers: buildHeaders(),
+    })
+
+    if (!response.ok) {
+      errorMessage.value = t('zines.share.unpublishFailed')
+      return
+    }
+
+    const json = (await response.json()) as { data: Data.ZinePublication }
+    setPublication(json.data)
+    toast.add({ title: t('zines.share.unpublishedToast') })
+  } catch {
+    errorMessage.value = t('zines.share.unpublishFailed')
+  } finally {
+    isUnpublishing.value = false
+  }
+}
+
+async function copyLink() {
+  const url = cloudPublication.value?.shareUrl
+  if (!url) return
+  try {
+    await navigator.clipboard.writeText(url)
+    copied.value = true
+    toast.add({ title: t('zines.share.linkCopied') })
+    window.setTimeout(() => {
+      copied.value = false
+    }, 2000)
+  } catch {
+    toast.add({ color: 'error', title: t('zines.share.copyFailed') })
+  }
+}
+</script>
+
+<template>
+  <Modal
+    v-model:open="open"
+    :title="t('zines.share.title')"
+    overlay-class="share-modal-overlay"
+    content-class="share-modal-card ed-light"
+  >
+    <div class="share-head">
+      <div>
+        <h3 class="share-title">{{ t('zines.share.title') }}</h3>
+        <p class="share-subtitle">{{ t('zines.share.subtitle') }}</p>
+      </div>
+      <button
+        type="button"
+        class="share-close"
+        :aria-label="t('zines.actions.close')"
+        @click="open = false"
+      >
+        <Icon name="i-lucide-x" aria-hidden="true" />
+      </button>
+    </div>
+
+    <div v-if="isTakenDown" class="share-alert is-danger" role="alert">
+      <Icon name="i-lucide-shield-alert" aria-hidden="true" />
+      <div>
+        <strong>{{ t('zines.share.takenDownTitle') }}</strong>
+        <p>{{ cloudPublication?.moderationReason || t('zines.share.takenDownBody') }}</p>
+      </div>
+    </div>
+
+    <template v-else>
+      <div v-if="isLive && cloudPublication" class="share-link-box" data-testid="share-link-box">
+        <div class="share-link-meta">
+          <span class="share-pill is-live">{{ t('zines.share.unlistedBadge') }}</span>
+          <span v-if="hasUnpublishedChanges" class="share-pill is-warn">
+            {{ t('zines.status.unpublishedChanges') }}
+          </span>
+        </div>
+
+        <div class="share-url-row">
+          <input
+            type="text"
+            readonly
+            :value="cloudPublication.shareUrl"
+            class="share-url-input"
+            :aria-label="t('zines.share.linkLabel')"
+            data-testid="share-url-input"
+          />
+          <button
+            type="button"
+            class="ed-btn-primary is-small"
+            data-testid="copy-share-link"
+            @click="copyLink"
+          >
+            <Icon :name="copied ? 'i-lucide-check' : 'i-lucide-copy'" aria-hidden="true" />
+            <span>{{ copied ? t('zines.share.copied') : t('zines.share.copy') }}</span>
+          </button>
+          <a
+            :href="cloudPublication.sharePath"
+            target="_blank"
+            rel="noopener"
+            class="ed-btn-outline"
+            :aria-label="t('zines.share.openReader')"
+          >
+            <Icon name="i-lucide-external-link" aria-hidden="true" />
+          </a>
+        </div>
+      </div>
+
+      <div class="share-form">
+        <div class="share-field">
+          <label for="share-title-input">{{ t('zines.share.fields.title') }}</label>
+          <input
+            id="share-title-input"
+            v-model="titleInput"
+            type="text"
+            maxlength="200"
+            :placeholder="t('zines.untitled')"
+          />
+        </div>
+
+        <div class="share-field">
+          <label for="share-author-input">{{ t('zines.share.fields.author') }}</label>
+          <input
+            id="share-author-input"
+            v-model="authorInput"
+            type="text"
+            maxlength="120"
+            :placeholder="t('zines.share.fields.authorPlaceholder')"
+          />
+        </div>
+
+        <div class="share-field">
+          <label for="share-desc-input">{{ t('zines.share.fields.description') }}</label>
+          <textarea
+            id="share-desc-input"
+            v-model="descriptionInput"
+            rows="2"
+            maxlength="300"
+            :placeholder="t('zines.share.fields.descriptionPlaceholder')"
+          />
+        </div>
+
+        <div class="share-toggle-row">
+          <ZineToggle v-model="allowDownload">
+            {{ t('zines.share.fields.allowDownload') }}
+          </ZineToggle>
+          <p class="share-hint">{{ t('zines.share.fields.allowDownloadHint') }}</p>
+        </div>
+
+        <p class="share-privacy-note">
+          <Icon name="i-lucide-eye" aria-hidden="true" />
+          <span>{{ t('zines.share.unlistedHint') }}</span>
+        </p>
+
+        <p v-if="errorMessage" role="alert" class="share-error">{{ errorMessage }}</p>
+      </div>
+
+      <div class="share-actions">
+        <button
+          v-if="isLive"
+          type="button"
+          class="share-unpublish-btn"
+          :disabled="isUnpublishing || isPublishing"
+          data-testid="unpublish-zine-btn"
+          @click="handleUnpublish"
+        >
+          {{ isUnpublishing ? t('zines.share.unpublishing') : t('zines.share.unpublish') }}
+        </button>
+
+        <button
+          type="button"
+          class="ed-btn-primary"
+          :disabled="isPublishing"
+          data-testid="publish-zine-btn"
+          @click="handlePublish"
+        >
+          <Icon
+            :name="isPublishing ? 'i-lucide-loader-circle' : 'i-lucide-globe'"
+            :class="{ 'ed-spinning': isPublishing }"
+            aria-hidden="true"
+          />
+          <span>
+            {{
+              isPublishing
+                ? t('zines.share.publishing')
+                : isLive
+                  ? t('zines.share.updateSnapshot')
+                  : t('zines.share.publish')
+            }}
+          </span>
+        </button>
+      </div>
+    </template>
+  </Modal>
+</template>
+
+<style scoped>
+.share-head {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 12px;
+  margin-bottom: 16px;
+}
+
+.share-title {
+  margin: 0;
+  font-family: var(--mc-font-display);
+  font-size: 20px;
+  font-weight: 700;
+}
+
+.share-subtitle {
+  margin: 4px 0 0;
+  color: var(--mc-muted);
+  font-size: 13.5px;
+  line-height: 1.45;
+}
+
+.share-close {
+  display: grid;
+  width: 32px;
+  height: 32px;
+  place-items: center;
+  border: 0;
+  border-radius: 4px;
+  background: transparent;
+  color: var(--mc-muted);
+}
+
+.share-close:hover {
+  background: var(--mc-surface);
+  color: var(--mc-ink);
+}
+
+.share-link-box {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  margin-bottom: 16px;
+  padding: 12px;
+  border: 1px solid var(--mc-line);
+  border-radius: 6px;
+  background: var(--mc-surface);
+}
+
+.share-link-meta {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.share-pill {
+  padding: 2px 8px;
+  border-radius: 999px;
+  font-family: var(--mc-font-mono);
+  font-size: 11px;
+  font-weight: 600;
+}
+
+.share-pill.is-live {
+  background: #e3f4ec;
+  color: #165c42;
+}
+
+.share-pill.is-warn {
+  background: #fff2e8;
+  color: #b54708;
+}
+
+.share-url-row {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.share-url-input {
+  flex: 1;
+  min-width: 0;
+  padding: 7px 10px;
+  border: 1px solid var(--mc-line);
+  border-radius: 4px;
+  background: var(--mc-bg);
+  font-family: var(--mc-font-mono);
+  font-size: 12px;
+}
+
+.share-form {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.share-field {
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+}
+
+.share-field label {
+  font-size: 12.5px;
+  font-weight: 600;
+}
+
+.share-field input,
+.share-field textarea {
+  width: 100%;
+  padding: 8px 10px;
+  border: 1px solid var(--mc-line);
+  border-radius: 4px;
+  background: var(--mc-bg);
+  font-size: 14px;
+}
+
+.share-field input:focus,
+.share-field textarea:focus {
+  border-color: var(--mc-ink);
+  outline: none;
+}
+
+.share-toggle-row {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  padding-top: 4px;
+}
+
+.share-hint {
+  margin: 0;
+  color: var(--mc-muted);
+  font-size: 12px;
+  line-height: 1.4;
+}
+
+.share-privacy-note {
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+  margin: 4px 0 0;
+  padding: 10px 12px;
+  border-radius: 6px;
+  background: var(--mc-surface);
+  color: var(--mc-muted);
+  font-size: 12.5px;
+  line-height: 1.45;
+}
+
+.share-privacy-note .iconify {
+  flex: none;
+  width: 15px;
+  height: 15px;
+  margin-top: 2px;
+}
+
+.share-alert.is-danger {
+  display: flex;
+  gap: 10px;
+  padding: 12px;
+  border-radius: 6px;
+  background: #fef3f2;
+  color: #b42318;
+  font-size: 13.5px;
+}
+
+.share-error {
+  margin: 0;
+  color: #b42318;
+  font-size: 13px;
+}
+
+.share-actions {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 10px;
+  margin-top: 18px;
+  padding-top: 14px;
+  border-top: 1px solid var(--mc-line);
+}
+
+.share-unpublish-btn {
+  margin-right: auto;
+  padding: 8px 12px;
+  border: 1px solid #f0c9c6;
+  border-radius: 4px;
+  background: transparent;
+  color: #b42318;
+  font-size: 13px;
+  font-weight: 600;
+}
+
+.share-unpublish-btn:hover:not(:disabled) {
+  background: #fef3f2;
+}
+</style>
+
+<style>
+.share-modal-overlay {
+  background: rgb(11 10 9 / 58%);
+}
+
+.share-modal-card {
+  width: min(500px, 100%);
+  max-height: calc(100dvh - 32px);
+  overflow-y: auto;
+  padding: 24px;
+  border: 1px solid var(--mc-line);
+  border-radius: 8px;
+  background: var(--mc-bg);
+  color: var(--mc-ink);
+  box-shadow: 0 24px 60px rgb(8 20 16 / 38%);
+}
+</style>

@@ -3,15 +3,17 @@ import type { HttpContext } from '@adonisjs/core/http'
 import i18nManager from '@adonisjs/i18n/services/main'
 import { urlFor } from '@adonisjs/core/services/url_builder'
 import User from '#models/user'
+import { redirectSocialAuthValidator } from '#validators/social_auth'
 import { DEFAULT_LOCALE, LOCALE_BY_CODE, type AppLocale } from '#values/locales'
 import type { SocialProvider } from '#values/social_providers'
 
 // flow-allow flow-cruddy-controllers: social-identity.md prescribes redirect and callback actions on SocialAuthController for the OAuth round-trip
 export default class SocialAuthController {
   async redirect({ ally, auth, i18n, params, request, response, session }: HttpContext) {
+    const locale: AppLocale =
+      i18n.locale in LOCALE_BY_CODE ? (i18n.locale as AppLocale) : DEFAULT_LOCALE
+
     if (auth.user) {
-      const locale: AppLocale =
-        i18n.locale in LOCALE_BY_CODE ? (i18n.locale as AppLocale) : DEFAULT_LOCALE
       const homeTarget =
         locale === DEFAULT_LOCALE
           ? (['home', {}] as const)
@@ -21,6 +23,26 @@ export default class SocialAuthController {
         .redirect()
         .withQs(false)
         .toRoute(...homeTarget)
+    }
+
+    const payload = await request.validateUsing(redirectSocialAuthValidator)
+    const targetLocale: AppLocale =
+      payload.locale && payload.locale in LOCALE_BY_CODE ? payload.locale : locale
+
+    if (payload.next === 'editor') {
+      session.put('auth_locale', targetLocale)
+      session.setIntendedUrl(
+        targetLocale === DEFAULT_LOCALE
+          ? urlFor('editor')
+          : urlFor('localized.editor', { locale: targetLocale })
+      )
+    } else if (payload.next === 'zines') {
+      session.put('auth_locale', targetLocale)
+      session.setIntendedUrl(
+        targetLocale === DEFAULT_LOCALE
+          ? urlFor('zines.index')
+          : urlFor('localized.zines.index', { locale: targetLocale })
+      )
     }
 
     const provider = params.provider as SocialProvider

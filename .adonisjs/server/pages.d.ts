@@ -9,6 +9,7 @@ type ExtractProps<T> = Omit<
 
 declare module '@adonisjs/inertia/types' {
   export interface InertiaPages {
+    'admin/zines/index': ExtractProps<(typeof import('../../inertia/pages/admin/zines/index.vue'))['default']>
     'auth/login': ExtractProps<(typeof import('../../inertia/pages/auth/login.vue'))['default']>
     'auth/signup': ExtractProps<(typeof import('../../inertia/pages/auth/signup.vue'))['default']>
     'editor': ExtractProps<(typeof import('../../inertia/pages/editor.vue'))['default']>
@@ -19,5 +20,7 @@ declare module '@adonisjs/inertia/types' {
     'legal/privacy': ExtractProps<(typeof import('../../inertia/pages/legal/privacy.vue'))['default']>
     'legal/terms': ExtractProps<(typeof import('../../inertia/pages/legal/terms.vue'))['default']>
     'templates': ExtractProps<(typeof import('../../inertia/pages/templates.vue'))['default']>
+    'zines/index': ExtractProps<(typeof import('../../inertia/pages/zines/index.vue'))['default']>
+    'zines/show': ExtractProps<(typeof import('../../inertia/pages/zines/show.vue'))['default']>
   }
 }

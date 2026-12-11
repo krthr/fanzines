@@ -4,7 +4,7 @@ import { Link } from '@adonisjs/inertia/vue'
 import { useI18n } from '~/composables/use_i18n'
 
 const props = defineProps<{
-  to: 'home' | 'editor' | 'templates' | 'guide' | 'login' | 'signup' | 'privacy' | 'terms'
+  to: 'home' | 'editor' | 'zines' | 'templates' | 'guide' | 'login' | 'signup' | 'privacy' | 'terms'
   locale?: string
   qs?: Record<string, string | number | boolean>
 }>()
@@ -36,6 +36,17 @@ const isDefaultLocale = computed(() => resolvedLocale.value?.isDefault ?? false)
   <Link
     v-else-if="to === 'editor'"
     route="localized.editor"
+    :params="{ locale: targetCode }"
+    :qs="props.qs"
+  >
+    <slot />
+  </Link>
+  <Link v-else-if="to === 'zines' && isDefaultLocale" route="zines.index" :qs="props.qs">
+    <slot />
+  </Link>
+  <Link
+    v-else-if="to === 'zines'"
+    route="localized.zines.index"
     :params="{ locale: targetCode }"
     :qs="props.qs"
   >

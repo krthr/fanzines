@@ -11,6 +11,7 @@ import { DEFAULT_LOCALE, LOCALES, LOCALE_BY_CODE, type AppLocale } from '#values
 const LEGAL_ROUTES = new Set(['privacy', 'terms', 'localized.privacy', 'localized.terms'])
 const TEMPLATES_ROUTES = new Set(['templates', 'localized.templates'])
 const GUIDE_ROUTES = new Set(['guide', 'localized.guide'])
+const ADMIN_ROUTES = new Set(['zine_moderations.index'])
 
 export default class InertiaMiddleware extends BaseInertiaMiddleware {
   share(ctx: HttpContext) {
@@ -30,6 +31,7 @@ export default class InertiaMiddleware extends BaseInertiaMiddleware {
     const includeLegal = typeof route?.name === 'string' && LEGAL_ROUTES.has(route.name)
     const includeTemplates = typeof route?.name === 'string' && TEMPLATES_ROUTES.has(route.name)
     const includeGuide = typeof route?.name === 'string' && GUIDE_ROUTES.has(route.name)
+    const includeAdmin = typeof route?.name === 'string' && ADMIN_ROUTES.has(route.name)
     const rawTranslations: Record<string, string> = {
       ...activeI18n.fallbackTranslations,
       ...activeI18n.localeTranslations,
@@ -39,6 +41,7 @@ export default class InertiaMiddleware extends BaseInertiaMiddleware {
         if (!includeLegal && key.startsWith('legal.')) return false
         if (!includeTemplates && key.startsWith('templates.')) return false
         if (!includeGuide && key.startsWith('guide.')) return false
+        if (!includeAdmin && key.startsWith('admin.')) return false
         return true
       })
     )

@@ -1,0 +1,26 @@
+{
+  "ogBadge": "FANZINE DIGITAL · 8 PÁGINAS",
+  "byAuthor": "por {author}",
+  "loading": "Cargando fanzine…",
+  "madeWith": "Hecho con",
+  "report": "Reportar",
+  "pdfReady": "PDF para imprimir descargado",
+  "pdfFailed": "No se pudo generar el PDF",
+  "remixLoaded": "Copia cargada en el editor",
+  "remixFailed": "No se pudo preparar la copia",
+  "seo": {
+    "defaultDescription": "Lee e imprime “{title}”, un mini fanzine de 8 páginas hecho en fanzines.app."
+  },
+  "actions": {
+    "printPdf": "Imprimir PDF",
+    "exportingPdf": "Generando PDF…",
+    "foldGuide": "Cómo doblar",
+    "downloadFanzine": "Descargar .fanzine",
+    "remix": "Remezclar",
+    "edit": "Editar"
+  },
+  "banner": {
+    "unpublishedOwner": "Vista previa del autor: este fanzine está despublicado y oculto para visitantes.",
+    "takenDownOwner": "Este fanzine fue retirado por moderación y está oculto para visitantes."
+  }
+}

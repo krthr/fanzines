@@ -1,0 +1,541 @@
+<script setup lang="ts">
+import '~/css/editor.css'
+import { computed, onMounted, ref } from 'vue'
+import { Head } from '@inertiajs/vue3'
+import { Link, useRouter } from '@adonisjs/inertia/vue'
+import type { Data } from '@generated/data'
+import FanzinesLayout from '~/layouts/fanzines.vue'
+import LocalizedLink from '~/components/localized_link.vue'
+import ClientOnly from '~/components/ui/client_only.vue'
+import Icon from '~/components/ui/icon.vue'
+import Modal from '~/components/ui/modal.vue'
+import FoldGuide from '~/components/zine/fold_guide.vue'
+import ZineReaderPreview from '~/components/zine/zine_reader_preview.vue'
+import { useI18n } from '~/composables/use_i18n'
+import { useZineToast } from '~/composables/use_zine_toast'
+import type { ZineDocumentV1 } from '~/types/fanzine_file'
+import {
+  PAGE_IDS,
+  type PageId,
+  type PageStyle,
+  type ZineElement,
+  type ZineState,
+} from '~/types/zine'
+import { savePendingCloudDraft } from '~/utils/cloud_handoff_idb'
+import { exportZinePdf } from '~/utils/export_pdf'
+import { exportZineToFanzineFile, packZineStateToBytes } from '~/utils/fanzine_browser'
+import { hydrateZineDocumentToState } from '~/utils/fanzine_format'
+import {
+  EDITOR_FONTS_STYLESHEET_HREF,
+  ensureFontStylesheet,
+  ensureZineFontsLoaded,
+} from '~/utils/zine_fonts'
+
+defineOptions({ layout: FanzinesLayout })
+
+const props = defineProps<{
+  publication: Data.ZinePublication.Variants['forReader']
+}>()
+
+const { t, locale, currentLocale } = useI18n()
+const router = useRouter()
+const toast = useZineToast()
+
+const isExportingPdf = ref(false)
+const isExportingFanzine = ref(false)
+const isRemixing = ref(false)
+const isFoldGuideOpen = ref(false)
+
+const displayTitle = computed(() => props.publication.title.trim() || t('zines.untitled'))
+const seoTitle = computed(() => `${displayTitle.value} | Fanzines`)
+const seoDescription = computed(
+  () =>
+    props.publication.description?.trim() ||
+    t('reader.seo.defaultDescription', { title: displayTitle.value })
+)
+const robotsContent = computed(() =>
+  props.publication.isIndexable ? 'index, follow' : 'noindex, nofollow'
+)
+const ogImage = computed(
+  () => props.publication.ogImageUrl || 'https://fanzines.app/images/og-fanzines.webp'
+)
+
+const hydrated = computed(() => {
+  const doc = props.publication.document as ZineDocumentV1
+  const assetUrls = props.publication.assetUrls ?? {}
+  return hydrateZineDocumentToState(doc, (assetId) => {
+    const record = doc.assets?.[assetId]
+    return {
+      src: assetUrls[assetId] ?? '',
+      naturalWidth: record?.naturalWidth,
+      naturalHeight: record?.naturalHeight,
+    }
+  })
+})
+
+const elementsByPage = computed(() => {
+  const map = {} as Record<PageId, ZineElement[]>
+  for (const pageId of PAGE_IDS) {
+    map[pageId] = (hydrated.value.pageElementIds[pageId] ?? [])
+      .map((id) => hydrated.value.elements[id])
+      .filter((element): element is ZineElement => Boolean(element))
+  }
+  return map
+})
+
+const pageStyles = computed<Record<PageId, PageStyle>>(() => hydrated.value.pageStyles)
+
+function buildExportState(): ZineState {
+  return {
+    selectedPageId: 'front-cover',
+    selectedElementId: null,
+    elements: hydrated.value.elements,
+    pageElementIds: hydrated.value.pageElementIds,
+    pageStyles: hydrated.value.pageStyles,
+    previewGuides: false,
+    exportGuides: hydrated.value.exportGuides,
+    exportSafeMargins: hydrated.value.exportSafeMargins,
+    documentMeta: hydrated.value.documentMeta,
+  }
+}
+
+async function handlePrintPdf() {
+  if (isExportingPdf.value) return
+  isExportingPdf.value = true
+  try {
+    await exportZinePdf(buildExportState(), {
+      filename: `${displayTitle.value.toLowerCase().replace(/[^a-z0-9]+/g, '-') || 'fanzine'}.pdf`,
+    })
+    toast.add({ title: t('reader.pdfReady') })
+  } catch {
+    toast.add({ color: 'error', title: t('reader.pdfFailed') })
+  } finally {
+    isExportingPdf.value = false
+  }
+}
+
+async function handleDownloadFanzine() {
+  if (isExportingFanzine.value || !props.publication.allowDownloadFanzine) return
+  isExportingFanzine.value = true
+  try {
+    await exportZineToFanzineFile(buildExportState(), {
+      locale: props.publication.locale ?? locale.value,
+    })
+  } catch {
+    toast.add({ color: 'error', title: t('editor.file.errors.exportFailed') })
+  } finally {
+    isExportingFanzine.value = false
+  }
+}
+
+async function handleRemix() {
+  if (isRemixing.value || !props.publication.allowDownloadFanzine) return
+  isRemixing.value = true
+  try {
+    const packed = await packZineStateToBytes(buildExportState(), {
+      locale: props.publication.locale ?? locale.value,
+    })
+    await savePendingCloudDraft(packed.bytes, 'remix')
+    if (currentLocale.value?.isDefault) {
+      router.visit({ route: 'editor' })
+    } else {
+      router.visit({ route: 'localized.editor', routeParams: { locale: locale.value } })
+    }
+  } catch {
+    toast.add({ color: 'error', title: t('reader.remixFailed') })
+    isRemixing.value = false
+  }
+}
+
+onMounted(() => {
+  ensureFontStylesheet(EDITOR_FONTS_STYLESHEET_HREF, 'editor')
+  void ensureZineFontsLoaded(Object.values(hydrated.value.elements))
+})
+</script>
+
+<template>
+  <Head :title="seoTitle">
+    <meta name="description" :content="seoDescription" />
+    <meta name="robots" :content="robotsContent" />
+    <meta property="og:title" :content="seoTitle" />
+    <meta property="og:description" :content="seoDescription" />
+    <meta property="og:type" content="article" />
+    <meta property="og:site_name" content="Fanzines" />
+    <meta property="og:url" :content="publication.shareUrl" />
+    <meta property="og:image" :content="ogImage" />
+    <meta property="og:image:width" content="1200" />
+    <meta property="og:image:height" content="630" />
+    <meta name="twitter:card" content="summary_large_image" />
+    <meta name="twitter:title" :content="seoTitle" />
+    <meta name="twitter:description" :content="seoDescription" />
+    <meta name="twitter:image" :content="ogImage" />
+  </Head>
+
+  <div class="pub-reader-shell" data-testid="published-zine-reader">
+    <header class="pub-header">
+      <div class="pub-header-left">
+        <LocalizedLink to="home" class="pub-brand">fanzines.app</LocalizedLink>
+        <span class="pub-divider" aria-hidden="true">/</span>
+        <div class="pub-title-group">
+          <h1 class="pub-title">{{ displayTitle }}</h1>
+          <p v-if="publication.authorName" class="pub-author">
+            {{ t('reader.byAuthor', { author: publication.authorName }) }}
+          </p>
+        </div>
+      </div>
+
+      <div class="pub-actions">
+        <button
+          type="button"
+          class="pub-btn-outline"
+          data-testid="reader-fold-guide-btn"
+          @click="isFoldGuideOpen = true"
+        >
+          <Icon name="i-lucide-scissors" aria-hidden="true" />
+          <span class="pub-btn-label">{{ t('reader.actions.foldGuide') }}</span>
+        </button>
+
+        <button
+          v-if="publication.allowDownloadFanzine"
+          type="button"
+          class="pub-btn-outline"
+          :disabled="isExportingFanzine"
+          data-testid="reader-download-fanzine-btn"
+          @click="handleDownloadFanzine"
+        >
+          <Icon name="i-lucide-file-down" aria-hidden="true" />
+          <span class="pub-btn-label">{{ t('reader.actions.downloadFanzine') }}</span>
+        </button>
+
+        <button
+          v-if="publication.allowDownloadFanzine"
+          type="button"
+          class="pub-btn-outline"
+          :disabled="isRemixing"
+          data-testid="reader-remix-btn"
+          @click="handleRemix"
+        >
+          <Icon name="i-lucide-sparkles" aria-hidden="true" />
+          <span class="pub-btn-label">{{ t('reader.actions.remix') }}</span>
+        </button>
+
+        <button
+          type="button"
+          class="pub-btn-primary"
+          :disabled="isExportingPdf"
+          data-testid="reader-print-pdf-btn"
+          @click="handlePrintPdf"
+        >
+          <Icon
+            :name="isExportingPdf ? 'i-lucide-loader-circle' : 'i-lucide-printer'"
+            :class="{ 'ed-spinning': isExportingPdf }"
+            aria-hidden="true"
+          />
+          <span>{{
+            isExportingPdf ? t('reader.actions.exportingPdf') : t('reader.actions.printPdf')
+          }}</span>
+        </button>
+
+        <Link
+          v-if="publication.canManage"
+          route="zines.edit"
+          :params="{ id: publication.zineId }"
+          class="pub-btn-outline"
+        >
+          <Icon name="i-lucide-pencil" aria-hidden="true" />
+          <span class="pub-btn-label">{{ t('reader.actions.edit') }}</span>
+        </Link>
+      </div>
+    </header>
+
+    <div v-if="!publication.isPubliclyReadable" class="pub-preview-banner" role="status">
+      {{
+        publication.isTakenDown
+          ? t('reader.banner.takenDownOwner')
+          : t('reader.banner.unpublishedOwner')
+      }}
+    </div>
+
+    <main class="pub-stage">
+      <ClientOnly>
+        <ZineReaderPreview readonly :elements-by-page="elementsByPage" :page-styles="pageStyles" />
+        <template #fallback>
+          <div class="pub-fallback">
+            <img
+              v-if="publication.coverUrl"
+              :src="publication.coverUrl"
+              :alt="displayTitle"
+              class="pub-fallback-cover"
+            />
+            <p>{{ t('reader.loading') }}</p>
+          </div>
+        </template>
+      </ClientOnly>
+    </main>
+
+    <footer class="pub-footer">
+      <LocalizedLink to="editor" class="pub-attribution">
+        <span>{{ t('reader.madeWith') }}</span>
+        <strong>fanzines.app</strong>
+      </LocalizedLink>
+      <a
+        :href="`mailto:abuse@fanzines.app?subject=${encodeURIComponent(`Report fanzine ${publication.publicId}`)}`"
+        class="pub-report-link"
+      >
+        {{ t('reader.report') }}
+      </a>
+    </footer>
+
+    <Modal
+      v-model:open="isFoldGuideOpen"
+      :title="t('reader.actions.foldGuide')"
+      overlay-class="pub-modal-overlay"
+      content-class="pub-modal-card ed-light"
+    >
+      <div class="pub-modal-head">
+        <h3>{{ t('reader.actions.foldGuide') }}</h3>
+        <button type="button" class="pub-modal-close" @click="isFoldGuideOpen = false">
+          <Icon name="i-lucide-x" aria-hidden="true" />
+        </button>
+      </div>
+      <FoldGuide />
+    </Modal>
+  </div>
+</template>
+
+<style scoped>
+.pub-reader-shell {
+  display: flex;
+  min-height: 100dvh;
+  flex-direction: column;
+  background-color: var(--mc-mat);
+  background-image:
+    linear-gradient(to right, rgb(255 255 255 / 4%) 1px, transparent 1px),
+    linear-gradient(to bottom, rgb(255 255 255 / 4%) 1px, transparent 1px);
+  background-size: 48px 48px;
+  color: var(--mc-mat-text);
+  font-family: var(--mc-font-ui);
+}
+
+.pub-header {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px 20px;
+  min-height: 60px;
+  padding: 10px 24px;
+  border-bottom: 1px solid rgb(255 255 255 / 12%);
+  background: rgb(19 43 37 / 86%);
+  backdrop-filter: blur(8px);
+}
+
+.pub-header-left {
+  display: flex;
+  min-width: 0;
+  align-items: center;
+  gap: 10px;
+}
+
+.pub-brand {
+  flex: none;
+  color: var(--mc-mat-text);
+  font-family: var(--mc-font-display);
+  font-size: 17px;
+  font-weight: 700;
+  letter-spacing: -0.02em;
+}
+
+.pub-divider {
+  color: var(--mc-mat-line);
+}
+
+.pub-title-group {
+  display: flex;
+  min-width: 0;
+  flex-direction: column;
+  gap: 1px;
+}
+
+.pub-title {
+  margin: 0;
+  font-family: var(--mc-font-display);
+  font-size: 16px;
+  font-weight: 700;
+  color: #ffffff;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.pub-author {
+  margin: 0;
+  color: var(--mc-mat-muted);
+  font-size: 12px;
+}
+
+.pub-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+
+.pub-btn-outline,
+.pub-btn-primary {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  padding: 8px 13px;
+  border-radius: 4px;
+  font-size: 13px;
+  font-weight: 600;
+  line-height: 1.2;
+  cursor: pointer;
+  transition:
+    background 150ms ease,
+    border-color 150ms ease;
+}
+
+.pub-btn-outline {
+  border: 1px solid var(--mc-mat-line);
+  background: rgb(19 43 37 / 40%);
+  color: var(--mc-mat-text);
+}
+
+.pub-btn-outline:hover:not(:disabled) {
+  border-color: var(--mc-mat-text);
+  background: rgb(234 241 237 / 10%);
+}
+
+.pub-btn-primary {
+  border: 1px solid var(--mc-accent);
+  background: var(--mc-accent);
+  color: #ffffff;
+}
+
+.pub-btn-primary:hover:not(:disabled) {
+  background: var(--mc-accent-hover);
+  border-color: var(--mc-accent-hover);
+}
+
+.pub-btn-outline .iconify,
+.pub-btn-primary .iconify {
+  width: 15px;
+  height: 15px;
+}
+
+.pub-preview-banner {
+  padding: 8px 20px;
+  background: #fff2e8;
+  color: #7a2e0e;
+  text-align: center;
+  font-size: 13px;
+  font-weight: 600;
+}
+
+.pub-stage {
+  display: flex;
+  flex: 1;
+  min-height: 0;
+  padding: 20px 16px 12px;
+}
+
+.pub-fallback {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 16px;
+  margin: auto;
+  color: var(--mc-mat-muted);
+}
+
+.pub-fallback-cover {
+  max-width: 280px;
+  border-radius: 2px;
+  box-shadow: 0 20px 48px rgb(7 18 15 / 44%);
+}
+
+.pub-footer {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 12px 24px;
+  border-top: 1px solid rgb(255 255 255 / 10%);
+  background: rgb(19 43 37 / 72%);
+  font-size: 12.5px;
+  color: var(--mc-mat-muted);
+}
+
+.pub-attribution {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+}
+
+.pub-attribution strong {
+  color: var(--mc-mat-text);
+  font-family: var(--mc-font-display);
+}
+
+.pub-report-link {
+  color: var(--mc-mat-muted);
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+
+.pub-report-link:hover {
+  color: var(--mc-mat-text);
+}
+
+.pub-modal-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin-bottom: 14px;
+}
+
+.pub-modal-head h3 {
+  margin: 0;
+  font-family: var(--mc-font-display);
+  font-size: 18px;
+}
+
+.pub-modal-close {
+  display: grid;
+  width: 30px;
+  height: 30px;
+  place-items: center;
+  border: 0;
+  border-radius: 4px;
+  background: transparent;
+}
+
+@media (max-width: 700px) {
+  .pub-header {
+    padding: 10px 14px;
+  }
+
+  .pub-btn-label {
+    display: none;
+  }
+}
+</style>
+
+<style>
+.pub-modal-overlay {
+  background: rgb(11 10 9 / 64%);
+}
+
+.pub-modal-card {
+  width: min(560px, 100%);
+  max-height: calc(100dvh - 32px);
+  overflow-y: auto;
+  padding: 20px;
+  border-radius: 8px;
+  background: var(--mc-bg);
+  color: var(--mc-ink);
+}
+</style>
