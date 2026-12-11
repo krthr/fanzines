@@ -91,21 +91,21 @@ test.group('Fanzines landing and locale switching', () => {
     await page.getByRole('menuitem', { name: 'English', exact: true }).click()
 
     await page.assertPath(route('localized.home', { locale: 'en' }))
-    await page.assertTitleContains('Make and print an A4 zine')
+    await page.assertTitleContains('Free Online Zine Maker — 8-Page Printable A4 PDF')
     await page.assertVisible(page.getByRole('link', { name: 'Make my zine', exact: true }))
 
     await page.getByRole('button', { name: 'Language: English', exact: true }).first().click()
     await page.getByRole('menuitem', { name: 'Français', exact: true }).click()
 
     await page.assertPath(route('localized.home', { locale: 'fr' }))
-    await page.assertTitleContains('Créez et imprimez un fanzine A4')
+    await page.assertTitleContains('Créer un fanzine en ligne gratuit (PDF A4 8 pages)')
     await page.assertVisible(page.getByRole('link', { name: 'Créer mon fanzine', exact: true }))
 
     await page.getByRole('button', { name: 'Langue: Français', exact: true }).first().click()
     await page.getByRole('menuitem', { name: 'Português (Brasil)', exact: true }).click()
 
     await page.assertPath(route('localized.home', { locale: 'pt-br' }))
-    await page.assertTitleContains('Crie e imprima um fanzine A4')
+    await page.assertTitleContains('Criar fanzine online grátis em folha A4 (PDF)')
     await page.assertVisible(page.getByRole('link', { name: 'Criar meu fanzine', exact: true }))
   })
 
@@ -114,66 +114,66 @@ test.group('Fanzines landing and locale switching', () => {
       {
         label: 'Spanish home',
         path: '/',
-        activeLanguage: 'es-CO',
+        activeLanguage: 'es',
         expectedLinks: [
-          { href: '/', language: 'es-CO' },
-          { href: '/en', language: 'en-US' },
-          { href: '/fr', language: 'fr-FR' },
+          { href: '/', language: 'es' },
+          { href: '/en', language: 'en' },
+          { href: '/fr', language: 'fr' },
           { href: '/pt-br', language: 'pt-BR' },
         ],
       },
       {
         label: 'English home',
         path: '/en',
-        activeLanguage: 'en-US',
+        activeLanguage: 'en',
         expectedLinks: [
-          { href: '/', language: 'es-CO' },
-          { href: '/en', language: 'en-US' },
-          { href: '/fr', language: 'fr-FR' },
+          { href: '/', language: 'es' },
+          { href: '/en', language: 'en' },
+          { href: '/fr', language: 'fr' },
           { href: '/pt-br', language: 'pt-BR' },
         ],
       },
       {
         label: 'templates',
         path: '/templates',
-        activeLanguage: 'es-CO',
+        activeLanguage: 'es',
         expectedLinks: [
-          { href: '/templates', language: 'es-CO' },
-          { href: '/en/templates', language: 'en-US' },
-          { href: '/fr/templates', language: 'fr-FR' },
+          { href: '/templates', language: 'es' },
+          { href: '/en/templates', language: 'en' },
+          { href: '/fr/templates', language: 'fr' },
           { href: '/pt-br/templates', language: 'pt-BR' },
         ],
       },
       {
         label: 'guide',
         path: '/guide',
-        activeLanguage: 'es-CO',
+        activeLanguage: 'es',
         expectedLinks: [
-          { href: '/guide', language: 'es-CO' },
-          { href: '/en/guide', language: 'en-US' },
-          { href: '/fr/guide', language: 'fr-FR' },
+          { href: '/guide', language: 'es' },
+          { href: '/en/guide', language: 'en' },
+          { href: '/fr/guide', language: 'fr' },
           { href: '/pt-br/guide', language: 'pt-BR' },
         ],
       },
       {
         label: 'privacy',
         path: '/privacy',
-        activeLanguage: 'es-CO',
+        activeLanguage: 'es',
         expectedLinks: [
-          { href: '/privacy', language: 'es-CO' },
-          { href: '/en/privacy', language: 'en-US' },
-          { href: '/fr/privacy', language: 'fr-FR' },
+          { href: '/privacy', language: 'es' },
+          { href: '/en/privacy', language: 'en' },
+          { href: '/fr/privacy', language: 'fr' },
           { href: '/pt-br/privacy', language: 'pt-BR' },
         ],
       },
       {
         label: 'terms',
         path: '/terms',
-        activeLanguage: 'es-CO',
+        activeLanguage: 'es',
         expectedLinks: [
-          { href: '/terms', language: 'es-CO' },
-          { href: '/en/terms', language: 'en-US' },
-          { href: '/fr/terms', language: 'fr-FR' },
+          { href: '/terms', language: 'es' },
+          { href: '/en/terms', language: 'en' },
+          { href: '/fr/terms', language: 'fr' },
           { href: '/pt-br/terms', language: 'pt-BR' },
         ],
       },
@@ -232,18 +232,18 @@ test.group('Fanzines landing and locale switching', () => {
     await page.assertVisible(portugueseLink)
 
     assert.equal(await spanishLink.getAttribute('href'), '/')
-    assert.equal(await spanishLink.getAttribute('hreflang'), 'es-CO')
-    assert.equal(await spanishLink.getAttribute('lang'), 'es-CO')
+    assert.equal(await spanishLink.getAttribute('hreflang'), 'es')
+    assert.equal(await spanishLink.getAttribute('lang'), 'es')
     assert.equal(await spanishLink.getAttribute('aria-current'), 'page')
 
     assert.equal(await englishLink.getAttribute('href'), '/en')
-    assert.equal(await englishLink.getAttribute('hreflang'), 'en-US')
-    assert.equal(await englishLink.getAttribute('lang'), 'en-US')
+    assert.equal(await englishLink.getAttribute('hreflang'), 'en')
+    assert.equal(await englishLink.getAttribute('lang'), 'en')
     assert.isNull(await englishLink.getAttribute('aria-current'))
 
     assert.equal(await frenchLink.getAttribute('href'), '/fr')
-    assert.equal(await frenchLink.getAttribute('hreflang'), 'fr-FR')
-    assert.equal(await frenchLink.getAttribute('lang'), 'fr-FR')
+    assert.equal(await frenchLink.getAttribute('hreflang'), 'fr')
+    assert.equal(await frenchLink.getAttribute('lang'), 'fr')
     assert.isNull(await frenchLink.getAttribute('aria-current'))
 
     assert.equal(await portugueseLink.getAttribute('href'), '/pt-br')
@@ -271,6 +271,7 @@ test.group('Fanzines landing and locale switching', () => {
     await page.getByRole('link', { name: 'Open editor', exact: true }).click()
 
     await page.assertPath(route('localized.editor', { locale: 'en' }))
+    await page.assertTitleContains('Online Zine Editor — Free 8-Page A4 Layout Tool')
     await page.assertVisible(page.getByRole('heading', { name: 'Zine editor', exact: true }))
   })
 
@@ -294,7 +295,7 @@ test.group('Fanzines landing and locale switching', () => {
     const page = await visit(route('localized.home', { locale: 'en' }))
 
     await page.assertVisible(
-      page.getByRole('heading', { name: 'This page is a zine.', exact: true })
+      page.getByRole('heading', { name: 'Free online A4 zine maker.', exact: true })
     )
 
     await page.getByTestId('stage-step-doblar').click()
@@ -411,14 +412,15 @@ test.group('Fanzines landing and locale switching', () => {
     assert.equal(sitemapResponse.status(), 200)
     assert.include(sitemapResponse.headers()['content-type'] ?? '', 'xml')
     assert.include(sitemapBody, '<urlset')
+    assert.include(sitemapBody, 'hreflang="x-default"')
     assert.include(sitemapBody, 'hreflang="es"')
-    assert.include(sitemapBody, 'hreflang="es-CO"')
     assert.include(sitemapBody, 'hreflang="en"')
-    assert.include(sitemapBody, 'hreflang="en-US"')
     assert.include(sitemapBody, 'hreflang="fr"')
-    assert.include(sitemapBody, 'hreflang="fr-FR"')
     assert.include(sitemapBody, 'hreflang="pt"')
     assert.include(sitemapBody, 'hreflang="pt-BR"')
+    assert.notInclude(sitemapBody, 'hreflang="es-CO"')
+    assert.notInclude(sitemapBody, 'hreflang="en-US"')
+    assert.notInclude(sitemapBody, 'hreflang="fr-FR"')
     assert.include(sitemapBody, '<loc>https://fanzines.app/</loc>')
     assert.include(sitemapBody, '/editor</loc>')
     assert.include(sitemapBody, '/templates</loc>')
@@ -448,7 +450,25 @@ test.group('Fanzines landing and locale switching', () => {
     const llmsBody = await llmsResponse.text()
     assert.equal(llmsResponse.status(), 200)
     assert.include(llmsBody, '# Fanzines')
-    assert.include(llmsBody, 'https://fanzines.app/templates')
+    assert.include(llmsBody, '## Pages (Español · es)')
+    assert.include(llmsBody, '## Pages (English · en)')
+    assert.include(llmsBody, '## Pages (Français · fr)')
+    assert.include(llmsBody, '## Pages (Português (Brasil) · pt-BR)')
+    assert.notInclude(llmsBody, 'es-CO')
+    assert.notInclude(llmsBody, 'en-US')
+    assert.notInclude(llmsBody, 'fr-FR')
+    assert.include(
+      llmsBody,
+      '[Free Online Zine Maker — 8-Page Printable A4 PDF | Fanzines](https://fanzines.app/en)'
+    )
+    assert.include(
+      llmsBody,
+      '[Online Zine Editor — Free 8-Page A4 Layout Tool | Fanzines](https://fanzines.app/en/editor)'
+    )
+    assert.include(
+      llmsBody,
+      '[Plantillas de fanzine A4 para imprimir (PDF gratis) | Fanzines](https://fanzines.app/templates)'
+    )
     assert.include(llmsBody, 'Explora 9 plantillas de fanzine de 8 páginas')
     assert.include(llmsBody, 'https://fanzines.app/en/templates')
     assert.include(llmsBody, 'Browse 9 editable 8-page zine starter templates')
@@ -474,16 +494,29 @@ test.group('Fanzines landing and locale switching', () => {
     const html = await page.content()
 
     assert.include(html, 'dir="ltr"')
-    assert.include(html, 'lang="es-CO"')
+    assert.include(html, 'lang="es"')
+    assert.notInclude(html, 'lang="es-CO"')
     assert.include(html, 'hreflang="es"')
     assert.include(html, 'hreflang="en"')
     assert.include(html, 'hreflang="fr"')
+    assert.include(html, 'hreflang="pt"')
     assert.include(html, 'hreflang="pt-BR"')
+    assert.include(html, 'hreflang="x-default"')
+    assert.notInclude(html, 'hreflang="es-CO"')
+    assert.notInclude(html, 'hreflang="en-US"')
+    assert.notInclude(html, 'hreflang="fr-FR"')
+    assert.include(html, 'og:locale" content="es_LA"')
+    assert.notInclude(html, 'es_CO')
     assert.include(html, 'og:locale:alternate" content="en_US"')
     assert.include(html, 'og:locale:alternate" content="fr_FR"')
     assert.include(html, 'og:locale:alternate" content="pt_BR"')
     assert.include(html, 'rel="describedby" href="/llms.txt"')
+    const appJsonLd = (await page.locator('#fanzines-jsonld').textContent()) ?? ''
     const graphJsonLd = (await page.locator('#fanzines-graph-jsonld').textContent()) ?? ''
+    assert.include(appJsonLd, '"inLanguage":"es"')
+    assert.notInclude(appJsonLd, 'es-CO')
+    assert.include(graphJsonLd, '"inLanguage":"es"')
+    assert.notInclude(graphJsonLd, 'es-CO')
     assert.include(html, '"@type":"WebApplication"')
     assert.include(html, '"isAccessibleForFree":true')
     assert.include(html, '"@type":"Offer"')
@@ -495,6 +528,53 @@ test.group('Fanzines landing and locale switching', () => {
     assert.include(graphJsonLd, 'Bookbinder JS')
     assert.notInclude(graphJsonLd, '{pocketmod}')
     assert.notInclude(graphJsonLd, '{bookbinder}')
+  })
+
+  test('keeps reciprocal hreflang and x-default alternates aligned between HTML head and sitemap.xml', async ({
+    browserContext,
+    assert,
+  }) => {
+    const sitemapResponse = await browserContext.request.get('/sitemap.xml')
+    assert.equal(sitemapResponse.status(), 200)
+    const sitemapBody = await sitemapResponse.text()
+
+    const urlBlocks = [...sitemapBody.matchAll(/<url>([\s\S]*?)<\/url>/g)]
+    assert.equal(urlBlocks.length, 16)
+
+    for (const block of urlBlocks) {
+      const content = block[1]
+      const locMatch = content.match(/<loc>([^<]+)<\/loc>/)
+      assert.exists(locMatch)
+      const loc = locMatch![1]
+      const pathname = new URL(loc).pathname
+
+      const sitemapAlternates = [
+        ...content.matchAll(/<xhtml:link rel="alternate" hreflang="([^"]+)" href="([^"]+)" \/>/g),
+      ]
+        .map((match) => `${match[1]}=${match[2]}`)
+        .sort()
+
+      assert.equal(sitemapAlternates.length, 6, `Expected 6 hreflang entries for ${loc}`)
+
+      const pageResponse = await browserContext.request.get(pathname)
+      assert.equal(pageResponse.status(), 200)
+      const html = await pageResponse.text()
+
+      const headAlternates = [...html.matchAll(/<link\b[^>]*rel="alternate"[^>]*>/g)]
+        .map((match) => {
+          const hreflang = match[0].match(/hreflang="([^"]+)"/)?.[1]
+          const href = match[0].match(/href="([^"]+)"/)?.[1]
+          return hreflang && href ? `${hreflang}=${href}` : null
+        })
+        .filter((entry): entry is string => entry !== null)
+        .sort()
+
+      assert.deepEqual(
+        headAlternates,
+        sitemapAlternates,
+        `HTML head hreflang alternates do not match sitemap.xml for ${loc}`
+      )
+    }
   })
 
   test('renders WebApplication JSON-LD without FAQPage on the editor page', async ({
@@ -2448,23 +2528,27 @@ test.group('Fanzines editor', () => {
   test('switches language inside the editor', async ({ visit, route }) => {
     const page = await visit(route('editor'))
 
+    await page.assertTitleContains('Editor de fanzines online gratis — 8 páginas A4 PDF')
     await page.assertVisible(page.getByRole('heading', { name: 'Editor de fanzines', exact: true }))
     await page.getByRole('button', { name: 'Idioma: Español', exact: true }).click()
     await page.getByRole('menuitem', { name: 'English', exact: true }).click()
 
     await page.assertPath(route('localized.editor', { locale: 'en' }))
+    await page.assertTitleContains('Online Zine Editor — Free 8-Page A4 Layout Tool')
     await page.assertVisible(page.getByRole('heading', { name: 'Zine editor', exact: true }))
 
     await page.getByRole('button', { name: 'Language: English', exact: true }).click()
     await page.getByRole('menuitem', { name: 'Français', exact: true }).click()
 
     await page.assertPath(route('localized.editor', { locale: 'fr' }))
+    await page.assertTitleContains('Éditeur de fanzine en ligne gratuit — PDF A4 8 pages')
     await page.assertVisible(page.getByRole('heading', { name: 'Éditeur de fanzine', exact: true }))
 
     await page.getByRole('button', { name: 'Langue: Français', exact: true }).click()
     await page.getByRole('menuitem', { name: 'Português (Brasil)', exact: true }).click()
 
     await page.assertPath(route('localized.editor', { locale: 'pt-br' }))
+    await page.assertTitleContains('Editor de fanzine online grátis — 8 páginas A4 PDF')
     await page.assertVisible(page.getByRole('heading', { name: 'Editor de fanzine', exact: true }))
   })
 
@@ -3137,22 +3221,34 @@ test.group('Fanzines templates landing page', () => {
 
     await page.getByRole('link', { name: 'Plantillas', exact: true }).first().click()
     await page.assertPath(route('templates'))
-    await page.assertTitleContains('Plantillas de fanzine A4 para imprimir y editar gratis')
+    await page.assertTitleContains('Plantillas de fanzine A4 para imprimir (PDF gratis)')
+    await page.assertVisible(
+      page.getByRole('heading', { name: 'Plantillas de fanzine A4 para imprimir', exact: true })
+    )
 
     await page.getByRole('button', { name: 'Idioma: Español', exact: true }).first().click()
     await page.getByRole('menuitem', { name: 'English', exact: true }).click()
     await page.assertPath(route('localized.templates', { locale: 'en' }))
-    await page.assertTitleContains('Free printable A4 zine templates')
+    await page.assertTitleContains('Free Printable A4 Zine Templates (8-Page PDF)')
+    await page.assertVisible(
+      page.getByRole('heading', { name: 'Printable A4 Zine Templates', exact: true })
+    )
 
     await page.getByRole('button', { name: 'Language: English', exact: true }).first().click()
     await page.getByRole('menuitem', { name: 'Français', exact: true }).click()
     await page.assertPath(route('localized.templates', { locale: 'fr' }))
-    await page.assertTitleContains('Modèles de fanzine A4 gratuits à imprimer et éditer')
+    await page.assertTitleContains('Modèles de fanzine A4 à imprimer (PDF gratuit)')
+    await page.assertVisible(
+      page.getByRole('heading', { name: 'Modèles de fanzine A4 à imprimer', exact: true })
+    )
 
     await page.getByRole('button', { name: 'Langue: Français', exact: true }).first().click()
     await page.getByRole('menuitem', { name: 'Português (Brasil)', exact: true }).click()
     await page.assertPath(route('localized.templates', { locale: 'pt-br' }))
-    await page.assertTitleContains('Modelos de fanzine A4 grátis para imprimir e editar')
+    await page.assertTitleContains('Modelos de fanzine A4 para imprimir (PDF grátis)')
+    await page.assertVisible(
+      page.getByRole('heading', { name: 'Modelos de fanzine A4 para imprimir', exact: true })
+    )
   })
 
   test('filters templates by category and restores all templates on the templates page', async ({

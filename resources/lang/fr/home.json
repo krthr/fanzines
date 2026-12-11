@@ -1,8 +1,8 @@
 {
   "seo": {
-    "title": "Créez et imprimez un fanzine A4",
-    "description": "Fanzines est un éditeur pour mettre en page un fanzine pliable sur une seule feuille A4 : ajoutez textes et images, puis exportez-le en PDF.",
-    "socialDescription": "Un éditeur simple pour concevoir, prévisualiser, imprimer et plier votre propre fanzine.",
+    "title": "Créer un fanzine en ligne gratuit (PDF A4 8 pages)",
+    "description": "Créez un fanzine de 8 pages en ligne, gratuit et sans inscription. Ajoutez photos et textes, puis téléchargez un PDF A4 prêt à imprimer et plier.",
+    "socialDescription": "Créez un fanzine de 8 pages en ligne, gratuit et sans inscription, puis exportez un PDF A4 prêt à imprimer et plier.",
     "imageAlt": "Un fanzine plié et les outils d'édition dans Fanzines"
   },
   "anchors": {
@@ -21,10 +21,8 @@
     "editor": "Ouvrir l'éditeur"
   },
   "hero": {
-    "eyebrow": "NUMÉRO 0 · LA PLANCHE MAISON",
+    "eyebrow": "NUMÉRO 0 · CETTE PAGE EST UN FANZINE",
     "tag": "Gratuit · Sans inscription · 1 feuille A4",
-    "title": "Cette page est un fanzine.",
-    "lede": "Ce que vous voyez est une feuille A4 telle qu'elle sort de l'imprimante : huit pages, la moitié à l'envers. Pliez-la ici ou imprimez-la pour la plier vous-même.",
     "cta": "Créer mon fanzine",
     "printSheet": "Imprimer cette feuille",
     "printingSheet": "Création du PDF…",
@@ -38,8 +36,8 @@
     "steps": {
       "pliego": {
         "label": "Planche",
-        "title": "Cette page est un fanzine.",
-        "body": "Ce que vous voyez est une feuille A4 telle qu'elle sort de l'imprimante : huit pages, la moitié à l'envers. Avancez d'une étape pour la plier, ou imprimez-la chez vous.",
+        "title": "Créez votre fanzine A4 en ligne.",
+        "body": "Composez un fanzine de 8 pages en ligne, gratuit et sans inscription. Cette feuille A4 sort ainsi de l'imprimante : avancez d'une étape pour la plier, ou imprimez-la chez vous.",
         "caption": "A4 · 297 × 210 mm · impression recto seul",
         "cue": "Voir le pliage →"
       },
@@ -106,7 +104,7 @@
   },
   "templates": {
     "title": "Commencez avec un modèle.\nOu par une feuille blanche.",
-    "allLink": "Voir tous les modèles",
+    "allLink": "Voir les modèles de fanzine A4",
     "categories": {
       "photo": "Photo",
       "text": "Texte",
@@ -185,7 +183,7 @@
   "footer": {
     "by": "Par Wilson Tovar",
     "repo": "Open source sur GitHub",
-    "templates": "Modèles",
+    "templates": "Modèles de fanzine A4",
     "guide": "Comment faire un fanzine",
     "privacy": "Confidentialité",
     "terms": "Conditions d'utilisation"

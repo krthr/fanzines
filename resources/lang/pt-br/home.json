@@ -1,8 +1,8 @@
 {
   "seo": {
-    "title": "Crie e imprima um fanzine A4",
-    "description": "Fanzines é um editor para montar um fanzine dobrável em uma única folha A4: adicione textos e imagens e exporte em PDF.",
-    "socialDescription": "Um editor simples para criar, pré-visualizar, imprimir e dobrar o seu próprio fanzine.",
+    "title": "Criar fanzine online grátis em folha A4 (PDF)",
+    "description": "Crie um fanzine de 8 páginas online, grátis e sem cadastro. Adicione fotos e textos e baixe um PDF em folha A4 pronto para imprimir e dobrar.",
+    "socialDescription": "Crie um fanzine de 8 páginas online, grátis e sem cadastro, e baixe um PDF em folha A4 pronto para imprimir e dobrar.",
     "imageAlt": "Um fanzine dobrado e as ferramentas de edição no Fanzines"
   },
   "anchors": {
@@ -21,10 +21,8 @@
     "editor": "Abrir editor"
   },
   "hero": {
-    "eyebrow": "NÚMERO 0 · A FOLHA DA CASA",
+    "eyebrow": "NÚMERO 0 · ESTA PÁGINA É UM FANZINE",
     "tag": "Grátis · Sem cadastro · 1 folha A4",
-    "title": "Esta página é um fanzine.",
-    "lede": "O que você vê é uma folha A4 do jeito que sai da impressora: oito páginas, metade de cabeça para baixo. Dobre aqui ou imprima e dobre você mesmo.",
     "cta": "Criar meu fanzine",
     "printSheet": "Imprimir esta folha",
     "printingSheet": "Gerando PDF…",
@@ -38,8 +36,8 @@
     "steps": {
       "pliego": {
         "label": "Folha",
-        "title": "Esta página é um fanzine.",
-        "body": "O que você vê é uma folha A4 do jeito que sai da impressora: oito páginas, metade de cabeça para baixo. Avance o passo para dobrar, ou imprima e dobre em casa.",
+        "title": "Crie seu fanzine A4 online grátis.",
+        "body": "Monte um fanzine de 8 páginas online, grátis e sem cadastro. Esta folha A4 sai assim da impressora: avance o passo para dobrar, ou imprima e dobre em casa.",
         "caption": "A4 · 297 × 210 mm · impressão frente única",
         "cue": "Ver como dobrar →"
       },
@@ -106,7 +104,7 @@
   },
   "templates": {
     "title": "Comece por um modelo.\nOu pela folha em branco.",
-    "allLink": "Ver todos os modelos",
+    "allLink": "Ver modelos de fanzine A4",
     "categories": {
       "photo": "Foto",
       "text": "Texto",
@@ -185,7 +183,7 @@
   "footer": {
     "by": "Por Wilson Tovar",
     "repo": "Código aberto no GitHub",
-    "templates": "Modelos",
+    "templates": "Modelos de fanzine A4",
     "guide": "Como fazer um fanzine",
     "privacy": "Privacidade",
     "terms": "Condições de uso"

@@ -601,13 +601,15 @@ async function downloadBlankTemplate() {
 }
 
 .page-title {
+  max-width: 18ch;
   margin: 0;
   color: var(--mc-ink);
   font-family: var(--mc-font-display);
-  font-size: clamp(2.75rem, 5vw, 4rem);
+  font-size: clamp(2.15rem, 3.6vw, 3.15rem);
   font-weight: 700;
   letter-spacing: -0.03em;
-  line-height: 1;
+  line-height: 1.04;
+  text-wrap: balance;
 }
 
 .page-note {
