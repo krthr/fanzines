@@ -757,6 +757,7 @@ export function useZineStore() {
     state.value.elements = nextElements
     state.value.pageElementIds = nextPageElementIds
     state.value.pageStyles = nextPageStyles
+    state.value.documentMeta = createInitialDocumentMeta()
     state.value.selectedPageId = 'front-cover'
     state.value.selectedElementId = null
 

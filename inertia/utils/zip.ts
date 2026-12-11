@@ -45,7 +45,7 @@ export type ReadZipEntry = {
   crc32: number
   compressedSize: number
   uncompressedSize: number
-  data: Uint8Array
+  data: Uint8Array<ArrayBuffer>
 }
 
 const LOCAL_FILE_HEADER_SIGNATURE = 0x04034b50
@@ -371,7 +371,7 @@ async function inflateRawBounded(
   maxEntryBytes: number,
   remainingTotalBytes: number,
   maxCompressionRatio: number
-): Promise<Uint8Array> {
+): Promise<Uint8Array<ArrayBuffer>> {
   if (typeof DecompressionStream !== 'function') {
     throw new ZipArchiveError(
       'UNSUPPORTED_COMPRESSION',
@@ -717,7 +717,7 @@ export async function readZipArchive(
     const dataStart = dataStarts.get(record.name)!
     const rawSlice = bytes.subarray(dataStart, dataStart + record.compressedSize)
 
-    let data: Uint8Array
+    let data: Uint8Array<ArrayBuffer>
     if (record.compressionMethod === STORE_COMPRESSION_METHOD) {
       if (record.compressedSize !== record.uncompressedSize) {
         throw new ZipArchiveError('INVALID_ARCHIVE', `Store entry size mismatch for ${record.name}`)
@@ -728,7 +728,9 @@ export async function readZipArchive(
           'ZIP archive exceeds maximum total uncompressed size'
         )
       }
-      data = bytes.slice(dataStart, dataStart + record.compressedSize)
+      const copy = new Uint8Array(record.compressedSize)
+      copy.set(rawSlice)
+      data = copy
     } else {
       const remainingTotalBytes = maxTotalUncompressedBytes - actualTotalUncompressed
       data = await inflateRawBounded(

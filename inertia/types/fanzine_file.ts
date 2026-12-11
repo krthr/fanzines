@@ -99,13 +99,13 @@ export type FanzineAssetData = {
   id: string
   path: string
   mimeType: AllowedAssetMimeType
-  bytes: Uint8Array
+  bytes: Uint8Array<ArrayBuffer>
 }
 
 export type FanzinePreviewData = {
   path: 'preview/cover.webp' | 'preview/cover.png'
   mimeType: 'image/webp' | 'image/png'
-  bytes: Uint8Array
+  bytes: Uint8Array<ArrayBuffer>
 }
 
 export type FanzineImportWarningCode =

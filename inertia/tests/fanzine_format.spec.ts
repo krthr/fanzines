@@ -198,7 +198,7 @@ function createRichZineState(): ZineState {
   }
 }
 
-async function resolveFixtureAsset(src: string): Promise<Uint8Array> {
+async function resolveFixtureAsset(src: string): Promise<Uint8Array<ArrayBuffer>> {
   if (src.includes('user-photo')) {
     return FIXTURE_PNG
   }
@@ -209,16 +209,23 @@ async function resolveFixtureAsset(src: string): Promise<Uint8Array> {
 }
 
 test.group('sha256', () => {
-  test('matches NIST SHA-256 test vectors in both WebCrypto and pure-TS fallback', async ({
+  test('matches single-block and multi-block NIST SHA-256 vectors in WebCrypto and pure-TS fallback', async ({
     assert,
   }) => {
     const emptyExpected = 'e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855'
     const abcExpected = 'ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad'
+    const multiBlockInput = textEncoder.encode(
+      'abcdbcdecdefdefgefghfghighijhijkijkljklmklmnlmnomnopnopq'
+    )
+    const multiBlockExpected = '248d6a61d20638b8e5c026930c3e6039a33ce45964ff2167f6ecedd419db06c1'
 
     assert.equal(sha256HexSync(new Uint8Array(0)), emptyExpected)
     assert.equal(await sha256Hex(new Uint8Array(0)), emptyExpected)
     assert.equal(sha256HexSync(textEncoder.encode('abc')), abcExpected)
     assert.equal(await sha256Hex(textEncoder.encode('abc')), abcExpected)
+    assert.equal(sha256HexSync(multiBlockInput), multiBlockExpected)
+    assert.equal(await sha256Hex(multiBlockInput), multiBlockExpected)
+    assert.equal(sha256HexSync(FIXTURE_PNG), await sha256Hex(FIXTURE_PNG))
   })
 })
 
@@ -472,6 +479,18 @@ test.group('fanzine_format', () => {
         doc: { schemaVersion: 1, format: 'saddle-16', paperSize: 'a4', pages: [] },
         expectedCode: 'UNSUPPORTED_FORMAT',
       },
+      {
+        label: 'unsupported pageUnits',
+        manifest: { containerVersion: 1, schemaVersion: 1, format: 'mini-8', paperSize: 'a4' },
+        doc: {
+          schemaVersion: 1,
+          format: 'mini-8',
+          paperSize: 'a4',
+          pageUnits: { width: 500, height: 700 },
+          pages: [],
+        },
+        expectedCode: 'UNSUPPORTED_FORMAT',
+      },
     ])
     .run(async ({ assert }, { manifest, doc, expectedCode }) => {
       const archive = createZipArchive([
@@ -696,5 +715,119 @@ test.group('fanzine_format', () => {
     } catch (error) {
       assert.equal((error as FanzineFileError).code, 'INVALID_DOCUMENT')
     }
+
+    // 6. Oversized pattern box that would otherwise OOM dot-grid generation
+    const hugePatternZip = createZipArchive([
+      { name: 'manifest.json', data: textEncoder.encode(JSON.stringify(validManifest)) },
+      {
+        name: 'zine.json',
+        data: textEncoder.encode(
+          JSON.stringify({
+            schemaVersion: 1,
+            format: 'mini-8',
+            paperSize: 'a4',
+            pages: [
+              {
+                id: 'front-cover',
+                elements: [
+                  {
+                    id: 'pat-bomb',
+                    type: 'pattern',
+                    x: 0,
+                    y: 0,
+                    width: 1_000_000,
+                    height: 1_000_000,
+                    rotation: 0,
+                    opacity: 1,
+                    pattern: 'dot-grid',
+                    spacing: 27,
+                    stroke: '#0b0a09',
+                    strokeWidth: 4,
+                  },
+                ],
+              },
+            ],
+            assets: {},
+          })
+        ),
+      },
+    ])
+    try {
+      await unpackFanzineArchive(hugePatternZip)
+      assert.fail('Expected INVALID_DOCUMENT for oversized pattern')
+    } catch (error) {
+      assert.equal((error as FanzineFileError).code, 'INVALID_DOCUMENT')
+    }
+  })
+
+  test('deduplicates colliding element IDs across pages during hydration', async ({ assert }) => {
+    const validManifest = {
+      containerVersion: 1,
+      schemaVersion: 1,
+      format: 'mini-8',
+      paperSize: 'a4',
+    }
+    const collidingZip = createZipArchive([
+      { name: 'manifest.json', data: textEncoder.encode(JSON.stringify(validManifest)) },
+      {
+        name: 'zine.json',
+        data: textEncoder.encode(
+          JSON.stringify({
+            schemaVersion: 1,
+            format: 'mini-8',
+            paperSize: 'a4',
+            pages: [
+              {
+                id: 'front-cover',
+                elements: [
+                  {
+                    id: 'dup-id',
+                    type: 'line',
+                    x: 10,
+                    y: 10,
+                    width: 200,
+                    height: 0,
+                    rotation: 0,
+                    opacity: 1,
+                    stroke: '#0b0a09',
+                    strokeWidth: 4,
+                  },
+                ],
+              },
+              {
+                id: 'p1',
+                elements: [
+                  {
+                    id: 'dup-id',
+                    type: 'line',
+                    x: 20,
+                    y: 20,
+                    width: 300,
+                    height: 0,
+                    rotation: 0,
+                    opacity: 1,
+                    stroke: '#d25a36',
+                    strokeWidth: 6,
+                  },
+                ],
+              },
+            ],
+            assets: {},
+          })
+        ),
+      },
+    ])
+
+    const unpacked = await unpackFanzineArchive(collidingZip)
+    const hydrated = hydrateZineDocumentToState(unpacked.document, () => ({ src: '' }))
+
+    const coverIds = hydrated.pageElementIds['front-cover']
+    const p1Ids = hydrated.pageElementIds.p1
+    assert.lengthOf(coverIds, 1)
+    assert.lengthOf(p1Ids, 1)
+    assert.notEqual(coverIds[0], p1Ids[0])
+    assert.equal(Object.keys(hydrated.elements).length, 2)
+    assert.equal(hydrated.elements[coverIds[0]].pageId, 'front-cover')
+    assert.equal(hydrated.elements[p1Ids[0]].pageId, 'p1')
   })
 })

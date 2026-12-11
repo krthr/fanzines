@@ -3,7 +3,10 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { test } from '@japa/runner'
 import app from '@adonisjs/core/services/app'
-import { inspectFanzineArchive } from '#tests/helpers/fanzine_inspect'
+import {
+  createMinimalFanzineArchiveBytes,
+  inspectFanzineArchive,
+} from '#tests/helpers/fanzine_inspect'
 
 test.group('Fanzines .fanzine export and import', () => {
   test('exports a self-contained .fanzine archive, resets, and re-imports with full fidelity', async ({
@@ -155,5 +158,75 @@ test.group('Fanzines .fanzine export and import', () => {
       page.getByText('This file is not a valid or intact .fanzine archive.', { exact: true })
     )
     await page.assertVisible(page.getByText('1 of 8 pages', { exact: true }))
+  })
+
+  test('rasterizes SVG images to PNG on export and resets document title when switching to a starter', async ({
+    visit,
+    route,
+    assert,
+    cleanup,
+  }) => {
+    const tempDir = mkdtempSync(join(tmpdir(), 'fanzine-svg-meta-'))
+    cleanup(() => rmSync(tempDir, { recursive: true, force: true }))
+
+    const svgPath = join(tempDir, 'badge.svg')
+    writeFileSync(
+      svgPath,
+      '<svg xmlns="http://www.w3.org/2000/svg" width="120" height="120"><rect width="120" height="120" fill="#e8612f"/></svg>'
+    )
+
+    const titledPath = join(tempDir, 'summer-issue.fanzine')
+    writeFileSync(
+      titledPath,
+      Buffer.from(
+        createMinimalFanzineArchiveBytes({ title: 'Summer Issue', coverText: 'Summer Issue' })
+      )
+    )
+
+    const page = await visit(route('localized.editor', { locale: 'en' }))
+    await page.setViewportSize({ width: 1440, height: 900 })
+
+    // 1. Upload an SVG image and verify .fanzine export rasterizes it cleanly into a valid PNG asset.
+    await page.locator('input[type="file"][accept="image/*"]').setInputFiles(svgPath)
+    await page.assertVisible(page.getByText('1 of 8 pages', { exact: true }))
+
+    await page.getByTestId('editor-file-menu').click()
+    const svgExportPromise = page.waitForEvent('download')
+    await page.getByRole('menuitem', { name: 'Save .fanzine', exact: true }).click()
+    const svgDownload = await svgExportPromise
+    const svgArchivePath = join(tempDir, 'with-svg.fanzine')
+    await svgDownload.saveAs(svgArchivePath)
+
+    const svgInspected = inspectFanzineArchive(svgArchivePath)
+    assert.isTrue(svgInspected.allCrcsValid)
+    assert.isTrue(svgInspected.allHashesValid)
+    assert.lengthOf(svgInspected.assetPaths, 1)
+    assert.isTrue(svgInspected.assetPaths[0].endsWith('.png'))
+
+    // 2. Import a titled .fanzine, then switch to a starter template and verify title resets on save.
+    await page.getByTestId('fanzine-file-input').setInputFiles(titledPath)
+    const importDialog = page.getByRole('dialog', {
+      name: 'Replace your zine with Summer Issue?',
+      exact: true,
+    })
+    await page.assertVisible(importDialog)
+    await importDialog.getByRole('button', { name: 'Open fanzine', exact: true }).click()
+    await page.assertNotVisible(importDialog)
+
+    await page.getByRole('button', { name: 'Templates', exact: true }).click()
+    await page.getByRole('button', { name: 'Start with Pocket planner', exact: true }).click()
+    const templateDialog = page.getByRole('dialog', {
+      name: 'Replace your zine with Pocket planner?',
+      exact: true,
+    })
+    await page.assertVisible(templateDialog)
+    await templateDialog.getByRole('button', { name: 'Replace zine', exact: true }).click()
+    await page.assertNotVisible(templateDialog)
+
+    await page.getByTestId('editor-file-menu').click()
+    const resetMetaDownloadPromise = page.waitForEvent('download')
+    await page.getByRole('menuitem', { name: 'Save .fanzine', exact: true }).click()
+    const resetMetaDownload = await resetMetaDownloadPromise
+    assert.equal(resetMetaDownload.suggestedFilename(), 'fanzine.fanzine')
   })
 })

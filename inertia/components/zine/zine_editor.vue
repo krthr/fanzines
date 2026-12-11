@@ -14,8 +14,7 @@ import PagesSidebar from '~/components/zine/pages_sidebar.vue'
 import PdfReadyDialog from '~/components/zine/pdf_ready_dialog.vue'
 import ReviewPanel from '~/components/zine/review_panel.vue'
 import SheetPreview from '~/components/zine/sheet_preview.vue'
-import TemplateConfirmModal from '~/components/zine/template_confirm_modal.vue'
-import FanzineImportConfirmModal from '~/components/zine/fanzine_import_confirm_modal.vue'
+import ReplaceConfirmModal from '~/components/zine/replace_confirm_modal.vue'
 import TemplatesModal from '~/components/zine/templates_modal.vue'
 import ZineReaderPreview from '~/components/zine/zine_reader_preview.vue'
 import ZineSocialPreview from '~/components/zine/zine_social_preview.vue'
@@ -77,12 +76,20 @@ const { removeSelected } = useZineElementActions()
 const { isExporting, lastExportFormat, exportError, exportPdf } = useZineExport()
 const { selectTrackedPage } = useTrackedZinePageSelection()
 const { forgetLayouts } = usePageLayouts()
-const { pendingTemplateId, requestTemplate, cancelPendingTemplate, forgetTemplateUndo } =
-  useZineTemplates()
 const {
+  pendingTemplateId,
+  templateName,
+  requestTemplate,
+  confirmPendingTemplate,
+  cancelPendingTemplate,
+  forgetTemplateUndo,
+} = useZineTemplates()
+const {
+  isImportingFile,
   pendingImport,
   exportFanzine,
   openFanzineFile,
+  confirmPendingImport,
   cancelPendingImport,
   forgetFileImportUndo,
   extractFanzineFile,
@@ -143,6 +150,11 @@ const fileMenuItems = computed<DropdownItem[]>(() => [
     },
   },
 ])
+
+const pendingTemplateName = computed(() =>
+  pendingTemplateId.value ? templateName(pendingTemplateId.value) : ''
+)
+const pendingImportName = computed(() => pendingImport.value?.displayName ?? '')
 
 const pageTitle = computed(() => pageLabel(state.value.selectedPageId))
 const activeReviewExportFormat = computed<PdfExportFormat>(() => {
@@ -918,9 +930,28 @@ onBeforeUnmount(() => {
 
     <TemplatesModal v-model:open="isTemplatesModalOpen" />
 
-    <TemplateConfirmModal />
+    <ReplaceConfirmModal
+      :open="pendingTemplateId !== null"
+      :badge="t('editor.starters.confirmBadge')"
+      :title="t('editor.starters.confirmTitle', { template: pendingTemplateName })"
+      :body="t('editor.starters.confirmBody', { template: pendingTemplateName })"
+      :cancel-label="t('editor.starters.confirmCancel')"
+      :confirm-label="t('editor.starters.confirmReplace')"
+      @cancel="cancelPendingTemplate"
+      @confirm="confirmPendingTemplate"
+    />
 
-    <FanzineImportConfirmModal />
+    <ReplaceConfirmModal
+      :open="pendingImport !== null"
+      :badge="t('editor.file.confirmBadge')"
+      :title="t('editor.file.confirmTitle', { name: pendingImportName })"
+      :body="t('editor.file.confirmBody', { name: pendingImportName })"
+      :cancel-label="t('editor.file.confirmCancel')"
+      :confirm-label="t('editor.file.confirmReplace')"
+      :busy="isImportingFile"
+      @cancel="cancelPendingImport"
+      @confirm="confirmPendingImport"
+    />
   </div>
 </template>
 

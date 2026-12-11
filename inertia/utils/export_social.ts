@@ -1,5 +1,6 @@
 import { PAGE_IDS, type PageId, type ZineElement, type ZineState } from '../types/zine.js'
 import { ensureZineFontsLoaded } from './zine_fonts.js'
+import { triggerBlobDownload } from './download.js'
 import { createZipArchive, type ZipEntry } from './zip.js'
 import {
   PAGE_H,
@@ -208,18 +209,6 @@ function canvasToPngBytes(canvas: HTMLCanvasElement): Promise<Uint8Array> {
       void blob.arrayBuffer().then((buffer) => resolve(new Uint8Array(buffer)), reject)
     }, 'image/png')
   })
-}
-
-function triggerBlobDownload(blob: Blob, filename: string) {
-  const url = URL.createObjectURL(blob)
-  const link = document.createElement('a')
-  link.href = url
-  link.download = filename
-  link.style.display = 'none'
-  document.body.append(link)
-  link.click()
-  link.remove()
-  window.setTimeout(() => URL.revokeObjectURL(url), 40_000)
 }
 
 export async function exportSocialCarouselZip(

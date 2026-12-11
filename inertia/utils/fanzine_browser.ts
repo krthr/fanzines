@@ -6,20 +6,24 @@ import {
   type HydratedZineDocument,
   type UnpackedFanzine,
 } from '~/types/fanzine_file'
+import { triggerBlobDownload } from '~/utils/download'
 import {
   FanzineFileError,
   buildFanzineFilename,
+  detectImageMime,
   hydrateZineDocumentToState,
   packFanzineArchive,
   serializeZineStateToDocument,
   unpackFanzineArchive,
   type HydratedAssetInfo,
 } from '~/utils/fanzine_format'
+import { loadCachedHtmlImage } from '~/utils/zine_image_cache'
 
 const COVER_PREVIEW_WIDTH_PX = 480
 const COVER_PREVIEW_WEBP_QUALITY = 0.82
+const MAX_RASTERIZED_LONG_EDGE = 2400
 
-function decodeDataUrl(dataUrl: string): Uint8Array {
+function decodeDataUrl(dataUrl: string): Uint8Array<ArrayBuffer> {
   const commaIndex = dataUrl.indexOf(',')
   if (commaIndex === -1) {
     throw new FanzineFileError('INVALID_ASSET', 'Malformed data: image URL')
@@ -45,7 +49,52 @@ function decodeDataUrl(dataUrl: string): Uint8Array {
   return bytes
 }
 
-async function resolveBrowserAssetBytes(src: string): Promise<Uint8Array> {
+function canvasToPngBytes(canvas: HTMLCanvasElement): Promise<Uint8Array<ArrayBuffer>> {
+  return new Promise((resolve, reject) => {
+    canvas.toBlob((blob) => {
+      if (!blob) {
+        reject(new FanzineFileError('INVALID_ASSET', 'Could not rasterize image asset to PNG'))
+        return
+      }
+
+      void blob.arrayBuffer().then((buffer) => resolve(new Uint8Array(buffer)), reject)
+    }, 'image/png')
+  })
+}
+
+// Rasterizes editor-accepted images whose raw format isn't in the .fanzine allowlist
+// (e.g., SVG, BMP, or Safari HEIC) into PNG so exports stay strictly raster-only and never fail.
+async function rasterizeImageSrcToPng(src: string): Promise<Uint8Array<ArrayBuffer>> {
+  const image = await loadCachedHtmlImage(src)
+  const sourceWidth = image.naturalWidth || image.width
+  const sourceHeight = image.naturalHeight || image.height
+  if (sourceWidth <= 0 || sourceHeight <= 0) {
+    throw new FanzineFileError('INVALID_ASSET', 'Image has invalid dimensions')
+  }
+
+  const longEdge = Math.max(sourceWidth, sourceHeight)
+  const scale = longEdge > MAX_RASTERIZED_LONG_EDGE ? MAX_RASTERIZED_LONG_EDGE / longEdge : 1
+  const width = Math.max(1, Math.round(sourceWidth * scale))
+  const height = Math.max(1, Math.round(sourceHeight * scale))
+
+  const canvas = document.createElement('canvas')
+  canvas.width = width
+  canvas.height = height
+
+  try {
+    const ctx = canvas.getContext('2d')
+    if (!ctx) {
+      throw new FanzineFileError('INVALID_ASSET', 'Could not acquire 2D context to rasterize image')
+    }
+    ctx.drawImage(image, 0, 0, width, height)
+    return await canvasToPngBytes(canvas)
+  } finally {
+    canvas.width = 0
+    canvas.height = 0
+  }
+}
+
+async function fetchRawBrowserAssetBytes(src: string): Promise<Uint8Array<ArrayBuffer>> {
   if (src.startsWith('data:')) {
     return decodeDataUrl(src)
   }
@@ -79,6 +128,15 @@ async function resolveBrowserAssetBytes(src: string): Promise<Uint8Array> {
   }
 
   return new Uint8Array(await response.arrayBuffer())
+}
+
+async function resolveBrowserAssetBytes(src: string): Promise<Uint8Array<ArrayBuffer>> {
+  const rawBytes = await fetchRawBrowserAssetBytes(src)
+  if (detectImageMime(rawBytes)) {
+    return rawBytes
+  }
+
+  return rasterizeImageSrcToPng(src)
 }
 
 function canvasToPreviewBlob(canvas: HTMLCanvasElement): Promise<Blob | null> {
@@ -141,19 +199,6 @@ async function renderCoverPreview(state: ZineState): Promise<FanzinePreviewData 
   }
 }
 
-function triggerFanzineDownload(bytes: Uint8Array<ArrayBuffer>, filename: string) {
-  const blob = new Blob([bytes], { type: FANZINE_MIME_TYPE })
-  const url = URL.createObjectURL(blob)
-  const link = document.createElement('a')
-  link.href = url
-  link.download = filename
-  link.style.display = 'none'
-  document.body.append(link)
-  link.click()
-  link.remove()
-  window.setTimeout(() => URL.revokeObjectURL(url), 40_000)
-}
-
 export type ExportFanzineResult = {
   filename: string
   bytes: number
@@ -180,7 +225,7 @@ export async function exportZineToFanzineFile(
   const archiveBytes = await packFanzineArchive(pkg)
   const filename = options.filename ?? buildFanzineFilename(pkg.document.metadata.title)
 
-  triggerFanzineDownload(archiveBytes, filename)
+  triggerBlobDownload(new Blob([archiveBytes], { type: FANZINE_MIME_TYPE }), filename)
 
   return {
     filename,
@@ -224,14 +269,22 @@ export async function hydrateUnpackedFanzineInBrowser(
   const resolvedAssets = new Map<string, HydratedAssetInfo>()
 
   try {
-    for (const [assetId, asset] of unpacked.assets.entries()) {
-      const copy = new Uint8Array(asset.bytes.byteLength)
-      copy.set(asset.bytes)
-      const blob = new Blob([copy.buffer], { type: asset.mimeType })
+    const entries = Array.from(unpacked.assets.entries())
+    const prepared = entries.map(([assetId, asset]) => {
+      const blob = new Blob([asset.bytes], { type: asset.mimeType })
       const objectUrl = URL.createObjectURL(blob)
       allocatedUrls.push(objectUrl)
+      return { assetId, objectUrl }
+    })
 
-      const dims = await verifyDecodableImage(objectUrl)
+    const decoded = await Promise.all(
+      prepared.map(async ({ assetId, objectUrl }) => {
+        const dims = await verifyDecodableImage(objectUrl)
+        return { assetId, objectUrl, dims }
+      })
+    )
+
+    for (const { assetId, objectUrl, dims } of decoded) {
       resolvedAssets.set(assetId, {
         src: objectUrl,
         naturalWidth: dims.width,

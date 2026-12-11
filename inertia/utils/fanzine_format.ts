@@ -77,6 +77,14 @@ const PREVIEW_PATH_PATTERN = /^preview\/cover\.(webp|png)$/
 const MAX_TEXT_LENGTH = 50_000
 const MAX_TITLE_LENGTH = 200
 const MAX_FILENAME_LENGTH = 255
+const MAX_ELEMENT_COORD = 100_000
+const MAX_ELEMENT_SIZE = 20_000
+const MAX_PATTERN_SIZE = 5_000
+const MAX_PATTERN_SPACING = 5_000
+const MAX_FONT_SIZE = 2_000
+const MAX_LINE_HEIGHT = 20
+const MAX_STROKE_WIDTH = 1_000
+const PAGE_UNITS_TOLERANCE = 1
 
 const FONT_SET = new Set<string>(FONT_OPTIONS)
 const PAGE_ID_SET = new Set<string>(PAGE_IDS)
@@ -237,7 +245,7 @@ export function parseAssetRef(src: string): string | null {
   return match ? match[1] : null
 }
 
-export type AssetSourceResolver = (src: string) => Promise<Uint8Array>
+export type AssetSourceResolver = (src: string) => Promise<Uint8Array<ArrayBuffer>>
 
 export type SerializeZineDocumentOptions = {
   title?: string
@@ -686,7 +694,11 @@ function parseElement(
     !isNonNegativeNumber(raw.width) ||
     !isNonNegativeNumber(raw.height) ||
     !isFiniteNumber(raw.rotation) ||
-    !isFiniteNumber(raw.opacity)
+    !isFiniteNumber(raw.opacity) ||
+    Math.abs(raw.x) > MAX_ELEMENT_COORD ||
+    Math.abs(raw.y) > MAX_ELEMENT_COORD ||
+    raw.width > MAX_ELEMENT_SIZE ||
+    raw.height > MAX_ELEMENT_SIZE
   ) {
     throw new FanzineFileError('INVALID_DOCUMENT', `Invalid geometry for element ${raw.id}`)
   }
@@ -716,7 +728,12 @@ function parseElement(
         addUniqueWarning(warnings, seenWarnings, { code: 'UNKNOWN_FONT', value: raw.fontFamily })
       }
 
-      if (!isPositiveNumber(raw.fontSize) || !isPositiveNumber(raw.lineHeight)) {
+      if (
+        !isPositiveNumber(raw.fontSize) ||
+        raw.fontSize > MAX_FONT_SIZE ||
+        !isPositiveNumber(raw.lineHeight) ||
+        raw.lineHeight > MAX_LINE_HEIGHT
+      ) {
         throw new FanzineFileError('INVALID_DOCUMENT', `Invalid font metrics on ${raw.id}`)
       }
 
@@ -785,7 +802,12 @@ function parseElement(
     case 'circle': {
       const fill = parsePaint(raw.fill, true)
       const stroke = parsePaint(raw.stroke, true)
-      if (!fill || !stroke || !isNonNegativeNumber(raw.strokeWidth)) {
+      if (
+        !fill ||
+        !stroke ||
+        !isNonNegativeNumber(raw.strokeWidth) ||
+        raw.strokeWidth > MAX_STROKE_WIDTH
+      ) {
         throw new FanzineFileError('INVALID_DOCUMENT', `Invalid shape paint on ${raw.id}`)
       }
 
@@ -807,7 +829,7 @@ function parseElement(
 
     case 'line': {
       const stroke = parsePaint(raw.stroke, false)
-      if (!stroke || !isNonNegativeNumber(raw.strokeWidth)) {
+      if (!stroke || !isNonNegativeNumber(raw.strokeWidth) || raw.strokeWidth > MAX_STROKE_WIDTH) {
         throw new FanzineFileError('INVALID_DOCUMENT', `Invalid line stroke on ${raw.id}`)
       }
 
@@ -836,8 +858,20 @@ function parseElement(
       if (typeof raw.pattern !== 'string' || !PATTERN_KIND_SET.has(raw.pattern)) {
         throw new FanzineFileError('INVALID_DOCUMENT', `Invalid pattern kind on ${raw.id}`)
       }
+      if (base.width > MAX_PATTERN_SIZE || base.height > MAX_PATTERN_SIZE) {
+        throw new FanzineFileError(
+          'INVALID_DOCUMENT',
+          `Pattern dimensions exceed safe limit on ${raw.id}`
+        )
+      }
       const stroke = parsePaint(raw.stroke, false)
-      if (!stroke || !isPositiveNumber(raw.spacing) || !isNonNegativeNumber(raw.strokeWidth)) {
+      if (
+        !stroke ||
+        !isPositiveNumber(raw.spacing) ||
+        raw.spacing > MAX_PATTERN_SPACING ||
+        !isNonNegativeNumber(raw.strokeWidth) ||
+        raw.strokeWidth > MAX_STROKE_WIDTH
+      ) {
         throw new FanzineFileError('INVALID_DOCUMENT', `Invalid pattern geometry on ${raw.id}`)
       }
 
@@ -880,6 +914,12 @@ function parseZineDocumentV1(
       !isPositiveNumber(raw.pageUnits.height)
     ) {
       throw new FanzineFileError('INVALID_DOCUMENT', 'Invalid pageUnits in zine.json')
+    }
+    if (
+      Math.abs(raw.pageUnits.width - PAGE_W) > PAGE_UNITS_TOLERANCE ||
+      Math.abs(raw.pageUnits.height - PAGE_H) > PAGE_UNITS_TOLERANCE
+    ) {
+      throw new FanzineFileError('UNSUPPORTED_FORMAT', 'Unsupported pageUnits dimensions')
     }
     pageUnits = { width: raw.pageUnits.width, height: raw.pageUnits.height }
   }

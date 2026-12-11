@@ -41,7 +41,7 @@ const hasUpdate = ref(false)
 let waitingWorker: ServiceWorker | null = null
 let initialized = false
 let shouldReloadOnControllerChange = false
-const pendingLaunchHandles: LaunchFileHandle[] = []
+let pendingLaunchHandle: LaunchFileHandle | null = null
 let activeLaunchFileHandler: LaunchFileHandler | null = null
 
 async function deliverLaunchHandle(handle: LaunchFileHandle, handler: LaunchFileHandler) {
@@ -70,18 +70,17 @@ function initLaunchQueue() {
       return
     }
 
-    pendingLaunchHandles.push(firstHandle)
+    pendingLaunchHandle = firstHandle
   })
 }
 
 export function subscribePwaLaunchFiles(handler: LaunchFileHandler): () => void {
   activeLaunchFileHandler = handler
 
-  if (pendingLaunchHandles.length > 0) {
-    const handle = pendingLaunchHandles.shift()
-    if (handle) {
-      void deliverLaunchHandle(handle, handler)
-    }
+  if (pendingLaunchHandle) {
+    const handle = pendingLaunchHandle
+    pendingLaunchHandle = null
+    void deliverLaunchHandle(handle, handler)
   }
 
   return () => {
