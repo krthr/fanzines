@@ -132,6 +132,7 @@ To test Google OAuth locally, create an OAuth 2.0 Client ID in Google Cloud Cons
 | `npm run typecheck` | Type-check backend (`tsc`) and frontend (`vue-tsc`) |
 | `node ace migration:run` | Run pending Lucid database migrations |
 | `node ace db:seed` | Seed default roles and permissions |
+| `node ace users:make-admin <email>` | Grant the `admin` role to an existing user by email |
 
 > **First time running browser tests?** Install Playwright's Chromium binary once:
 >
