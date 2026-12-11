@@ -1,6 +1,7 @@
 import { test } from '@japa/runner'
 import testUtils from '@adonisjs/core/services/test_utils'
 import { UserFactory } from '#database/factories/user_factory'
+import { createMinimalFanzineArchiveBytes } from '#tests/helpers/fanzine_inspect'
 import { waitForAppServiceWorker } from '#tests/helpers/pwa'
 
 test.group('Fanzines PWA and offline support', (group) => {
@@ -259,5 +260,68 @@ test.group('Fanzines PWA and offline support', (group) => {
     await page.reload({ waitUntil: 'domcontentloaded' })
     await page.assertVisible(page.getByRole('link', { name: 'Log in', exact: true }))
     await page.assertNotVisible(page.getByText('You have been logged out.', { exact: true }))
+  })
+
+  test('declares .fanzine file_handlers in the web app manifest and opens files delivered via launchQueue', async ({
+    browser,
+    browserContext,
+    route,
+    assert,
+    cleanup,
+  }) => {
+    const manifestResponse = await browserContext.request.get('/manifest.webmanifest')
+    assert.equal(manifestResponse.status(), 200)
+    const manifest = (await manifestResponse.json()) as {
+      file_handlers?: Array<{
+        action: string
+        accept: Record<string, string[]>
+      }>
+    }
+
+    assert.isArray(manifest.file_handlers)
+    assert.lengthOf(manifest.file_handlers!, 1)
+    assert.equal(manifest.file_handlers![0].action, '/editor?source=pwa-file')
+    assert.deepEqual(manifest.file_handlers![0].accept, {
+      'application/vnd.fanzines+zip': ['.fanzine'],
+    })
+
+    const archiveBytes = createMinimalFanzineArchiveBytes({
+      title: 'OS Launch Zine',
+      coverText: 'Opened from OS',
+    })
+
+    const pwaContext = await browser.newContext({
+      baseURL: `http://${process.env.HOST}:${process.env.PORT}`,
+      viewport: { width: 1440, height: 900 },
+    })
+    cleanup(() => pwaContext.close())
+
+    await pwaContext.addInitScript(`
+      Object.defineProperty(globalThis, 'launchQueue', {
+        configurable: true,
+        writable: true,
+        value: {
+          setConsumer(consumer) {
+            consumer({
+              files: [
+                {
+                  async getFile() {
+                    return new File(
+                      [new Uint8Array(${JSON.stringify(archiveBytes)})],
+                      'launched.fanzine',
+                      { type: 'application/vnd.fanzines+zip' }
+                    )
+                  },
+                },
+              ],
+            })
+          },
+        },
+      })
+    `)
+
+    const page = await pwaContext.visit(route('localized.editor', { locale: 'en' }))
+    await page.assertVisible(page.getByText('Opened OS Launch Zine', { exact: true }))
+    await page.assertVisible(page.getByText('1 of 8 pages', { exact: true }))
   })
 })

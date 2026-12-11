@@ -11,6 +11,26 @@ type StandaloneNavigator = Navigator & {
 
 export type SafariInstallTarget = 'ios' | 'macos'
 
+interface LaunchFileHandle {
+  kind?: string
+  name?: string
+  getFile: () => Promise<File>
+}
+
+interface LaunchParams {
+  files?: readonly LaunchFileHandle[]
+}
+
+interface LaunchQueue {
+  setConsumer: (consumer: (launchParams: LaunchParams) => void | Promise<void>) => void
+}
+
+type LaunchQueueWindow = Window & {
+  launchQueue?: LaunchQueue
+}
+
+export type LaunchFileHandler = (file: File) => void | Promise<void>
+
 const installPrompt = ref<BeforeInstallPromptEvent | null>(null)
 const isStandalone = ref(false)
 const safariInstallTarget = ref<SafariInstallTarget | null>(null)
@@ -21,6 +41,55 @@ const hasUpdate = ref(false)
 let waitingWorker: ServiceWorker | null = null
 let initialized = false
 let shouldReloadOnControllerChange = false
+const pendingLaunchHandles: LaunchFileHandle[] = []
+let activeLaunchFileHandler: LaunchFileHandler | null = null
+
+async function deliverLaunchHandle(handle: LaunchFileHandle, handler: LaunchFileHandler) {
+  try {
+    const file = await handle.getFile()
+    await handler(file)
+  } catch {
+    // Ignore unreadable OS launch handles.
+  }
+}
+
+function initLaunchQueue() {
+  if (typeof window === 'undefined') return
+  const queue = (window as LaunchQueueWindow).launchQueue
+  if (!queue || typeof queue.setConsumer !== 'function') return
+
+  queue.setConsumer((launchParams) => {
+    const files = launchParams?.files
+    if (!files || files.length === 0) return
+
+    const firstHandle = files[0]
+    if (!firstHandle || typeof firstHandle.getFile !== 'function') return
+
+    if (activeLaunchFileHandler) {
+      void deliverLaunchHandle(firstHandle, activeLaunchFileHandler)
+      return
+    }
+
+    pendingLaunchHandles.push(firstHandle)
+  })
+}
+
+export function subscribePwaLaunchFiles(handler: LaunchFileHandler): () => void {
+  activeLaunchFileHandler = handler
+
+  if (pendingLaunchHandles.length > 0) {
+    const handle = pendingLaunchHandles.shift()
+    if (handle) {
+      void deliverLaunchHandle(handle, handler)
+    }
+  }
+
+  return () => {
+    if (activeLaunchFileHandler === handler) {
+      activeLaunchFileHandler = null
+    }
+  }
+}
 
 function detectStandalone(): boolean {
   if (typeof window === 'undefined') {
@@ -213,6 +282,7 @@ export function initPwa() {
   }
 
   initialized = true
+  initLaunchQueue()
   isStandalone.value = detectStandalone()
   safariInstallTarget.value = detectSafariInstallTarget()
   isOffline.value = !navigator.onLine

@@ -1,7 +1,18 @@
 import { ref } from 'vue'
+import { FANZINE_MIME_TYPE } from '~/types/fanzine_file'
 import type { PageId } from '~/types/zine'
 
+export type DragFileKind = 'none' | 'images' | 'fanzine' | 'unknown' | 'unsupported'
+
+const FANZINE_CANDIDATE_MIMES = new Set([
+  FANZINE_MIME_TYPE,
+  'application/zip',
+  'application/x-zip-compressed',
+  'application/octet-stream',
+])
+
 const isDragActive = ref(false)
+const dragKind = ref<DragFileKind>('none')
 // How many images are being dragged, when the browser says so before the drop:
 // null when it does not, 0 when it reports files and none of them is an image.
 const dragFileCount = ref<number | null>(null)
@@ -11,13 +22,37 @@ const dragStartPageId = ref<PageId | null>(null)
 const shapeDropTargetId = ref<string | null>(null)
 let dragDepth = 0
 
-function countDraggedFiles(event: DragEvent): number | null {
+function inspectDraggedFiles(event: DragEvent): { kind: DragFileKind; imageCount: number | null } {
   const items = Array.from(event.dataTransfer?.items ?? [])
   const files = items.filter((item) => item.kind === 'file')
-  if (files.length === 0) return null
+  if (files.length === 0) {
+    return { kind: 'unknown', imageCount: null }
+  }
 
-  // A file with no reported type may still be an image; the import decides.
-  return files.filter((item) => item.type === '' || item.type.startsWith('image/')).length
+  const hasExactFanzine = files.some((item) => item.type === FANZINE_MIME_TYPE)
+  if (hasExactFanzine) {
+    return { kind: 'fanzine', imageCount: 0 }
+  }
+
+  const imageCount = files.filter((item) => item.type.startsWith('image/')).length
+  const emptyTypeCount = files.filter((item) => item.type === '').length
+  const candidateArchiveCount = files.filter((item) =>
+    FANZINE_CANDIDATE_MIMES.has(item.type)
+  ).length
+
+  if (files.length === 1 && candidateArchiveCount === 1) {
+    return { kind: 'fanzine', imageCount: 0 }
+  }
+
+  if (imageCount > 0) {
+    return { kind: 'images', imageCount: imageCount + emptyTypeCount }
+  }
+
+  if (emptyTypeCount > 0) {
+    return { kind: 'unknown', imageCount: emptyTypeCount }
+  }
+
+  return { kind: 'unsupported', imageCount: 0 }
 }
 
 export function useZineDragState() {
@@ -26,7 +61,11 @@ export function useZineDragState() {
     isDragActive.value = true
 
     if (event) {
-      dragFileCount.value = countDraggedFiles(event) ?? dragFileCount.value
+      const inspected = inspectDraggedFiles(event)
+      if (inspected.kind !== 'unknown' || dragKind.value === 'none') {
+        dragKind.value = inspected.kind
+      }
+      dragFileCount.value = inspected.imageCount ?? dragFileCount.value
     }
   }
 
@@ -40,12 +79,17 @@ export function useZineDragState() {
   function resetDrag() {
     dragDepth = 0
     isDragActive.value = false
+    dragKind.value = 'none'
     dragFileCount.value = null
     dragStartPageId.value = null
     shapeDropTargetId.value = null
   }
 
   function isShapeImageDrag(hasFillableShapes: boolean): boolean {
+    if (dragKind.value === 'fanzine' || dragKind.value === 'unsupported') {
+      return false
+    }
+
     return (
       isDragActive.value &&
       dragStartPageId.value === null &&
@@ -57,6 +101,7 @@ export function useZineDragState() {
 
   return {
     isDragActive,
+    dragKind,
     dragFileCount,
     dragStartPageId,
     shapeDropTargetId,

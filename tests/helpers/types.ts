@@ -77,3 +77,34 @@ export type CapturedPostHogException = {
   properties?: Record<string, unknown>
   context?: FakePostHogContext
 }
+
+export type InspectedFanzineArchive = {
+  manifest: {
+    containerVersion: number
+    schemaVersion: number
+    type: string
+    entry: string
+    preview: string | null
+    title: string
+    format: string
+    paperSize: string
+    pageCount: number
+    elementCount: number
+    assetCount: number
+  }
+  document: {
+    schemaVersion: number
+    format: string
+    paperSize: string
+    pages: Array<{
+      id: string
+      style: { backgroundColor: string; texture: string }
+      elements: Array<Record<string, unknown>>
+    }>
+    assets: Record<string, { id: string; path: string; mimeType: string; bytes: number }>
+  }
+  assetPaths: string[]
+  previewPath: string | null
+  allCrcsValid: boolean
+  allHashesValid: boolean
+}

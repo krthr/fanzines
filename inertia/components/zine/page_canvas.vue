@@ -40,6 +40,7 @@ import {
   type ZineElement,
 } from '~/types/zine'
 import { useZineStore } from '~/composables/use_zine_store'
+import { useFanzineFile } from '~/composables/use_fanzine_file'
 import { useZineImageImport, type ImageInputMethod } from '~/composables/use_zine_image_import'
 import { useZineDragState } from '~/composables/use_zine_drag_state'
 import { useZineEditorView } from '~/composables/use_zine_editor_view'
@@ -109,6 +110,7 @@ const emit = defineEmits<{
   'request-upload': [inputMethod: ImageInputMethod]
   'add-text': []
   'open-templates': []
+  'open-file': []
 }>()
 
 const PAGE_RATIO = PAGE_H / PAGE_W
@@ -148,11 +150,13 @@ const {
   state,
   currentPageElements,
   currentPageStyle,
+  hasContent,
   selectElement,
   updateElement,
   deleteElement,
 } = useZineStore()
 
+const { openFanzineFile, extractFanzineFile } = useFanzineFile()
 const { processImageFiles, applyImageFileToShape } = useZineImageImport()
 const { isDragActive, shapeDropTargetId, isShapeImageDrag, resetDrag } = useZineDragState()
 const { isEditingText, facingPageId } = useZineEditorView()
@@ -749,6 +753,13 @@ function handleCanvasDrop(event: DragEvent) {
   event.stopPropagation()
 
   const files = Array.from(event.dataTransfer?.files ?? [])
+  const fanzineFile = extractFanzineFile(files)
+  if (fanzineFile) {
+    resetDrag()
+    void openFanzineFile(fanzineFile, 'drag_drop')
+    return
+  }
+
   const point = files.length === 1 ? pagePointFromDragEvent(event) : null
   const targetShape = point
     ? findFillableShapeAtPoint(currentPageElements.value, point.x, point.y)
@@ -1409,6 +1420,7 @@ watch(
 
 defineExpose({
   startTextEditing,
+  commitTextEdit,
 })
 </script>
 
@@ -1524,6 +1536,15 @@ defineExpose({
                 <button type="button" class="empty-secondary-btn" @click="emit('add-text')">
                   <Icon name="i-lucide-type" aria-hidden="true" />
                   {{ t('editor.empty.writeTitle') }}
+                </button>
+                <button
+                  v-if="!hasContent"
+                  type="button"
+                  class="empty-secondary-btn"
+                  @click="emit('open-file')"
+                >
+                  <Icon name="i-lucide-folder-open" aria-hidden="true" />
+                  {{ t('editor.empty.openFile') }}
                 </button>
               </div>
             </div>

@@ -201,6 +201,11 @@ type DistributiveOmit<T, K extends PropertyKey> = T extends unknown ? Omit<T, K>
 // An element before it is placed on a page: what a page layout produces.
 export type ZineElementDraft = DistributiveOmit<ZineElement, 'id' | 'pageId'>
 
+export type ZineDocumentMeta = {
+  title: string
+  createdAt: string | null
+}
+
 export type ZineState = {
   selectedPageId: PageId
   selectedElementId: string | null
@@ -210,6 +215,7 @@ export type ZineState = {
   previewGuides: boolean
   exportGuides: boolean
   exportSafeMargins: boolean
+  documentMeta?: ZineDocumentMeta
 }
 
 export type ImageBatchSkippedFile = {

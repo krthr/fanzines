@@ -4,6 +4,7 @@ import { useI18n } from '~/composables/use_i18n'
 import FoldGuide from '~/components/zine/fold_guide.vue'
 import ZinePageRender from '~/components/zine/zine_page_render.vue'
 import { getPdfExportFilename, useZineExport } from '~/composables/use_zine_export'
+import { useFanzineFile } from '~/composables/use_fanzine_file'
 import { getSocialSlideSize, SOCIAL_CAROUSEL_BACKDROPS } from '~/utils/export_social'
 import { toLines } from '~/utils/text_lines'
 import Icon from '~/components/ui/icon.vue'
@@ -21,6 +22,7 @@ const emit = defineEmits<{
 const { t } = useI18n()
 const { isExporting, exportError, lastExportFormat, lastSocialAspect, lastSocialBackdrop } =
   useZineExport()
+const { isExportingFile, exportFanzine } = useFanzineFile()
 
 const isPrint = computed(() => lastExportFormat.value === 'print_sheet')
 const isSocial = computed(() => lastExportFormat.value === 'social_carousel')
@@ -154,6 +156,20 @@ const calloutText = computed(() => {
               :class="{ 'ed-spinning': isExporting }"
               aria-hidden="true"
             />
+          </button>
+
+          <button
+            type="button"
+            class="ed-btn-line save-copy-btn"
+            :disabled="isExportingFile"
+            @click="exportFanzine('ready_dialog')"
+          >
+            <Icon
+              :name="isExportingFile ? 'i-lucide-loader-circle' : 'i-lucide-save'"
+              :class="{ 'ed-spinning': isExportingFile }"
+              aria-hidden="true"
+            />
+            {{ t('editor.file.saveEditable') }}
           </button>
         </div>
 
@@ -437,7 +453,17 @@ const calloutText = computed(() => {
 }
 
 .buttons {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px;
   padding-top: 6px;
+}
+
+.save-copy-btn {
+  height: 42px;
+  padding: 0 16px;
+  font-size: 13.5px;
 }
 
 .back {

@@ -55,5 +55,14 @@
         }
       ]
     }
+  ],
+  "file_handlers": [
+    {
+      "action": "/editor?source=pwa-file",
+      "accept": {
+        "application/vnd.fanzines+zip": [".fanzine"]
+      },
+      "launch_type": "single-client"
+    }
   ]
 }

@@ -5,19 +5,20 @@ import { PAGE_IDS, getPageNumber, type PageId } from '~/types/zine'
 import { useZineDragState } from '~/composables/use_zine_drag_state'
 import { useZineEditorView } from '~/composables/use_zine_editor_view'
 import { useZinePageLabels } from '~/composables/use_zine_page_labels'
+import Icon from '~/components/ui/icon.vue'
 
-// Shown over the canvas while files are dragged across the editor. It only
-// states the rule the import already follows: one image per page, from the
-// start page onward, in reading order.
+// Shown over the canvas while files are dragged across the editor. It states either
+// the .fanzine import behavior or the photo batch rule (one image per page in reading order).
 const { t, locale, currentLocale } = useI18n()
-const { dragFileCount } = useZineDragState()
+const { dragKind, dragFileCount } = useZineDragState()
 const { dropStartPageId, dropTargetPageIds } = useZineEditorView()
 const { pageName, pagePlace } = useZinePageLabels()
 
 // null when the browser does not say how many files are being dragged;
 // 0 when it does and none of them is an image.
+const isFanzineDrag = computed(() => dragKind.value === 'fanzine')
 const count = computed(() => dragFileCount.value)
-const hasNoImages = computed(() => count.value === 0)
+const hasNoImages = computed(() => !isFanzineDrag.value && count.value === 0)
 const targets = computed(() => dropTargetPageIds.value)
 const available = computed(() => PAGE_IDS.length - PAGE_IDS.indexOf(dropStartPageId.value))
 
@@ -33,6 +34,7 @@ function readingName(pageId: PageId) {
 }
 
 const title = computed(() => {
+  if (isFanzineDrag.value) return t('editor.drop.fanzineTitle')
   if (hasNoImages.value) return t('editor.drop.onlyImages')
   if (count.value === null) return t('editor.drop.titleUnknown')
   return t('editor.drop.title', count.value)
@@ -69,7 +71,19 @@ const diagramCount = computed(() => (count.value === null ? 3 : Math.max(1, targ
       {{ title }}
     </p>
 
-    <div v-if="!hasNoImages" class="drop-card">
+    <div v-if="isFanzineDrag" class="drop-card">
+      <div class="drop-file-icon">
+        <Icon name="i-lucide-file-archive" aria-hidden="true" />
+      </div>
+      <p class="drop-rule-title">
+        {{ t('editor.drop.fanzineCardTitle') }}
+      </p>
+      <p class="drop-rule">
+        {{ t('editor.drop.fanzineCardBody') }}
+      </p>
+    </div>
+
+    <div v-else-if="!hasNoImages" class="drop-card">
       <div class="drop-diagram">
         <span v-for="index in diagramCount" :key="index" class="drop-mini" />
       </div>
@@ -81,7 +95,7 @@ const diagramCount = computed(() => (count.value === null ? 3 : Math.max(1, targ
       </p>
     </div>
 
-    <p v-if="!hasNoImages" class="drop-hint">
+    <p v-if="!isFanzineDrag && !hasNoImages" class="drop-hint">
       {{ hint }}
     </p>
   </div>
@@ -133,6 +147,22 @@ const diagramCount = computed(() => (count.value === null ? 3 : Math.max(1, targ
   display: flex;
   align-items: flex-end;
   gap: 6px;
+}
+
+.drop-file-icon {
+  display: grid;
+  width: 44px;
+  height: 44px;
+  place-items: center;
+  border: 1px solid rgb(232 97 47 / 35%);
+  border-radius: 6px;
+  background: #fff5f0;
+  color: var(--mc-accent);
+}
+
+.drop-file-icon .iconify {
+  width: 22px;
+  height: 22px;
 }
 
 .drop-mini {

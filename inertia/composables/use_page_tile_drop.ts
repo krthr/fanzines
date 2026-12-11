@@ -1,4 +1,5 @@
 import type { PageId } from '~/types/zine'
+import { useFanzineFile } from '~/composables/use_fanzine_file'
 import { useZineImageImport } from '~/composables/use_zine_image_import'
 import { useZineDragState } from '~/composables/use_zine_drag_state'
 import { usePageLayouts } from '~/composables/use_page_layouts'
@@ -10,6 +11,7 @@ function isFileDrag(event: DragEvent): boolean {
 // Dropping files on a page miniature starts the batch at that page; dropping a layout
 // card adds that layout to it.
 export function usePageTileDrop() {
+  const { openFanzineFile, extractFanzineFile } = useFanzineFile()
   const { processImageFiles } = useZineImageImport()
   const { dragStartPageId, resetDrag } = useZineDragState()
   const { onLayoutDragOver, onLayoutDragLeave, onLayoutDrop } = usePageLayouts()
@@ -36,6 +38,11 @@ export function usePageTileDrop() {
     event.stopPropagation()
     resetDrag()
     const files = Array.from(event.dataTransfer?.files ?? [])
+    const fanzineFile = extractFanzineFile(files)
+    if (fanzineFile) {
+      void openFanzineFile(fanzineFile, 'drag_drop')
+      return
+    }
     void processImageFiles(files, {
       inputMethod: 'drag_drop',
       dropTarget: 'page_tile',

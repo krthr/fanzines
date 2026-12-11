@@ -53,7 +53,8 @@
     "lastPage": "One goes here: it's the last page",
     "choose": "Choose photos",
     "useTemplate": "Use a template",
-    "writeTitle": "Write a title"
+    "writeTitle": "Write a title",
+    "openFile": "Open .fanzine"
   },
   "hints": {
     "deleteKey": "Del",
@@ -112,6 +113,9 @@
   },
   "drop": {
     "onlyImages": "Only images can be added",
+    "fanzineTitle": "Drop to open fanzine",
+    "fanzineCardTitle": "Open .fanzine file",
+    "fanzineCardBody": "Loads all 8 pages, styles, and embedded images into the editor.",
     "title": "{count, plural, one {Drop the photo} other {Drop the # photos}}",
     "titleUnknown": "Drop your photos",
     "ruleTitle": "One on each page",
@@ -651,5 +655,36 @@
     "overflowText": "{skipped} because there were no pages left.",
     "largeTitle": "{count, plural, one {Large image} other {Large images}}",
     "largeText": "{count, plural, one {The image is large; if the editor feels slow, try a smaller version.} other {# images are large; if the editor feels slow, try smaller versions.}}"
+  },
+  "file": {
+    "menu": "File",
+    "open": "Open .fanzine…",
+    "save": "Save .fanzine",
+    "saveEditable": "Save editable .fanzine",
+    "exportSuccess": "Fanzine saved",
+    "exportSuccessDescription": "Downloaded {filename}. Open it anytime to keep editing.",
+    "importSuccess": "Opened {name}",
+    "importSuccessDescription": "All 8 pages are ready to edit.",
+    "importSuccessUndoDescription": "All 8 pages were loaded. Undo to restore what you had.",
+    "confirmBadge": "Replaces all 8 pages",
+    "confirmTitle": "Replace your zine with {name}?",
+    "confirmBody": "Opening “{name}” will replace your current pages and backgrounds. You can still undo it right after.",
+    "confirmCancel": "Keep my zine",
+    "confirmReplace": "Open fanzine",
+    "warnings": {
+      "title": "Opened with fallbacks",
+      "unknownFont": "Some fonts in this file aren't available here and were replaced with the default font.",
+      "generic": "Some unsupported styles in this file were replaced with default values."
+    },
+    "errors": {
+      "exportTitle": "Could not save .fanzine",
+      "exportFailed": "The editable file could not be generated. Check your images and try again.",
+      "importTitle": "Could not open .fanzine",
+      "tooLarge": "This file exceeds the maximum supported archive size.",
+      "unsupportedVersion": "This file was created with a newer version of Fanzines. Please reload the app to update.",
+      "unsupportedFormat": "This zine format or paper size is not supported yet.",
+      "invalidAsset": "One or more embedded images in this file are missing or corrupted.",
+      "corrupt": "This file is not a valid or intact .fanzine archive."
+    }
   }
 }

@@ -15,11 +15,13 @@ import PdfReadyDialog from '~/components/zine/pdf_ready_dialog.vue'
 import ReviewPanel from '~/components/zine/review_panel.vue'
 import SheetPreview from '~/components/zine/sheet_preview.vue'
 import TemplateConfirmModal from '~/components/zine/template_confirm_modal.vue'
+import FanzineImportConfirmModal from '~/components/zine/fanzine_import_confirm_modal.vue'
 import TemplatesModal from '~/components/zine/templates_modal.vue'
 import ZineReaderPreview from '~/components/zine/zine_reader_preview.vue'
 import ZineSocialPreview from '~/components/zine/zine_social_preview.vue'
 import ZineToggle from '~/components/zine/zine_toggle.vue'
 import AddShapeMenu from '~/components/zine/add_shape_menu.vue'
+import DropdownMenu, { type DropdownItem } from '~/components/ui/dropdown_menu.vue'
 import Icon from '~/components/ui/icon.vue'
 import Drawer from '~/components/ui/drawer.vue'
 import { PAGE_IDS, isFillableShapeElement, type ShapeKind } from '~/types/zine'
@@ -39,7 +41,12 @@ import {
 import { useTrackedZinePageSelection } from '~/composables/use_tracked_zine_page_selection'
 import { useZinePageLabels } from '~/composables/use_zine_page_labels'
 import { usePageLayouts } from '~/composables/use_page_layouts'
-import { usePwa, warmLoadedAssets } from '~/composables/use_pwa'
+import { subscribePwaLaunchFiles, usePwa, warmLoadedAssets } from '~/composables/use_pwa'
+import {
+  registerBeforeFanzineExport,
+  useFanzineFile,
+  type FanzineImportInputMethod,
+} from '~/composables/use_fanzine_file'
 import { HOUSE_ZINE_PDF_IMAGE_SRCS } from '~/utils/house_zine_pdf'
 import { TEMPLATE_PLACEHOLDER_IMAGE_SRCS } from '~/utils/page_layouts'
 import { resolveStarterTemplateId, useZineTemplates } from '~/composables/use_zine_templates'
@@ -73,6 +80,14 @@ const { forgetLayouts } = usePageLayouts()
 const { pendingTemplateId, requestTemplate, cancelPendingTemplate, forgetTemplateUndo } =
   useZineTemplates()
 const {
+  pendingImport,
+  exportFanzine,
+  openFanzineFile,
+  cancelPendingImport,
+  forgetFileImportUndo,
+  extractFanzineFile,
+} = useFanzineFile()
+const {
   mode,
   inspectorTab,
   reviewView,
@@ -96,6 +111,7 @@ const {
 } = useZineEditorView()
 
 const fileInput = ref<HTMLInputElement | null>(null)
+const fanzineFileInput = ref<HTMLInputElement | null>(null)
 const pageCanvasRef = ref<InstanceType<typeof PageCanvas> | null>(null)
 const mobileToolsOpen = ref(false)
 const isDesktopLayout = ref(
@@ -107,9 +123,26 @@ const commitKeyLabel =
     : 'Ctrl Enter'
 
 let pickerInputMethod: ImageInputMethod = 'file_picker'
+let fanzinePickerInputMethod: FanzineImportInputMethod = 'topbar_menu'
 let desktopMediaQuery: MediaQueryList | null = null
 let removeDesktopMediaQueryListener: (() => void) | null = null
+let unsubscribeLaunchFiles: (() => void) | null = null
 let preloadedFoldGuideImage: HTMLImageElement | null = null
+
+const fileMenuItems = computed<DropdownItem[]>(() => [
+  {
+    label: t('editor.file.open'),
+    icon: 'i-lucide-folder-open',
+    onSelect: () => openFanzinePicker('topbar_menu'),
+  },
+  {
+    label: t('editor.file.save'),
+    icon: 'i-lucide-save',
+    onSelect: () => {
+      void exportFanzine('topbar_menu')
+    },
+  },
+])
 
 const pageTitle = computed(() => pageLabel(state.value.selectedPageId))
 const activeReviewExportFormat = computed<PdfExportFormat>(() => {
@@ -209,6 +242,11 @@ function openFilePicker(inputMethod: ImageInputMethod = 'file_picker') {
   fileInput.value?.click()
 }
 
+function openFanzinePicker(inputMethod: FanzineImportInputMethod = 'topbar_menu') {
+  fanzinePickerInputMethod = inputMethod
+  fanzineFileInput.value?.click()
+}
+
 async function handleFileChange(event: Event) {
   const input = event.target as HTMLInputElement
   const files = Array.from(input.files ?? [])
@@ -217,6 +255,16 @@ async function handleFileChange(event: Event) {
   if (files.length === 0) return
 
   await processImageFiles(files, { inputMethod: pickerInputMethod })
+}
+
+async function handleFanzineFileChange(event: Event) {
+  const input = event.target as HTMLInputElement
+  const file = input.files?.[0]
+  input.value = ''
+
+  if (!file) return
+
+  await openFanzineFile(file, fanzinePickerInputMethod)
 }
 
 async function handleAddTextElement(inputMethod: TextInputMethod) {
@@ -322,6 +370,11 @@ function handleShellDrop(event: DragEvent) {
   event.preventDefault()
   resetDrag()
   const files = Array.from(event.dataTransfer?.files ?? [])
+  const fanzineFile = extractFanzineFile(files)
+  if (fanzineFile) {
+    void openFanzineFile(fanzineFile, 'drag_drop')
+    return
+  }
   void processImageFiles(files, { inputMethod: 'drag_drop', dropTarget: 'shell' })
 }
 
@@ -338,6 +391,7 @@ function confirmReset() {
 
   const previousElementCount = elementCount.value
   forgetTemplateUndo()
+  forgetFileImportUndo()
   resetZine()
   forgetLayouts()
   trackZineEvent('zine_reset_confirmed', {
@@ -358,17 +412,28 @@ function handleKeydown(event: KeyboardEvent) {
   // An open menu ("+ Shape") or listbox (font selector) has the keyboard: Esc closes it
   // and Delete does nothing.
   const inMenu = Boolean(target?.closest('[role="menu"], [role="listbox"]'))
-
-  if (
-    isTyping ||
-    inMenu ||
-    isEditingText.value ||
-    mode.value !== 'design' ||
+  const hasBlockingDialog =
     mobileToolsOpen.value ||
     isTemplatesModalOpen.value ||
     isPdfReadyOpen.value ||
-    pendingTemplateId.value !== null
-  ) {
+    pendingTemplateId.value !== null ||
+    pendingImport.value !== null
+
+  if ((event.metaKey || event.ctrlKey) && !event.altKey && !hasBlockingDialog) {
+    const key = event.key.toLowerCase()
+    if (key === 's') {
+      event.preventDefault()
+      void exportFanzine('keyboard')
+      return
+    }
+    if (key === 'o' && !isTyping && !isEditingText.value) {
+      event.preventDefault()
+      openFanzinePicker('keyboard')
+      return
+    }
+  }
+
+  if (isTyping || inMenu || isEditingText.value || mode.value !== 'design' || hasBlockingDialog) {
     return
   }
 
@@ -384,6 +449,11 @@ function handleKeydown(event: KeyboardEvent) {
 
 watch(pendingTemplateId, (templateId) => {
   if (templateId === null) return
+  mobileToolsOpen.value = false
+})
+
+watch(pendingImport, (nextImport) => {
+  if (nextImport === null) return
   mobileToolsOpen.value = false
 })
 
@@ -421,6 +491,14 @@ onMounted(() => {
     requestTemplate(requestedTemplate, 'url_param')
   }
 
+  registerBeforeFanzineExport(() => {
+    pageCanvasRef.value?.commitTextEdit()
+  })
+
+  unsubscribeLaunchFiles = subscribePwaLaunchFiles((file) => {
+    void openFanzineFile(file, 'pwa_launch')
+  })
+
   if (import.meta.env.PROD && navigator.onLine) {
     void import('~/utils/export_pdf')
       .then(() =>
@@ -432,11 +510,16 @@ onMounted(() => {
 
 onBeforeUnmount(() => {
   removeDesktopMediaQueryListener?.()
+  unsubscribeLaunchFiles?.()
+  unsubscribeLaunchFiles = null
+  registerBeforeFanzineExport(null)
   window.removeEventListener('keydown', handleKeydown)
   window.removeEventListener('dragover', preventDefaultFileDragOver)
   window.removeEventListener('drop', preventDefaultFileDrop)
   cancelPendingTemplate()
   forgetTemplateUndo()
+  cancelPendingImport()
+  forgetFileImportUndo()
   resetDrag()
 })
 </script>
@@ -457,6 +540,14 @@ onBeforeUnmount(() => {
       accept="image/*"
       multiple
       @change="handleFileChange"
+    />
+    <input
+      ref="fanzineFileInput"
+      class="hidden"
+      type="file"
+      accept=".fanzine,application/vnd.fanzines+zip,application/zip"
+      data-testid="fanzine-file-input"
+      @change="handleFanzineFileChange"
     />
 
     <header class="ed-topbar" data-testid="editor-topbar">
@@ -480,6 +571,24 @@ onBeforeUnmount(() => {
             {{ t('app.pwa.install') }}
           </button>
           <LocaleSwitch class="lang" short />
+          <DropdownMenu :items="fileMenuItems" side="bottom">
+            <button
+              type="button"
+              class="ed-btn-outline"
+              :class="{ 'file-btn-compact': !isDesktopLayout }"
+              :aria-label="isDesktopLayout ? undefined : t('editor.file.menu')"
+              data-testid="editor-file-menu"
+            >
+              <Icon name="i-lucide-folder-open" aria-hidden="true" />
+              <span v-if="isDesktopLayout">{{ t('editor.file.menu') }}</span>
+              <Icon
+                v-if="isDesktopLayout"
+                name="i-lucide-chevron-down"
+                class="menu-caret"
+                aria-hidden="true"
+              />
+            </button>
+          </DropdownMenu>
           <button
             v-if="isDesktopLayout"
             type="button"
@@ -649,6 +758,7 @@ onBeforeUnmount(() => {
             @request-upload="openFilePicker"
             @add-text="handleAddTextElement('empty_state_link')"
             @open-templates="openTemplatesModal"
+            @open-file="openFanzinePicker('empty_state')"
           />
           <DropOverlay v-if="showDesignDropOverlay" />
         </div>
@@ -809,6 +919,8 @@ onBeforeUnmount(() => {
     <TemplatesModal v-model:open="isTemplatesModalOpen" />
 
     <TemplateConfirmModal />
+
+    <FanzineImportConfirmModal />
   </div>
 </template>
 
@@ -820,6 +932,20 @@ onBeforeUnmount(() => {
   flex: none;
   align-items: center;
   gap: 12px;
+}
+
+.file-btn-compact {
+  width: 32px;
+  height: 32px;
+  justify-content: center;
+  padding: 0;
+}
+
+.menu-caret {
+  width: 13px;
+  height: 13px;
+  margin-left: -2px;
+  color: var(--mc-muted);
 }
 
 @media (max-width: 1279.98px) {
