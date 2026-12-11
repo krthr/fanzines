@@ -37,17 +37,21 @@ const canonicalUrl = computed(() =>
 const alternates = computed(() =>
   locales.value.flatMap((item) => {
     const href = urlForLocale(item.code, item.isDefault)
+    const baseLanguage = item.language.split('-')[0]
+    if (baseLanguage === item.language) {
+      return [{ hreflang: item.language, href }]
+    }
     return [
-      { hreflang: item.baseLanguage, href },
+      { hreflang: baseLanguage, href },
       { hreflang: item.language, href },
     ]
   })
 )
-const ogLocale = computed(() => (currentLocale.value?.language ?? 'es-CO').replace('-', '_'))
+const ogLocale = computed(() => currentLocale.value?.ogLocale ?? 'es_LA')
 const ogAlternateLocales = computed(() =>
   locales.value
     .filter((item) => item.code !== currentLocale.value?.code)
-    .map((item) => item.language.replace('-', '_'))
+    .map((item) => item.ogLocale)
 )
 const ogDescription = computed(() => props.socialDescription ?? props.description)
 const socialImage = computed(() => localizedImage(`${SITE_URL}/images/og-fanzines.webp`))

@@ -9,7 +9,7 @@ Canonical Origin: https://fanzines.app/
 - [sitemap.xml](https://fanzines.app/sitemap.xml): XML sitemap for search engines and crawlers.
 - [robots.txt](https://fanzines.app/robots.txt): Crawler rules and permissions.
 
-## Pages (Español · es-CO)
+## Pages (Español · es)
 
 - [Crea tu fanzine digital online gratis en hoja A4 | Fanzines](https://fanzines.app/): Diseña un fanzine digital de 8 páginas online, gratis y sin registro. Añade fotos y texto, y descarga un PDF en hoja A4 listo para imprimir y doblar.
 - [Editor de fanzines online gratis — 8 páginas A4 PDF | Fanzines](https://fanzines.app/editor): Diseña un fanzine online de 8 páginas en tu navegador, revisa el pliego A4 con guías y exporta un PDF listo para imprimir y doblar.
@@ -17,7 +17,7 @@ Canonical Origin: https://fanzines.app/
 - [Política de privacidad | Fanzines](https://fanzines.app/privacy): Qué datos trata Fanzines, por qué tus fanzines se quedan en tu navegador, qué guarda el acceso opcional con Google y cómo ejercer tus derechos.
 - [Condiciones de uso | Fanzines](https://fanzines.app/terms): Reglas claras para usar Fanzines, derechos sobre tus fanzines, código abierto, disponibilidad del servicio y ley aplicable.
 
-## Pages (English · en-US)
+## Pages (English · en)
 
 - [Free Online Zine Maker — 8-Page Printable A4 PDF | Fanzines](https://fanzines.app/en): Free online zine maker — no sign-up required. Lay out an 8-page zine with photos and text in your browser, then export a printable A4 PDF to fold at home.
 - [Online Zine Editor — Free 8-Page A4 Layout Tool | Fanzines](https://fanzines.app/en/editor): Design an 8-page zine online in your browser, preview the imposed A4 sheet with fold guides, and export a print-ready PDF.
@@ -25,7 +25,7 @@ Canonical Origin: https://fanzines.app/
 - [Privacy Policy | Fanzines](https://fanzines.app/en/privacy): How Fanzines handles your data, why your zines stay in your browser, what optional Google sign-in stores, and how to exercise your rights.
 - [Terms of Use | Fanzines](https://fanzines.app/en/terms): Clear rules for using Fanzines, ownership of your zines, open-source code, service availability, and governing law.
 
-## Pages (Français · fr-FR)
+## Pages (Français · fr)
 
 - [Créer un fanzine en ligne gratuit (PDF A4 8 pages) | Fanzines](https://fanzines.app/fr): Créez un fanzine de 8 pages en ligne, gratuit et sans inscription. Ajoutez photos et textes, puis téléchargez un PDF A4 prêt à imprimer et plier.
 - [Éditeur de fanzine en ligne gratuit — PDF A4 8 pages | Fanzines](https://fanzines.app/fr/editor): Composez un fanzine de 8 pages en ligne dans votre navigateur, vérifiez la planche A4 avec repères et exportez un PDF prêt à imprimer et plier.
