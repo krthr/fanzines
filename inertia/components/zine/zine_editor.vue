@@ -40,6 +40,8 @@ import { useTrackedZinePageSelection } from '~/composables/use_tracked_zine_page
 import { useZinePageLabels } from '~/composables/use_zine_page_labels'
 import { usePageLayouts } from '~/composables/use_page_layouts'
 import { usePwa, warmLoadedAssets } from '~/composables/use_pwa'
+import { HOUSE_ZINE_PDF_IMAGE_SRCS } from '~/utils/house_zine_pdf'
+import { TEMPLATE_PLACEHOLDER_IMAGE_SRCS } from '~/utils/page_layouts'
 import { resolveStarterTemplateId, useZineTemplates } from '~/composables/use_zine_templates'
 
 type TextInputMethod = 'canvas_dock' | 'empty_state_link' | 'mobile_bar'
@@ -420,7 +422,11 @@ onMounted(() => {
   }
 
   if (import.meta.env.PROD && navigator.onLine) {
-    void import('~/utils/export_pdf').then(() => warmLoadedAssets()).catch(() => {})
+    void import('~/utils/export_pdf')
+      .then(() =>
+        warmLoadedAssets([...TEMPLATE_PLACEHOLDER_IMAGE_SRCS, ...HOUSE_ZINE_PDF_IMAGE_SRCS])
+      )
+      .catch(() => {})
   }
 })
 

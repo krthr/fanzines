@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, onMounted, ref, useId, type CSSProperties } from 'vue'
+import { computed, onBeforeUnmount, onMounted, ref, useId, type CSSProperties } from 'vue'
 import type {
   FillableShapeElement,
   ImageFilter,
@@ -21,18 +21,52 @@ const props = withDefaults(
     elements: ZineElementDraft[]
     backgroundColor?: string
     texture?: PageTexture
+    deferImages?: boolean
   }>(),
   {
     backgroundColor: '#fff',
     texture: 'none',
+    deferImages: false,
   }
 )
 
 const svgIdPrefix = useId()
+const svgRef = ref<SVGSVGElement | null>(null)
 const isMounted = ref(false)
+const isImageVisible = ref(false)
+let visibilityObserver: IntersectionObserver | null = null
+
+const shouldLoadImages = computed(() => !props.deferImages || isImageVisible.value)
 
 onMounted(() => {
   isMounted.value = true
+
+  if (!props.deferImages) {
+    return
+  }
+
+  if (typeof IntersectionObserver === 'undefined' || !svgRef.value) {
+    isImageVisible.value = true
+    return
+  }
+
+  visibilityObserver = new IntersectionObserver(
+    (entries) => {
+      if (!entries.some((entry) => entry.isIntersecting)) {
+        return
+      }
+      isImageVisible.value = true
+      visibilityObserver?.disconnect()
+      visibilityObserver = null
+    },
+    { rootMargin: '100px 0px' }
+  )
+  visibilityObserver.observe(svgRef.value)
+})
+
+onBeforeUnmount(() => {
+  visibilityObserver?.disconnect()
+  visibilityObserver = null
 })
 
 const texturePatternId = `${svgIdPrefix}-texture`
@@ -117,7 +151,7 @@ function textStyle(element: Omit<TextElement, 'id' | 'pageId'>): CSSProperties {
 </script>
 
 <template>
-  <svg class="layout-preview" :viewBox="`0 0 ${PAGE_W} ${PAGE_H}`" aria-hidden="true">
+  <svg ref="svgRef" class="layout-preview" :viewBox="`0 0 ${PAGE_W} ${PAGE_H}`" aria-hidden="true">
     <defs>
       <pattern
         v-if="textureUrl"
@@ -190,7 +224,22 @@ function textStyle(element: Omit<TextElement, 'id' | 'pageId'>): CSSProperties {
       :opacity="element.opacity"
     >
       <template v-if="isImageFilledShape(element)">
+        <rect
+          v-if="element.type === 'rect'"
+          :width="element.width"
+          :height="element.height"
+          :fill="paint(element.fill)"
+        />
+        <ellipse
+          v-else
+          :cx="element.width / 2"
+          :cy="element.height / 2"
+          :rx="element.width / 2"
+          :ry="element.height / 2"
+          :fill="paint(element.fill)"
+        />
         <image
+          v-if="shouldLoadImages"
           :href="element.fillImage.src"
           :width="element.width"
           :height="element.height"
@@ -257,30 +306,12 @@ function textStyle(element: Omit<TextElement, 'id' | 'pageId'>): CSSProperties {
       />
       <foreignObject
         v-else-if="element.type === 'text'"
-        class="text-box"
+        class="layout-preview-text-box"
         :width="element.width"
         :height="element.height"
       >
-        <p class="text" :style="textStyle(element)">{{ element.text }}</p>
+        <p class="layout-preview-text" :style="textStyle(element)">{{ element.text }}</p>
       </foreignObject>
     </g>
   </svg>
 </template>
-
-<style scoped>
-.layout-preview {
-  display: block;
-  width: 100%;
-  height: auto;
-}
-
-.text-box {
-  overflow: visible;
-}
-
-.text {
-  margin: 0;
-  overflow-wrap: break-word;
-  white-space: pre-wrap;
-}
-</style>

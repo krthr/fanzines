@@ -86,7 +86,8 @@ All server-side variables are validated at startup in [`start/env.ts`](start/env
 | `DRIVE_LOCATION` | No | `./storage` | Local directory for stored uploads |
 | `GOOGLE_CLIENT_ID` | Yes | `placeholder` | Google OAuth client ID (placeholder works if not testing OAuth) |
 | `GOOGLE_CLIENT_SECRET` | Yes | `placeholder` | Google OAuth client secret |
-| `VITE_POSTHOG_API_KEY` | No | *(empty)* | Optional PostHog client key; leave empty to disable analytics |
+| `POSTHOG_PROJECT_TOKEN` | No | *(empty)* | Optional PostHog project token (`phc_...`); shared at runtime for server & client analytics/error tracking |
+| `POSTHOG_HOST` | No | *(empty)* | Optional PostHog ingestion host (e.g. `https://us.i.posthog.com` or `https://eu.i.posthog.com`) |
 
 To test Google OAuth locally, create an OAuth 2.0 Client ID in Google Cloud Console and add `http://localhost:3333/oauth/google/callback` as an authorized redirect URI.
 

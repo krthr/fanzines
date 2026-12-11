@@ -1,18 +1,23 @@
 <script setup lang="ts">
-import { defineAsyncComponent } from 'vue'
+import '~/css/editor.css'
+import { defineAsyncComponent, onMounted } from 'vue'
 import { useI18n } from '~/composables/use_i18n'
 import FanzinesLayout from '~/layouts/fanzines.vue'
 import SeoHead from '~/components/seo_head.vue'
 import LocalizedLink from '~/components/localized_link.vue'
 import ClientOnly from '~/components/ui/client_only.vue'
 import EditorBrand from '~/components/zine/editor_brand.vue'
-import { EDITOR_FONTS_STYLESHEET_HREF } from '~/utils/zine_fonts'
+import { EDITOR_FONTS_STYLESHEET_HREF, ensureFontStylesheet } from '~/utils/zine_fonts'
 
 defineOptions({ layout: FanzinesLayout })
 
 const ZineEditor = defineAsyncComponent(() => import('~/components/zine/zine_editor.vue'))
 
 const { t } = useI18n()
+
+onMounted(() => {
+  ensureFontStylesheet(EDITOR_FONTS_STYLESHEET_HREF, 'editor')
+})
 </script>
 
 <template>
@@ -22,9 +27,7 @@ const { t } = useI18n()
     :social-title="`${t('editorPage.seo.title')} | Fanzines`"
     :description="t('editorPage.seo.description')"
     :image-alt="t('editorPage.seo.imageAlt')"
-  >
-    <link head-key="editor-fonts" rel="stylesheet" :href="EDITOR_FONTS_STYLESHEET_HREF" />
-  </SeoHead>
+  />
 
   <main class="editor-page">
     <ClientOnly>

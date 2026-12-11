@@ -56,3 +56,24 @@ export type ZipPngArchiveInfo = {
   entryCount: number
   entries: ZipPngEntryInfo[]
 }
+
+export type FakePostHogContext = {
+  distinctId?: string
+  sessionId?: string
+  options?: { process_person_profile?: boolean }
+}
+
+export type CapturedPostHogEvent = {
+  distinctId?: string
+  event: string
+  properties?: Record<string, unknown>
+  options?: { process_person_profile?: boolean }
+  context?: FakePostHogContext
+}
+
+export type CapturedPostHogException = {
+  error: unknown
+  distinctId?: string
+  properties?: Record<string, unknown>
+  context?: FakePostHogContext
+}

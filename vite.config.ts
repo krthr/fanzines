@@ -25,6 +25,43 @@ export default defineConfig({
     },
   },
 
+  environments: {
+    client: {
+      build: {
+        rolldownOptions: {
+          output: {
+            codeSplitting: {
+              groups: [
+                {
+                  name: 'vendor',
+                  // Keep initial third-party dependencies (Vue, Inertia, Tuyau) in a stable
+                  // cacheable chunk without pulling in lazy editor/PDF/analytics libraries.
+                  test: /node_modules/,
+                  tags: ['$initial'],
+                  priority: 20,
+                },
+                {
+                  name: 'app-runtime',
+                  // Keep JS-only bootstrap helpers out of app.ts and site-shell so neither entry
+                  // imports the other's CSS and @adonisjs/vite never emits duplicate stylesheet tags.
+                  test: /inertia[\\/](?:client\.ts|composables[\\/](?:use_pwa|use_zine_analytics)\.ts|utils[\\/]zine_analytics_client\.ts)/,
+                  priority: 15,
+                },
+                {
+                  name: 'site-shell',
+                  // Consolidate shared layout and navigation chrome into one cached chunk
+                  // instead of emitting many tiny render-blocking stylesheets.
+                  test: /inertia[\\/](?:layouts[\\/]fanzines\.vue|components[\\/](?:site_header|site_footer|locale_switch|localized_link|seo_head|pwa_install_modal)\.vue|components[\\/]ui[\\/](?:modal|dropdown_menu|icon|client_only)\.vue|components[\\/]zine[\\/]zine_toaster\.vue)/,
+                  priority: 10,
+                },
+              ],
+            },
+          },
+        },
+      },
+    },
+  },
+
   optimizeDeps: {
     include: [
       'vue-konva',

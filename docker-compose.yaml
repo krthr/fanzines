@@ -20,6 +20,8 @@ services:
       DRIVE_LOCATION: ${DRIVE_LOCATION:-/storage}
       GOOGLE_CLIENT_ID: ${GOOGLE_CLIENT_ID}
       GOOGLE_CLIENT_SECRET: ${GOOGLE_CLIENT_SECRET}
+      POSTHOG_PROJECT_TOKEN: ${POSTHOG_PROJECT_TOKEN:-}
+      POSTHOG_HOST: ${POSTHOG_HOST:-}
     volumes:
       - sqlite_data:/data
       - storage_data:/storage

@@ -14,6 +14,7 @@ import {
   inspectZipPngArchive,
   SOCIAL_CAROUSEL_BACKDROP_HEX,
 } from '#tests/helpers/zip_inspect'
+import { waitForAppServiceWorker } from '#tests/helpers/pwa'
 
 test.group('Fanzines landing and locale switching', () => {
   test('hydrates pages without Vue hydration mismatches', async ({
@@ -174,6 +175,72 @@ test.group('Fanzines landing and locale switching', () => {
     assert.isAbove(statSync(downloadPath!).size, 1000)
   })
 
+  test('loads compact responsive house images and defers below-the-fold template SVG images on mobile', async ({
+    browser,
+    route,
+    cleanup,
+    assert,
+  }) => {
+    const mobileContext = await browser.newContext({
+      baseURL: `http://${process.env.HOST}:${process.env.PORT}`,
+      viewport: { width: 412, height: 823 },
+      deviceScaleFactor: 2,
+    })
+    cleanup(() => mobileContext.close())
+
+    const page = await mobileContext.newPage()
+    const requestedImages = new Set<string>()
+    mobileContext.on('request', (request) => {
+      const { pathname } = new URL(request.url())
+      if (pathname.startsWith('/images/')) {
+        requestedImages.add(pathname)
+      }
+    })
+
+    await page.goto(route('home'))
+    await waitForAppServiceWorker(page)
+    await page.waitForLoadState('networkidle')
+
+    const preload = page.locator('head link[rel="preload"][as="image"]')
+    const coverImg = page.locator('.pliego-sheet .is-p1 img').first()
+    assert.equal(await preload.getAttribute('imagesrcset'), await coverImg.getAttribute('srcset'))
+    assert.equal(await preload.getAttribute('imagesizes'), await coverImg.getAttribute('sizes'))
+    assert.isNull(await preload.getAttribute('href'))
+
+    assert.isTrue(requestedImages.has('/images/house/cover-240.webp'))
+    assert.isTrue(requestedImages.has('/images/house/bar-240.webp'))
+    assert.isTrue(requestedImages.has('/images/house/arch-120.webp'))
+    assert.isTrue(requestedImages.has('/images/house/market-240.webp'))
+
+    assert.isFalse(requestedImages.has('/images/house/cover.webp'))
+    assert.isFalse(requestedImages.has('/images/house/bar.webp'))
+    assert.isFalse(requestedImages.has('/images/house/arch.webp'))
+    assert.isFalse(requestedImages.has('/images/house/market.webp'))
+
+    assert.isFalse(requestedImages.has('/images/templates/photo-sunlit.webp'))
+    assert.isFalse(requestedImages.has('/images/templates/recipe-kitchen.webp'))
+    assert.isFalse(requestedImages.has('/images/templates/botanical-specimen.webp'))
+
+    for (const expected of [
+      { index: 0, href: '/images/templates/photo-sunlit.webp' },
+      { index: 1, href: '/images/templates/recipe-kitchen.webp' },
+      { index: 3, href: '/images/templates/botanical-specimen.webp' },
+    ]) {
+      const card = page.locator('.templates-band .tpl-card').nth(expected.index)
+      await card.scrollIntoViewIfNeeded()
+      await card.locator(`svg image[href="${expected.href}"]`).waitFor({ state: 'attached' })
+    }
+
+    const closingImg = page.locator('.closing-photo img')
+    await closingImg.scrollIntoViewIfNeeded()
+    await page.waitForLoadState('networkidle')
+    const closingCurrentSrc = await closingImg.evaluate(
+      (element) => (element as { currentSrc: string }).currentSrc
+    )
+    assert.isTrue(closingCurrentSrc.endsWith('/images/house/market-760.webp'))
+    assert.isFalse(requestedImages.has('/images/house/market.webp'))
+  })
+
   test('serves static SEO files and omits removed starter-kit auth routes', async ({
     visit,
     route,
@@ -272,6 +339,60 @@ test.group('Fanzines landing and locale switching', () => {
 
     assert.include(await page.content(), '"@type":"WebApplication"')
     assert.notInclude(graphJsonLd, '"@type":"FAQPage"')
+  })
+
+  test('omits render-blocking Google Fonts stylesheets from SSR HTML on {pageName}')
+    .with([
+      { pageName: 'home' as const, hasPreconnect: false, hasEditorCss: false },
+      { pageName: 'privacy' as const, hasPreconnect: false, hasEditorCss: false },
+      { pageName: 'templates' as const, hasPreconnect: true, hasEditorCss: false },
+      { pageName: 'editor' as const, hasPreconnect: true, hasEditorCss: true },
+    ])
+    .run(async ({ browserContext, route, assert }, { pageName, hasPreconnect, hasEditorCss }) => {
+      const response = await browserContext.request.get(route(pageName))
+      const html = await response.text()
+
+      assert.equal(response.status(), 200)
+      assert.notMatch(html, /<link[^>]+rel="stylesheet"[^>]+fonts\.googleapis\.com/i)
+      assert.equal(
+        html.includes('rel="preconnect" href="https://fonts.googleapis.com"'),
+        hasPreconnect
+      )
+
+      const isBuiltAssets = /\/assets\/[^"]+\.css/.test(html)
+      if (hasEditorCss) {
+        assert.match(html, /\/(?:assets\/editor-[^"]+\.css|inertia\/css\/editor\.css)/)
+      } else if (isBuiltAssets) {
+        // Vite's dev module graph walks import.meta.glob dynamic edges across routes;
+        // production builds isolate editor CSS via manifest static imports.
+        assert.notMatch(html, /\/assets\/(?:editor|zine_editor)-[^"]+\.css/)
+      }
+
+      const stylesheetHrefs = Array.from(
+        html.matchAll(/<link[^>]+rel="stylesheet"[^>]+href="([^"]+)"/gi),
+        (match) => match[1]
+      )
+      assert.equal(
+        new Set(stylesheetHrefs).size,
+        stylesheetHrefs.length,
+        `duplicate stylesheet tags found on ${pageName}: ${stylesheetHrefs.join(', ')}`
+      )
+    })
+
+  test('loads editor web fonts stylesheet on mount on {pageName}')
+    .with([{ pageName: 'editor' as const }, { pageName: 'templates' as const }])
+    .run(async ({ visit, route }, { pageName }) => {
+      const page = await visit(route(pageName))
+      await page.assertExists('link[data-zine-fonts="editor"][rel="stylesheet"]')
+    })
+
+  test('loads home preview web fonts lazily when scrolling to the templates showcase', async ({
+    visit,
+    route,
+  }) => {
+    const page = await visit(route('home'))
+    await page.locator('#home-templates-title').scrollIntoViewIfNeeded()
+    await page.assertExists('link[data-zine-fonts="home-preview"][rel="stylesheet"]')
   })
 
   test('renders page-specific WebPage JSON-LD without FAQPage on {doc}')

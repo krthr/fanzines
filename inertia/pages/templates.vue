@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, ref } from 'vue'
+import { computed, onMounted, ref } from 'vue'
 import { useI18n } from '~/composables/use_i18n'
 import { useZineAnalytics } from '~/composables/use_zine_analytics'
 import { useZinePageLabels } from '~/composables/use_zine_page_labels'
@@ -16,7 +16,7 @@ import { PAGE_IDS, type PageId, type PageTexture } from '~/types/zine'
 import { PAPER_COLOR_NAMES } from '~/utils/page_background'
 import { getPageLayout, type PageLayoutId } from '~/utils/page_layouts'
 import { toLines } from '~/utils/text_lines'
-import { EDITOR_FONTS_STYLESHEET_HREF } from '~/utils/zine_fonts'
+import { EDITOR_FONTS_STYLESHEET_HREF, ensureFontStylesheet } from '~/utils/zine_fonts'
 import {
   ZINE_TEMPLATES,
   createBlankTemplateState,
@@ -74,6 +74,10 @@ const activeCategory = ref<TemplateCategory>('all')
 const activeSpreadByTemplate = ref<Record<string, SpreadView>>({})
 const isDownloadingBlank = ref(false)
 const blankDownloadError = ref('')
+
+onMounted(() => {
+  ensureFontStylesheet(EDITOR_FONTS_STYLESHEET_HREF, 'editor')
+})
 
 function activeSpreadFor(templateId: ZineTemplateId): SpreadView {
   return activeSpreadByTemplate.value[templateId] ?? 'cover'
@@ -198,9 +202,7 @@ async function downloadBlankTemplate() {
     :description="t('templates.seo.description')"
     :social-description="t('templates.seo.socialDescription')"
     :image-alt="t('templates.seo.imageAlt')"
-  >
-    <link head-key="editor-fonts" rel="stylesheet" :href="EDITOR_FONTS_STYLESHEET_HREF" />
-  </SeoHead>
+  />
 
   <div class="templates-page">
     <a class="skip-link" :href="`#${t('templates.anchors.content')}`">{{ t('home.skip') }}</a>
@@ -270,7 +272,7 @@ async function downloadBlankTemplate() {
                 :key="`featured-${pageNum}`"
                 class="featured-page-slot"
               >
-                <HouseZinePage :page-number="pageNum" />
+                <HouseZinePage :page-number="pageNum" size="featured" />
               </div>
             </div>
           </div>
@@ -324,6 +326,7 @@ async function downloadBlankTemplate() {
                       :elements="starter.leftElements"
                       :background-color="starter.leftBackgroundColor"
                       :texture="starter.leftTexture"
+                      defer-images
                     />
                     <span class="spread-page-label">{{ starter.leftPageLabel }}</span>
                   </div>
@@ -332,6 +335,7 @@ async function downloadBlankTemplate() {
                       :elements="starter.rightElements"
                       :background-color="starter.rightBackgroundColor"
                       :texture="starter.rightTexture"
+                      defer-images
                     />
                     <span class="spread-page-label">{{ starter.rightPageLabel }}</span>
                   </div>

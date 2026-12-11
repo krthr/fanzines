@@ -15,7 +15,7 @@
       "description": "Qué datos trata Fanzines, por qué tus fanzines se quedan en tu navegador, qué guarda el acceso opcional con Google y cómo ejercer tus derechos.",
       "imageAlt": "Política de privacidad de Fanzines"
     },
-    "tag": "Actualizada · 8 de diciembre de 2026",
+    "tag": "Actualizada · 11 de diciembre de 2026",
     "title": "Política de\nprivacidad.",
     "lede": "Puedes usar Fanzines sin crear cuenta y tus fanzines se arman directo en tu navegador. Aquí explicamos, sin rodeos, qué pocos datos tratamos y por qué.",
     "summaryTitle": "En resumen",
@@ -57,9 +57,9 @@
         "title": "Analítica, errores y servicios de terceros",
         "p1": "Para entender cómo se usa la herramienta y detectar fallos técnicos, Fanzines se apoya en un conjunto reducido de servicios externos:",
         "items": {
-          "posthog": "PostHog (cuando está activo): registra visitas de página, eventos básicos del editor (como añadir elementos o exportar un PDF) y errores de JavaScript para poder corregirlos. Funciona solo en memoria (sin cookies ni almacenamiento local de analítica), y la grabación de sesiones, la captura automática de clics, los mapas de calor y las encuestas están desactivados.",
+          "posthog": "PostHog (cuando está activo): registra visitas de página, eventos básicos del editor (como añadir elementos o exportar un PDF), eventos de registro, inicio y cierre de sesión, y errores de cliente y servidor para poder corregirlos. En el navegador funciona solo en memoria (sin cookies ni almacenamiento local de analítica), y la grabación de sesiones, la captura automática de clics, los mapas de calor y las encuestas están desactivados. Cuando inicias sesión, los eventos se asocian a un identificador numérico interno de cuenta (sin enviar tu correo ni tu nombre a PostHog) y se usan cabeceras de trazabilidad del mismo origen para relacionar eventos del navegador y del servidor.",
           "google": "Google OAuth: interviene únicamente cuando pulsas «Continuar con Google» para autenticar tu cuenta.",
-          "fonts": "Google Fonts: carga las tipografías web del sitio y del editor (como Anton, Outfit, Special Elite, Syne, Playfair Display, EB Garamond, Newsreader, Space Grotesk y otras fuentes del editor), lo que implica que tu navegador realiza una petición estándar a los servidores de Google para descargar los archivos de fuente."
+          "fonts": "Google Fonts: carga las tipografías web usadas en el editor y en las vistas previas de plantillas (como Anton, Outfit, Special Elite, Syne, Playfair Display, EB Garamond, Newsreader, Space Grotesk y otras fuentes del editor), mientras que las fuentes principales de la interfaz se sirven desde nuestros propios archivos; al abrir esas vistas, tu navegador realiza una petición estándar a los servidores de Google para descargar los archivos de fuente."
         },
         "p2": "No vendemos, alquilamos ni compartimos tus datos personales con terceros con fines publicitarios ni de perfilado comercial."
       },

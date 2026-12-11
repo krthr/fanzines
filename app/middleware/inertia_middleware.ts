@@ -4,6 +4,7 @@ import type { NextFn } from '@adonisjs/core/types/http'
 import i18nManager from '@adonisjs/i18n/services/main'
 import BaseInertiaMiddleware from '@adonisjs/inertia/inertia_middleware'
 import UserTransformer from '#transformers/user_transformer'
+import posthogConfig from '#config/posthog'
 import { permissions, type PermissionKey } from '#start/permissions'
 import { DEFAULT_LOCALE, LOCALES, LOCALE_BY_CODE, type AppLocale } from '#values/locales'
 
@@ -49,6 +50,14 @@ export default class InertiaMiddleware extends BaseInertiaMiddleware {
       ),
       locale: ctx.inertia.always(locale),
       locales: ctx.inertia.once(() => [...LOCALES]),
+      posthog: ctx.inertia.once(() =>
+        posthogConfig.projectToken && posthogConfig.host
+          ? {
+              projectToken: posthogConfig.projectToken,
+              host: posthogConfig.host,
+            }
+          : undefined
+      ),
       translations: ctx.inertia.always(translations),
       user: ctx.inertia.always(auth?.user ? UserTransformer.transform(auth.user) : undefined),
       userPermissions: ctx.inertia.once(

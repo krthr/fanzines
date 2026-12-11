@@ -15,7 +15,7 @@
       "description": "How Fanzines handles your data, why your zines stay in your browser, what optional Google sign-in stores, and how to exercise your rights.",
       "imageAlt": "Fanzines Privacy Policy"
     },
-    "tag": "Updated · December 8, 2026",
+    "tag": "Updated · December 11, 2026",
     "title": "Privacy\npolicy.",
     "lede": "You can use Fanzines without an account, and your zines are assembled right in your browser. Here is a plain-language look at the little data we handle and why.",
     "summaryTitle": "At a glance",
@@ -57,9 +57,9 @@
         "title": "Analytics, errors, and third-party services",
         "p1": "To understand how the tool is used and fix crashes, Fanzines relies on a small set of third-party services:",
         "items": {
-          "posthog": "PostHog (when enabled): records page views, basic editor events (such as adding elements or exporting a PDF), and client-side JavaScript errors so we can fix bugs. It runs in memory only (no analytics cookies or localStorage persistence), and session recording, autocapture, heatmaps, dead clicks, and surveys are explicitly disabled.",
+          "posthog": "PostHog (when enabled): records page views, basic editor events (such as adding elements or exporting a PDF), account sign-up/sign-in/sign-out events, and client and server errors so we can fix bugs. Browser tracking runs in memory only (no analytics cookies or localStorage persistence), and session recording, autocapture, heatmaps, dead clicks, and surveys are explicitly disabled. When you are signed in, events are linked to an internal numeric account ID (without sending your email or name to PostHog), and same-origin tracing headers correlate browser and server events.",
           "google": "Google OAuth: involved only when you click \"Continue with Google\" to sign in.",
-          "fonts": "Google Fonts: serves the web fonts used on the site and in the editor (such as Anton, Outfit, Special Elite, Syne, Playfair Display, EB Garamond, Newsreader, Space Grotesk, and other curated editor fonts), which means your browser makes standard requests to Google's font servers."
+          "fonts": "Google Fonts: serves the curated web fonts used in the editor and in zine template previews (such as Anton, Outfit, Special Elite, Syne, Playfair Display, EB Garamond, Newsreader, Space Grotesk, and other editor fonts), while the core interface fonts are self-hosted; visiting those views causes your browser to make standard requests to Google's font servers."
         },
         "p2": "We never sell, rent, or share your personal data with advertisers or data brokers."
       },
