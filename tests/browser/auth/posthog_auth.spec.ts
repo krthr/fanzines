@@ -70,10 +70,9 @@ test.group('PostHog auth lifecycle tracking', (group) => {
     const user = await UserFactory.merge({ fullName: 'Logout Maker' }).create()
     await browserContext.loginAs(user)
 
-    const page = await visit(route('home'))
-    await page.getByRole('button', { name: 'Logout Maker', exact: true }).click()
-    await page.getByRole('menuitem', { name: 'Cerrar sesión', exact: true }).click()
-    await page.assertVisible(page.getByText('Has cerrado sesión.', { exact: true }))
+    const page = await visit(route('localized.home', { locale: 'en' }))
+    await page.getByRole('button', { name: 'Log out', exact: true }).click()
+    await page.assertVisible(page.getByText('You have been logged out.', { exact: true }))
 
     const event = fakePostHog.events.find((entry) => entry.event === 'user_logged_out')
 
