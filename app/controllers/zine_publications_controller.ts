@@ -1,6 +1,7 @@
 import { readFile } from 'node:fs/promises'
 import { inject } from '@adonisjs/core'
 import type { HttpContext } from '@adonisjs/core/http'
+import app from '@adonisjs/core/services/app'
 import ImagePayload from '#fanzine/image_payload'
 import ZinePolicy from '#policies/zine_policy'
 import ZinePublishingService from '#services/zine_publishing_service'
@@ -59,6 +60,22 @@ export default class ZinePublicationsController {
       ogImage,
     })
 
+    const posthog = await app.container.make('posthog')
+    if (posthog) {
+      posthog.capture({
+        distinctId: String(user.id),
+        event: 'zine_published',
+        properties: {
+          app: 'fanzines',
+          surface: 'server',
+          visibility: publication.visibility,
+          allow_download_fanzine: publication.allowDownloadFanzine,
+          has_cover: Boolean(publication.coverKey),
+          has_og_image: Boolean(publication.ogImageKey),
+        },
+      })
+    }
+
     return serialize(ZinePublicationTransformer.transform(publication))
   }
 
@@ -79,8 +96,23 @@ export default class ZinePublicationsController {
 
     const publication = await zine.related('publication').query().firstOrFail()
     if (!publication.isTakenDown()) {
+      const wasPublished = publication.status !== ZinePublicationStatus.UNPUBLISHED
       publication.status = ZinePublicationStatus.UNPUBLISHED
       await publication.save()
+
+      if (wasPublished) {
+        const posthog = await app.container.make('posthog')
+        if (posthog) {
+          posthog.capture({
+            distinctId: String(user.id),
+            event: 'zine_unpublished',
+            properties: {
+              app: 'fanzines',
+              surface: 'server',
+            },
+          })
+        }
+      }
     }
 
     if (!request.header('x-inertia') && request.accepts(['html', 'json']) === 'json') {

@@ -1,5 +1,6 @@
 import app from '@adonisjs/core/services/app'
 import string from '@adonisjs/core/helpers/string'
+import { setAttributes } from '@adonisjs/otel/helpers'
 import type { HttpContext } from '@adonisjs/core/http'
 import type { NextFn } from '@adonisjs/core/types/http'
 
@@ -14,6 +15,11 @@ export default class PosthogContextMiddleware {
     const headerSessionId = ctx.request.header('x-posthog-session-id')?.trim()
     const userId = ctx.auth.user ? String(ctx.auth.user.id) : undefined
     const distinctId = userId || headerDistinctId || string.uuid()
+
+    setAttributes({
+      posthogDistinctId: distinctId,
+      ...(headerSessionId ? { sessionId: headerSessionId } : {}),
+    })
 
     return posthog.withContext(
       {

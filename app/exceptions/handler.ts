@@ -1,6 +1,7 @@
 import app from '@adonisjs/core/services/app'
 import { type HttpContext, ExceptionHandler } from '@adonisjs/core/http'
 import type { StatusPageRange, StatusPageRenderer } from '@adonisjs/core/types/http'
+import { getCurrentSpan } from '@adonisjs/otel/helpers'
 
 export default class HttpExceptionHandler extends ExceptionHandler {
   /**
@@ -68,8 +69,21 @@ export default class HttpExceptionHandler extends ExceptionHandler {
     }
 
     const userId = ctx.auth?.user ? String(ctx.auth.user.id) : undefined
+    const headerDistinctId = ctx.request.header('x-posthog-distinct-id')?.trim() || undefined
+    const headerSessionId = ctx.request.header('x-posthog-session-id')?.trim() || undefined
+    const distinctId = userId ?? headerDistinctId
+    const spanContext = getCurrentSpan()?.spanContext()
+    const hasValidSpanContext = Boolean(
+      spanContext &&
+      spanContext.traceId &&
+      spanContext.spanId &&
+      !/^0+$/.test(spanContext.traceId) &&
+      !/^0+$/.test(spanContext.spanId)
+    )
+
     posthog.captureException(error, {
-      ...(userId ? { distinctId: userId } : {}),
+      ...(distinctId ? { distinctId } : {}),
+      ...(!userId ? { options: { process_person_profile: false } } : {}),
       properties: {
         app: 'fanzines',
         surface: 'server',
@@ -77,6 +91,10 @@ export default class HttpExceptionHandler extends ExceptionHandler {
         http_method: ctx.request.method(),
         route_path: ctx.request.url(false),
         status_code: httpError.status,
+        ...(headerSessionId ? { $session_id: headerSessionId } : {}),
+        ...(hasValidSpanContext
+          ? { $trace_id: spanContext!.traceId, $span_id: spanContext!.spanId }
+          : {}),
       },
     })
   }

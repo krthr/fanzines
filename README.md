@@ -77,6 +77,9 @@ All server-side variables are validated at startup in [`start/env.ts`](start/env
 | `HOST` | Yes | `localhost` | Server bind host |
 | `PORT` | Yes | `3333` | Server port |
 | `TZ` | No | `UTC` | Process timezone |
+| `APP_NAME` | No | `fanzines` | Service name reported to telemetry and logs |
+| `APP_VERSION` | No | `0.0.0` | Release version reported to OpenTelemetry and PostHog source maps |
+| `APP_ENV` | No | `development` | Deployment environment label (`development`, `staging`, `production`) |
 | `LOG_LEVEL` | Yes | `info` | Pino logger level |
 | `APP_KEY` | Yes | *(generate via Ace)* | App encryption key (`node ace generate:key`) |
 | `APP_URL` | Yes | `http://localhost:3333` | Public base URL (used for OAuth callback URLs) |
@@ -84,12 +87,34 @@ All server-side variables are validated at startup in [`start/env.ts`](start/env
 | `DB_DATABASE` | Yes | `./tmp/db.sqlite3` | Path to the SQLite database file |
 | `DRIVE_DISK` | Yes | `fs` | AdonisJS Drive disk |
 | `DRIVE_LOCATION` | No | `./storage` | Local directory for stored uploads |
+| `LIMITER_STORE` | No | `database` | Rate-limiter backing store (`database` or `memory`) |
 | `GOOGLE_CLIENT_ID` | Yes | `placeholder` | Google OAuth client ID (placeholder works if not testing OAuth) |
 | `GOOGLE_CLIENT_SECRET` | Yes | `placeholder` | Google OAuth client secret |
-| `POSTHOG_PROJECT_TOKEN` | No | *(empty)* | Optional PostHog project token (`phc_...`); shared at runtime for server & client analytics/error tracking |
+| `POSTHOG_PROJECT_TOKEN` | No | *(empty)* | Optional PostHog project token (`phc_...`); enables client/server analytics, error tracking, and PostHog OTLP export |
 | `POSTHOG_HOST` | No | *(empty)* | Optional PostHog ingestion host (e.g. `https://us.i.posthog.com` or `https://eu.i.posthog.com`) |
+| `POSTHOG_API_KEY` | No | *(empty)* | Build-time PostHog personal API key (`error_tracking:write`) for uploading Vite source maps |
+| `POSTHOG_PROJECT_ID` | No | *(empty)* | Build-time PostHog project ID paired with `POSTHOG_API_KEY` for Vite source map uploads |
+| `OTEL_SAMPLING_RATIO` | No | `1` | OpenTelemetry trace sampling ratio (`0` to `1`) |
+| `OTEL_POSTHOG_METRICS_ENABLED` | No | `false` | Set to `true` to also export OpenTelemetry metrics to PostHog |
+| `OTEL_EXPORTER_OTLP_ENDPOINT` | No | *(empty)* | Optional custom OTLP collector endpoint (overrides PostHog OTLP export) |
 
 To test Google OAuth locally, create an OAuth 2.0 Client ID in Google Cloud Console and add `http://localhost:3333/oauth/google/callback` as an authorized redirect URI.
+
+### Observability & PostHog
+
+- **Analytics & error tracking**: When `POSTHOG_PROJECT_TOKEN` is set, browser PostHog requests are proxied through this app's own `/ingest` path (memory-only, without analytics cookies or `localStorage`), and server-side analytics and exception tracking are sent to PostHog.
+- **OpenTelemetry (`@adonisjs/otel`)**: Server-side traces and Pino logs are exported via OTLP to PostHog (`/i/v1/traces` and `/i/v1/logs`) when `POSTHOG_PROJECT_TOKEN` is configured. Set `OTEL_POSTHOG_METRICS_ENABLED=true` to also export metrics, or set `OTEL_EXPORTER_OTLP_ENDPOINT` to send telemetry to a custom OTLP collector instead.
+- **Production Vite source maps (optional)**: Set both `POSTHOG_API_KEY` (personal API key with `error_tracking:write`) and `POSTHOG_PROJECT_ID` at build time so `vite.config.ts` generates hidden client source maps, uploads them to PostHog via `@posthog/rollup-plugin` (tagged with `APP_VERSION` or `GIT_SHA`), and deletes the `.map` files before serving. Builds without those variables skip source map generation cleanly. With Docker BuildKit:
+
+  ```bash
+  DOCKER_BUILDKIT=1 docker build \
+    --secret id=ADONISJS_PLUS_TOKEN,env=ADONISJS_PLUS_TOKEN \
+    --secret id=POSTHOG_API_KEY,env=POSTHOG_API_KEY \
+    --build-arg POSTHOG_PROJECT_ID=12345 \
+    --build-arg POSTHOG_HOST=https://us.i.posthog.com \
+    --build-arg APP_VERSION=1.0.0 \
+    .
+  ```
 
 ## Useful Commands
 

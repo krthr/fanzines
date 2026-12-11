@@ -1,5 +1,6 @@
 import string from '@adonisjs/core/helpers/string'
 import type { HttpContext } from '@adonisjs/core/http'
+import app from '@adonisjs/core/services/app'
 import i18nManager from '@adonisjs/i18n/services/main'
 import logger from '@adonisjs/core/services/logger'
 import drive from '@adonisjs/drive/services/main'
@@ -82,6 +83,21 @@ export default class ZineDuplicatesController {
         { client: trx }
       )
     })
+
+    const posthog = await app.container.make('posthog')
+    if (posthog) {
+      posthog.capture({
+        distinctId: String(user.id),
+        event: 'zine_cloud_duplicated',
+        properties: {
+          app: 'fanzines',
+          surface: 'server',
+          format: source.format,
+          paper_size: source.paperSize,
+          has_cover: Boolean(copiedCoverKey),
+        },
+      })
+    }
 
     session.flash('success', i18n.t('zines.flash.duplicated'))
     return response.redirect().back()

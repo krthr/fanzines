@@ -1,10 +1,13 @@
 import string from '@adonisjs/core/helpers/string'
+import { urlFor } from '@adonisjs/core/services/url_builder'
 import { DateTime } from 'luxon'
 import { UserFactory } from '#database/factories/user_factory'
+import User from '#models/user'
 import Zine from '#models/zine'
 import ZinePublication from '#models/zine_publication'
 import { ZinePublicationStatus } from '#values/zine_publication_status'
 import { ZineVisibility } from '#values/zine_visibility'
+import { useFakeGoogleOAuth } from '#tests/helpers/fake_google_oauth'
 import type { ZineDocumentV1 } from '../../types/fanzine.js'
 
 export async function getXsrfHeader(browserContext: {
@@ -196,4 +199,55 @@ export async function setupPublishedZine(
   })
 
   return { author, zine, publication }
+}
+
+export async function signInTestUser(baseOrigin: string, email: string) {
+  useFakeGoogleOAuth({
+    user: {
+      id: `google-${email}`,
+      name: 'Zine Maker',
+      email,
+      emailVerificationState: 'verified',
+    },
+  })
+
+  const loginRes = await fetch(
+    `${baseOrigin}${urlFor('social_auth.callback', { provider: 'google' })}`,
+    { redirect: 'manual' }
+  )
+
+  const cookieJar = new Map<string, string>()
+  for (const raw of loginRes.headers.getSetCookie()) {
+    const [pair] = raw.split(';')
+    const eq = pair.indexOf('=')
+    if (eq > 0) {
+      cookieJar.set(pair.slice(0, eq).trim(), pair.slice(eq + 1).trim())
+    }
+  }
+
+  const xsrf = cookieJar.get('XSRF-TOKEN')
+  const headers: Record<string, string> = {
+    Accept: 'application/json',
+    Cookie: [...cookieJar.entries()].map(([k, v]) => `${k}=${v}`).join('; '),
+    ...(xsrf ? { 'X-XSRF-TOKEN': decodeURIComponent(xsrf) } : {}),
+  }
+
+  const user = await User.findByOrFail('email', email)
+  return { user, headers }
+}
+
+export async function createDraftZineForUser(user: User, title: string) {
+  const document = createSampleZineDocument({ title })
+  return Zine.create({
+    userId: user.id,
+    title,
+    locale: 'en',
+    schemaVersion: document.schemaVersion,
+    format: document.format,
+    paperSize: document.paperSize,
+    document,
+    elementCount: 1,
+    filledPageCount: 1,
+    version: 1,
+  })
 }

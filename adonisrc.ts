@@ -65,6 +65,7 @@ export default defineConfig({
     () => import('@adonisjs/auth/auth_provider'),
     () => import('#providers/api_provider'),
     () => import('#providers/posthog_provider'),
+    () => import('@adonisjs/otel/otel_provider'),
     () => import('@adonisjs/i18n/i18n_provider'),
     () => import('@adonisjs/ally/ally_provider'),
     () => import('@adonisplus/persona/persona_provider'),
