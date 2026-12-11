@@ -744,7 +744,7 @@ test.group('Fanzines landing and locale switching', () => {
       assert.equal(response.headers()['location'], to)
     })
 
-  test('renders the localized A4 zine guide with Article, HowTo, WebPage, and FAQPage JSON-LD and switches locales', async ({
+  test('renders Article, HowTo, WebPage, and FAQPage JSON-LD and SEO metadata on the guide page', async ({
     visit,
     route,
     assert,
@@ -774,6 +774,10 @@ test.group('Fanzines landing and locale switching', () => {
     assert.include(graphJsonLd, '"@type":"HowTo"')
     assert.include(graphJsonLd, '"@type":"FAQPage"')
     assert.include(graphJsonLd, '"url":"https://fanzines.app/guide"')
+  })
+
+  test('switches language on the guide page from Spanish to English', async ({ visit, route }) => {
+    const page = await visit(route('guide'))
 
     await page.getByRole('button', { name: 'Idioma: Español', exact: true }).first().click()
     await page.getByRole('menuitem', { name: 'English', exact: true }).click()
@@ -788,27 +792,43 @@ test.group('Fanzines landing and locale switching', () => {
     )
   })
 
-  test('navigates to the guide from home and templates, and from the guide into the editor', async ({
-    visit,
-    route,
-  }) => {
-    const page = await visit(route('localized.home', { locale: 'en' }))
-    await page
-      .getByRole('link', { name: 'Read the full printing & folding guide', exact: true })
-      .click()
-    await page.assertPath(route('localized.guide', { locale: 'en' }))
+  test('navigates from {fromLabel} to {toLabel} via the guide links')
+    .with([
+      {
+        fromLabel: 'home',
+        toLabel: 'guide',
+        fromRoute: 'localized.home' as const,
+        toRoute: 'localized.guide' as const,
+        linkName: 'Read the full printing & folding guide',
+      },
+      {
+        fromLabel: 'templates',
+        toLabel: 'guide',
+        fromRoute: 'localized.templates' as const,
+        toRoute: 'localized.guide' as const,
+        linkName: 'Read the step-by-step printing & folding guide',
+      },
+      {
+        fromLabel: 'guide',
+        toLabel: 'templates',
+        fromRoute: 'localized.guide' as const,
+        toRoute: 'localized.templates' as const,
+        linkName: 'Browse 9 A4 templates',
+      },
+      {
+        fromLabel: 'guide',
+        toLabel: 'editor',
+        fromRoute: 'localized.guide' as const,
+        toRoute: 'localized.editor' as const,
+        linkName: 'Open the free editor',
+      },
+    ])
+    .run(async ({ visit, route }, { fromRoute, toRoute, linkName }) => {
+      const page = await visit(route(fromRoute, { locale: 'en' }))
 
-    await page.getByRole('link', { name: 'Browse 9 A4 templates', exact: true }).click()
-    await page.assertPath(route('localized.templates', { locale: 'en' }))
-
-    await page
-      .getByRole('link', { name: 'Read the step-by-step printing & folding guide', exact: true })
-      .click()
-    await page.assertPath(route('localized.guide', { locale: 'en' }))
-
-    await page.getByRole('link', { name: 'Open the free editor', exact: true }).click()
-    await page.assertPath(route('localized.editor', { locale: 'en' }))
-  })
+      await page.getByRole('link', { name: linkName, exact: true }).click()
+      await page.assertPath(route(toRoute, { locale: 'en' }))
+    })
 })
 
 test.group('Fanzines editor', () => {
