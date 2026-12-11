@@ -97,7 +97,7 @@ export default class ZinesController {
       )
     }
 
-    let parsed = FanzineDocument.parse(payload.document)
+    let parsed = payload.document
     if (payload.title !== undefined) {
       parsed = parsed.withTitle(payload.title ?? '')
     }
@@ -206,10 +206,7 @@ export default class ZinesController {
       throw new ZineConflictException(zine.version, zine.updatedAt.toISO()!)
     }
 
-    let parsed =
-      payload.document !== undefined
-        ? FanzineDocument.parse(payload.document)
-        : FanzineDocument.parse(zine.document)
+    let parsed = payload.document ?? FanzineDocument.parse(zine.document)
 
     if (payload.title !== undefined) {
       parsed = parsed.withTitle(payload.title ?? '')

@@ -50,59 +50,51 @@ export default class ZineAsset extends ZineAssetSchema {
     }
   }
 
-  static async listOrphansBeforeBatch(
-    cutoff: DateTime,
-    afterId: number,
-    limit: number
-  ): Promise<Array<{ id: number; storageKey: string; bytes: number }>> {
+  static async loadReferencedKeys(): Promise<Set<string>> {
     const result = await db.rawQuery(
-      `${MATERIALIZED_REFERENCED_ASSETS_CTE}
-      SELECT zine_assets.id, zine_assets.storage_key, zine_assets.bytes
-      FROM zine_assets
-      LEFT JOIN referenced
-        ON referenced.user_id = zine_assets.user_id
-       AND referenced.sha256 = zine_assets.sha256
-      WHERE zine_assets.created_at < ?
-        AND zine_assets.id > ?
-        AND referenced.sha256 IS NULL
-      ORDER BY zine_assets.id ASC
-      LIMIT ?`,
-      [cutoff.toSQL()!, afterId, limit]
+      `SELECT zines.user_id, draft_asset.key AS sha256
+      FROM zines, json_each(zines.document, '$.assets') AS draft_asset
+      UNION
+      SELECT zine_publications.user_id, pub_asset.key AS sha256
+      FROM zine_publications, json_each(zine_publications.document, '$.assets') AS pub_asset`
     )
 
     const rows = (Array.isArray(result) ? result : (result.rows ?? [])) as Array<{
-      id: number
-      storage_key: string
-      bytes: number
+      user_id: number | string
+      sha256: string
     }>
+    const referenced = new Set<string>()
+    for (const row of rows) {
+      referenced.add(`${Number(row.user_id)}:${row.sha256}`)
+    }
+    return referenced
+  }
+
+  static async listCreatedBeforeBatch(
+    cutoff: DateTime,
+    afterId: number,
+    limit: number
+  ): Promise<Array<{ id: number; userId: number; sha256: string; storageKey: string; bytes: number }>> {
+    const rows = await ZineAsset.query()
+      .select('id', 'userId', 'sha256', 'storageKey', 'bytes')
+      .where('createdAt', '<', cutoff.toSQL()!)
+      .where('id', '>', afterId)
+      .orderBy('id', 'asc')
+      .limit(limit)
 
     return rows.map((row) => ({
-      id: Number(row.id),
-      storageKey: row.storage_key,
-      bytes: Number(row.bytes),
+      id: row.id,
+      userId: row.userId,
+      sha256: row.sha256,
+      storageKey: row.storageKey,
+      bytes: row.bytes,
     }))
   }
 
-  static async deleteIfOrphaned(id: number, cutoff: DateTime): Promise<boolean> {
+  static async deleteIfCreatedBefore(id: number, cutoff: DateTime): Promise<boolean> {
     const deleted = await ZineAsset.query()
       .where('id', id)
       .where('createdAt', '<', cutoff.toSQL()!)
-      .whereRaw(
-        `NOT EXISTS (
-          SELECT 1
-          FROM zines, json_each(zines.document, '$.assets') AS draft_asset
-          WHERE zines.user_id = zine_assets.user_id
-            AND draft_asset.key = zine_assets.sha256
-        )`
-      )
-      .whereRaw(
-        `NOT EXISTS (
-          SELECT 1
-          FROM zine_publications, json_each(zine_publications.document, '$.assets') AS pub_asset
-          WHERE zine_publications.user_id = zine_assets.user_id
-            AND pub_asset.key = zine_assets.sha256
-        )`
-      )
       .delete()
 
     const affectedCount = Array.isArray(deleted) ? Number(deleted[0] ?? 0) : Number(deleted)

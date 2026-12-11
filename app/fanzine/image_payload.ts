@@ -240,7 +240,7 @@ export default class ImagePayload {
       return null
     }
 
-    if (mimeType === 'image/webp' && bytes.byteLength >= 30) {
+    if (mimeType === 'image/webp' && bytes.byteLength >= 25) {
       const chunk = ImagePayload.#readAscii(bytes, 12, 4)
       if (chunk === 'VP8X' && bytes.byteLength >= 30) {
         const width = 1 + (bytes[24] | (bytes[25] << 8) | (bytes[26] << 16))
@@ -299,18 +299,32 @@ export default class ImagePayload {
         if (boxType === 'ispe' && bodyStart + 12 <= boxEnd) {
           const width = view.getUint32(bodyStart + 4, false)
           const height = view.getUint32(bodyStart + 8, false)
-          if (!best || width * height > best.width * best.height) {
+          if (width === 0 || height === 0) {
+            return { width: 0, height: 0 }
+          }
+          if (!best) {
             best = { width, height }
+          } else {
+            best = {
+              width: Math.max(best.width, width),
+              height: Math.max(best.height, height),
+            }
           }
         } else if (boxType === 'meta' && bodyStart + 4 <= boxEnd) {
           const nested = findMaxIspe(bodyStart + 4, boxEnd)
-          if (nested && (!best || nested.width * nested.height > best.width * best.height)) {
-            best = nested
+          if (nested) {
+            if (nested.width === 0 || nested.height === 0) return nested
+            best = best
+              ? { width: Math.max(best.width, nested.width), height: Math.max(best.height, nested.height) }
+              : nested
           }
         } else if (boxType === 'iprp' || boxType === 'ipco') {
           const nested = findMaxIspe(bodyStart, boxEnd)
-          if (nested && (!best || nested.width * nested.height > best.width * best.height)) {
-            best = nested
+          if (nested) {
+            if (nested.width === 0 || nested.height === 0) return nested
+            best = best
+              ? { width: Math.max(best.width, nested.width), height: Math.max(best.height, nested.height) }
+              : nested
           }
         }
 

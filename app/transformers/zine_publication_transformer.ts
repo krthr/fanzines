@@ -8,15 +8,14 @@ import { ZinePublicationStatusSlug } from '#values/zine_publication_status'
 import { ZineVisibilitySlug } from '#values/zine_visibility'
 
 export default class ZinePublicationTransformer extends BaseTransformer<ZinePublication> {
-  #cacheToken(): string {
-    return `${this.resource.publishedVersion}-${this.resource.publishedAt.toMillis()}`
+  #keyToken(storageKey: string): string {
+    return storageKey.split('/').pop()!.replace(/\.[^.]+$/, '')
   }
 
   @inject()
   toObject({ i18n }: HttpContext) {
     const baseUrl = env.get('APP_URL').replace(/\/+$/, '')
     const publicId = this.resource.publicId
-    const cacheToken = this.#cacheToken()
 
     return {
       ...this.pick(this.resource, [
@@ -40,9 +39,11 @@ export default class ZinePublicationTransformer extends BaseTransformer<ZinePubl
       isIndexable: this.resource.isIndexable(),
       sharePath: `/z/${publicId}`,
       shareUrl: `${baseUrl}/z/${publicId}`,
-      coverUrl: this.resource.coverKey ? `/z/${publicId}/cover?v=${cacheToken}` : null,
+      coverUrl: this.resource.coverKey
+        ? `/z/${publicId}/cover?v=${this.#keyToken(this.resource.coverKey)}`
+        : null,
       ogImageUrl: this.resource.ogImageKey
-        ? `${baseUrl}/z/${publicId}/og.png?v=${cacheToken}`
+        ? `${baseUrl}/z/${publicId}/og.png?v=${this.#keyToken(this.resource.ogImageKey)}`
         : null,
       publishedAt: {
         raw: this.resource.publishedAt.toISO(),
@@ -55,7 +56,6 @@ export default class ZinePublicationTransformer extends BaseTransformer<ZinePubl
   forReader(ctx: HttpContext) {
     const baseUrl = env.get('APP_URL').replace(/\/+$/, '')
     const publicId = this.resource.publicId
-    const cacheToken = this.#cacheToken()
     const assetUrls: Record<string, string> = {}
 
     for (const sha256 of Object.keys(this.resource.document?.assets ?? {})) {
@@ -79,9 +79,11 @@ export default class ZinePublicationTransformer extends BaseTransformer<ZinePubl
       isTakenDown: this.resource.isTakenDown(),
       isIndexable: this.resource.isIndexable(),
       shareUrl: `${baseUrl}/z/${publicId}`,
-      coverUrl: this.resource.coverKey ? `/z/${publicId}/cover?v=${cacheToken}` : null,
+      coverUrl: this.resource.coverKey
+        ? `/z/${publicId}/cover?v=${this.#keyToken(this.resource.coverKey)}`
+        : null,
       ogImageUrl: this.resource.ogImageKey
-        ? `${baseUrl}/z/${publicId}/og.png?v=${cacheToken}`
+        ? `${baseUrl}/z/${publicId}/og.png?v=${this.#keyToken(this.resource.ogImageKey)}`
         : null,
       document: this.resource.document,
       assetUrls,
