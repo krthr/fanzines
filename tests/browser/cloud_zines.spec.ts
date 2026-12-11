@@ -15,11 +15,13 @@ import ZineAsset from '#models/zine_asset'
 import ZinePublication from '#models/zine_publication'
 import { Roles } from '#values/roles'
 import { useFakeGoogleOAuth } from '#tests/helpers/fake_google_oauth'
+import { DIGITAL_LANDSCAPE_WIDTH_PT, inspectPdf } from '#tests/helpers/pdf_inspect'
 import {
   TINY_PNG_BYTES,
   createAvifBytes,
   createSampleZineDocument,
   getXsrfHeader,
+  setupPublishedZine,
 } from '#tests/helpers/zine_fixtures'
 
 test.group('Cloud drafts and shareable digital zines', (group) => {
@@ -409,49 +411,20 @@ test.group('Cloud drafts and shareable digital zines', (group) => {
     await page.assertVisible(page.getByText('1 of 8 pages', { exact: true }))
   })
 
-  test('lets readers configure print options before downloading the PDF', async ({
+  test('initializes reader print options from the published snapshot defaults', async ({
     visit,
     route,
-    browserContext,
     assert,
-    cleanup,
   }) => {
-    drive.fake('fs')
-    cleanup(() => drive.restore('fs'))
-
-    const author = await UserFactory.merge({ fullName: 'Ada Ink' }).create()
-    await browserContext.loginAs(author)
-
-    await visit(route('localized.zines.index', { locale: 'en' }))
-    const headers = await getXsrfHeader(browserContext)
-
-    const createRes = await browserContext.request.post(urlFor.post('zines.store').url, {
-      headers,
-      data: {
-        title: 'Printable Zine',
-        locale: 'en',
-        document: JSON.stringify(
-          createSampleZineDocument({ title: 'Printable Zine', coverText: 'Print Me' })
-        ),
-      },
+    const { publication } = await setupPublishedZine({
+      title: 'Printable Zine',
+      guides: false,
+      safeMargins: true,
     })
-    const created = (await createRes.json()) as { data: { id: number } }
-
-    const publishRes = await browserContext.request.post(
-      urlFor.post('zine_publications.store', { zine_id: created.data.id }).url,
-      {
-        headers,
-        data: { title: 'Printable Zine' },
-      }
-    )
-    assert.equal(publishRes.status(), 200)
-    const pubJson = (await publishRes.json()) as { data: { publicId: string } }
 
     const readerPage = await visit(
-      route('published_zines.show', { publicId: pubJson.data.publicId })
+      route('published_zines.show', { publicId: publication.publicId })
     )
-    await readerPage.assertVisible(readerPage.getByTestId('published-zine-reader'))
-
     await readerPage.getByRole('button', { name: 'Print PDF', exact: true }).click()
 
     const dialog = readerPage.getByRole('dialog', { name: 'Print options', exact: true })
@@ -459,18 +432,62 @@ test.group('Cloud drafts and shareable digital zines', (group) => {
 
     const guidesSwitch = dialog.getByRole('switch', { name: 'Cut and fold guides', exact: true })
     const safeMarginSwitch = dialog.getByRole('switch', { name: '5 mm safe margin', exact: true })
-    assert.equal(await guidesSwitch.getAttribute('aria-checked'), 'true')
-    assert.equal(await safeMarginSwitch.getAttribute('aria-checked'), 'true')
-
-    await guidesSwitch.click()
-    await safeMarginSwitch.click()
     assert.equal(await guidesSwitch.getAttribute('aria-checked'), 'false')
-    assert.equal(await safeMarginSwitch.getAttribute('aria-checked'), 'false')
+    assert.equal(await safeMarginSwitch.getAttribute('aria-checked'), 'true')
+  })
+
+  test('applies the reader print options to the downloaded PDF', async ({
+    visit,
+    route,
+    assert,
+  }) => {
+    const { publication } = await setupPublishedZine({
+      title: 'Printable Zine',
+      guides: false,
+      safeMargins: true,
+    })
+
+    const readerPage = await visit(
+      route('published_zines.show', { publicId: publication.publicId })
+    )
+    await readerPage.getByRole('button', { name: 'Print PDF', exact: true }).click()
+
+    const dialog = readerPage.getByRole('dialog', { name: 'Print options', exact: true })
+    await dialog.getByRole('switch', { name: 'Cut and fold guides', exact: true }).click()
+    await dialog.getByRole('switch', { name: '5 mm safe margin', exact: true }).click()
 
     const downloadPromise = readerPage.waitForEvent('download')
     await dialog.getByRole('button', { name: 'Download PDF', exact: true }).click()
     const download = await downloadPromise
     assert.equal(download.suggestedFilename(), 'printable-zine.pdf')
+
+    const downloadPath = await download.path()
+    assert.isNotNull(downloadPath)
+    const pdf = inspectPdf(downloadPath!)
+    assert.equal(pdf.pageCount, 1)
+    assert.equal(pdf.pages[0].orientation, 'landscape')
+    assert.closeTo(pdf.pages[0].images[0].xPt, 0, 0.5)
+    assert.closeTo(pdf.pages[0].images[0].widthPt, DIGITAL_LANDSCAPE_WIDTH_PT, 0.5)
+    const pdfRaw = readFileSync(downloadPath!, 'latin1')
+    assert.match(pdfRaw, /\[\s*[\d.]+\s+[\d.]+\s*\]\s+0\.?\s+d/)
+    assert.include(pdfRaw, '0.64 0.21 0.17 RG')
+  })
+
+  test('closes the print options dialog and notifies after downloading the PDF', async ({
+    visit,
+    route,
+  }) => {
+    const { publication } = await setupPublishedZine({ title: 'Printable Zine' })
+
+    const readerPage = await visit(
+      route('published_zines.show', { publicId: publication.publicId })
+    )
+    await readerPage.getByRole('button', { name: 'Print PDF', exact: true }).click()
+
+    const dialog = readerPage.getByRole('dialog', { name: 'Print options', exact: true })
+    const downloadPromise = readerPage.waitForEvent('download')
+    await dialog.getByRole('button', { name: 'Download PDF', exact: true }).click()
+    await downloadPromise
 
     await readerPage.assertNotExists(dialog)
     await readerPage.assertVisible(readerPage.getByText('Print PDF downloaded', { exact: true }))

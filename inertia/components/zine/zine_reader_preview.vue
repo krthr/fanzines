@@ -268,7 +268,6 @@ function choosePage(pageId: PageId) {
   flex: 1;
   align-items: center;
   justify-content: center;
-  padding: 6px 10px 12px 6px;
   touch-action: pan-y;
 }
 
