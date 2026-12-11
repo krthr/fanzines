@@ -1,6 +1,7 @@
 @let(lang = locale.language)
 @let(localePrefix = locale.isDefault ? '' : `/${locale.code}`)
 @let(isErrorPage = page.component.startsWith('errors/'))
+@let(isAuthPage = page.component.startsWith('auth/'))
 @let(isHomePage = page.component === 'home')
 @let(isEditorPage = page.component === 'editor')
 @let(isTemplatesPage = page.component === 'templates')
@@ -168,7 +169,7 @@
       <link rel="preconnect" href="https://fonts.googleapis.com" />
       <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
     @end
-    @if(!isErrorPage)
+    @if(!isErrorPage && !isAuthPage)
       <script id="fanzines-jsonld" type="application/ld+json">{{{ jsonLd }}}</script>
       <script id="fanzines-graph-jsonld" type="application/ld+json">{{{ graphJsonLd }}}</script>
     @end

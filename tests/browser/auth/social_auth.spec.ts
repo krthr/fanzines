@@ -316,4 +316,78 @@ test.group('Google social authentication', (group) => {
 
     await page.assertVisible(page.getByText('Last used', { exact: true }))
   })
+
+  test('renders a single brand suffix in the title on {routeName} ({locale})')
+    .with([
+      {
+        routeName: 'sessions.create' as const,
+        locale: 'es' as const,
+        expectedTitle: 'Iniciar sesión | Fanzines',
+      },
+      {
+        routeName: 'accounts.create' as const,
+        locale: 'es' as const,
+        expectedTitle: 'Crear cuenta | Fanzines',
+      },
+      {
+        routeName: 'localized.sessions.create' as const,
+        locale: 'en' as const,
+        expectedTitle: 'Log in | Fanzines',
+      },
+      {
+        routeName: 'localized.accounts.create' as const,
+        locale: 'en' as const,
+        expectedTitle: 'Sign up | Fanzines',
+      },
+      {
+        routeName: 'localized.sessions.create' as const,
+        locale: 'fr' as const,
+        expectedTitle: 'Connexion | Fanzines',
+      },
+      {
+        routeName: 'localized.accounts.create' as const,
+        locale: 'fr' as const,
+        expectedTitle: 'Inscription | Fanzines',
+      },
+      {
+        routeName: 'localized.sessions.create' as const,
+        locale: 'pt-br' as const,
+        expectedTitle: 'Entrar | Fanzines',
+      },
+      {
+        routeName: 'localized.accounts.create' as const,
+        locale: 'pt-br' as const,
+        expectedTitle: 'Criar conta | Fanzines',
+      },
+    ])
+    .run(async ({ visit, route }, row) => {
+      const url =
+        row.routeName === 'sessions.create' || row.routeName === 'accounts.create'
+          ? route(row.routeName)
+          : route(row.routeName, { locale: row.locale })
+
+      const page = await visit(url)
+
+      await page.assertTitle(row.expectedTitle)
+    })
+
+  test('omits public JSON-LD scripts on {routeName} ({locale})')
+    .with([
+      { routeName: 'sessions.create' as const, locale: 'es' as const },
+      { routeName: 'accounts.create' as const, locale: 'es' as const },
+      { routeName: 'localized.sessions.create' as const, locale: 'en' as const },
+      { routeName: 'localized.accounts.create' as const, locale: 'en' as const },
+    ])
+    .run(async ({ visit, route }, row) => {
+      const url =
+        row.routeName === 'sessions.create' || row.routeName === 'accounts.create'
+          ? route(row.routeName)
+          : route(row.routeName, { locale: row.locale })
+
+      const page = await visit(url)
+
+      await page.assertNotExists('#fanzines-jsonld')
+      await page.assertNotExists('#fanzines-graph-jsonld')
+      await page.assertElementsCount('script[type="application/ld+json"]', 0)
+    })
 })
