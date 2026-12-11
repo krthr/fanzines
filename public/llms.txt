@@ -13,23 +13,23 @@ Canonical Origin: https://fanzines.app/
 
 - [Crea tu fanzine digital online gratis en hoja A4 | Fanzines](https://fanzines.app/): Diseña un fanzine digital de 8 páginas online, gratis y sin registro. Añade fotos y texto, y descarga un PDF en hoja A4 listo para imprimir y doblar.
 - [Editor de fanzines A4 | Fanzines](https://fanzines.app/editor): Diseña un fanzine de ocho paneles en el navegador, revisa el pliego A4 y exporta un PDF listo para imprimir y doblar.
-- [Plantillas de fanzine A4 para imprimir y editar gratis | Fanzines](https://fanzines.app/templates): Explora 6 plantillas de fanzine de 8 páginas editables en el navegador o descarga una plantilla en blanco en PDF A4 con guías de corte y doblez.
-- [Política de privacidad | Fanzines](https://fanzines.app/privacy): Qué datos trata Fanzines, cómo funciona el editor en el navegador, qué guarda el acceso opcional con Google y cómo ejercer tus derechos.
-- [Condiciones de uso | Fanzines](https://fanzines.app/terms): Reglas claras para usar Fanzines, propiedad de tus fanzines, código abierto, disponibilidad del servicio y ley aplicable.
+- [Plantillas de fanzine A4 para imprimir y editar gratis | Fanzines](https://fanzines.app/templates): Explora 9 plantillas de fanzine de 8 páginas editables en el navegador o descarga una plantilla en blanco en PDF A4 con guías de corte y doblez.
+- [Política de privacidad | Fanzines](https://fanzines.app/privacy): Qué datos trata Fanzines, por qué tus fanzines se quedan en tu navegador, qué guarda el acceso opcional con Google y cómo ejercer tus derechos.
+- [Condiciones de uso | Fanzines](https://fanzines.app/terms): Reglas claras para usar Fanzines, derechos sobre tus fanzines, código abierto, disponibilidad del servicio y ley aplicable.
 
 ## Pages (English · en-US)
 
 - [Make and print an A4 zine | Fanzines](https://fanzines.app/en): Fanzines is an editor for laying out a foldable zine on a single A4 sheet: add text and images, then export it as a PDF.
 - [A4 zine editor | Fanzines](https://fanzines.app/en/editor): Design an eight-panel zine in your browser, check the A4 sheet and export a PDF that is ready to print and fold.
-- [Free printable A4 zine templates | Fanzines](https://fanzines.app/en/templates): Browse 6 editable 8-page zine starter templates in your browser or download a blank A4 folding template PDF with cut and fold guides.
+- [Free printable A4 zine templates | Fanzines](https://fanzines.app/en/templates): Browse 9 editable 8-page zine starter templates in your browser or download a blank A4 folding template PDF with cut and fold guides.
 - [Privacy Policy | Fanzines](https://fanzines.app/en/privacy): How Fanzines handles your data, why your zines stay in your browser, what optional Google sign-in stores, and how to exercise your rights.
-- [Terms of Use | Fanzines](https://fanzines.app/en/terms): Clear terms for using Fanzines, ownership of your zines, open-source code, service availability, and governing law.
+- [Terms of Use | Fanzines](https://fanzines.app/en/terms): Clear rules for using Fanzines, ownership of your zines, open-source code, service availability, and governing law.
 
 ## Pages (Français · fr-FR)
 
 - [Créez et imprimez un fanzine A4 | Fanzines](https://fanzines.app/fr): Fanzines est un éditeur pour mettre en page un fanzine pliable sur une seule feuille A4 : ajoutez textes et images, puis exportez-le en PDF.
 - [Éditeur de fanzine A4 | Fanzines](https://fanzines.app/fr/editor): Créez un fanzine de huit pages dans votre navigateur, vérifiez la planche A4 et exportez un PDF prêt à imprimer et plier.
-- [Modèles de fanzine A4 gratuits à imprimer et éditer | Fanzines](https://fanzines.app/fr/templates): Explorez 6 modèles de fanzine de 8 pages modifiables dans le navigateur ou téléchargez un gabarit A4 vierge en PDF avec repères de coupe et de pliage.
+- [Modèles de fanzine A4 gratuits à imprimer et éditer | Fanzines](https://fanzines.app/fr/templates): Explorez 9 modèles de fanzine de 8 pages modifiables dans le navigateur ou téléchargez un gabarit A4 vierge en PDF avec repères de coupe et de pliage.
 - [Politique de confidentialité | Fanzines](https://fanzines.app/fr/privacy): Comment Fanzines traite vos données, pourquoi vos fanzines restent dans votre navigateur, ce que conserve la connexion Google optionnelle et comment exercer vos droits.
 - [Conditions d'utilisation | Fanzines](https://fanzines.app/fr/terms): Règles claires pour utiliser Fanzines, propriété de vos fanzines, code open source, disponibilité du service et droit applicable.
 
@@ -37,6 +37,6 @@ Canonical Origin: https://fanzines.app/
 
 - [Crie e imprima um fanzine A4 | Fanzines](https://fanzines.app/pt-br): Fanzines é um editor para montar um fanzine dobrável em uma única folha A4: adicione textos e imagens e exporte em PDF.
 - [Editor de fanzine A4 | Fanzines](https://fanzines.app/pt-br/editor): Crie um fanzine de oito páginas no navegador, confira a folha A4 e exporte um PDF pronto para imprimir e dobrar.
-- [Modelos de fanzine A4 grátis para imprimir e editar | Fanzines](https://fanzines.app/pt-br/templates): Explore 6 modelos de fanzine de 8 páginas editáveis no navegador ou baixe um molde A4 em branco em PDF com guias de corte e dobra.
+- [Modelos de fanzine A4 grátis para imprimir e editar | Fanzines](https://fanzines.app/pt-br/templates): Explore 9 modelos de fanzine de 8 páginas editáveis no navegador ou baixe um molde A4 em branco em PDF com guias de corte e dobra.
 - [Política de privacidade | Fanzines](https://fanzines.app/pt-br/privacy): Como o Fanzines trata seus dados, por que seus fanzines ficam no navegador, o que o login opcional com o Google armazena e como exercer seus direitos.
 - [Condições de uso | Fanzines](https://fanzines.app/pt-br/terms): Regras claras para usar o Fanzines, propriedade dos seus fanzines, código aberto, disponibilidade do serviço e lei aplicável.
