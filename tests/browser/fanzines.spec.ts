@@ -268,6 +268,7 @@ test.group('Fanzines landing and locale switching', () => {
     route,
   }) => {
     const page = await visit(route('localized.home', { locale: 'en' }))
+    await page.setViewportSize({ width: 360, height: 640 })
     await page.getByRole('link', { name: 'Open editor', exact: true }).click()
 
     await page.assertPath(route('localized.editor', { locale: 'en' }))
@@ -314,6 +315,20 @@ test.group('Fanzines landing and locale switching', () => {
 
     await page.getByRole('button', { name: 'Next spread', exact: true }).click()
     await page.assertVisible(page.getByText('Pages 4–5 of 8', { exact: true }))
+  })
+
+  test('can return to the cutting instructions from the compact home reader', async ({
+    visit,
+    route,
+  }) => {
+    const page = await visit(route('localized.home', { locale: 'en' }))
+    await page.setViewportSize({ width: 740, height: 820 })
+    await page.getByTestId('stage-step-leer').click()
+    await page.assertVisible(page.getByTestId('home-reader-stage'))
+    await page.getByTestId('stage-step-cortar').click()
+    await page.assertVisible(
+      page.getByRole('heading', { name: 'Three folds and one cut.', exact: true })
+    )
   })
 
   test('downloads a non-empty printable A4 PDF of the house zine from the home page', async ({
@@ -903,6 +918,37 @@ test.group('Fanzines landing and locale switching', () => {
 })
 
 test.group('Fanzines editor', () => {
+  test('opens the file picker from a small phone canvas', async ({ visit, route }) => {
+    const page = await visit(route('localized.editor', { locale: 'en' }))
+    await page.setViewportSize({ width: 320, height: 568 })
+    const [chooser] = await Promise.all([
+      page.waitForEvent('filechooser'),
+      page.getByRole('button', { name: 'Open .fanzine', exact: true }).click(),
+    ])
+    await chooser.setFiles([])
+  })
+
+  test('starts a title on a landscape phone and keeps it editable after rotation', async ({
+    visit,
+    route,
+  }) => {
+    const page = await visit(route('localized.editor', { locale: 'en' }))
+    await page.setViewportSize({ width: 844, height: 390 })
+    await page.getByRole('button', { name: 'Write a title', exact: true }).click()
+    const title = page.getByLabel('Edit the zine text', { exact: true })
+    await title.fill('First edition')
+    await page.setViewportSize({ width: 390, height: 844 })
+    await page.assertInputValue(title, 'First edition')
+  })
+
+  test('returns home from the tablet editor toolbar', async ({ visit, route }) => {
+    const page = await visit(route('editor'))
+    await page.setViewportSize({ width: 1024, height: 768 })
+    await page.getByTestId('active-page').waitFor()
+    await page.getByRole('link', { name: 'Fanzines inicio', exact: true }).click()
+    await page.assertPath(route('home'))
+  })
+
   test('renders the compact brand status on desktop, hides it on mobile, and links back home', async ({
     visit,
     route,
@@ -3348,6 +3394,11 @@ test.group('Fanzines templates landing page', () => {
     assert,
   }) => {
     const page = await visit(route('localized.templates', { locale: 'en' }))
+    await page.setViewportSize({ width: 375, height: 667 })
+    const featured = page.getByRole('heading', {
+      name: 'The homepage zine, ready for you to remix.',
+      exact: true,
+    })
 
     await page.assertVisible(page.getByTestId('template-card-blank'))
     await page.assertVisible(page.getByTestId('template-card-photo-zine'))
@@ -3357,12 +3408,14 @@ test.group('Fanzines templates landing page', () => {
     await drawingTab.click()
 
     assert.equal(await drawingTab.getAttribute('aria-pressed'), 'true')
+    await page.assertNotExists(featured)
     await page.assertVisible(page.getByTestId('template-card-mini-comic'))
     await page.assertVisible(page.getByTestId('template-card-kids-zine'))
     await page.assertNotExists(page.getByTestId('template-card-photo-zine'))
     await page.assertNotExists(page.getByTestId('template-card-blank'))
 
     await page.getByTestId('filter-tab-all').click()
+    await page.assertVisible(featured)
     await page.assertVisible(page.getByTestId('template-card-blank'))
     await page.assertVisible(page.getByTestId('template-card-photo-zine'))
   })

@@ -1269,6 +1269,26 @@ onBeforeUnmount(() => {
 </template>
 
 <style scoped>
+.is-desktop .ed-topbar {
+  height: auto;
+  min-height: 56px;
+  flex-wrap: wrap;
+  row-gap: 6px;
+  padding-block: 8px;
+}
+
+.is-desktop .topbar-left:not(:has(.ed-title-input)) {
+  flex: 1 1 120px;
+  max-width: max-content;
+}
+
+.is-desktop .topbar-right {
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  max-width: 100%;
+  margin-left: auto;
+}
+
 .topbar-left {
   display: flex;
   min-width: 0;
@@ -1362,10 +1382,6 @@ onBeforeUnmount(() => {
   .topbar-right {
     gap: 8px;
   }
-
-  .ticks {
-    display: none;
-  }
 }
 
 .progress {
@@ -1382,6 +1398,12 @@ onBeforeUnmount(() => {
 .ticks {
   display: flex;
   gap: 3px;
+}
+
+@media (max-width: 1279.98px) {
+  .ticks {
+    display: none;
+  }
 }
 
 .tick {
@@ -1440,6 +1462,28 @@ onBeforeUnmount(() => {
 
 .is-mobile .body {
   flex-direction: column;
+}
+
+/* Preserve access to the page and tools when browser chrome reduces the height. */
+.is-mobile.is-design .body {
+  overflow-y: auto;
+}
+
+.is-mobile.is-design .canvas-area {
+  min-height: 260px;
+}
+
+/* Keep the tools and thumbnails beside the page on short landscape screens. */
+@media (min-width: 480px) and (max-height: 560px) and (orientation: landscape) {
+  .is-mobile.is-design .body {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) min(46%, 380px);
+    grid-template-rows: minmax(0, 1fr) auto;
+  }
+
+  .is-mobile.is-design .canvas-area {
+    grid-row: span 2;
+  }
 }
 
 .pages-col {

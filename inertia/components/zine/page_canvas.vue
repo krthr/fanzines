@@ -230,11 +230,16 @@ const pageWidth = computed(() => {
   const { width, height } = size
   if (!width || !height) return props.compact ? 330 : facingId.value ? 372 : 440
 
-  const fit = props.compact
-    ? Math.min(width - 60, (height - 56) / PAGE_RATIO)
-    : facingId.value
-      ? Math.min((width - 102 - SPREAD_GAP) / 2, (height - SPREAD_LABELS_HEIGHT - 128) / PAGE_RATIO)
-      : Math.min(width - 96, (height - 105) / PAGE_RATIO)
+  if (props.compact) {
+    // Let the page use the usual handle gutters before shrinking on short screens.
+    const gutter = Math.min(56, Math.max(16, height - MIN_PAGE_WIDTH * PAGE_RATIO))
+    const fit = Math.min(width - 60, (height - gutter) / PAGE_RATIO)
+    return Math.max(1, Math.round(Math.min(fit, MAX_PAGE_WIDTH)))
+  }
+
+  const fit = facingId.value
+    ? Math.min((width - 102 - SPREAD_GAP) / 2, (height - SPREAD_LABELS_HEIGHT - 128) / PAGE_RATIO)
+    : Math.min(width - 96, (height - 105) / PAGE_RATIO)
 
   return Math.round(Math.max(MIN_PAGE_WIDTH, Math.min(fit, MAX_PAGE_WIDTH)))
 })
@@ -1706,6 +1711,7 @@ defineExpose({
 
 .page-active {
   z-index: 1;
+  container-type: size;
 }
 
 /* A layout card is over this page: the accent frame of a drop target, drawn over the page. */
@@ -1912,6 +1918,42 @@ defineExpose({
   width: 13.5px;
   height: 13.5px;
   color: var(--mc-muted);
+}
+
+@container (height < 400px) {
+  .empty {
+    width: max(144px, 100% - 16px);
+    min-height: 0;
+    padding: 10px 6px;
+    gap: 6px;
+  }
+
+  .empty-icon,
+  .empty-sub {
+    display: none;
+  }
+
+  .empty-title {
+    font-size: 16px;
+  }
+
+  .empty-pick,
+  .empty-secondary-btn {
+    padding-inline: 4px;
+  }
+}
+
+@container (height < 270px) {
+  .empty-title,
+  .empty-actions .iconify {
+    display: none;
+  }
+
+  .empty-actions,
+  .empty-secondary {
+    gap: 4px;
+    padding-top: 0;
+  }
 }
 
 .empty-pick:focus-visible,

@@ -1359,7 +1359,7 @@ function strokeLabel(element: ZineElement) {
 }
 
 .stepper-field input {
-  width: 42px;
+  width: 64px;
   padding: 0;
   border: 0;
   background: transparent;

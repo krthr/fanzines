@@ -148,9 +148,10 @@ const user = computed(() => page.props.user)
   display: flex;
   align-items: center;
   justify-content: space-between;
-  gap: 24px;
+  flex-wrap: wrap;
+  gap: 0 24px;
   max-width: 1440px;
-  height: 64px;
+  min-height: 64px;
   margin-inline: auto;
   padding-inline: 48px;
 }
@@ -176,8 +177,9 @@ const user = computed(() => page.props.user)
 
 .mc-nav {
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
-  gap: 28px;
+  gap: 0 28px;
 }
 
 .mc-nav-link,
@@ -238,17 +240,16 @@ const user = computed(() => page.props.user)
   }
 
   .mc-nav {
-    gap: 20px;
+    column-gap: 20px;
   }
 }
 
 @media (max-width: 760px) {
   .mc-header-inner {
-    height: auto;
     min-height: 60px;
     padding-block: 6px;
     padding-inline: 14px;
-    gap: 8px;
+    column-gap: 8px;
   }
 
   .mc-brand {
@@ -259,12 +260,7 @@ const user = computed(() => page.props.user)
   }
 
   .mc-nav {
-    gap: 8px;
-  }
-
-  .mc-nav-how,
-  .mc-nav-guide {
-    display: none;
+    column-gap: 8px;
   }
 
   .mc-nav-link,
@@ -276,6 +272,10 @@ const user = computed(() => page.props.user)
     font-size: 14px;
   }
 
+  .mc-nav-how {
+    display: none;
+  }
+
   .mc-nav-cta {
     min-height: 44px;
     padding: 10px 12px;
@@ -284,9 +284,15 @@ const user = computed(() => page.props.user)
 }
 
 @media (max-width: 520px) {
-  .mc-nav-auth-link,
-  .mc-nav-auth-form {
-    display: none;
+  nav.mc-nav {
+    width: 100%;
+    justify-content: space-between;
+  }
+
+  .mc-nav-cta {
+    position: absolute;
+    top: 6px;
+    right: 14px;
   }
 }
 </style>

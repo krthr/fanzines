@@ -109,7 +109,6 @@ const legalNoticeParts = computed(() =>
 <style scoped>
 .auth-page {
   display: flex;
-  min-width: 320px;
   min-height: 100dvh;
   flex-direction: column;
   overflow-x: clip;

@@ -678,7 +678,6 @@ async function downloadHouseSheet() {
 <style scoped>
 .home-page {
   display: flex;
-  min-width: 320px;
   min-height: 100dvh;
   flex-direction: column;
   overflow-x: clip;
@@ -1703,6 +1702,7 @@ async function downloadHouseSheet() {
   }
 
   .reader-main {
+    flex: none;
     gap: 10px;
   }
 
@@ -1774,6 +1774,12 @@ async function downloadHouseSheet() {
 }
 
 @media (max-width: 480px) {
+  .reader-thumbs {
+    width: min(100%, 312px);
+    justify-content: space-between;
+    column-gap: 0;
+  }
+
   .templates-row {
     grid-template-columns: minmax(0, 1fr);
   }

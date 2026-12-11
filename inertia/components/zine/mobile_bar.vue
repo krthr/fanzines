@@ -188,4 +188,31 @@ const sizeLabel = computed(() =>
 .action.is-danger {
   color: var(--mc-accent-hover);
 }
+
+@media (max-height: 540px) and (orientation: portrait) {
+  .info {
+    display: none;
+  }
+}
+
+@media (min-width: 480px) and (max-height: 560px) and (orientation: landscape) {
+  .bar {
+    justify-content: safe center;
+    overflow-y: auto;
+    border-top: 0;
+  }
+
+  .actions {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .action {
+    width: 100%;
+    min-height: 44px;
+    flex-direction: row;
+    justify-content: center;
+    white-space: normal;
+  }
+}
 </style>
