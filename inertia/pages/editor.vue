@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import '~/css/editor.css'
 import { defineAsyncComponent, onMounted } from 'vue'
+import type { Data } from '@generated/data'
 import { useI18n } from '~/composables/use_i18n'
 import FanzinesLayout from '~/layouts/fanzines.vue'
 import SeoHead from '~/components/seo_head.vue'
@@ -10,6 +11,10 @@ import EditorBrand from '~/components/zine/editor_brand.vue'
 import { EDITOR_FONTS_STYLESHEET_HREF, ensureFontStylesheet } from '~/utils/zine_fonts'
 
 defineOptions({ layout: FanzinesLayout })
+
+const props = defineProps<{
+  zine?: Data.Zine.Variants['forEditor']
+}>()
 
 const ZineEditor = defineAsyncComponent(() => import('~/components/zine/zine_editor.vue'))
 
@@ -31,7 +36,10 @@ onMounted(() => {
 
   <main class="editor-page">
     <ClientOnly>
-      <ZineEditor />
+      <ZineEditor
+        :key="props.zine ? `${props.zine.id}:${props.zine.version}` : 'local'"
+        :initial-zine="props.zine"
+      />
       <template #fallback>
         <div>
           <header class="ed-topbar">

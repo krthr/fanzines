@@ -1,0 +1,131 @@
+{
+  "untitled": "Untitled fanzine",
+  "copyTitle": "{title} (copy)",
+  "nav": {
+    "myFanzines": "My fanzines",
+    "moderation": "Moderation"
+  },
+  "page": {
+    "headTitle": "My fanzines | Fanzines",
+    "kicker": "Cloud drafts",
+    "title": "My fanzines"
+  },
+  "quota": {
+    "label": "Cloud storage quota",
+    "summary": "{used}/{max} fanzines · {bytes} / {maxBytes}"
+  },
+  "empty": {
+    "title": "No saved fanzines yet",
+    "description": "Create a new 8-page zine from scratch or pick a template, then save it to access it from any device."
+  },
+  "card": {
+    "pages": "{filled}/{total} pages"
+  },
+  "status": {
+    "draft": "Private draft",
+    "shared": "Shared link",
+    "unpublished": "Unpublished",
+    "unpublishedChanges": "Unpublished changes",
+    "takenDown": "Taken down"
+  },
+  "saveStatus": {
+    "saved": "Saved",
+    "saving": "Saving…",
+    "unsaved": "Unsaved",
+    "error": "Save failed",
+    "conflict": "Conflict"
+  },
+  "actions": {
+    "newFanzine": "New fanzine",
+    "browseTemplates": "Browse templates",
+    "saveToCloud": "Save to cloud",
+    "saveNow": "Save now",
+    "saveCopy": "Save as new copy",
+    "signInToSave": "Sign in to save to cloud",
+    "retrySave": "Retry save",
+    "share": "Share",
+    "rename": "Rename",
+    "duplicate": "Duplicate",
+    "copyLink": "Copy share link",
+    "viewLink": "Open link",
+    "delete": "Delete",
+    "cancel": "Cancel",
+    "close": "Close",
+    "saveName": "Save name",
+    "confirmDelete": "Delete fanzine",
+    "more": "More options"
+  },
+  "renameModal": {
+    "title": "Rename fanzine",
+    "label": "Fanzine title"
+  },
+  "deleteModal": {
+    "title": "Delete fanzine?",
+    "description": "“{title}” and any published share link will be permanently deleted."
+  },
+  "conflict": {
+    "title": "Updated in another tab",
+    "description": "A newer version of this fanzine was saved in another tab or device. Choose whether to reload the latest cloud version or keep your edits as a separate copy.",
+    "reloadLatest": "Reload latest version",
+    "saveAsCopy": "Save my edits as a copy"
+  },
+  "share": {
+    "title": "Share digital fanzine",
+    "subtitle": "Publish a snapshot of your zine to an unlisted link. Future edits stay private until you update the link.",
+    "unlistedBadge": "Unlisted link",
+    "unlistedHint": "Anyone with this link can read and print the zine. Unlisted links are hidden from search engines (noindex).",
+    "linkLabel": "Shareable fanzine link",
+    "copy": "Copy",
+    "copied": "Copied",
+    "openReader": "Open digital reader",
+    "publish": "Publish link",
+    "publishing": "Publishing…",
+    "updateSnapshot": "Update published version",
+    "updateShort": "Update link",
+    "unpublish": "Unpublish",
+    "unpublishing": "Unpublishing…",
+    "publishedToast": "Share link published",
+    "updatedToast": "Published version updated",
+    "unpublishedToast": "Fanzine unpublished",
+    "linkCopied": "Link copied to clipboard",
+    "copyFailed": "Could not copy link",
+    "publishFailed": "Could not publish this fanzine",
+    "unpublishFailed": "Could not unpublish this fanzine",
+    "takenDownTitle": "Taken down by moderation",
+    "takenDownBody": "This fanzine is no longer publicly accessible and cannot be republished.",
+    "fields": {
+      "title": "Title",
+      "author": "Author name (optional)",
+      "authorPlaceholder": "Your name or handle",
+      "description": "Short description (optional)",
+      "descriptionPlaceholder": "What is this fanzine about?",
+      "allowDownload": "Allow .fanzine download & remix",
+      "allowDownloadHint": "Readers can always print the PDF. Enable this to also let them download the .fanzine source file or remix it in the editor."
+    }
+  },
+  "toast": {
+    "savedNew": "Saved to your fanzines",
+    "saved": "Draft saved"
+  },
+  "flash": {
+    "created": "Fanzine saved to your account",
+    "renamed": "Fanzine renamed",
+    "duplicated": "Fanzine duplicated",
+    "deleted": "Fanzine deleted",
+    "unpublished": "Fanzine unpublished"
+  },
+  "errors": {
+    "saveTitle": "Could not save draft",
+    "saveFailed": "Could not save your draft right now. Please try again.",
+    "handoffFailed": "Could not prepare your draft before signing in.",
+    "uploadFailed": "Could not upload image.",
+    "maxZinesReached": "You have reached the maximum of {max} saved fanzines.",
+    "storageQuotaExceeded": "You have reached your cloud image storage limit."
+  },
+  "pagination": {
+    "label": "Fanzines pagination",
+    "previous": "Previous",
+    "next": "Next",
+    "indicator": "Page {current} of {total}"
+  }
+}

@@ -2,11 +2,6 @@
 import type { routes } from './index.ts'
 
 export interface ApiDefinition {
-  drive: {
-    fs: {
-      serve: typeof routes['drive.fs.serve']
-    }
-  }
   health: typeof routes['health']
   home: typeof routes['home']
   editor: typeof routes['editor']
@@ -25,6 +20,45 @@ export interface ApiDefinition {
     redirect: typeof routes['social_auth.redirect']
     callback: typeof routes['social_auth.callback']
   }
+  zines: {
+    index: typeof routes['zines.index']
+    store: typeof routes['zines.store']
+    edit: typeof routes['zines.edit']
+    update: typeof routes['zines.update']
+    destroy: typeof routes['zines.destroy']
+  }
+  zineDuplicates: {
+    store: typeof routes['zine_duplicates.store']
+  }
+  zineCovers: {
+    show: typeof routes['zine_covers.show']
+  }
+  zineAssets: {
+    store: typeof routes['zine_assets.store']
+  }
+  zineDraftAssets: {
+    show: typeof routes['zine_draft_assets.show']
+  }
+  zinePublications: {
+    store: typeof routes['zine_publications.store']
+    destroy: typeof routes['zine_publications.destroy']
+  }
+  publishedZines: {
+    show: typeof routes['published_zines.show']
+  }
+  publishedZineAssets: {
+    show: typeof routes['published_zine_assets.show']
+  }
+  publishedZineCovers: {
+    show: typeof routes['published_zine_covers.show']
+  }
+  publishedZineOgImages: typeof routes['published_zine_og_images']
+  adminZinePublications: {
+    index: typeof routes['admin_zine_publications.index']
+  }
+  zineModerations: {
+    store: typeof routes['zine_moderations.store']
+  }
   localized: {
     home: typeof routes['localized.home']
     editor: typeof routes['localized.editor']
@@ -32,6 +66,10 @@ export interface ApiDefinition {
     guide: typeof routes['localized.guide']
     privacy: typeof routes['localized.privacy']
     terms: typeof routes['localized.terms']
+    zines: {
+      index: typeof routes['localized.zines.index']
+      edit: typeof routes['localized.zines.edit']
+    }
     sessions: {
       create: typeof routes['localized.sessions.create']
       destroy: typeof routes['localized.sessions.destroy']

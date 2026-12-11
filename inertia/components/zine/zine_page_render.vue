@@ -1,16 +1,19 @@
 <script setup lang="ts">
 import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue'
-import type { PageId, ZineElement } from '~/types/zine'
+import { DEFAULT_PAGE_STYLE, type PageId, type PageStyle, type ZineElement } from '~/types/zine'
 import { useZineStore } from '~/composables/use_zine_store'
 import { renderPageCanvas } from '~/utils/render_page'
 import { isWebFont } from '~/utils/zine_fonts'
 
-// A live, read-only render of one page: sidebar thumbnails, the mobile strip
-// and the facing page on the canvas.
+// A live, read-only render of one page: sidebar thumbnails, the mobile strip,
+// the facing page on the canvas, and the shareable digital reader.
 const props = defineProps<{
   pageId: PageId
   // Width in CSS pixels.
   width: number
+  // Optional standalone page data (used by the public reader so it stays decoupled from editor state).
+  elements?: ZineElement[]
+  pageStyle?: PageStyle
 }>()
 
 const RENDER_DELAY_MS = 120
@@ -23,13 +26,19 @@ let isMounted = false
 let renderVersion = 0
 let renderTimeoutId: number | null = null
 
-const elements = computed(() =>
-  state.value.pageElementIds[props.pageId]
+const elements = computed(() => {
+  if (props.elements !== undefined) {
+    return props.elements
+  }
+
+  return state.value.pageElementIds[props.pageId]
     .map((id) => state.value.elements[id])
     .filter((element): element is ZineElement => Boolean(element))
-)
+})
 
-const pageStyle = computed(() => state.value.pageStyles[props.pageId])
+const pageStyle = computed(
+  () => props.pageStyle ?? state.value.pageStyles[props.pageId] ?? DEFAULT_PAGE_STYLE
+)
 
 const renderKey = computed(
   () => `${props.width}|${JSON.stringify(pageStyle.value)}|${JSON.stringify(elements.value)}`

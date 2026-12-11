@@ -1,0 +1,74 @@
+import type { HttpContext } from '@adonisjs/core/http'
+import i18nManager from '@adonisjs/i18n/services/main'
+import ZinePublication from '#models/zine_publication'
+import ZinePolicy from '#policies/zine_policy'
+import env from '#start/env'
+import ZinePublicationTransformer from '#transformers/zine_publication_transformer'
+import { LOCALE_BY_CODE, type AppLocale } from '#values/locales'
+
+export default class PublishedZinesController {
+  async show(ctx: HttpContext) {
+    const { bouncer, inertia, params, response } = ctx
+    // Global touch: public shareable reader resolves a zine by its unguessable publicId,
+    // gated below by ZinePolicy.viewPublished (active snapshot, owner, or moderator).
+    const publication = await ZinePublication.query()
+      .where('publicId', params.publicId)
+      .firstOrFail()
+
+    const canView = await bouncer.with(ZinePolicy).allows('viewPublished', publication)
+    if (!canView) {
+      response.header('X-Robots-Tag', 'noindex, nofollow')
+      response.status(publication.isTakenDown() ? 410 : 404)
+      return inertia.render('errors/not_found', {})
+    }
+
+    if (publication.locale && publication.locale in LOCALE_BY_CODE) {
+      const pubLocale = publication.locale as AppLocale
+      ctx.i18n = i18nManager.locale(pubLocale)
+      if ('view' in ctx) {
+        ctx.view.share({
+          i18n: ctx.i18n,
+          locale: LOCALE_BY_CODE[pubLocale],
+        })
+      }
+    }
+
+    if (!publication.isIndexable()) {
+      response.header('X-Robots-Tag', 'noindex, nofollow')
+    }
+
+    const baseUrl = env.get('APP_URL').replace(/\/+$/, '')
+    const fallbackTitle = ctx.i18n.t('zines.untitled')
+    const displayTitle = publication.title.trim() || fallbackTitle
+    const ogTitle = `${displayTitle} | Fanzines`
+    const ogDescription =
+      publication.description?.trim() ||
+      ctx.i18n.t('reader.seo.defaultDescription', { title: displayTitle })
+    const ogToken = publication.ogImageKey
+      ? publication.ogImageKey
+          .split('/')
+          .pop()!
+          .replace(/\.[^.]+$/, '')
+      : null
+    const ogImage = ogToken
+      ? `${baseUrl}/z/${publication.publicId}/og.png?v=${ogToken}`
+      : `${baseUrl}/images/og-fanzines.webp`
+
+    return inertia.render(
+      'zines/show',
+      {
+        publication: () =>
+          ZinePublicationTransformer.transform(publication).useVariant('forReader'),
+      },
+      {
+        readerMeta: {
+          title: ogTitle,
+          description: ogDescription,
+          ogImage,
+          url: `${baseUrl}/z/${publication.publicId}`,
+          robots: publication.isIndexable() ? 'index, follow' : 'noindex, nofollow',
+        },
+      }
+    )
+  }
+}

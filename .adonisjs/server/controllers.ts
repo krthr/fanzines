@@ -5,6 +5,18 @@
 
 export const controllers = {
   Accounts: () => import('#controllers/accounts_controller'),
+  AdminZinePublications: () => import('#controllers/admin_zine_publications_controller'),
+  PublishedZineAssets: () => import('#controllers/published_zine_assets_controller'),
+  PublishedZineCovers: () => import('#controllers/published_zine_covers_controller'),
+  PublishedZineOgImages: () => import('#controllers/published_zine_og_images_controller'),
+  PublishedZines: () => import('#controllers/published_zines_controller'),
   Sessions: () => import('#controllers/sessions_controller'),
   SocialAuth: () => import('#controllers/social_auth_controller'),
+  ZineAssets: () => import('#controllers/zine_assets_controller'),
+  ZineCovers: () => import('#controllers/zine_covers_controller'),
+  ZineDraftAssets: () => import('#controllers/zine_draft_assets_controller'),
+  ZineDuplicates: () => import('#controllers/zine_duplicates_controller'),
+  ZineModerations: () => import('#controllers/zine_moderations_controller'),
+  ZinePublications: () => import('#controllers/zine_publications_controller'),
+  Zines: () => import('#controllers/zines_controller'),
 }

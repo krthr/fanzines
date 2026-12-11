@@ -1,0 +1,834 @@
+<script setup lang="ts">
+import { computed, ref } from 'vue'
+import { Head } from '@inertiajs/vue3'
+import { Form, Link, useRouter } from '@adonisjs/inertia/vue'
+import type { Data } from '@generated/data'
+import type { Paginated } from '~/types'
+import FanzinesLayout from '~/layouts/fanzines.vue'
+import SiteHeader from '~/components/site_header.vue'
+import SiteFooter from '~/components/site_footer.vue'
+import LocalizedLink from '~/components/localized_link.vue'
+import DropdownMenu, { type DropdownItem } from '~/components/ui/dropdown_menu.vue'
+import Icon from '~/components/ui/icon.vue'
+import Modal from '~/components/ui/modal.vue'
+import { useI18n } from '~/composables/use_i18n'
+import { useZineToast } from '~/composables/use_zine_toast'
+
+defineOptions({ layout: FanzinesLayout })
+
+const props = defineProps<{
+  zines: Paginated<Data.Zine>
+  quota: {
+    usedZines: number
+    maxZines: number
+    usedBytes: { raw: number; formatted: string }
+    maxBytes: { raw: number; formatted: string }
+  }
+}>()
+
+const { t } = useI18n()
+const router = useRouter()
+const toast = useZineToast()
+
+const renameTarget = ref<Data.Zine | null>(null)
+const renameTitle = ref('')
+const deleteTarget = ref<Data.Zine | null>(null)
+
+const isRenameOpen = computed({
+  get: () => renameTarget.value !== null,
+  set: (value) => {
+    if (!value) renameTarget.value = null
+  },
+})
+
+const isDeleteOpen = computed({
+  get: () => deleteTarget.value !== null,
+  set: (value) => {
+    if (!value) deleteTarget.value = null
+  },
+})
+
+const storagePercent = computed(() => {
+  if (props.quota.maxBytes.raw <= 0) return 0
+  return Math.min(100, Math.round((props.quota.usedBytes.raw / props.quota.maxBytes.raw) * 100))
+})
+
+function openRename(zine: Data.Zine) {
+  renameTarget.value = zine
+  renameTitle.value = zine.title
+}
+
+function openDelete(zine: Data.Zine) {
+  deleteTarget.value = zine
+}
+
+function duplicateZine(zine: Data.Zine) {
+  router.post(
+    { route: 'zine_duplicates.store', routeParams: { id: zine.id } },
+    {},
+    { preserveScroll: true }
+  )
+}
+
+async function copyShareLink(shareUrl: string) {
+  try {
+    await navigator.clipboard.writeText(shareUrl)
+    toast.add({ title: t('zines.share.linkCopied') })
+  } catch {
+    toast.add({ color: 'error', title: t('zines.share.copyFailed') })
+  }
+}
+
+function cardMenuItems(zine: Data.Zine): DropdownItem[] {
+  const items: DropdownItem[] = [
+    {
+      label: t('zines.actions.rename'),
+      icon: 'i-lucide-pencil',
+      onSelect: () => openRename(zine),
+    },
+    {
+      label: t('zines.actions.duplicate'),
+      icon: 'i-lucide-copy',
+      onSelect: () => duplicateZine(zine),
+    },
+  ]
+
+  if (zine.publication?.isPubliclyReadable) {
+    items.push({
+      label: t('zines.actions.copyLink'),
+      icon: 'i-lucide-link-2',
+      onSelect: () => void copyShareLink(zine.publication!.shareUrl),
+    })
+  }
+
+  items.push({
+    label: t('zines.actions.delete'),
+    icon: 'i-lucide-trash-2',
+    onSelect: () => openDelete(zine),
+  })
+
+  return items
+}
+
+function publicationBadge(zine: Data.Zine): { label: string; kind: string } {
+  const pub = zine.publication
+  if (!pub) {
+    return { label: t('zines.status.draft'), kind: 'draft' }
+  }
+  if (pub.isTakenDown) {
+    return { label: t('zines.status.takenDown'), kind: 'danger' }
+  }
+  if (!pub.isPubliclyReadable) {
+    return { label: t('zines.status.unpublished'), kind: 'draft' }
+  }
+  if (zine.hasUnpublishedChanges) {
+    return { label: t('zines.status.unpublishedChanges'), kind: 'warn' }
+  }
+  return { label: t('zines.status.shared'), kind: 'live' }
+}
+</script>
+
+<template>
+  <Head :title="t('zines.page.headTitle')">
+    <meta name="robots" content="noindex, nofollow" />
+  </Head>
+
+  <div class="zines-page">
+    <SiteHeader active="zines" />
+
+    <main class="zines-main">
+      <div class="zines-header">
+        <div>
+          <p class="zines-kicker">{{ t('zines.page.kicker') }}</p>
+          <h1 class="zines-title">{{ t('zines.page.title') }}</h1>
+        </div>
+
+        <div class="zines-header-actions">
+          <div class="quota-pill" :aria-label="t('zines.quota.label')">
+            <span class="quota-text">
+              {{
+                t('zines.quota.summary', {
+                  used: quota.usedZines,
+                  max: quota.maxZines,
+                  bytes: quota.usedBytes.formatted,
+                  maxBytes: quota.maxBytes.formatted,
+                })
+              }}
+            </span>
+            <span class="quota-bar" aria-hidden="true">
+              <span class="quota-fill" :style="{ width: `${storagePercent}%` }" />
+            </span>
+          </div>
+
+          <LocalizedLink to="editor" class="zines-cta">
+            <Icon name="i-lucide-plus" aria-hidden="true" />
+            <span>{{ t('zines.actions.newFanzine') }}</span>
+          </LocalizedLink>
+        </div>
+      </div>
+
+      <section v-if="zines.data.length === 0" class="zines-empty" data-testid="zines-empty">
+        <div class="zines-empty-icon" aria-hidden="true">
+          <Icon name="i-lucide-book-open" />
+        </div>
+        <h2>{{ t('zines.empty.title') }}</h2>
+        <p>{{ t('zines.empty.description') }}</p>
+        <div class="zines-empty-actions">
+          <LocalizedLink to="editor" class="zines-cta">
+            <Icon name="i-lucide-plus" aria-hidden="true" />
+            <span>{{ t('zines.actions.newFanzine') }}</span>
+          </LocalizedLink>
+          <LocalizedLink to="templates" class="zines-secondary">
+            <Icon name="i-lucide-layout-template" aria-hidden="true" />
+            <span>{{ t('zines.actions.browseTemplates') }}</span>
+          </LocalizedLink>
+        </div>
+      </section>
+
+      <section v-else class="zines-grid" data-testid="zines-grid">
+        <article
+          v-for="zine in zines.data"
+          :key="zine.id"
+          class="zine-card"
+          :data-testid="`zine-card-${zine.id}`"
+        >
+          <LocalizedLink to="zineEdit" :zine-id="zine.id" class="zine-cover-link">
+            <img
+              v-if="zine.coverUrl"
+              :src="zine.coverUrl"
+              :alt="zine.title || t('zines.untitled')"
+              class="zine-cover-img"
+              loading="lazy"
+            />
+            <div v-else class="zine-cover-placeholder">
+              <Icon name="i-lucide-file-text" aria-hidden="true" />
+              <span>{{ zine.title || t('zines.untitled') }}</span>
+            </div>
+          </LocalizedLink>
+
+          <div class="zine-card-body">
+            <div class="zine-card-head">
+              <h2 class="zine-card-title">
+                <LocalizedLink to="zineEdit" :zine-id="zine.id">
+                  {{ zine.title || t('zines.untitled') }}
+                </LocalizedLink>
+              </h2>
+
+              <DropdownMenu :items="cardMenuItems(zine)" side="bottom">
+                <button
+                  type="button"
+                  class="zine-menu-btn"
+                  :aria-label="t('zines.actions.more')"
+                  :data-testid="`zine-menu-${zine.id}`"
+                >
+                  <Icon name="i-lucide-more-vertical" aria-hidden="true" />
+                </button>
+              </DropdownMenu>
+            </div>
+
+            <div class="zine-card-meta">
+              <span class="status-badge" :class="`is-${publicationBadge(zine).kind}`">
+                {{ publicationBadge(zine).label }}
+              </span>
+              <span class="zine-pages-count">
+                {{ t('zines.card.pages', { filled: zine.filledPageCount, total: 8 }) }}
+              </span>
+            </div>
+
+            <p
+              v-if="zine.publication?.isTakenDown && zine.publication.moderationReason"
+              class="zine-takedown-note"
+            >
+              {{ zine.publication.moderationReason }}
+            </p>
+
+            <div class="zine-card-foot">
+              <span class="zine-updated">{{ zine.updatedAt.formatted }}</span>
+              <Link
+                v-if="zine.publication?.isPubliclyReadable"
+                route="published_zines.show"
+                :params="{ publicId: zine.publication.publicId }"
+                class="zine-reader-link"
+              >
+                <span>{{ t('zines.actions.viewLink') }}</span>
+                <Icon name="i-lucide-external-link" aria-hidden="true" />
+              </Link>
+            </div>
+          </div>
+        </article>
+      </section>
+
+      <nav
+        v-if="zines.metadata.lastPage > 1"
+        class="zines-pagination"
+        :aria-label="t('zines.pagination.label')"
+      >
+        <LocalizedLink
+          v-if="zines.metadata.currentPage > 1"
+          to="zines"
+          :qs="{ page: zines.metadata.currentPage - 1 }"
+          class="zines-secondary"
+        >
+          {{ t('zines.pagination.previous') }}
+        </LocalizedLink>
+        <span class="zines-page-indicator">
+          {{
+            t('zines.pagination.indicator', {
+              current: zines.metadata.currentPage,
+              total: zines.metadata.lastPage,
+            })
+          }}
+        </span>
+        <LocalizedLink
+          v-if="zines.metadata.currentPage < zines.metadata.lastPage"
+          to="zines"
+          :qs="{ page: zines.metadata.currentPage + 1 }"
+          class="zines-secondary"
+        >
+          {{ t('zines.pagination.next') }}
+        </LocalizedLink>
+      </nav>
+    </main>
+
+    <SiteFooter />
+
+    <Modal
+      v-model:open="isRenameOpen"
+      :title="t('zines.renameModal.title')"
+      overlay-class="zines-modal-overlay"
+      content-class="zines-modal-card"
+    >
+      <Form
+        v-if="renameTarget"
+        v-slot="{ processing, errors }"
+        route="zines.update"
+        :params="{ id: renameTarget.id }"
+        method="patch"
+        :options="{ preserveScroll: true }"
+        @success="renameTarget = null"
+      >
+        <h3 class="modal-heading">{{ t('zines.renameModal.title') }}</h3>
+        <label for="rename-zine-title" class="modal-label">{{
+          t('zines.renameModal.label')
+        }}</label>
+        <input
+          id="rename-zine-title"
+          v-model="renameTitle"
+          name="title"
+          type="text"
+          maxlength="200"
+          class="modal-input"
+          required
+        />
+        <p v-if="errors.title" role="alert" class="modal-error">{{ errors.title }}</p>
+
+        <div class="modal-actions">
+          <button type="button" class="zines-secondary" @click="renameTarget = null">
+            {{ t('zines.actions.cancel') }}
+          </button>
+          <button type="submit" class="zines-cta" :disabled="processing">
+            {{ t('zines.actions.saveName') }}
+          </button>
+        </div>
+      </Form>
+    </Modal>
+
+    <Modal
+      v-model:open="isDeleteOpen"
+      :title="t('zines.deleteModal.title')"
+      overlay-class="zines-modal-overlay"
+      content-class="zines-modal-card"
+    >
+      <Form
+        v-if="deleteTarget"
+        v-slot="{ processing }"
+        route="zines.destroy"
+        :params="{ id: deleteTarget.id }"
+        method="delete"
+        :options="{ preserveScroll: true }"
+        @success="deleteTarget = null"
+      >
+        <h3 class="modal-heading">{{ t('zines.deleteModal.title') }}</h3>
+        <p class="modal-body">
+          {{
+            t('zines.deleteModal.description', {
+              title: deleteTarget.title || t('zines.untitled'),
+            })
+          }}
+        </p>
+        <div class="modal-actions">
+          <button type="button" class="zines-secondary" @click="deleteTarget = null">
+            {{ t('zines.actions.cancel') }}
+          </button>
+          <button type="submit" class="zines-danger" :disabled="processing">
+            {{ t('zines.actions.confirmDelete') }}
+          </button>
+        </div>
+      </Form>
+    </Modal>
+  </div>
+</template>
+
+<style scoped>
+.zines-page {
+  display: flex;
+  min-height: 100dvh;
+  flex-direction: column;
+  background: var(--mc-bg);
+  color: var(--mc-ink);
+}
+
+.zines-main {
+  width: 100%;
+  max-width: 1280px;
+  flex: 1;
+  margin-inline: auto;
+  padding: 40px 48px 72px;
+}
+
+.zines-header {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: 20px;
+  padding-bottom: 24px;
+  border-bottom: 1px solid var(--mc-line);
+}
+
+.zines-kicker {
+  margin: 0 0 6px;
+  color: var(--mc-mat);
+  font-family: var(--mc-font-mono);
+  font-size: 12px;
+  font-weight: 500;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+}
+
+.zines-title {
+  margin: 0;
+  font-family: var(--mc-font-display);
+  font-size: clamp(1.9rem, 3.4vw, 2.5rem);
+  font-weight: 700;
+  letter-spacing: -0.025em;
+  line-height: 1.08;
+}
+
+.zines-header-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 16px;
+}
+
+.quota-pill {
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+  min-width: 190px;
+  padding: 8px 12px;
+  border: 1px solid var(--mc-line);
+  border-radius: 6px;
+  background: var(--mc-surface);
+}
+
+.quota-text {
+  color: var(--mc-muted);
+  font-family: var(--mc-font-mono);
+  font-size: 11.5px;
+}
+
+.quota-bar {
+  display: block;
+  width: 100%;
+  height: 4px;
+  overflow: hidden;
+  border-radius: 999px;
+  background: var(--mc-line);
+}
+
+.quota-fill {
+  display: block;
+  height: 100%;
+  background: var(--mc-mat);
+}
+
+.zines-cta,
+.zines-secondary,
+.zines-danger {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  padding: 10px 16px;
+  border-radius: 4px;
+  font-size: 14px;
+  font-weight: 600;
+  line-height: 1.2;
+  cursor: pointer;
+  transition:
+    background 150ms ease,
+    border-color 150ms ease;
+}
+
+.zines-cta {
+  border: 1px solid var(--mc-ink);
+  background: var(--mc-ink);
+  color: #ffffff;
+}
+
+.zines-cta:hover {
+  background: var(--mc-mat);
+  border-color: var(--mc-mat);
+}
+
+.zines-secondary {
+  border: 1px solid var(--mc-line);
+  background: var(--mc-bg);
+  color: var(--mc-ink);
+}
+
+.zines-secondary:hover {
+  border-color: var(--mc-ink);
+}
+
+.zines-danger {
+  border: 1px solid #b42318;
+  background: #b42318;
+  color: #ffffff;
+}
+
+.zines-danger:hover {
+  background: #912018;
+}
+
+.zines-cta .iconify,
+.zines-secondary .iconify {
+  width: 16px;
+  height: 16px;
+}
+
+.zines-empty {
+  display: flex;
+  max-width: 480px;
+  flex-direction: column;
+  align-items: center;
+  gap: 14px;
+  margin: 64px auto;
+  padding: 40px 28px;
+  border: 1px dashed var(--mc-line);
+  border-radius: 8px;
+  background: var(--mc-surface);
+  text-align: center;
+}
+
+.zines-empty-icon {
+  display: grid;
+  width: 48px;
+  height: 48px;
+  place-items: center;
+  border-radius: 8px;
+  background: var(--mc-mat);
+  color: var(--mc-mat-text);
+}
+
+.zines-empty-icon .iconify {
+  width: 24px;
+  height: 24px;
+}
+
+.zines-empty h2 {
+  font-family: var(--mc-font-display);
+  font-size: 22px;
+}
+
+.zines-empty p {
+  color: var(--mc-muted);
+  font-size: 15px;
+  line-height: 1.5;
+}
+
+.zines-empty-actions {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 10px;
+  margin-top: 8px;
+}
+
+.zines-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(236px, 1fr));
+  gap: 24px;
+  margin-top: 28px;
+}
+
+.zine-card {
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+  border: 1px solid var(--mc-line);
+  border-radius: 6px;
+  background: var(--mc-bg);
+  transition:
+    border-color 160ms ease,
+    box-shadow 160ms ease;
+}
+
+.zine-card:hover {
+  border-color: var(--mc-ink);
+  box-shadow: 0 10px 24px rgb(21 23 22 / 7%);
+}
+
+.zine-cover-link {
+  display: block;
+  aspect-ratio: 525 / 742;
+  background: var(--mc-mat);
+  padding: 14px;
+}
+
+.zine-cover-img,
+.zine-cover-placeholder {
+  width: 100%;
+  height: 100%;
+  border-radius: 2px;
+  box-shadow: 0 8px 20px rgb(7 18 15 / 35%);
+}
+
+.zine-cover-img {
+  object-fit: cover;
+  background: #ffffff;
+}
+
+.zine-cover-placeholder {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+  padding: 18px;
+  background: #ffffff;
+  color: var(--mc-muted);
+  text-align: center;
+  font-size: 13px;
+}
+
+.zine-cover-placeholder .iconify {
+  width: 24px;
+  height: 24px;
+}
+
+.zine-card-body {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  gap: 10px;
+  padding: 14px;
+}
+
+.zine-card-head {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.zine-card-title {
+  margin: 0;
+  font-family: var(--mc-font-display);
+  font-size: 16px;
+  font-weight: 700;
+  line-height: 1.25;
+  overflow-wrap: anywhere;
+}
+
+.zine-menu-btn {
+  display: grid;
+  flex: none;
+  width: 28px;
+  height: 28px;
+  place-items: center;
+  border: 0;
+  border-radius: 4px;
+  background: transparent;
+  color: var(--mc-muted);
+  cursor: pointer;
+}
+
+.zine-menu-btn:hover {
+  background: var(--mc-surface);
+  color: var(--mc-ink);
+}
+
+.zine-menu-btn .iconify {
+  width: 16px;
+  height: 16px;
+}
+
+.zine-card-meta {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+}
+
+.status-badge {
+  display: inline-flex;
+  align-items: center;
+  padding: 2px 7px;
+  border-radius: 999px;
+  font-family: var(--mc-font-mono);
+  font-size: 11px;
+  font-weight: 600;
+}
+
+.status-badge.is-draft {
+  background: var(--mc-surface);
+  color: var(--mc-muted);
+}
+
+.status-badge.is-live {
+  background: #e3f4ec;
+  color: #165c42;
+}
+
+.status-badge.is-warn {
+  background: #fff2e8;
+  color: #b54708;
+}
+
+.status-badge.is-danger {
+  background: #fef3f2;
+  color: #b42318;
+}
+
+.zine-pages-count {
+  color: var(--mc-muted);
+  font-family: var(--mc-font-mono);
+  font-size: 11.5px;
+}
+
+.zine-takedown-note {
+  margin: 0;
+  padding: 6px 8px;
+  border-radius: 4px;
+  background: #fef3f2;
+  color: #b42318;
+  font-size: 12px;
+  line-height: 1.4;
+}
+
+.zine-card-foot {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  margin-top: auto;
+  padding-top: 8px;
+  border-top: 1px solid var(--mc-line);
+  font-size: 12px;
+  color: var(--mc-muted);
+}
+
+.zine-reader-link {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  color: var(--mc-mat);
+  font-weight: 600;
+}
+
+.zine-reader-link:hover {
+  color: var(--mc-accent);
+}
+
+.zine-reader-link .iconify {
+  width: 13px;
+  height: 13px;
+}
+
+.zines-pagination {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 14px;
+  margin-top: 36px;
+}
+
+.zines-page-indicator {
+  color: var(--mc-muted);
+  font-family: var(--mc-font-mono);
+  font-size: 13px;
+}
+
+.modal-heading {
+  margin: 0 0 12px;
+  font-family: var(--mc-font-display);
+  font-size: 20px;
+  font-weight: 700;
+}
+
+.modal-label {
+  display: block;
+  margin-bottom: 6px;
+  font-size: 13px;
+  font-weight: 600;
+}
+
+.modal-input {
+  width: 100%;
+  padding: 10px 12px;
+  border: 1px solid var(--mc-line);
+  border-radius: 4px;
+  font-size: 15px;
+}
+
+.modal-input:focus {
+  border-color: var(--mc-ink);
+  outline: none;
+}
+
+.modal-body {
+  margin: 0 0 16px;
+  color: var(--mc-muted);
+  font-size: 14px;
+  line-height: 1.5;
+}
+
+.modal-error {
+  margin: 6px 0 0;
+  color: #b42318;
+  font-size: 13px;
+}
+
+.modal-actions {
+  display: flex;
+  justify-content: flex-end;
+  gap: 10px;
+  margin-top: 18px;
+}
+
+@media (max-width: 760px) {
+  .zines-main {
+    padding: 24px 16px 48px;
+  }
+}
+</style>
+
+<style>
+.zines-modal-overlay {
+  background: rgb(11 10 9 / 55%);
+}
+
+.zines-modal-card {
+  width: min(440px, 100%);
+  padding: 24px;
+  border: 1px solid var(--mc-line);
+  border-radius: 8px;
+  background: var(--mc-bg);
+  color: var(--mc-ink);
+  box-shadow: 0 24px 56px rgb(8 20 16 / 32%);
+}
+</style>

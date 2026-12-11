@@ -6,6 +6,20 @@
 
 import { BaseModel, column } from '@adonisjs/lucid/orm'
 import { DateTime } from 'luxon'
+import { type ZineDocumentV1 } from '../types/fanzine.js'
+import { type ZinePublicationStatus } from '#values/zine_publication_status'
+import { type ZineVisibility } from '#values/zine_visibility'
+
+export class RateLimitSchema extends BaseModel {
+  static $columns = ['expire', 'key', 'points'] as const
+  $columns = RateLimitSchema.$columns
+  @column()
+  declare expire: bigint | number | null
+  @column({ isPrimary: true })
+  declare key: string
+  @column()
+  declare points: number
+}
 
 export class RoleSchema extends BaseModel {
   static $columns = ['createdAt', 'id', 'name', 'permissions', 'updatedAt'] as const
@@ -75,4 +89,107 @@ export class UserSchema extends BaseModel {
   declare id: number
   @column.dateTime({ autoCreate: true, autoUpdate: true })
   declare updatedAt: DateTime | null
+}
+
+export class ZineAssetSchema extends BaseModel {
+  static $columns = ['bytes', 'createdAt', 'id', 'mimeType', 'naturalHeight', 'naturalWidth', 'sha256', 'storageKey', 'userId'] as const
+  $columns = ZineAssetSchema.$columns
+  @column()
+  declare bytes: number
+  @column.dateTime({ autoCreate: true })
+  declare createdAt: DateTime
+  @column({ isPrimary: true })
+  declare id: number
+  @column()
+  declare mimeType: string
+  @column()
+  declare naturalHeight: number | null
+  @column()
+  declare naturalWidth: number | null
+  @column({ columnName: 'sha256' })
+  declare sha256: string
+  @column()
+  declare storageKey: string
+  @column()
+  declare userId: number
+}
+
+export class ZinePublicationSchema extends BaseModel {
+  static $columns = ['allowDownloadFanzine', 'authorName', 'coverKey', 'createdAt', 'description', 'document', 'id', 'locale', 'moderatedAt', 'moderatedByUserId', 'moderationReason', 'ogImageKey', 'publicId', 'publishedAt', 'publishedVersion', 'status', 'title', 'updatedAt', 'userId', 'visibility', 'zineId'] as const
+  $columns = ZinePublicationSchema.$columns
+  @column()
+  declare allowDownloadFanzine: boolean
+  @column()
+  declare authorName: string | null
+  @column()
+  declare coverKey: string | null
+  @column.dateTime({ autoCreate: true })
+  declare createdAt: DateTime
+  @column()
+  declare description: string | null
+  @column()
+  declare document: ZineDocumentV1
+  @column({ isPrimary: true })
+  declare id: number
+  @column()
+  declare locale: string | null
+  @column.dateTime()
+  declare moderatedAt: DateTime | null
+  @column()
+  declare moderatedByUserId: number | null
+  @column()
+  declare moderationReason: string | null
+  @column()
+  declare ogImageKey: string | null
+  @column()
+  declare publicId: string
+  @column.dateTime()
+  declare publishedAt: DateTime
+  @column()
+  declare publishedVersion: number
+  @column()
+  declare status: ZinePublicationStatus
+  @column()
+  declare title: string
+  @column.dateTime({ autoCreate: true, autoUpdate: true })
+  declare updatedAt: DateTime
+  @column()
+  declare userId: number
+  @column()
+  declare visibility: ZineVisibility
+  @column()
+  declare zineId: number
+}
+
+export class ZineSchema extends BaseModel {
+  static $columns = ['coverKey', 'createdAt', 'document', 'elementCount', 'filledPageCount', 'format', 'id', 'locale', 'paperSize', 'schemaVersion', 'title', 'updatedAt', 'userId', 'version'] as const
+  $columns = ZineSchema.$columns
+  @column()
+  declare coverKey: string | null
+  @column.dateTime({ autoCreate: true })
+  declare createdAt: DateTime
+  @column()
+  declare document: ZineDocumentV1
+  @column()
+  declare elementCount: number
+  @column()
+  declare filledPageCount: number
+  @column()
+  declare format: string
+  @column({ isPrimary: true })
+  declare id: number
+  @column()
+  declare locale: string | null
+  @column()
+  declare paperSize: string
+  @column()
+  declare schemaVersion: number
+  @column()
+  declare title: string
+  @column.dateTime({ autoCreate: true, autoUpdate: true })
+  declare updatedAt: DateTime
+  @column()
+  declare userId: number
+  @column()
+  declare version: number
 }

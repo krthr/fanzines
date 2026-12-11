@@ -11,6 +11,7 @@ import {
   FanzineFileError,
   buildFanzineFilename,
   detectImageMime,
+  hasNonDefaultJpegOrientation,
   hydrateZineDocumentToState,
   packFanzineArchive,
   serializeZineStateToDocument,
@@ -49,22 +50,34 @@ function decodeDataUrl(dataUrl: string): Uint8Array<ArrayBuffer> {
   return bytes
 }
 
-function canvasToPngBytes(canvas: HTMLCanvasElement): Promise<Uint8Array<ArrayBuffer>> {
+function canvasToImageBytes(
+  canvas: HTMLCanvasElement,
+  mimeType: 'image/png' | 'image/jpeg',
+  quality?: number
+): Promise<Uint8Array<ArrayBuffer>> {
   return new Promise((resolve, reject) => {
-    canvas.toBlob((blob) => {
-      if (!blob) {
-        reject(new FanzineFileError('INVALID_ASSET', 'Could not rasterize image asset to PNG'))
-        return
-      }
+    canvas.toBlob(
+      (blob) => {
+        if (!blob) {
+          reject(new FanzineFileError('INVALID_ASSET', 'Could not rasterize image asset'))
+          return
+        }
 
-      void blob.arrayBuffer().then((buffer) => resolve(new Uint8Array(buffer)), reject)
-    }, 'image/png')
+        void blob.arrayBuffer().then((buffer) => resolve(new Uint8Array(buffer)), reject)
+      },
+      mimeType,
+      quality
+    )
   })
 }
 
 // Rasterizes editor-accepted images whose raw format isn't in the .fanzine allowlist
-// (e.g., SVG, BMP, or Safari HEIC) into PNG so exports stay strictly raster-only and never fail.
-async function rasterizeImageSrcToPng(src: string): Promise<Uint8Array<ArrayBuffer>> {
+// (e.g., SVG, BMP, or Safari HEIC) or bakes EXIF orientation into upright pixels.
+async function rasterizeImageSrc(
+  src: string,
+  mimeType: 'image/png' | 'image/jpeg',
+  quality?: number
+): Promise<Uint8Array<ArrayBuffer>> {
   const image = await loadCachedHtmlImage(src)
   const sourceWidth = image.naturalWidth || image.width
   const sourceHeight = image.naturalHeight || image.height
@@ -87,7 +100,7 @@ async function rasterizeImageSrcToPng(src: string): Promise<Uint8Array<ArrayBuff
       throw new FanzineFileError('INVALID_ASSET', 'Could not acquire 2D context to rasterize image')
     }
     ctx.drawImage(image, 0, 0, width, height)
-    return await canvasToPngBytes(canvas)
+    return await canvasToImageBytes(canvas, mimeType, quality)
   } finally {
     canvas.width = 0
     canvas.height = 0
@@ -130,13 +143,17 @@ async function fetchRawBrowserAssetBytes(src: string): Promise<Uint8Array<ArrayB
   return new Uint8Array(await response.arrayBuffer())
 }
 
-async function resolveBrowserAssetBytes(src: string): Promise<Uint8Array<ArrayBuffer>> {
+export async function resolveBrowserAssetBytes(src: string): Promise<Uint8Array<ArrayBuffer>> {
   const rawBytes = await fetchRawBrowserAssetBytes(src)
-  if (detectImageMime(rawBytes)) {
+  const mime = detectImageMime(rawBytes)
+  if (mime === 'image/jpeg' && hasNonDefaultJpegOrientation(rawBytes)) {
+    return rasterizeImageSrc(src, 'image/jpeg', 0.92)
+  }
+  if (mime) {
     return rawBytes
   }
 
-  return rasterizeImageSrcToPng(src)
+  return rasterizeImageSrc(src, 'image/png')
 }
 
 function canvasToPreviewBlob(canvas: HTMLCanvasElement): Promise<Blob | null> {
@@ -156,7 +173,7 @@ function canvasToPreviewBlob(canvas: HTMLCanvasElement): Promise<Blob | null> {
   })
 }
 
-async function renderCoverPreview(state: ZineState): Promise<FanzinePreviewData | null> {
+export async function renderCoverPreview(state: ZineState): Promise<FanzinePreviewData | null> {
   if (typeof window === 'undefined') return null
 
   const coverElements = state.pageElementIds['front-cover']
@@ -207,10 +224,16 @@ export type ExportFanzineResult = {
   hasPreview: boolean
 }
 
-export async function exportZineToFanzineFile(
+export async function packZineStateToBytes(
   state: ZineState,
-  options: { locale?: string; filename?: string } = {}
-): Promise<ExportFanzineResult> {
+  options: { locale?: string } = {}
+): Promise<{
+  bytes: Uint8Array<ArrayBuffer>
+  filename: string
+  assetCount: number
+  elementCount: number
+  hasPreview: boolean
+}> {
   if (typeof window === 'undefined') {
     throw new FanzineFileError('INVALID_ARCHIVE', 'Export is only available in the browser')
   }
@@ -223,16 +246,32 @@ export async function exportZineToFanzineFile(
     preview,
   })
   const archiveBytes = await packFanzineArchive(pkg)
-  const filename = options.filename ?? buildFanzineFilename(pkg.document.metadata.title)
-
-  triggerBlobDownload(new Blob([archiveBytes], { type: FANZINE_MIME_TYPE }), filename)
+  const filename = buildFanzineFilename(pkg.document.metadata.title)
 
   return {
+    bytes: archiveBytes,
     filename,
-    bytes: archiveBytes.byteLength,
     assetCount: pkg.manifest.assetCount,
     elementCount: pkg.manifest.elementCount,
     hasPreview: Boolean(pkg.preview),
+  }
+}
+
+export async function exportZineToFanzineFile(
+  state: ZineState,
+  options: { locale?: string; filename?: string } = {}
+): Promise<ExportFanzineResult> {
+  const packed = await packZineStateToBytes(state, { locale: options.locale })
+  const filename = options.filename ?? packed.filename
+
+  triggerBlobDownload(new Blob([packed.bytes], { type: FANZINE_MIME_TYPE }), filename)
+
+  return {
+    filename,
+    bytes: packed.bytes.byteLength,
+    assetCount: packed.assetCount,
+    elementCount: packed.elementCount,
+    hasPreview: packed.hasPreview,
   }
 }
 

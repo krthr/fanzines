@@ -2,6 +2,9 @@
 @let(localePrefix = locale.isDefault ? '' : `/${locale.code}`)
 @let(isErrorPage = page.component.startsWith('errors/'))
 @let(isAuthPage = page.component.startsWith('auth/'))
+@let(isZinesLibraryPage = page.component === 'zines/index')
+@let(isReaderPage = page.component === 'zines/show')
+@let(isAdminPage = page.component.startsWith('admin/'))
 @let(isHomePage = page.component === 'home')
 @let(isEditorPage = page.component === 'editor')
 @let(isTemplatesPage = page.component === 'templates')
@@ -239,15 +242,24 @@
       <meta name="service-worker" content="{{ serviceWorkerUrl }}" />
     @end
     <link rel="describedby" href="/llms.txt" />
-    @if(isEditorPage || isTemplatesPage)
+    @if(isEditorPage || isTemplatesPage || isReaderPage)
       <link rel="preconnect" href="https://fonts.googleapis.com" />
       <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
     @end
-    @if(!isErrorPage && !isAuthPage)
+    @if(!isErrorPage && !isAuthPage && !isZinesLibraryPage && !isReaderPage && !isAdminPage)
       <script id="fanzines-jsonld" type="application/ld+json">{{{ jsonLd }}}</script>
       <script id="fanzines-graph-jsonld" type="application/ld+json">{{{ graphJsonLd }}}</script>
     @end
-    @if(!page.ssrHead)
+    @if(!page.ssrHead && readerMeta)
+      <title data-inertia>{{ readerMeta.title }}</title>
+      <meta name="description" content="{{ readerMeta.description }}" data-inertia />
+      <meta name="robots" content="{{ readerMeta.robots }}" data-inertia />
+      <meta property="og:title" content="{{ readerMeta.title }}" data-inertia />
+      <meta property="og:description" content="{{ readerMeta.description }}" data-inertia />
+      <meta property="og:image" content="{{ readerMeta.ogImage }}" data-inertia />
+      <meta property="og:url" content="{{ readerMeta.url }}" data-inertia />
+      <meta name="twitter:card" content="summary_large_image" data-inertia />
+    @elseif(!page.ssrHead)
       <title data-inertia>
         Fanzines
       </title>

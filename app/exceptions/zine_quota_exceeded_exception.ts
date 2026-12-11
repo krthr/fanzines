@@ -1,0 +1,24 @@
+import { Exception } from '@adonisjs/core/exceptions'
+import type { HttpContext } from '@adonisjs/core/http'
+
+export default class ZineQuotaExceededException extends Exception {
+  static status = 422
+  static code = 'E_ZINE_QUOTA_EXCEEDED'
+
+  constructor(message = 'You have reached your cloud storage quota') {
+    super(message)
+  }
+
+  async handle(_error: this, ctx: HttpContext) {
+    if (!ctx.request.header('x-inertia') && ctx.request.accepts(['html', 'json']) === 'json') {
+      // flow-allow exception-handling.md: non-Inertia useHttp editor save/upload requests expect a JSON quota error payload
+      return ctx.response.status(ZineQuotaExceededException.status).send({
+        code: ZineQuotaExceededException.code,
+        message: this.message,
+      })
+    }
+
+    ctx.session.flash('error', this.message)
+    return ctx.response.redirect().back()
+  }
+}

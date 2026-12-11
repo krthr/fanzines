@@ -1,14 +1,15 @@
 <script setup lang="ts">
 import { computed } from 'vue'
 import { usePage } from '@inertiajs/vue3'
-import { Form } from '@adonisjs/inertia/vue'
+import { Form, Link } from '@adonisjs/inertia/vue'
 import { useI18n } from '~/composables/use_i18n'
 import LocalizedLink from '~/components/localized_link.vue'
 import LocaleSwitch from '~/components/locale_switch.vue'
+import Guard from '~/utils/permissions.vue'
 
 withDefaults(
   defineProps<{
-    active?: 'home' | 'templates' | 'guide' | 'legal' | 'auth' | 'error'
+    active?: 'home' | 'zines' | 'templates' | 'guide' | 'legal' | 'auth' | 'error' | 'admin'
     howHref?: string
     showNav?: boolean
     showAuth?: boolean
@@ -69,6 +70,26 @@ const user = computed(() => page.props.user)
 
         <template v-if="showAuth">
           <template v-if="user">
+            <LocalizedLink
+              to="zines"
+              class="mc-nav-link"
+              :class="{ 'is-active': active === 'zines' }"
+              :aria-current="active === 'zines' ? 'page' : undefined"
+            >
+              {{ t('zines.nav.myFanzines') }}
+            </LocalizedLink>
+
+            <Guard for="admin.moderateZines">
+              <Link
+                route="admin_zine_publications.index"
+                class="mc-nav-link"
+                :class="{ 'is-active': active === 'admin' }"
+                :aria-current="active === 'admin' ? 'page' : undefined"
+              >
+                {{ t('zines.nav.moderation') }}
+              </Link>
+            </Guard>
+
             <Form
               v-if="currentLocale?.isDefault"
               v-slot="{ processing }"

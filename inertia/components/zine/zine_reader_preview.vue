@@ -2,7 +2,7 @@
 import { computed, ref } from 'vue'
 import type { CSSProperties } from 'vue'
 import { useI18n } from '~/composables/use_i18n'
-import type { PageId } from '~/types/zine'
+import type { PageId, PageStyle, ZineElement } from '~/types/zine'
 import { PAGE_H, PAGE_W, READING_SPREADS } from '~/utils/zine_layout'
 import { useReviewStageNavigation } from '~/composables/use_review_stage_navigation'
 import { useTrackedZinePageSelection } from '~/composables/use_tracked_zine_page_selection'
@@ -14,6 +14,9 @@ type TurnDirection = 'forward' | 'backward'
 
 const props = defineProps<{
   compact?: boolean
+  readonly?: boolean
+  elementsByPage?: Record<PageId, ZineElement[]>
+  pageStyles?: Record<PageId, PageStyle>
 }>()
 
 const emit = defineEmits<{
@@ -128,22 +131,41 @@ function choosePage(pageId: PageId) {
               'is-back': currentSpread.index === READING_SPREADS.length - 1,
             }"
           >
-            <button
-              v-for="pageId in visiblePages"
-              :key="pageId"
-              type="button"
-              class="reader-page"
-              :style="pageBoxStyle"
-              :aria-label="t('editor.canvas.editPage', { page: pageName(pageId) })"
-              :title="t('editor.canvas.editPage', { page: pageName(pageId) })"
-              :data-testid="`reader-page-${pageId}`"
-              @click="choosePage(pageId)"
-            >
-              <ZinePageRender :page-id="pageId" :width="pageWidth" />
-              <span class="page-edit-badge" aria-hidden="true">
-                {{ t('editor.review.reader.editBadge') }}
-              </span>
-            </button>
+            <template v-for="pageId in visiblePages" :key="pageId">
+              <div
+                v-if="readonly"
+                class="reader-page is-readonly"
+                :style="pageBoxStyle"
+                :data-testid="`reader-page-${pageId}`"
+              >
+                <ZinePageRender
+                  :page-id="pageId"
+                  :width="pageWidth"
+                  :elements="elementsByPage?.[pageId]"
+                  :page-style="pageStyles?.[pageId]"
+                />
+              </div>
+              <button
+                v-else
+                type="button"
+                class="reader-page"
+                :style="pageBoxStyle"
+                :aria-label="t('editor.canvas.editPage', { page: pageName(pageId) })"
+                :title="t('editor.canvas.editPage', { page: pageName(pageId) })"
+                :data-testid="`reader-page-${pageId}`"
+                @click="choosePage(pageId)"
+              >
+                <ZinePageRender
+                  :page-id="pageId"
+                  :width="pageWidth"
+                  :elements="elementsByPage?.[pageId]"
+                  :page-style="pageStyles?.[pageId]"
+                />
+                <span class="page-edit-badge" aria-hidden="true">
+                  {{ t('editor.review.reader.editBadge') }}
+                </span>
+              </button>
+            </template>
 
             <span v-if="currentSpread.isDouble" class="spine-gutter" aria-hidden="true" />
           </div>
@@ -211,7 +233,7 @@ function choosePage(pageId: PageId) {
           <kbd class="ed-key">→</kbd>
           <span>{{ t('editor.review.reader.turnHint') }}</span>
         </p>
-        <p class="reader-hint">{{ t('editor.review.reader.clickHint') }}</p>
+        <p v-if="!readonly" class="reader-hint">{{ t('editor.review.reader.clickHint') }}</p>
       </div>
     </div>
   </div>
@@ -316,7 +338,7 @@ function choosePage(pageId: PageId) {
   transition: box-shadow 160ms ease;
 }
 
-.reader-page:hover::after {
+.reader-page:not(.is-readonly):hover::after {
   box-shadow: inset 0 0 0 2px var(--mc-accent);
 }
 

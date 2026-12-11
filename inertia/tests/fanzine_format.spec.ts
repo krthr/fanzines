@@ -18,6 +18,7 @@ import {
   FanzineFileError,
   buildFanzineFilename,
   detectImageMime,
+  hasNonDefaultJpegOrientation,
   hydrateZineDocumentToState,
   isFanzineFile,
   packFanzineArchive,
@@ -823,5 +824,53 @@ test.group('fanzine_format', () => {
     assert.equal(Object.keys(hydrated.elements).length, 2)
     assert.equal(hydrated.elements[coverIds[0]].pageId, 'front-cover')
     assert.equal(hydrated.elements[p1Ids[0]].pageId, 'p1')
+  })
+
+  test('detects non-default JPEG EXIF orientation values', ({ assert }) => {
+    const buildExifJpeg = (orientation: number) => {
+      const exif = new Uint8Array([
+        0x45,
+        0x78,
+        0x69,
+        0x66,
+        0x00,
+        0x00,
+        0x4d,
+        0x4d,
+        0x00,
+        0x2a,
+        0x00,
+        0x00,
+        0x00,
+        0x08,
+        0x00,
+        0x01,
+        0x01,
+        0x12,
+        0x00,
+        0x03,
+        0x00,
+        0x00,
+        0x00,
+        0x01,
+        0x00,
+        orientation,
+        0x00,
+        0x00,
+        0x00,
+        0x00,
+        0x00,
+        0x00,
+      ])
+      const len = exif.byteLength + 2
+      const out = new Uint8Array(6 + exif.byteLength + 2)
+      out.set([0xff, 0xd8, 0xff, 0xe1, (len >> 8) & 0xff, len & 0xff], 0)
+      out.set(exif, 6)
+      out.set([0xff, 0xd9], 6 + exif.byteLength)
+      return out
+    }
+
+    assert.isTrue(hasNonDefaultJpegOrientation(buildExifJpeg(6)))
+    assert.isFalse(hasNonDefaultJpegOrientation(buildExifJpeg(1)))
   })
 })
