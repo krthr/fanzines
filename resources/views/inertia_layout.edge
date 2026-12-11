@@ -49,7 +49,7 @@
         : isTermsPage
           ? t('legal.terms.seo.description')
           : t('home.seo.description'))
-@let(ogImage = locale.imageVariant === 'en' ? `${siteUrl}/images/og-fanzines-en.webp` : `${siteUrl}/images/og-fanzines.webp`)
+@let(ogImage = locale.isDefault ? `${siteUrl}/images/og-fanzines.png` : `${siteUrl}/images/og-fanzines-${locale.code}.png`)
 @let(editorShot = locale.imageVariant === 'en' ? `${siteUrl}/images/editor-shot-en-1200.webp` : `${siteUrl}/images/editor-shot-1200.webp`)
 @let(workTranslations = locales.filter((item) => !item.isDefault).map((item) => ({ '@id': `${siteUrl}/${item.code}#website` })))
 @let(serializeJsonLd = (data) => JSON.stringify(data).replace(/</g, '\\u003c'))

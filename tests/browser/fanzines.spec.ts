@@ -530,6 +530,34 @@ test.group('Fanzines landing and locale switching', () => {
     assert.notInclude(graphJsonLd, '{bookbinder}')
   })
 
+  test('serves localized PNG Open Graph images and dimensions in SSR HTML for {locale}')
+    .with([
+      { locale: 'es', imagePath: '/images/og-fanzines.png' },
+      { locale: 'en', imagePath: '/images/og-fanzines-en.png' },
+      { locale: 'fr', imagePath: '/images/og-fanzines-fr.png' },
+      { locale: 'pt-br', imagePath: '/images/og-fanzines-pt-br.png' },
+    ])
+    .run(async ({ route, browserContext, assert }, { locale, imagePath }) => {
+      const targetUrl = locale === 'es' ? route('home') : route('localized.home', { locale })
+      const pageResponse = await browserContext.request.get(targetUrl)
+      assert.equal(pageResponse.status(), 200)
+
+      const html = await pageResponse.text()
+      const expectedImageUrl = `https://fanzines.app${imagePath}`
+
+      assert.include(html, `property="og:image" content="${expectedImageUrl}"`)
+      assert.include(html, 'property="og:image:type" content="image/png"')
+      assert.include(html, 'property="og:image:width" content="1200"')
+      assert.include(html, 'property="og:image:height" content="630"')
+      assert.include(html, `name="twitter:image" content="${expectedImageUrl}"`)
+      assert.include(html, 'name="twitter:image:alt"')
+      assert.include(html, `"image":"${expectedImageUrl}"`)
+
+      const imageResponse = await browserContext.request.get(imagePath)
+      assert.equal(imageResponse.status(), 200)
+      assert.include(imageResponse.headers()['content-type'] ?? '', 'image/png')
+    })
+
   test('keeps reciprocal hreflang and x-default alternates aligned between HTML head and sitemap.xml', async ({
     browserContext,
     assert,
