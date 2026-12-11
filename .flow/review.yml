@@ -1,4 +1,7 @@
 agent: codex
+models:
+  codex:
+    model: gpt-6.1-terra
 maxFindings: 10
 maxParallel: 4
 lenses:
