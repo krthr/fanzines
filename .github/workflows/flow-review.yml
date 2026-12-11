@@ -22,7 +22,7 @@ jobs:
         env:
           NODE_AUTH_TOKEN: ${{ secrets.ADONISJS_PLUS_TOKEN }}
       - run: npx @adonisplus/flow install --ci
-      - uses: adonisjs-plus/flow-review-action@v0.6.1
+      - uses: adonisjs-plus/flow-review-action@v0.7.0
         with:
           payload: ${{ inputs.payload }}
         env:
