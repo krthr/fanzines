@@ -22,16 +22,37 @@ export type ZineAnalyticsEvent =
   | 'zine_pdf_export_failed'
   | 'zine_reset_confirmed'
 
+export interface PostHogClientConfig {
+  projectToken?: string
+  host?: string
+  strictMissingConfig?: boolean
+  initialUserId?: string | null
+}
+
 const RECENT_ERROR_TTL_MS = 1500
 const seenErrorObjects = new WeakSet<object>()
 const recentErrorKeys = new Map<string, number>()
 
 let posthogClient: PostHog | null = null
 let initPromise: Promise<PostHog | null> | null = null
+let runtimeToken = ''
+let runtimeHost = ''
+let identifiedUserId: string | null = null
 
-function getApiKey(): string {
-  const key = import.meta.env.VITE_POSTHOG_API_KEY
+function getProjectToken(): string {
+  if (runtimeToken) return runtimeToken
+  const key = import.meta.env.VITE_POSTHOG_PROJECT_TOKEN ?? import.meta.env.VITE_POSTHOG_API_KEY
   return typeof key === 'string' ? key.trim() : ''
+}
+
+function getHost(): string {
+  if (runtimeHost) return runtimeHost
+  const host = import.meta.env.VITE_POSTHOG_HOST
+  return typeof host === 'string' ? host.trim() : ''
+}
+
+function hasPostHogConfig(): boolean {
+  return Boolean(getProjectToken() && getHost())
 }
 
 function cleanProperties(properties: ZineAnalyticsProperties) {
@@ -80,23 +101,67 @@ function shouldSkipError(error: unknown) {
   return false
 }
 
-export function initZineAnalytics() {
+export function initZineAnalytics(config?: PostHogClientConfig) {
   if (typeof window === 'undefined') return
-  const apiKey = getApiKey()
-  if (!apiKey || initPromise) return
+
+  if (typeof config?.projectToken === 'string') {
+    runtimeToken = config.projectToken.trim()
+  }
+  if (typeof config?.host === 'string') {
+    runtimeHost = config.host.trim()
+  }
+
+  const token = getProjectToken()
+  const host = getHost()
+
+  if (!token) {
+    if (config?.strictMissingConfig) {
+      console.error(
+        'POSTHOG_PROJECT_TOKEN variable required by PostHog is missing or un-configured, this causes events to be silently missed. This error stops appearing once POSTHOG_PROJECT_TOKEN is configured'
+      )
+    }
+    return
+  }
+
+  if (!host) {
+    if (config?.strictMissingConfig) {
+      console.error(
+        'POSTHOG_HOST variable required by PostHog is missing or un-configured, this causes events to be silently missed. This error stops appearing once POSTHOG_HOST is configured'
+      )
+    }
+    return
+  }
+
+  if (initPromise) return
+
+  const bootstrapUserId = config?.initialUserId?.trim() || null
+  if (bootstrapUserId) {
+    identifiedUserId = bootstrapUserId
+  }
 
   initPromise = import('posthog-js')
     .then(({ default: posthog }) => {
-      posthog.init(apiKey, {
+      posthog.init(token, {
+        api_host: host,
+        defaults: '2026-08-30',
         autocapture: false,
         capture_pageview: 'history_change',
         persistence: 'memory',
+        ...(bootstrapUserId
+          ? {
+              bootstrap: {
+                distinctID: bootstrapUserId,
+                isIdentifiedID: true,
+              },
+            }
+          : {}),
         disable_session_recording: true,
         disable_surveys: true,
         disable_product_tours: true,
         disable_conversations: true,
         capture_heatmaps: false,
         capture_dead_clicks: false,
+        tracing_headers: [window.location.hostname],
         capture_exceptions: {
           capture_unhandled_errors: true,
           capture_unhandled_rejections: true,
@@ -110,7 +175,7 @@ export function initZineAnalytics() {
 }
 
 function withPostHog(callback: (client: PostHog) => void) {
-  if (typeof window === 'undefined' || !getApiKey()) return
+  if (typeof window === 'undefined' || !hasPostHogConfig()) return
 
   if (posthogClient) {
     callback(posthogClient)
@@ -126,8 +191,32 @@ function withPostHog(callback: (client: PostHog) => void) {
   })
 }
 
+export function syncZineAnalyticsUser(userId: string | null) {
+  if (typeof window === 'undefined' || !hasPostHogConfig()) return
+
+  if (!userId) {
+    if (identifiedUserId === null) return
+    identifiedUserId = null
+    withPostHog((client) => {
+      client.reset()
+    })
+    return
+  }
+
+  if (identifiedUserId === userId) return
+
+  const switchingAccount = identifiedUserId !== null
+  identifiedUserId = userId
+  withPostHog((client) => {
+    if (switchingAccount) {
+      client.reset()
+    }
+    client.identify(userId)
+  })
+}
+
 export function captureZineException(error: unknown, properties: ZineAnalyticsProperties = {}) {
-  if (!getApiKey() || shouldSkipError(error)) return
+  if (!hasPostHogConfig() || shouldSkipError(error)) return
 
   const normalized = normalizeException(error)
   const payload = cleanProperties({
@@ -158,7 +247,7 @@ export function useZineAnalytics() {
   }
 
   function trackZineEvent(event: ZineAnalyticsEvent, properties: ZineAnalyticsProperties = {}) {
-    if (!getApiKey()) return
+    if (!hasPostHogConfig()) return
     const payload = sharedProperties(properties)
     withPostHog((client) => {
       client.capture(event, payload)
@@ -166,7 +255,7 @@ export function useZineAnalytics() {
   }
 
   function trackZineException(error: unknown, properties: ZineAnalyticsProperties = {}) {
-    if (!getApiKey()) return
+    if (!hasPostHogConfig()) return
     const normalized = normalizeException(error)
     const payload = sharedProperties(properties)
     withPostHog((client) => {

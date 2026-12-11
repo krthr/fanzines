@@ -4,7 +4,11 @@ import { createInertiaApp, router } from '@inertiajs/vue3'
 import { TuyauProvider } from '@adonisjs/inertia/vue'
 import { createApp, createSSRApp, type DefineComponent, h } from 'vue'
 import { resolvePageComponent } from '@adonisjs/inertia/helpers'
-import { initZineAnalytics, captureZineException } from '~/composables/use_zine_analytics'
+import {
+  initZineAnalytics,
+  captureZineException,
+  syncZineAnalyticsUser,
+} from '~/composables/use_zine_analytics'
 import { initPwa } from '~/composables/use_pwa'
 
 const appName = import.meta.env.VITE_APP_NAME || 'Fanzines'
@@ -25,6 +29,7 @@ createInertiaApp({
     router.on('navigate', (event) => {
       const pageProps = event.detail.page.props
       currentLocale = pageProps.locale
+      syncZineAnalyticsUser(pageProps.user ? String(pageProps.user.id) : null)
       const active = pageProps.locales?.find((item) => item.code === currentLocale)
       if (!active) {
         return
@@ -33,7 +38,14 @@ createInertiaApp({
       document.documentElement.lang = active.language
     })
 
-    initZineAnalytics()
+    const initialUserId = props.initialPage.props.user
+      ? String(props.initialPage.props.user.id)
+      : null
+    initZineAnalytics({
+      ...props.initialPage.props.posthog,
+      initialUserId,
+    })
+    syncZineAnalyticsUser(initialUserId)
 
     const createVueApp = props.serverRendered ? createSSRApp : createApp
     const vueApp = createVueApp({

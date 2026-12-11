@@ -23,3 +23,20 @@ Use `hog`, the PostHog CLI, for PostHog tasks, such as querying data, managing f
 - `hog commands -o json` lists every command, with its options and the scopes it needs.
 - `hog skills search <keywords>` finds a step-by-step guide for a task, and `hog skills read <skill>` reads it.
 - When a command needs a login or a scope, its error names the `hog auth` command to run.
+
+<!-- posthog:setup:start -->
+## PostHog
+
+This folder sends data to PostHog project 809090 on https://us.posthog.com, set in `posthog.json`. Start PostHog tasks with these commands:
+
+- Adding tracking for a new feature: `hog skills read instrument-product-analytics`
+- Web analytics: `hog skills read instrument-web-analytics`
+- Debugging errors (error tracking): `hog skills read instrument-error-tracking`
+- Feature flags and experiments: `hog skills read instrument-feature-flags`, `hog skills read instrument-experiments`
+- Logs, metrics, and tracing (APM): `hog skills read instrument-logs`, `hog skills search metrics`, `hog skills read instrument-tracing`
+- Querying data from other tools (data warehouse): `hog skills read instrument-data-warehouse`
+- Tracking how agents use an MCP server (MCP analytics): `hog skills read instrument-mcp-analytics`
+- Checking metrics or answering product questions: `hog query run "<HogQL>"` (see `hog skills search query data` for how to write HogQL)
+- Sending PostHog's browser requests through the app's own domain (reverse proxy): `hog skills read instrument-reverse-proxy`
+- Anything else: `hog skills search <keywords>`
+<!-- posthog:setup:end -->
