@@ -43,4 +43,12 @@ export default await Env.create(new URL('../', import.meta.url), {
   */
   DRIVE_DISK: Env.schema.enum(['fs'] as const),
   DRIVE_LOCATION: Env.schema.string.optional(),
+
+  /*
+  |----------------------------------------------------------
+  | Variables for configuring PostHog analytics & error tracking
+  |----------------------------------------------------------
+  */
+  POSTHOG_PROJECT_TOKEN: Env.schema.string.optional(),
+  POSTHOG_HOST: Env.schema.string.optional(),
 })

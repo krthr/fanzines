@@ -1,3 +1,4 @@
+import app from '@adonisjs/core/services/app'
 import type { HttpContext } from '@adonisjs/core/http'
 import i18nManager from '@adonisjs/i18n/services/main'
 import { urlFor } from '@adonisjs/core/services/url_builder'
@@ -103,6 +104,22 @@ export default class SocialAuthController {
       case 'signup': {
         await auth.use('web').login(result.user)
         response.cookie('last_login_method', provider, { maxAge: '90d' })
+        const posthog = await app.container.make('posthog')
+        if (posthog) {
+          posthog.capture({
+            distinctId: String(result.user.id),
+            event: result.status === 'signup' ? 'user_signed_up' : 'user_logged_in',
+            properties: {
+              app: 'fanzines',
+              surface: 'server',
+              provider,
+              locale: authLocale,
+            },
+            options: {
+              process_person_profile: true,
+            },
+          })
+        }
         const homeUrl =
           authLocale === DEFAULT_LOCALE
             ? urlFor('home')

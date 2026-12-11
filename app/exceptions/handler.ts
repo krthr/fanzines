@@ -17,6 +17,11 @@ export default class HttpExceptionHandler extends ExceptionHandler {
   protected renderStatusPages = app.inProduction
 
   /**
+   * Expected client errors should not be reported to logs or PostHog.
+   */
+  protected ignoreStatuses = [400, 401, 403, 404, 422]
+
+  /**
    * Status pages is a collection of error code range and a callback
    * to return the HTML contents to send as a response.
    */
@@ -50,6 +55,29 @@ export default class HttpExceptionHandler extends ExceptionHandler {
    * @note You should not attempt to send a response from this method.
    */
   async report(error: unknown, ctx: HttpContext) {
-    return super.report(error, ctx)
+    await super.report(error, ctx)
+
+    const httpError = this.toHttpError(error)
+    if (!this.shouldReport(httpError)) {
+      return
+    }
+
+    const posthog = await app.container.make('posthog')
+    if (!posthog) {
+      return
+    }
+
+    const userId = ctx.auth?.user ? String(ctx.auth.user.id) : undefined
+    posthog.captureException(error, {
+      ...(userId ? { distinctId: userId } : {}),
+      properties: {
+        app: 'fanzines',
+        surface: 'server',
+        route_name: ctx.route?.name,
+        http_method: ctx.request.method(),
+        route_path: ctx.request.url(false),
+        status_code: httpError.status,
+      },
+    })
   }
 }

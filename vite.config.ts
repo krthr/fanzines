@@ -44,7 +44,7 @@ export default defineConfig({
                   name: 'app-runtime',
                   // Keep JS-only bootstrap helpers out of app.ts and site-shell so neither entry
                   // imports the other's CSS and @adonisjs/vite never emits duplicate stylesheet tags.
-                  test: /inertia[\\/](?:client\.ts|composables[\\/](?:use_pwa|use_zine_analytics)\.ts)/,
+                  test: /inertia[\\/](?:client\.ts|composables[\\/](?:use_pwa|use_zine_analytics)\.ts|utils[\\/]zine_analytics_client\.ts)/,
                   priority: 15,
                 },
                 {
