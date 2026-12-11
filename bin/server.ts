@@ -9,6 +9,8 @@
 |
 */
 
+import '../otel.js'
+
 await import('reflect-metadata')
 const { Ignitor, prettyPrintError } = await import('@adonisjs/core/ignitor')
 

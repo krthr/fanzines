@@ -1,6 +1,7 @@
 import env from '#start/env'
 import app from '@adonisjs/core/services/app'
 import { defineConfig, targets } from '@adonisjs/core/logger'
+import { otelLoggingPreset } from '@adonisjs/otel/helpers'
 
 const loggerConfig = defineConfig({
   /**
@@ -18,7 +19,7 @@ const loggerConfig = defineConfig({
       /**
        * Logger name shown in log records.
        */
-      name: env.get('APP_NAME'),
+      name: env.get('APP_NAME')?.trim() || 'fanzines',
 
       /**
        * Minimum level to output (trace, debug, info, warn, error, fatal).
@@ -31,7 +32,7 @@ const loggerConfig = defineConfig({
        */
       transport: {
         targets: targets()
-          .pushIf(!app.inProduction, targets.pretty())
+          .pushIf(!app.inProduction, targets.pretty({ ...otelLoggingPreset() }))
           .pushIf(app.inProduction, targets.file({ destination: 1 }))
           .toArray(),
       },

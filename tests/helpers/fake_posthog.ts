@@ -41,13 +41,18 @@ export class FakePostHog {
 
   captureException(
     error: unknown,
-    options?: { distinctId?: string; properties?: Record<string, unknown> }
+    options?: {
+      distinctId?: string
+      properties?: Record<string, unknown>
+      options?: { process_person_profile?: boolean }
+    }
   ) {
     const context = this.#storage.getStore()
     this.exceptions.push({
       error,
       distinctId: options?.distinctId ?? context?.distinctId,
       properties: options?.properties,
+      options: options?.options ?? context?.options,
       context,
     })
   }

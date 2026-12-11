@@ -3,6 +3,9 @@ services:
     build:
       context: .
       dockerfile: Dockerfile
+      args:
+        APP_VERSION: ${APP_VERSION:-${SOURCE_COMMIT:-0.0.0}}
+        GIT_SHA: ${GIT_SHA:-${SOURCE_COMMIT:-}}
       secrets:
         - ADONISJS_PLUS_TOKEN
     restart: unless-stopped
@@ -12,6 +15,8 @@ services:
       TZ: ${TZ:-UTC}
       LOG_LEVEL: ${LOG_LEVEL:-info}
       APP_NAME: ${APP_NAME:-fanzines}
+      APP_VERSION: ${APP_VERSION:-${SOURCE_COMMIT:-0.0.0}}
+      APP_ENV: ${APP_ENV:-production}
       APP_KEY: ${APP_KEY:-${SERVICE_BASE64_64_APPKEY}}
       APP_URL: ${SERVICE_URL_APP:-http://localhost:3333}
       SESSION_DRIVER: ${SESSION_DRIVER:-cookie}
@@ -23,6 +28,9 @@ services:
       GOOGLE_CLIENT_SECRET: ${GOOGLE_CLIENT_SECRET}
       POSTHOG_PROJECT_TOKEN: ${POSTHOG_PROJECT_TOKEN:-}
       POSTHOG_HOST: ${POSTHOG_HOST:-}
+      OTEL_SAMPLING_RATIO: ${OTEL_SAMPLING_RATIO:-1}
+      OTEL_POSTHOG_METRICS_ENABLED: ${OTEL_POSTHOG_METRICS_ENABLED:-false}
+      OTEL_EXPORTER_OTLP_ENDPOINT: ${OTEL_EXPORTER_OTLP_ENDPOINT:-}
     volumes:
       - sqlite_data:/data
       - storage_data:/storage

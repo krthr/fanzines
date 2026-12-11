@@ -21,6 +21,9 @@ export default await Env.create(new URL('../', import.meta.url), {
   // App
   APP_KEY: Env.schema.secret(),
   APP_URL: Env.schema.string({ format: 'url', tld: false }),
+  APP_NAME: Env.schema.string.optional(),
+  APP_VERSION: Env.schema.string.optional(),
+  APP_ENV: Env.schema.enum.optional(['development', 'staging', 'production', 'test'] as const),
 
   // Session
   SESSION_DRIVER: Env.schema.enum(['cookie', 'memory', 'database'] as const),
@@ -51,6 +54,15 @@ export default await Env.create(new URL('../', import.meta.url), {
   */
   POSTHOG_PROJECT_TOKEN: Env.schema.string.optional(),
   POSTHOG_HOST: Env.schema.string.optional(),
+
+  /*
+  |----------------------------------------------------------
+  | Variables for configuring OpenTelemetry
+  |----------------------------------------------------------
+  */
+  OTEL_EXPORTER_OTLP_ENDPOINT: Env.schema.string.optional(),
+  OTEL_SAMPLING_RATIO: Env.schema.number.optional(),
+  OTEL_POSTHOG_METRICS_ENABLED: Env.schema.boolean.optional(),
 
   /*
   |----------------------------------------------------------

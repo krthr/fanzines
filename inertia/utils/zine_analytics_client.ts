@@ -6,6 +6,7 @@ export type ZineAnalyticsProperties = Record<string, ZineAnalyticsValue>
 export interface PostHogClientConfig {
   projectToken?: string
   host?: string
+  uiHost?: string
   initialUserId?: string | null
   loadClient?: () => Promise<PostHog>
 }
@@ -18,6 +19,7 @@ let posthogClient: PostHog | null = null
 let initPromise: Promise<PostHog | null> | null = null
 let runtimeToken = ''
 let runtimeHost = ''
+let runtimeUiHost = ''
 let identifiedUserId: string | null = null
 
 export function hasPostHogConfig(): boolean {
@@ -75,6 +77,7 @@ export function resetZineAnalyticsClient() {
   initPromise = null
   runtimeToken = ''
   runtimeHost = ''
+  runtimeUiHost = ''
   identifiedUserId = null
   recentErrorKeys.clear()
 }
@@ -88,6 +91,9 @@ export function initZineAnalytics(config?: PostHogClientConfig) {
   if (typeof config?.host === 'string') {
     runtimeHost = config.host.trim()
   }
+  if (typeof config?.uiHost === 'string') {
+    runtimeUiHost = config.uiHost.trim()
+  }
 
   if (!hasPostHogConfig() || initPromise) return
 
@@ -98,6 +104,7 @@ export function initZineAnalytics(config?: PostHogClientConfig) {
 
   const token = runtimeToken
   const host = runtimeHost
+  const uiHost = runtimeUiHost
   const loadClient = config?.loadClient ?? (() => import('posthog-js').then((mod) => mod.default))
 
   initPromise = loadClient()
@@ -105,6 +112,7 @@ export function initZineAnalytics(config?: PostHogClientConfig) {
       const currentUserId = identifiedUserId
       posthog.init(token, {
         api_host: host,
+        ...(uiHost ? { ui_host: uiHost } : {}),
         defaults: '2026-08-30',
         autocapture: false,
         capture_pageview: 'history_change',
@@ -133,7 +141,10 @@ export function initZineAnalytics(config?: PostHogClientConfig) {
       posthogClient = posthog
       return posthog
     })
-    .catch(() => null)
+    .catch(() => {
+      initPromise = null
+      return null
+    })
 }
 
 export function withPostHog(callback: (client: PostHog) => void) {
@@ -188,7 +199,7 @@ export function captureZineException(error: unknown, properties: ZineAnalyticsPr
   const normalized = normalizeAnalyticsException(error)
   const payload = cleanAnalyticsProperties({
     app: 'fanzines',
-    surface: 'zine_editor',
+    surface: 'client',
     route_path: typeof window !== 'undefined' ? window.location.pathname : undefined,
     ...properties,
   })

@@ -25,10 +25,12 @@ createInertiaApp({
   },
   setup({ el, App, props, plugin }) {
     let currentLocale = props.initialPage.props.locale
+    let currentComponent = props.initialPage.component
 
     router.on('navigate', (event) => {
       const pageProps = event.detail.page.props
       currentLocale = pageProps.locale
+      currentComponent = event.detail.page.component
       syncZineAnalyticsUser(pageProps.user ? String(pageProps.user.id) : null)
       const active = pageProps.locales?.find((item) => item.code === currentLocale)
       if (!active) {
@@ -54,6 +56,8 @@ createInertiaApp({
     const existingErrorHandler = vueApp.config.errorHandler
     vueApp.config.errorHandler = (error, instance, info) => {
       captureZineException(error, {
+        surface: 'client',
+        page_component: currentComponent,
         error_source: 'vue_error_handler',
         vue_info: info,
         locale: currentLocale,

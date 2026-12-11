@@ -1,8 +1,41 @@
 import env from '#start/env'
 
+const rawHost = env.get('POSTHOG_HOST')?.trim().replace(/\/+$/, '') ?? ''
+
+let parsedHost: URL | null = null
+if (rawHost) {
+  try {
+    parsedHost = new URL(rawHost)
+  } catch {
+    parsedHost = null
+  }
+}
+
+const hostname = parsedHost?.hostname.toLowerCase() ?? ''
+const origin = parsedHost?.origin ?? rawHost
+
+const assetsHost = !rawHost
+  ? ''
+  : hostname === 'us.i.posthog.com'
+    ? 'https://us-assets.i.posthog.com'
+    : hostname === 'eu.i.posthog.com'
+      ? 'https://eu-assets.i.posthog.com'
+      : origin
+
+const uiHost = !rawHost
+  ? ''
+  : hostname === 'us.i.posthog.com'
+    ? 'https://us.posthog.com'
+    : hostname === 'eu.i.posthog.com'
+      ? 'https://eu.posthog.com'
+      : origin
+
 const posthogConfig = {
   projectToken: env.get('POSTHOG_PROJECT_TOKEN')?.trim() ?? '',
-  host: env.get('POSTHOG_HOST')?.trim() ?? '',
+  host: rawHost,
+  proxyPath: '/ingest',
+  assetsHost,
+  uiHost,
 }
 
 export default posthogConfig

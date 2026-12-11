@@ -75,6 +75,7 @@ export type CapturedPostHogException = {
   error: unknown
   distinctId?: string
   properties?: Record<string, unknown>
+  options?: { process_person_profile?: boolean }
   context?: FakePostHogContext
 }
 

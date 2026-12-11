@@ -21,9 +21,22 @@ RUN --mount=type=secret,id=ADONISJS_PLUS_TOKEN \
 
 # Build Vite assets and compile TypeScript via AdonisJS
 FROM base AS build
+ARG POSTHOG_PROJECT_ID
+ARG POSTHOG_HOST
+ARG APP_VERSION
+ARG GIT_SHA
+ENV POSTHOG_PROJECT_ID=${POSTHOG_PROJECT_ID} \
+    POSTHOG_HOST=${POSTHOG_HOST} \
+    APP_VERSION=${APP_VERSION} \
+    GIT_SHA=${GIT_SHA}
 COPY --from=deps /app/node_modules ./node_modules
 COPY . .
-RUN node ace build
+RUN --mount=type=secret,id=POSTHOG_API_KEY,required=false \
+    if [ -s /run/secrets/POSTHOG_API_KEY ]; then \
+      export POSTHOG_API_KEY="$(cat /run/secrets/POSTHOG_API_KEY)"; \
+    fi \
+    && node ace build \
+    && if [ -d /app/build/public ]; then find /app/build/public -type f -name '*.map' -delete; fi
 
 # Minimal production runtime image
 FROM base AS runner

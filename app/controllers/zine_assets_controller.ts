@@ -1,6 +1,7 @@
 import { readFile } from 'node:fs/promises'
 import { DateTime } from 'luxon'
 import type { HttpContext } from '@adonisjs/core/http'
+import app from '@adonisjs/core/services/app'
 import logger from '@adonisjs/core/services/logger'
 import drive from '@adonisjs/drive/services/main'
 import db from '@adonisjs/lucid/services/db'
@@ -48,7 +49,7 @@ export default class ZineAssetsController {
     })
 
     const dims = image.dimensions()
-    const asset = await db.transaction(async (trx) => {
+    const { asset, created } = await db.transaction(async (trx) => {
       trx.after('rollback', async () => {
         try {
           await drive.use().delete(storageKey)
@@ -65,7 +66,7 @@ export default class ZineAssetsController {
         existingInTrx.useTransaction(trx)
         existingInTrx.createdAt = DateTime.now()
         await existingInTrx.save()
-        return existingInTrx
+        return { asset: existingInTrx, created: false }
       }
 
       const currentBytes = await ZineAsset.totalBytesForUser(user.id, trx)
@@ -73,7 +74,7 @@ export default class ZineAssetsController {
         throw new ZineQuotaExceededException(i18n.t('zines.errors.storageQuotaExceeded'))
       }
 
-      return ZineAsset.create(
+      const createdAsset = await ZineAsset.create(
         {
           userId: user.id,
           sha256,
@@ -85,7 +86,24 @@ export default class ZineAssetsController {
         },
         { client: trx }
       )
+      return { asset: createdAsset, created: true }
     })
+
+    if (created) {
+      const posthog = await app.container.make('posthog')
+      if (posthog) {
+        posthog.capture({
+          distinctId: String(user.id),
+          event: 'zine_cloud_asset_uploaded',
+          properties: {
+            app: 'fanzines',
+            surface: 'server',
+            mime_type: asset.mimeType,
+            bytes: asset.bytes,
+          },
+        })
+      }
+    }
 
     return serialize(ZineAssetTransformer.transform(asset))
   }

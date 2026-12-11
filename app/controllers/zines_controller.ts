@@ -2,6 +2,7 @@ import { readFile } from 'node:fs/promises'
 import { DateTime } from 'luxon'
 import string from '@adonisjs/core/helpers/string'
 import type { HttpContext } from '@adonisjs/core/http'
+import app from '@adonisjs/core/services/app'
 import logger from '@adonisjs/core/services/logger'
 import drive from '@adonisjs/drive/services/main'
 import db from '@adonisjs/lucid/services/db'
@@ -168,6 +169,24 @@ export default class ZinesController {
 
       return created
     })
+
+    const posthog = await app.container.make('posthog')
+    if (posthog) {
+      posthog.capture({
+        distinctId: String(user.id),
+        event: 'zine_cloud_created',
+        properties: {
+          app: 'fanzines',
+          surface: 'server',
+          format: zine.format,
+          paper_size: zine.paperSize,
+          locale: zine.locale,
+          element_count: zine.elementCount,
+          filled_page_count: zine.filledPageCount,
+          has_cover: Boolean(zine.coverKey),
+        },
+      })
+    }
 
     if (!request.header('x-inertia') && request.accepts(['html', 'json']) === 'json') {
       return serialize(ZineTransformer.transform(zine).useVariant('forSaveResult'))
@@ -348,6 +367,21 @@ export default class ZinesController {
         })
       }
     })
+
+    const posthog = await app.container.make('posthog')
+    if (posthog) {
+      posthog.capture({
+        distinctId: String(user.id),
+        event: 'zine_cloud_deleted',
+        properties: {
+          app: 'fanzines',
+          surface: 'server',
+          format: zine.format,
+          paper_size: zine.paperSize,
+          was_published: Boolean(zine.publication?.isPubliclyReadable()),
+        },
+      })
+    }
 
     session.flash('success', i18n.t('zines.flash.deleted'))
     const locale: AppLocale =
