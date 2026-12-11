@@ -33,8 +33,12 @@ ENV POSTHOG_PROJECT_ID=${POSTHOG_PROJECT_ID} \
 COPY --from=deps /app/node_modules ./node_modules
 COPY . .
 RUN --mount=type=secret,id=POSTHOG_API_KEY,required=false \
+    --mount=type=secret,id=SOURCE_COMMIT,required=false \
     if [ -s /run/secrets/POSTHOG_API_KEY ]; then \
       export POSTHOG_API_KEY="$(cat /run/secrets/POSTHOG_API_KEY)"; \
+    fi \
+    && if [ -z "$SOURCE_COMMIT" ] && [ -s /run/secrets/SOURCE_COMMIT ]; then \
+      export SOURCE_COMMIT="$(cat /run/secrets/SOURCE_COMMIT)"; \
     fi \
     && node ace build \
     && if [ -d /app/build/public ]; then find /app/build/public -type f -name '*.map' -delete; fi
