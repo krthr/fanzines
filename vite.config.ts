@@ -10,7 +10,8 @@ export default defineConfig(({ command, mode }) => {
   const posthogApiKey = env.POSTHOG_API_KEY?.trim() || ''
   const posthogProjectId = env.POSTHOG_PROJECT_ID?.trim() || ''
   const posthogHost = env.POSTHOG_HOST?.trim() || undefined
-  const releaseVersion = env.APP_VERSION?.trim() || env.GIT_SHA?.trim() || undefined
+  const releaseVersion =
+    env.APP_VERSION?.trim() || env.SOURCE_COMMIT?.trim() || env.GIT_SHA?.trim() || undefined
   const uploadSourcemaps = command === 'build' && Boolean(posthogApiKey && posthogProjectId)
 
   return {

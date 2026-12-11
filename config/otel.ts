@@ -25,7 +25,11 @@ for (const candidate of [posthogConfig.host, posthogConfig.assetsHost]) {
 export default defineConfig({
   enabled: env.get('NODE_ENV') !== 'test' && (hasPostHog || hasCustomOtlp),
   serviceName: env.get('APP_NAME')?.trim() || 'fanzines',
-  serviceVersion: env.get('APP_VERSION')?.trim() || '0.0.0',
+  serviceVersion:
+    env.get('APP_VERSION')?.trim() ||
+    env.get('SOURCE_COMMIT')?.trim() ||
+    env.get('GIT_SHA')?.trim() ||
+    '0.0.0',
   environment: env.get('APP_ENV') ?? env.get('NODE_ENV'),
   samplingRatio: env.get('OTEL_SAMPLING_RATIO') ?? 1.0,
   userContext: {
