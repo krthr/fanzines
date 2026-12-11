@@ -5,7 +5,7 @@ export type AppLocale = 'es' | 'en' | 'fr' | 'pt-br'
 export type LocaleMeta = {
   code: AppLocale
   language: string
-  baseLanguage: string
+  ogLocale: string
   name: string
   shortName: string
   isDefault: boolean
@@ -15,8 +15,8 @@ export type LocaleMeta = {
 export const LOCALES: readonly LocaleMeta[] = [
   {
     code: 'es',
-    language: 'es-CO',
-    baseLanguage: 'es',
+    language: 'es',
+    ogLocale: 'es_LA',
     name: 'Español',
     shortName: 'ES',
     isDefault: true,
@@ -24,8 +24,8 @@ export const LOCALES: readonly LocaleMeta[] = [
   },
   {
     code: 'en',
-    language: 'en-US',
-    baseLanguage: 'en',
+    language: 'en',
+    ogLocale: 'en_US',
     name: 'English',
     shortName: 'EN',
     isDefault: false,
@@ -33,8 +33,8 @@ export const LOCALES: readonly LocaleMeta[] = [
   },
   {
     code: 'fr',
-    language: 'fr-FR',
-    baseLanguage: 'fr',
+    language: 'fr',
+    ogLocale: 'fr_FR',
     name: 'Français',
     shortName: 'FR',
     isDefault: false,
@@ -43,7 +43,7 @@ export const LOCALES: readonly LocaleMeta[] = [
   {
     code: 'pt-br',
     language: 'pt-BR',
-    baseLanguage: 'pt',
+    ogLocale: 'pt_BR',
     name: 'Português (Brasil)',
     shortName: 'PT',
     isDefault: false,
