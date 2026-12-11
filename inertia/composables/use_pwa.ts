@@ -84,9 +84,11 @@ export function subscribePwaLaunchFiles(handler: LaunchFileHandler): () => void 
   }
 
   return () => {
-    if (activeLaunchFileHandler === handler) {
-      activeLaunchFileHandler = null
+    if (activeLaunchFileHandler !== handler) {
+      return
     }
+
+    activeLaunchFileHandler = null
   }
 }
 

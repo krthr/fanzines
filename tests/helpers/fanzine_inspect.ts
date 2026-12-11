@@ -67,15 +67,17 @@ export function inspectFanzineArchive(filePath: string): InspectedFanzineArchive
 export function createMinimalFanzineArchiveBytes(options: {
   title: string
   coverText: string
+  previewPngBytes?: Uint8Array
 }): number[] {
   const nowIso = '2026-06-01T00:00:00.000Z'
+  const previewPath = options.previewPngBytes ? 'preview/cover.png' : null
   const manifest = {
     containerVersion: 1,
     schemaVersion: 1,
     type: 'application/vnd.fanzines+zip',
     app: { name: 'fanzines.app' },
     entry: 'zine.json',
-    preview: null,
+    preview: previewPath,
     title: options.title,
     format: 'mini-8',
     paperSize: 'a4',
@@ -102,10 +104,10 @@ export function createMinimalFanzineArchiveBytes(options: {
               {
                 id: 'launched-text',
                 type: 'text',
-                x: 100,
-                y: 100,
-                width: 600,
-                height: 150,
+                x: 150,
+                y: 226,
+                width: 700,
+                height: 180,
                 rotation: 0,
                 opacity: 1,
                 text: options.coverText,
@@ -126,6 +128,9 @@ export function createMinimalFanzineArchiveBytes(options: {
   const files = [
     { name: 'manifest.json', data: encoder.encode(JSON.stringify(manifest)) },
     { name: 'zine.json', data: encoder.encode(JSON.stringify(document)) },
+    ...(options.previewPngBytes
+      ? [{ name: 'preview/cover.png', data: options.previewPngBytes }]
+      : []),
   ]
 
   const prepared = files.reduce<
