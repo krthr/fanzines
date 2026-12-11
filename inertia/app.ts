@@ -45,7 +45,6 @@ createInertiaApp({
       ...props.initialPage.props.posthog,
       initialUserId,
     })
-    syncZineAnalyticsUser(initialUserId)
 
     const createVueApp = props.serverRendered ? createSSRApp : createApp
     const vueApp = createVueApp({

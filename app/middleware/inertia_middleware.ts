@@ -50,11 +50,14 @@ export default class InertiaMiddleware extends BaseInertiaMiddleware {
       ),
       locale: ctx.inertia.always(locale),
       locales: ctx.inertia.once(() => [...LOCALES]),
-      posthog: ctx.inertia.once(() => ({
-        projectToken: posthogConfig.projectToken,
-        host: posthogConfig.host,
-        strictMissingConfig: app.inDev,
-      })),
+      posthog: ctx.inertia.once(() =>
+        posthogConfig.projectToken && posthogConfig.host
+          ? {
+              projectToken: posthogConfig.projectToken,
+              host: posthogConfig.host,
+            }
+          : undefined
+      ),
       translations: ctx.inertia.always(translations),
       user: ctx.inertia.always(auth?.user ? UserTransformer.transform(auth.user) : undefined),
       userPermissions: ctx.inertia.once(

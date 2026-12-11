@@ -13,7 +13,7 @@ export default class PosthogContextMiddleware {
     const headerDistinctId = ctx.request.header('x-posthog-distinct-id')?.trim()
     const headerSessionId = ctx.request.header('x-posthog-session-id')?.trim()
     const userId = ctx.auth.user ? String(ctx.auth.user.id) : undefined
-    const distinctId = userId ?? headerDistinctId ?? string.uuid()
+    const distinctId = userId || headerDistinctId || string.uuid()
 
     return posthog.withContext(
       {

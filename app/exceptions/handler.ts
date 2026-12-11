@@ -17,6 +17,11 @@ export default class HttpExceptionHandler extends ExceptionHandler {
   protected renderStatusPages = app.inProduction
 
   /**
+   * Expected client errors should not be reported to logs or PostHog.
+   */
+  protected ignoreStatuses = [400, 401, 403, 404, 422]
+
+  /**
    * Status pages is a collection of error code range and a callback
    * to return the HTML contents to send as a response.
    */

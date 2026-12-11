@@ -15,7 +15,7 @@
       "description": "Como o Fanzines trata seus dados, por que seus fanzines ficam no navegador, o que o login opcional com o Google armazena e como exercer seus direitos.",
       "imageAlt": "Política de privacidade do Fanzines"
     },
-    "tag": "Atualizada · 8 de dezembro de 2026",
+    "tag": "Atualizada · 11 de dezembro de 2026",
     "title": "Política de\nprivacidade.",
     "lede": "Você pode usar o Fanzines sem criar conta e seus fanzines são montados direto no navegador. Aqui explicamos de forma simples quais poucos dados tratamos e por quê.",
     "summaryTitle": "Em resumo",
@@ -57,7 +57,7 @@
         "title": "Métricas, erros e serviços de terceiros",
         "p1": "Para entender o uso da ferramenta e corrigir falhas técnicas, o Fanzines usa um conjunto pequeno de serviços externos:",
         "items": {
-          "posthog": "PostHog (quando ativado): registra visualizações de página, eventos básicos do editor (como adicionar elementos ou exportar um PDF) e erros de JavaScript no cliente para correção de bugs. Ele roda apenas em memória (sem cookies nem armazenamento local de métricas), e gravação de sessão, autocaptura de cliques, mapas de calor e pesquisas ficam desativados.",
+          "posthog": "PostHog (quando ativado): registra visualizações de página, eventos básicos do editor (como adicionar elementos ou exportar um PDF), eventos de cadastro, login e logout, além de erros no cliente e no servidor para correção de bugs. No navegador, ele roda apenas em memória (sem cookies nem armazenamento local de métricas), e gravação de sessão, autocaptura de cliques, mapas de calor e pesquisas ficam desativados. Quando você está conectado, os eventos são associados a um identificador numérico interno da conta (sem enviar seu e-mail nem seu nome ao PostHog), e cabeçalhos de rastreamento da mesma origem correlacionam eventos do navegador e do servidor.",
           "google": "Google OAuth: atua somente quando você clica em «Continuar com o Google» para autenticar sua conta.",
           "fonts": "Google Fonts: carrega as fontes web usadas no editor e nas prévias de modelos (como Anton, Outfit, Special Elite, Syne, Playfair Display, EB Garamond, Newsreader, Space Grotesk e outras fontes do editor), enquanto as fontes principais da interface são auto-hospedadas; ao acessar essas telas, seu navegador realiza requisições padrão aos servidores de fontes do Google."
         },

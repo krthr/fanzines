@@ -16,14 +16,6 @@ Paths in this file are relative to the folder of this file.
 <!-- FLOW-SKILLS-END -->
 <!-- FLOW-PROJECT-FACTS-START -->[Project Facts]|stack: AdonisJS 7, Lucid 22, Inertia 5, Bouncer 4, Permissions 0, Inertia Vue 3, Edge 6, SQLite 13|packageManager: npm|node: >=24.0.0<!-- FLOW-PROJECT-FACTS-END -->
 
-## PostHog
-
-Use `hog`, the PostHog CLI, for PostHog tasks, such as querying data, managing feature flags, or uploading source maps.
-
-- `hog commands -o json` lists every command, with its options and the scopes it needs.
-- `hog skills search <keywords>` finds a step-by-step guide for a task, and `hog skills read <skill>` reads it.
-- When a command needs a login or a scope, its error names the `hog auth` command to run.
-
 <!-- posthog:setup:start -->
 ## PostHog
 

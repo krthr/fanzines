@@ -15,7 +15,7 @@
       "description": "Comment Fanzines traite vos données, pourquoi vos fanzines restent dans votre navigateur, ce que conserve la connexion Google optionnelle et comment exercer vos droits.",
       "imageAlt": "Politique de confidentialité de Fanzines"
     },
-    "tag": "Mise à jour · 8 décembre 2026",
+    "tag": "Mise à jour · 11 décembre 2026",
     "title": "Politique de\nconfidentialité.",
     "lede": "Vous pouvez utiliser Fanzines sans compte et vos fanzines sont assemblés directement dans votre navigateur. Voici clairement les rares données que nous traitons et pourquoi.",
     "summaryTitle": "En bref",
@@ -57,7 +57,7 @@
         "title": "Statistiques, erreurs et services tiers",
         "p1": "Pour comprendre l'utilisation de l'outil et corriger les bugs, Fanzines s'appuie sur un nombre limité de services tiers :",
         "items": {
-          "posthog": "PostHog (lorsqu'il est activé) : enregistre les pages vues, des événements basiques de l'éditeur (comme l'ajout d'éléments ou l'export PDF) et les erreurs JavaScript côté client pour les corriger. Il fonctionne uniquement en mémoire (sans cookies ni stockage local d'analyse), et l'enregistrement de session, la capture automatique des clics, les cartes de chaleur et les sondages sont désactivés.",
+          "posthog": "PostHog (lorsqu'il est activé) : enregistre les pages vues, des événements basiques de l'éditeur (comme l'ajout d'éléments ou l'export PDF), les événements d'inscription, de connexion et de déconnexion, ainsi que les erreurs côté client et côté serveur pour les corriger. Côté navigateur, il fonctionne uniquement en mémoire (sans cookies ni stockage local d'analyse), et l'enregistrement de session, la capture automatique des clics, les cartes de chaleur et les sondages sont désactivés. Lorsque vous êtes connecté, les événements sont associés à un identifiant numérique interne de compte (sans envoyer votre e-mail ni votre nom à PostHog), et des en-têtes de corrélation de même origine relient les événements du navigateur et du serveur.",
           "google": "Google OAuth : intervient uniquement lorsque vous cliquez sur « Continuer avec Google » pour vous authentifier.",
           "fonts": "Google Fonts : fournit les polices web utilisées dans l'éditeur et dans les aperçus de modèles (comme Anton, Outfit, Special Elite, Syne, Playfair Display, EB Garamond, Newsreader, Space Grotesk et d'autres polices de l'éditeur), tandis que les polices principales de l'interface sont auto-hébergées ; l'affichage de ces vues implique des requêtes standard de votre navigateur vers les serveurs de polices de Google."
         },

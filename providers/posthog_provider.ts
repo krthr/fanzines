@@ -26,21 +26,21 @@ export default class PostHogProvider {
       return
     }
 
+    if (!posthogConfig.projectToken && !posthogConfig.host) {
+      return
+    }
+
     if (!posthogConfig.projectToken) {
-      if (this.#app.inDev) {
-        logger.warn(
-          'POSTHOG_PROJECT_TOKEN variable required by PostHog is missing or un-configured, this causes events to be silently missed. This error stops appearing once POSTHOG_PROJECT_TOKEN is configured'
-        )
-      }
+      logger.warn(
+        'POSTHOG_HOST is set but POSTHOG_PROJECT_TOKEN is missing; PostHog server tracking is disabled until both are configured'
+      )
       return
     }
 
     if (!posthogConfig.host) {
-      if (this.#app.inDev) {
-        logger.warn(
-          'POSTHOG_HOST variable required by PostHog is missing or un-configured, this causes events to be silently missed. This error stops appearing once POSTHOG_HOST is configured'
-        )
-      }
+      logger.warn(
+        'POSTHOG_PROJECT_TOKEN is set but POSTHOG_HOST is missing; PostHog server tracking is disabled until both are configured'
+      )
       return
     }
 
