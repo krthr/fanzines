@@ -25,7 +25,7 @@ const emit = defineEmits<{
 
 const PAGE_RATIO = PAGE_H / PAGE_W
 const MIN_PAGE_WIDTH = 120
-const MAX_PAGE_WIDTH_DESKTOP = 420
+const MAX_PAGE_WIDTH_DESKTOP = 480
 const MAX_PAGE_WIDTH_MOBILE = 260
 
 const { t } = useI18n()
@@ -242,6 +242,7 @@ function choosePage(pageId: PageId) {
 <style scoped>
 .reader {
   display: flex;
+  flex: 1;
   width: 100%;
   height: 100%;
   min-width: 0;
@@ -253,11 +254,13 @@ function choosePage(pageId: PageId) {
 }
 
 .reader.is-compact {
+  flex: none;
   height: auto;
   gap: 14px;
 }
 
 .reader-stage {
+  position: relative;
   display: flex;
   width: 100%;
   min-width: 0;
@@ -265,7 +268,6 @@ function choosePage(pageId: PageId) {
   flex: 1;
   align-items: center;
   justify-content: center;
-  padding: 6px 10px 12px 6px;
   touch-action: pan-y;
 }
 
@@ -275,10 +277,17 @@ function choosePage(pageId: PageId) {
 }
 
 .reader-viewport {
+  position: absolute;
+  inset: 6px 10px 12px 6px;
   display: flex;
   align-items: center;
   justify-content: center;
   perspective: 1400px;
+}
+
+.reader.is-compact .reader-viewport {
+  position: static;
+  inset: auto;
 }
 
 .book {
