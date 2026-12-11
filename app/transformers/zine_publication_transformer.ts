@@ -12,7 +12,7 @@ export default class ZinePublicationTransformer extends BaseTransformer<ZinePubl
   toObject({ i18n }: HttpContext) {
     const baseUrl = env.get('APP_URL').replace(/\/+$/, '')
     const publicId = this.resource.publicId
-    const version = this.resource.publishedVersion
+    const cacheToken = this.resource.cacheToken()
 
     return {
       ...this.pick(this.resource, [
@@ -36,8 +36,10 @@ export default class ZinePublicationTransformer extends BaseTransformer<ZinePubl
       isIndexable: this.resource.isIndexable(),
       sharePath: `/z/${publicId}`,
       shareUrl: `${baseUrl}/z/${publicId}`,
-      coverUrl: this.resource.coverKey ? `/z/${publicId}/cover?v=${version}` : null,
-      ogImageUrl: this.resource.ogImageKey ? `${baseUrl}/z/${publicId}/og.png?v=${version}` : null,
+      coverUrl: this.resource.coverKey ? `/z/${publicId}/cover?v=${cacheToken}` : null,
+      ogImageUrl: this.resource.ogImageKey
+        ? `${baseUrl}/z/${publicId}/og.png?v=${cacheToken}`
+        : null,
       publishedAt: {
         raw: this.resource.publishedAt.toISO(),
         formatted: i18n.formatDate(this.resource.publishedAt, { dateStyle: 'medium' }),

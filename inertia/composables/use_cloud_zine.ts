@@ -489,7 +489,11 @@ export function useCloudZine() {
 
     activeSavePromise = run()
     const ok = await activeSavePromise
-    if (ok && computeDocumentSignature(state.value) !== lastSavedSignature && saveStatus.value !== 'conflict') {
+    if (
+      ok &&
+      computeDocumentSignature(state.value) !== lastSavedSignature &&
+      saveStatus.value !== 'conflict'
+    ) {
       return saveToCloud({ silent: options.silent })
     }
     return ok

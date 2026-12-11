@@ -84,9 +84,6 @@ router
       .post('/zines/:zine_id/publication', [controllers.ZinePublications, 'store'])
       .use(zinePublishThrottle)
     router
-      .patch('/zines/:zine_id/publication', [controllers.ZinePublications, 'update'])
-      .use(zineWriteThrottle)
-    router
       .delete('/zines/:zine_id/publication', [controllers.ZinePublications, 'destroy'])
       .use(zineWriteThrottle)
   })

@@ -279,27 +279,33 @@ test.group('Cloud drafts and shareable digital zines', (group) => {
 
     const baseOrigin = new URL(editorPage.url()).origin
 
-    // Verify public reader headers, OG image, and noindex as anonymous request
+    const cacheToken = publication.cacheToken()
+
+    // Verify public reader headers, English locale, OG image, and noindex as anonymous request
     const anonReaderRes = await fetch(
       `${baseOrigin}${route('published_zines.show', { publicId: publication.publicId })}`
     )
     assert.equal(anonReaderRes.status, 200)
     assert.equal(anonReaderRes.headers.get('x-robots-tag'), 'noindex, nofollow')
     const html = await anonReaderRes.text()
+    assert.include(html, 'lang="en"')
     assert.include(html, 'Riso Dreams')
     assert.notInclude(html, 'Riso Dreams Draft v2')
-    assert.include(html, `/z/${publication.publicId}/og.png?v=1`)
+    assert.include(html, `/z/${publication.publicId}/og.png?v=${cacheToken}`)
 
     const ogRes = await fetch(
-      `${baseOrigin}${route('published_zine_og_images', { publicId: publication.publicId })}?v=1`
+      `${baseOrigin}${route('published_zine_og_images', { publicId: publication.publicId })}?v=${cacheToken}`
     )
     assert.equal(ogRes.status, 200)
     assert.equal(ogRes.headers.get('content-type'), 'image/png')
+    assert.equal(ogRes.headers.get('cache-control'), 'public, max-age=31536000, immutable')
 
-    // Visit reader in browser: Print PDF visible, Download .fanzine hidden by default
+    // Visit reader in browser: English Print PDF visible, Download .fanzine hidden by default
     await editorPage.goto(route('published_zines.show', { publicId: publication.publicId }))
     await editorPage.assertVisible(editorPage.getByTestId('published-zine-reader'))
-    await editorPage.assertVisible(editorPage.getByTestId('reader-print-pdf-btn'))
+    await editorPage.assertVisible(
+      editorPage.getByRole('button', { name: 'Print PDF', exact: true })
+    )
     await editorPage.assertNotExists(editorPage.getByTestId('reader-download-fanzine-btn'))
 
     // Non-admin cannot access admin moderation
@@ -327,7 +333,7 @@ test.group('Cloud drafts and shareable digital zines', (group) => {
     assert.equal(takenDownReader.status, 410)
 
     const takenDownOg = await fetch(
-      `${baseOrigin}${route('published_zine_og_images', { publicId: publication.publicId })}?v=1`
+      `${baseOrigin}${route('published_zine_og_images', { publicId: publication.publicId })}?v=${cacheToken}`
     )
     assert.equal(takenDownOg.status, 410)
 
@@ -343,5 +349,90 @@ test.group('Cloud drafts and shareable digital zines', (group) => {
       }
     )
     assert.equal(republishRes.status(), 403)
+  })
+
+  test('supports opt-in Remix on shared reader, mobile Share menu, and conflict reload', async ({
+    visit,
+    route,
+    browserContext,
+    assert,
+    cleanup,
+  }) => {
+    drive.fake('fs')
+    cleanup(() => drive.restore('fs'))
+
+    const author = await UserFactory.merge({ fullName: 'Ada Ink' }).create()
+    await browserContext.loginAs(author)
+
+    const page = await visit(route('localized.zines.index', { locale: 'en' }))
+    const headers = await getXsrfHeader(browserContext)
+
+    // Create draft and publish with allowDownloadFanzine enabled
+    const createRes = await browserContext.request.post(urlFor.post('zines.store').url, {
+      headers,
+      data: {
+        title: 'Remixable Zine',
+        locale: 'en',
+        document: JSON.stringify(
+          createSampleZineDocument({ title: 'Remixable Zine', coverText: 'Remix Cover Text' })
+        ),
+      },
+    })
+    const created = (await createRes.json()) as { data: { id: number } }
+
+    const publishRes = await browserContext.request.post(
+      urlFor.post('zine_publications.store', { zine_id: created.data.id }).url,
+      {
+        headers,
+        data: { title: 'Remixable Zine', allowDownloadFanzine: true },
+      }
+    )
+    assert.equal(publishRes.status(), 200)
+    const pubJson = (await publishRes.json()) as { data: { publicId: string } }
+
+    // Remix from /z/:publicId loads content into /en/editor
+    await page.setViewportSize({ width: 1280, height: 800 })
+    await page.goto(route('published_zines.show', { publicId: pubJson.data.publicId }))
+    await page.assertVisible(page.getByTestId('reader-download-fanzine-btn'))
+    await page.assertVisible(page.getByTestId('reader-remix-btn'))
+    await page.getByTestId('reader-remix-btn').click()
+    await page.assertPath(route('localized.editor', { locale: 'en' }))
+    await page.assertInputValue(page.getByTestId('editor-title-input'), 'Remixable Zine')
+    await page.assertVisible(page.getByText('1 of 8 pages', { exact: true }))
+
+    // Mobile viewport still exposes Share in File menu
+    await page.setViewportSize({ width: 390, height: 844 })
+    await page.goto(route('localized.zines.edit', { locale: 'en', id: created.data.id }))
+    await page.getByTestId('editor-file-menu').click()
+    await page.assertVisible(page.getByRole('menuitem', { name: 'Share', exact: true }))
+
+    // Conflict reload refreshes the editor with the newer server version
+    await page.setViewportSize({ width: 1280, height: 800 })
+    await page.goto(route('localized.zines.edit', { locale: 'en', id: created.data.id }))
+    await page.assertInputValue(page.getByTestId('editor-title-input'), 'Remixable Zine')
+
+    // Simulate another tab saving version 2 on the server
+    await browserContext.request.patch(urlFor.patch('zines.update', { id: created.data.id }).url, {
+      headers,
+      data: {
+        expectedVersion: 1,
+        title: 'Updated Elsewhere v2',
+        document: JSON.stringify(
+          createSampleZineDocument({
+            title: 'Updated Elsewhere v2',
+            coverText: 'Remix Cover Text',
+          })
+        ),
+      },
+    })
+
+    // Trigger manual save from stale editor -> conflict modal -> click Reload latest
+    await page.getByTestId('editor-file-menu').click()
+    await page.getByRole('menuitem', { name: 'Save now', exact: true }).click()
+    await page.assertVisible(
+      page.getByRole('button', { name: 'Reload latest version', exact: true })
+    )
+    await page.getByRole('button', { name: 'Reload latest version', exact: true }).click()
+    await page.assertInputValue(page.getByTestId('editor-title-input'), 'Updated Elsewhere v2')
   })
 })

@@ -140,12 +140,6 @@ const routes = {
     tokens: [[0,"zines"],[1,"zine_id"],[0,"publication"]],
     types: placeholder as Registry['zine_publications.store']['types'],
   },
-  'zine_publications.update': {
-    methods: ["PATCH"],
-    pattern: '/zines/:zine_id/publication',
-    tokens: [[0,"zines"],[1,"zine_id"],[0,"publication"]],
-    types: placeholder as Registry['zine_publications.update']['types'],
-  },
   'zine_publications.destroy': {
     methods: ["DELETE"],
     pattern: '/zines/:zine_id/publication',

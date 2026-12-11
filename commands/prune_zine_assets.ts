@@ -38,10 +38,18 @@ export default class PruneZineAssets extends BaseCommand {
     if (!this.dryRun) {
       for (const asset of orphans) {
         try {
+          const deleted = await ZineAsset.query()
+            .where('id', asset.id)
+            .withScopes((scopes) => scopes.orphanedBefore(cutoff))
+            .delete()
+          const affectedCount = Array.isArray(deleted) ? Number(deleted[0] ?? 0) : Number(deleted)
+          if (affectedCount === 0) {
+            continue
+          }
+
           if (await disk.exists(asset.storageKey)) {
             await disk.delete(asset.storageKey)
           }
-          await asset.delete()
           deletedCount += 1
           reclaimedBytes += asset.bytes
         } catch {

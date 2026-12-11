@@ -23,10 +23,3 @@ export const publishZineValidator = vine.create({
     })
     .optional(),
 })
-
-export const updateZinePublicationValidator = vine.create({
-  title: vine.string().trim().maxLength(MAX_TITLE_LENGTH).nullable().optional(),
-  description: vine.string().trim().maxLength(MAX_DESCRIPTION_LENGTH).nullable().optional(),
-  authorName: vine.string().trim().maxLength(MAX_AUTHOR_NAME_LENGTH).nullable().optional(),
-  allowDownloadFanzine: vine.boolean().optional(),
-})

@@ -24,7 +24,7 @@ export default class PublishedZineCoversController {
       return response.status(404)
     }
 
-    const versionMatch = String(request.input('v', '')) === String(publication.publishedVersion)
+    const versionMatch = String(request.input('v', '')) === publication.cacheToken()
     const contentType = publication.coverKey.endsWith('.png') ? 'image/png' : 'image/webp'
     const stream = await disk.getStream(publication.coverKey)
 

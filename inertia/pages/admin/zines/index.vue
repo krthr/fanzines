@@ -27,6 +27,27 @@ const search = ref(props.filters.q)
 const statusFilter = ref(props.filters.status)
 const reasons = ref<Record<number, string>>({})
 
+function paginationQuery(targetPage: number): Record<string, string | number> {
+  return {
+    page: targetPage,
+    ...(props.filters.q ? { q: props.filters.q } : {}),
+    ...(props.filters.status !== 'all' ? { status: props.filters.status } : {}),
+  }
+}
+
+function statusBadge(pub: Data.ZinePublication.Variants['forModeration']): {
+  label: string
+  className: string
+} {
+  if (pub.isTakenDown) {
+    return { label: t('zines.status.takenDown'), className: 'is-danger' }
+  }
+  if (pub.isPubliclyReadable) {
+    return { label: t('zines.status.shared'), className: 'is-live' }
+  }
+  return { label: t('zines.status.unpublished'), className: 'is-draft' }
+}
+
 function applyFilters() {
   router.get(
     { route: 'zine_moderations.index' },
@@ -84,8 +105,8 @@ function applyFilters() {
           <div class="admin-row-main">
             <div class="admin-row-head">
               <h2>{{ pub.title || t('zines.untitled') }}</h2>
-              <span class="admin-badge" :class="pub.isTakenDown ? 'is-danger' : 'is-live'">
-                {{ pub.isTakenDown ? t('zines.status.takenDown') : pub.statusSlug }}
+              <span class="admin-badge" :class="statusBadge(pub).className">
+                {{ statusBadge(pub).label }}
               </span>
             </div>
 
@@ -151,6 +172,37 @@ function applyFilters() {
           </div>
         </article>
       </div>
+
+      <nav
+        v-if="publications.metadata.lastPage > 1"
+        class="admin-pagination"
+        :aria-label="t('zines.pagination.label')"
+      >
+        <Link
+          v-if="publications.metadata.currentPage > 1"
+          route="zine_moderations.index"
+          :qs="paginationQuery(publications.metadata.currentPage - 1)"
+          class="admin-btn"
+        >
+          {{ t('zines.pagination.previous') }}
+        </Link>
+        <span class="admin-page-indicator">
+          {{
+            t('zines.pagination.indicator', {
+              current: publications.metadata.currentPage,
+              total: publications.metadata.lastPage,
+            })
+          }}
+        </span>
+        <Link
+          v-if="publications.metadata.currentPage < publications.metadata.lastPage"
+          route="zine_moderations.index"
+          :qs="paginationQuery(publications.metadata.currentPage + 1)"
+          class="admin-btn"
+        >
+          {{ t('zines.pagination.next') }}
+        </Link>
+      </nav>
     </main>
 
     <SiteFooter />
@@ -289,6 +341,25 @@ function applyFilters() {
 .admin-badge.is-danger {
   background: #fef3f2;
   color: #b42318;
+}
+
+.admin-badge.is-draft {
+  background: var(--mc-surface);
+  color: var(--mc-muted);
+}
+
+.admin-pagination {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 14px;
+  margin-top: 28px;
+}
+
+.admin-page-indicator {
+  color: var(--mc-muted);
+  font-family: var(--mc-font-mono);
+  font-size: 13px;
 }
 
 .admin-meta {

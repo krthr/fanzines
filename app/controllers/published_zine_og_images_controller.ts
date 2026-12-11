@@ -23,7 +23,7 @@ export default class PublishedZineOgImagesController {
       return response.status(404)
     }
 
-    const versionMatch = String(request.input('v', '')) === String(publication.publishedVersion)
+    const versionMatch = String(request.input('v', '')) === publication.cacheToken()
     const contentType = publication.ogImageKey.endsWith('.jpg') ? 'image/jpeg' : 'image/png'
     const stream = await disk.getStream(publication.ogImageKey)
 

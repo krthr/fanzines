@@ -39,7 +39,6 @@ export interface ApiDefinition {
   }
   zinePublications: {
     store: typeof routes['zine_publications.store']
-    update: typeof routes['zine_publications.update']
     destroy: typeof routes['zine_publications.destroy']
   }
   publishedZines: {

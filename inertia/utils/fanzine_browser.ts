@@ -11,6 +11,7 @@ import {
   FanzineFileError,
   buildFanzineFilename,
   detectImageMime,
+  hasNonDefaultJpegOrientation,
   hydrateZineDocumentToState,
   packFanzineArchive,
   serializeZineStateToDocument,
@@ -68,67 +69,6 @@ function canvasToImageBytes(
       quality
     )
   })
-}
-
-export function hasNonDefaultJpegOrientation(bytes: Uint8Array): boolean {
-  if (bytes.byteLength < 14 || bytes[0] !== 0xff || bytes[1] !== 0xd8) {
-    return false
-  }
-
-  const view = new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength)
-  let offset = 2
-
-  while (offset + 4 <= bytes.byteLength) {
-    if (bytes[offset] !== 0xff) break
-    while (offset < bytes.byteLength && bytes[offset] === 0xff) {
-      offset += 1
-    }
-    if (offset >= bytes.byteLength) break
-    const marker = bytes[offset]
-    offset += 1
-
-    if (marker === 0xda || marker === 0xd9) break
-    if (marker === 0x01 || (marker >= 0xd0 && marker <= 0xd7)) continue
-    if (offset + 2 > bytes.byteLength) break
-
-    const segmentLength = view.getUint16(offset, false)
-    const segmentEnd = offset + segmentLength
-    if (segmentLength < 2 || segmentEnd > bytes.byteLength) break
-
-    if (
-      marker === 0xe1 &&
-      segmentLength >= 16 &&
-      bytes[offset + 2] === 0x45 && // E
-      bytes[offset + 3] === 0x78 && // x
-      bytes[offset + 4] === 0x69 && // i
-      bytes[offset + 5] === 0x66 && // f
-      bytes[offset + 6] === 0x00 &&
-      bytes[offset + 7] === 0x00
-    ) {
-      const tiffStart = offset + 8
-      const isLittleEndian = bytes[tiffStart] === 0x49 && bytes[tiffStart + 1] === 0x49
-      const isBigEndian = bytes[tiffStart] === 0x4d && bytes[tiffStart + 1] === 0x4d
-      if ((isLittleEndian || isBigEndian) && view.getUint16(tiffStart + 2, isLittleEndian) === 42) {
-        const ifdOffset = view.getUint32(tiffStart + 4, isLittleEndian)
-        const ifdStart = tiffStart + ifdOffset
-        if (ifdStart + 2 <= segmentEnd) {
-          const entryCount = view.getUint16(ifdStart, isLittleEndian)
-          for (let i = 0; i < entryCount; i++) {
-            const entryOffset = ifdStart + 2 + i * 12
-            if (entryOffset + 12 > segmentEnd) break
-            if (view.getUint16(entryOffset, isLittleEndian) === 0x0112) {
-              const orientation = view.getUint16(entryOffset + 8, isLittleEndian)
-              return orientation >= 2 && orientation <= 8
-            }
-          }
-        }
-      }
-    }
-
-    offset = segmentEnd
-  }
-
-  return false
 }
 
 // Rasterizes editor-accepted images whose raw format isn't in the .fanzine allowlist

@@ -26,7 +26,6 @@ export type ScannedRoutes = {
     'zine_assets.store': { paramsTuple?: []; params?: {} }
     'zine_assets.show': { paramsTuple: [ParamValue,ParamValue]; params: {'zine_id': ParamValue,'sha256': ParamValue} }
     'zine_publications.store': { paramsTuple: [ParamValue]; params: {'zine_id': ParamValue} }
-    'zine_publications.update': { paramsTuple: [ParamValue]; params: {'zine_id': ParamValue} }
     'zine_publications.destroy': { paramsTuple: [ParamValue]; params: {'zine_id': ParamValue} }
     'published_zines.show': { paramsTuple: [ParamValue]; params: {'publicId': ParamValue} }
     'published_zine_assets.show': { paramsTuple: [ParamValue,ParamValue]; params: {'publicId': ParamValue,'sha256': ParamValue} }
@@ -127,7 +126,6 @@ export type ScannedRoutes = {
   }
   PATCH: {
     'zines.update': { paramsTuple: [ParamValue]; params: {'id': ParamValue} }
-    'zine_publications.update': { paramsTuple: [ParamValue]; params: {'zine_id': ParamValue} }
   }
 }
 declare module '@adonisjs/core/types/http' {

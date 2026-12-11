@@ -139,6 +139,16 @@ export default class ZinesController {
         })
       }
 
+      const trxCountRow = await Zine.query({ client: trx })
+        .where('userId', user.id)
+        .count('* as total')
+        .first()
+      if (Number(trxCountRow?.$extras.total ?? 0) >= MAX_ZINES_PER_USER) {
+        throw new ZineQuotaExceededException(
+          i18n.t('zines.errors.maxZinesReached', { max: MAX_ZINES_PER_USER })
+        )
+      }
+
       const created = await Zine.create(
         {
           userId: user.id,

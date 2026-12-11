@@ -1,11 +1,14 @@
 import type { HttpContext } from '@adonisjs/core/http'
+import i18nManager from '@adonisjs/i18n/services/main'
 import ZinePublication from '#models/zine_publication'
 import ZinePolicy from '#policies/zine_policy'
 import env from '#start/env'
 import ZinePublicationTransformer from '#transformers/zine_publication_transformer'
+import { LOCALE_BY_CODE, type AppLocale } from '#values/locales'
 
 export default class PublishedZinesController {
-  async show({ bouncer, i18n, inertia, params, response }: HttpContext) {
+  async show(ctx: HttpContext) {
+    const { bouncer, inertia, params, response } = ctx
     // Global touch: public shareable reader resolves a zine by its unguessable publicId,
     // gated below by ZinePolicy.viewPublished (active snapshot, owner, or moderator).
     const publication = await ZinePublication.query()
@@ -19,19 +22,30 @@ export default class PublishedZinesController {
       return inertia.render('errors/not_found', {})
     }
 
+    if (publication.locale && publication.locale in LOCALE_BY_CODE) {
+      const pubLocale = publication.locale as AppLocale
+      ctx.i18n = i18nManager.locale(pubLocale)
+      if ('view' in ctx) {
+        ctx.view.share({
+          i18n: ctx.i18n,
+          locale: LOCALE_BY_CODE[pubLocale],
+        })
+      }
+    }
+
     if (!publication.isIndexable()) {
       response.header('X-Robots-Tag', 'noindex, nofollow')
     }
 
     const baseUrl = env.get('APP_URL').replace(/\/+$/, '')
-    const fallbackTitle = i18n.t('zines.untitled')
+    const fallbackTitle = ctx.i18n.t('zines.untitled')
     const displayTitle = publication.title.trim() || fallbackTitle
     const ogTitle = `${displayTitle} | Fanzines`
     const ogDescription =
       publication.description?.trim() ||
-      i18n.t('reader.seo.defaultDescription', { title: displayTitle })
+      ctx.i18n.t('reader.seo.defaultDescription', { title: displayTitle })
     const ogImage = publication.ogImageKey
-      ? `${baseUrl}/z/${publication.publicId}/og.png?v=${publication.publishedVersion}`
+      ? `${baseUrl}/z/${publication.publicId}/og.png?v=${publication.cacheToken()}`
       : `${baseUrl}/images/og-fanzines.webp`
 
     return inertia.render(

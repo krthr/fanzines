@@ -294,19 +294,6 @@ export interface Registry {
       rawResponse: ExtractRawResponse<Awaited<ReturnType<import('#controllers/zine_publications_controller').default['store']>>> | { status: 422; response: { errors: SimpleError[] } }
     }
   }
-  'zine_publications.update': {
-    methods: ["PATCH"]
-    pattern: '/zines/:zine_id/publication'
-    types: {
-      body: ExtractBody<InferInput<(typeof import('#validators/zine_publication').updateZinePublicationValidator)>>
-      paramsTuple: [ParamValue]
-      params: { zine_id: ParamValue }
-      query: ExtractQuery<InferInput<(typeof import('#validators/zine_publication').updateZinePublicationValidator)>>
-      response: ExtractResponse<Awaited<ReturnType<import('#controllers/zine_publications_controller').default['update']>>>
-      errorResponse: ExtractErrorResponse<Awaited<ReturnType<import('#controllers/zine_publications_controller').default['update']>>> | { status: 422; response: { errors: SimpleError[] } }
-      rawResponse: ExtractRawResponse<Awaited<ReturnType<import('#controllers/zine_publications_controller').default['update']>>> | { status: 422; response: { errors: SimpleError[] } }
-    }
-  }
   'zine_publications.destroy': {
     methods: ["DELETE"]
     pattern: '/zines/:zine_id/publication'
