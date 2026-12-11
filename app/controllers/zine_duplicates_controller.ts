@@ -19,8 +19,7 @@ export default class ZineDuplicatesController {
     await bouncer.with(ZinePolicy).authorize('view', source)
     await bouncer.with(ZinePolicy).authorize('create')
 
-    const countRow = await user.related('zines').query().count('* as total').first()
-    if (Number(countRow?.$extras.total ?? 0) >= MAX_ZINES_PER_USER) {
+    if ((await Zine.countForUser(user.id)) >= MAX_ZINES_PER_USER) {
       throw new ZineQuotaExceededException(
         i18n.t('zines.errors.maxZinesReached', { max: MAX_ZINES_PER_USER })
       )
@@ -60,11 +59,7 @@ export default class ZineDuplicatesController {
         })
       }
 
-      const trxCountRow = await Zine.query({ client: trx })
-        .where('userId', user.id)
-        .count('* as total')
-        .first()
-      if (Number(trxCountRow?.$extras.total ?? 0) >= MAX_ZINES_PER_USER) {
+      if ((await Zine.countForUser(user.id, trx)) >= MAX_ZINES_PER_USER) {
         throw new ZineQuotaExceededException(
           i18n.t('zines.errors.maxZinesReached', { max: MAX_ZINES_PER_USER })
         )

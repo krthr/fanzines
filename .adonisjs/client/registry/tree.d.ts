@@ -35,7 +35,9 @@ export interface ApiDefinition {
   }
   zineAssets: {
     store: typeof routes['zine_assets.store']
-    show: typeof routes['zine_assets.show']
+  }
+  zineDraftAssets: {
+    show: typeof routes['zine_draft_assets.show']
   }
   zinePublications: {
     store: typeof routes['zine_publications.store']
@@ -51,8 +53,10 @@ export interface ApiDefinition {
     show: typeof routes['published_zine_covers.show']
   }
   publishedZineOgImages: typeof routes['published_zine_og_images']
+  adminZinePublications: {
+    index: typeof routes['admin_zine_publications.index']
+  }
   zineModerations: {
-    index: typeof routes['zine_moderations.index']
     store: typeof routes['zine_moderations.store']
   }
   localized: {

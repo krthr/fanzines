@@ -5,6 +5,8 @@ import drive from '@adonisjs/drive/services/main'
 import ZineAsset from '#models/zine_asset'
 import { DEFAULT_ORPHAN_GRACE_HOURS } from '#values/zine_limits'
 
+const PRUNE_BATCH_SIZE = 100
+
 export default class PruneZineAssets extends BaseCommand {
   static commandName = 'zines:prune-assets'
   static description = 'Delete unreferenced zine image assets older than the grace window'
@@ -26,46 +28,50 @@ export default class PruneZineAssets extends BaseCommand {
     const graceHours = Math.max(0, Number.isFinite(this.graceHours) ? this.graceHours : 24)
     const cutoff = DateTime.now().minus({ hours: graceHours })
 
-    const orphans = await ZineAsset.query()
-      .withScopes((scopes) => scopes.orphanedBefore(cutoff))
-      .orderBy('id', 'asc')
-
+    let orphanCount = 0
     let deletedCount = 0
     let reclaimedBytes = 0
     const failedKeys: string[] = []
-    const disk = drive.use()
 
-    if (!this.dryRun) {
-      for (const asset of orphans) {
-        try {
-          const deleted = await ZineAsset.query()
-            .where('id', asset.id)
-            .withScopes((scopes) => scopes.orphanedBefore(cutoff))
-            .delete()
-          const affectedCount = Array.isArray(deleted) ? Number(deleted[0] ?? 0) : Number(deleted)
-          if (affectedCount === 0) {
-            continue
-          }
+    if (this.dryRun) {
+      const totals = await ZineAsset.summarizeOrphansBefore(cutoff)
+      orphanCount = totals.count
+      reclaimedBytes = totals.totalBytes
+    } else {
+      const disk = drive.use()
+      let lastId = 0
 
-          if (await disk.exists(asset.storageKey)) {
-            await disk.delete(asset.storageKey)
+      while (true) {
+        const batch = await ZineAsset.listOrphansBeforeBatch(cutoff, lastId, PRUNE_BATCH_SIZE)
+        if (batch.length === 0) break
+
+        for (const asset of batch) {
+          lastId = asset.id
+          orphanCount += 1
+          try {
+            const removed = await ZineAsset.deleteIfOrphaned(asset.id, cutoff)
+            if (!removed) continue
+
+            if (await disk.exists(asset.storageKey)) {
+              await disk.delete(asset.storageKey)
+            }
+            deletedCount += 1
+            reclaimedBytes += asset.bytes
+          } catch {
+            failedKeys.push(asset.storageKey)
           }
-          deletedCount += 1
-          reclaimedBytes += asset.bytes
-        } catch {
-          failedKeys.push(asset.storageKey)
         }
+
+        if (batch.length < PRUNE_BATCH_SIZE) break
       }
     }
 
     const summary = {
       dryRun: this.dryRun === true,
       graceHours,
-      orphanCount: orphans.length,
+      orphanCount,
       deletedCount,
-      reclaimedBytes: this.dryRun
-        ? orphans.reduce((sum, asset) => sum + asset.bytes, 0)
-        : reclaimedBytes,
+      reclaimedBytes,
       failedCount: failedKeys.length,
     }
 

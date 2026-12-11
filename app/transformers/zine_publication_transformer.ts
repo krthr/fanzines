@@ -8,11 +8,15 @@ import { ZinePublicationStatusSlug } from '#values/zine_publication_status'
 import { ZineVisibilitySlug } from '#values/zine_visibility'
 
 export default class ZinePublicationTransformer extends BaseTransformer<ZinePublication> {
+  #cacheToken(): string {
+    return `${this.resource.publishedVersion}-${this.resource.publishedAt.toMillis()}`
+  }
+
   @inject()
   toObject({ i18n }: HttpContext) {
     const baseUrl = env.get('APP_URL').replace(/\/+$/, '')
     const publicId = this.resource.publicId
-    const cacheToken = this.resource.cacheToken()
+    const cacheToken = this.#cacheToken()
 
     return {
       ...this.pick(this.resource, [
@@ -49,18 +53,36 @@ export default class ZinePublicationTransformer extends BaseTransformer<ZinePubl
 
   @inject()
   forReader(ctx: HttpContext) {
-    const base = this.toObject(ctx)
+    const baseUrl = env.get('APP_URL').replace(/\/+$/, '')
+    const publicId = this.resource.publicId
+    const cacheToken = this.#cacheToken()
     const assetUrls: Record<string, string> = {}
 
     for (const sha256 of Object.keys(this.resource.document?.assets ?? {})) {
-      assetUrls[sha256] = `/z/${this.resource.publicId}/assets/${sha256}`
+      assetUrls[sha256] = `/z/${publicId}/assets/${sha256}`
     }
 
     const viewer = ctx.auth.user
     const canManage = Boolean(viewer && viewer.id === this.resource.userId)
 
     return {
-      ...base,
+      ...this.pick(this.resource, [
+        'zineId',
+        'publicId',
+        'title',
+        'description',
+        'authorName',
+        'locale',
+        'allowDownloadFanzine',
+      ]),
+      isPubliclyReadable: this.resource.isPubliclyReadable(),
+      isTakenDown: this.resource.isTakenDown(),
+      isIndexable: this.resource.isIndexable(),
+      shareUrl: `${baseUrl}/z/${publicId}`,
+      coverUrl: this.resource.coverKey ? `/z/${publicId}/cover?v=${cacheToken}` : null,
+      ogImageUrl: this.resource.ogImageKey
+        ? `${baseUrl}/z/${publicId}/og.png?v=${cacheToken}`
+        : null,
       document: this.resource.document,
       assetUrls,
       canManage,
@@ -71,9 +93,21 @@ export default class ZinePublicationTransformer extends BaseTransformer<ZinePubl
   forModeration(ctx: HttpContext) {
     const base = this.toObject(ctx)
     const moderatedAt = this.resource.moderatedAt
+    const statusKind = this.resource.isTakenDown()
+      ? ('danger' as const)
+      : this.resource.isPubliclyReadable()
+        ? ('live' as const)
+        : ('draft' as const)
+    const statusLabel = this.resource.isTakenDown()
+      ? ctx.i18n.t('zines.status.takenDown')
+      : this.resource.isPubliclyReadable()
+        ? ctx.i18n.t('zines.status.shared')
+        : ctx.i18n.t('zines.status.unpublished')
 
     return {
       ...base,
+      statusKind,
+      statusLabel,
       author: UserTransformer.transform(this.whenLoaded(this.resource.user)),
       moderatedAt: moderatedAt
         ? {

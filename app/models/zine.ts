@@ -1,5 +1,6 @@
 import { DateTime } from 'luxon'
 import { belongsTo, column, hasOne, scope } from '@adonisjs/lucid/orm'
+import type { TransactionClientContract } from '@adonisjs/lucid/types/database'
 import type { BelongsTo, HasOne } from '@adonisjs/lucid/types/relations'
 import { ZineSchema } from '#database/schema'
 import User from '#models/user'
@@ -25,6 +26,12 @@ export default class Zine extends ZineSchema {
   static forUser = scope((query, userId: number) => {
     query.where('userId', userId)
   })
+
+  static async countForUser(userId: number, client?: TransactionClientContract): Promise<number> {
+    const query = client ? Zine.query({ client }) : Zine.query()
+    const row = await query.where('userId', userId).count('* as total').first()
+    return Number(row?.$extras.total ?? 0)
+  }
 
   isPublished(): boolean {
     return this.publication?.status === ZinePublicationStatus.ACTIVE

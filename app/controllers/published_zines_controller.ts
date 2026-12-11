@@ -44,8 +44,9 @@ export default class PublishedZinesController {
     const ogDescription =
       publication.description?.trim() ||
       ctx.i18n.t('reader.seo.defaultDescription', { title: displayTitle })
+    const cacheToken = `${publication.publishedVersion}-${publication.publishedAt.toMillis()}`
     const ogImage = publication.ogImageKey
-      ? `${baseUrl}/z/${publication.publicId}/og.png?v=${publication.cacheToken()}`
+      ? `${baseUrl}/z/${publication.publicId}/og.png?v=${cacheToken}`
       : `${baseUrl}/images/og-fanzines.webp`
 
     return inertia.render(

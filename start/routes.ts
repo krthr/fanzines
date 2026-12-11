@@ -73,7 +73,7 @@ router
   .use([middleware.auth(), zineAssetUploadThrottle])
 
 router
-  .get('/zines/:zine_id/assets/:sha256', [controllers.ZineAssets, 'show'])
+  .get('/zines/:zine_id/assets/:sha256', [controllers.ZineDraftAssets, 'show'])
   .where('zine_id', router.matchers.number())
   .where('sha256', SHA256_MATCHER)
   .use(middleware.auth())
@@ -106,7 +106,7 @@ router
 // Admin moderation
 router
   .group(() => {
-    router.get('/zines', [controllers.ZineModerations, 'index'])
+    router.get('/zines', [controllers.AdminZinePublications, 'index'])
     router
       .post('/zines/:id/moderation', [controllers.ZineModerations, 'store'])
       .where('id', router.matchers.number())

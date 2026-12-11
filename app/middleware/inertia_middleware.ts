@@ -11,7 +11,7 @@ import { DEFAULT_LOCALE, LOCALES, LOCALE_BY_CODE, type AppLocale } from '#values
 const LEGAL_ROUTES = new Set(['privacy', 'terms', 'localized.privacy', 'localized.terms'])
 const TEMPLATES_ROUTES = new Set(['templates', 'localized.templates'])
 const GUIDE_ROUTES = new Set(['guide', 'localized.guide'])
-const ADMIN_ROUTES = new Set(['zine_moderations.index'])
+const ADMIN_ROUTES = new Set(['admin_zine_publications.index'])
 
 export default class InertiaMiddleware extends BaseInertiaMiddleware {
   share(ctx: HttpContext) {

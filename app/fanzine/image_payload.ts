@@ -60,16 +60,17 @@ export default class ImagePayload {
     }
 
     const dimensions = ImagePayload.#readDimensions(rawBytes, mimeType)
-    if (dimensions) {
-      if (
-        dimensions.width <= 0 ||
-        dimensions.height <= 0 ||
-        dimensions.width > maxEdgePx ||
-        dimensions.height > maxEdgePx ||
-        dimensions.width * dimensions.height > maxPixels
-      ) {
-        throw new InvalidZinePayloadException('Image dimensions exceed safe limits')
-      }
+    if (
+      !dimensions ||
+      dimensions.width <= 0 ||
+      dimensions.height <= 0 ||
+      dimensions.width > maxEdgePx ||
+      dimensions.height > maxEdgePx ||
+      dimensions.width * dimensions.height > maxPixels
+    ) {
+      throw new InvalidZinePayloadException(
+        dimensions ? 'Image dimensions exceed safe limits' : 'Could not verify image dimensions'
+      )
     }
 
     return new ImagePayload(rawBytes, mimeType, dimensions)
@@ -261,7 +262,65 @@ export default class ImagePayload {
       }
     }
 
+    if (mimeType === 'image/avif') {
+      return ImagePayload.#readAvifDimensions(bytes, view)
+    }
+
     return null
+  }
+
+  static #readAvifDimensions(
+    bytes: Uint8Array,
+    view: DataView
+  ): { width: number; height: number } | null {
+    const findMaxIspe = (start: number, end: number): { width: number; height: number } | null => {
+      let best: { width: number; height: number } | null = null
+      let offset = start
+
+      while (offset + 8 <= end) {
+        let boxSize = view.getUint32(offset, false)
+        const boxType = ImagePayload.#readAscii(bytes, offset + 4, 4)
+        let headerSize = 8
+
+        if (boxSize === 1) {
+          if (offset + 16 > end) break
+          const hi = view.getUint32(offset + 8, false)
+          const lo = view.getUint32(offset + 12, false)
+          boxSize = hi * 0x100000000 + lo
+          headerSize = 16
+        } else if (boxSize === 0) {
+          boxSize = end - offset
+        }
+
+        if (boxSize < headerSize || offset + boxSize > end) break
+        const bodyStart = offset + headerSize
+        const boxEnd = offset + boxSize
+
+        if (boxType === 'ispe' && bodyStart + 12 <= boxEnd) {
+          const width = view.getUint32(bodyStart + 4, false)
+          const height = view.getUint32(bodyStart + 8, false)
+          if (!best || width * height > best.width * best.height) {
+            best = { width, height }
+          }
+        } else if (boxType === 'meta' && bodyStart + 4 <= boxEnd) {
+          const nested = findMaxIspe(bodyStart + 4, boxEnd)
+          if (nested && (!best || nested.width * nested.height > best.width * best.height)) {
+            best = nested
+          }
+        } else if (boxType === 'iprp' || boxType === 'ipco') {
+          const nested = findMaxIspe(bodyStart, boxEnd)
+          if (nested && (!best || nested.width * nested.height > best.width * best.height)) {
+            best = nested
+          }
+        }
+
+        offset = boxEnd
+      }
+
+      return best
+    }
+
+    return findMaxIspe(0, bytes.byteLength)
   }
 
   // Losslessly strips APP1 (EXIF/GPS/XMP), APP13 (IPTC), and COM segments from JPEG.

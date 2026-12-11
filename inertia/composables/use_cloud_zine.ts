@@ -167,10 +167,9 @@ export function useCloudZine() {
   })
 
   function clearAutosaveTimer() {
-    if (autosaveTimer !== null && typeof window !== 'undefined') {
-      window.clearTimeout(autosaveTimer)
-      autosaveTimer = null
-    }
+    if (autosaveTimer === null || typeof window === 'undefined') return
+    window.clearTimeout(autosaveTimer)
+    autosaveTimer = null
   }
 
   function resetCloudContext() {
@@ -352,9 +351,8 @@ export function useCloudZine() {
     const targetPath = currentLocale.value?.isDefault
       ? `/zines/${zineId}/edit`
       : `/${locale.value}/zines/${zineId}/edit`
-    if (window.location.pathname !== targetPath) {
-      window.history.replaceState(window.history.state, '', targetPath)
-    }
+    if (window.location.pathname === targetPath) return
+    window.history.replaceState(window.history.state, '', targetPath)
   }
 
   async function saveToCloud(

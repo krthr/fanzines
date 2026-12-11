@@ -45,7 +45,12 @@ export default class extends BaseSchema {
       table.timestamp('updated_at').notNullable()
 
       table.index(['status', 'published_at'], 'zine_publications_status_published_idx')
+      table.index(['published_at'], 'zine_publications_published_at_idx')
     })
+
+    this.schema.raw(
+      'CREATE INDEX zine_publications_title_nocase_idx ON zine_publications (title COLLATE NOCASE)'
+    )
   }
 
   async down() {

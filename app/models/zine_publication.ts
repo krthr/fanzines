@@ -53,8 +53,4 @@ export default class ZinePublication extends ZinePublicationSchema {
   referencesAsset(sha256: string): boolean {
     return Object.hasOwn(this.document?.assets ?? {}, sha256)
   }
-
-  cacheToken(): string {
-    return `${this.publishedVersion}-${this.publishedAt.toMillis()}`
-  }
 }

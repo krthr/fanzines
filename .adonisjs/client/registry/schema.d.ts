@@ -268,7 +268,7 @@ export interface Registry {
       rawResponse: ExtractRawResponse<Awaited<ReturnType<import('#controllers/zine_assets_controller').default['store']>>> | { status: 422; response: { errors: SimpleError[] } }
     }
   }
-  'zine_assets.show': {
+  'zine_draft_assets.show': {
     methods: ["GET","HEAD"]
     pattern: '/zines/:zine_id/assets/:sha256'
     types: {
@@ -276,9 +276,9 @@ export interface Registry {
       paramsTuple: [ParamValue, ParamValue]
       params: { zine_id: ParamValue; sha256: ParamValue }
       query: {}
-      response: ExtractResponse<Awaited<ReturnType<import('#controllers/zine_assets_controller').default['show']>>>
-      errorResponse: ExtractErrorResponse<Awaited<ReturnType<import('#controllers/zine_assets_controller').default['show']>>>
-      rawResponse: ExtractRawResponse<Awaited<ReturnType<import('#controllers/zine_assets_controller').default['show']>>>
+      response: ExtractResponse<Awaited<ReturnType<import('#controllers/zine_draft_assets_controller').default['show']>>>
+      errorResponse: ExtractErrorResponse<Awaited<ReturnType<import('#controllers/zine_draft_assets_controller').default['show']>>>
+      rawResponse: ExtractRawResponse<Awaited<ReturnType<import('#controllers/zine_draft_assets_controller').default['show']>>>
     }
   }
   'zine_publications.store': {
@@ -359,17 +359,17 @@ export interface Registry {
       rawResponse: ExtractRawResponse<Awaited<ReturnType<import('#controllers/published_zine_og_images_controller').default['handle']>>>
     }
   }
-  'zine_moderations.index': {
+  'admin_zine_publications.index': {
     methods: ["GET","HEAD"]
     pattern: '/admin/zines'
     types: {
       body: {}
       paramsTuple: []
       params: {}
-      query: {}
-      response: ExtractResponse<Awaited<ReturnType<import('#controllers/zine_moderations_controller').default['index']>>>
-      errorResponse: ExtractErrorResponse<Awaited<ReturnType<import('#controllers/zine_moderations_controller').default['index']>>>
-      rawResponse: ExtractRawResponse<Awaited<ReturnType<import('#controllers/zine_moderations_controller').default['index']>>>
+      query: ExtractQueryForGet<InferInput<(typeof import('#validators/zine_moderation').listModerationPublicationsValidator)>>
+      response: ExtractResponse<Awaited<ReturnType<import('#controllers/admin_zine_publications_controller').default['index']>>>
+      errorResponse: ExtractErrorResponse<Awaited<ReturnType<import('#controllers/admin_zine_publications_controller').default['index']>>> | { status: 422; response: { errors: SimpleError[] } }
+      rawResponse: ExtractRawResponse<Awaited<ReturnType<import('#controllers/admin_zine_publications_controller').default['index']>>> | { status: 422; response: { errors: SimpleError[] } }
     }
   }
   'zine_moderations.store': {

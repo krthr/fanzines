@@ -128,11 +128,11 @@ const routes = {
     tokens: [[0,"zine-assets"]],
     types: placeholder as Registry['zine_assets.store']['types'],
   },
-  'zine_assets.show': {
+  'zine_draft_assets.show': {
     methods: ["GET","HEAD"],
     pattern: '/zines/:zine_id/assets/:sha256',
     tokens: [[0,"zines"],[1,"zine_id"],[0,"assets"],[1,"sha256"]],
-    types: placeholder as Registry['zine_assets.show']['types'],
+    types: placeholder as Registry['zine_draft_assets.show']['types'],
   },
   'zine_publications.store': {
     methods: ["POST"],
@@ -170,11 +170,11 @@ const routes = {
     tokens: [[0,"z"],[1,"publicId"],[0,"og.png"]],
     types: placeholder as Registry['published_zine_og_images']['types'],
   },
-  'zine_moderations.index': {
+  'admin_zine_publications.index': {
     methods: ["GET","HEAD"],
     pattern: '/admin/zines',
     tokens: [[0,"admin"],[0,"zines"]],
-    types: placeholder as Registry['zine_moderations.index']['types'],
+    types: placeholder as Registry['admin_zine_publications.index']['types'],
   },
   'zine_moderations.store': {
     methods: ["POST"],

@@ -35,22 +35,9 @@ function paginationQuery(targetPage: number): Record<string, string | number> {
   }
 }
 
-function statusBadge(pub: Data.ZinePublication.Variants['forModeration']): {
-  label: string
-  className: string
-} {
-  if (pub.isTakenDown) {
-    return { label: t('zines.status.takenDown'), className: 'is-danger' }
-  }
-  if (pub.isPubliclyReadable) {
-    return { label: t('zines.status.shared'), className: 'is-live' }
-  }
-  return { label: t('zines.status.unpublished'), className: 'is-draft' }
-}
-
 function applyFilters() {
   router.get(
-    { route: 'zine_moderations.index' },
+    { route: 'admin_zine_publications.index' },
     {
       ...(search.value.trim() ? { q: search.value.trim() } : {}),
       ...(statusFilter.value !== 'all' ? { status: statusFilter.value } : {}),
@@ -105,8 +92,8 @@ function applyFilters() {
           <div class="admin-row-main">
             <div class="admin-row-head">
               <h2>{{ pub.title || t('zines.untitled') }}</h2>
-              <span class="admin-badge" :class="statusBadge(pub).className">
-                {{ statusBadge(pub).label }}
+              <span class="admin-badge" :class="`is-${pub.statusKind}`">
+                {{ pub.statusLabel }}
               </span>
             </div>
 
@@ -180,7 +167,7 @@ function applyFilters() {
       >
         <Link
           v-if="publications.metadata.currentPage > 1"
-          route="zine_moderations.index"
+          route="admin_zine_publications.index"
           :qs="paginationQuery(publications.metadata.currentPage - 1)"
           class="admin-btn"
         >
@@ -196,7 +183,7 @@ function applyFilters() {
         </span>
         <Link
           v-if="publications.metadata.currentPage < publications.metadata.lastPage"
-          route="zine_moderations.index"
+          route="admin_zine_publications.index"
           :qs="paginationQuery(publications.metadata.currentPage + 1)"
           class="admin-btn"
         >

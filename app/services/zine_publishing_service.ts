@@ -66,27 +66,45 @@ export default class ZinePublishingService {
         await this.#deleteKeysQuietly(uploadedKeys)
       })
 
+      const current = await ZinePublication.query({ client: trx }).where('zineId', zine.id).first()
+      if (current?.isTakenDown()) {
+        throw new ZineTakenDownException()
+      }
+
       const now = DateTime.now()
       let publication: ZinePublication
 
-      if (existing) {
-        existing.useTransaction(trx)
-        existing.merge({
-          status: ZinePublicationStatus.ACTIVE,
-          visibility: input.visibility,
-          publishedVersion: zine.version,
-          title: input.title,
-          description: input.description,
-          authorName: input.authorName,
-          locale: zine.locale,
-          allowDownloadFanzine: input.allowDownloadFanzine,
-          document: zine.document,
-          coverKey: nextCoverKey,
-          ogImageKey: nextOgImageKey,
-          publishedAt: now,
-        })
-        await existing.save()
-        publication = existing
+      if (current) {
+        const updatedRows = await trx
+          .from('zine_publications')
+          .where('id', current.id)
+          .whereNot('status', ZinePublicationStatus.TAKEN_DOWN)
+          .update({
+            status: ZinePublicationStatus.ACTIVE,
+            visibility: input.visibility,
+            published_version: zine.version,
+            title: input.title,
+            description: input.description,
+            author_name: input.authorName,
+            locale: zine.locale,
+            allow_download_fanzine: input.allowDownloadFanzine,
+            document: JSON.stringify(zine.document),
+            cover_key: nextCoverKey,
+            og_image_key: nextOgImageKey,
+            published_at: now.toSQL(),
+            updated_at: now.toSQL(),
+          })
+
+        const affectedCount = Array.isArray(updatedRows)
+          ? Number(updatedRows[0] ?? 0)
+          : Number(updatedRows)
+        if (affectedCount === 0) {
+          throw new ZineTakenDownException()
+        }
+
+        publication = await ZinePublication.query({ client: trx })
+          .where('id', current.id)
+          .firstOrFail()
       } else {
         publication = await ZinePublication.create(
           {

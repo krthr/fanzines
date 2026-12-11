@@ -18,7 +18,7 @@ export default class PublishedZineAssetsController {
     }
 
     if (!publication.referencesAsset(params.sha256)) {
-      return response.notFound()
+      return response.status(404)
     }
 
     const asset = await ZineAsset.query()

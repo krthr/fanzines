@@ -19,7 +19,9 @@ test.group('Command zines:prune-assets', (group) => {
     return () => ace.ui.switchMode('normal')
   })
 
-  test('prunes only unreferenced assets older than the grace window', async ({ db }) => {
+  test('prunes only unreferenced assets older than the grace window and emits JSON summaries', async ({
+    db,
+  }) => {
     using fakeDisk = drive.fake('fs')
     const user = await UserFactory.create()
 
@@ -91,17 +93,37 @@ test.group('Command zines:prune-assets', (group) => {
       publishedAt: DateTime.now(),
     })
 
-    // Dry-run does not delete
+    // Dry-run reports aggregate totals without deleting
     const dryRun = await ace.create(PruneZineAssets, ['--dry-run', '--json'])
     await dryRun.exec()
     dryRun.assertSucceeded()
+    dryRun.assertLog(
+      JSON.stringify({
+        dryRun: true,
+        graceHours: 24,
+        orphanCount: 1,
+        deletedCount: 0,
+        reclaimedBytes: TINY_PNG_BYTES.byteLength,
+        failedCount: 0,
+      })
+    )
     await db.assertModelExists(orphanOld)
     fakeDisk.assertExists(orphanOld.storageKey)
 
-    // Actual run deletes only orphanOld
+    // Actual run deletes only orphanOld and emits matching JSON summary
     const command = await ace.create(PruneZineAssets, ['--grace-hours=24', '--json'])
     await command.exec()
     command.assertSucceeded()
+    command.assertLog(
+      JSON.stringify({
+        dryRun: false,
+        graceHours: 24,
+        orphanCount: 1,
+        deletedCount: 1,
+        reclaimedBytes: TINY_PNG_BYTES.byteLength,
+        failedCount: 0,
+      })
+    )
 
     await db.assertModelMissing(orphanOld)
     fakeDisk.assertMissing(orphanOld.storageKey)
@@ -112,5 +134,45 @@ test.group('Command zines:prune-assets', (group) => {
     fakeDisk.assertExists(orphanRecent.storageKey)
     fakeDisk.assertExists(usedInDraft.storageKey)
     fakeDisk.assertExists(usedInPub.storageKey)
+  })
+
+  test('reports failed deletions in JSON summary and exits non-zero', async () => {
+    using fakeDisk = drive.fake('fs')
+    const user = await UserFactory.create()
+
+    const orphan = await ZineAsset.create({
+      userId: user.id,
+      sha256: '5'.repeat(64),
+      storageKey: `zine-assets/${user.id}/${'5'.repeat(64)}.png`,
+      mimeType: 'image/png',
+      bytes: TINY_PNG_BYTES.byteLength,
+      createdAt: DateTime.now().minus({ hours: 48 }),
+    })
+    await drive.use().put(orphan.storageKey, TINY_PNG_BYTES)
+
+    const disk = drive.use()
+    const originalDelete = disk.delete.bind(disk)
+    disk.delete = async () => {
+      throw new Error('disk write error')
+    }
+
+    try {
+      const command = await ace.create(PruneZineAssets, ['--grace-hours=24', '--json'])
+      await command.exec()
+      command.assertFailed()
+      command.assertLog(
+        JSON.stringify({
+          dryRun: false,
+          graceHours: 24,
+          orphanCount: 1,
+          deletedCount: 0,
+          reclaimedBytes: 0,
+          failedCount: 1,
+        })
+      )
+      fakeDisk.assertExists(orphan.storageKey)
+    } finally {
+      disk.delete = originalDelete
+    }
   })
 })

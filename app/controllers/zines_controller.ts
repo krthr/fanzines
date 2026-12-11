@@ -30,6 +30,8 @@ export default class ZinesController {
     const page = filters.page ?? 1
     const perPage = filters.perPage ?? 18
 
+    inertia.encryptHistory()
+
     return inertia.render('zines/index', {
       zines: async () => {
         const paginator = await user
@@ -43,11 +45,10 @@ export default class ZinesController {
         return ZineTransformer.paginate(paginator.all(), paginator.getMeta())
       },
       quota: async () => {
-        const [countRow, usedBytes] = await Promise.all([
-          user.related('zines').query().count('* as total').first(),
+        const [usedZines, usedBytes] = await Promise.all([
+          Zine.countForUser(user.id),
           ZineAsset.totalBytesForUser(user.id),
         ])
-        const usedZines = Number(countRow?.$extras.total ?? 0)
 
         return {
           usedZines,
@@ -76,6 +77,8 @@ export default class ZinesController {
 
     await bouncer.with(ZinePolicy).authorize('view', zine)
 
+    inertia.encryptHistory()
+
     return inertia.render('editor', {
       zine: () => ZineTransformer.transform(zine).useVariant('forEditor'),
     })
@@ -87,8 +90,7 @@ export default class ZinesController {
 
     const payload = await request.validateUsing(createZineValidator)
 
-    const countRow = await user.related('zines').query().count('* as total').first()
-    const currentCount = Number(countRow?.$extras.total ?? 0)
+    const currentCount = await Zine.countForUser(user.id)
     if (currentCount >= MAX_ZINES_PER_USER) {
       throw new ZineQuotaExceededException(
         i18n.t('zines.errors.maxZinesReached', { max: MAX_ZINES_PER_USER })
@@ -139,11 +141,7 @@ export default class ZinesController {
         })
       }
 
-      const trxCountRow = await Zine.query({ client: trx })
-        .where('userId', user.id)
-        .count('* as total')
-        .first()
-      if (Number(trxCountRow?.$extras.total ?? 0) >= MAX_ZINES_PER_USER) {
+      if ((await Zine.countForUser(user.id, trx)) >= MAX_ZINES_PER_USER) {
         throw new ZineQuotaExceededException(
           i18n.t('zines.errors.maxZinesReached', { max: MAX_ZINES_PER_USER })
         )

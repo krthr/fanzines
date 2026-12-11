@@ -22,6 +22,7 @@ export default class extends BaseSchema {
       table.timestamp('created_at').notNullable()
 
       table.unique(['user_id', 'sha256'], { indexName: 'zine_assets_user_sha256_unique' })
+      table.index(['created_at', 'id'], 'zine_assets_created_id_idx')
     })
   }
 

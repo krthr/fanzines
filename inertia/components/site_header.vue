@@ -81,7 +81,7 @@ const user = computed(() => page.props.user)
 
             <Guard for="admin.moderateZines">
               <Link
-                route="zine_moderations.index"
+                route="admin_zine_publications.index"
                 class="mc-nav-link"
                 :class="{ 'is-active': active === 'admin' }"
                 :aria-current="active === 'admin' ? 'page' : undefined"
