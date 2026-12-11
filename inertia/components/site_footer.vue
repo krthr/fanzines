@@ -40,7 +40,7 @@ const { t } = useI18n()
         >
           Instagram
         </a>
-        <LocaleSwitch side="top" />
+        <LocaleSwitch variant="inline" />
       </div>
     </div>
   </footer>

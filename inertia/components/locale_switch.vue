@@ -10,11 +10,11 @@ const props = withDefaults(
   defineProps<{
     // The short language code ("ES") instead of its full name, for bars that are short of room.
     short?: boolean
-    side?: 'top' | 'bottom'
+    variant?: 'dropdown' | 'inline'
   }>(),
   {
     short: false,
-    side: 'bottom',
+    variant: 'dropdown',
   }
 )
 
@@ -45,7 +45,7 @@ const triggerAriaLabel = computed(() => {
 
 function linkAttrs(item: { code: string; language: string }) {
   return {
-    'role': 'menuitem',
+    'role': props.variant === 'dropdown' ? 'menuitem' : undefined,
     'hreflang': item.language,
     'lang': item.language,
     'aria-current': item.code === locale.value ? 'page' : undefined,
@@ -54,7 +54,25 @@ function linkAttrs(item: { code: string; language: string }) {
 </script>
 
 <template>
-  <DropdownMenu v-if="currentLocale" :side="props.side">
+  <nav
+    v-if="currentLocale && props.variant === 'inline'"
+    class="locale-inline"
+    :aria-label="t('app.languageLabel')"
+  >
+    <LocalizedLink
+      v-for="item in locales"
+      :key="item.code"
+      :to="currentTarget"
+      :locale="item.code"
+      class="locale-inline-link"
+      :class="{ 'is-active': item.code === locale }"
+      v-bind="linkAttrs(item)"
+    >
+      {{ props.short ? item.shortName : item.name }}
+    </LocalizedLink>
+  </nav>
+
+  <DropdownMenu v-else-if="currentLocale">
     <button
       type="button"
       class="locale-trigger"
@@ -114,5 +132,32 @@ function linkAttrs(item: { code: string; language: string }) {
 .locale-caret {
   width: 14px;
   height: 14px;
+}
+
+.locale-inline {
+  display: inline-flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 14px;
+}
+
+.locale-inline-link {
+  color: inherit;
+  transition: color 160ms ease;
+}
+
+.locale-inline-link:hover {
+  color: var(--mc-ink);
+}
+
+.locale-inline-link.is-active {
+  color: var(--mc-ink);
+  font-weight: 600;
+}
+
+.locale-inline-link:focus-visible {
+  outline: 2px solid var(--mc-accent);
+  outline-offset: 3px;
+  border-radius: 2px;
 }
 </style>
