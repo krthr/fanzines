@@ -105,6 +105,149 @@ test.group('Fanzines landing and locale switching', () => {
     await page.assertVisible(page.getByRole('link', { name: 'Criar meu fanzine', exact: true }))
   })
 
+  test('renders crawlable locale links in raw SSR HTML for {label}')
+    .with([
+      {
+        label: 'Spanish home',
+        path: '/',
+        activeLanguage: 'es-CO',
+        expectedLinks: [
+          { href: '/', language: 'es-CO' },
+          { href: '/en', language: 'en-US' },
+          { href: '/fr', language: 'fr-FR' },
+          { href: '/pt-br', language: 'pt-BR' },
+        ],
+      },
+      {
+        label: 'English home',
+        path: '/en',
+        activeLanguage: 'en-US',
+        expectedLinks: [
+          { href: '/', language: 'es-CO' },
+          { href: '/en', language: 'en-US' },
+          { href: '/fr', language: 'fr-FR' },
+          { href: '/pt-br', language: 'pt-BR' },
+        ],
+      },
+      {
+        label: 'templates',
+        path: '/templates',
+        activeLanguage: 'es-CO',
+        expectedLinks: [
+          { href: '/templates', language: 'es-CO' },
+          { href: '/en/templates', language: 'en-US' },
+          { href: '/fr/templates', language: 'fr-FR' },
+          { href: '/pt-br/templates', language: 'pt-BR' },
+        ],
+      },
+      {
+        label: 'privacy',
+        path: '/privacy',
+        activeLanguage: 'es-CO',
+        expectedLinks: [
+          { href: '/privacy', language: 'es-CO' },
+          { href: '/en/privacy', language: 'en-US' },
+          { href: '/fr/privacy', language: 'fr-FR' },
+          { href: '/pt-br/privacy', language: 'pt-BR' },
+        ],
+      },
+      {
+        label: 'terms',
+        path: '/terms',
+        activeLanguage: 'es-CO',
+        expectedLinks: [
+          { href: '/terms', language: 'es-CO' },
+          { href: '/en/terms', language: 'en-US' },
+          { href: '/fr/terms', language: 'fr-FR' },
+          { href: '/pt-br/terms', language: 'pt-BR' },
+        ],
+      },
+    ])
+    .run(async ({ browserContext, assert }, { path, activeLanguage, expectedLinks }) => {
+      const response = await browserContext.request.get(path)
+      assert.equal(response.status(), 200)
+
+      const html = await response.text()
+      const anchorTags = html.match(/<a\b[^>]*>/g) ?? []
+
+      for (const expected of expectedLinks) {
+        const match = anchorTags.find(
+          (tag) =>
+            tag.includes(`href="${expected.href}"`) &&
+            tag.includes(`hreflang="${expected.language}"`) &&
+            tag.includes(`lang="${expected.language}"`)
+        )
+
+        assert.exists(
+          match,
+          `Expected SSR <a href="${expected.href}" hreflang="${expected.language}" lang="${expected.language}"> on ${path}`
+        )
+
+        if (expected.language === activeLanguage) {
+          assert.include(match!, 'aria-current="page"')
+          continue
+        }
+
+        assert.notInclude(match!, 'aria-current="page"')
+      }
+    })
+
+  test('renders direct inline locale links in the footer and switches language without opening a dropdown', async ({
+    visit,
+    route,
+    assert,
+  }) => {
+    const page = await visit(route('home'))
+    const footerLocaleNav = page.locator('footer').getByRole('navigation', {
+      name: 'Idioma',
+      exact: true,
+    })
+
+    const spanishLink = footerLocaleNav.getByRole('link', { name: 'Español', exact: true })
+    const englishLink = footerLocaleNav.getByRole('link', { name: 'English', exact: true })
+    const frenchLink = footerLocaleNav.getByRole('link', { name: 'Français', exact: true })
+    const portugueseLink = footerLocaleNav.getByRole('link', {
+      name: 'Português (Brasil)',
+      exact: true,
+    })
+
+    await page.assertVisible(spanishLink)
+    await page.assertVisible(englishLink)
+    await page.assertVisible(frenchLink)
+    await page.assertVisible(portugueseLink)
+
+    assert.equal(await spanishLink.getAttribute('href'), '/')
+    assert.equal(await spanishLink.getAttribute('hreflang'), 'es-CO')
+    assert.equal(await spanishLink.getAttribute('lang'), 'es-CO')
+    assert.equal(await spanishLink.getAttribute('aria-current'), 'page')
+
+    assert.equal(await englishLink.getAttribute('href'), '/en')
+    assert.equal(await englishLink.getAttribute('hreflang'), 'en-US')
+    assert.equal(await englishLink.getAttribute('lang'), 'en-US')
+    assert.isNull(await englishLink.getAttribute('aria-current'))
+
+    assert.equal(await frenchLink.getAttribute('href'), '/fr')
+    assert.equal(await frenchLink.getAttribute('hreflang'), 'fr-FR')
+    assert.equal(await frenchLink.getAttribute('lang'), 'fr-FR')
+    assert.isNull(await frenchLink.getAttribute('aria-current'))
+
+    assert.equal(await portugueseLink.getAttribute('href'), '/pt-br')
+    assert.equal(await portugueseLink.getAttribute('hreflang'), 'pt-BR')
+    assert.equal(await portugueseLink.getAttribute('lang'), 'pt-BR')
+    assert.isNull(await portugueseLink.getAttribute('aria-current'))
+
+    await englishLink.click()
+    await page.assertPath(route('localized.home', { locale: 'en' }))
+    assert.equal(
+      await page
+        .locator('footer')
+        .getByRole('navigation', { name: 'Language', exact: true })
+        .getByRole('link', { name: 'English', exact: true })
+        .getAttribute('aria-current'),
+      'page'
+    )
+  })
+
   test('navigates from the landing page to the editor in the current language', async ({
     visit,
     route,
