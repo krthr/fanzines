@@ -270,7 +270,6 @@ const { t } = useI18n()
 <style scoped>
 .guide-page {
   display: flex;
-  min-width: 320px;
   min-height: 100dvh;
   flex-direction: column;
   overflow-x: clip;

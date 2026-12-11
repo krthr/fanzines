@@ -130,9 +130,33 @@ const steps = computed(() => ['design', 'review', finalStepKey.value] as const)
 }
 
 @media (max-width: 1023.98px) {
+  .steps {
+    max-width: 100%;
+    flex-wrap: wrap;
+    row-gap: 8px;
+  }
+
   .step + .step::before {
     width: 12px;
     margin: 0 0 0 8px;
+  }
+}
+
+@media (max-width: 480px) {
+  .steps {
+    width: 100%;
+    justify-content: space-between;
+    gap: 8px;
+  }
+
+  .step {
+    flex-direction: column;
+    text-align: center;
+    white-space: normal;
+  }
+
+  .step + .step::before {
+    display: none;
   }
 }
 </style>

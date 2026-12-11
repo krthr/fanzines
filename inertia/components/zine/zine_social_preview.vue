@@ -79,7 +79,7 @@ const slideScale = computed(() => {
   const { width, height } = stageSize
 
   if (props.compact) {
-    const availableWidth = Math.max(160, (width || 360) - ARROW_GUTTER_COMPACT)
+    const availableWidth = Math.max(160, width - ARROW_GUTTER_COMPACT)
     return Math.min(availableWidth / slideWidth, MAX_FRAME_HEIGHT_COMPACT / slideHeight)
   }
 
@@ -379,6 +379,7 @@ function choosePage(pageId: PageId) {
 
 .social.is-compact .slide-frame {
   border-radius: 8px;
+  transition-property: background-color;
   box-shadow:
     0 14px 32px rgb(7 18 15 / 38%),
     0 2px 6px rgb(7 18 15 / 20%);

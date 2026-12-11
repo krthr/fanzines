@@ -247,7 +247,11 @@ async function downloadBlankTemplate() {
       </section>
 
       <!-- Featured Cutting-Mat Banner -->
-      <section class="featured-band" aria-labelledby="featured-title">
+      <section
+        v-if="activeCategory === 'all'"
+        class="featured-band"
+        aria-labelledby="featured-title"
+      >
         <div class="band-inner">
           <div class="featured-mat">
             <div class="featured-copy">
@@ -477,7 +481,6 @@ async function downloadBlankTemplate() {
 <style scoped>
 .templates-page {
   display: flex;
-  min-width: 320px;
   min-height: 100dvh;
   flex-direction: column;
   overflow-x: clip;
@@ -1216,18 +1219,24 @@ async function downloadBlankTemplate() {
     gap: 14px;
   }
 
+  .filter-bar {
+    row-gap: 8px;
+  }
+
   .filter-tabs {
-    gap: 16px;
+    gap: 0 12px;
   }
 
   .filter-tab {
     display: inline-flex;
     min-height: 44px;
     align-items: center;
+    font-size: 14px;
   }
 
   .filter-meta {
-    padding-bottom: 12px;
+    order: -1;
+    padding-bottom: 0;
   }
 
   .blank-jump {
@@ -1259,7 +1268,7 @@ async function downloadBlankTemplate() {
   }
 
   .gallery-band {
-    padding-block: 40px 64px;
+    padding-block: 20px 64px;
   }
 
   .templates-grid {
