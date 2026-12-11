@@ -20,11 +20,10 @@ defineOptions({ layout: FanzinesLayout })
 
 const props = defineProps<{
   zines: Paginated<Data.Zine>
+  plan: Data.UserPlan
   quota: {
     usedZines: number
-    maxZines: number
     usedBytes: { raw: number; formatted: string }
-    maxBytes: { raw: number; formatted: string }
   }
 }>()
 
@@ -61,8 +60,8 @@ const isDeleteOpen = computed({
 })
 
 const storagePercent = computed(() => {
-  if (props.quota.maxBytes.raw <= 0) return 0
-  return Math.min(100, Math.round((props.quota.usedBytes.raw / props.quota.maxBytes.raw) * 100))
+  if (props.plan.maxBytes.raw <= 0) return 0
+  return Math.min(100, Math.round((props.quota.usedBytes.raw / props.plan.maxBytes.raw) * 100))
 })
 
 function openRename(zine: Data.Zine) {
@@ -161,9 +160,9 @@ function publicationBadge(zine: Data.Zine): { label: string; kind: string } {
               {{
                 t('zines.quota.summary', {
                   used: quota.usedZines,
-                  max: quota.maxZines,
+                  max: plan.maxZines,
                   bytes: quota.usedBytes.formatted,
-                  maxBytes: quota.maxBytes.formatted,
+                  maxBytes: plan.maxBytes.formatted,
                 })
               }}
             </span>

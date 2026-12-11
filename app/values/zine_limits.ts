@@ -1,5 +1,7 @@
-export const MAX_ZINES_PER_USER = 25
-export const MAX_ASSET_BYTES_PER_USER = 150 * 1024 * 1024
+export const FREE_MAX_ZINES_PER_USER = 10
+export const FREE_MAX_ASSET_BYTES_PER_USER = 50 * 1024 * 1024
+export const PRO_MAX_ZINES_PER_USER = 200
+export const PRO_MAX_ASSET_BYTES_PER_USER = 1024 * 1024 * 1024
 export const MAX_SINGLE_ASSET_BYTES = 15 * 1024 * 1024
 export const MAX_COVER_BYTES = 2 * 1024 * 1024
 export const MAX_OG_IMAGE_BYTES = 2 * 1024 * 1024

@@ -14,6 +14,7 @@ import Zine from '#models/zine'
 import ZineAsset from '#models/zine_asset'
 import ZinePublication from '#models/zine_publication'
 import { Roles } from '#values/roles'
+import { grantProAnnual } from '#tests/helpers/entitlement_fixtures'
 import { useFakeGoogleOAuth } from '#tests/helpers/fake_google_oauth'
 import { DIGITAL_LANDSCAPE_WIDTH_PT, inspectPdf } from '#tests/helpers/pdf_inspect'
 import {
@@ -607,6 +608,25 @@ test.group('Cloud drafts and shareable digital zines', (group) => {
     await page.goBack()
     await page.assertNotExists(page.getByTestId('editor-title-input'))
     await page.assertNotVisible(page.getByText('Secret Private Draft', { exact: true }))
+  })
+
+  test('renders Pro quota on My Fanzines and prevents recovering it via browser back after logout', async ({
+    visit,
+    route,
+    browserContext,
+  }) => {
+    const subscriber = await UserFactory.create()
+    await grantProAnnual(subscriber)
+    await browserContext.loginAs(subscriber)
+
+    const page = await visit(route('localized.zines.index', { locale: 'en' }))
+    await page.assertVisible(page.getByText('0/200 fanzines · 0B / 1GB', { exact: true }))
+
+    await page.getByRole('button', { name: 'Log out', exact: true }).click()
+    await page.assertVisible(page.getByRole('link', { name: 'Log in', exact: true }))
+
+    await page.goBack()
+    await page.assertNotVisible(page.getByText('0/200 fanzines · 0B / 1GB', { exact: true }))
   })
 
   test('serves only snapshot assets and cover publicly and returns 410 after takedown', async ({
