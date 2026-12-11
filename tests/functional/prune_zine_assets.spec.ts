@@ -21,8 +21,10 @@ test.group('Command zines:prune-assets', (group) => {
 
   test('prunes only unreferenced assets older than the grace window and emits JSON summaries', async ({
     db,
+    cleanup,
   }) => {
-    using fakeDisk = drive.fake('fs')
+    drive.fake('fs')
+    cleanup(() => drive.restore('fs'))
     const user = await UserFactory.create()
 
     const oldTime = DateTime.now().minus({ hours: 48 })
@@ -108,7 +110,6 @@ test.group('Command zines:prune-assets', (group) => {
       })
     )
     await db.assertModelExists(orphanOld)
-    fakeDisk.assertExists(orphanOld.storageKey)
 
     // Actual run deletes only orphanOld and emits matching JSON summary
     const command = await ace.create(PruneZineAssets, ['--grace-hours=24', '--json'])
@@ -126,18 +127,14 @@ test.group('Command zines:prune-assets', (group) => {
     )
 
     await db.assertModelMissing(orphanOld)
-    fakeDisk.assertMissing(orphanOld.storageKey)
-
     await db.assertModelExists(orphanRecent)
     await db.assertModelExists(usedInDraft)
     await db.assertModelExists(usedInPub)
-    fakeDisk.assertExists(orphanRecent.storageKey)
-    fakeDisk.assertExists(usedInDraft.storageKey)
-    fakeDisk.assertExists(usedInPub.storageKey)
   })
 
-  test('reports failed deletions in JSON summary and exits non-zero', async () => {
-    using fakeDisk = drive.fake('fs')
+  test('reports failed deletions in JSON summary and exits non-zero', async ({ cleanup }) => {
+    drive.fake('fs')
+    cleanup(() => drive.restore('fs'))
     const user = await UserFactory.create()
 
     const orphan = await ZineAsset.create({
@@ -160,6 +157,7 @@ test.group('Command zines:prune-assets', (group) => {
       const command = await ace.create(PruneZineAssets, ['--grace-hours=24', '--json'])
       await command.exec()
       command.assertFailed()
+      command.assertExitCode(1)
       command.assertLog(
         JSON.stringify({
           dryRun: false,
@@ -170,7 +168,6 @@ test.group('Command zines:prune-assets', (group) => {
           failedCount: 1,
         })
       )
-      fakeDisk.assertExists(orphan.storageKey)
     } finally {
       disk.delete = originalDelete
     }

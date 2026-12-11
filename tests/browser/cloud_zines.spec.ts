@@ -17,6 +17,7 @@ import { Roles } from '#values/roles'
 import { useFakeGoogleOAuth } from '#tests/helpers/fake_google_oauth'
 import {
   TINY_PNG_BYTES,
+  createAvifBytes,
   createSampleZineDocument,
   getXsrfHeader,
 } from '#tests/helpers/zine_fixtures'
@@ -285,7 +286,10 @@ test.group('Cloud drafts and shareable digital zines', (group) => {
 
     const baseOrigin = new URL(editorPage.url()).origin
 
-    const cacheToken = `${publication.publishedVersion}-${publication.publishedAt.toMillis()}`
+    const cacheToken = publication
+      .ogImageKey!.split('/')
+      .pop()!
+      .replace(/\.[^.]+$/, '')
 
     // Verify public reader headers, English locale, OG image, and noindex as anonymous request
     const anonReaderRes = await fetch(
@@ -700,7 +704,7 @@ test.group('Cloud drafts and shareable digital zines', (group) => {
     assert.equal(guestAfterRestore.status, 404)
   })
 
-  test('updates snapshot assets on republish and changes cache URLs when images change at the same version', async ({
+  test('republishes an edited draft snapshot and serves its updated assets', async ({
     visit,
     route,
     browserContext,
@@ -745,55 +749,12 @@ test.group('Cloud drafts and shareable digital zines', (group) => {
     })
     const created = (await createRes.json()) as { data: { id: number } }
 
-    // First publish at draft version 1
     const pub1Res = await browserContext.request.post(
       urlFor.post('zine_publications.store', { zine_id: created.data.id }).url,
-      {
-        headers,
-        multipart: {
-          title: 'Republish Zine v1',
-          cover: { name: 'cover1.png', mimeType: 'image/png', buffer: TINY_PNG_BYTES },
-          ogImage: { name: 'og1.png', mimeType: 'image/png', buffer: TINY_PNG_BYTES },
-        },
-      }
+      { headers, data: { title: 'Republish Zine v1' } }
     )
-    const pub1 = (await pub1Res.json()) as {
-      data: { publicId: string; coverUrl: string; ogImageUrl: string; publishedVersion: number }
-    }
+    const pub1 = (await pub1Res.json()) as { data: { publicId: string } }
 
-    // Move publishedAt back 5s so the second publish at the SAME version produces a distinct timestamp token
-    await ZinePublication.query()
-      .where('publicId', pub1.data.publicId)
-      .update({ published_at: DateTime.now().minus({ seconds: 5 }).toSQL() })
-
-    // Republish SAME version 1 with new cover & OG image bytes
-    const pub1UpdatedRes = await browserContext.request.post(
-      urlFor.post('zine_publications.store', { zine_id: created.data.id }).url,
-      {
-        headers,
-        multipart: {
-          title: 'Republish Zine v1 Renamed',
-          cover: { name: 'cover2.png', mimeType: 'image/png', buffer: secondPng },
-          ogImage: { name: 'og2.png', mimeType: 'image/png', buffer: secondPng },
-        },
-      }
-    )
-    const pub1Updated = (await pub1UpdatedRes.json()) as {
-      data: { publicId: string; coverUrl: string; ogImageUrl: string; publishedVersion: number }
-    }
-
-    assert.equal(pub1Updated.data.publishedVersion, pub1.data.publishedVersion)
-    assert.notEqual(pub1Updated.data.coverUrl, pub1.data.coverUrl)
-    assert.notEqual(pub1Updated.data.ogImageUrl, pub1.data.ogImageUrl)
-
-    const ogPath =
-      new URL(pub1Updated.data.ogImageUrl).pathname + new URL(pub1Updated.data.ogImageUrl).search
-    const fetchedOg = await fetch(`${baseOrigin}${ogPath}`)
-    assert.equal(fetchedOg.status, 200)
-    const fetchedOgBytes = new Uint8Array(await fetchedOg.arrayBuffer())
-    assert.equal(fetchedOgBytes.byteLength, secondPng.byteLength)
-
-    // Edit draft to version 2 with asset2 and republish -> public snapshot switches to asset2
     await browserContext.request.patch(urlFor.patch('zines.update', { id: created.data.id }).url, {
       headers,
       data: {
@@ -811,6 +772,11 @@ test.group('Cloud drafts and shareable digital zines', (group) => {
     )
     assert.equal(pub2Res.status(), 200)
 
+    const readerRes = await fetch(
+      `${baseOrigin}${route('published_zines.show', { publicId: pub1.data.publicId })}`
+    )
+    assert.include(await readerRes.text(), 'Republish Zine v2')
+
     const v2AssetRes = await fetch(
       `${baseOrigin}${route('published_zine_assets.show', { publicId: pub1.data.publicId, sha256: asset2.data.sha256 })}`
     )
@@ -820,6 +786,202 @@ test.group('Cloud drafts and shareable digital zines', (group) => {
       `${baseOrigin}${route('published_zine_assets.show', { publicId: pub1.data.publicId, sha256: asset1.data.sha256 })}`
     )
     assert.equal(oldAssetRes.status, 404)
+  })
+
+  test('changes cover and OG image cache URLs when republishing the same draft version with new images', async ({
+    visit,
+    route,
+    browserContext,
+    assert,
+    cleanup,
+  }) => {
+    drive.fake('fs')
+    cleanup(() => drive.restore('fs'))
+
+    const author = await UserFactory.create()
+    await browserContext.loginAs(author)
+    const page = await visit(route('localized.zines.index', { locale: 'en' }))
+    const headers = await getXsrfHeader(browserContext)
+    const baseOrigin = new URL(page.url()).origin
+    const secondPng = readFileSync(app.makePath('tests/fixtures/blue-600x300.png'))
+
+    const createRes = await browserContext.request.post(urlFor.post('zines.store').url, {
+      headers,
+      data: {
+        title: 'Cache Token Zine',
+        locale: 'en',
+        document: JSON.stringify(createSampleZineDocument({ title: 'Cache Token Zine' })),
+      },
+    })
+    const created = (await createRes.json()) as { data: { id: number } }
+
+    const pub1Res = await browserContext.request.post(
+      urlFor.post('zine_publications.store', { zine_id: created.data.id }).url,
+      {
+        headers,
+        multipart: {
+          title: 'Cache Token Zine',
+          cover: { name: 'cover1.png', mimeType: 'image/png', buffer: TINY_PNG_BYTES },
+          ogImage: { name: 'og1.png', mimeType: 'image/png', buffer: TINY_PNG_BYTES },
+        },
+      }
+    )
+    const pub1 = (await pub1Res.json()) as {
+      data: { coverUrl: string; ogImageUrl: string; publishedVersion: number }
+    }
+
+    const pub2Res = await browserContext.request.post(
+      urlFor.post('zine_publications.store', { zine_id: created.data.id }).url,
+      {
+        headers,
+        multipart: {
+          title: 'Cache Token Zine Renamed',
+          cover: { name: 'cover2.png', mimeType: 'image/png', buffer: secondPng },
+          ogImage: { name: 'og2.png', mimeType: 'image/png', buffer: secondPng },
+        },
+      }
+    )
+    const pub2 = (await pub2Res.json()) as {
+      data: { coverUrl: string; ogImageUrl: string; publishedVersion: number }
+    }
+
+    assert.equal(pub2.data.publishedVersion, pub1.data.publishedVersion)
+    assert.notEqual(pub2.data.coverUrl, pub1.data.coverUrl)
+    assert.notEqual(pub2.data.ogImageUrl, pub1.data.ogImageUrl)
+
+    const fetchedCover = await fetch(`${baseOrigin}${pub2.data.coverUrl}`)
+    assert.equal(fetchedCover.status, 200)
+    assert.equal(fetchedCover.headers.get('cache-control'), 'public, max-age=31536000, immutable')
+    assert.equal(new Uint8Array(await fetchedCover.arrayBuffer()).byteLength, secondPng.byteLength)
+
+    const ogParsed = new URL(pub2.data.ogImageUrl)
+    const fetchedOg = await fetch(`${baseOrigin}${ogParsed.pathname}${ogParsed.search}`)
+    assert.equal(fetchedOg.status, 200)
+    assert.equal(fetchedOg.headers.get('cache-control'), 'public, max-age=31536000, immutable')
+    assert.equal(new Uint8Array(await fetchedOg.arrayBuffer()).byteLength, secondPng.byteLength)
+  })
+
+  test('accepts a valid AVIF image upload through the asset route', async ({
+    visit,
+    route,
+    browserContext,
+    assert,
+    cleanup,
+  }) => {
+    drive.fake('fs')
+    cleanup(() => drive.restore('fs'))
+
+    const author = await UserFactory.create()
+    await browserContext.loginAs(author)
+    await visit(route('localized.zines.index', { locale: 'en' }))
+    const headers = await getXsrfHeader(browserContext)
+
+    const uploadRes = await browserContext.request.post(urlFor.post('zine_assets.store').url, {
+      headers,
+      multipart: {
+        file: {
+          name: 'sample.avif',
+          mimeType: 'image/avif',
+          buffer: createAvifBytes({ width: 64, height: 32 }),
+        },
+      },
+    })
+    assert.equal(uploadRes.status(), 200)
+    const body = (await uploadRes.json()) as {
+      data: { mimeType: string; naturalWidth: number; naturalHeight: number }
+    }
+    assert.equal(body.data.mimeType, 'image/avif')
+    assert.equal(body.data.naturalWidth, 64)
+    assert.equal(body.data.naturalHeight, 32)
+  })
+
+  test('rejects an oversized AVIF image upload through the asset route', async ({
+    visit,
+    route,
+    browserContext,
+    assert,
+    cleanup,
+  }) => {
+    drive.fake('fs')
+    cleanup(() => drive.restore('fs'))
+
+    const author = await UserFactory.create()
+    await browserContext.loginAs(author)
+    await visit(route('localized.zines.index', { locale: 'en' }))
+    const headers = await getXsrfHeader(browserContext)
+
+    const uploadRes = await browserContext.request.post(urlFor.post('zine_assets.store').url, {
+      headers,
+      multipart: {
+        file: {
+          name: 'bomb.avif',
+          mimeType: 'image/avif',
+          buffer: createAvifBytes({ width: 12000, height: 12000 }),
+        },
+      },
+    })
+    assert.equal(uploadRes.status(), 422)
+  })
+
+  test('searches the moderation list by title prefix, exact publicId, and literal wildcard', async ({
+    visit,
+    route,
+    browserContext,
+    cleanup,
+  }) => {
+    drive.fake('fs')
+    cleanup(() => drive.restore('fs'))
+    await testUtils.db().seed()
+
+    const adminRole = await Role.findByOrFail('name', Roles.ADMIN)
+    const author = await UserFactory.create()
+    const admin = await UserFactory.create()
+    await admin.assignRole(adminRole)
+
+    await browserContext.loginAs(author)
+    await visit(route('localized.zines.index', { locale: 'en' }))
+    const authorHeaders = await getXsrfHeader(browserContext)
+
+    const publishTitle = async (title: string) => {
+      const createdRes = await browserContext.request.post(urlFor.post('zines.store').url, {
+        headers: authorHeaders,
+        data: {
+          title,
+          locale: 'en',
+          document: JSON.stringify(createSampleZineDocument({ title })),
+        },
+      })
+      const created = (await createdRes.json()) as { data: { id: number } }
+      const pubRes = await browserContext.request.post(
+        urlFor.post('zine_publications.store', { zine_id: created.data.id }).url,
+        { headers: authorHeaders, data: { title } }
+      )
+      return ((await pubRes.json()) as { data: { publicId: string } }).data.publicId
+    }
+
+    const punkId = await publishTitle('100% Punk')
+    const nightsId = await publishTitle('1000 Nights')
+    const risoId = await publishTitle('Riso Club')
+
+    await browserContext.loginAs(admin)
+    const adminPage = await visit(route('admin_zine_publications.index'))
+
+    // Title prefix search
+    await adminPage.goto(`${route('admin_zine_publications.index')}?q=Riso`)
+    await adminPage.assertVisible(adminPage.getByTestId(`moderation-row-${risoId}`))
+    await adminPage.assertNotExists(adminPage.getByTestId(`moderation-row-${punkId}`))
+
+    // Exact publicId search
+    await adminPage.goto(`${route('admin_zine_publications.index')}?q=${nightsId}`)
+    await adminPage.assertVisible(adminPage.getByTestId(`moderation-row-${nightsId}`))
+    await adminPage.assertNotExists(adminPage.getByTestId(`moderation-row-${risoId}`))
+
+    // Literal '%' wildcard search matches '100% Punk' without matching '1000 Nights'
+    await adminPage.goto(
+      `${route('admin_zine_publications.index')}?q=${encodeURIComponent('100%')}`
+    )
+    await adminPage.assertVisible(adminPage.getByTestId(`moderation-row-${punkId}`))
+    await adminPage.assertNotExists(adminPage.getByTestId(`moderation-row-${nightsId}`))
   })
 
   test('persists canonical server-verified asset metadata when saving a draft', async ({

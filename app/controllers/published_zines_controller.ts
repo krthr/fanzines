@@ -45,7 +45,10 @@ export default class PublishedZinesController {
       publication.description?.trim() ||
       ctx.i18n.t('reader.seo.defaultDescription', { title: displayTitle })
     const ogToken = publication.ogImageKey
-      ? publication.ogImageKey.split('/').pop()!.replace(/\.[^.]+$/, '')
+      ? publication.ogImageKey
+          .split('/')
+          .pop()!
+          .replace(/\.[^.]+$/, '')
       : null
     const ogImage = ogToken
       ? `${baseUrl}/z/${publication.publicId}/og.png?v=${ogToken}`

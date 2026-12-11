@@ -315,7 +315,10 @@ export default class ImagePayload {
           if (nested) {
             if (nested.width === 0 || nested.height === 0) return nested
             best = best
-              ? { width: Math.max(best.width, nested.width), height: Math.max(best.height, nested.height) }
+              ? {
+                  width: Math.max(best.width, nested.width),
+                  height: Math.max(best.height, nested.height),
+                }
               : nested
           }
         } else if (boxType === 'iprp' || boxType === 'ipco') {
@@ -323,7 +326,10 @@ export default class ImagePayload {
           if (nested) {
             if (nested.width === 0 || nested.height === 0) return nested
             best = best
-              ? { width: Math.max(best.width, nested.width), height: Math.max(best.height, nested.height) }
+              ? {
+                  width: Math.max(best.width, nested.width),
+                  height: Math.max(best.height, nested.height),
+                }
               : nested
           }
         }

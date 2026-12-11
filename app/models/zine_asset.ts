@@ -74,7 +74,9 @@ export default class ZineAsset extends ZineAssetSchema {
     cutoff: DateTime,
     afterId: number,
     limit: number
-  ): Promise<Array<{ id: number; userId: number; sha256: string; storageKey: string; bytes: number }>> {
+  ): Promise<
+    Array<{ id: number; userId: number; sha256: string; storageKey: string; bytes: number }>
+  > {
     const rows = await ZineAsset.query()
       .select('id', 'userId', 'sha256', 'storageKey', 'bytes')
       .where('createdAt', '<', cutoff.toSQL()!)

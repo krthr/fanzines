@@ -36,6 +36,28 @@ export function createJpegWithExifBytes(): Uint8Array {
   return new Uint8Array(Buffer.concat([Buffer.from([0xff, 0xd8]), app1, sof0, sosAndData, eoi]))
 }
 
+export function createAvifBytes(dims?: { width: number; height: number }): Buffer {
+  const buildBox = (type: string, body: Buffer) => {
+    const header = Buffer.alloc(8)
+    header.writeUInt32BE(8 + body.length, 0)
+    header.write(type, 4, 4, 'ascii')
+    return Buffer.concat([header, body])
+  }
+
+  const ftyp = buildBox('ftyp', Buffer.from('avif\0\0\0\0avifmif1', 'ascii'))
+  if (!dims) {
+    return ftyp
+  }
+
+  const ispeBody = Buffer.alloc(12)
+  ispeBody.writeUInt32BE(dims.width, 4)
+  ispeBody.writeUInt32BE(dims.height, 8)
+  const ipco = buildBox('ipco', buildBox('ispe', ispeBody))
+  const iprp = buildBox('iprp', ipco)
+  const meta = buildBox('meta', Buffer.concat([Buffer.alloc(4), iprp]))
+  return Buffer.concat([ftyp, meta])
+}
+
 export function createSampleZineDocument(
   options: {
     title?: string

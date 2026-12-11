@@ -9,7 +9,10 @@ import { ZineVisibilitySlug } from '#values/zine_visibility'
 
 export default class ZinePublicationTransformer extends BaseTransformer<ZinePublication> {
   #keyToken(storageKey: string): string {
-    return storageKey.split('/').pop()!.replace(/\.[^.]+$/, '')
+    return storageKey
+      .split('/')
+      .pop()!
+      .replace(/\.[^.]+$/, '')
   }
 
   @inject()

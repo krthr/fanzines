@@ -3,6 +3,7 @@ import FanzineDocument from '#fanzine/fanzine_document'
 import ImagePayload from '#fanzine/image_payload'
 import {
   TINY_PNG_BYTES,
+  createAvifBytes,
   createJpegWithExifBytes,
   createSampleZineDocument,
 } from '#tests/helpers/zine_fixtures'
@@ -83,42 +84,33 @@ test.group('ImagePayload', () => {
     assert.notInclude(Buffer.from(stripped.bytes()).toString('ascii'), 'FAKE_GPS_COORDINATES_42')
   })
 
-  test('verifies AVIF ispe dimensions and rejects oversized or unreadable images', ({ assert }) => {
-    const buildBox = (type: string, body: Buffer) => {
-      const header = Buffer.alloc(8)
-      header.writeUInt32BE(8 + body.length, 0)
-      header.write(type, 4, 4, 'ascii')
-      return Buffer.concat([header, body])
-    }
+  test('reads dimensions from a valid AVIF ispe box', ({ assert }) => {
+    const valid = ImagePayload.fromBytes(new Uint8Array(createAvifBytes({ width: 64, height: 32 })))
 
-    const buildAvif = (dims?: { width: number; height: number }) => {
-      const ftyp = buildBox('ftyp', Buffer.from('avif\0\0\0\0avifmif1', 'ascii'))
-      if (!dims) {
-        return new Uint8Array(ftyp)
-      }
-      const ispeBody = Buffer.alloc(12)
-      ispeBody.writeUInt32BE(dims.width, 4)
-      ispeBody.writeUInt32BE(dims.height, 8)
-      const ipco = buildBox('ipco', buildBox('ispe', ispeBody))
-      const iprp = buildBox('iprp', ipco)
-      const meta = buildBox('meta', Buffer.concat([Buffer.alloc(4), iprp]))
-      return new Uint8Array(Buffer.concat([ftyp, meta]))
-    }
-
-    const valid = ImagePayload.fromBytes(buildAvif({ width: 64, height: 32 }))
     assert.equal(valid.mimeType(), 'image/avif')
     assert.deepEqual(valid.dimensions(), { width: 64, height: 32 })
+  })
 
+  test('rejects an oversized AVIF exceeding safe dimensions', ({ assert }) => {
     assert.throws(
-      () => ImagePayload.fromBytes(buildAvif({ width: 12000, height: 12000 })),
+      () =>
+        ImagePayload.fromBytes(new Uint8Array(createAvifBytes({ width: 12000, height: 12000 }))),
       /Image dimensions exceed safe limits/
     )
+  })
 
-    assert.throws(() => ImagePayload.fromBytes(buildAvif()), /Could not verify image dimensions/)
+  test('rejects an AVIF whose dimensions cannot be verified', ({ assert }) => {
+    assert.throws(
+      () => ImagePayload.fromBytes(new Uint8Array(createAvifBytes())),
+      /Could not verify image dimensions/
+    )
+  })
 
+  test('rejects a truncated JPEG whose dimensions cannot be verified', ({ assert }) => {
     const truncatedJpeg = new Uint8Array([
       0xff, 0xd8, 0xff, 0xe0, 0x00, 0x10, 0x4a, 0x46, 0x49, 0x46, 0x00, 0x01, 0xff, 0xd9,
     ])
+
     assert.throws(() => ImagePayload.fromBytes(truncatedJpeg), /Could not verify image dimensions/)
   })
 })
