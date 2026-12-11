@@ -22,13 +22,16 @@ export default class PublishedZinesController {
       return inertia.render('errors/not_found', {})
     }
 
-    if (publication.locale && publication.locale in LOCALE_BY_CODE) {
-      const pubLocale = publication.locale as AppLocale
-      ctx.i18n = i18nManager.locale(pubLocale)
+    const pubLocaleMeta =
+      publication.locale && publication.locale in LOCALE_BY_CODE
+        ? LOCALE_BY_CODE[publication.locale as AppLocale]
+        : null
+    if (pubLocaleMeta) {
+      ctx.i18n = i18nManager.locale(pubLocaleMeta.code)
       if ('view' in ctx) {
         ctx.view.share({
           i18n: ctx.i18n,
-          locale: LOCALE_BY_CODE[pubLocale],
+          locale: pubLocaleMeta,
         })
       }
     }
@@ -50,9 +53,13 @@ export default class PublishedZinesController {
           .pop()!
           .replace(/\.[^.]+$/, '')
       : null
+    const fallbackOgImage =
+      !pubLocaleMeta || pubLocaleMeta.isDefault
+        ? `${baseUrl}/images/og-fanzines.png`
+        : `${baseUrl}/images/og-fanzines-${pubLocaleMeta.code}.png`
     const ogImage = ogToken
       ? `${baseUrl}/z/${publication.publicId}/og.png?v=${ogToken}`
-      : `${baseUrl}/images/og-fanzines.webp`
+      : fallbackOgImage
 
     return inertia.render(
       'zines/show',

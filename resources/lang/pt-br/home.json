@@ -1,8 +1,8 @@
 {
   "seo": {
     "title": "Criar fanzine online grátis em folha A4 (PDF)",
-    "description": "Crie um fanzine de 8 páginas online, grátis e sem cadastro. Adicione fotos e textos e baixe um PDF em folha A4 pronto para imprimir e dobrar.",
-    "socialDescription": "Crie um fanzine de 8 páginas online, grátis e sem cadastro, e baixe um PDF em folha A4 pronto para imprimir e dobrar.",
+    "description": "Crie um fanzine de 8 páginas online, grátis e sem cadastro. Exporte em PDF A4 para dobrar, PDF digital, carrossel social ou link de leitura compartilhável.",
+    "socialDescription": "Crie um fanzine de 8 páginas online sem cadastro: exporte em PDF A4 para dobrar, PDF digital, carrossel social ou link compartilhável.",
     "imageAlt": "Folha A4 de um fanzine de 8 páginas com guias de dobra e corte sobre a base de corte do Fanzines"
   },
   "anchors": {
@@ -141,22 +141,35 @@
     "list": {
       "guides": "Guias de corte e dobra",
       "collage": "Fotos, texto e colagem livre",
-      "pdf": "PDF pronto para imprimir",
-      "noAccount": "Sem conta, nada para instalar"
+      "pdf": "PDF em folha A4 pronto para imprimir e dobrar",
+      "digitalPdf": "PDF digital em ordem de leitura (páginas e páginas duplas)",
+      "socialCarousel": "Exportação de carrossel social em imagens PNG (ZIP)",
+      "fanzineFile": "Arquivos editáveis .fanzine para salvar e reabrir sem conta",
+      "cloudDrafts": "Rascunhos na nuvem opcionais com o Google",
+      "shareLink": "Links compartilháveis com leitor digital interativo",
+      "noAccount": "Grátis no navegador, sem cadastro obrigatório"
     }
   },
   "faq": {
     "title": "Antes de\ncomeçar.",
-    "sticker": "5 dúvidas, 5 respostas",
+    "sticker": "7 dúvidas, 7 respostas",
     "guideLink": "Ler o guia completo de impressão e dobra",
     "items": {
       "need": {
         "question": "Do que eu preciso?",
-        "answer": "Uma impressora A4 (em casa ou na gráfica), uma folha de papel e uma tesoura."
+        "answer": "Para ler ou compartilhar no digital, só o navegador. Para a versão em papel: uma impressora A4 (em casa ou na gráfica), uma folha de papel e uma tesoura."
+      },
+      "formats": {
+        "question": "Em quais formatos posso exportar ou compartilhar meu fanzine?",
+        "answer": "Você pode baixar um PDF em folha A4 com guias de corte e dobra para imprimir, um PDF digital em ordem de leitura (8 páginas ou 5 páginas duplas), um ZIP com 5 slides PNG para carrosséis nas redes ou um arquivo de projeto .fanzine editável. Com login opcional do Google, também dá para publicar um link compartilhável para leitura online."
       },
       "account": {
         "question": "Preciso criar uma conta?",
-        "answer": "Não. Basta abrir o editor e começar a criar."
+        "answer": "Não. Você abre o editor, cria e exporta grátis sem cadastro, e pode salvar seu projeto em um arquivo .fanzine no seu dispositivo. O login com o Google é opcional, apenas para guardar rascunhos na nuvem ou publicar um link compartilhável do fanzine digital."
+      },
+      "save": {
+        "question": "Posso salvar meu fanzine para continuar editando depois?",
+        "answer": "Sim. Seu fanzine é salvo automaticamente no navegador, você pode baixar um arquivo .fanzine para reabrir em qualquer dispositivo sem conta, ou entrar com o Google para manter vários rascunhos na nuvem."
       },
       "blackAndWhite": {
         "question": "Posso imprimir em preto e branco?",
@@ -174,7 +187,7 @@
   },
   "cta": {
     "title": "Uma folha A4 e uma impressora. Não precisa de mais nada.",
-    "lede": "Você faz as oito páginas na tela, baixa um PDF de uma única folha e dobra em casa. Depois deixa onde alguém possa encontrar.",
+    "lede": "Você faz as oito páginas na tela, baixa o PDF A4 para dobrar em casa ou exporta um PDF digital, um carrossel ou um link compartilhável. Depois deixa onde alguém possa encontrar.",
     "button": "Fazer meu fanzine",
     "printHouse": "Imprimir a folha da casa",
     "note": "Grátis, no navegador e sem precisar de conta.",

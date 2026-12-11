@@ -1,5 +1,5 @@
 {
-  "description": "Um editor no navegador para criar as oito páginas de um fanzine A4 dobrável e exportar em PDF pronto para imprimir.",
+  "description": "Editor no navegador para criar fanzines de 8 páginas e exportar em PDF A4 para imprimir, PDF digital, carrossel social, arquivo .fanzine ou link compartilhável.",
   "homeLabel": "Início do Fanzines",
   "languageLabel": "Idioma",
   "pwa": {

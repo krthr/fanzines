@@ -1,8 +1,8 @@
 {
   "seo": {
     "title": "Crea tu fanzine digital online gratis en hoja A4",
-    "description": "Diseña un fanzine digital de 8 páginas online, gratis y sin registro. Añade fotos y texto, y descarga un PDF en hoja A4 listo para imprimir y doblar.",
-    "socialDescription": "Un editor sencillo para diseñar, previsualizar, imprimir y doblar tu propio fanzine.",
+    "description": "Diseña un fanzine digital de 8 páginas online, gratis y sin registro. Exporta en PDF A4 para imprimir y doblar, PDF digital, carrusel o enlace compartible.",
+    "socialDescription": "Diseña un fanzine de 8 páginas en el navegador: imprime en hoja A4, exporta un PDF digital o carrusel, o compártelo con un enlace.",
     "imageAlt": "Pliego A4 de un fanzine de 8 páginas con guías de doblez y corte sobre la mesa de corte de Fanzines"
   },
   "anchors": {
@@ -141,22 +141,35 @@
     "list": {
       "guides": "Guías de corte y doblez",
       "collage": "Fotos, textos y collage libre",
-      "pdf": "PDF listo para imprimir",
-      "noAccount": "Sin cuentas ni instalaciones"
+      "pdf": "PDF en hoja A4 listo para imprimir y doblar",
+      "digitalPdf": "PDF digital en orden de lectura (páginas y dobles)",
+      "socialCarousel": "Exportación de carrusel social en imágenes PNG (ZIP)",
+      "fanzineFile": "Archivos editables .fanzine para guardar y reabrir sin cuenta",
+      "cloudDrafts": "Borradores en la nube opcionales con Google",
+      "shareLink": "Enlaces compartibles con lector digital interactivo",
+      "noAccount": "Gratis en el navegador, sin registro obligatorio"
     }
   },
   "faq": {
     "title": "Antes de\nempezar.",
-    "sticker": "5 dudas, 5 respuestas",
+    "sticker": "7 dudas, 7 respuestas",
     "guideLink": "Leer la guía completa de impresión y plegado",
     "items": {
       "need": {
         "question": "¿Qué necesito?",
-        "answer": "Una impresora A4 (en casa o en un centro de impresión), una hoja y unas tijeras."
+        "answer": "Para leerlo o compartirlo en digital, solo el navegador. Para la versión en papel: una impresora A4 (en casa o en una papelería), una hoja y unas tijeras."
+      },
+      "formats": {
+        "question": "¿En qué formatos puedo exportar o compartir mi fanzine?",
+        "answer": "Puedes descargar un PDF en hoja A4 con guías de corte y doblez para imprimir, un PDF digital en orden de lectura (8 páginas o 5 dobles), un ZIP con 5 diapositivas PNG para carruseles en redes, o un archivo editable .fanzine. Con acceso opcional de Google también puedes publicar un enlace compartible para leerlo online."
       },
       "account": {
         "question": "¿Tengo que crear una cuenta?",
-        "answer": "No. Abres el editor y empiezas a diseñar."
+        "answer": "No. Abres el editor, diseñas y exportas gratis sin registrarte, y puedes guardar tu proyecto en un archivo .fanzine en tu dispositivo. Iniciar sesión con Google es opcional y solo hace falta para guardar borradores en la nube o publicar un enlace compartible de tu fanzine digital."
+      },
+      "save": {
+        "question": "¿Puedo guardar mi fanzine y seguir editándolo después?",
+        "answer": "Sí. Tu trabajo se guarda automáticamente en el navegador, puedes descargar un archivo .fanzine para reabrirlo en cualquier equipo sin cuenta, o iniciar sesión con Google para guardar varios borradores en la nube."
       },
       "blackAndWhite": {
         "question": "¿Se puede imprimir en blanco y negro?",
@@ -174,7 +187,7 @@
   },
   "cta": {
     "title": "Una hoja A4 y una impresora. No hace falta más.",
-    "lede": "Haces las ocho páginas en pantalla, descargas un PDF de una sola hoja y lo doblas en casa. Luego lo dejas donde alguien lo encuentre.",
+    "lede": "Haces las ocho páginas en pantalla, bajas el PDF en hoja A4 para doblar en casa, o exportas un PDF digital, un carrusel o un enlace compartible. Luego lo dejas donde alguien lo encuentre.",
     "button": "Hacer mi fanzine",
     "printHouse": "Imprimir la hoja de la casa",
     "note": "Gratis, en el navegador y sin crear cuenta.",

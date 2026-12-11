@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import '~/css/editor.css'
-import { defineAsyncComponent, onMounted } from 'vue'
+import { computed, defineAsyncComponent, onMounted } from 'vue'
+import { Head } from '@inertiajs/vue3'
 import type { Data } from '@generated/data'
 import { useI18n } from '~/composables/use_i18n'
 import FanzinesLayout from '~/layouts/fanzines.vue'
@@ -20,13 +21,25 @@ const ZineEditor = defineAsyncComponent(() => import('~/components/zine/zine_edi
 
 const { t } = useI18n()
 
+const cloudDraftHeadTitle = computed(() => {
+  if (!props.zine) {
+    return ''
+  }
+
+  return props.zine.title.trim() || t('zines.untitled')
+})
+
 onMounted(() => {
   ensureFontStylesheet(EDITOR_FONTS_STYLESHEET_HREF, 'editor')
 })
 </script>
 
 <template>
+  <Head v-if="props.zine" :title="cloudDraftHeadTitle">
+    <meta name="robots" content="noindex, nofollow" />
+  </Head>
   <SeoHead
+    v-else
     path="/editor"
     :title="t('editorPage.seo.title')"
     :social-title="`${t('editorPage.seo.title')} | Fanzines`"
