@@ -1,8 +1,8 @@
 {
   "seo": {
     "title": "Free Online Zine Maker — 8-Page Printable A4 PDF",
-    "description": "Free online zine maker — no sign-up required. Lay out an 8-page zine with photos and text in your browser, then export a printable A4 PDF to fold at home.",
-    "socialDescription": "Free online zine maker with no sign-up: design an 8-page zine and export a printable A4 PDF ready to fold.",
+    "description": "Free online zine maker with no sign-up. Design an 8-page zine and export a printable A4 PDF, digital reading PDF, social carousel, or shareable web link.",
+    "socialDescription": "Free online zine maker with no sign-up: design an 8-page zine and export a printable A4 PDF, digital reading PDF, social carousel, or shareable link.",
     "imageAlt": "An 8-page A4 zine sheet with fold and cut guides on the Fanzines cutting mat"
   },
   "anchors": {
@@ -141,22 +141,35 @@
     "list": {
       "guides": "Cut and fold guides",
       "collage": "Photos, text and free-form collage",
-      "pdf": "Print-ready PDF",
-      "noAccount": "No accounts, nothing to install"
+      "pdf": "Print-ready A4 PDF with cut and fold guides",
+      "digitalPdf": "Digital reading PDF (single pages and spreads)",
+      "socialCarousel": "Social carousel PNG export (ZIP)",
+      "fanzineFile": "Editable .fanzine project files (save and reopen without an account)",
+      "cloudDrafts": "Optional Google sign-in for cloud drafts",
+      "shareLink": "Shareable interactive digital zine reader links",
+      "noAccount": "Free in your browser, no account required"
     }
   },
   "faq": {
     "title": "Before\nyou start.",
-    "sticker": "5 questions, 5 answers",
+    "sticker": "7 questions, 7 answers",
     "guideLink": "Read the full printing & folding guide",
     "items": {
       "need": {
         "question": "What do I need?",
-        "answer": "An A4 printer (at home or at a print shop), a sheet of paper, and a pair of scissors."
+        "answer": "For digital reading and sharing, just a browser. For paper copies: an A4 printer (at home or a print shop), a sheet of paper, and a pair of scissors."
+      },
+      "formats": {
+        "question": "What formats can I export or share?",
+        "answer": "Download a print-ready A4 PDF with cut and fold guides, a digital reading PDF (8 single pages or 5 spreads), a ZIP of 5 PNG slides for social carousels, or an editable .fanzine project file. With optional Google sign-in, you can also publish a shareable link to read it interactively online."
       },
       "account": {
         "question": "Do I have to create an account?",
-        "answer": "No. Open the editor and start designing."
+        "answer": "No. Open the editor, design, and export for free without signing up, and save your project as an editable .fanzine file on your device. Signing in with Google is optional—only needed to keep cloud drafts or publish a shareable digital zine link."
+      },
+      "save": {
+        "question": "Can I save my zine and keep editing later?",
+        "answer": "Yes. Your current zine auto-saves in your browser, you can download a portable .fanzine file to reopen on any device without an account, or sign in with Google to keep multiple drafts in the cloud."
       },
       "blackAndWhite": {
         "question": "Can I print it in black and white?",
@@ -174,7 +187,7 @@
   },
   "cta": {
     "title": "One A4 sheet and a printer. Nothing else needed.",
-    "lede": "Design all eight pages on screen, download a single-sheet PDF, and fold it at home. Then leave it somewhere someone will find it.",
+    "lede": "Design all eight pages on screen, download the single-sheet A4 PDF to fold at home, or export a digital PDF, social carousel, or shareable link. Then leave it somewhere someone will find it.",
     "button": "Start my zine",
     "printHouse": "Print the house sheet",
     "note": "Free, in your browser, no account needed.",

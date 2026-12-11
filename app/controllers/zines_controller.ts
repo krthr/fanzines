@@ -24,12 +24,13 @@ import {
 } from '#values/zine_limits'
 
 export default class ZinesController {
-  async index({ auth, inertia, request }: HttpContext) {
+  async index({ auth, inertia, request, response }: HttpContext) {
     const user = auth.getUserOrFail()
     const filters = await request.validateUsing(listZinesValidator)
     const page = filters.page ?? 1
     const perPage = filters.perPage ?? 18
 
+    response.header('X-Robots-Tag', 'noindex, nofollow')
     inertia.encryptHistory()
 
     return inertia.render('zines/index', {
@@ -66,7 +67,7 @@ export default class ZinesController {
     })
   }
 
-  async edit({ auth, bouncer, inertia, params }: HttpContext) {
+  async edit({ auth, bouncer, inertia, params, response }: HttpContext) {
     const user = auth.getUserOrFail()
     const zine = await user
       .related('zines')
@@ -77,6 +78,7 @@ export default class ZinesController {
 
     await bouncer.with(ZinePolicy).authorize('view', zine)
 
+    response.header('X-Robots-Tag', 'noindex, nofollow')
     inertia.encryptHistory()
 
     return inertia.render('editor', {

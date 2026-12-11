@@ -75,7 +75,7 @@ const SHOWCASE_TEMPLATES: readonly { id: ZineTemplateId; categoryKey: string }[]
   { id: 'field-notebook', categoryKey: 'home.templates.categories.collage' },
 ]
 
-const FAQS = ['need', 'account', 'blackAndWhite', 'fold', 'origin'] as const
+const FAQS = ['need', 'formats', 'account', 'save', 'blackAndWhite', 'fold', 'origin'] as const
 const POCKETMOD_TOKEN = '__POCKETMOD__'
 const BOOKBINDER_TOKEN = '__BOOKBINDER__'
 const PREVIEW_YEAR = new Date().getUTCFullYear()

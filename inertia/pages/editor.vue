@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import '~/css/editor.css'
 import { defineAsyncComponent, onMounted } from 'vue'
+import { Head } from '@inertiajs/vue3'
 import type { Data } from '@generated/data'
 import { useI18n } from '~/composables/use_i18n'
 import FanzinesLayout from '~/layouts/fanzines.vue'
@@ -26,7 +27,11 @@ onMounted(() => {
 </script>
 
 <template>
+  <Head v-if="props.zine" :title="props.zine.displayTitle">
+    <meta name="robots" content="noindex, nofollow" />
+  </Head>
   <SeoHead
+    v-else
     path="/editor"
     :title="t('editorPage.seo.title')"
     :social-title="`${t('editorPage.seo.title')} | Fanzines`"

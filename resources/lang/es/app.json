@@ -1,5 +1,5 @@
 {
-  "description": "Editor en el navegador para diseñar ocho paneles de un fanzine A4 plegable y exportarlo como PDF listo para imprimir.",
+  "description": "Editor en el navegador para diseñar fanzines de 8 páginas y exportarlos como PDF A4 para imprimir, PDF digital, carrusel social, archivo .fanzine o enlace compartible.",
   "homeLabel": "Fanzines inicio",
   "languageLabel": "Idioma",
   "pwa": {

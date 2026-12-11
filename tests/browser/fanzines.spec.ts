@@ -444,12 +444,21 @@ test.group('Fanzines landing and locale switching', () => {
     const robotsBody = await robotsResponse.text()
     assert.equal(robotsResponse.status(), 200)
     assert.include(robotsBody, 'Disallow: /health')
+    assert.include(robotsBody, 'Disallow: /admin')
+    assert.include(robotsBody, 'Disallow: /zines')
+    assert.notInclude(robotsBody, 'Disallow: /z/')
     assert.include(robotsBody, 'Sitemap: https://fanzines.app/sitemap.xml')
 
     const llmsResponse = await page.context().request.get('/llms.txt')
     const llmsBody = await llmsResponse.text()
     assert.equal(llmsResponse.status(), 200)
     assert.include(llmsBody, '# Fanzines')
+    assert.include(llmsBody, '## Capabilities')
+    assert.include(llmsBody, 'Print-ready A4 PDF')
+    assert.include(llmsBody, 'Digital reading PDF')
+    assert.include(llmsBody, 'Social carousel export')
+    assert.include(llmsBody, '.fanzine')
+    assert.include(llmsBody, '/z/:publicId')
     assert.include(llmsBody, '## Pages (Español · es)')
     assert.include(llmsBody, '## Pages (English · en)')
     assert.include(llmsBody, '## Pages (Français · fr)')
@@ -528,6 +537,40 @@ test.group('Fanzines landing and locale switching', () => {
     assert.include(graphJsonLd, 'Bookbinder JS')
     assert.notInclude(graphJsonLd, '{pocketmod}')
     assert.notInclude(graphJsonLd, '{bookbinder}')
+
+    const appData = JSON.parse(appJsonLd) as { featureList: string[] }
+    assert.equal(appData.featureList.length, 9)
+    assert.isTrue(
+      appData.featureList.some((item) => item.includes('PDF digital')),
+      'featureList should include digital reading PDF'
+    )
+    assert.isTrue(
+      appData.featureList.some((item) => item.includes('carrusel')),
+      'featureList should include social carousel export'
+    )
+    assert.isTrue(
+      appData.featureList.some((item) => item.includes('.fanzine')),
+      'featureList should include editable .fanzine files'
+    )
+    assert.isTrue(
+      appData.featureList.some((item) => item.includes('nube')),
+      'featureList should include cloud drafts'
+    )
+    assert.isTrue(
+      appData.featureList.some((item) => item.includes('Enlaces compartibles')),
+      'featureList should include shareable digital zine links'
+    )
+
+    const graphData = JSON.parse(graphJsonLd) as {
+      '@graph': Array<{ '@type': string; 'mainEntity'?: Array<{ name: string }> }>
+    }
+    const faqNode = graphData['@graph'].find((node) => node['@type'] === 'FAQPage')
+    assert.exists(faqNode)
+    const jsonLdQuestions = (faqNode?.mainEntity ?? []).map((entry) => entry.name)
+    assert.equal(jsonLdQuestions.length, 7)
+
+    const visibleQuestions = await page.locator('.faq-question span:last-child').allTextContents()
+    assert.deepEqual(visibleQuestions, jsonLdQuestions)
   })
 
   test('serves localized PNG Open Graph images and dimensions in SSR HTML for {locale}')

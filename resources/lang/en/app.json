@@ -1,5 +1,5 @@
 {
-  "description": "A browser-based editor to design the eight panels of a foldable A4 zine and export it as a print-ready PDF.",
+  "description": "Browser-based editor to design 8-page zines and export them as a printable A4 PDF, digital reading PDF, social carousel, editable .fanzine file, or shareable link.",
   "homeLabel": "Fanzines home",
   "languageLabel": "Language",
   "pwa": {

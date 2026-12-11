@@ -4,6 +4,7 @@ import { BaseTransformer } from '@adonisjs/core/transformers'
 import type ZinePublication from '#models/zine_publication'
 import env from '#start/env'
 import UserTransformer from '#transformers/user_transformer'
+import { LOCALE_BY_CODE, type AppLocale } from '#values/locales'
 import { ZinePublicationStatusSlug } from '#values/zine_publication_status'
 import { ZineVisibilitySlug } from '#values/zine_visibility'
 
@@ -68,6 +69,15 @@ export default class ZinePublicationTransformer extends BaseTransformer<ZinePubl
     const viewer = ctx.auth.user
     const canManage = Boolean(viewer && viewer.id === this.resource.userId)
 
+    const localeMeta =
+      this.resource.locale && this.resource.locale in LOCALE_BY_CODE
+        ? LOCALE_BY_CODE[this.resource.locale as AppLocale]
+        : null
+    const fallbackOgImageUrl =
+      !localeMeta || localeMeta.isDefault
+        ? `${baseUrl}/images/og-fanzines.png`
+        : `${baseUrl}/images/og-fanzines-${localeMeta.code}.png`
+
     return {
       ...this.pick(this.resource, [
         'zineId',
@@ -87,7 +97,7 @@ export default class ZinePublicationTransformer extends BaseTransformer<ZinePubl
         : null,
       ogImageUrl: this.resource.ogImageKey
         ? `${baseUrl}/z/${publicId}/og.png?v=${this.#keyToken(this.resource.ogImageKey)}`
-        : null,
+        : fallbackOgImageUrl,
       document: this.resource.document,
       assetUrls,
       canManage,

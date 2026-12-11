@@ -5,7 +5,7 @@ import { listModerationPublicationsValidator } from '#validators/zine_moderation
 import { ZinePublicationStatus } from '#values/zine_publication_status'
 
 export default class AdminZinePublicationsController {
-  async index({ inertia, request }: HttpContext) {
+  async index({ inertia, request, response }: HttpContext) {
     const filters = await request.validateUsing(listModerationPublicationsValidator)
     const queryText = filters.q ?? ''
     const statusParam = filters.status ?? 'all'
@@ -13,6 +13,7 @@ export default class AdminZinePublicationsController {
     const perPage = filters.perPage ?? 20
     const escapedPrefix = queryText.replace(/[\\%_]/g, '\\$&')
 
+    response.header('X-Robots-Tag', 'noindex, nofollow')
     inertia.encryptHistory()
 
     return inertia.render('admin/zines/index', {

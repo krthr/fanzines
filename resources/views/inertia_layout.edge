@@ -1,228 +1,15 @@
 @let(lang = locale.language)
 @let(localePrefix = locale.isDefault ? '' : `/${locale.code}`)
-@let(isErrorPage = page.component.startsWith('errors/'))
-@let(isAuthPage = page.component.startsWith('auth/'))
-@let(isZinesLibraryPage = page.component === 'zines/index')
 @let(isReaderPage = page.component === 'zines/show')
-@let(isAdminPage = page.component.startsWith('admin/'))
 @let(isHomePage = page.component === 'home')
 @let(isEditorPage = page.component === 'editor')
+@let(isCloudDraftEditorPage = isEditorPage && Boolean(page.props?.zine))
+@let(isPublicEditorPage = isEditorPage && !isCloudDraftEditorPage)
 @let(isTemplatesPage = page.component === 'templates')
 @let(isGuidePage = page.component === 'guide')
 @let(isPrivacyPage = page.component === 'legal/privacy')
 @let(isTermsPage = page.component === 'legal/terms')
-@let(siteUrl = 'https://fanzines.app')
-@let(siteOriginUrl = locale.isDefault ? `${siteUrl}/` : `${siteUrl}${localePrefix}`)
-@let(appId = `${siteOriginUrl}#app`)
-@let(websiteId = `${siteOriginUrl}#website`)
-@let(pageUrl = isEditorPage
-  ? `${siteUrl}${localePrefix}/editor`
-  : isTemplatesPage
-    ? `${siteUrl}${localePrefix}/templates`
-    : isGuidePage
-      ? `${siteUrl}${localePrefix}/guide`
-      : isPrivacyPage
-        ? `${siteUrl}${localePrefix}/privacy`
-        : isTermsPage
-          ? `${siteUrl}${localePrefix}/terms`
-          : siteOriginUrl)
-@let(webpageId = `${pageUrl}#webpage`)
-@let(pageTitle = isEditorPage
-  ? t('editorPage.seo.title')
-  : isTemplatesPage
-    ? t('templates.seo.title')
-    : isGuidePage
-      ? t('guide.seo.title')
-      : isPrivacyPage
-        ? t('legal.privacy.seo.title')
-        : isTermsPage
-          ? t('legal.terms.seo.title')
-          : t('home.seo.title'))
-@let(pageDescription = isEditorPage
-  ? t('editorPage.seo.description')
-  : isTemplatesPage
-    ? t('templates.seo.description')
-    : isGuidePage
-      ? t('guide.seo.description')
-      : isPrivacyPage
-        ? t('legal.privacy.seo.description')
-        : isTermsPage
-          ? t('legal.terms.seo.description')
-          : t('home.seo.description'))
-@let(ogImage = locale.isDefault ? `${siteUrl}/images/og-fanzines.png` : `${siteUrl}/images/og-fanzines-${locale.code}.png`)
-@let(editorShot = locale.imageVariant === 'en' ? `${siteUrl}/images/editor-shot-en-1200.webp` : `${siteUrl}/images/editor-shot-1200.webp`)
-@let(workTranslations = locales.filter((item) => !item.isDefault).map((item) => ({ '@id': `${siteUrl}/${item.code}#website` })))
-@let(serializeJsonLd = (data) => JSON.stringify(data).replace(/</g, '\\u003c'))
-@let(author = {
-  '@type': 'Person',
-  'name': 'Wilson Tovar',
-  'url': 'https://krthr.co',
-  'sameAs': ['https://www.instagram.com/wilson__tovar/'],
-})
-@let(faqKeys = ['need', 'account', 'blackAndWhite', 'fold', 'origin'])
-@let(guideStepKeys = ['print', 'foldLengthwise', 'foldQuarters', 'cutCenter', 'foldBooklet'])
-@let(guideFaqKeys = ['paperSize', 'scale', 'blackAndWhite', 'photocopy', 'noAccount'])
-@let(foldGuideImage = locale.imageVariant === 'en' ? `${siteUrl}/images/fold-guide-en.webp` : `${siteUrl}/images/fold-guide.webp`)
-@let(guideArticleId = `${pageUrl}#article`)
-@let(guideHowToId = `${pageUrl}#howto`)
-@let(guideArticleNode = isGuidePage
-  ? {
-      '@id': guideArticleId,
-      '@type': 'Article',
-      'headline': pageTitle,
-      'description': pageDescription,
-      'url': pageUrl,
-      'inLanguage': lang,
-      'image': [ogImage, foldGuideImage],
-      'author': author,
-      'publisher': {
-        '@type': 'Organization',
-        'name': 'Fanzines',
-        'url': siteOriginUrl,
-      },
-      'mainEntityOfPage': { '@id': webpageId },
-    }
-  : null)
-@let(guideHowToNode = isGuidePage
-  ? {
-      '@id': guideHowToId,
-      '@type': 'HowTo',
-      'name': t('guide.sections.steps.title'),
-      'description': t('guide.sections.steps.intro'),
-      'inLanguage': lang,
-      'isPartOf': { '@id': webpageId },
-      'image': foldGuideImage,
-      'totalTime': 'PT15M',
-      'supply': [{ '@type': 'HowToSupply', 'name': t('guide.schema.supplyPaper') }],
-      'tool': [
-        { '@type': 'HowToTool', 'name': t('guide.schema.toolPrinter') },
-        { '@type': 'HowToTool', 'name': t('guide.schema.toolScissors') },
-      ],
-      'step': guideStepKeys.map((key, index) => ({
-        '@type': 'HowToStep',
-        'position': index + 1,
-        'name': t(`guide.sections.steps.items.${key}.title`),
-        'text': t(`guide.sections.steps.items.${key}.text`),
-      })),
-    }
-  : null)
-@let(guideFaqNode = isGuidePage
-  ? {
-      '@id': `${pageUrl}#faq`,
-      '@type': 'FAQPage',
-      'url': `${pageUrl}#${t('guide.anchors.faq')}`,
-      'inLanguage': lang,
-      'isPartOf': { '@id': webpageId },
-      'mainEntity': guideFaqKeys.map((key) => ({
-        '@type': 'Question',
-        'name': t(`guide.sections.faq.items.${key}.question`),
-        'acceptedAnswer': {
-          '@type': 'Answer',
-          'text': t(`guide.sections.faq.items.${key}.answer`),
-        },
-      })),
-    }
-  : null)
-@let(templateIds = ['photo-zine', 'pocket-planner', 'kids-zine', 'mini-comic', 'poetry-essay', 'collage-punk', 'recipe-zine', 'manifesto', 'field-notebook'])
-@let(templatesListId = `${pageUrl}#templates-list`)
-@let(templatesListNode = isTemplatesPage
-  ? {
-      '@id': templatesListId,
-      '@type': 'ItemList',
-      'name': t('templates.gallery.title').replace(/\n/g, ' '),
-      'numberOfItems': templateIds.length,
-      'itemListElement': templateIds.map((id, index) => ({
-        '@type': 'ListItem',
-        'position': index + 1,
-        'name': t(`editor.starters.items.${id}.name`),
-        'description': t(`templates.items.${id}.description`),
-        'url': `${siteUrl}${localePrefix}/editor?template=${id}`,
-      })),
-    }
-  : null)
-@let(faqNode = isHomePage
-  ? {
-      '@id': `${pageUrl}#faq`,
-      '@type': 'FAQPage',
-      'url': `${pageUrl}#${t('home.anchors.faq')}`,
-      'inLanguage': lang,
-      'isPartOf': { '@id': webpageId },
-      'mainEntity': faqKeys.map((key) => ({
-        '@type': 'Question',
-        'name': t(`home.faq.items.${key}.question`),
-        'acceptedAnswer': {
-          '@type': 'Answer',
-          'text': t(`home.faq.items.${key}.answer`, {
-            pocketmod: 'PocketMod',
-            bookbinder: 'Bookbinder JS',
-          }),
-        },
-      })),
-    }
-  : null)
-@let(jsonLd = serializeJsonLd({
-  '@context': 'https://schema.org',
-  '@id': appId,
-  '@type': 'WebApplication',
-  'name': 'Fanzines',
-  'url': siteOriginUrl,
-  'image': ogImage,
-  'screenshot': editorShot,
-  'author': author,
-  'creator': author,
-  'copyrightHolder': author,
-  'applicationCategory': 'DesignApplication',
-  'operatingSystem': 'Web',
-  'browserRequirements': 'Requires JavaScript. Requires HTML5.',
-  'isAccessibleForFree': true,
-  'offers': {
-    '@type': 'Offer',
-    'price': '0',
-    'priceCurrency': 'USD',
-  },
-  'featureList': [
-    t('home.feature.list.guides'),
-    t('home.feature.list.collage'),
-    t('home.feature.list.pdf'),
-    t('home.feature.list.noAccount'),
-  ],
-  'inLanguage': lang,
-  'description': t('app.description'),
-}))
-@let(graphJsonLd = serializeJsonLd({
-  '@context': 'https://schema.org',
-  '@graph': [
-    {
-      '@id': websiteId,
-      '@type': 'WebSite',
-      'name': 'Fanzines',
-      'url': siteOriginUrl,
-      'inLanguage': lang,
-      'description': t('app.description'),
-      ...(locale.isDefault
-        ? { workTranslation: workTranslations }
-        : { translationOfWork: { '@id': `${siteUrl}/#website` } }),
-    },
-    {
-      '@id': webpageId,
-      '@type': isTemplatesPage ? 'CollectionPage' : 'WebPage',
-      'name': pageTitle,
-      'description': pageDescription,
-      'url': pageUrl,
-      'inLanguage': lang,
-      'isPartOf': { '@id': websiteId },
-      'about': { '@id': appId },
-      ...(templatesListNode ? { mainEntity: { '@id': templatesListId } } : {}),
-      ...(guideArticleNode ? { mainEntity: { '@id': guideArticleId } } : {}),
-      'potentialAction': [{ '@type': 'ReadAction', 'target': [pageUrl] }],
-    },
-    ...(templatesListNode ? [templatesListNode] : []),
-    ...(guideArticleNode ? [guideArticleNode] : []),
-    ...(guideHowToNode ? [guideHowToNode] : []),
-    ...(guideFaqNode ? [guideFaqNode] : []),
-    ...(faqNode ? [faqNode] : []),
-  ],
-}))
+@let(isPublicSeoPage = isHomePage || isPublicEditorPage || isTemplatesPage || isGuidePage || isPrivacyPage || isTermsPage)
 <!DOCTYPE html>
 <html dir="ltr" lang="{{ lang }}">
   <head>
@@ -246,7 +33,224 @@
       <link rel="preconnect" href="https://fonts.googleapis.com" />
       <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
     @end
-    @if(!isErrorPage && !isAuthPage && !isZinesLibraryPage && !isReaderPage && !isAdminPage)
+    @if(isPublicSeoPage)
+      @let(siteUrl = 'https://fanzines.app')
+      @let(siteOriginUrl = locale.isDefault ? `${siteUrl}/` : `${siteUrl}${localePrefix}`)
+      @let(appId = `${siteOriginUrl}#app`)
+      @let(websiteId = `${siteOriginUrl}#website`)
+      @let(pageUrl = isEditorPage
+        ? `${siteUrl}${localePrefix}/editor`
+        : isTemplatesPage
+          ? `${siteUrl}${localePrefix}/templates`
+          : isGuidePage
+            ? `${siteUrl}${localePrefix}/guide`
+            : isPrivacyPage
+              ? `${siteUrl}${localePrefix}/privacy`
+              : isTermsPage
+                ? `${siteUrl}${localePrefix}/terms`
+                : siteOriginUrl)
+      @let(webpageId = `${pageUrl}#webpage`)
+      @let(pageTitle = isEditorPage
+        ? t('editorPage.seo.title')
+        : isTemplatesPage
+          ? t('templates.seo.title')
+          : isGuidePage
+            ? t('guide.seo.title')
+            : isPrivacyPage
+              ? t('legal.privacy.seo.title')
+              : isTermsPage
+                ? t('legal.terms.seo.title')
+                : t('home.seo.title'))
+      @let(pageDescription = isEditorPage
+        ? t('editorPage.seo.description')
+        : isTemplatesPage
+          ? t('templates.seo.description')
+          : isGuidePage
+            ? t('guide.seo.description')
+            : isPrivacyPage
+              ? t('legal.privacy.seo.description')
+              : isTermsPage
+                ? t('legal.terms.seo.description')
+                : t('home.seo.description'))
+      @let(ogImage = locale.isDefault ? `${siteUrl}/images/og-fanzines.png` : `${siteUrl}/images/og-fanzines-${locale.code}.png`)
+      @let(editorShot = locale.imageVariant === 'en' ? `${siteUrl}/images/editor-shot-en-1200.webp` : `${siteUrl}/images/editor-shot-1200.webp`)
+      @let(workTranslations = locales.filter((item) => !item.isDefault).map((item) => ({ '@id': `${siteUrl}/${item.code}#website` })))
+      @let(serializeJsonLd = (data) => JSON.stringify(data).replace(/</g, '\\u003c'))
+      @let(author = {
+        '@type': 'Person',
+        'name': 'Wilson Tovar',
+        'url': 'https://krthr.co',
+        'sameAs': ['https://www.instagram.com/wilson__tovar/'],
+      })
+      @let(faqKeys = ['need', 'formats', 'account', 'save', 'blackAndWhite', 'fold', 'origin'])
+      @let(guideStepKeys = ['print', 'foldLengthwise', 'foldQuarters', 'cutCenter', 'foldBooklet'])
+      @let(guideFaqKeys = ['paperSize', 'scale', 'blackAndWhite', 'photocopy', 'noAccount'])
+      @let(foldGuideImage = locale.imageVariant === 'en' ? `${siteUrl}/images/fold-guide-en.webp` : `${siteUrl}/images/fold-guide.webp`)
+      @let(guideArticleId = `${pageUrl}#article`)
+      @let(guideHowToId = `${pageUrl}#howto`)
+      @let(guideArticleNode = isGuidePage
+        ? {
+            '@id': guideArticleId,
+            '@type': 'Article',
+            'headline': pageTitle,
+            'description': pageDescription,
+            'url': pageUrl,
+            'inLanguage': lang,
+            'image': [ogImage, foldGuideImage],
+            'author': author,
+            'publisher': {
+              '@type': 'Organization',
+              'name': 'Fanzines',
+              'url': siteOriginUrl,
+            },
+            'mainEntityOfPage': { '@id': webpageId },
+          }
+        : null)
+      @let(guideHowToNode = isGuidePage
+        ? {
+            '@id': guideHowToId,
+            '@type': 'HowTo',
+            'name': t('guide.sections.steps.title'),
+            'description': t('guide.sections.steps.intro'),
+            'inLanguage': lang,
+            'isPartOf': { '@id': webpageId },
+            'image': foldGuideImage,
+            'totalTime': 'PT15M',
+            'supply': [{ '@type': 'HowToSupply', 'name': t('guide.schema.supplyPaper') }],
+            'tool': [
+              { '@type': 'HowToTool', 'name': t('guide.schema.toolPrinter') },
+              { '@type': 'HowToTool', 'name': t('guide.schema.toolScissors') },
+            ],
+            'step': guideStepKeys.map((key, index) => ({
+              '@type': 'HowToStep',
+              'position': index + 1,
+              'name': t(`guide.sections.steps.items.${key}.title`),
+              'text': t(`guide.sections.steps.items.${key}.text`),
+            })),
+          }
+        : null)
+      @let(guideFaqNode = isGuidePage
+        ? {
+            '@id': `${pageUrl}#faq`,
+            '@type': 'FAQPage',
+            'url': `${pageUrl}#${t('guide.anchors.faq')}`,
+            'inLanguage': lang,
+            'isPartOf': { '@id': webpageId },
+            'mainEntity': guideFaqKeys.map((key) => ({
+              '@type': 'Question',
+              'name': t(`guide.sections.faq.items.${key}.question`),
+              'acceptedAnswer': {
+                '@type': 'Answer',
+                'text': t(`guide.sections.faq.items.${key}.answer`),
+              },
+            })),
+          }
+        : null)
+      @let(templateIds = ['photo-zine', 'pocket-planner', 'kids-zine', 'mini-comic', 'poetry-essay', 'collage-punk', 'recipe-zine', 'manifesto', 'field-notebook'])
+      @let(templatesListId = `${pageUrl}#templates-list`)
+      @let(templatesListNode = isTemplatesPage
+        ? {
+            '@id': templatesListId,
+            '@type': 'ItemList',
+            'name': t('templates.gallery.title').replace(/\n/g, ' '),
+            'numberOfItems': templateIds.length,
+            'itemListElement': templateIds.map((id, index) => ({
+              '@type': 'ListItem',
+              'position': index + 1,
+              'name': t(`editor.starters.items.${id}.name`),
+              'description': t(`templates.items.${id}.description`),
+              'url': `${siteUrl}${localePrefix}/editor?template=${id}`,
+            })),
+          }
+        : null)
+      @let(faqNode = isHomePage
+        ? {
+            '@id': `${pageUrl}#faq`,
+            '@type': 'FAQPage',
+            'url': `${pageUrl}#${t('home.anchors.faq')}`,
+            'inLanguage': lang,
+            'isPartOf': { '@id': webpageId },
+            'mainEntity': faqKeys.map((key) => ({
+              '@type': 'Question',
+              'name': t(`home.faq.items.${key}.question`),
+              'acceptedAnswer': {
+                '@type': 'Answer',
+                'text': t(`home.faq.items.${key}.answer`, {
+                  pocketmod: 'PocketMod',
+                  bookbinder: 'Bookbinder JS',
+                }),
+              },
+            })),
+          }
+        : null)
+      @let(jsonLd = serializeJsonLd({
+        '@context': 'https://schema.org',
+        '@id': appId,
+        '@type': 'WebApplication',
+        'name': 'Fanzines',
+        'url': siteOriginUrl,
+        'image': ogImage,
+        'screenshot': editorShot,
+        'author': author,
+        'creator': author,
+        'copyrightHolder': author,
+        'applicationCategory': 'DesignApplication',
+        'operatingSystem': 'Web',
+        'browserRequirements': 'Requires JavaScript. Requires HTML5.',
+        'isAccessibleForFree': true,
+        'offers': {
+          '@type': 'Offer',
+          'price': '0',
+          'priceCurrency': 'USD',
+        },
+        'featureList': [
+          t('home.feature.list.guides'),
+          t('home.feature.list.collage'),
+          t('home.feature.list.pdf'),
+          t('home.feature.list.digitalPdf'),
+          t('home.feature.list.socialCarousel'),
+          t('home.feature.list.fanzineFile'),
+          t('home.feature.list.cloudDrafts'),
+          t('home.feature.list.shareLink'),
+          t('home.feature.list.noAccount'),
+        ],
+        'inLanguage': lang,
+        'description': t('app.description'),
+      }))
+      @let(graphJsonLd = serializeJsonLd({
+        '@context': 'https://schema.org',
+        '@graph': [
+          {
+            '@id': websiteId,
+            '@type': 'WebSite',
+            'name': 'Fanzines',
+            'url': siteOriginUrl,
+            'inLanguage': lang,
+            'description': t('app.description'),
+            ...(locale.isDefault
+              ? { workTranslation: workTranslations }
+              : { translationOfWork: { '@id': `${siteUrl}/#website` } }),
+          },
+          {
+            '@id': webpageId,
+            '@type': isTemplatesPage ? 'CollectionPage' : 'WebPage',
+            'name': pageTitle,
+            'description': pageDescription,
+            'url': pageUrl,
+            'inLanguage': lang,
+            'isPartOf': { '@id': websiteId },
+            'about': { '@id': appId },
+            ...(templatesListNode ? { mainEntity: { '@id': templatesListId } } : {}),
+            ...(guideArticleNode ? { mainEntity: { '@id': guideArticleId } } : {}),
+            'potentialAction': [{ '@type': 'ReadAction', 'target': [pageUrl] }],
+          },
+          ...(templatesListNode ? [templatesListNode] : []),
+          ...(guideArticleNode ? [guideArticleNode] : []),
+          ...(guideHowToNode ? [guideHowToNode] : []),
+          ...(guideFaqNode ? [guideFaqNode] : []),
+          ...(faqNode ? [faqNode] : []),
+        ],
+      }))
       <script id="fanzines-jsonld" type="application/ld+json">{{{ jsonLd }}}</script>
       <script id="fanzines-graph-jsonld" type="application/ld+json">{{{ graphJsonLd }}}</script>
     @end
@@ -256,7 +260,9 @@
       <meta name="robots" content="{{ readerMeta.robots }}" data-inertia />
       <meta property="og:title" content="{{ readerMeta.title }}" data-inertia />
       <meta property="og:description" content="{{ readerMeta.description }}" data-inertia />
+      <meta property="og:type" content="article" data-inertia />
       <meta property="og:image" content="{{ readerMeta.ogImage }}" data-inertia />
+      <meta property="og:image:type" content="image/png" data-inertia />
       <meta property="og:url" content="{{ readerMeta.url }}" data-inertia />
       <meta name="twitter:card" content="summary_large_image" data-inertia />
     @elseif(!page.ssrHead)

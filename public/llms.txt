@@ -1,8 +1,18 @@
 # Fanzines
 
-> Editor en el navegador para crear, imprimir y exportar fanzines A4 plegables. A browser-based editor to make, print and export foldable A4 zines.
+> Editor web gratuito para diseñar, imprimir y compartir fanzines de 8 páginas en hoja A4: PDF A4 con guías de corte y doblez, PDF digital, carrusel social, archivo .fanzine, borradores en la nube y enlaces compartibles. Free browser-based 8-page A4 zine editor with print-ready PDF, digital reading PDF, social carousel export, editable .fanzine files, optional cloud drafts, and shareable reader links.
 
 Canonical Origin: https://fanzines.app/
+
+## Capabilities
+
+- **8-page A4 zine editor**: Free, browser-based, no sign-up required; works offline as an installable PWA; includes 9 editable starter templates and a blank sheet.
+- **Print-ready A4 PDF**: Automatic 4×2 imposition (top row rotated 180° for single-sheet folding with no staples or glue), optional cut and fold guides, and 5 mm safe margins.
+- **Digital reading PDF**: Upright pages in reading order, exported as 8 single pages or 5 facing spreads.
+- **Social carousel export**: ZIP archive of 5 PNG slides in 4:5, 1:1, or 9:16 ratios with dark, paper, or white backdrops.
+- **Editable `.fanzine` project files**: Portable local file format storing all 8 pages, styles, and embedded images so projects can be saved and reopened offline without an account.
+- **Optional cloud drafts & shareable digital zine links**: Optional Google sign-in unlocks cloud draft storage (`/zines`) and publishing unlisted interactive digital reader links (`/z/:publicId`) where readers can flip pages, print the A4 PDF, and (when enabled by the author) download or remix the `.fanzine` file.
+- **Languages**: Spanish (`es`, default at `/`), English (`/en`), French (`/fr`), and Brazilian Portuguese (`/pt-br`).
 
 ## Resources
 
@@ -11,8 +21,8 @@ Canonical Origin: https://fanzines.app/
 
 ## Pages (Español · es)
 
-- [Crea tu fanzine digital online gratis en hoja A4 | Fanzines](https://fanzines.app/): Diseña un fanzine digital de 8 páginas online, gratis y sin registro. Añade fotos y texto, y descarga un PDF en hoja A4 listo para imprimir y doblar.
-- [Editor de fanzines online gratis — 8 páginas A4 PDF | Fanzines](https://fanzines.app/editor): Diseña un fanzine online de 8 páginas en tu navegador, revisa el pliego A4 con guías y exporta un PDF listo para imprimir y doblar.
+- [Crea tu fanzine digital online gratis en hoja A4 | Fanzines](https://fanzines.app/): Diseña un fanzine digital de 8 páginas online, gratis y sin registro. Exporta en PDF A4 para imprimir y doblar, PDF digital, carrusel o enlace compartible.
+- [Editor de fanzines online gratis — 8 páginas A4 PDF | Fanzines](https://fanzines.app/editor): Diseña un fanzine de 8 páginas en tu navegador: exporta en PDF A4 para imprimir, PDF digital, carrusel social, archivo .fanzine o enlace compartible.
 - [Plantillas de fanzine A4 para imprimir (PDF gratis) | Fanzines](https://fanzines.app/templates): Explora 9 plantillas de fanzine de 8 páginas editables en el navegador o descarga una plantilla en blanco en PDF A4 con guías de corte y doblez.
 - [Cómo hacer y doblar un fanzine de 8 páginas en una hoja A4 | Fanzines](https://fanzines.app/guide): Guía paso a paso para diseñar, imponer, imprimir al 100%, cortar y doblar un fanzine plegable de 8 páginas en una sola hoja A4 sin grapas ni pegamento.
 - [Política de privacidad | Fanzines](https://fanzines.app/privacy): Qué datos trata Fanzines, por qué tus fanzines se quedan en tu navegador, qué guarda el acceso opcional con Google y cómo ejercer tus derechos.
@@ -20,8 +30,8 @@ Canonical Origin: https://fanzines.app/
 
 ## Pages (English · en)
 
-- [Free Online Zine Maker — 8-Page Printable A4 PDF | Fanzines](https://fanzines.app/en): Free online zine maker — no sign-up required. Lay out an 8-page zine with photos and text in your browser, then export a printable A4 PDF to fold at home.
-- [Online Zine Editor — Free 8-Page A4 Layout Tool | Fanzines](https://fanzines.app/en/editor): Design an 8-page zine online in your browser, preview the imposed A4 sheet with fold guides, and export a print-ready PDF.
+- [Free Online Zine Maker — 8-Page Printable A4 PDF | Fanzines](https://fanzines.app/en): Free online zine maker with no sign-up. Design an 8-page zine and export a printable A4 PDF, digital reading PDF, social carousel, or shareable web link.
+- [Online Zine Editor — Free 8-Page A4 Layout Tool | Fanzines](https://fanzines.app/en/editor): Design an 8-page zine in your browser and export a printable A4 PDF, digital reading PDF, social carousel, editable .fanzine file, or shareable link.
 - [Free Printable A4 Zine Templates (8-Page PDF) | Fanzines](https://fanzines.app/en/templates): Browse 9 editable 8-page zine starter templates in your browser or download a blank A4 folding template PDF with cut and fold guides.
 - [How to make and fold an 8-page A4 zine | Fanzines](https://fanzines.app/en/guide): Step-by-step guide to laying out, imposing, printing at 100% scale, cutting, and folding an 8-page one-sheet A4 zine with no staples or glue.
 - [Privacy Policy | Fanzines](https://fanzines.app/en/privacy): How Fanzines handles your data, why your zines stay in your browser, what optional Google sign-in stores, and how to exercise your rights.
@@ -29,8 +39,8 @@ Canonical Origin: https://fanzines.app/
 
 ## Pages (Français · fr)
 
-- [Créer un fanzine en ligne gratuit (PDF A4 8 pages) | Fanzines](https://fanzines.app/fr): Créez un fanzine de 8 pages en ligne, gratuit et sans inscription. Ajoutez photos et textes, puis téléchargez un PDF A4 prêt à imprimer et plier.
-- [Éditeur de fanzine en ligne gratuit — PDF A4 8 pages | Fanzines](https://fanzines.app/fr/editor): Composez un fanzine de 8 pages en ligne dans votre navigateur, vérifiez la planche A4 avec repères et exportez un PDF prêt à imprimer et plier.
+- [Créer un fanzine en ligne gratuit (PDF A4 8 pages) | Fanzines](https://fanzines.app/fr): Créez un fanzine de 8 pages en ligne, gratuit et sans inscription. Exportez en PDF A4 à plier, PDF numérique, carrousel social ou lien de lecture à partager.
+- [Éditeur de fanzine en ligne gratuit — PDF A4 8 pages | Fanzines](https://fanzines.app/fr/editor): Composez un fanzine de 8 pages dans le navigateur et exportez en PDF A4 à plier, PDF numérique, carrousel social, fichier .fanzine ou lien partageable.
 - [Modèles de fanzine A4 à imprimer (PDF gratuit) | Fanzines](https://fanzines.app/fr/templates): Explorez 9 modèles de fanzine de 8 pages modifiables dans le navigateur ou téléchargez un gabarit A4 vierge en PDF avec repères de coupe et de pliage.
 - [Comment faire et plier un fanzine de 8 pages sur une feuille A4 | Fanzines](https://fanzines.app/fr/guide): Guide étape par étape pour concevoir, imposer, imprimer à 100 %, couper et plier un fanzine de 8 pages sur une seule feuille A4 sans agrafes ni colle.
 - [Politique de confidentialité | Fanzines](https://fanzines.app/fr/privacy): Comment Fanzines traite vos données, pourquoi vos fanzines restent dans votre navigateur, ce que conserve la connexion Google optionnelle et comment exercer vos droits.
@@ -38,8 +48,8 @@ Canonical Origin: https://fanzines.app/
 
 ## Pages (Português (Brasil) · pt-BR)
 
-- [Criar fanzine online grátis em folha A4 (PDF) | Fanzines](https://fanzines.app/pt-br): Crie um fanzine de 8 páginas online, grátis e sem cadastro. Adicione fotos e textos e baixe um PDF em folha A4 pronto para imprimir e dobrar.
-- [Editor de fanzine online grátis — 8 páginas A4 PDF | Fanzines](https://fanzines.app/pt-br/editor): Monte um fanzine de 8 páginas online no navegador, confira a folha A4 com guias e exporte um PDF pronto para imprimir e dobrar.
+- [Criar fanzine online grátis em folha A4 (PDF) | Fanzines](https://fanzines.app/pt-br): Crie um fanzine de 8 páginas online, grátis e sem cadastro. Exporte em PDF A4 para dobrar, PDF digital, carrossel social ou link de leitura compartilhável.
+- [Editor de fanzine online grátis — 8 páginas A4 PDF | Fanzines](https://fanzines.app/pt-br/editor): Monte um fanzine de 8 páginas no navegador e exporte em PDF A4 para imprimir, PDF digital, carrossel social, arquivo .fanzine ou link compartilhável.
 - [Modelos de fanzine A4 para imprimir (PDF grátis) | Fanzines](https://fanzines.app/pt-br/templates): Explore 9 modelos de fanzine de 8 páginas editáveis no navegador ou baixe um molde A4 em branco em PDF com guias de corte e dobra.
 - [Como fazer e dobrar um fanzine de 8 páginas em uma folha A4 | Fanzines](https://fanzines.app/pt-br/guide): Guia passo a passo para diagramar, impor, imprimir em escala 100%, cortar e dobrar um fanzine de 8 páginas em uma única folha A4 sem grampos nem cola.
 - [Política de privacidade | Fanzines](https://fanzines.app/pt-br/privacy): Como o Fanzines trata seus dados, por que seus fanzines ficam no navegador, o que o login opcional com o Google armazena e como exercer seus direitos.

@@ -86,7 +86,9 @@ test.group('formatI18nMessage', () => {
     )
   })
 
-  test('keeps public/llms.txt in sync with localized SEO titles and descriptions', ({ assert }) => {
+  test('keeps public/llms.txt in sync with localized SEO titles, descriptions, and capabilities', ({
+    assert,
+  }) => {
     const llms = readFileSync(new URL('../../public/llms.txt', import.meta.url), 'utf-8')
     const pages = [
       { path: '', titleKey: 'home.seo.title', descriptionKey: 'home.seo.description' },
@@ -100,7 +102,30 @@ test.group('formatI18nMessage', () => {
         titleKey: 'templates.seo.title',
         descriptionKey: 'templates.seo.description',
       },
+      {
+        path: '/guide',
+        titleKey: 'guide.seo.title',
+        descriptionKey: 'guide.seo.description',
+      },
+      {
+        path: '/privacy',
+        titleKey: 'legal.privacy.seo.title',
+        descriptionKey: 'legal.privacy.seo.description',
+      },
+      {
+        path: '/terms',
+        titleKey: 'legal.terms.seo.title',
+        descriptionKey: 'legal.terms.seo.description',
+      },
     ] as const
+
+    assert.include(llms, '## Capabilities')
+    assert.include(llms, 'Print-ready A4 PDF')
+    assert.include(llms, 'Digital reading PDF')
+    assert.include(llms, 'Social carousel export')
+    assert.include(llms, '.fanzine')
+    assert.include(llms, 'cloud drafts')
+    assert.include(llms, '/z/:publicId')
 
     for (const code of listLocaleCodes()) {
       const messages = loadFlattenedLocale(code)

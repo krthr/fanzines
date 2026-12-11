@@ -1,8 +1,8 @@
 {
   "seo": {
     "title": "Créer un fanzine en ligne gratuit (PDF A4 8 pages)",
-    "description": "Créez un fanzine de 8 pages en ligne, gratuit et sans inscription. Ajoutez photos et textes, puis téléchargez un PDF A4 prêt à imprimer et plier.",
-    "socialDescription": "Créez un fanzine de 8 pages en ligne, gratuit et sans inscription, puis exportez un PDF A4 prêt à imprimer et plier.",
+    "description": "Créez un fanzine de 8 pages en ligne, gratuit et sans inscription. Exportez en PDF A4 à plier, PDF numérique, carrousel social ou lien de lecture à partager.",
+    "socialDescription": "Créez un fanzine de 8 pages en ligne sans inscription : exportez en PDF A4 à plier, PDF numérique, carrousel social ou lien partageable.",
     "imageAlt": "Planche A4 d'un fanzine de 8 pages avec repères de pliage et de coupe sur le tapis de coupe Fanzines"
   },
   "anchors": {
@@ -141,22 +141,35 @@
     "list": {
       "guides": "Repères de coupe et de pliage",
       "collage": "Photos, texte et collage libre",
-      "pdf": "PDF prêt à imprimer",
-      "noAccount": "Sans compte, rien à installer"
+      "pdf": "PDF A4 prêt à imprimer avec repères de coupe et de pliage",
+      "digitalPdf": "PDF numérique dans l'ordre de lecture (pages et doubles pages)",
+      "socialCarousel": "Export carrousel social en images PNG (ZIP)",
+      "fanzineFile": "Fichiers de projet .fanzine modifiables (enregistrer et rouvrir sans compte)",
+      "cloudDrafts": "Brouillons dans le cloud facultatifs avec Google",
+      "shareLink": "Liens partageables avec lecteur numérique interactif",
+      "noAccount": "Gratuit dans le navigateur, sans compte obligatoire"
     }
   },
   "faq": {
     "title": "Avant de\ncommencer.",
-    "sticker": "5 questions, 5 réponses",
+    "sticker": "7 questions, 7 réponses",
     "guideLink": "Lire le guide complet d'impression et de pliage",
     "items": {
       "need": {
         "question": "De quoi ai-je besoin ?",
-        "answer": "D'une imprimante A4 (chez vous ou en imprimerie), d'une feuille de papier et d'une paire de ciseaux."
+        "answer": "Pour le lire ou le partager en numérique, un navigateur suffit. Pour la version papier : une imprimante A4 (chez vous ou en imprimerie), une feuille de papier et une paire de ciseaux."
+      },
+      "formats": {
+        "question": "Dans quels formats puis-je exporter ou partager mon fanzine ?",
+        "answer": "Vous pouvez télécharger un PDF A4 prêt à imprimer avec repères de coupe et de pliage, un PDF numérique dans l'ordre de lecture (8 pages ou 5 doubles pages), un ZIP de 5 diapositives PNG pour carrousels sociaux, ou un fichier de projet .fanzine modifiable. Avec une connexion Google facultative, vous pouvez aussi publier un lien partageable pour le lire en ligne."
       },
       "account": {
         "question": "Dois-je créer un compte ?",
-        "answer": "Non. Ouvrez l'éditeur et commencez à créer."
+        "answer": "Non. Ouvrez l'éditeur, composez et exportez gratuitement sans inscription, et enregistrez votre projet dans un fichier .fanzine sur votre appareil. La connexion avec Google est facultative, uniquement pour garder des brouillons dans le cloud ou publier un lien de lecture partageable."
+      },
+      "save": {
+        "question": "Puis-je enregistrer mon fanzine pour le modifier plus tard ?",
+        "answer": "Oui. Votre fanzine s'enregistre automatiquement dans le navigateur, vous pouvez télécharger un fichier .fanzine pour le rouvrir sur n'importe quel appareil sans compte, ou vous connecter avec Google pour conserver plusieurs brouillons dans le cloud."
       },
       "blackAndWhite": {
         "question": "Puis-je l'imprimer en noir et blanc ?",
@@ -174,7 +187,7 @@
   },
   "cta": {
     "title": "Une feuille A4 et une imprimante. Rien de plus.",
-    "lede": "Composez les huit pages à l'écran, téléchargez un PDF sur une seule feuille et pliez-le chez vous. Puis laissez-le là où quelqu'un le trouvera.",
+    "lede": "Composez les huit pages à l'écran, téléchargez le PDF A4 à plier chez vous, ou exportez un PDF numérique, un carrousel ou un lien partageable. Puis laissez-le là où quelqu'un le trouvera.",
     "button": "Faire mon fanzine",
     "printHouse": "Imprimer la planche maison",
     "note": "Gratuit, dans votre navigateur, sans compte.",
