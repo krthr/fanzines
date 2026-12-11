@@ -7,16 +7,18 @@ import { useI18n } from '~/composables/use_i18n'
 import { usePwa } from '~/composables/use_pwa'
 import { useZineStore } from '~/composables/use_zine_store'
 import { useZineToast } from '~/composables/use_zine_toast'
+import { clearPendingCloudDraft } from '~/utils/cloud_handoff_idb'
 
 const page = usePage()
 const { t } = useI18n()
 const { add, remove } = useZineToast()
-const { hasContent } = useZineStore()
+const { hasContent, resetSession } = useZineStore()
 const { isOffline, hasUpdate, applyUpdate } = usePwa()
 
 let stopFlashWatcher: (() => void) | undefined
 let stopOfflineWatcher: (() => void) | undefined
 let stopUpdateWatcher: (() => void) | undefined
+let stopUserWatcher: (() => void) | undefined
 let stopNetworkErrorListener: (() => void) | undefined
 let offlineToastId: number | null = null
 let updateToastId: number | null = null
@@ -96,6 +98,18 @@ onMounted(() => {
     { immediate: true }
   )
 
+  stopUserWatcher = watch(
+    () => page.props.user?.id ?? null,
+    (nextUserId, previousUserId) => {
+      if (previousUserId === null || nextUserId === previousUserId) {
+        return
+      }
+
+      resetSession()
+      void clearPendingCloudDraft()
+    }
+  )
+
   stopNetworkErrorListener = router.on('networkError', (event) => {
     if (!isOffline.value) {
       return
@@ -113,6 +127,7 @@ onUnmounted(() => {
   stopFlashWatcher?.()
   stopOfflineWatcher?.()
   stopUpdateWatcher?.()
+  stopUserWatcher?.()
   stopNetworkErrorListener?.()
 })
 </script>

@@ -4,7 +4,7 @@ import type { PageId, ZineElementDraft } from '~/types/zine'
 import { getPageLayout, type PageLayoutCopy, type PageLayoutId } from '~/utils/page_layouts'
 import { fitTextHeight } from '~/utils/render_zine'
 import { ensureZineFontsLoaded, isWebFont } from '~/utils/zine_fonts'
-import { useZineStore } from '~/composables/use_zine_store'
+import { registerZineSessionReset, useZineStore } from '~/composables/use_zine_store'
 import { useZineAnalytics } from '~/composables/use_zine_analytics'
 import { useZinePageLabels } from '~/composables/use_zine_page_labels'
 import { useZineToast } from '~/composables/use_zine_toast'
@@ -34,6 +34,20 @@ const draggedLayoutId = ref<PageLayoutId | null>(null)
 // The page a dragged layout would land on if it were dropped now.
 const layoutDropPageId = ref<PageId | null>(null)
 let stampCount = 0
+
+// A reset leaves nothing to take back: the history and its toasts go with the zine.
+function forgetLayouts() {
+  const toast = useZineToast()
+  for (const stamp of stamps.value) {
+    if (stamp.toastId !== undefined) toast.remove(stamp.toastId)
+  }
+
+  stamps.value = []
+  draggedLayoutId.value = null
+  layoutDropPageId.value = null
+}
+
+registerZineSessionReset(forgetLayouts)
 
 // What the page miniatures need while a card is dragged, without the rest.
 export function useLayoutDragState() {
@@ -117,15 +131,6 @@ export function usePageLayouts() {
     if (remaining.length > 0 || stamp.previousBackgroundColor !== undefined) {
       trackRemoval(stamp, inputMethod)
     }
-  }
-
-  // A reset leaves nothing to take back: the history and its toasts go with the zine.
-  function forgetLayouts() {
-    for (const stamp of stamps.value) {
-      if (stamp.toastId !== undefined) toast.remove(stamp.toastId)
-    }
-
-    stamps.value = []
   }
 
   function refitTextHeightsAfterFontLoad(drafts: ZineElementDraft[], elementIds: string[]) {

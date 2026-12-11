@@ -1090,4 +1090,246 @@ test.group('Cloud drafts and shareable digital zines', (group) => {
     await db.assertModelExists(asset)
     fakeDisk.assertExists(asset.storageKey)
   })
+
+  test('starts a blank editor when clicking New fanzine after opening a saved project', async ({
+    visit,
+    route,
+    browserContext,
+    cleanup,
+  }) => {
+    drive.fake('fs')
+    cleanup(() => drive.restore('fs'))
+    const author = await UserFactory.create()
+    await browserContext.loginAs(author)
+
+    const page = await visit(route('localized.zines.index', { locale: 'en' }))
+    await page.setViewportSize({ width: 1280, height: 800 })
+    const headers = await getXsrfHeader(browserContext)
+
+    await browserContext.request.post(urlFor.post('zines.store').url, {
+      headers,
+      data: {
+        title: 'Saved Project One',
+        locale: 'en',
+        document: JSON.stringify(
+          createSampleZineDocument({ title: 'Saved Project One', coverText: 'Previous Zine Cover' })
+        ),
+      },
+    })
+
+    await page.reload()
+    await page
+      .getByRole('heading', { name: 'Saved Project One', exact: true })
+      .getByRole('link')
+      .click()
+    await page.assertPathMatches(/^\/en\/zines\/\d+\/edit$/)
+    await page.assertInputValue(page.getByTestId('editor-title-input'), 'Saved Project One')
+    await page.assertVisible(page.getByText('1 of 8 pages', { exact: true }))
+    await page.assertVisible(page.getByTestId('cloud-save-status'))
+
+    await page.getByTestId('editor-file-menu').click()
+    await page.getByRole('menuitem', { name: 'My fanzines', exact: true }).click()
+    await page.assertPath(route('localized.zines.index', { locale: 'en' }))
+
+    await page.getByRole('link', { name: 'New fanzine', exact: true }).click()
+    await page.assertPath(route('localized.editor', { locale: 'en' }))
+    await page.assertInputValue(page.getByTestId('editor-title-input'), '')
+    await page.assertVisible(page.getByText('0 of 8 pages', { exact: true }))
+    await page.assertVisible(page.getByRole('button', { name: 'Use a template', exact: true }))
+    await page.assertNotExists(page.getByTestId('cloud-save-status'))
+  })
+
+  test('starts a blank editor when clicking New fanzine after saving a newly created fanzine', async ({
+    visit,
+    route,
+    browserContext,
+    cleanup,
+  }) => {
+    drive.fake('fs')
+    cleanup(() => drive.restore('fs'))
+    const author = await UserFactory.create()
+    await browserContext.loginAs(author)
+
+    const page = await visit(route('localized.editor', { locale: 'en' }))
+    await page.setViewportSize({ width: 1280, height: 800 })
+
+    await page.getByTestId('editor-title-input').fill('Freshly Saved')
+    await page.getByRole('button', { name: 'Text', exact: true }).first().click()
+    const textInput = page.getByLabel('Edit the zine text', { exact: true })
+    await textInput.fill('Cover Line')
+    await textInput.press('Control+Enter')
+    await page.assertVisible(page.getByText('1 of 8 pages', { exact: true }))
+
+    await page.getByTestId('editor-cloud-save-btn').click()
+    await page.assertPathMatches(/^\/en\/zines\/\d+\/edit$/)
+    await page.assertVisible(page.getByTestId('cloud-save-status'))
+
+    await page.getByTestId('editor-file-menu').click()
+    await page.getByRole('menuitem', { name: 'My fanzines', exact: true }).click()
+    await page.assertPath(route('localized.zines.index', { locale: 'en' }))
+
+    await page.getByRole('link', { name: 'New fanzine', exact: true }).click()
+    await page.assertPath(route('localized.editor', { locale: 'en' }))
+    await page.assertInputValue(page.getByTestId('editor-title-input'), '')
+    await page.assertVisible(page.getByText('0 of 8 pages', { exact: true }))
+    await page.assertVisible(page.getByRole('button', { name: 'Use a template', exact: true }))
+    await page.assertNotExists(page.getByTestId('cloud-save-status'))
+  })
+
+  test('clears an in-progress fanzine when logging out and opening a new fanzine', async ({
+    visit,
+    route,
+    browserContext,
+  }) => {
+    const author = await UserFactory.create()
+    await browserContext.loginAs(author)
+
+    const page = await visit(route('localized.editor', { locale: 'en' }))
+    await page.setViewportSize({ width: 1280, height: 800 })
+
+    await page.getByRole('button', { name: 'Text', exact: true }).first().click()
+    const textInput = page.getByLabel('Edit the zine text', { exact: true })
+    await textInput.fill('Signed-in Draft')
+    await textInput.press('Control+Enter')
+    await page.assertVisible(page.getByText('1 of 8 pages', { exact: true }))
+
+    await page.getByTestId('editor-file-menu').click()
+    await page.getByRole('menuitem', { name: 'My fanzines', exact: true }).click()
+    await page.assertPath(route('localized.zines.index', { locale: 'en' }))
+
+    await page.getByRole('button', { name: 'Log out', exact: true }).click()
+    await page.assertPath(route('localized.home', { locale: 'en' }))
+    await page.assertVisible(page.getByRole('link', { name: 'Log in', exact: true }))
+
+    await page.getByRole('link', { name: 'Open editor', exact: true }).click()
+    await page.assertPath(route('localized.editor', { locale: 'en' }))
+    await page.assertVisible(page.getByText('0 of 8 pages', { exact: true }))
+    await page.assertVisible(page.getByRole('button', { name: 'Use a template', exact: true }))
+  })
+
+  test('reloads a newly saved fanzine when navigating back via browser history', async ({
+    visit,
+    route,
+    browserContext,
+    cleanup,
+  }) => {
+    drive.fake('fs')
+    cleanup(() => drive.restore('fs'))
+    const author = await UserFactory.create()
+    await browserContext.loginAs(author)
+
+    const page = await visit(route('localized.editor', { locale: 'en' }))
+    await page.setViewportSize({ width: 1280, height: 800 })
+
+    await page.getByTestId('editor-title-input').fill('Back History Zine')
+    await page.getByRole('button', { name: 'Text', exact: true }).first().click()
+    const textInput = page.getByLabel('Edit the zine text', { exact: true })
+    await textInput.fill('Cover Line')
+    await textInput.press('Control+Enter')
+    await page.assertVisible(page.getByText('1 of 8 pages', { exact: true }))
+
+    await page.getByTestId('editor-cloud-save-btn').click()
+    await page.assertPathMatches(/^\/en\/zines\/\d+\/edit$/)
+    await page.assertVisible(page.getByTestId('cloud-save-status'))
+
+    await page.getByTestId('editor-file-menu').click()
+    await page.getByRole('menuitem', { name: 'My fanzines', exact: true }).click()
+    await page.assertPath(route('localized.zines.index', { locale: 'en' }))
+
+    await page.goBack()
+    await page.assertPathMatches(/^\/en\/zines\/\d+\/edit$/)
+    await page.assertInputValue(page.getByTestId('editor-title-input'), 'Back History Zine')
+    await page.assertVisible(page.getByText('1 of 8 pages', { exact: true }))
+    await page.assertVisible(page.getByTestId('cloud-save-status'))
+  })
+
+  test('ignores a late cloud save response after navigating to New fanzine', async ({
+    visit,
+    route,
+    browserContext,
+    assert,
+    cleanup,
+  }) => {
+    drive.fake('fs')
+    cleanup(() => drive.restore('fs'))
+    const author = await UserFactory.create()
+    await browserContext.loginAs(author)
+
+    const page = await visit(route('localized.zines.index', { locale: 'en' }))
+    await page.setViewportSize({ width: 1280, height: 800 })
+    const headers = await getXsrfHeader(browserContext)
+
+    const createRes = await browserContext.request.post(urlFor.post('zines.store').url, {
+      headers,
+      data: {
+        title: 'Slow Save Zine',
+        locale: 'en',
+        document: JSON.stringify(
+          createSampleZineDocument({ title: 'Slow Save Zine', coverText: 'Keep This Cover' })
+        ),
+      },
+    })
+    const created = (await createRes.json()) as { data: { id: number } }
+
+    await page.reload()
+    await page
+      .getByRole('heading', { name: 'Slow Save Zine', exact: true })
+      .getByRole('link')
+      .click()
+    await page.assertPath(route('localized.zines.edit', { locale: 'en', id: created.data.id }))
+    await page.assertInputValue(page.getByTestId('editor-title-input'), 'Slow Save Zine')
+
+    let patchCount = 0
+    let markPatchIntercepted!: () => void
+    const patchIntercepted = new Promise<void>((resolve) => {
+      markPatchIntercepted = resolve
+    })
+    let releasePatch!: () => void
+    const allowPatch = new Promise<void>((resolve) => {
+      releasePatch = resolve
+    })
+
+    await page.route(`**/zines/${created.data.id}`, async (interceptedRoute) => {
+      if (interceptedRoute.request().method() !== 'PATCH') {
+        await interceptedRoute.continue()
+        return
+      }
+
+      patchCount += 1
+      markPatchIntercepted()
+      await allowPatch
+      await interceptedRoute.continue()
+    })
+
+    const patchResponsePromise = page.waitForResponse(
+      (res) => res.url().endsWith(`/zines/${created.data.id}`) && res.request().method() === 'PATCH'
+    )
+
+    await page.getByTestId('editor-title-input').fill('Slow Save Zine v2')
+    await page.getByTestId('editor-file-menu').click()
+    await page.getByRole('menuitem', { name: 'Save now', exact: true }).click()
+    await patchIntercepted
+
+    await page.getByTestId('editor-file-menu').click()
+    await page.getByRole('menuitem', { name: 'My fanzines', exact: true }).click()
+    await page.assertPath(route('localized.zines.index', { locale: 'en' }))
+
+    await page.getByRole('link', { name: 'New fanzine', exact: true }).click()
+    await page.assertPath(route('localized.editor', { locale: 'en' }))
+
+    releasePatch()
+    const patchResponse = await patchResponsePromise
+    assert.equal(patchResponse.status(), 200)
+
+    await page.assertPath(route('localized.editor', { locale: 'en' }))
+    await page.assertInputValue(page.getByTestId('editor-title-input'), '')
+    await page.assertVisible(page.getByText('0 of 8 pages', { exact: true }))
+    await page.assertVisible(page.getByRole('button', { name: 'Use a template', exact: true }))
+    await page.assertNotExists(page.getByTestId('cloud-save-status'))
+
+    const savedZine = await Zine.findOrFail(created.data.id)
+    assert.equal(patchCount, 1)
+    assert.equal(savedZine.title, 'Slow Save Zine v2')
+    assert.include(JSON.stringify(savedZine.document), 'Keep This Cover')
+  })
 })

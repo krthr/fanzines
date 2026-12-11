@@ -12,7 +12,9 @@ import DropdownMenu, { type DropdownItem } from '~/components/ui/dropdown_menu.v
 import Icon from '~/components/ui/icon.vue'
 import Modal from '~/components/ui/modal.vue'
 import { useI18n } from '~/composables/use_i18n'
+import { useZineStore } from '~/composables/use_zine_store'
 import { useZineToast } from '~/composables/use_zine_toast'
+import { clearPendingCloudDraft } from '~/utils/cloud_handoff_idb'
 
 defineOptions({ layout: FanzinesLayout })
 
@@ -29,6 +31,16 @@ const props = defineProps<{
 const { t } = useI18n()
 const router = useRouter()
 const toast = useZineToast()
+const { resetSession } = useZineStore()
+
+function startNewFanzine(event: MouseEvent) {
+  if (event.metaKey || event.ctrlKey || event.shiftKey || event.altKey || event.button !== 0) {
+    return
+  }
+
+  resetSession()
+  void clearPendingCloudDraft()
+}
 
 const renameTarget = ref<Data.Zine | null>(null)
 const renameTitle = ref('')
@@ -160,7 +172,7 @@ function publicationBadge(zine: Data.Zine): { label: string; kind: string } {
             </span>
           </div>
 
-          <LocalizedLink to="editor" class="zines-cta">
+          <LocalizedLink to="editor" class="zines-cta" @click="startNewFanzine">
             <Icon name="i-lucide-plus" aria-hidden="true" />
             <span>{{ t('zines.actions.newFanzine') }}</span>
           </LocalizedLink>
@@ -174,7 +186,7 @@ function publicationBadge(zine: Data.Zine): { label: string; kind: string } {
         <h2>{{ t('zines.empty.title') }}</h2>
         <p>{{ t('zines.empty.description') }}</p>
         <div class="zines-empty-actions">
-          <LocalizedLink to="editor" class="zines-cta">
+          <LocalizedLink to="editor" class="zines-cta" @click="startNewFanzine">
             <Icon name="i-lucide-plus" aria-hidden="true" />
             <span>{{ t('zines.actions.newFanzine') }}</span>
           </LocalizedLink>

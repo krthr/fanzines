@@ -148,7 +148,12 @@ function createInitialZineState(): ZineState {
 
 const zineState = ref<ZineState>(createInitialZineState())
 const shapeFillVersions = new Map<string, number>()
+const sessionResetCallbacks = new Set<() => void>()
 let activeReplaceUndoCleanup: (() => void) | null = null
+
+export function registerZineSessionReset(callback: () => void) {
+  sessionResetCallbacks.add(callback)
+}
 
 export function setActiveReplaceUndoCleanup(cleanup: (() => void) | null) {
   if (activeReplaceUndoCleanup && activeReplaceUndoCleanup !== cleanup) {
@@ -804,6 +809,13 @@ export function useZineStore() {
     state.value = createInitialZineState()
   }
 
+  function resetSession() {
+    resetZine()
+    for (const callback of sessionResetCallbacks) {
+      callback()
+    }
+  }
+
   return {
     state,
     selectedElement,
@@ -835,5 +847,6 @@ export function useZineStore() {
     restoreSnapshot,
     revokeSnapshotObjectUrls,
     resetZine,
+    resetSession,
   }
 }
