@@ -7,12 +7,16 @@
     "label": "Passos para imprimir",
     "design": "Criar",
     "review": "Revisar",
-    "print": "Imprimir e dobrar"
+    "export": "Exportar",
+    "print": "Imprimir e dobrar",
+    "digital": "Exportar PDF",
+    "social": "Publicar carrossel"
   },
   "topbar": {
     "addText": "Texto",
     "addImage": "Imagem",
     "addShape": "Forma",
+    "templates": "Modelos",
     "progress": "{filled} de {total} páginas",
     "progressLabel": "{filled} de {total} páginas com conteúdo",
     "guides": "Guias",
@@ -40,12 +44,16 @@
     "editText": "Editar texto do fanzine",
     "defaultText": "Digite aqui"
   },
+  "dock": {
+    "label": "Adicionar elementos"
+  },
   "empty": {
     "title": "Solte suas fotos",
     "upTo": "Até {count} de uma vez: uma em cada página",
     "lastPage": "Aqui entra uma: é a última página",
     "choose": "Escolher fotos",
-    "orWrite": "ou comece escrevendo o título"
+    "useTemplate": "Usar modelo",
+    "writeTitle": "Escrever título"
   },
   "hints": {
     "deleteKey": "Del",
@@ -73,6 +81,7 @@
   "settings": {
     "title": "Ajustes",
     "description": "Opções do elemento selecionado",
+    "pageDescription": "Cor do papel, textura e modelos para a página aberta",
     "layoutsDescription": "Layouts de página para adicionar à página aberta"
   },
   "sidebar": {
@@ -83,9 +92,23 @@
     "orderLabel": "Ordem das páginas",
     "reading": "Leitura",
     "sheet": "Folha",
-    "empty": "vazia",
     "addPhoto": "+ foto",
-    "addLayout": "+ layout"
+    "addLayout": "+ layout",
+    "sheetCoverSymbol": "C",
+    "sheetBackSymbol": "CC",
+    "sheetNoteTitle": "Fileira superior girada",
+    "sheetNoteBody": "As páginas 3–6 são impressas de cabeça para baixo para ficarem certas ao dobrar o A4.",
+    "editingPage": "Editando · {page}",
+    "sheetPosition": {
+      "topLeft": "Fileira superior, esquerda",
+      "topCenterLeft": "Fileira superior, centro-esquerda",
+      "topCenterRight": "Fileira superior, centro-direita",
+      "topRight": "Fileira superior, direita",
+      "bottomLeft": "Fileira inferior, esquerda",
+      "bottomCenterLeft": "Fileira inferior, centro-esquerda",
+      "bottomCenterRight": "Fileira inferior, centro-direita",
+      "bottomRight": "Fileira inferior, direita"
+    }
   },
   "drop": {
     "onlyImages": "Só é possível adicionar imagens",
@@ -100,10 +123,14 @@
     "hint": "{count, plural, =1 {Solte sobre outra miniatura para colocar nessa página.} other {Solte sobre outra miniatura para começar a partir dessa página.}}"
   },
   "inspector": {
+    "tabsLabel": "Painel da página",
+    "tabPage": "Página",
+    "tabLayouts": "Layouts",
+    "backToPage": "Voltar para {page}",
+    "editingText": "Editando texto",
     "empty": "Selecione uma foto, texto ou forma na página para editar as opções aqui.",
     "image": "Imagem",
     "text": "Texto",
-    "selected": "selecionado",
     "filter": "Filtro",
     "filterLabel": "Filtro de imagem",
     "filters": {
@@ -124,6 +151,7 @@
     },
     "fitToPage": "Ajustar à página",
     "font": "Fonte",
+    "fontCurated": "Fonte ({count} selecionadas)",
     "fontCategories": {
       "display": "Títulos",
       "serif": "Serif editorial",
@@ -238,11 +266,12 @@
     "addedTo": "«{layout}» adicionado em {page}.",
     "undo": "Desfazer",
     "remove": "Remover «{layout}»",
+    "categoryFilterLabel": "Categorias de layouts",
     "categories": {
       "covers": "Capas",
       "visual": "Visual",
       "editorial": "Texto",
-      "structured": "Imprimir e escrever",
+      "structured": "Escrever",
       "paper": "Papel"
     },
     "names": {
@@ -457,6 +486,8 @@
   "starters": {
     "title": "Modelos de 8 páginas",
     "intro": "Preencha as 8 páginas de uma vez com papel e layouts combinando.",
+    "cardDescription": "Preencha o fanzine inteiro de uma vez com papel e layouts combinando: Fotozine, Agenda, Mini HQ e mais.",
+    "exploreCount": "Explorar {count} modelos",
     "apply": "Começar com {template}",
     "applied": "Modelo aplicado: {template}",
     "appliedDescription": "As 8 páginas estão prontas para editar. Desfaça para restaurar o anterior.",

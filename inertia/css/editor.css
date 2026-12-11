@@ -135,9 +135,16 @@
   white-space: nowrap;
 }
 
-@media (max-width: 1179.98px) {
+@media (max-width: 1359.98px) {
   .ed-brand-status {
     display: none;
+  }
+}
+
+@media (max-width: 1279.98px) {
+  .ed-topbar {
+    gap: 12px;
+    padding: 0 14px;
   }
 }
 
@@ -169,6 +176,7 @@
   font-size: 13.5px;
   font-weight: 600;
   line-height: 1;
+  white-space: nowrap;
   transition:
     background 160ms ease,
     color 160ms ease,
@@ -232,6 +240,7 @@
   font-size: 13px;
   font-weight: 600;
   line-height: 1;
+  white-space: nowrap;
   transition:
     border-color 160ms ease,
     background 160ms ease,

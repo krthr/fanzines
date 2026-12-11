@@ -9,10 +9,13 @@ const FOCUSABLE_SELECTOR = [
   '[tabindex]:not([tabindex="-1"])',
 ].join(',')
 
+let openDialogCount = 0
+let savedBodyOverflow = ''
+
 export function useDialog(open: Ref<boolean>, contentRef: Ref<HTMLElement | null>) {
   const id = useId()
   let previouslyFocused: HTMLElement | null = null
-  let previousBodyOverflow: string | null = null
+  let isTrackedOpen = false
 
   function handleKeydown(event: KeyboardEvent) {
     if (event.key === 'Escape') {
@@ -45,15 +48,22 @@ export function useDialog(open: Ref<boolean>, contentRef: Ref<HTMLElement | null
   }
 
   function lockBodyScroll() {
-    if (previousBodyOverflow !== null) return
-    previousBodyOverflow = document.body.style.overflow
-    document.body.style.overflow = 'hidden'
+    if (isTrackedOpen) return
+    isTrackedOpen = true
+    if (openDialogCount === 0) {
+      savedBodyOverflow = document.body.style.overflow
+      document.body.style.overflow = 'hidden'
+    }
+    openDialogCount++
   }
 
   function unlockBodyScroll() {
-    if (previousBodyOverflow === null) return
-    document.body.style.overflow = previousBodyOverflow
-    previousBodyOverflow = null
+    if (!isTrackedOpen) return
+    isTrackedOpen = false
+    openDialogCount = Math.max(0, openDialogCount - 1)
+    if (openDialogCount === 0) {
+      document.body.style.overflow = savedBodyOverflow
+    }
   }
 
   watch(
@@ -72,7 +82,9 @@ export function useDialog(open: Ref<boolean>, contentRef: Ref<HTMLElement | null
 
       window.removeEventListener('keydown', handleKeydown)
       unlockBodyScroll()
-      previouslyFocused?.focus()
+      if (openDialogCount === 0 && previouslyFocused?.isConnected) {
+        previouslyFocused.focus()
+      }
       previouslyFocused = null
     },
     { immediate: true }

@@ -7,12 +7,16 @@
     "label": "Étapes pour imprimer",
     "design": "Créer",
     "review": "Vérifier",
-    "print": "Imprimer et plier"
+    "export": "Exporter",
+    "print": "Imprimer et plier",
+    "digital": "Exporter le PDF",
+    "social": "Publier le carrousel"
   },
   "topbar": {
     "addText": "Texte",
     "addImage": "Image",
     "addShape": "Forme",
+    "templates": "Modèles",
     "progress": "{filled} sur {total} pages",
     "progressLabel": "{filled} sur {total} pages contiennent du contenu",
     "guides": "Repères",
@@ -40,12 +44,16 @@
     "editText": "Modifier le texte du fanzine",
     "defaultText": "Écrivez ici"
   },
+  "dock": {
+    "label": "Ajouter des éléments"
+  },
   "empty": {
     "title": "Déposez vos photos",
     "upTo": "Jusqu'à {count} à la fois : une par page",
     "lastPage": "Une ici : c'est la dernière page",
     "choose": "Choisir des photos",
-    "orWrite": "ou commencez en écrivant le titre"
+    "useTemplate": "Utiliser un modèle",
+    "writeTitle": "Écrire un titre"
   },
   "hints": {
     "deleteKey": "Suppr",
@@ -73,6 +81,7 @@
   "settings": {
     "title": "Réglages",
     "description": "Options de l'élément sélectionné",
+    "pageDescription": "Couleur du papier, texture et modèles pour la page ouverte",
     "layoutsDescription": "Modèles de page à ajouter à la page ouverte"
   },
   "sidebar": {
@@ -83,9 +92,23 @@
     "orderLabel": "Ordre des pages",
     "reading": "Lecture",
     "sheet": "Planche",
-    "empty": "vide",
     "addPhoto": "+ photo",
-    "addLayout": "+ modèle"
+    "addLayout": "+ modèle",
+    "sheetCoverSymbol": "C",
+    "sheetBackSymbol": "D",
+    "sheetNoteTitle": "Rangée du haut inversée",
+    "sheetNoteBody": "Les pages 3–6 s'impriment tête-bêche pour apparaître à l'endroit après pliage.",
+    "editingPage": "Édition · {page}",
+    "sheetPosition": {
+      "topLeft": "Rangée du haut, à gauche",
+      "topCenterLeft": "Rangée du haut, centre-gauche",
+      "topCenterRight": "Rangée du haut, centre-droite",
+      "topRight": "Rangée du haut, à droite",
+      "bottomLeft": "Rangée du bas, à gauche",
+      "bottomCenterLeft": "Rangée du bas, centre-gauche",
+      "bottomCenterRight": "Rangée du bas, centre-droite",
+      "bottomRight": "Rangée du bas, à droite"
+    }
   },
   "drop": {
     "onlyImages": "Seules les images peuvent être ajoutées",
@@ -100,10 +123,14 @@
     "hint": "{count, plural, =1 {Déposez-la sur une autre miniature pour la placer sur cette page.} other {Déposez-les sur une autre miniature pour commencer à partir de cette page.}}"
   },
   "inspector": {
+    "tabsLabel": "Panneau de page",
+    "tabPage": "Page",
+    "tabLayouts": "Modèles",
+    "backToPage": "Retour à {page}",
+    "editingText": "Édition du texte",
     "empty": "Sélectionnez une photo, un texte ou une forme sur la page pour modifier ses options ici.",
     "image": "Image",
     "text": "Texte",
-    "selected": "sélectionné",
     "filter": "Filtre",
     "filterLabel": "Filtre d'image",
     "filters": {
@@ -124,6 +151,7 @@
     },
     "fitToPage": "Ajuster à la page",
     "font": "Police",
+    "fontCurated": "Police ({count} choisies)",
     "fontCategories": {
       "display": "Titres",
       "serif": "Serif éditorial",
@@ -238,11 +266,12 @@
     "addedTo": "« {layout} » ajouté à {page}.",
     "undo": "Annuler",
     "remove": "Retirer « {layout} »",
+    "categoryFilterLabel": "Catégories de modèles",
     "categories": {
       "covers": "Couvertures",
       "visual": "Visuel",
       "editorial": "Texte",
-      "structured": "Imprimer et écrire",
+      "structured": "Écrire",
       "paper": "Papier"
     },
     "names": {
@@ -457,6 +486,8 @@
   "starters": {
     "title": "Modèles 8 pages",
     "intro": "Remplissez les 8 pages d'un coup avec papier et mises en page assortis.",
+    "cardDescription": "Remplissez les 8 pages d'un coup avec papier et modèles assortis : Photozine, Agenda, Mini-BD et plus.",
+    "exploreCount": "Explorer {count} modèles",
     "apply": "Commencer avec {template}",
     "applied": "Modèle appliqué : {template}",
     "appliedDescription": "Les 8 pages sont prêtes à éditer. Annulez pour retrouver votre version.",
