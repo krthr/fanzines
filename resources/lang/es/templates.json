@@ -102,6 +102,7 @@
     "downloading": "Generando PDF…",
     "downloadError": "No se pudo generar la plantilla en PDF. Inténtalo de nuevo.",
     "openEditorCta": "O ábrela vacía en el editor",
+    "guideLink": "Ver la guía paso a paso de impresión y plegado",
     "sheetLabel": "Plantilla A4 en blanco · 8 paneles",
     "sheetAlt": "Pliego A4 en blanco con 8 paneles: arriba las páginas 6, 5, 4 y 3 al revés; abajo contraportada, portada, 1 y 2, con guías de doblez y línea central de corte.",
     "sheetNote": "las líneas punteadas se doblan · la línea naranja central es el único corte",

@@ -11,6 +11,7 @@ export interface ApiDefinition {
   home: typeof routes['home']
   editor: typeof routes['editor']
   templates: typeof routes['templates']
+  guide: typeof routes['guide']
   privacy: typeof routes['privacy']
   terms: typeof routes['terms']
   sessions: {
@@ -28,6 +29,7 @@ export interface ApiDefinition {
     home: typeof routes['localized.home']
     editor: typeof routes['localized.editor']
     templates: typeof routes['localized.templates']
+    guide: typeof routes['localized.guide']
     privacy: typeof routes['localized.privacy']
     terms: typeof routes['localized.terms']
     sessions: {

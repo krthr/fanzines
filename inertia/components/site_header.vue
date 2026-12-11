@@ -8,7 +8,7 @@ import LocaleSwitch from '~/components/locale_switch.vue'
 
 withDefaults(
   defineProps<{
-    active?: 'home' | 'templates' | 'legal' | 'auth' | 'error'
+    active?: 'home' | 'templates' | 'guide' | 'legal' | 'auth' | 'error'
     howHref?: string
     showNav?: boolean
     showAuth?: boolean
@@ -45,6 +45,15 @@ const user = computed(() => page.props.user)
           :aria-current="active === 'templates' ? 'page' : undefined"
         >
           {{ t('home.nav.templates') }}
+        </LocalizedLink>
+
+        <LocalizedLink
+          to="guide"
+          class="mc-nav-link mc-nav-guide"
+          :class="{ 'is-active': active === 'guide' }"
+          :aria-current="active === 'guide' ? 'page' : undefined"
+        >
+          {{ t('home.nav.guide') }}
         </LocalizedLink>
 
         <a
@@ -214,31 +223,46 @@ const user = computed(() => page.props.user)
 
 @media (max-width: 760px) {
   .mc-header-inner {
-    height: 60px;
-    padding-inline: 18px;
-    gap: 12px;
+    height: auto;
+    min-height: 60px;
+    padding-block: 6px;
+    padding-inline: 14px;
+    gap: 8px;
+  }
+
+  .mc-brand {
+    display: inline-flex;
+    min-height: 44px;
+    align-items: center;
+    font-size: 18px;
   }
 
   .mc-nav {
-    gap: 14px;
+    gap: 8px;
   }
 
-  .mc-nav-how {
+  .mc-nav-how,
+  .mc-nav-guide {
     display: none;
   }
 
   .mc-nav-link,
   .mc-nav-auth-link {
+    display: inline-flex;
+    min-height: 44px;
+    align-items: center;
+    padding-inline: 4px;
     font-size: 14px;
   }
 
   .mc-nav-cta {
-    padding: 8px 12px;
+    min-height: 44px;
+    padding: 10px 12px;
     font-size: 13px;
   }
 }
 
-@media (max-width: 440px) {
+@media (max-width: 520px) {
   .mc-nav-auth-link,
   .mc-nav-auth-form {
     display: none;

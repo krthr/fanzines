@@ -26,6 +26,7 @@ test.group('Fanzines landing and locale switching', () => {
       route('home'),
       route('editor'),
       route('templates'),
+      route('guide'),
       route('privacy'),
       route('terms'),
       route('sessions.create'),
@@ -33,6 +34,7 @@ test.group('Fanzines landing and locale switching', () => {
       route('localized.home', { locale: 'en' }),
       route('localized.editor', { locale: 'en' }),
       route('localized.templates', { locale: 'en' }),
+      route('localized.guide', { locale: 'en' }),
       route('localized.privacy', { locale: 'en' }),
       route('localized.terms', { locale: 'en' }),
       route('localized.sessions.create', { locale: 'en' }),
@@ -40,6 +42,7 @@ test.group('Fanzines landing and locale switching', () => {
       route('localized.home', { locale: 'fr' }),
       route('localized.editor', { locale: 'fr' }),
       route('localized.templates', { locale: 'fr' }),
+      route('localized.guide', { locale: 'fr' }),
       route('localized.privacy', { locale: 'fr' }),
       route('localized.terms', { locale: 'fr' }),
       route('localized.sessions.create', { locale: 'fr' }),
@@ -47,6 +50,7 @@ test.group('Fanzines landing and locale switching', () => {
       route('localized.home', { locale: 'pt-br' }),
       route('localized.editor', { locale: 'pt-br' }),
       route('localized.templates', { locale: 'pt-br' }),
+      route('localized.guide', { locale: 'pt-br' }),
       route('localized.privacy', { locale: 'pt-br' }),
       route('localized.terms', { locale: 'pt-br' }),
       route('localized.sessions.create', { locale: 'pt-br' }),
@@ -138,6 +142,17 @@ test.group('Fanzines landing and locale switching', () => {
           { href: '/en/templates', language: 'en' },
           { href: '/fr/templates', language: 'fr' },
           { href: '/pt-br/templates', language: 'pt-BR' },
+        ],
+      },
+      {
+        label: 'guide',
+        path: '/guide',
+        activeLanguage: 'es',
+        expectedLinks: [
+          { href: '/guide', language: 'es' },
+          { href: '/en/guide', language: 'en' },
+          { href: '/fr/guide', language: 'fr' },
+          { href: '/pt-br/guide', language: 'pt-BR' },
         ],
       },
       {
@@ -409,15 +424,19 @@ test.group('Fanzines landing and locale switching', () => {
     assert.include(sitemapBody, '<loc>https://fanzines.app/</loc>')
     assert.include(sitemapBody, '/editor</loc>')
     assert.include(sitemapBody, '/templates</loc>')
+    assert.include(sitemapBody, '/guide</loc>')
     assert.include(sitemapBody, '<loc>https://fanzines.app/en</loc>')
     assert.include(sitemapBody, '/en/editor</loc>')
     assert.include(sitemapBody, '/en/templates</loc>')
+    assert.include(sitemapBody, '/en/guide</loc>')
     assert.include(sitemapBody, '<loc>https://fanzines.app/fr</loc>')
     assert.include(sitemapBody, '/fr/editor</loc>')
     assert.include(sitemapBody, '/fr/templates</loc>')
+    assert.include(sitemapBody, '/fr/guide</loc>')
     assert.include(sitemapBody, '<loc>https://fanzines.app/pt-br</loc>')
     assert.include(sitemapBody, '/pt-br/editor</loc>')
     assert.include(sitemapBody, '/pt-br/templates</loc>')
+    assert.include(sitemapBody, '/pt-br/guide</loc>')
     assert.notInclude(sitemapBody, '/privacy')
     assert.notInclude(sitemapBody, '/terms')
 
@@ -457,6 +476,10 @@ test.group('Fanzines landing and locale switching', () => {
     assert.include(llmsBody, 'Explorez 9 modèles de fanzine de 8 pages')
     assert.include(llmsBody, 'https://fanzines.app/pt-br/templates')
     assert.include(llmsBody, 'Explore 9 modelos de fanzine de 8 páginas')
+    assert.include(llmsBody, 'https://fanzines.app/guide')
+    assert.include(llmsBody, 'https://fanzines.app/en/guide')
+    assert.include(llmsBody, 'https://fanzines.app/fr/guide')
+    assert.include(llmsBody, 'https://fanzines.app/pt-br/guide')
 
     const removedResponse = await page.context().request.get('/dashboard')
     assert.equal(removedResponse.status(), 404)
@@ -516,7 +539,7 @@ test.group('Fanzines landing and locale switching', () => {
     const sitemapBody = await sitemapResponse.text()
 
     const urlBlocks = [...sitemapBody.matchAll(/<url>([\s\S]*?)<\/url>/g)]
-    assert.equal(urlBlocks.length, 12)
+    assert.equal(urlBlocks.length, 16)
 
     for (const block of urlBlocks) {
       const content = block[1]
@@ -569,6 +592,7 @@ test.group('Fanzines landing and locale switching', () => {
   test('omits render-blocking Google Fonts stylesheets from SSR HTML on {pageName}')
     .with([
       { pageName: 'home' as const, hasPreconnect: false, hasEditorCss: false },
+      { pageName: 'guide' as const, hasPreconnect: false, hasEditorCss: false },
       { pageName: 'privacy' as const, hasPreconnect: false, hasEditorCss: false },
       { pageName: 'templates' as const, hasPreconnect: true, hasEditorCss: false },
       { pageName: 'editor' as const, hasPreconnect: true, hasEditorCss: true },
@@ -702,6 +726,15 @@ test.group('Fanzines landing and locale switching', () => {
       { from: '/pt-br/modelos', to: '/pt-br/templates' },
       { from: '/es/privacy', to: '/privacy' },
       { from: '/es/terms', to: '/terms' },
+      { from: '/es/guide', to: '/guide' },
+      { from: '/guia', to: '/guide' },
+      { from: '/es/guia', to: '/guide' },
+      { from: '/como-hacer-un-fanzine', to: '/guide' },
+      { from: '/es/como-hacer-un-fanzine', to: '/guide' },
+      { from: '/en/how-to-make-a-zine', to: '/en/guide' },
+      { from: '/fr/comment-faire-un-fanzine', to: '/fr/guide' },
+      { from: '/pt-br/guia', to: '/pt-br/guide' },
+      { from: '/pt-br/como-fazer-um-fanzine', to: '/pt-br/guide' },
       { from: '/es?ref=gsc', to: '/?ref=gsc' },
     ])
     .run(async ({ browserContext, assert }, { from, to }) => {
@@ -709,6 +742,92 @@ test.group('Fanzines landing and locale switching', () => {
 
       assert.equal(response.status(), 301)
       assert.equal(response.headers()['location'], to)
+    })
+
+  test('renders Article, HowTo, WebPage, and FAQPage JSON-LD and SEO metadata on the guide page', async ({
+    visit,
+    route,
+    assert,
+  }) => {
+    const page = await visit(route('guide'))
+
+    await page.assertPath(route('guide'))
+    await page.assertTitleContains('Cómo hacer y doblar un fanzine de 8 páginas en una hoja A4')
+    await page.assertVisible(
+      page.getByRole('heading', {
+        name: 'Imposición de páginas: por qué la mitad sale al revés',
+        exact: true,
+      })
+    )
+
+    const html = await page.content()
+    assert.include(html, 'rel="canonical" href="https://fanzines.app/guide"')
+    assert.include(html, 'hreflang="x-default" href="https://fanzines.app/guide"')
+    assert.include(html, 'hreflang="en" href="https://fanzines.app/en/guide"')
+    assert.include(html, 'hreflang="fr" href="https://fanzines.app/fr/guide"')
+    assert.include(html, 'hreflang="pt-BR" href="https://fanzines.app/pt-br/guide"')
+    assert.include(html, 'property="og:type" content="article"')
+
+    const graphJsonLd = (await page.locator('#fanzines-graph-jsonld').textContent()) ?? ''
+    assert.include(graphJsonLd, '"@type":"WebPage"')
+    assert.include(graphJsonLd, '"@type":"Article"')
+    assert.include(graphJsonLd, '"@type":"HowTo"')
+    assert.include(graphJsonLd, '"@type":"FAQPage"')
+    assert.include(graphJsonLd, '"url":"https://fanzines.app/guide"')
+  })
+
+  test('switches language on the guide page from Spanish to English', async ({ visit, route }) => {
+    const page = await visit(route('guide'))
+
+    await page.getByRole('button', { name: 'Idioma: Español', exact: true }).first().click()
+    await page.getByRole('menuitem', { name: 'English', exact: true }).click()
+
+    await page.assertPath(route('localized.guide', { locale: 'en' }))
+    await page.assertTitleContains('How to make and fold an 8-page A4 zine')
+    await page.assertVisible(
+      page.getByRole('heading', {
+        name: 'Page imposition: why half the panels are upside down',
+        exact: true,
+      })
+    )
+  })
+
+  test('navigates from {fromLabel} to {toLabel} via the guide links')
+    .with([
+      {
+        fromLabel: 'home',
+        toLabel: 'guide',
+        fromRoute: 'localized.home' as const,
+        toRoute: 'localized.guide' as const,
+        linkName: 'Read the full printing & folding guide',
+      },
+      {
+        fromLabel: 'templates',
+        toLabel: 'guide',
+        fromRoute: 'localized.templates' as const,
+        toRoute: 'localized.guide' as const,
+        linkName: 'Read the step-by-step printing & folding guide',
+      },
+      {
+        fromLabel: 'guide',
+        toLabel: 'templates',
+        fromRoute: 'localized.guide' as const,
+        toRoute: 'localized.templates' as const,
+        linkName: 'Browse 9 A4 templates',
+      },
+      {
+        fromLabel: 'guide',
+        toLabel: 'editor',
+        fromRoute: 'localized.guide' as const,
+        toRoute: 'localized.editor' as const,
+        linkName: 'Open the free editor',
+      },
+    ])
+    .run(async ({ visit, route }, { fromRoute, toRoute, linkName }) => {
+      const page = await visit(route(fromRoute, { locale: 'en' }))
+
+      await page.getByRole('link', { name: linkName, exact: true }).click()
+      await page.assertPath(route(toRoute, { locale: 'en' }))
     })
 })
 
@@ -3327,6 +3446,31 @@ test.group('Fanzines templates landing page', () => {
       const keys = Object.keys(payload.props.translations)
 
       assert.include(keys, 'home.nav.templates')
+      assert.isFalse(keys.some((key) => key.startsWith('templates.')))
+      assert.isFalse(keys.some((key) => key.startsWith('guide.')))
+    })
+
+  test('includes guide.* translations only in guide Inertia responses ({label})')
+    .with([
+      { label: 'Spanish guide', target: 'guide' as const, locale: undefined },
+      { label: 'English guide', target: 'localized.guide' as const, locale: 'en' as const },
+    ])
+    .run(async ({ browserContext, route, assert }, { target, locale }) => {
+      const url = target === 'localized.guide' ? route(target, { locale }) : route(target)
+      const response = await browserContext.request.get(url, {
+        headers: {
+          'X-Inertia': 'true',
+          'X-Inertia-Version': String(app.config.get('inertia.assetsVersion') ?? '1'),
+        },
+      })
+
+      assert.equal(response.status(), 200)
+      const payload = (await response.json()) as {
+        props: { translations: Record<string, string> }
+      }
+      const keys = Object.keys(payload.props.translations)
+
+      assert.include(keys, 'guide.seo.title')
       assert.isFalse(keys.some((key) => key.startsWith('templates.')))
     })
 

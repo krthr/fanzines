@@ -17,6 +17,7 @@
     "how": "Cómo se dobla",
     "print": "Imprimir",
     "templates": "Plantillas",
+    "guide": "Guía",
     "editor": "Abrir editor"
   },
   "hero": {
@@ -147,6 +148,7 @@
   "faq": {
     "title": "Antes de\nempezar.",
     "sticker": "5 dudas, 5 respuestas",
+    "guideLink": "Leer la guía completa de impresión y plegado",
     "items": {
       "need": {
         "question": "¿Qué necesito?",
@@ -182,6 +184,7 @@
     "by": "Por Wilson Tovar",
     "repo": "Código abierto en GitHub",
     "templates": "Plantillas de fanzine A4",
+    "guide": "Cómo hacer un fanzine",
     "privacy": "Privacidad",
     "terms": "Condiciones de uso"
   }

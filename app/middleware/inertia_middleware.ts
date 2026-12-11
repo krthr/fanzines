@@ -10,6 +10,7 @@ import { DEFAULT_LOCALE, LOCALES, LOCALE_BY_CODE, type AppLocale } from '#values
 
 const LEGAL_ROUTES = new Set(['privacy', 'terms', 'localized.privacy', 'localized.terms'])
 const TEMPLATES_ROUTES = new Set(['templates', 'localized.templates'])
+const GUIDE_ROUTES = new Set(['guide', 'localized.guide'])
 
 export default class InertiaMiddleware extends BaseInertiaMiddleware {
   share(ctx: HttpContext) {
@@ -28,6 +29,7 @@ export default class InertiaMiddleware extends BaseInertiaMiddleware {
       activeI18n.locale in LOCALE_BY_CODE ? (activeI18n.locale as AppLocale) : DEFAULT_LOCALE
     const includeLegal = typeof route?.name === 'string' && LEGAL_ROUTES.has(route.name)
     const includeTemplates = typeof route?.name === 'string' && TEMPLATES_ROUTES.has(route.name)
+    const includeGuide = typeof route?.name === 'string' && GUIDE_ROUTES.has(route.name)
     const rawTranslations: Record<string, string> = {
       ...activeI18n.fallbackTranslations,
       ...activeI18n.localeTranslations,
@@ -36,6 +38,7 @@ export default class InertiaMiddleware extends BaseInertiaMiddleware {
       Object.entries(rawTranslations).filter(([key]) => {
         if (!includeLegal && key.startsWith('legal.')) return false
         if (!includeTemplates && key.startsWith('templates.')) return false
+        if (!includeGuide && key.startsWith('guide.')) return false
         return true
       })
     )

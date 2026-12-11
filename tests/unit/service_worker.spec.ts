@@ -15,6 +15,8 @@ test.group('Service worker route allowlist', () => {
       { path: '/en/editor', cacheable: true },
       { path: '/templates', cacheable: true },
       { path: '/en/templates', cacheable: true },
+      { path: '/guide', cacheable: true },
+      { path: '/en/guide', cacheable: true },
       { path: '/fr/privacy', cacheable: true },
       { path: '/pt-br/terms', cacheable: true },
       { path: '/login', cacheable: false },

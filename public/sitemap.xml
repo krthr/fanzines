@@ -28,6 +28,15 @@
     <xhtml:link rel="alternate" hreflang="pt-BR" href="https://fanzines.app/pt-br/templates" />
   </url>
   <url>
+    <loc>https://fanzines.app/guide</loc>
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://fanzines.app/guide" />
+    <xhtml:link rel="alternate" hreflang="es" href="https://fanzines.app/guide" />
+    <xhtml:link rel="alternate" hreflang="en" href="https://fanzines.app/en/guide" />
+    <xhtml:link rel="alternate" hreflang="fr" href="https://fanzines.app/fr/guide" />
+    <xhtml:link rel="alternate" hreflang="pt" href="https://fanzines.app/pt-br/guide" />
+    <xhtml:link rel="alternate" hreflang="pt-BR" href="https://fanzines.app/pt-br/guide" />
+  </url>
+  <url>
     <loc>https://fanzines.app/en</loc>
     <xhtml:link rel="alternate" hreflang="x-default" href="https://fanzines.app/" />
     <xhtml:link rel="alternate" hreflang="es" href="https://fanzines.app/" />
@@ -53,6 +62,15 @@
     <xhtml:link rel="alternate" hreflang="fr" href="https://fanzines.app/fr/templates" />
     <xhtml:link rel="alternate" hreflang="pt" href="https://fanzines.app/pt-br/templates" />
     <xhtml:link rel="alternate" hreflang="pt-BR" href="https://fanzines.app/pt-br/templates" />
+  </url>
+  <url>
+    <loc>https://fanzines.app/en/guide</loc>
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://fanzines.app/guide" />
+    <xhtml:link rel="alternate" hreflang="es" href="https://fanzines.app/guide" />
+    <xhtml:link rel="alternate" hreflang="en" href="https://fanzines.app/en/guide" />
+    <xhtml:link rel="alternate" hreflang="fr" href="https://fanzines.app/fr/guide" />
+    <xhtml:link rel="alternate" hreflang="pt" href="https://fanzines.app/pt-br/guide" />
+    <xhtml:link rel="alternate" hreflang="pt-BR" href="https://fanzines.app/pt-br/guide" />
   </url>
   <url>
     <loc>https://fanzines.app/fr</loc>
@@ -82,6 +100,15 @@
     <xhtml:link rel="alternate" hreflang="pt-BR" href="https://fanzines.app/pt-br/templates" />
   </url>
   <url>
+    <loc>https://fanzines.app/fr/guide</loc>
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://fanzines.app/guide" />
+    <xhtml:link rel="alternate" hreflang="es" href="https://fanzines.app/guide" />
+    <xhtml:link rel="alternate" hreflang="en" href="https://fanzines.app/en/guide" />
+    <xhtml:link rel="alternate" hreflang="fr" href="https://fanzines.app/fr/guide" />
+    <xhtml:link rel="alternate" hreflang="pt" href="https://fanzines.app/pt-br/guide" />
+    <xhtml:link rel="alternate" hreflang="pt-BR" href="https://fanzines.app/pt-br/guide" />
+  </url>
+  <url>
     <loc>https://fanzines.app/pt-br</loc>
     <xhtml:link rel="alternate" hreflang="x-default" href="https://fanzines.app/" />
     <xhtml:link rel="alternate" hreflang="es" href="https://fanzines.app/" />
@@ -107,5 +134,14 @@
     <xhtml:link rel="alternate" hreflang="fr" href="https://fanzines.app/fr/templates" />
     <xhtml:link rel="alternate" hreflang="pt" href="https://fanzines.app/pt-br/templates" />
     <xhtml:link rel="alternate" hreflang="pt-BR" href="https://fanzines.app/pt-br/templates" />
+  </url>
+  <url>
+    <loc>https://fanzines.app/pt-br/guide</loc>
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://fanzines.app/guide" />
+    <xhtml:link rel="alternate" hreflang="es" href="https://fanzines.app/guide" />
+    <xhtml:link rel="alternate" hreflang="en" href="https://fanzines.app/en/guide" />
+    <xhtml:link rel="alternate" hreflang="fr" href="https://fanzines.app/fr/guide" />
+    <xhtml:link rel="alternate" hreflang="pt" href="https://fanzines.app/pt-br/guide" />
+    <xhtml:link rel="alternate" hreflang="pt-BR" href="https://fanzines.app/pt-br/guide" />
   </url>
 </urlset>

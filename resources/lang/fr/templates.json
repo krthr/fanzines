@@ -102,6 +102,7 @@
     "downloading": "Création du PDF…",
     "downloadError": "Impossible de générer le gabarit PDF. Réessayez.",
     "openEditorCta": "Ou ouvrir une feuille vierge dans l'éditeur",
+    "guideLink": "Lire le guide pas à pas d'impression et de pliage",
     "sheetLabel": "Gabarit A4 vierge · 8 panneaux",
     "sheetAlt": "Planche A4 vierge de 8 panneaux : en haut les pages 6, 5, 4 et 3 à l'envers ; en bas quatrième de couverture, couverture, 1 et 2, avec repères de pliage et ligne centrale de coupe.",
     "sheetNote": "les pointillés se plient · la ligne orange centrale est l'unique coupe",

@@ -586,6 +586,10 @@ async function downloadHouseSheet() {
             <h2 id="faq-title" class="section-title">
               <span v-for="line in toLines(t('home.faq.title'))" :key="line">{{ line }}</span>
             </h2>
+            <LocalizedLink to="guide" class="faq-guide-link">
+              {{ t('home.faq.guideLink') }}
+              <Icon class="section-link-icon" name="i-lucide-arrow-right" aria-hidden="true" />
+            </LocalizedLink>
           </div>
 
           <dl class="faq-list">
@@ -1402,6 +1406,7 @@ async function downloadHouseSheet() {
 .section-link {
   display: inline-flex;
   flex: none;
+  min-height: 44px;
   align-items: center;
   gap: 6px;
   color: var(--mc-ink);
@@ -1498,6 +1503,22 @@ async function downloadHouseSheet() {
   font-size: 12px;
   letter-spacing: 0.04em;
   text-transform: uppercase;
+}
+
+.faq-guide-link {
+  display: inline-flex;
+  min-height: 44px;
+  align-items: center;
+  gap: 6px;
+  margin-top: 8px;
+  color: var(--mc-ink);
+  font-size: 15px;
+  font-weight: 600;
+  transition: color 160ms ease;
+}
+
+.faq-guide-link:hover {
+  color: var(--mc-accent);
 }
 
 .faq-list {

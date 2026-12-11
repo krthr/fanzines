@@ -17,6 +17,7 @@
     "how": "How it folds",
     "print": "Print",
     "templates": "Templates",
+    "guide": "Guide",
     "editor": "Open editor"
   },
   "hero": {
@@ -147,6 +148,7 @@
   "faq": {
     "title": "Before\nyou start.",
     "sticker": "5 questions, 5 answers",
+    "guideLink": "Read the full printing & folding guide",
     "items": {
       "need": {
         "question": "What do I need?",
@@ -182,6 +184,7 @@
     "by": "By Wilson Tovar",
     "repo": "Open source on GitHub",
     "templates": "A4 zine templates",
+    "guide": "How to make a zine",
     "privacy": "Privacy",
     "terms": "Terms of use"
   }
