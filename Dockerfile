@@ -23,12 +23,13 @@ RUN --mount=type=secret,id=ADONISJS_PLUS_TOKEN \
 FROM base AS build
 ARG POSTHOG_PROJECT_ID
 ARG POSTHOG_HOST
+ARG SOURCE_COMMIT
 ARG APP_VERSION
 ARG GIT_SHA
 ENV POSTHOG_PROJECT_ID=${POSTHOG_PROJECT_ID} \
     POSTHOG_HOST=${POSTHOG_HOST} \
-    APP_VERSION=${APP_VERSION} \
-    GIT_SHA=${GIT_SHA}
+    APP_VERSION=${APP_VERSION:-$SOURCE_COMMIT} \
+    GIT_SHA=${GIT_SHA:-$SOURCE_COMMIT}
 COPY --from=deps /app/node_modules ./node_modules
 COPY . .
 RUN --mount=type=secret,id=POSTHOG_API_KEY,required=false \
@@ -49,6 +50,10 @@ COPY --from=build --chown=node:node /app/build ./
 
 # Ensure the mounted SQLite data and Drive storage directories exist and are writable by the non-root user
 RUN mkdir -p /data /storage && chown -R node:node /data /storage
+
+ARG SOURCE_COMMIT
+ARG APP_VERSION
+ENV APP_VERSION=${APP_VERSION:-$SOURCE_COMMIT}
 
 USER node
 
