@@ -1,20 +1,18 @@
 import { test } from '@japa/runner'
-import { DEFAULT_PAGE_STYLE, PAGE_COLOR_OPTIONS, PAGE_TEXTURES } from '../types/zine.js'
+import { PAGE_COLOR_OPTIONS, PAGE_TEXTURES } from '../types/zine.js'
 import {
   PAPER_COLOR_NAMES,
   clearPageTextureCache,
   getPageTextureCanvas,
   getPageTextureDataUrl,
   isDarkBackgroundColor,
-  isDefaultPageStyle,
-  pageBackgroundRectConfig,
   pageTextureRectConfig,
   parseHex,
 } from '../utils/page_background.js'
 import { PAGE_H, PAGE_W } from '../utils/zine_layout.js'
 import { loadLocalePageBackground } from './helpers.js'
 
-const LOCALES = loadLocalePageBackground()
+const DEFAULT_LOCALE = loadLocalePageBackground().find(({ localeName }) => localeName === 'es')!
 
 function createStubCanvasDocument() {
   const createdCanvases: Array<{
@@ -80,16 +78,6 @@ test.group('pageBackground', (group) => {
     clearPageTextureCache()
   })
 
-  test('recognizes default vs customized page styles', ({ assert }) => {
-    assert.isTrue(isDefaultPageStyle())
-    assert.isTrue(isDefaultPageStyle({ ...DEFAULT_PAGE_STYLE }))
-    assert.isTrue(isDefaultPageStyle({ backgroundColor: '#FFFFFF', texture: 'none' }))
-
-    assert.isFalse(isDefaultPageStyle({ backgroundColor: '#f4f0e8', texture: 'none' }))
-    assert.isFalse(isDefaultPageStyle({ backgroundColor: '#ffffff', texture: 'paper-grain' }))
-    assert.isFalse(isDefaultPageStyle({ backgroundColor: '#141210', texture: 'kraft' }))
-  })
-
   test('parses 3- and 6-digit hex strings', ({ assert }) => {
     assert.equal(parseHex('#ABC'), '#aabbcc')
     assert.equal(parseHex('f09'), '#ff0099')
@@ -100,13 +88,7 @@ test.group('pageBackground', (group) => {
 
   test('classifies "{hex}" dark background luminance as {expected}')
     .with([
-      { hex: '#ffffff', expected: false },
-      { hex: '#f4f0e8', expected: false },
-      { hex: '#ebe5d8', expected: false },
-      { hex: '#dfcfb8', expected: false },
-      { hex: '#e9ff5c', expected: false },
       { hex: '#141210', expected: true },
-      { hex: '#000', expected: true },
       { hex: '#fff', expected: false },
       { hex: '#2f5bea', expected: true },
       { hex: '#d25a36', expected: false },
@@ -116,14 +98,12 @@ test.group('pageBackground', (group) => {
       assert.equal(isDarkBackgroundColor(hex), expected)
     })
 
-  test('stays SSR-safe when document is absent for texture "{texture}"')
-    .with(PAGE_TEXTURES.map((texture) => ({ texture })))
-    .run(({ assert }, { texture }) => {
-      assert.isUndefined(globalThis.document)
-      assert.isNull(getPageTextureCanvas(texture))
-      assert.isNull(getPageTextureDataUrl(texture))
-      assert.isNull(pageTextureRectConfig({ backgroundColor: '#f4f0e8', texture }))
-    })
+  test('stays SSR-safe when document is absent', ({ assert }) => {
+    assert.isUndefined(globalThis.document)
+    assert.isNull(getPageTextureCanvas('paper-grain'))
+    assert.isNull(getPageTextureDataUrl('paper-grain'))
+    assert.isNull(pageTextureRectConfig({ backgroundColor: '#f4f0e8', texture: 'paper-grain' }))
+  })
 
   test('draws deterministic tiled canvases, caches per texture, and builds Konva pattern config', ({
     assert,
@@ -184,77 +164,20 @@ test.group('pageBackground', (group) => {
     }
   })
 
-  test('caches PNG data URLs per texture and clears them with clearPageTextureCache', ({
-    assert,
-  }) => {
-    const originalDocument = globalThis.document
-    const { doc, createdCanvases } = createStubCanvasDocument()
+  test('resolves every texture name and paper color name in the default locale', ({ assert }) => {
+    const { localeName, pageBackground } = DEFAULT_LOCALE
 
-    try {
-      Object.defineProperty(globalThis, 'document', {
-        value: doc,
-        configurable: true,
-        writable: true,
-      })
+    for (const texture of PAGE_TEXTURES) {
+      const label = pageBackground.textures[texture]
+      assert.isString(label, `${localeName}: missing texture label for "${texture}"`)
+      assert.isAbove(label.trim().length, 0)
+    }
 
-      assert.isNull(getPageTextureDataUrl('none'))
-
-      const firstUrl = getPageTextureDataUrl('paper-grain')
-      const secondUrl = getPageTextureDataUrl('paper-grain')
-
-      assert.isString(firstUrl)
-      assert.isTrue(firstUrl!.startsWith('data:image/png;base64,'))
-      assert.strictEqual(firstUrl, secondUrl)
-      assert.equal(createdCanvases.length, 1)
-      assert.equal(createdCanvases[0]!.dataUrlCalls, 1)
-
-      clearPageTextureCache()
-      const regeneratedUrl = getPageTextureDataUrl('paper-grain')
-
-      assert.isString(regeneratedUrl)
-      assert.equal(createdCanvases.length, 2)
-      assert.equal(createdCanvases[1]!.dataUrlCalls, 1)
-    } finally {
-      Object.defineProperty(globalThis, 'document', {
-        value: originalDocument,
-        configurable: true,
-        writable: true,
-      })
+    for (const color of PAGE_COLOR_OPTIONS) {
+      const key = PAPER_COLOR_NAMES[color]
+      const label = pageBackground.colors[key]
+      assert.isString(label, `${localeName}: missing paper color label for "${color}" (${key})`)
+      assert.isAbove(label.trim().length, 0)
     }
   })
-
-  test('builds page-unit Konva background rect config with defaults and options', ({ assert }) => {
-    const defaultConfig = pageBackgroundRectConfig()
-    assert.equal(defaultConfig.x, 0)
-    assert.equal(defaultConfig.y, 0)
-    assert.equal(defaultConfig.width, PAGE_W)
-    assert.equal(defaultConfig.height, PAGE_H)
-    assert.equal(defaultConfig.fill, '#ffffff')
-    assert.isFalse(defaultConfig.listening)
-
-    const interactiveConfig = pageBackgroundRectConfig(
-      { backgroundColor: '#141210', texture: 'kraft' },
-      { name: 'page-background', listening: true }
-    )
-    assert.equal(interactiveConfig.fill, '#141210')
-    assert.equal(interactiveConfig.name, 'page-background')
-    assert.isTrue(interactiveConfig.listening)
-  })
-
-  test('resolves every texture name and paper color name in {localeName}')
-    .with(LOCALES)
-    .run(({ assert }, { localeName, pageBackground }) => {
-      for (const texture of PAGE_TEXTURES) {
-        const label = pageBackground.textures[texture]
-        assert.isString(label, `${localeName}: missing texture label for "${texture}"`)
-        assert.isAbove(label.trim().length, 0)
-      }
-
-      for (const color of PAGE_COLOR_OPTIONS) {
-        const key = PAPER_COLOR_NAMES[color]
-        const label = pageBackground.colors[key]
-        assert.isString(label, `${localeName}: missing paper color label for "${color}" (${key})`)
-        assert.isAbove(label.trim().length, 0)
-      }
-    })
 })

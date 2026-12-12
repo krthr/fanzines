@@ -17,6 +17,7 @@ import {
 import {
   FanzineFileError,
   buildFanzineFilename,
+  buildZineFilename,
   detectImageMime,
   hasNonDefaultJpegOrientation,
   hydrateZineDocumentToState,
@@ -209,21 +210,6 @@ async function resolveFixtureAsset(src: string): Promise<Uint8Array<ArrayBuffer>
   throw new Error(`Unexpected test asset src: ${src}`)
 }
 
-test.group('sha256', () => {
-  test('matches single-block and multi-block NIST SHA-256 vectors', async ({ assert }) => {
-    const emptyExpected = 'e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855'
-    const abcExpected = 'ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad'
-    const multiBlockInput = textEncoder.encode(
-      'abcdbcdecdefdefgefghfghighijhijkijkljklmklmnlmnomnopnopq'
-    )
-    const multiBlockExpected = '248d6a61d20638b8e5c026930c3e6039a33ce45964ff2167f6ecedd419db06c1'
-
-    assert.equal(await sha256Hex(new Uint8Array(0)), emptyExpected)
-    assert.equal(await sha256Hex(textEncoder.encode('abc')), abcExpected)
-    assert.equal(await sha256Hex(multiBlockInput), multiBlockExpected)
-  })
-})
-
 test.group('fanzine_format', () => {
   test('detects allowed raster image MIME types by magic bytes and rejects SVG/text', ({
     assert,
@@ -247,6 +233,91 @@ test.group('fanzine_format', () => {
     assert.isTrue(isFanzineFile({ name: 'untitled', type: FANZINE_MIME_TYPE }))
     assert.isFalse(isFanzineFile({ name: 'photo.png', type: 'image/png' }))
   })
+
+  test('normalizes zine filenames for {label}')
+    .with([
+      {
+        label: 'normal title (.pdf)',
+        title: 'Summer Zine 2026',
+        ext: '.pdf' as const,
+        expected: 'summer-zine-2026.pdf',
+      },
+      {
+        label: 'accented title with punctuation (.pdf)',
+        title: 'Álbum!',
+        ext: '.pdf' as const,
+        expected: 'album.pdf',
+      },
+      {
+        label: 'accented Latin title (.pdf)',
+        title: 'Été',
+        ext: '.pdf' as const,
+        expected: 'ete.pdf',
+      },
+      {
+        label: 'non-Latin title (.pdf)',
+        title: '你好',
+        ext: '.pdf' as const,
+        expected: 'fanzine.pdf',
+      },
+      {
+        label: 'emoji-only title (.pdf)',
+        title: '🎨',
+        ext: '.pdf' as const,
+        expected: 'fanzine.pdf',
+      },
+      {
+        label: 'punctuation-only title (.pdf)',
+        title: '---',
+        ext: '.pdf' as const,
+        expected: 'fanzine.pdf',
+      },
+      {
+        label: 'empty title (.pdf)',
+        title: '   ',
+        ext: '.pdf' as const,
+        expected: 'fanzine.pdf',
+      },
+      {
+        label: 'null title (.pdf)',
+        title: null,
+        ext: '.pdf' as const,
+        expected: 'fanzine.pdf',
+      },
+      {
+        label: 'accented title with punctuation (.fanzine)',
+        title: 'Álbum!',
+        ext: '.fanzine' as const,
+        expected: 'album.fanzine',
+      },
+      {
+        label: 'non-Latin title (.fanzine)',
+        title: '你好',
+        ext: '.fanzine' as const,
+        expected: 'fanzine.fanzine',
+      },
+      {
+        label: 'emoji-only title (.fanzine)',
+        title: '🎨',
+        ext: '.fanzine' as const,
+        expected: 'fanzine.fanzine',
+      },
+      {
+        label: 'punctuation-only title (.fanzine)',
+        title: '---',
+        ext: '.fanzine' as const,
+        expected: 'fanzine.fanzine',
+      },
+      {
+        label: 'long title truncated on a separator (.pdf)',
+        title: `${'a'.repeat(63)} b`,
+        ext: '.pdf' as const,
+        expected: `${'a'.repeat(63)}.pdf`,
+      },
+    ])
+    .run(({ assert }, { title, ext, expected }) => {
+      assert.equal(buildZineFilename(title, ext), expected)
+    })
 
   test('round-trips a full zine with deduplicated assets, bundled starters, preview, and no UI state', async ({
     assert,

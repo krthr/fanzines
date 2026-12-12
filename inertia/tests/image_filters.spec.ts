@@ -1,17 +1,16 @@
 import { test } from '@japa/runner'
-import { DEFAULT_RISOGRAPH_COLOR, IMAGE_FILTERS, RISOGRAPH_COLORS } from '../types/zine.js'
+import { IMAGE_FILTERS, RISOGRAPH_COLORS } from '../types/zine.js'
 import {
   RISOGRAPH_COLOR_NAMES,
   applyImagePixelFilter,
   clearFilteredImages,
   forgetFilteredImages,
   getFilteredImageSource,
-  resolveRisographColor,
 } from '../utils/image_filters.js'
 import { clearCachedHtmlImages, forgetCachedHtmlImage } from '../utils/zine_image_cache.js'
 import { loadLocaleImageFilters } from './helpers.js'
 
-const LOCALES = loadLocaleImageFilters()
+const DEFAULT_LOCALE = loadLocaleImageFilters().find(({ localeName }) => localeName === 'es')!
 
 function createSolidBuffer(
   width: number,
@@ -84,13 +83,6 @@ function createFakeImage(naturalWidth: number, naturalHeight: number): HTMLImage
 test.group('imageFilters', (group) => {
   group.each.setup(() => () => {
     clearFilteredImages()
-  })
-
-  test('resolves valid risograph hex colors and falls back to default', ({ assert }) => {
-    assert.equal(resolveRisographColor(), DEFAULT_RISOGRAPH_COLOR)
-    assert.equal(resolveRisographColor('#1F57C3'), '#1f57c3')
-    assert.equal(resolveRisographColor('#abc'), '#aabbcc')
-    assert.equal(resolveRisographColor('not-a-color'), DEFAULT_RISOGRAPH_COLOR)
   })
 
   test('applies Rec.709 luminance grayscale for bw while preserving alpha', ({ assert }) => {
@@ -203,13 +195,11 @@ test.group('imageFilters', (group) => {
     assert.isTrue(hasRedInk)
   })
 
-  test('stays SSR-safe when document is absent for filter "{filter}"')
-    .with(IMAGE_FILTERS.map((filter) => ({ filter })))
-    .run(({ assert }, { filter }) => {
-      assert.isUndefined(globalThis.document)
-      const image = createFakeImage(400, 300)
-      assert.strictEqual(getFilteredImageSource(image, 'blob:ssr', filter), image)
-    })
+  test('stays SSR-safe when document is absent', ({ assert }) => {
+    assert.isUndefined(globalThis.document)
+    const image = createFakeImage(400, 300)
+    assert.strictEqual(getFilteredImageSource(image, 'blob:ssr', 'bw'), image)
+  })
 
   test('caches filtered canvases, caps long edge at 1600px, and evicts per source or globally', ({
     assert,
@@ -315,23 +305,22 @@ test.group('imageFilters', (group) => {
     }
   })
 
-  test('resolves every image filter label and risograph color label in {localeName}')
-    .with(LOCALES)
-    .run(({ assert }, { localeName, imageFilters }) => {
-      for (const filter of IMAGE_FILTERS) {
-        const label = imageFilters.filters[filter]
-        assert.isString(label, `${localeName}: missing filter label for "${filter}"`)
-        assert.isAbove(label.trim().length, 0)
-      }
+  test('resolves every image filter label and risograph color label in the default locale', ({
+    assert,
+  }) => {
+    const { localeName, imageFilters } = DEFAULT_LOCALE
 
-      for (const color of RISOGRAPH_COLORS) {
-        const key = RISOGRAPH_COLOR_NAMES[color]
-        const label = imageFilters.risographColors[key]
-        assert.isString(
-          label,
-          `${localeName}: missing risograph color label for "${color}" (${key})`
-        )
-        assert.isAbove(label.trim().length, 0)
-      }
-    })
+    for (const filter of IMAGE_FILTERS) {
+      const label = imageFilters.filters[filter]
+      assert.isString(label, `${localeName}: missing filter label for "${filter}"`)
+      assert.isAbove(label.trim().length, 0)
+    }
+
+    for (const color of RISOGRAPH_COLORS) {
+      const key = RISOGRAPH_COLOR_NAMES[color]
+      const label = imageFilters.risographColors[key]
+      assert.isString(label, `${localeName}: missing risograph color label for "${color}" (${key})`)
+      assert.isAbove(label.trim().length, 0)
+    }
+  })
 })

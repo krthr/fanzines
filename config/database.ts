@@ -31,8 +31,16 @@ const dbConfig = defineConfig({
           conn: { pragma: (sql: string) => unknown },
           done: (err: unknown, conn: unknown) => void
         ) {
-          conn.pragma('foreign_keys = ON')
-          done(null, conn)
+          try {
+            // Set busy_timeout first so journal_mode = WAL waits on lock contention.
+            conn.pragma('busy_timeout = 5000')
+            conn.pragma('journal_mode = WAL')
+            conn.pragma('synchronous = NORMAL')
+            conn.pragma('foreign_keys = ON')
+            done(null, conn)
+          } catch (error) {
+            done(error, conn)
+          }
         },
       },
 

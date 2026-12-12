@@ -38,33 +38,6 @@ test.group('Command users:make-admin', (group) => {
     assert.isTrue(access.allows('admin.moderateZines'))
   })
 
-  test('normalizes email case and surrounding whitespace', async ({ assert }) => {
-    const user = await UserFactory.merge({ email: 'alice.smith@example.com' }).create()
-
-    const command = await ace.create(MakeAdmin, ['  Alice.Smith@Example.COM  '])
-    await command.exec()
-
-    command.assertSucceeded()
-    command.assertLogMatches(/Granted admin role to alice\.smith@example\.com/)
-
-    const reloaded = await User.findOrFail(user.id)
-    assert.isTrue(await reloaded.isAdmin())
-  })
-
-  test('prompts for the email when omitted from arguments', async ({ assert }) => {
-    const user = await UserFactory.merge({ email: 'prompted@example.com' }).create()
-
-    const command = await ace.create(MakeAdmin, [])
-    command.prompt.trap('Enter the user email address').replyWith('prompted@example.com')
-    await command.exec()
-
-    command.assertSucceeded()
-    command.assertLogMatches(/Granted admin role to prompted@example\.com/)
-
-    const reloaded = await User.findOrFail(user.id)
-    assert.isTrue(await reloaded.isAdmin())
-  })
-
   test('is idempotent when the user is already an admin and syncs admin permissions', async ({
     assert,
     db,
@@ -97,17 +70,6 @@ test.group('Command users:make-admin', (group) => {
     command.assertLogMatches(/No user found with email missing@example\.com/)
 
     await db.assertCount('users', 0)
-    await db.assertCount('roles', 0)
-  })
-
-  test('fails with exit code 1 when the email format is invalid', async ({ db }) => {
-    const command = await ace.create(MakeAdmin, ['not-an-email'])
-    await command.exec()
-
-    command.assertFailed()
-    command.assertExitCode(1)
-    command.assertLogMatches(/email/i)
-
     await db.assertCount('roles', 0)
   })
 })

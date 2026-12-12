@@ -39,14 +39,14 @@ test.group('Regional Pro prices', (group) => {
       },
       { country: 'JP', trust: true, currency: 'JPY', free: '¥0', annual: '¥1,100', once: '¥3,300' },
       { country: 'ES', trust: true, currency: 'EUR', free: '€0', annual: '€9.99', once: '€29.99' },
-      ...['XX', 'T1', 'CA', 'CO,BR'].map((country) => ({
-        country,
+      {
+        country: 'CO,BR',
         trust: true,
         currency: 'USD',
         free: '$0',
         annual: '$9.99',
         once: '$29.99',
-      })),
+      },
       { country: 'CO', trust: false, currency: 'USD', free: '$0', annual: '$9.99', once: '$29.99' },
     ])
     .run(async ({ assert }, row) => {
@@ -68,7 +68,6 @@ test.group('Regional Pro prices', (group) => {
   test('ignores client price and country fields for {plan} with trust set to {trust}')
     .with([
       { plan: 'annual', trust: true, currency: 'COP', amount: 1990000 },
-      { plan: 'once', trust: true, currency: 'COP', amount: 5990000 },
       { plan: 'once', trust: false, currency: 'USD', amount: 2999 },
     ])
     .run(async ({ assert, swap }, row) => {

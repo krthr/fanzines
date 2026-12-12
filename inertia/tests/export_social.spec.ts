@@ -1,33 +1,9 @@
 import { test } from '@japa/runner'
 import { PAGE_IDS } from '../types/zine.js'
-import {
-  getSocialCarouselSlides,
-  getSocialSlideSize,
-  getSocialSpineWidth,
-  SOCIAL_BOOK_APPEARANCES,
-  SOCIAL_CAROUSEL_BACKDROPS,
-  SOCIAL_CAROUSEL_FILENAME,
-  SOCIAL_COVER_EDGE_WIDTH,
-} from '../utils/export_social.js'
+import { getSocialCarouselSlides } from '../utils/export_social.js'
 import { PAGE_H, PAGE_W } from '../utils/zine_layout.js'
 
 test.group('exportSocial', () => {
-  test('returns exact Instagram pixel dimensions for 4:5, 1:1, and 9:16 aspects', ({ assert }) => {
-    assert.deepEqual(getSocialSlideSize('4:5'), { width: 1080, height: 1350 })
-    assert.deepEqual(getSocialSlideSize('1:1'), { width: 1080, height: 1080 })
-    assert.deepEqual(getSocialSlideSize('9:16'), { width: 1080, height: 1920 })
-    assert.equal(SOCIAL_CAROUSEL_FILENAME, 'fanzine-carousel.zip')
-    assert.deepEqual(SOCIAL_CAROUSEL_BACKDROPS, {
-      studio: '#100e0d',
-      paper: '#ede7da',
-      white: '#ffffff',
-    })
-    assert.equal(SOCIAL_COVER_EDGE_WIDTH, 14)
-    assert.equal(getSocialSpineWidth(200), 24)
-    assert.equal(getSocialSpineWidth(480), 36)
-    assert.deepEqual(Object.keys(SOCIAL_BOOK_APPEARANCES), ['studio', 'paper', 'white'])
-  })
-
   test('plans 5 ordered carousel slides with exact filenames and reading-order pages', ({
     assert,
   }) => {

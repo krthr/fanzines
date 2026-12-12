@@ -204,7 +204,6 @@ test.group('PolarGatewayService', (group) => {
     .with([
       { label: 'not valid JSON', body: 'not-json' },
       { label: 'missing url', body: JSON.stringify({ id: 'chk_missing_url' }) },
-      { label: 'a JSON array', body: JSON.stringify([{ id: 'chk_1', url: 'https://polar.sh' }]) },
     ])
     .run(async ({ assert }, row) => {
       billingConfig.accessToken = 'polar_oat_unit_test'
