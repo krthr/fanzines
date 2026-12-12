@@ -129,6 +129,28 @@ test.group('Pro page routing and plan state', (group) => {
     assert.equal(page.props.plan?.canManageBilling, true)
   })
 
+  test('exposes expired Free status with canManageBilling true for lapsed Polar Pro users on /pro', async ({
+    assert,
+  }) => {
+    const { user, headers } = await signInTestUser(baseOrigin, 'pro-page-lapsed@example.com')
+    await grantLapsedProAnnual(user)
+
+    const res = await fetch(
+      `${baseOrigin}${urlFor('localized.pro_pages.show', { locale: 'en' })}`,
+      {
+        headers: { Cookie: headers.Cookie, Accept: 'text/html' },
+      }
+    )
+
+    assert.equal(res.status, 200)
+    const page = extractInertiaPageFromHtml<ProPageTestProps>(await res.text())
+    assert.equal(page.encryptHistory, true)
+    assert.equal(page.props.plan?.plan, 'free')
+    assert.equal(page.props.plan?.isPro, false)
+    assert.equal(page.props.plan?.status, 'expired')
+    assert.equal(page.props.plan?.canManageBilling, true)
+  })
+
   test('exposes canManageBilling false for manually-comped Pro users on {label}')
     .with([
       { label: '/pro', route: 'localized.pro_pages.show' as const },
@@ -191,9 +213,11 @@ test.group('Unbranded public reader perk', (group) => {
     assert.equal(page.component, 'zines/show')
     assert.equal(page.props.hideBranding, false)
     assert.include(html, 'Free Issue | Fanzines')
+    assert.match(html, /<meta\s+name="description"\s+content="[^"]*fanzines\.app[^"]*"/i)
+    assert.match(html, /<meta\s+property="og:description"\s+content="[^"]*fanzines\.app[^"]*"/i)
   })
 
-  test('sets hideBranding to true for an active Pro Annual author and omits Fanzines from title', async ({
+  test('sets hideBranding to true for an active Pro Annual author and omits Fanzines from title and meta descriptions', async ({
     assert,
   }) => {
     const { author, publication } = await setupPublishedZine({ title: 'Annual Issue' })
@@ -209,6 +233,8 @@ test.group('Unbranded public reader perk', (group) => {
     const page = extractInertiaPageFromHtml<PublishedZineReaderTestProps>(html)
     assert.equal(page.props.hideBranding, true)
     assert.notInclude(html, 'Annual Issue | Fanzines')
+    assert.match(html, /<meta\s+name="description"\s+content="Annual Issue"/i)
+    assert.match(html, /<meta\s+property="og:description"\s+content="Annual Issue"/i)
   })
 
   test('sets hideBranding to true for a canceled Pro Annual author still in grace period', async ({

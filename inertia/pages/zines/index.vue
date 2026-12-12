@@ -721,10 +721,6 @@ function publicationBadge(zine: Data.Zine): { label: string; kind: string } {
   margin-left: auto;
 }
 
-.plan-inline-form {
-  display: inline-flex;
-}
-
 .plan-link {
   padding: 0;
   border: 0;

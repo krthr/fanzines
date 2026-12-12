@@ -667,10 +667,6 @@ const activeAnnualDetail = computed(() => {
   padding-top: 8px;
 }
 
-.plan-form {
-  width: 100%;
-}
-
 .plan-current-pill {
   display: flex;
   align-items: center;
