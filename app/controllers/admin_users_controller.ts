@@ -1,7 +1,7 @@
 import type { HttpContext } from '@adonisjs/core/http'
 import User from '#models/user'
 import UserTransformer from '#transformers/user_transformer'
-import { listAdminUsersValidator } from '#validators/admin'
+import { listAdminUsersValidator } from '#validators/user'
 
 export default class AdminUsersController {
   async index({ inertia, request, response }: HttpContext) {
@@ -16,7 +16,7 @@ export default class AdminUsersController {
         // Global directory and counts are restricted to admin.access at the route.
         const users = await User.query()
           .if(q, (query) => {
-            const pattern = `%${q.replace(/[\\%_]/g, '\\$&')}%`
+            const pattern = `${q.replace(/[\\%_]/g, '\\$&')}%`
             query.whereRaw("full_name LIKE ? ESCAPE '\\' OR email LIKE ? ESCAPE '\\'", [
               pattern,
               pattern,

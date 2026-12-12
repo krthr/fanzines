@@ -95,10 +95,13 @@ export default class ZineTransformer extends BaseTransformer<Zine> {
       ),
       status: publication ? ZinePublicationStatusSlug[publication.status] : ('draft' as const),
       hasUnpublishedChanges: this.resource.hasUnpublishedChanges(),
-      updated: i18n.formatDate(this.resource.updatedAt, {
-        dateStyle: 'medium',
-        timeStyle: 'short',
-      }),
+      updated: {
+        raw: this.resource.updatedAt.toISO(),
+        formatted: i18n.formatDate(this.resource.updatedAt, {
+          dateStyle: 'medium',
+          timeStyle: 'short',
+        }),
+      },
     }
   }
 

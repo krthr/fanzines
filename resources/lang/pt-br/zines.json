@@ -84,7 +84,7 @@
   },
   "share": {
     "title": "Compartilhar fanzine digital",
-    "subtitle": "Publique um retrato do seu fanzine em um link não listado. Edições futuras ficam privadas até você atualizar o link.",
+    "subtitle": "Publique uma cópia do seu fanzine em um link não listado. Os leitores só verão as alterações posteriores quando você atualizar o link.",
     "unlistedBadge": "Link não listado",
     "unlistedHint": "Qualquer pessoa com este link pode ler e imprimir o fanzine. Links não listados não são indexados por buscadores (noindex).",
     "linkLabel": "Link compartilhável do fanzine",

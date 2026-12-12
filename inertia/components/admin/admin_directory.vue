@@ -32,17 +32,27 @@ const { t } = useI18n()
         <slot name="filters" />
       </div>
       <slot name="context" />
-      <p v-if="!metadata.total" role="status" class="directory-empty">{{ empty }}</p>
+      <p v-if="metadata.currentPage > metadata.lastPage" class="directory-empty" role="status">
+        {{ t('admin.pageMissing') }}
+        <Link
+          :route="section === 'users' ? 'admin_users.index' : 'admin_zines.index'"
+          :qs="{ ...query, page: metadata.lastPage }"
+          class="directory-reset"
+        >
+          {{ t('admin.lastPage') }}
+        </Link>
+      </p>
+      <p v-else-if="!metadata.total" role="status" class="directory-empty">{{ empty }}</p>
       <slot v-else />
       <nav
-        v-if="metadata.lastPage > 1 || metadata.currentPage > 1"
+        v-if="metadata.lastPage > 1 && metadata.currentPage <= metadata.lastPage"
         class="directory-pages"
         :aria-label="t('admin.pagination')"
       >
         <Link
           v-if="metadata.currentPage > 1"
           :route="section === 'users' ? 'admin_users.index' : 'admin_zines.index'"
-          :qs="{ ...query, page: Math.min(metadata.currentPage - 1, metadata.lastPage) }"
+          :qs="{ ...query, page: metadata.currentPage - 1 }"
         >
           {{ t('zines.pagination.previous') }}
         </Link>

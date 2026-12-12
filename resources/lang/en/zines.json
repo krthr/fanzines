@@ -84,7 +84,7 @@
   },
   "share": {
     "title": "Share digital fanzine",
-    "subtitle": "Publish a snapshot of your zine to an unlisted link. Future edits stay private until you update the link.",
+    "subtitle": "Publish a snapshot of your zine to an unlisted link. Readers see later edits only when you update the link.",
     "unlistedBadge": "Unlisted link",
     "unlistedHint": "Anyone with this link can read and print the zine. Unlisted links are hidden from search engines (noindex).",
     "linkLabel": "Shareable fanzine link",

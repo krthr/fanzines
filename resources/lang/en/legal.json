@@ -21,7 +21,7 @@
     "summaryTitle": "At a glance",
     "summary": {
       "local": "Editing and exports run in your browser. Cloud saving uploads your draft and images.",
-      "account": "Cloud drafts are private until you publish a copy. Anyone with the link can read and print it.",
+      "account": "Authorized administrators can view cloud drafts. Anyone with a published link can read and print the shared copy.",
       "noSelling": "We don’t sell your data. We use Google for sign-in and Polar for Pro payments."
     },
     "sections": {
@@ -33,12 +33,12 @@
       "editor": {
         "title": "Local and cloud drafts",
         "p1": "You can edit and export PDF, PNG and .fanzine files on your device without uploading your project. Closing or reloading the tab can erase unsaved work.",
-        "p2": "When you save to the cloud, we store the title, text, layout, images and cover under your account so you can reopen the zine. Cloud drafts can autosave as you edit. Saving alone does not publish your work."
+        "p2": "When you save to the cloud, we store the title, text, layout, images and cover under your account so you can reopen the zine. Cloud drafts can autosave as you edit. Saving alone does not publish your work. To investigate issues with saved zines, authorized administrators can view account details and the latest saved version of your zine, including unpublished text and images."
       },
       "publishing": {
         "title": "Who can see a shared zine",
         "p1": "Publishing creates an unlisted link to a copy of your zine. Anyone with the link can open and forward it without signing in. We ask search engines not to index it. Messaging and social apps may show the title, description, author name and preview image.",
-        "p2": "Later edits stay private until you update the publication. Unpublishing disables the link but keeps the saved copy. Republishing can reactivate the same link. We cannot recall copies or previews others have saved."
+        "p2": "Readers see later edits only when you update the publication. Unpublishing disables the link but keeps the saved copy. Republishing can reactivate the same link. We cannot recall copies or previews others have saved."
       },
       "account": {
         "title": "Account data (optional Google sign-in)",

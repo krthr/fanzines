@@ -107,6 +107,7 @@ const statuses = {
               v-if="zine.owner"
               route="admin_zines.index"
               :qs="{ userId: zine.owner.id }"
+              rel="noreferrer"
               class="owner-link"
             >
               <strong v-if="zine.owner.fullName">{{ zine.owner.fullName }}</strong>
@@ -119,9 +120,16 @@ const statuses = {
               t('zines.status.unpublishedChanges')
             }}</small>
           </td>
-          <td :data-label="t('admin.catalog.updated')">{{ zine.updated }}</td>
+          <td :data-label="t('admin.catalog.updated')">
+            <time :datetime="zine.updated.raw ?? undefined">{{ zine.updated.formatted }}</time>
+          </td>
           <td>
-            <Link route="admin_zines.show" :params="{ id: zine.id }" class="directory-action">
+            <Link
+              route="admin_zines.show"
+              :params="{ id: zine.id }"
+              rel="noreferrer"
+              class="directory-action"
+            >
               <Icon name="i-lucide-eye" aria-hidden="true" />
               <span aria-hidden="true">{{ t('admin.view') }}</span>
               <span class="sr-only">{{ t('admin.catalog.view', { title: zine.title }) }}</span>

@@ -53,7 +53,6 @@ createInertiaApp({
     initZineAnalytics({
       ...props.initialPage.props.posthog,
       initialUserId,
-      maskAdminSearch: props.initialPage.props.userPermissions?.includes('admin.access'),
     })
 
     const createVueApp = props.serverRendered ? createSSRApp : createApp

@@ -70,10 +70,17 @@ const { t } = useI18n()
           <td :data-label="t('admin.users.plan')">
             {{ t(user.isPro ? 'billing.plans.pro' : 'billing.plans.free') }}
           </td>
-          <td :data-label="t('admin.users.joined')">{{ user.joined }}</td>
+          <td :data-label="t('admin.users.joined')">
+            <time :datetime="user.joined.raw ?? undefined">{{ user.joined.formatted }}</time>
+          </td>
           <td :data-label="t('zines.quota.fanzines')">{{ user.zineCount }}</td>
           <td>
-            <Link route="admin_zines.index" :qs="{ userId: user.id }" class="directory-action">
+            <Link
+              route="admin_zines.index"
+              :qs="{ userId: user.id }"
+              rel="noreferrer"
+              class="directory-action"
+            >
               <Icon name="i-lucide-book-open" aria-hidden="true" />
               <span aria-hidden="true">{{ t('admin.users.viewZines') }}</span>
               <span class="sr-only">{{ t('admin.users.view', { email: user.email }) }}</span>

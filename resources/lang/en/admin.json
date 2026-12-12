@@ -31,7 +31,7 @@
     "account": "User",
     "plan": "Plan",
     "joined": "Joined",
-    "search": "Search by name or email…",
+    "search": "Name or email starts with…",
     "view": "View fanzines by {email}",
     "empty": "No users found.",
     "viewZines": "View fanzines"
@@ -41,9 +41,11 @@
     "zine": "Fanzine",
     "status": "Status",
     "updated": "Updated",
-    "search": "Search by title or email…",
+    "search": "Title or email starts with…",
     "view": "View {title}",
     "empty": "No fanzines found.",
     "preview": "Latest saved version · Read only"
-  }
+  },
+  "pageMissing": "This page is no longer available.",
+  "lastPage": "Go to the last page"
 }

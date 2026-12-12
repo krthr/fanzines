@@ -25,7 +25,10 @@ export default class UserTransformer extends BaseTransformer<User> {
       ...this.forCatalog(),
       isPro: this.whenLoaded(this.resource.entitlement).value?.hasActivePro() ?? false,
       zineCount: Number(this.resource.$extras.zines_count),
-      joined: i18n.formatDate(this.resource.createdAt, { dateStyle: 'medium' }),
+      joined: {
+        raw: this.resource.createdAt.toISO(),
+        formatted: i18n.formatDate(this.resource.createdAt, { dateStyle: 'medium' }),
+      },
     }
   }
 }

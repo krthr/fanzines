@@ -31,7 +31,7 @@
     "account": "Usuário",
     "plan": "Plano",
     "joined": "Cadastro",
-    "search": "Buscar por nome ou e-mail…",
+    "search": "Início do nome ou e-mail…",
     "view": "Ver fanzines de {email}",
     "empty": "Nenhum usuário encontrado.",
     "viewZines": "Ver fanzines"
@@ -41,9 +41,11 @@
     "zine": "Fanzine",
     "status": "Status",
     "updated": "Atualizado",
-    "search": "Buscar por título ou e-mail…",
+    "search": "Início do título ou e-mail…",
     "view": "Ver {title}",
     "empty": "Nenhum fanzine encontrado.",
     "preview": "Última versão salva · Somente leitura"
-  }
+  },
+  "pageMissing": "Esta página não está mais disponível.",
+  "lastPage": "Ir para a última página"
 }

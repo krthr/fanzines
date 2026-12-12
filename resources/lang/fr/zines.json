@@ -84,7 +84,7 @@
   },
   "share": {
     "title": "Partager le fanzine numérique",
-    "subtitle": "Publiez un instantané de votre fanzine via un lien non répertorié. Vos modifications suivantes restent privées jusqu'à la mise à jour du lien.",
+    "subtitle": "Publiez une copie de votre fanzine via un lien non répertorié. Vos lecteurs ne verront les modifications suivantes que lorsque vous mettrez à jour le lien.",
     "unlistedBadge": "Lien non répertorié",
     "unlistedHint": "Toute personne disposant de ce lien peut lire et imprimer le fanzine. Les liens non répertoriés sont masqués aux moteurs de recherche (noindex).",
     "linkLabel": "Lien de partage du fanzine",

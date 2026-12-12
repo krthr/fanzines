@@ -418,7 +418,7 @@ export interface Registry {
       body: {}
       paramsTuple: []
       params: {}
-      query: ExtractQueryForGet<InferInput<(typeof import('#validators/admin').listAdminUsersValidator)>>
+      query: ExtractQueryForGet<InferInput<(typeof import('#validators/user').listAdminUsersValidator)>>
       response: ExtractResponse<Awaited<ReturnType<import('#controllers/admin_users_controller').default['index']>>>
       errorResponse: ExtractErrorResponse<Awaited<ReturnType<import('#controllers/admin_users_controller').default['index']>>> | { status: 422; response: { errors: SimpleError[] } }
       rawResponse: ExtractRawResponse<Awaited<ReturnType<import('#controllers/admin_users_controller').default['index']>>> | { status: 422; response: { errors: SimpleError[] } }
@@ -431,7 +431,7 @@ export interface Registry {
       body: {}
       paramsTuple: []
       params: {}
-      query: ExtractQueryForGet<InferInput<(typeof import('#validators/admin').listAdminZinesValidator)>>
+      query: ExtractQueryForGet<InferInput<(typeof import('#validators/zine').listAdminZinesValidator)>>
       response: ExtractResponse<Awaited<ReturnType<import('#controllers/admin_zines_controller').default['index']>>>
       errorResponse: ExtractErrorResponse<Awaited<ReturnType<import('#controllers/admin_zines_controller').default['index']>>> | { status: 422; response: { errors: SimpleError[] } }
       rawResponse: ExtractRawResponse<Awaited<ReturnType<import('#controllers/admin_zines_controller').default['index']>>> | { status: 422; response: { errors: SimpleError[] } }

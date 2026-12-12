@@ -3,8 +3,7 @@ import User from '#models/user'
 import Zine from '#models/zine'
 import UserTransformer from '#transformers/user_transformer'
 import ZineTransformer from '#transformers/zine_transformer'
-import { listAdminZinesValidator } from '#validators/admin'
-import { ZinePublicationStatus } from '#values/zine_publication_status'
+import { listAdminZinesValidator } from '#validators/zine'
 
 export default class AdminZinesController {
   async index({ inertia, request, response }: HttpContext) {
@@ -30,7 +29,9 @@ export default class AdminZinesController {
         // Global catalog for admin.access only. Leave both document blobs out of the list.
         const query = Zine.query()
           .select('id', 'userId', 'title', 'updatedAt', 'version')
-          .preload('user', (user) => user.select('id', 'fullName', 'email'))
+          .unless(userId, (builder) => {
+            builder.preload('user', (user) => user.select('id', 'fullName', 'email'))
+          })
           .preload('publication', (publication) =>
             publication.select('zineId', 'status', 'publishedVersion')
           )
@@ -39,26 +40,18 @@ export default class AdminZinesController {
 
         if (userId) query.withScopes((scopes) => scopes.forUser(userId))
         if (q) {
-          const pattern = `%${q.replace(/[\\%_]/g, '\\$&')}%`
+          const pattern = `${q.replace(/[\\%_]/g, '\\$&')}%`
           query.where((search) => {
             search
               .whereRaw("title LIKE ? ESCAPE '\\'", [pattern])
-              .orWhereHas('user', (user) => user.whereRaw("email LIKE ? ESCAPE '\\'", [pattern]))
+              .orWhereIn(
+                'userId',
+                User.query().select('id').whereRaw("email LIKE ? ESCAPE '\\'", [pattern])
+              )
           })
         }
 
-        if (status === 'draft') {
-          query.doesntHave('publication')
-        } else if (status !== 'all') {
-          const statuses = {
-            active: ZinePublicationStatus.ACTIVE,
-            unpublished: ZinePublicationStatus.UNPUBLISHED,
-            taken_down: ZinePublicationStatus.TAKEN_DOWN,
-          }
-          query.whereHas('publication', (publication) =>
-            publication.where('status', statuses[status])
-          )
-        }
+        if (status !== 'all') query.withScopes((scopes) => scopes.publicationStatus(status))
 
         const zines = await query.paginate(page, 20)
         return ZineTransformer.paginate(zines.all(), zines.getMeta()).useVariant('forAdmin')
