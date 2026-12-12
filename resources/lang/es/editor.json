@@ -13,6 +13,9 @@
     "social": "Publicar carrusel"
   },
   "topbar": {
+    "undo": "Deshacer",
+    "redo": "Rehacer",
+    "save": "Guardar",
     "addText": "Texto",
     "addImage": "Imagen",
     "addShape": "Forma",

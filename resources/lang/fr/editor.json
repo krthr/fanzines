@@ -13,6 +13,9 @@
     "social": "Publier le carrousel"
   },
   "topbar": {
+    "undo": "Annuler",
+    "redo": "Rétablir",
+    "save": "Enregistrer",
     "addText": "Texte",
     "addImage": "Image",
     "addShape": "Forme",

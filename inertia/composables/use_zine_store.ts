@@ -177,10 +177,36 @@ function bumpShapeFillVersion(id: string) {
   return next
 }
 
-function revokeObjectUrl(src?: string | null) {
-  if (typeof window !== 'undefined' && src?.startsWith('blob:')) {
-    URL.revokeObjectURL(src)
+// A deleted image can still be needed by a toolbar undo or redo. Defer only
+// requested revocations so an import's own undo snapshot keeps its URLs too.
+const retainedUrls = new Map<string, { count: number; pending: boolean }>()
+
+export function retainSnapshotObjectUrls(snapshot: ZineSnapshot) {
+  const urls = [...collectImageSrcs(snapshot.elements)].filter((src) => src.startsWith('blob:'))
+  for (const src of urls) {
+    const entry = retainedUrls.get(src) ?? { count: 0, pending: false }
+    entry.count++
+    retainedUrls.set(src, entry)
   }
+
+  return () => {
+    for (const src of urls) {
+      const entry = retainedUrls.get(src)
+      if (!entry || --entry.count > 0) continue
+      retainedUrls.delete(src)
+      if (entry.pending) revokeObjectUrl(src)
+    }
+  }
+}
+
+function revokeObjectUrl(src?: string | null) {
+  if (typeof window === 'undefined' || !src?.startsWith('blob:')) return
+  const retained = retainedUrls.get(src)
+  if (retained) {
+    retained.pending = true
+    return
+  }
+  URL.revokeObjectURL(src)
 }
 
 function revokeIfObjectUrl(element?: ZineElement) {
@@ -772,6 +798,10 @@ export function useZineStore() {
   function restoreSnapshot(snapshot: ZineSnapshot) {
     shapeFillVersions.clear()
     const keptSrcs = collectImageSrcs(snapshot.elements)
+    for (const src of keptSrcs) {
+      const retained = retainedUrls.get(src)
+      if (retained) retained.pending = false
+    }
 
     for (const element of Object.values(state.value.elements)) {
       const src = getElementImageSrc(element)
