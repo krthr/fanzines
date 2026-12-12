@@ -7,6 +7,7 @@ import SeoHead from '~/components/seo_head.vue'
 import SiteHeader from '~/components/site_header.vue'
 import SiteFooter from '~/components/site_footer.vue'
 import LocalizedLink from '~/components/localized_link.vue'
+import LifetimeUpgradeTerms from '~/components/lifetime_upgrade_terms.vue'
 import Icon from '~/components/ui/icon.vue'
 import { useI18n } from '~/composables/use_i18n'
 import { toLines } from '~/utils/text_lines'
@@ -85,21 +86,9 @@ function openBillingPortal() {
   )
 }
 
-const activeAnnualDetail = computed(() => {
-  if (!isProAnnual.value || !props.plan?.currentPeriodEnd) {
-    return t('pro.statusBanner.activeManualBody')
-  }
-
-  if (props.plan.cancelAtPeriodEnd) {
-    return t('pro.statusBanner.activeAnnualCanceling', {
-      date: props.plan.currentPeriodEnd.formatted,
-    })
-  }
-
-  return t('pro.statusBanner.activeAnnualRenewing', {
-    date: props.plan.currentPeriodEnd.formatted,
-  })
-})
+const upgradeLabel = computed(() =>
+  t('billing.actions.upgradeToLifetime', { price: t('billing.upgrade.price') })
+)
 </script>
 
 <template>
@@ -148,12 +137,14 @@ const activeAnnualDetail = computed(() => {
                   {{ t('pro.statusBanner.lapsedTitle') }}
                 </template>
               </p>
-              <p class="pro-status-body">
+              <LifetimeUpgradeTerms
+                v-if="isProAnnual && plan"
+                :plan="plan"
+                class="pro-status-body"
+              />
+              <p v-else class="pro-status-body">
                 <template v-if="isProLifetime">
                   {{ t('pro.statusBanner.activeLifetimeBody') }}
-                </template>
-                <template v-else-if="isProAnnual">
-                  {{ activeAnnualDetail }}
                 </template>
                 <template v-else-if="isPro">
                   {{ t('pro.statusBanner.activeManualBody') }}
@@ -174,9 +165,7 @@ const activeAnnualDetail = computed(() => {
                 @click="startCheckout('once')"
               >
                 <span>{{
-                  pendingAction === 'once'
-                    ? t('pro.tiers.once.ctaProcessing')
-                    : t('billing.actions.upgradeToLifetime')
+                  pendingAction === 'once' ? t('pro.tiers.once.ctaProcessing') : upgradeLabel
                 }}</span>
                 <Icon class="btn-icon" name="i-lucide-arrow-right" aria-hidden="true" />
               </button>
@@ -303,7 +292,7 @@ const activeAnnualDetail = computed(() => {
                   <span class="plan-badge is-accent">{{ t('pro.tiers.once.badge') }}</span>
                 </div>
                 <p class="plan-price">
-                  <span class="plan-price-amount">{{ t('pro.tiers.once.price') }}</span>
+                  <span class="plan-price-amount">{{ t('billing.upgrade.price') }}</span>
                   <span class="plan-price-period">{{ t('pro.tiers.once.period') }}</span>
                 </p>
                 <p class="plan-desc">{{ t('pro.tiers.once.description') }}</p>
@@ -317,6 +306,16 @@ const activeAnnualDetail = computed(() => {
               </ul>
 
               <div class="plan-card-foot">
+                <LifetimeUpgradeTerms v-if="isProAnnual && plan" :plan="plan" class="upgrade-terms">
+                  <button
+                    type="button"
+                    :disabled="pendingAction !== null"
+                    @click="openBillingPortal"
+                  >
+                    {{ t('billing.actions.manageBilling') }}
+                  </button>
+                </LifetimeUpgradeTerms>
+
                 <LocalizedLink v-if="!isSignedIn" to="signup" class="btn btn-accent btn-full">
                   <span>{{ t('pro.tiers.once.ctaGuest') }}</span>
                   <Icon class="btn-icon" name="i-lucide-arrow-right" aria-hidden="true" />
@@ -334,7 +333,7 @@ const activeAnnualDetail = computed(() => {
                     pendingAction === 'once'
                       ? t('pro.tiers.once.ctaProcessing')
                       : isProAnnual
-                        ? t('pro.tiers.once.ctaUpgrade')
+                        ? upgradeLabel
                         : t('pro.tiers.once.ctaStart')
                   }}</span>
                   <Icon class="btn-icon" name="i-lucide-arrow-right" aria-hidden="true" />
@@ -665,6 +664,23 @@ const activeAnnualDetail = computed(() => {
 .plan-card-foot {
   margin-top: auto;
   padding-top: 8px;
+}
+
+.upgrade-terms {
+  margin-bottom: 12px;
+  padding-top: 16px;
+  border-top: 1px solid rgb(255 255 255 / 14%);
+  font-size: 14px;
+  line-height: 1.5;
+}
+
+.upgrade-terms button {
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: var(--mc-accent-on-mat);
+  text-decoration: underline;
+  cursor: pointer;
 }
 
 .plan-current-pill {

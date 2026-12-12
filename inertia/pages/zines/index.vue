@@ -9,6 +9,7 @@ import SiteHeader from '~/components/site_header.vue'
 import SiteFooter from '~/components/site_footer.vue'
 import LocalizedLink from '~/components/localized_link.vue'
 import DropdownMenu, { type DropdownItem } from '~/components/ui/dropdown_menu.vue'
+import LifetimeUpgradeTerms from '~/components/lifetime_upgrade_terms.vue'
 import Icon from '~/components/ui/icon.vue'
 import Modal from '~/components/ui/modal.vue'
 import { useI18n } from '~/composables/use_i18n'
@@ -33,7 +34,22 @@ const toast = useZineToast()
 const { resetSession } = useZineStore()
 
 const isDefaultLocale = computed(() => currentLocale.value?.isDefault ?? true)
-const checkoutBannerVisible = ref(false)
+const checkoutReturn = ref<'success' | 'lifetime-upgrade' | null>(null)
+const isLifetimeUpgrade = computed(() => checkoutReturn.value === 'lifetime-upgrade')
+// The return URL identifies the checkout. Only a synced entitlement confirms access.
+const checkoutConfirmed = computed(
+  () => props.plan.isPro && (!isLifetimeUpgrade.value || props.plan.billingKind === 'lifetime')
+)
+const checkoutTitle = computed(() => {
+  if (isLifetimeUpgrade.value) {
+    return t(checkoutConfirmed.value ? 'billing.upgrade.active' : 'billing.upgrade.pending', {
+      price: t('billing.upgrade.price'),
+    })
+  }
+  return t(
+    checkoutConfirmed.value ? 'billing.checkout.activeTitle' : 'billing.checkout.pendingTitle'
+  )
+})
 const isRefreshingPlan = ref(false)
 const isOpeningPortal = ref(false)
 const checkoutRetryTimers: Array<ReturnType<typeof setTimeout>> = []
@@ -61,12 +77,12 @@ function refreshCheckoutPlan() {
 function scheduleCheckoutPlanSync() {
   clearCheckoutRetryTimers()
 
-  if (!props.plan.isPro) {
+  if (!checkoutConfirmed.value) {
     refreshCheckoutPlan()
     for (const delayMs of [2000, 4000, 6000]) {
       checkoutRetryTimers.push(
         setTimeout(() => {
-          if (!checkoutBannerVisible.value || props.plan.isPro) {
+          if (!checkoutReturn.value || checkoutConfirmed.value) {
             clearCheckoutRetryTimers()
             return
           }
@@ -80,7 +96,7 @@ function scheduleCheckoutPlanSync() {
   if (props.plan.billingKind === 'annual') {
     checkoutRetryTimers.push(
       setTimeout(() => {
-        if (!checkoutBannerVisible.value || props.plan.billingKind === 'lifetime') {
+        if (!checkoutReturn.value || props.plan.billingKind === 'lifetime') {
           return
         }
         refreshCheckoutPlan()
@@ -90,7 +106,7 @@ function scheduleCheckoutPlanSync() {
 }
 
 function dismissCheckoutBanner() {
-  checkoutBannerVisible.value = false
+  checkoutReturn.value = null
   clearCheckoutRetryTimers()
 }
 
@@ -115,26 +131,33 @@ function openBillingPortal() {
   )
 }
 
+let stopCheckoutListener: (() => void) | undefined
+
 onMounted(() => {
   const url = new URL(window.location.href)
-  if (url.searchParams.get('checkout') !== 'success') {
+  const checkout = url.searchParams.get('checkout')
+  if (checkout !== 'success' && checkout !== 'lifetime-upgrade') {
     return
   }
 
-  checkoutBannerVisible.value = true
+  checkoutReturn.value = checkout
   url.searchParams.delete('checkout')
   const cleanUrl = `${url.pathname}${url.search}${url.hash}`
-  inertiaRouter.replace({
-    url: cleanUrl,
-    preserveState: true,
-    preserveScroll: true,
-    onFinish: () => {
-      scheduleCheckoutPlanSync()
-    },
+  // After external checkout, Inertia restores encrypted history asynchronously.
+  // Wait for that navigation to finish so it cannot overwrite the clean URL.
+  stopCheckoutListener = inertiaRouter.on('navigate', () => {
+    stopCheckoutListener?.()
+    inertiaRouter.replace({
+      url: cleanUrl,
+      preserveState: true,
+      preserveScroll: true,
+      onFinish: scheduleCheckoutPlanSync,
+    })
   })
 })
 
 onUnmounted(() => {
+  stopCheckoutListener?.()
   clearCheckoutRetryTimers()
 })
 
@@ -187,7 +210,7 @@ const planPeriodText = computed(() => {
   if (!props.plan.isPro || !props.plan.currentPeriodEnd) {
     return null
   }
-  if (props.plan.cancelAtPeriodEnd) {
+  if (props.plan.cancelAtPeriodEnd || props.plan.status === 'canceled') {
     return t('billing.status.cancelsOn', { date: props.plan.currentPeriodEnd.formatted })
   }
   return t('billing.status.renewsOn', { date: props.plan.currentPeriodEnd.formatted })
@@ -329,7 +352,7 @@ function publicationBadge(zine: Data.Zine): { label: string; kind: string } {
                   </button>
 
                   <LocalizedLink
-                    v-if="plan.billingKind === 'annual'"
+                    v-if="plan.billingKind === 'annual' && !isLifetimeUpgrade"
                     to="pro"
                     class="plan-link"
                     data-testid="zines-lifetime-link"
@@ -363,28 +386,38 @@ function publicationBadge(zine: Data.Zine): { label: string; kind: string } {
       </div>
 
       <section
-        v-if="checkoutBannerVisible"
+        v-if="checkoutReturn"
         class="checkout-banner"
-        :class="{ 'is-active': plan.isPro }"
+        :class="{ 'is-active': checkoutConfirmed }"
         role="status"
         data-testid="checkout-return-banner"
       >
         <div class="checkout-banner-content">
           <Icon
-            :name="plan.isPro ? 'i-lucide-circle-check' : 'i-lucide-loader-circle'"
+            :name="checkoutConfirmed ? 'i-lucide-circle-check' : 'i-lucide-loader-circle'"
             class="checkout-banner-icon"
-            :class="{ 'is-spinning': !plan.isPro && isRefreshingPlan }"
+            :class="{ 'is-spinning': !checkoutConfirmed && isRefreshingPlan }"
             aria-hidden="true"
           />
           <div>
-            <p class="checkout-banner-title">
+            <p class="checkout-banner-title">{{ checkoutTitle }}</p>
+            <LifetimeUpgradeTerms
+              v-if="isLifetimeUpgrade"
+              :plan="plan"
+              class="checkout-banner-desc"
+            >
+              <button
+                type="button"
+                class="plan-link"
+                :disabled="isOpeningPortal"
+                @click="openBillingPortal"
+              >
+                {{ t('billing.actions.manageBilling') }}
+              </button>
+            </LifetimeUpgradeTerms>
+            <p v-else class="checkout-banner-desc">
               {{
-                plan.isPro ? t('billing.checkout.activeTitle') : t('billing.checkout.pendingTitle')
-              }}
-            </p>
-            <p class="checkout-banner-desc">
-              {{
-                plan.isPro
+                checkoutConfirmed
                   ? t('billing.checkout.activeDescription')
                   : t('billing.checkout.pendingDescription')
               }}
@@ -393,7 +426,7 @@ function publicationBadge(zine: Data.Zine): { label: string; kind: string } {
         </div>
         <div class="checkout-banner-actions">
           <button
-            v-if="!plan.isPro"
+            v-if="!checkoutConfirmed"
             type="button"
             class="zines-secondary checkout-refresh-btn"
             :disabled="isRefreshingPlan"

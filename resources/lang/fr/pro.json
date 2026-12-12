@@ -13,8 +13,6 @@
   },
   "statusBanner": {
     "activeAnnual": "Vous utilisez Fanzines Pro Annuel",
-    "activeAnnualCanceling": "Votre passe Pro Annuel reste actif jusqu'au {date}.",
-    "activeAnnualRenewing": "Votre passe Pro Annuel se renouvelle le {date}.",
     "activeLifetime": "Vous avez Fanzines Pro À vie",
     "activeLifetimeBody": "Merci de soutenir le projet open source Fanzines. Vos 200 fanzines cloud, 1 Go d'images et le lecteur sans marque n'expirent jamais.",
     "activeManualBody": "Vos avantages Pro sont actifs sur ce compte.",
@@ -58,7 +56,6 @@
     "once": {
       "name": "Pro À vie",
       "badge": "Paiement unique",
-      "price": "29,99 $",
       "period": "une fois",
       "description": "Tout ce que contient Pro, en un seul règlement et sans abonnement.",
       "features": {
@@ -68,7 +65,6 @@
         "support": "Soutient directement Fanzines sur la durée"
       },
       "ctaStart": "Choisir Pro À vie",
-      "ctaUpgrade": "Passer à vie (29,99 $ une fois)",
       "ctaGuest": "Créer un compte pour acheter",
       "ctaCurrent": "Accès à vie actif",
       "ctaProcessing": "Ouverture du paiement…"

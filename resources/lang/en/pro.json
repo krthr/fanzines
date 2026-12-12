@@ -13,8 +13,6 @@
   },
   "statusBanner": {
     "activeAnnual": "You are on Fanzines Pro Annual",
-    "activeAnnualCanceling": "Your Pro Annual pass stays active until {date}.",
-    "activeAnnualRenewing": "Your Pro Annual pass renews on {date}.",
     "activeLifetime": "You have Fanzines Pro Lifetime",
     "activeLifetimeBody": "Thank you for supporting open-source Fanzines. Your 200 cloud fanzines, 1 GB image storage, and unbranded public reader never expire.",
     "activeManualBody": "Your Pro perks are active on this account.",
@@ -58,7 +56,6 @@
     "once": {
       "name": "Pro Once",
       "badge": "One-time",
-      "price": "$29.99",
       "period": "once",
       "description": "Everything in Pro with a single payment and no recurring subscription.",
       "features": {
@@ -68,7 +65,6 @@
         "support": "Directly supports Fanzines for the long run"
       },
       "ctaStart": "Choose Pro Once",
-      "ctaUpgrade": "Upgrade to Lifetime ($29.99 once)",
       "ctaGuest": "Sign up to buy Lifetime",
       "ctaCurrent": "Lifetime access active",
       "ctaProcessing": "Opening checkout…"

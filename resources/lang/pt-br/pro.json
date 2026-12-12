@@ -13,8 +13,6 @@
   },
   "statusBanner": {
     "activeAnnual": "Você está no Fanzines Pro Anual",
-    "activeAnnualCanceling": "Seu passe Pro Anual permanece ativo até {date}.",
-    "activeAnnualRenewing": "Seu passe Pro Anual renova em {date}.",
     "activeLifetime": "Você tem o Fanzines Pro Vitalício",
     "activeLifetimeBody": "Obrigado por apoiar o projeto open source Fanzines. Seus 200 fanzines na nuvem, 1 GB de armazenamento e leitor sem marca nunca expiram.",
     "activeManualBody": "Seus benefícios Pro estão ativos nesta conta.",
@@ -58,7 +56,6 @@
     "once": {
       "name": "Pro Vitalício",
       "badge": "Pagamento único",
-      "price": "$29.99",
       "period": "uma vez",
       "description": "Tudo o que existe no Pro, em um pagamento único e sem assinatura.",
       "features": {
@@ -68,7 +65,6 @@
         "support": "Apoia o Fanzines diretamente a longo prazo"
       },
       "ctaStart": "Escolher Pro Vitalício",
-      "ctaUpgrade": "Mudar para Vitalício ($29.99 único)",
       "ctaGuest": "Criar conta para comprar",
       "ctaCurrent": "Acesso vitalício ativo",
       "ctaProcessing": "Abrindo checkout…"

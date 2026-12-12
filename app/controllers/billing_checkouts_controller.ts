@@ -27,11 +27,8 @@ export default class BillingCheckoutsController {
       return response.redirect().back()
     }
 
-    if (
-      plan === 'annual' &&
-      entitlement?.billingKind === BillingKind.ANNUAL &&
-      entitlement.hasActivePro()
-    ) {
+    const hasAnnual = entitlement?.billingKind === BillingKind.ANNUAL && entitlement.hasActivePro()
+    if (plan === 'annual' && hasAnnual) {
       session.flash('error', i18n.t('billing.errors.alreadyAnnual'))
       return response.redirect().back()
     }
@@ -44,11 +41,12 @@ export default class BillingCheckoutsController {
 
     const locale: AppLocale =
       i18n.locale in LOCALE_BY_CODE ? (i18n.locale as AppLocale) : DEFAULT_LOCALE
+    const qs = { checkout: hasAnnual ? 'lifetime-upgrade' : 'success' }
     const zinesPath =
       locale === DEFAULT_LOCALE
-        ? urlFor('zines.index')
-        : urlFor('localized.zines.index', { locale })
-    const successUrl = new URL(`${zinesPath}?checkout=success`, env.get('APP_URL')).toString()
+        ? urlFor('zines.index', [], { qs })
+        : urlFor('localized.zines.index', { locale }, { qs })
+    const successUrl = new URL(zinesPath, env.get('APP_URL')).toString()
 
     const checkout = await polarGateway.createCheckout({
       userId: user.id,

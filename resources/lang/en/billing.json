@@ -12,9 +12,17 @@
   "actions": {
     "upgradeToPro": "Upgrade to Pro",
     "manageBilling": "Manage billing",
-    "upgradeToLifetime": "Upgrade to Lifetime ($29.99 once)",
+    "upgradeToLifetime": "Upgrade to Lifetime ({price} once)",
     "lifetimeShort": "Switch to Lifetime",
     "refreshStatus": "Refresh status"
+  },
+  "upgrade": {
+    "price": "$29.99",
+    "pending": "Awaiting confirmation of Pro Lifetime ({price} once)",
+    "active": "Pro Lifetime is active ({price} once)",
+    "renewing": "Pro Annual renews separately on {date}. Buying lifetime access does not stop renewal. Cancel it in Polar to avoid another annual charge.",
+    "ending": "Annual renewal is already off. Pro Annual ends on {date}. No further cancellation is needed.",
+    "checkRenewal": "Buying lifetime access does not cancel Pro Annual. Check renewal in Polar and cancel it separately if it’s still on."
   },
   "checkout": {
     "activeTitle": "Welcome to Fanzines Pro",

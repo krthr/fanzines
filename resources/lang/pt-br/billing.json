@@ -12,9 +12,17 @@
   "actions": {
     "upgradeToPro": "Mudar para Pro",
     "manageBilling": "Gerenciar faturamento",
-    "upgradeToLifetime": "Mudar para Vitalício ($29.99 único)",
+    "upgradeToLifetime": "Mudar para Pro Vitalício (pagamento único de {price})",
     "lifetimeShort": "Mudar para Vitalício",
     "refreshStatus": "Atualizar status"
+  },
+  "upgrade": {
+    "price": "$29.99",
+    "pending": "Aguardando confirmação do Pro Vitalício (pagamento único de {price})",
+    "active": "Pro Vitalício ativo (pagamento único de {price})",
+    "renewing": "O Pro Anual será renovado separadamente em {date}. Comprar o acesso vitalício não interrompe a renovação. Cancele a renovação no Polar para evitar outra cobrança anual.",
+    "ending": "A renovação anual já está desativada. O Pro Anual termina em {date}. Não é preciso cancelar mais nada.",
+    "checkRenewal": "Comprar o acesso vitalício não cancela o Pro Anual. Confira a renovação no Polar e cancele-a separadamente se ainda estiver ativa."
   },
   "checkout": {
     "activeTitle": "Boas-vindas ao Fanzines Pro",
