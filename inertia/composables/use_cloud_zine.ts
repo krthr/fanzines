@@ -198,7 +198,7 @@ function resetCloudContext() {
 registerZineSessionReset(resetCloudContext)
 
 export function useCloudZine() {
-  const { state, hasContent, loadDocument, captureSnapshot } = useZineStore()
+  const { state, hasContent, loadDocument, captureSnapshot, retainSnapshotImages } = useZineStore()
   const { t, locale, currentLocale } = useI18n()
   const toast = useZineToast()
   const inertiaRouter = useRouter()
@@ -402,7 +402,7 @@ export function useCloudZine() {
       }
     }
 
-    const asCopy = options.forceNew === true || failedSave.value?.asCopy === true
+    const asCopy = options.forceNew === true
     if (conflictInfo.value && !asCopy) return false
 
     clearAutosaveTimer()
@@ -411,8 +411,10 @@ export function useCloudZine() {
       saveStatus.value = 'saving'
       failedSave.value = null
 
+      let releaseImages: (() => void) | undefined
       try {
         const snapshot = { ...state.value, ...captureSnapshot() }
+        releaseImages = retainSnapshotImages(snapshot)
         const snapshotSig = computeDocumentSignature(snapshot)
         const coverSig = computeCoverSignature(
           snapshot.elements,
@@ -523,6 +525,7 @@ export function useCloudZine() {
         saveStatus.value = 'error'
         return false
       } finally {
+        releaseImages?.()
         if (contextVersion === cloudContextVersion) {
           isSaving.value = false
           activeSavePromise = null

@@ -41,6 +41,7 @@
     "draftLimit": "Has alcanzado el límite de borradores. Elimina otro borrador y vuelve a intentarlo.",
     "manage": "Gestionar espacio",
     "resolve": "Resolver conflicto",
+    "navigationFailed": "No se pudo abrir la página. Tu borrador sigue abierto.",
     "leave": "Tus cambios no se han guardado en la nube. ¿Quieres salir y perderlos?"
   },
   "actions": {

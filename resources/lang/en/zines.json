@@ -41,6 +41,7 @@
     "draftLimit": "Cloud draft limit reached. Delete another draft, then retry.",
     "manage": "Manage storage",
     "resolve": "Resolve conflict",
+    "navigationFailed": "Could not open the page. Your draft is still open.",
     "leave": "Your changes haven’t been saved to the cloud. Leave and lose these changes?"
   },
   "actions": {

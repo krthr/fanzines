@@ -1,30 +1,55 @@
-import { onBeforeUnmount, onMounted, watch, type Ref } from 'vue'
+import { onBeforeUnmount, onMounted, ref, type Ref } from 'vue'
 import { useI18n } from '~/composables/use_i18n'
+import { useZineToast } from '~/composables/use_zine_toast'
 
-let guardHistory: ((event: PopStateEvent) => void) | undefined
+let guardHistory: ((event: PopStateEvent, distance: number) => void) | undefined
 
-// Register before Inertia initializes. Window popstate listeners can run in
-// registration order even with capture enabled on a later listener.
-export function guardEditorHistory(event: PopStateEvent) {
-  guardHistory?.(event)
+// Inertia replaces history state even when saving scroll positions. On older
+// browsers keep an index alongside that state so Back and Forward can both
+// be undone without dropping entries from the forward history.
+function trackHistoryPosition() {
+  const { history } = window
+  const push = history.pushState.bind(history)
+  const replace = history.replaceState.bind(history)
+  let position = history.state?.zinePosition ?? 0
+
+  history.replaceState = (state, title, url) => {
+    replace({ ...state, zinePosition: position }, title, url)
+  }
+  history.pushState = (state, title, url) => {
+    push({ ...state, zinePosition: position + 1 }, title, url)
+    position++
+  }
+  history.replaceState(history.state, '')
+  window.addEventListener('popstate', (event) => {
+    position = event.state?.zinePosition ?? position - 1
+  })
+  return () => position
 }
 
-export function useCloudNavigation(
-  hasUnsavedChanges: Ref<boolean>,
-  cloudZineId: Ref<number | null>
-) {
+// Register before Inertia initializes so a canceled traversal cannot swap
+// the page before the editor has a chance to restore its history entry.
+export function installEditorHistoryGuard() {
+  const position = window.navigation?.currentEntry
+    ? () => window.navigation.currentEntry!.index
+    : trackHistoryPosition()
+  let previous = position()
+  document.addEventListener('inertia:navigate', () => {
+    previous = position()
+  })
+  window.addEventListener('popstate', (event) => {
+    const current = position()
+    guardHistory?.(event, previous - current)
+    previous = current
+  })
+}
+
+export function useCloudNavigation(hasUnsavedChanges: Ref<boolean>) {
   const { t } = useI18n()
+  const toast = useZineToast()
+  const isLeaving = ref(false)
   let isReloadingConflict = false
-  let editorUrl = ''
-  let editorIndex: number | undefined
   let restoringHistory = false
-
-  function rememberEditorLocation() {
-    editorUrl = window.location.href
-    editorIndex = window.navigation?.currentEntry?.index
-  }
-
-  watch(cloudZineId, rememberEditorLocation)
 
   function handleBeforeUnload(event: BeforeUnloadEvent) {
     if (!hasUnsavedChanges.value) return
@@ -43,38 +68,53 @@ export function useCloudNavigation(
     }
   }
 
+  function handleVisitStart(event: DocumentEventMap['inertia:start']) {
+    if (!event.detail.visit.prefetch) isLeaving.value = true
+  }
+
+  function handleNavigationFailure(event: DocumentEventMap['inertia:networkError']) {
+    // The persistent layout already handles navigation while offline.
+    if (!isLeaving.value || event.defaultPrevented || !navigator.onLine) return
+    event.preventDefault()
+    toast.add({ color: 'error', title: t('zines.recovery.navigationFailed') })
+  }
+
+  function handleVisitFinish(event: DocumentEventMap['inertia:finish']) {
+    if (!event.detail.visit.prefetch) isLeaving.value = false
+  }
+
   // Inertia restores Back/Forward entries without firing its cancelable before event.
-  // Stop the page swap and return to the editor entry when the user chooses to stay.
-  function handlePopState(event: PopStateEvent) {
+  function handlePopState(event: PopStateEvent, distance: number) {
     if (restoringHistory) {
       restoringHistory = false
       event.stopImmediatePropagation()
       return
     }
-    if (!hasUnsavedChanges.value || window.confirm(t('zines.recovery.leave'))) return
+    if (!distance || !hasUnsavedChanges.value || window.confirm(t('zines.recovery.leave'))) return
     event.stopImmediatePropagation()
-    const index = window.navigation?.currentEntry?.index
-    if (index !== undefined && editorIndex !== undefined && index !== editorIndex) {
-      restoringHistory = true
-      window.history.go(editorIndex - index)
-      return
-    }
-    window.history.pushState({}, '', editorUrl)
+    restoringHistory = true
+    window.history.go(distance)
   }
 
   onMounted(() => {
-    rememberEditorLocation()
     guardHistory = handlePopState
     document.addEventListener('inertia:before', handleBeforeVisit)
+    document.addEventListener('inertia:start', handleVisitStart)
+    document.addEventListener('inertia:networkError', handleNavigationFailure)
+    document.addEventListener('inertia:finish', handleVisitFinish)
     window.addEventListener('beforeunload', handleBeforeUnload)
   })
   onBeforeUnmount(() => {
     guardHistory = undefined
     document.removeEventListener('inertia:before', handleBeforeVisit)
+    document.removeEventListener('inertia:start', handleVisitStart)
+    document.removeEventListener('inertia:networkError', handleNavigationFailure)
+    document.removeEventListener('inertia:finish', handleVisitFinish)
     window.removeEventListener('beforeunload', handleBeforeUnload)
   })
 
   return {
+    isLeaving,
     allowConflictReload() {
       isReloadingConflict = true
     },

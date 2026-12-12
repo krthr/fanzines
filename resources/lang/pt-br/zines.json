@@ -41,6 +41,7 @@
     "draftLimit": "Limite de rascunhos atingido. Exclua outro rascunho e tente novamente.",
     "manage": "Gerenciar espaço",
     "resolve": "Resolver conflito",
+    "navigationFailed": "Não foi possível abrir a página. Seu rascunho continua aberto.",
     "leave": "Suas alterações não foram salvas na nuvem. Quer sair e perder essas alterações?"
   },
   "actions": {

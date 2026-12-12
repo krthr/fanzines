@@ -177,10 +177,38 @@ function bumpShapeFillVersion(id: string) {
   return next
 }
 
-function revokeObjectUrl(src?: string | null) {
-  if (typeof window !== 'undefined' && src?.startsWith('blob:')) {
-    URL.revokeObjectURL(src)
+// A cloud save reads its snapshot one image at a time. Deleting or replacing
+// an image in the live editor must not invalidate an upload still in the queue.
+const retainedImages = new Map<string, { readers: number; revoke: boolean }>()
+
+function retainSnapshotImages(snapshot: ZineSnapshot) {
+  const sources = [...collectImageSrcs(snapshot.elements)].filter((src) => src.startsWith('blob:'))
+  for (const src of sources) {
+    const image = retainedImages.get(src) ?? { readers: 0, revoke: false }
+    image.readers++
+    retainedImages.set(src, image)
   }
+
+  return () => {
+    for (const src of sources) {
+      const image = retainedImages.get(src)
+      if (!image) continue
+      image.readers--
+      if (image.readers > 0) continue
+      retainedImages.delete(src)
+      if (image.revoke) URL.revokeObjectURL(src)
+    }
+  }
+}
+
+function revokeObjectUrl(src?: string | null) {
+  if (typeof window === 'undefined' || !src?.startsWith('blob:')) return
+  const retained = retainedImages.get(src)
+  if (retained) {
+    retained.revoke = true
+    return
+  }
+  URL.revokeObjectURL(src)
 }
 
 function revokeIfObjectUrl(element?: ZineElement) {
@@ -842,6 +870,7 @@ export function useZineStore() {
     moveElementForward,
     moveElementBackward,
     captureSnapshot,
+    retainSnapshotImages,
     loadDocument,
     replaceZine,
     restoreSnapshot,

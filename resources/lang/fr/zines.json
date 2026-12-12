@@ -41,6 +41,7 @@
     "draftLimit": "Limite de brouillons atteinte. Supprimez un autre brouillon et réessayez.",
     "manage": "Gérer le stockage",
     "resolve": "Résoudre le conflit",
+    "navigationFailed": "Impossible d’ouvrir la page. Votre brouillon reste ouvert.",
     "leave": "Vos modifications ne sont pas enregistrées dans le cloud. Quitter et perdre ces modifications ?"
   },
   "actions": {

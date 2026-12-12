@@ -89,6 +89,7 @@ const {
   isCloudDraft,
   hasUnpublishedChanges,
   saveStatus,
+  failedSave,
   conflictInfo,
   isSaving,
   isStartingHandoff,
@@ -292,6 +293,11 @@ async function handleCloudSaveButton() {
     return
   }
   await saveToCloud()
+}
+
+function retryCloudSave() {
+  pageCanvasRef.value?.commitTextEdit()
+  void saveToCloud({ forceNew: failedSave.value?.asCopy })
 }
 
 async function handleShareButton() {
@@ -588,6 +594,7 @@ function confirmReset() {
 }
 
 function handleKeydown(event: KeyboardEvent) {
+  if (isLeaving.value) return
   const target = event.target as HTMLElement | null
   // Radios and sliders are inputs, but nobody types in them.
   const isTyping = target?.matches(
@@ -671,7 +678,7 @@ watch(
   { deep: true }
 )
 
-const { allowConflictReload } = useCloudNavigation(hasUnsavedChanges, cloudZineId)
+const { allowConflictReload, isLeaving } = useCloudNavigation(hasUnsavedChanges)
 
 function handleVisibilityChange() {
   if (document.visibilityState === 'hidden' && isCloudDraft.value && saveStatus.value === 'dirty') {
@@ -765,6 +772,7 @@ onBeforeUnmount(() => {
 <template>
   <div
     class="ed-shell"
+    :inert="isLeaving"
     :class="[isDesktopLayout ? 'is-desktop' : 'is-mobile', `is-${mode}`]"
     @dragenter="handleShellDragEnter"
     @dragover="handleShellDragOver"
@@ -947,7 +955,7 @@ onBeforeUnmount(() => {
     <CloudSaveStatus
       v-if="cloudStatusLabel"
       :label="cloudStatusLabel"
-      @retry="handleCloudSaveButton"
+      @retry="retryCloudSave"
       @resolve="isConflictModalOpen = true"
     />
 
