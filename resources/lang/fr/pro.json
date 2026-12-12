@@ -25,8 +25,7 @@
       "name": "Gratuit",
       "period": "pour toujours",
       "ctaGuest": "Ouvrir l'éditeur",
-      "ctaCurrent": "Votre offre actuelle",
-      "ctaActive": "Inclus dans votre compte"
+      "ctaCurrent": "Votre offre actuelle"
     },
     "annual": {
       "billingDetails": "Consultez le tarif de votre abonnement dans « Gérer la facturation ».",
@@ -34,7 +33,6 @@
       "period": "par an",
       "ctaStart": "Choisir Pro Annuel",
       "ctaGuest": "Créer un compte pour Pro Annuel",
-      "ctaCurrent": "Offre active",
       "ctaProcessing": "Ouverture du paiement…"
     },
     "once": {
@@ -42,7 +40,6 @@
       "period": "en une fois",
       "ctaStart": "Choisir Pro À vie",
       "ctaGuest": "Créer un compte pour Pro À vie",
-      "ctaCurrent": "Accès à vie actif",
       "ctaProcessing": "Ouverture du paiement…"
     }
   },
@@ -98,7 +95,7 @@
       },
       "upgradeLifetime": {
         "question": "Puis-je passer de Pro Annuel à Pro À vie ?",
-        "answer": "Oui. Vous pouvez acheter l'accès à vie depuis cette page à tout moment. Pensez à annuler le renouvellement annuel depuis le portail de facturation si vous n'en avez plus besoin."
+        "answer": "Oui. L’achat de Pro à vie ne désactive pas le renouvellement de Pro Annuel. S’il est encore actif, utilisez « Gérer la facturation » pour le désactiver avant le prochain prélèvement."
       },
       "unbrandedReader": {
         "question": "Qu'est-ce qui change sur le lecteur public sans marque ?",

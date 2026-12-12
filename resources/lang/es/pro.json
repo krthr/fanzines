@@ -25,8 +25,7 @@
       "name": "Gratis",
       "period": "para siempre",
       "ctaGuest": "Abrir el editor",
-      "ctaCurrent": "Tu plan actual",
-      "ctaActive": "Incluido en tu cuenta"
+      "ctaCurrent": "Tu plan actual"
     },
     "annual": {
       "billingDetails": "Consulta el precio de tu suscripción en «Gestionar facturación».",
@@ -34,7 +33,6 @@
       "period": "al año",
       "ctaStart": "Elegir Pro Anual",
       "ctaGuest": "Crear cuenta para Pro Anual",
-      "ctaCurrent": "Plan activo",
       "ctaProcessing": "Abriendo pago…"
     },
     "once": {
@@ -42,7 +40,6 @@
       "period": "pago único",
       "ctaStart": "Elegir Pro de por vida",
       "ctaGuest": "Crear cuenta para Pro de por vida",
-      "ctaCurrent": "Acceso de por vida activo",
       "ctaProcessing": "Abriendo pago…"
     }
   },
@@ -98,7 +95,7 @@
       },
       "upgradeLifetime": {
         "question": "¿Puedo pasar de Pro Anual a Pro de por vida?",
-        "answer": "Sí. Puedes comprar el pase de por vida desde esta misma página en cualquier momento. Recuerda cancelar la renovación anual desde el portal de facturación si ya no la necesitas."
+        "answer": "Sí. Comprar Pro de por vida no cancela la renovación de Pro Anual. Si sigue activa, usa «Gestionar facturación» para cancelarla antes del próximo cobro."
       },
       "unbrandedReader": {
         "question": "¿Qué cambia en el lector público sin marca?",
