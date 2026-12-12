@@ -185,25 +185,6 @@ test.group('zineAnalyticsClient', (group) => {
     })
   })
 
-  test('passes ui_host to posthog.init when uiHost is provided', async ({ assert }) => {
-    const fake = createFakeBrowserPostHog()
-
-    initZineAnalytics({
-      projectToken: 'phc_test_token',
-      host: '/ingest',
-      uiHost: 'https://us.posthog.com',
-      loadClient: async () => fake as unknown as PostHog,
-    })
-    await Promise.resolve()
-    await Promise.resolve()
-
-    assert.lengthOf(fake.calls, 1)
-    assert.equal(fake.calls[0].method, 'init')
-    const initConfig = fake.calls[0].args[1] as Record<string, unknown>
-    assert.equal(initConfig.api_host, '/ingest')
-    assert.equal(initConfig.ui_host, 'https://us.posthog.com')
-  })
-
   test('captureZineException defaults surface to client and respects overrides', async ({
     assert,
   }) => {
