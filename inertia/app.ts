@@ -36,10 +36,10 @@ createInertiaApp({
     let currentLocale = props.initialPage.props.locale
     let currentComponent = props.initialPage.component
 
-    router.on('navigate', (event) => {
-      const pageProps = event.detail.page.props
+    function syncPageState(page: typeof props.initialPage) {
+      const pageProps = page.props
       currentLocale = pageProps.locale
-      currentComponent = event.detail.page.component
+      currentComponent = page.component
       syncZineAnalyticsUser(pageProps.user ? String(pageProps.user.id) : null)
       const active = pageProps.locales?.find((item) => item.code === currentLocale)
       if (!active) {
@@ -47,6 +47,14 @@ createInertiaApp({
       }
 
       document.documentElement.lang = active.language
+    }
+
+    router.on('beforeUpdate', (event) => {
+      syncPageState(event.detail.page)
+    })
+
+    router.on('navigate', (event) => {
+      syncPageState(event.detail.page)
     })
 
     const initialUserId = props.initialPage.props.user

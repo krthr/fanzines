@@ -11,10 +11,12 @@ export async function captureBrowserAnalytics(
   await browserContext.route('**/sw.js*', (route) => route.abort())
   const events: { event: string; properties: Record<string, unknown> }[] = []
   const batches = new EventEmitter()
-  async function received(name: string) {
+  async function received(name: string, occurrence = 1) {
     const signal = AbortSignal.timeout(15000)
-    while (!events.some((item) => item.event === name)) await once(batches, 'batch', { signal })
-    return events.find((item) => item.event === name)!.properties
+    while (events.filter((item) => item.event === name).length < occurrence) {
+      await once(batches, 'batch', { signal })
+    }
+    return events.filter((item) => item.event === name)[occurrence - 1].properties
   }
 
   const original = { ...posthogConfig }
