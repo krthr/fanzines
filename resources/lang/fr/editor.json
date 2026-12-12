@@ -84,7 +84,7 @@
   "settings": {
     "title": "Réglages",
     "description": "Options de l'élément sélectionné",
-    "pageDescription": "Couleur du papier, texture et modèles pour la page ouverte",
+    "pageDescription": "Couleur et texture du papier de la page ouverte",
     "layoutsDescription": "Mises en page pour la page ouverte"
   },
   "sidebar": {

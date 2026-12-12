@@ -84,7 +84,7 @@
   "settings": {
     "title": "Ajustes",
     "description": "Opções do elemento selecionado",
-    "pageDescription": "Cor do papel, textura e modelos para a página aberta",
+    "pageDescription": "Cor e textura do papel da página aberta",
     "layoutsDescription": "Layouts de página para adicionar à página aberta"
   },
   "sidebar": {

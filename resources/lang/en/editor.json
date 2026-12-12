@@ -84,7 +84,7 @@
   "settings": {
     "title": "Settings",
     "description": "Options for the selected element",
-    "pageDescription": "Paper color, texture, and starters for the open page",
+    "pageDescription": "Paper color and texture for the open page",
     "layoutsDescription": "Page layouts to add to the open page"
   },
   "sidebar": {

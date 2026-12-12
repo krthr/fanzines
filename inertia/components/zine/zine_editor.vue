@@ -195,6 +195,8 @@ const showIntro = computed(
     !state.value.documentMeta?.createdAt &&
     state.value.selectedPageId === 'front-cover'
 )
+const showTemplatePromo = computed(() => !showIntro.value && !hasDraft.value)
+
 watch(hasDraft, (started) => {
   if (!started) return
   introDismissed.value = true
@@ -1511,7 +1513,7 @@ onBeforeUnmount(() => {
         data-text-edit-keep-open
         @pointerdown.capture="groupSliderDrag"
       >
-        <ElementInspector v-if="mode === 'design'" :hide-templates="showIntro" />
+        <ElementInspector v-if="mode === 'design'" :show-template-promo="showTemplatePromo" />
         <ReviewPanel
           v-else
           :download-label="reviewDownloadLabel"
@@ -1543,7 +1545,10 @@ onBeforeUnmount(() => {
       content-class="ed-drawer ed-light"
     >
       <div data-text-edit-keep-open @pointerdown.capture="groupSliderDrag">
-        <ElementInspector @layout-applied="mobileToolsOpen = false" />
+        <ElementInspector
+          :show-template-promo="showTemplatePromo"
+          @layout-applied="mobileToolsOpen = false"
+        />
       </div>
     </Drawer>
 

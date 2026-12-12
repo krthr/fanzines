@@ -3226,13 +3226,14 @@ test.group('Fanzines editor', () => {
     )
   })
 
-  test('updates mobile drawer accessible name across tabs and opens templates modal cleanly', async ({
+  test('updates mobile drawer accessible name across tabs and opens templates after starting blank', async ({
     visit,
     route,
   }) => {
     const page = await visit(route('localized.editor', { locale: 'en' }))
     await page.setViewportSize({ width: 390, height: 844 })
 
+    await page.getByRole('button', { name: 'Start blank', exact: true }).click()
     await page.getByRole('button', { name: 'Page layouts', exact: true }).click()
     await page.assertVisible(page.getByRole('dialog', { name: 'Layouts', exact: true }))
 

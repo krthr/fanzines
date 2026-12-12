@@ -265,11 +265,11 @@ onBeforeUnmount(() => {
 .trigger {
   display: flex;
   width: 100%;
-  height: 40px;
+  min-height: 40px;
   align-items: center;
   justify-content: space-between;
   gap: 8px;
-  padding: 0 10px;
+  padding: 4px 10px;
   border: 1px solid var(--mc-line);
   border-radius: 4px;
   background: var(--mc-bg);
@@ -288,9 +288,10 @@ onBeforeUnmount(() => {
   display: flex;
   min-width: 0;
   flex: 1;
+  flex-wrap: wrap;
   align-items: baseline;
   justify-content: space-between;
-  gap: 8px;
+  gap: 2px 8px;
 }
 
 .trigger-name {
@@ -303,10 +304,9 @@ onBeforeUnmount(() => {
 }
 
 .trigger-category {
-  flex: none;
   color: var(--mc-muted);
   font-family: var(--mc-font-mono);
-  font-size: 10.5px;
+  font-size: 12px;
   font-weight: 500;
   line-height: 14px;
 }
@@ -351,7 +351,7 @@ onBeforeUnmount(() => {
   padding: 4px 8px 2px;
   color: var(--mc-muted);
   font-family: var(--mc-font-mono);
-  font-size: 10px;
+  font-size: 12px;
   font-weight: 500;
   letter-spacing: 0.06em;
   line-height: 14px;
