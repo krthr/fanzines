@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { computed, onMounted, onUnmounted, ref } from 'vue'
-import { Head, router as inertiaRouter } from '@inertiajs/vue3'
+import { Head, router as inertiaRouter, usePage } from '@inertiajs/vue3'
 import { Form, Link, useRouter } from '@adonisjs/inertia/vue'
 import type { Data } from '@generated/data'
 import type { Paginated } from '~/types'
@@ -33,7 +33,9 @@ const toast = useZineToast()
 const { resetSession } = useZineStore()
 
 const isDefaultLocale = computed(() => currentLocale.value?.isDefault ?? true)
-const checkoutBannerVisible = ref(false)
+const checkoutBannerVisible = ref(
+  new URL(usePage().url, import.meta.url).searchParams.get('checkout') === 'success'
+)
 const isRefreshingPlan = ref(false)
 const isOpeningPortal = ref(false)
 const checkoutRetryTimers: Array<ReturnType<typeof setTimeout>> = []
@@ -116,12 +118,11 @@ function openBillingPortal() {
 }
 
 onMounted(() => {
-  const url = new URL(window.location.href)
-  if (url.searchParams.get('checkout') !== 'success') {
+  if (!checkoutBannerVisible.value) {
     return
   }
 
-  checkoutBannerVisible.value = true
+  const url = new URL(window.location.href)
   url.searchParams.delete('checkout')
   const cleanUrl = `${url.pathname}${url.search}${url.hash}`
   inertiaRouter.replace({
