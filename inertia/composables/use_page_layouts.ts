@@ -1,4 +1,4 @@
-import { computed, ref } from 'vue'
+import { computed, ref, watch } from 'vue'
 import { useI18n } from '~/composables/use_i18n'
 import type { PageId, ZineElementDraft } from '~/types/zine'
 import { getPageLayout, type PageLayoutCopy, type PageLayoutId } from '~/utils/page_layouts'
@@ -184,7 +184,17 @@ export function usePageLayouts() {
       element_count: elementCount.value,
     })
 
+    // Canvas undo can remove the layout before its toast expires. Its undo
+    // action must not restore the old background over a subsequent edit.
+    const stopWatching = watch(
+      () => elementIds.some((id) => state.value.elements[id]),
+      (present) => {
+        if (present || stamp.toastId === undefined) return
+        toast.remove(stamp.toastId)
+      }
+    )
     stamp.toastId = toast.add({
+      onDismiss: stopWatching,
       title: t('editor.layouts.added', { layout: layoutName(layoutId) }),
       description: t('editor.layouts.addedTo', {
         layout: layoutName(layoutId),
