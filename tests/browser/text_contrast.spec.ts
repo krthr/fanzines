@@ -26,19 +26,20 @@ test.group('Text contrast', (group) => {
       await page.mouse.move(0, 0)
 
       const macWebKit = process.platform === 'darwin' && browser.browserType().name() === 'webkit'
-      await page
-        .getByRole('button', { name: 'Cómo doblar', exact: true })
-        .press(macWebKit ? 'Alt+Tab' : 'Tab')
+      await print.press(macWebKit ? 'Alt+Shift+Tab' : 'Shift+Tab')
+      await page.keyboard.press(macWebKit ? 'Alt+Tab' : 'Tab')
       await page.assertVisible(print.and(page.locator(':focus-visible')))
       assert.isAtLeast(await textContrast(label), 4.5, 'Focused print')
     })
 
-  test('keeps the blank export warning readable at {width}px')
+  test('keeps blank export actions and warning readable at {width}px')
     .with([{ width: 390 }, { width: 1440 }])
     .run(async ({ visit, route, assert }, { width }) => {
       const page = await visit(route('localized.editor', { locale: 'es' }))
       await page.setViewportSize({ width, height: 844 })
-      await page.getByRole('button', { name: 'Revisar', exact: true }).click()
+      const review = page.getByRole('button', { name: 'Revisar', exact: true })
+      assert.isAtLeast(await textContrast(review), 4.5, 'Review on an empty draft')
+      await review.click()
       const download = page.getByRole('button', { name: 'Descargar PDF A4', exact: true })
       await download.hover()
       assert.isAtLeast(await textContrast(download), 4.5, 'Hovered download')

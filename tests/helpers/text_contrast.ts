@@ -14,11 +14,16 @@ export async function textContrast(label: Locator) {
       throw new Error('Expected an opaque text surface')
     }
 
+    // Let the browser resolve both rgb() and color-mix() to sRGB bytes.
+    const pixel = element.ownerDocument.createElement('canvas').getContext('2d')!
     const luminance = (color: string) => {
-      const rgb = /^rgb\((\d+), (\d+), (\d+)\)$/.exec(color)
-      if (!rgb) throw new Error(`Expected opaque sRGB, got ${color}`)
-      const [r, g, b] = rgb.slice(1).map((value) => {
-        const channel = Number(value) / 255
+      pixel.clearRect(0, 0, 1, 1)
+      pixel.fillStyle = color
+      pixel.fillRect(0, 0, 1, 1)
+      const [red, green, blue, alpha] = pixel.getImageData(0, 0, 1, 1).data
+      if (alpha !== 255) throw new Error(`Expected an opaque color, got ${color}`)
+      const [r, g, b] = [red, green, blue].map((value) => {
+        const channel = value / 255
         return channel <= 0.04045 ? channel / 12.92 : ((channel + 0.055) / 1.055) ** 2.4
       })
       return 0.2126 * r + 0.7152 * g + 0.0722 * b
