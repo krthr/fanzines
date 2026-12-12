@@ -1,6 +1,7 @@
 import { test } from '@japa/runner'
 import type { Locator } from 'playwright'
 import testUtils from '@adonisjs/core/services/test_utils'
+import { grantProAnnual } from '#tests/helpers/entitlement_fixtures'
 import { setupPublishedZine } from '#tests/helpers/zine_fixtures'
 
 test.group('Public reader', (group) => {
@@ -204,13 +205,130 @@ test.group('Public reader', (group) => {
     await page.assertVisible(menu)
   })
 
-  test('opens the print dialog from the phone action menu', async ({ visit, route }) => {
+  test('can reach the end of an unbroken title in the phone overflow', async ({
+    visit,
+    route,
+    assert,
+  }) => {
+    const title = 'W'.repeat(200)
+    const { publication } = await setupPublishedZine({ title })
+    const page = await visit(route('published_zines.show', { publicId: publication.publicId }))
+    await page.setViewportSize({ width: 320, height: 568 })
+    await page.assertVisible(page.getByRole('heading', { name: title, exact: true }))
+    await page.getByRole('button', { name: 'Print & more', exact: true }).click()
+    const actions = page.getByRole('group', { name: 'Print & more', exact: true })
+    const fullTitle = actions.getByText(title, { exact: true })
+    await fullTitle.click()
+    await page.assertVisible(actions.getByText('by Ada Ink', { exact: true }))
+    // A clipped title still matches its full text. Hit-test the final character.
+    const canReachEnd = await fullTitle.evaluate((element) => {
+      const text = element.firstChild!
+      const last = element.ownerDocument.createRange()
+      last.selectNodeContents(text)
+      last.setStart(text, last.endOffset - 1)
+      const { x, y, width, height } = last.getBoundingClientRect()
+      return element.contains(element.ownerDocument.elementFromPoint(x + width / 2, y + height / 2))
+    })
+    assert.isTrue(canReachEnd)
+  })
+
+  test('navigates the scrollable landscape overflow with the keyboard', async ({
+    browser,
+    visit,
+    route,
+    assert,
+  }) => {
+    const { publication } = await setupPublishedZine({
+      title: 'An illustrated field guide to all the plants growing through the pavement',
+      allowDownloadFanzine: true,
+    })
+    const page = await visit(route('published_zines.show', { publicId: publication.publicId }))
+    await page.setViewportSize({ width: 568, height: 320 })
+    await page.getByRole('button', { name: 'Print & more', exact: true }).press('Enter')
+    const actions = page.getByRole('group', { name: 'Print & more', exact: true })
+    await page.keyboard.press('Tab')
+    assert.isTrue(await actions.evaluate((element) => element.matches(':focus')))
+    // macOS WebKit uses Option+Tab to include buttons in sequential navigation.
+    const macWebKit = process.platform === 'darwin' && browser.browserType().name() === 'webkit'
+    await page.keyboard.press(macWebKit ? 'Alt+Tab' : 'Tab')
+    const fold = actions.getByRole('button', { name: 'How to fold', exact: true })
+    assert.isTrue(await fold.evaluate((element) => element.matches(':focus')))
+    await page.keyboard.press('Escape')
+    await page.assertNotVisible(actions)
+  })
+
+  test('keeps gesture help available on demand while reading', async ({ visit, route }) => {
+    const { publication } = await setupPublishedZine()
+    const page = await visit(route('published_zines.show', { publicId: publication.publicId }))
+    await page.setViewportSize({ width: 390, height: 844 })
+    const hint = page.getByText('Swipe to turn pages · Pinch or double-tap to zoom', {
+      exact: true,
+    })
+    const menu = page.getByRole('button', { name: 'Print & more', exact: true })
+    await page.assertVisible(menu)
+    await page.assertNotVisible(hint)
+    await menu.click()
+    await page.assertVisible(hint)
+    await menu.click()
+    await page.getByRole('button', { name: 'Next page', exact: true }).click()
+    await page.assertNotVisible(hint)
+  })
+
+  test('shows one attribution link on a free phone reader', async ({ visit, route }) => {
     const { publication } = await setupPublishedZine()
     const page = await visit(route('published_zines.show', { publicId: publication.publicId }))
     await page.setViewportSize({ width: 320, height: 568 })
+    await page.assertVisible(page.getByRole('button', { name: 'Print & more', exact: true }))
+    await page.assertNotExists(page.getByRole('link', { name: 'fanzines.app', exact: true }))
+    await page.assertVisible(
+      page.getByRole('link', { name: 'Made with fanzines.app', exact: true })
+    )
+  })
+
+  test('keeps the Pro phone reader unbranded', async ({ visit, route }) => {
+    const { author, publication } = await setupPublishedZine()
+    await grantProAnnual(author)
+    const page = await visit(route('published_zines.show', { publicId: publication.publicId }))
+    await page.setViewportSize({ width: 390, height: 844 })
+    await page.assertVisible(page.getByRole('button', { name: 'Print & more', exact: true }))
+    await page.assertNotExists(page.getByRole('link', { name: 'fanzines.app', exact: false }))
+  })
+
+  test('can report a publication from the phone footer', async ({ visit, route, assert }) => {
+    const { publication } = await setupPublishedZine()
+    const page = await visit(route('published_zines.show', { publicId: publication.publicId }))
+    await page.setViewportSize({ width: 320, height: 568 })
+    await page.assertVisible(page.getByRole('button', { name: 'Print & more', exact: true }))
+    const report = page.getByRole('link', { name: 'Report', exact: true })
+    await page.assertVisible(report)
+    assert.include((await report.getAttribute('href')) ?? '', publication.publicId)
+  })
+
+  test('opens print options from the phone action menu at {width}×{height}')
+    .with([
+      { width: 320, height: 568 },
+      { width: 568, height: 320 },
+    ])
+    .run(async ({ visit, route }, size) => {
+      const { publication } = await setupPublishedZine({
+        title: 'The longest walk home through the neighbourhood after the rain',
+        allowDownloadFanzine: true,
+      })
+      const page = await visit(route('published_zines.show', { publicId: publication.publicId }))
+      await page.setViewportSize(size)
+      await page.getByRole('button', { name: 'Print & more', exact: true }).click()
+      await page.getByRole('button', { name: 'Print PDF', exact: true }).click()
+      await page.assertVisible(page.getByRole('dialog', { name: 'Print options', exact: true }))
+    })
+
+  test('dismisses the overflow after choosing an action', async ({ visit, route }) => {
+    const { publication } = await setupPublishedZine()
+    const page = await visit(route('published_zines.show', { publicId: publication.publicId }))
+    await page.setViewportSize({ width: 390, height: 844 })
     await page.getByRole('button', { name: 'Print & more', exact: true }).click()
-    await page.getByRole('button', { name: 'Print PDF', exact: true }).click()
-    await page.assertVisible(page.getByRole('dialog', { name: 'Print options', exact: true }))
+    const actions = page.getByRole('group', { name: 'Print & more', exact: true })
+    await actions.getByRole('button', { name: 'Print PDF', exact: true }).click()
+    await page.assertNotVisible(actions)
   })
 
   test('shows permitted phone actions in {locale}')
