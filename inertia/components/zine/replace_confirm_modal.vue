@@ -224,7 +224,7 @@ function cancel() {
   border: 1px solid rgb(232 97 47 / 35%);
   border-radius: 4px;
   background: #fff6f2;
-  color: var(--mc-accent-hover);
+  color: var(--ed-accent-text);
   font-family: var(--mc-font-mono);
   font-size: 11.5px;
   font-weight: 500;
