@@ -12,6 +12,7 @@ import DropdownMenu, { type DropdownItem } from '~/components/ui/dropdown_menu.v
 import LifetimeUpgradeTerms from '~/components/lifetime_upgrade_terms.vue'
 import Icon from '~/components/ui/icon.vue'
 import Modal from '~/components/ui/modal.vue'
+import { useZineAnalytics } from '~/composables/use_zine_analytics'
 import { useI18n } from '~/composables/use_i18n'
 import { useZineToast } from '~/composables/use_zine_toast'
 
@@ -29,6 +30,7 @@ const props = defineProps<{
 
 const { t, locale, currentLocale } = useI18n()
 const router = useRouter()
+const { trackZineEvent } = useZineAnalytics('zines')
 const toast = useZineToast()
 
 const isDefaultLocale = computed(() => currentLocale.value?.isDefault ?? true)
@@ -254,9 +256,10 @@ function duplicateZine(zine: Data.Zine) {
   )
 }
 
-async function copyShareLink(shareUrl: string) {
+async function copyShareLink(shareUrl: string, zineId: number) {
   try {
     await navigator.clipboard.writeText(shareUrl)
+    trackZineEvent('zine_share_link_copied', { zine_id: zineId })
     toast.add({ title: t('zines.share.linkCopied') })
   } catch {
     toast.add({ color: 'error', title: t('zines.share.copyFailed') })
@@ -281,7 +284,7 @@ function cardMenuItems(zine: Data.Zine): DropdownItem[] {
     items.push({
       label: t('zines.actions.copyLink'),
       icon: 'i-lucide-link-2',
-      onSelect: () => void copyShareLink(zine.publication!.shareUrl),
+      onSelect: () => void copyShareLink(zine.publication!.shareUrl, zine.id),
     })
   }
 
@@ -381,6 +384,7 @@ function publicationBadge(zine: Data.Zine): { label: string; kind: string } {
             to="pro"
             class="plan-link"
             data-testid="zines-upgrade-link"
+            @click="trackZineEvent('upgrade_clicked', { source: 'library' })"
           >
             {{ t('billing.actions.upgradeToPro') }}
           </LocalizedLink>

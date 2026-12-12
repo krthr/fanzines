@@ -6,6 +6,7 @@ import Icon from '~/components/ui/icon.vue'
 import Modal from '~/components/ui/modal.vue'
 import ZineToggle from '~/components/zine/zine_toggle.vue'
 import { buildJsonHeaders, useCloudZine } from '~/composables/use_cloud_zine'
+import { useZineAnalytics } from '~/composables/use_zine_analytics'
 import { useI18n } from '~/composables/use_i18n'
 import { useZineStore } from '~/composables/use_zine_store'
 import { useZineToast } from '~/composables/use_zine_toast'
@@ -27,6 +28,7 @@ const {
 const { t } = useI18n()
 const toast = useZineToast()
 const page = usePage()
+const { trackZineEvent } = useZineAnalytics()
 
 const titleInput = ref('')
 const descriptionInput = ref('')
@@ -42,6 +44,7 @@ const isTakenDown = computed(() => Boolean(cloudPublication.value?.isTakenDown))
 
 watch(open, (isOpen) => {
   if (!isOpen) return
+  trackZineEvent('zine_share_opened', { published: isLive.value })
   errorMessage.value = null
   copied.value = false
   titleInput.value = cloudPublication.value?.title || state.value.documentMeta?.title || ''
@@ -141,10 +144,11 @@ async function handleUnpublish() {
 }
 
 async function copyLink() {
-  const url = cloudPublication.value?.shareUrl
-  if (!url) return
+  const publication = cloudPublication.value
+  if (!publication?.shareUrl) return
   try {
-    await navigator.clipboard.writeText(url)
+    await navigator.clipboard.writeText(publication.shareUrl)
+    trackZineEvent('zine_share_link_copied', { zine_id: publication.zineId })
     copied.value = true
     toast.add({ title: t('zines.share.linkCopied') })
     window.setTimeout(() => {

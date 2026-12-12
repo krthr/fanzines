@@ -7,7 +7,9 @@ import {
 
 const MAX_EDITS = 30
 
-export function useDesignHistory() {
+export function useDesignHistory(
+  onEdit: (before: ZineSnapshot | undefined, after: ZineSnapshot) => void
+) {
   const { state, selectedElement, captureSnapshot, restoreSnapshot } = useZineStore()
   const history = shallowReactive<{ snapshot: ZineSnapshot; release: () => void }[]>([])
   const index = ref(-1)
@@ -43,6 +45,7 @@ export function useDesignHistory() {
       const snapshot = captureSnapshot()
       // A batch import selects each image before navigating to the final page.
       if (selectedElement.value) snapshot.selectedPageId = selectedElement.value.pageId
+      onEdit(history[index.value]?.snapshot, snapshot)
       history.push({ snapshot, release: retainSnapshotObjectUrls(snapshot) })
       if (history.length > MAX_EDITS + 1) history.shift()?.release()
       index.value = history.length - 1

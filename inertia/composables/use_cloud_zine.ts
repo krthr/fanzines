@@ -1,6 +1,7 @@
 import { computed, ref } from 'vue'
 import { useRouter } from '@adonisjs/inertia/vue'
 import type { Data } from '@generated/data'
+import { useZineAnalytics } from '~/composables/use_zine_analytics'
 import { useI18n } from '~/composables/use_i18n'
 import {
   registerZineSessionReset,
@@ -209,6 +210,7 @@ export function useCloudZine() {
   const { t, locale, currentLocale } = useI18n()
   const toast = useZineToast()
   const inertiaRouter = useRouter()
+  const { trackZineEvent } = useZineAnalytics()
 
   const isCloudDraft = computed(() => cloudZineId.value !== null)
   const hasUnpublishedChanges = computed(() => {
@@ -413,6 +415,8 @@ export function useCloudZine() {
     if (conflictInfo.value && !asCopy) return false
 
     clearAutosaveTimer()
+    const mode = asCopy ? 'copy' : options.silent ? 'auto' : 'manual'
+    if (!options.silent && !savingHandoff) trackZineEvent('zine_cloud_save_requested', { mode })
     const run = async (): Promise<boolean> => {
       isSaving.value = true
       saveStatus.value = 'saving'
@@ -479,6 +483,7 @@ export function useCloudZine() {
             currentVersion: conflictBody?.currentVersion ?? expectedVersion + 1,
             updatedAt: conflictBody?.updatedAt ?? new Date().toISOString(),
           }
+          trackZineEvent('zine_cloud_save_failed', { mode, reason: 'conflict' })
           saveStatus.value = 'conflict'
           return false
         }
@@ -492,6 +497,13 @@ export function useCloudZine() {
         }
         if (contextVersion !== cloudContextVersion) return false
 
+        if (creatingNew || !options.silent) {
+          trackZineEvent('zine_cloud_save_succeeded', {
+            mode,
+            created: creatingNew,
+            handoff: Boolean(savingHandoff),
+          })
+        }
         const wasNew = creatingNew
         cloudZineId.value = json.data.id
         cloudVersion.value = json.data.version
@@ -532,6 +544,9 @@ export function useCloudZine() {
           canUpgrade: error instanceof CloudRequestError && error.canUpgrade,
           asCopy,
         }
+        const { quota, canUpgrade } = failedSave.value
+        trackZineEvent('zine_cloud_save_failed', { mode, reason: quota ? 'quota' : 'other' })
+        if (quota) trackZineEvent('quota_reached', { quota, can_upgrade: canUpgrade })
         saveStatus.value = 'error'
         return false
       } finally {
@@ -557,12 +572,13 @@ export function useCloudZine() {
   }
 
   async function prepareGuestSignInHandoff(
-    intent: PendingDraftIntent,
+    intent: 'save' | 'publish',
     savedRevision: () => Promise<number | undefined>
   ) {
     if (typeof window === 'undefined' || isStartingHandoff.value) return
     const contextVersion = cloudContextVersion
     isStartingHandoff.value = true
+    trackZineEvent('zine_cloud_save_requested', { intent, mode: 'guest' })
 
     try {
       if (hasDraft.value) {
@@ -575,6 +591,7 @@ export function useCloudZine() {
       }
 
       if (contextVersion !== cloudContextVersion) return
+      trackZineEvent('sign_in_started', { intent })
       inertiaRouter.post(
         { route: 'social_auth.redirect', routeParams: { provider: 'google' } },
         { next: 'editor', locale: locale.value },
@@ -612,11 +629,10 @@ export function useCloudZine() {
       }
       return null
     }
-    if (pending.intent !== 'remix' && !editorSignIn) {
-      return null
-    }
+    const isRemix = pending.intent === 'remix' || pending.intent === 'owner_remix'
+    if (!isRemix && !editorSignIn) return null
 
-    if (pending.intent === 'remix' && hasDraft.value && !window.confirm(t('zines.local.remix'))) {
+    if (isRemix && hasDraft.value && !window.confirm(t('zines.local.remix'))) {
       await clearPendingCloudDraft()
       return null
     }
@@ -628,10 +644,10 @@ export function useCloudZine() {
       loadDocument(hydrated)
       void ensureZineFontsLoaded(Object.values(state.value.elements))
 
-      if (pending.intent === 'remix') {
+      if (isRemix) {
         await clearPendingCloudDraft()
         toast.add({ title: t('reader.remixLoaded') })
-        return 'remix'
+        return pending.intent
       }
 
       // A retry can complete this handoff after the initial request fails.

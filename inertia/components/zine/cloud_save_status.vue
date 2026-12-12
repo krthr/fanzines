@@ -1,19 +1,28 @@
 <script setup lang="ts">
-import { computed } from 'vue'
+import { computed, watch } from 'vue'
 import LocalizedLink from '~/components/localized_link.vue'
 import Icon from '~/components/ui/icon.vue'
 import { useCloudZine } from '~/composables/use_cloud_zine'
 import { useFanzineFile } from '~/composables/use_fanzine_file'
+import { useZineAnalytics } from '~/composables/use_zine_analytics'
 import { useI18n } from '~/composables/use_i18n'
 
 const props = defineProps<{ label: string; local?: string }>()
 defineEmits<{ retry: []; resolve: [] }>()
 
 const { t } = useI18n()
+const { trackZineEvent } = useZineAnalytics()
 const { saveStatus, failedSave, conflictInfo } = useCloudZine()
 const { exportFanzine, isExportingFile } = useFanzineFile()
 const needsAttention = computed(() =>
   ['error', 'conflict', 'unavailable'].includes(props.local ?? saveStatus.value)
+)
+watch(
+  () => !props.local && failedSave.value?.canUpgrade && failedSave.value.quota,
+  (quota) => {
+    if (quota) trackZineEvent('upgrade_prompt_viewed', { source: 'quota', quota })
+  },
+  { immediate: true, flush: 'post' }
 )
 const reason = computed(() => {
   if (props.local || !failedSave.value) return ''
@@ -72,7 +81,13 @@ const reason = computed(() => {
           {{ t('zines.recovery.manage') }}
           <Icon name="i-lucide-external-link" aria-hidden="true" />
         </LocalizedLink>
-        <LocalizedLink v-if="failedSave.canUpgrade" to="pro" target="_blank" rel="noopener">
+        <LocalizedLink
+          v-if="failedSave.canUpgrade"
+          to="pro"
+          target="_blank"
+          rel="noopener"
+          @click="trackZineEvent('upgrade_clicked', { source: 'quota', quota: failedSave?.quota })"
+        >
           {{ t('billing.actions.upgradeToPro') }}
           <Icon name="i-lucide-external-link" aria-hidden="true" />
         </LocalizedLink>

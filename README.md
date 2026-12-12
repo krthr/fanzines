@@ -131,6 +131,18 @@ Edit [the Pro catalog](resources/pricing/pro.json) to set both the Pro page and 
     .
   ```
 
+### Creator analytics
+
+The [Creator growth dashboard](https://us.posthog.com/project/809090/dashboard/2496129) filters to `$host = fanzines.app` and excludes internal and test traffic. Set `APP_URL` to each deployment's actual URL. The server uses its host for all PostHog events, including Polar webhooks. Older server events without a host are excluded.
+
+- **Weekly successful creators** counts distinct identities with a successful editor export or publication. Filter `zine_pdf_export_succeeded` to `surface = zine_editor` to exclude sample and blank downloads. Use `export_format` to distinguish print, digital and social exports.
+- **Activation** starts at `zine_editor_opened`. The first edit and the first edit on a second distinct page each count once per editor opening, even across resets, imports and template changes. Direct background color and texture changes count on the selected page. Applying a style to all pages gives no additional page credit. Loading a draft, applying a template, navigating pages, undo, redo and automatic text height changes do not count as edits. Elapsed time is measured from editor readiness.
+- **Account conversion** uses separate guest and account funnels. Browser identity lives in memory and may change across reloads or Google sign-in. Retention uses signed-in edits only.
+- **Reader conversion** counts reaching the back cover once per reader visit. Remix completion means the editor loaded the document. `zine_created_from_reader` requires a subsequent edit after a reader link or remix. Authors can remix their own work locally. Their previews and remixes are excluded from reader conversions.
+- **Pro conversion** follows upgradeable quota failures through the upgrade prompt, Pro page, checkout and confirmed entitlement. The checkout return page alone does not count as payment.
+
+Run `node ace test browser --files=posthog_growth --browser=chromium` to check the event payloads with local interception. Keep document content, file names, titles and share links out of custom properties.
+
 ## Useful Commands
 
 | Command | What it does |

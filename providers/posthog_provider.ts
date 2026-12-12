@@ -1,6 +1,7 @@
 import { PostHog } from 'posthog-node'
 import type { ApplicationService } from '@adonisjs/core/types'
 import logger from '@adonisjs/core/services/logger'
+import env from '#start/env'
 import posthogConfig from '#config/posthog'
 
 declare module '@adonisjs/core/types' {
@@ -48,6 +49,9 @@ export default class PostHogProvider {
       host: posthogConfig.host,
       enableExceptionAutocapture: true,
     })
+
+    // Webhooks also need the deployment host for production-only insights.
+    await client.register({ $host: new URL(env.get('APP_URL')).host })
 
     client.on('error', (error) => {
       logger.error({ err: error }, 'PostHog background error')

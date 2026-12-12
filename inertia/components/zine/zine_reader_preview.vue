@@ -25,6 +25,7 @@ const props = defineProps<{
 
 const emit = defineEmits<{
   select: [pageId: PageId]
+  completed: []
 }>()
 
 const PAGE_RATIO = PAGE_H / PAGE_W
@@ -133,6 +134,7 @@ function goToSpread(index: number) {
 
   turnDirection.value = index > spreadIndex.value ? 'forward' : 'backward'
   selectedPage.value = spreads.value[index].pageIds[0]
+  if (index === spreads.value.length - 1) emit('completed')
 }
 
 function goPrevious() {

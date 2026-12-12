@@ -41,7 +41,7 @@ import { PANEL_SIZE_LABEL, READING_SPREADS } from '~/utils/zine_layout'
 import { useDesignHistory } from '~/composables/use_design_history'
 import { useZineToast } from '~/composables/use_zine_toast'
 import { useZineStore } from '~/composables/use_zine_store'
-import { useZineAnalytics } from '~/composables/use_zine_analytics'
+import { useZineAnalytics, useEditorMilestones } from '~/composables/use_zine_analytics'
 import { useZineImageImport, type ImageInputMethod } from '~/composables/use_zine_image_import'
 import { useZineDragState } from '~/composables/use_zine_drag_state'
 import { useZineEditorView, type InspectorTab } from '~/composables/use_zine_editor_view'
@@ -199,7 +199,25 @@ const isDesktopLayout = ref(
   typeof window !== 'undefined' ? window.matchMedia('(min-width: 1024px)').matches : false
 )
 const isRenaming = ref(false)
-const { canUndo, canRedo, undo, redo, groupSliderDrag } = useDesignHistory()
+const milestones = useEditorMilestones()
+const { canUndo, canRedo, undo, redo, groupSliderDrag } = useDesignHistory(milestones.edit)
+
+watch(
+  () => ready.value && showIntro.value,
+  (visible) => {
+    if (visible) trackZineEvent('zine_intro_viewed')
+  },
+  { flush: 'post' }
+)
+
+function chooseIntro(choice: 'upload' | 'blank' | 'templates' | 'file') {
+  trackZineEvent('zine_intro_choice', { choice })
+  if (choice === 'upload') return openFilePicker('empty_state_button')
+  if (choice === 'file') return openFanzinePicker('empty_state')
+  if (choice === 'templates') return openTemplatesModal()
+  introDismissed.value = true
+}
+
 const mobileSaveLabel = computed(() => {
   if (!currentUser.value) return t('editor.file.save')
   if (saveStatus.value === 'error') return t('zines.actions.retrySave')
@@ -820,6 +838,7 @@ onMounted(async () => {
   resetView()
   const query = new URLSearchParams(window.location.search)
   const requestedTemplate = resolveStarterTemplateId(query.get('template'))
+  let origin = props.initialZine ? 'cloud' : 'blank'
   if (props.initialZine) {
     forgetLayouts()
     hydrateCloudZine(props.initialZine)
@@ -827,6 +846,7 @@ onMounted(async () => {
     resetSession()
     await local.recover()
     if (disposed) return
+    if (hasDraft.value) origin = 'local'
     const action = query.get('draft')
     const intent =
       action || requestedTemplate || query.get('source') === 'pwa-file'
@@ -839,12 +859,21 @@ onMounted(async () => {
     await nextTick()
     if (disposed) return
     local.active.value = !isCloudDraft.value && !failedSave.value
-    if (intent === 'remix') local.save()
+    if (intent === 'remix' || intent === 'owner_remix') {
+      origin = intent === 'remix' ? 'remix' : 'local'
+      local.save()
+      if (intent === 'remix') trackZineEvent('zine_remix_completed')
+    } else if (intent) {
+      origin = 'handoff'
+    } else if (query.get('source') === 'reader') {
+      origin = 'reader'
+    }
     if (action === 'new' && hasDraft.value) confirmNew.value = true
     if (action === 'new' && !hasDraft.value && !currentUser.value && localStatus.value === 'idle')
       void clearPendingCloudDraft()
-    if (action) window.history.replaceState(window.history.state, '', window.location.pathname)
-    if (requestedTemplate) requestTemplate(requestedTemplate, 'url_param')
+    if (action || origin === 'reader')
+      window.history.replaceState(window.history.state, '', window.location.pathname)
+    if (requestedTemplate && requestTemplate(requestedTemplate, 'url_param')) origin = 'template'
   }
   ready.value = true
   desktopMediaQuery = window.matchMedia('(min-width: 1024px)')
@@ -864,7 +893,10 @@ onMounted(async () => {
   window.addEventListener('dragover', preventDefaultFileDragOver)
   window.addEventListener('drop', preventDefaultFileDrop)
   document.addEventListener('visibilitychange', handleVisibilityChange)
+  milestones.open(origin)
   trackZineEvent('zine_editor_opened', {
+    origin,
+    template_id: origin === 'template' ? requestedTemplate : undefined,
     layout: isDesktopLayout.value ? 'desktop' : 'mobile',
     initial_page_id: state.value.selectedPageId,
     page_count: Object.keys(state.value.pageElementIds).length,
@@ -1246,10 +1278,10 @@ onBeforeUnmount(() => {
             :spread="isDesktopLayout && showsSpread"
             :compact="!isDesktopLayout"
             :show-intro="showIntro"
-            @request-upload="openFilePicker('empty_state_button')"
-            @start-blank="introDismissed = true"
-            @open-templates="openTemplatesModal"
-            @open-file="openFanzinePicker('empty_state')"
+            @request-upload="chooseIntro('upload')"
+            @start-blank="chooseIntro('blank')"
+            @open-templates="chooseIntro('templates')"
+            @open-file="chooseIntro('file')"
           />
           <DropOverlay v-if="showDesignDropOverlay" />
         </div>

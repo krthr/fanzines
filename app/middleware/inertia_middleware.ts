@@ -69,6 +69,7 @@ export default class InertiaMiddleware extends BaseInertiaMiddleware {
         posthogConfig.projectToken && posthogConfig.host
           ? {
               projectToken: posthogConfig.projectToken,
+              ...(app.inTest ? { captureTestEvents: true } : {}),
               host: posthogConfig.proxyPath,
               uiHost: posthogConfig.uiHost,
             }

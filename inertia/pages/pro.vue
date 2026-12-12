@@ -10,6 +10,7 @@ import SiteFooter from '~/components/site_footer.vue'
 import LocalizedLink from '~/components/localized_link.vue'
 import LifetimeUpgradeTerms from '~/components/lifetime_upgrade_terms.vue'
 import Icon from '~/components/ui/icon.vue'
+import { useZineAnalytics } from '~/composables/use_zine_analytics'
 import { useI18n } from '~/composables/use_i18n'
 
 defineOptions({ layout: FanzinesLayout })
@@ -31,6 +32,7 @@ const FAQ_KEYS = [
 
 const { t, locale, currentLocale } = useI18n()
 const router = useRouter()
+const { trackZineEvent } = useZineAnalytics('pro')
 
 const isSignedIn = computed(() => props.plan !== null)
 const isPro = computed(() => props.plan?.isPro === true)
@@ -51,6 +53,7 @@ const onceCard = useTemplateRef('onceCard')
 let stopFlash: (() => void) | undefined
 
 onMounted(() => {
+  trackZineEvent('pro_page_viewed', { is_pro: isPro.value, selected_plan: selectedPlan.value })
   if (!selectedPlan.value) return
 
   // Inertia restores scroll after mount and before emitting the initial flash.
@@ -65,6 +68,7 @@ onUnmounted(() => stopFlash?.())
 
 function startCheckout(plan: 'annual' | 'once') {
   if (pendingAction.value !== null) return
+  trackZineEvent('pro_plan_selected', { plan })
   pendingAction.value = plan
   const target = isDefaultLocale.value
     ? { route: 'billing_checkouts.store' as const }
@@ -260,6 +264,7 @@ const upgradeLabel = computed(() =>
                   to="signup"
                   :qs="{ plan: 'annual' }"
                   class="btn btn-ink btn-full"
+                  @click="trackZineEvent('pro_plan_selected', { plan: 'annual' })"
                 >
                   <span>{{ t('pro.tiers.annual.ctaGuest') }}</span>
                   <Icon class="btn-icon" name="i-lucide-arrow-right" aria-hidden="true" />
@@ -328,6 +333,7 @@ const upgradeLabel = computed(() =>
                   to="signup"
                   :qs="{ plan: 'once' }"
                   class="btn btn-accent btn-full"
+                  @click="trackZineEvent('pro_plan_selected', { plan: 'once' })"
                 >
                   <span>{{ t('pro.tiers.once.ctaGuest') }}</span>
                   <Icon class="btn-icon" name="i-lucide-arrow-right" aria-hidden="true" />
