@@ -6,6 +6,8 @@ import type { Data } from '@generated/data'
 import { useI18n } from '~/composables/use_i18n'
 import { useLocalizedImage } from '~/composables/use_localized_image'
 import LocaleSwitch from '~/components/locale_switch.vue'
+import CreatorSurvey from '~/components/zine/creator_survey.vue'
+import { useCreatorSurveys } from '~/composables/use_creator_surveys'
 import CloudSaveStatus from '~/components/zine/cloud_save_status.vue'
 import DropOverlay from '~/components/zine/drop_overlay.vue'
 import EditorBrand from '~/components/zine/editor_brand.vue'
@@ -209,6 +211,7 @@ const showTemplatePromo = computed(() => !showIntro.value && !hasDraft.value)
 watch(hasDraft, (started) => {
   if (!started) return
   introDismissed.value = true
+  surveys.started()
 })
 
 const mobileToolsOpen = ref(false)
@@ -216,7 +219,34 @@ const isDesktopLayout = ref(
   typeof window !== 'undefined' ? window.matchMedia('(min-width: 1024px)').matches : false
 )
 const isRenaming = ref(false)
-const milestones = useEditorMilestones()
+const hasBlockingDialog = computed(
+  () =>
+    mobileToolsOpen.value ||
+    isRenaming.value ||
+    isTemplatesModalOpen.value ||
+    isPdfReadyOpen.value ||
+    isBlankExportOpen.value ||
+    isShareModalOpen.value ||
+    isConflictModalOpen.value ||
+    confirmNew.value ||
+    pendingTemplateId.value !== null ||
+    pendingImport.value !== null
+)
+const surveys = useCreatorSurveys(
+  () =>
+    hasBlockingDialog.value ||
+    isEditingText.value ||
+    isDragActive.value ||
+    isExporting.value ||
+    isExportingFile.value ||
+    isImportingFile.value ||
+    isSaving.value ||
+    isStartingHandoff.value ||
+    isLeaving.value ||
+    toast.toasts.value.length > 0,
+  () => Boolean(failedSave.value?.quota && failedSave.value.canUpgrade)
+)
+const milestones = useEditorMilestones(surveys.firstEdit)
 const {
   canUndo,
   canRedo,
@@ -712,6 +742,7 @@ async function downloadPdf(inputMethod: ExportInputMethod) {
     return
   }
   isPdfReadyOpen.value = true
+  surveys.exported()
 }
 
 function handleShellDragEnter(event: DragEvent) {
@@ -812,21 +843,9 @@ function handleKeydown(event: KeyboardEvent) {
   // An open menu ("+ Shape") or listbox (font selector) has the keyboard: Esc closes it
   // and Delete does nothing.
   const inMenu = Boolean(target?.closest('[role="menu"], [role="listbox"]'))
-  const hasBlockingDialog =
-    mobileToolsOpen.value ||
-    isRenaming.value ||
-    isTemplatesModalOpen.value ||
-    isPdfReadyOpen.value ||
-    isBlankExportOpen.value ||
-    isShareModalOpen.value ||
-    isConflictModalOpen.value ||
-    confirmNew.value ||
-    pendingTemplateId.value !== null ||
-    pendingImport.value !== null
-
   const key = event.key.toLowerCase()
   const shortcut = (event.metaKey || event.ctrlKey) && !event.altKey
-  if (shortcut && !hasBlockingDialog) {
+  if (shortcut && !hasBlockingDialog.value) {
     if (key === 's') {
       event.preventDefault()
       if (isCloudDraft.value && currentUser.value) {
@@ -844,7 +863,13 @@ function handleKeydown(event: KeyboardEvent) {
     }
   }
 
-  if (isTyping || inMenu || isEditingText.value || mode.value !== 'design' || hasBlockingDialog) {
+  if (
+    isTyping ||
+    inMenu ||
+    isEditingText.value ||
+    mode.value !== 'design' ||
+    hasBlockingDialog.value
+  ) {
     return
   }
 
@@ -994,6 +1019,15 @@ onMounted(async () => {
   window.addEventListener('drop', preventDefaultFileDrop)
   document.addEventListener('visibilitychange', handleVisibilityChange)
   milestones.open(origin)
+  surveys.open(
+    !hasDraft.value && (origin === 'blank' || origin === 'reader'),
+    Boolean(
+      currentUser.value &&
+      origin === 'blank' &&
+      query.get('draft') === 'new' &&
+      query.get('source') === 'library'
+    )
+  )
   trackZineEvent('zine_editor_opened', {
     origin,
     template_id: origin === 'template' ? requestedTemplate : undefined,
@@ -1317,6 +1351,13 @@ onBeforeUnmount(() => {
       @resolve="isConflictModalOpen = true"
     />
 
+    <CreatorSurvey
+      v-if="surveys.prompt.value"
+      :prompt="surveys.prompt.value"
+      @dismiss="surveys.dismiss"
+      @answer="surveys.answer"
+    />
+
     <div class="body">
       <PagesSidebar v-if="isDesktopLayout" class="pages-col" />
 
@@ -1612,7 +1653,7 @@ onBeforeUnmount(() => {
 
     <TemplatesModal v-model:open="isTemplatesModalOpen" />
 
-    <ShareZineModal v-model:open="isShareModalOpen" />
+    <ShareZineModal v-model:open="isShareModalOpen" @published="surveys.published" />
 
     <Modal
       v-model:open="isConflictModalOpen"

@@ -34,6 +34,10 @@ const posthogConfig = {
   projectToken: env.get('POSTHOG_PROJECT_TOKEN')?.trim() ?? '',
   host: rawHost,
   proxyPath: '/ingest',
+  creatorSurveys:
+    env.get('NODE_ENV') === 'production' &&
+    env.get('APP_ENV') === 'production' &&
+    new URL(env.get('APP_URL')).origin === 'https://fanzines.app',
   assetsHost,
   uiHost,
 }

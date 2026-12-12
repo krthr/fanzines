@@ -13,6 +13,7 @@ import { useZineToast } from '~/composables/use_zine_toast'
 import { renderCoverPreview } from '~/utils/fanzine_browser'
 import { renderOgCardPng } from '~/utils/render_og_card'
 
+const emit = defineEmits<{ published: [] }>()
 const open = defineModel<boolean>('open', { required: true })
 
 const { state } = useZineStore()
@@ -106,6 +107,7 @@ async function handlePublish() {
     const wasLive = isLive.value
     const json = (await response.json()) as { data: Data.ZinePublication }
     setPublication(json.data)
+    if (!wasLive && json.data.isPubliclyReadable) emit('published')
     toast.add({
       title: wasLive ? t('zines.share.updatedToast') : t('zines.share.publishedToast'),
     })
