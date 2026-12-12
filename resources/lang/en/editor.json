@@ -624,8 +624,10 @@
     }
   },
   "export": {
-    "failed": "The PDF could not be generated. Check the images you uploaded and try again.",
-    "socialFailed": "The carousel ZIP could not be generated. Check the images you uploaded and try again."
+    "retry": "Retry download",
+    "loadFailed": "The export tools couldn’t load. Check your connection and try again.",
+    "failed": "Couldn’t create the PDF. Try again or choose another format.",
+    "socialFailed": "Couldn’t create the carousel ZIP. Try again or choose another format."
   },
   "ready": {
     "title": "Your zine\nis ready.",

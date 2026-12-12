@@ -10,6 +10,7 @@ import CloudSaveStatus from '~/components/zine/cloud_save_status.vue'
 import DropOverlay from '~/components/zine/drop_overlay.vue'
 import EditorBrand from '~/components/zine/editor_brand.vue'
 import ElementInspector from '~/components/zine/element_inspector.vue'
+import ExportError from '~/components/zine/export_error.vue'
 import FlowSteps from '~/components/zine/flow_steps.vue'
 import MobileBar from '~/components/zine/mobile_bar.vue'
 import MobileDesignMenu from '~/components/zine/mobile_design_menu.vue'
@@ -51,6 +52,7 @@ import { useZineDragState } from '~/composables/use_zine_drag_state'
 import { useZineEditorView, type InspectorTab } from '~/composables/use_zine_editor_view'
 import { useZineElementActions } from '~/composables/use_zine_element_actions'
 import {
+  loadPdfExporter,
   useZineExport,
   type ExportInputMethod,
   type PdfExportFormat,
@@ -132,7 +134,14 @@ const { processImageFiles } = useZineImageImport()
 const { isDragActive, isShapeImageDrag, markDragEnter, markDragLeave, resetDrag } =
   useZineDragState()
 const { removeSelected } = useZineElementActions()
-const { isExporting, lastExportFormat, exportError, exportPdf } = useZineExport()
+const {
+  isExporting,
+  lastExportFormat,
+  exportError,
+  exportContext,
+  resetExportFeedback,
+  exportPdf,
+} = useZineExport()
 const { selectTrackedPage } = useTrackedZinePageSelection()
 const { forgetLayouts } = usePageLayouts()
 const {
@@ -466,6 +475,23 @@ const reviewDownloadLabel = computed(() => {
   if (exportMode.value === 'digital') return t('editor.topbar.downloadDigital')
   return t('editor.review.downloadPrint')
 })
+const reviewError = computed(() => (isPdfReadyOpen.value ? '' : exportError.value))
+const downloadAction = computed(() =>
+  reviewError.value ? t('editor.export.retry') : reviewDownloadLabel.value
+)
+watch(
+  [
+    mode,
+    state,
+    isPdfReadyOpen,
+    activeReviewExportFormat,
+    socialAspect,
+    socialBackdrop,
+    () => state.value.exportGuides,
+    () => state.value.exportSafeMargins,
+  ],
+  resetExportFeedback
+)
 const reviewShare = computed(() => {
   if (!isCloudDraft.value && !hasContent.value) return
   const label = hasUnpublishedChanges.value
@@ -635,7 +661,6 @@ function goToPage(pageId: (typeof PAGE_IDS)[number] | null) {
 function openReview() {
   selectElement(null)
   mobileToolsOpen.value = false
-  exportError.value = ''
   mode.value = 'review'
 
   // Preload and keep a reference to the fold-guide bitmap before the user taps
@@ -656,8 +681,10 @@ function backToDesign() {
 }
 
 function requestDownload(inputMethod: ExportInputMethod) {
+  if (isExporting.value) return
   if (filledPageIds.value.length === 0) {
     isPdfReadyOpen.value = false
+    resetExportFeedback()
     isBlankExportOpen.value = true
     return
   }
@@ -665,7 +692,7 @@ function requestDownload(inputMethod: ExportInputMethod) {
 }
 
 async function downloadPdf(inputMethod: ExportInputMethod) {
-  const draft = state.value
+  const context = exportContext.value
   const blank = isBlankExportOpen.value
   isBlankExportOpen.value = false
   const format = inputMethod === 'review' ? activeReviewExportFormat.value : lastExportFormat.value
@@ -678,11 +705,8 @@ async function downloadPdf(inputMethod: ExportInputMethod) {
       : undefined
   const exported = await exportPdf(inputMethod, format, options)
 
-  // The export takes a moment. If the person left review meanwhile, the file still
-  // downloads but the dialog stays out of their way; a download started from the
-  // dialog leaves it as it is, open or closed.
-  if (!exported || inputMethod !== 'review' || mode.value !== 'review' || draft !== state.value)
-    return
+  // The editor can return to review with new edits before an older snapshot downloads.
+  if (!exported || inputMethod !== 'review' || context !== exportContext.value) return
   if (blank) {
     toast.add({ title: t('editor.review.blank.downloaded') })
     return
@@ -993,7 +1017,7 @@ onMounted(async () => {
   })
 
   if (import.meta.env.PROD && navigator.onLine) {
-    void import('~/utils/export_pdf')
+    void loadPdfExporter()
       .then(() =>
         warmLoadedAssets([...TEMPLATE_PLACEHOLDER_IMAGE_SRCS, ...HOUSE_ZINE_PDF_IMAGE_SRCS])
       )
@@ -1003,6 +1027,7 @@ onMounted(async () => {
 
 onBeforeUnmount(() => {
   disposed = true
+  resetExportFeedback()
   removeDesktopMediaQueryListener?.()
   unsubscribeLaunchFiles?.()
   unsubscribeLaunchFiles = null
@@ -1262,10 +1287,11 @@ onBeforeUnmount(() => {
             v-else
             type="button"
             class="ed-btn-primary review-download"
-            :disabled="isExporting"
+            :aria-disabled="isExporting"
+            :aria-busy="isExporting"
             @click="requestDownload('review')"
           >
-            {{ reviewDownloadLabel }}
+            {{ downloadAction }}
             <Icon
               :name="isExporting ? 'i-lucide-loader-circle' : 'i-lucide-download'"
               :class="{ 'ed-spinning': isExporting }"
@@ -1275,6 +1301,12 @@ onBeforeUnmount(() => {
         </div>
       </template>
     </header>
+
+    <ExportError
+      v-if="mode === 'review' && !isDesktopLayout && reviewError"
+      class="mobile-export-error"
+      :message="reviewError"
+    />
 
     <CloudSaveStatus
       :cloud="cloudStatusLabel"
@@ -1522,7 +1554,8 @@ onBeforeUnmount(() => {
         <ElementInspector v-if="mode === 'design'" :show-template-promo="showTemplatePromo" />
         <ReviewPanel
           v-else
-          :download-label="reviewDownloadLabel"
+          :download-label="downloadAction"
+          :download-error="reviewError"
           :share="reviewShare"
           @share="handleShareButton"
           @download="requestDownload('review')"
@@ -2335,6 +2368,10 @@ onBeforeUnmount(() => {
 
 .is-mobile.is-review .topbar-right {
   max-width: 58%;
+}
+
+.mobile-export-error {
+  margin: 0 12px 8px;
 }
 
 .review-download {

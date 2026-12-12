@@ -2,7 +2,7 @@
 import { useId } from 'vue'
 import Icon from '~/components/ui/icon.vue'
 import { useI18n } from '~/composables/use_i18n'
-import { useZineEditorView, type ExportMode } from '~/composables/use_zine_editor_view'
+import { useZineEditorView } from '~/composables/use_zine_editor_view'
 import { useZineExport } from '~/composables/use_zine_export'
 
 defineProps<{ compact?: boolean }>()
@@ -10,18 +10,13 @@ defineProps<{ compact?: boolean }>()
 const id = useId()
 const { t } = useI18n()
 const { exportMode, selectExportMode } = useZineEditorView()
-const { isExporting, exportError } = useZineExport()
+const { isExporting } = useZineExport()
 
 const formats = [
   { mode: 'print', icon: 'i-lucide-printer', title: 'printFormatTitle', help: 'printFormatHelp' },
   { mode: 'digital', icon: 'i-lucide-book-open', title: 'digital.title', help: 'digital.help' },
   { mode: 'social', icon: 'i-lucide-images', title: 'social.title', help: 'social.help' },
 ] as const
-
-function chooseFormat(mode: ExportMode) {
-  exportError.value = ''
-  selectExportMode(mode)
-}
 </script>
 
 <template>
@@ -41,7 +36,7 @@ function chooseFormat(mode: ExportMode) {
           :checked="exportMode === format.mode"
           :aria-describedby="`${id}-${format.mode}`"
           :disabled="isExporting"
-          @change="chooseFormat(format.mode)"
+          @change="selectExportMode(format.mode)"
         />
         <Icon v-if="!compact" :name="format.icon" aria-hidden="true" />
         <span>{{ t(`editor.review.${format.title}`) }}</span>
