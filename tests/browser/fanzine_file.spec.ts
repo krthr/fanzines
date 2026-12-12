@@ -227,52 +227,7 @@ test.group('Fanzines .fanzine export and import', () => {
     assert.equal(await keptText.inputValue(), 'Original Draft')
   })
 
-  test('replaces the active draft after confirming a .fanzine import', async ({
-    visit,
-    route,
-    assert,
-    cleanup,
-  }) => {
-    const tempDir = mkdtempSync(join(tmpdir(), 'fanzine-replace-'))
-    cleanup(() => rmSync(tempDir, { recursive: true, force: true }))
-
-    const incomingPath = join(tempDir, 'incoming.fanzine')
-    writeFileSync(
-      incomingPath,
-      Buffer.from(
-        createMinimalFanzineArchiveBytes({
-          title: 'Replacement Zine',
-          coverText: 'Replaced Cover Copy',
-        })
-      )
-    )
-
-    const page = await visit(route('localized.editor', { locale: 'en' }))
-    await page.setViewportSize({ width: 1440, height: 900 })
-
-    await page.getByRole('button', { name: 'Text', exact: true }).click()
-    const textInput = page.getByLabel('Edit the zine text', { exact: true })
-    await textInput.fill('Previous Draft')
-    await textInput.press('Control+Enter')
-    await page.assertNotVisible(textInput)
-
-    await page.getByTestId('fanzine-file-input').setInputFiles(incomingPath)
-    const confirmDialog = page.getByRole('dialog', {
-      name: 'Replace your zine with Replacement Zine?',
-      exact: true,
-    })
-    await page.assertVisible(confirmDialog)
-    await confirmDialog.getByRole('button', { name: 'Open fanzine', exact: true }).click()
-    await page.assertNotVisible(confirmDialog)
-    await page.assertVisible(page.getByText('Opened Replacement Zine', { exact: true }))
-
-    await page.getByTestId('active-page').dblclick({ position: { x: 180, y: 125 } })
-    const replacedText = page.getByLabel('Edit the zine text', { exact: true })
-    await page.assertVisible(replacedText)
-    assert.equal(await replacedText.inputValue(), 'Replaced Cover Copy')
-  })
-
-  test('restores the previous draft when clicking Undo after confirming a .fanzine import', async ({
+  test('replaces the active draft after confirming a .fanzine import and restores it with Undo', async ({
     visit,
     route,
     assert,
@@ -309,6 +264,14 @@ test.group('Fanzines .fanzine export and import', () => {
     await page.assertVisible(confirmDialog)
     await confirmDialog.getByRole('button', { name: 'Open fanzine', exact: true }).click()
     await page.assertNotVisible(confirmDialog)
+    await page.assertVisible(page.getByText('Opened Temporary Zine', { exact: true }))
+
+    await page.getByTestId('active-page').dblclick({ position: { x: 180, y: 125 } })
+    const replacedText = page.getByLabel('Edit the zine text', { exact: true })
+    await page.assertVisible(replacedText)
+    assert.equal(await replacedText.inputValue(), 'Temporary Cover')
+    await replacedText.press('Escape')
+    await page.assertNotVisible(replacedText)
 
     await page.getByRole('status').getByRole('button', { name: 'Undo', exact: true }).click()
 

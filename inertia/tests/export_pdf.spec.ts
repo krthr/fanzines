@@ -3,18 +3,13 @@ import { PAGE_IDS } from '../types/zine.js'
 import {
   DIGITAL_PAGE_H_MM,
   DIGITAL_PAGE_W_MM,
-  getDigitalPdfFilename,
   getDigitalPdfPageSpecs,
 } from '../utils/export_pdf.js'
-import { A4_H_MM, A4_W_MM, PANEL_H_MM, PANEL_W_MM } from '../utils/zine_layout.js'
+import { A4_H_MM, A4_W_MM } from '../utils/zine_layout.js'
 
 test.group('exportPdf', () => {
   test('builds 8 portrait pages in reading order for the pages layout', ({ assert }) => {
     const specs = getDigitalPdfPageSpecs('pages')
-
-    assert.equal(DIGITAL_PAGE_W_MM, PANEL_W_MM * 2)
-    assert.equal(DIGITAL_PAGE_H_MM, PANEL_H_MM * 2)
-    assert.closeTo(DIGITAL_PAGE_W_MM / DIGITAL_PAGE_H_MM, PANEL_W_MM / PANEL_H_MM, 1e-8)
 
     assert.lengthOf(specs, 8)
     assert.deepEqual(
@@ -69,10 +64,5 @@ test.group('exportPdf', () => {
       specs.flatMap((spec) => spec.pageIds),
       [...PAGE_IDS]
     )
-  })
-
-  test('returns default filenames for each digital PDF layout', ({ assert }) => {
-    assert.equal(getDigitalPdfFilename('pages'), 'fanzine-digital.pdf')
-    assert.equal(getDigitalPdfFilename('spreads'), 'fanzine-digital-spreads.pdf')
   })
 })

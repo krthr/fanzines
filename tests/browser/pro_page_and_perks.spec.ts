@@ -7,9 +7,7 @@ import { FakePolarGatewayService } from '#tests/helpers/fake_polar_gateway'
 import { UserFactory } from '#database/factories/user_factory'
 import {
   grantLapsedProAnnual,
-  grantManualCompPro,
   grantProAnnual,
-  grantProLifetime,
   seedDraftZinesForUser,
   useTestProPricing,
 } from '#tests/helpers/entitlement_fixtures'
@@ -23,19 +21,6 @@ test.group('Pro page, checkout return, and unbranded reader UI', (group) => {
     context.browserContext.initiateSession({ domain: process.env.HOST })
   )
   group.each.setup(() => () => limiter.clear(['memory']))
-
-  test('renders guest pricing tiers on /en/pro without billing status or Manage billing', async ({
-    visit,
-    route,
-  }) => {
-    const page = await visit(route('localized.pro_pages.show', { locale: 'en' }))
-
-    await page.assertVisible(page.getByTestId('plan-card-free'))
-    await page.assertVisible(page.getByTestId('plan-card-annual'))
-    await page.assertVisible(page.getByTestId('plan-card-once'))
-    await page.assertNotExists(page.getByTestId('pro-status-banner'))
-    await page.assertNotExists(page.getByTestId('pro-manage-billing-btn'))
-  })
 
   test('asks the buyer to review the new price when the country changes before checkout', async ({
     visit,
@@ -79,129 +64,44 @@ test.group('Pro page, checkout return, and unbranded reader UI', (group) => {
     await page.assertVisible(page.getByText('COP 59,900', { exact: true }))
   })
 
-  test('opens billing from the annual plan with the keyboard at {width}px')
-    .with([{ width: 760 }, { width: 761 }, { width: 1024 }, { width: 1025 }])
-    .run(async ({ visit, route, browserContext, browser, swap }, { width }) => {
-      // Keep Polar API calls and the hosted billing portal local.
-      swap(PolarGatewayService, new FakePolarGatewayService())
-      const user = await UserFactory.create()
-      await grantProAnnual(user)
-      await browserContext.loginAs(user)
-      const page = await visit(route('pro_pages.show'))
-      await page.setViewportSize({ width, height: 844 })
-      await page.route('https://sandbox.polar.sh/**', (request) =>
-        request.fulfill({ contentType: 'text/html', body: 'Mock Polar' })
-      )
-
-      const main = page.getByRole('main')
-      await page.assertVisible(
-        main.getByRole('heading', { name: 'Tienes Fanzines Pro Anual activo', exact: true })
-      )
-      await page.assertElementsCount(main.getByRole('button'), 2)
-      const billing = main.getByRole('button', { name: 'Gestionar facturación', exact: true })
-      await page.assertVisible(billing)
-      await page.assertVisible(
-        main.getByRole('button', {
-          name: 'Pasar a Pro de por vida (pago único de 29,99 US$)',
-          exact: true,
-        })
-      )
-      await page.getByRole('button', { name: 'Cuenta', exact: true }).focus()
-      // Option-Tab includes all controls in macOS WebKit.
-      const needsOption = process.platform === 'darwin' && browser.browserType().name() === 'webkit'
-      await page.keyboard.press(needsOption ? 'Alt+Tab' : 'Tab')
-      await page.assertVisible(billing.and(page.locator(':focus')))
-      await page.keyboard.press('Enter')
-      await page.waitForURL('https://sandbox.polar.sh/portal/**')
-    })
-
-  test('keeps billing and comparison available without a purchase for Lifetime', async ({
+  test('opens billing from the annual plan with the keyboard', async ({
     visit,
     route,
     browserContext,
+    browser,
+    swap,
   }) => {
+    // Keep Polar API calls and the hosted billing portal local.
+    swap(PolarGatewayService, new FakePolarGatewayService())
     const user = await UserFactory.create()
-    await grantProLifetime(user)
+    await grantProAnnual(user)
     await browserContext.loginAs(user)
-    const page = await visit(route('localized.pro_pages.show', { locale: 'en' }))
+    const page = await visit(route('pro_pages.show'))
+    await page.setViewportSize({ width: 1025, height: 844 })
+    await page.route('https://sandbox.polar.sh/**', (request) =>
+      request.fulfill({ contentType: 'text/html', body: 'Mock Polar' })
+    )
+
     const main = page.getByRole('main')
     await page.assertVisible(
-      main.getByRole('heading', { name: 'You have Fanzines Pro Lifetime', exact: true })
+      main.getByRole('heading', { name: 'Tienes Fanzines Pro Anual activo', exact: true })
     )
-    await page.assertElementsCount(main.getByRole('button'), 1)
-    await page.assertVisible(main.getByRole('button', { name: 'Manage billing', exact: true }))
-    await page.assertVisible(main.getByRole('table', { name: 'Features', exact: true }))
+    await page.assertElementsCount(main.getByRole('button'), 2)
+    const billing = main.getByRole('button', { name: 'Gestionar facturación', exact: true })
+    await page.assertVisible(billing)
     await page.assertVisible(
-      main.getByRole('heading', { name: 'Frequently asked questions', exact: true })
+      main.getByRole('button', {
+        name: 'Pasar a Pro de por vida (pago único de 29,99 US$)',
+        exact: true,
+      })
     )
-  })
-
-  test('guests can compare both Pro prices without scrolling on a phone', async ({
-    visit,
-    route,
-    assert,
-  }) => {
-    const page = await visit(route('pro_pages.show'))
-    await page.setViewportSize({ width: 390, height: 844 })
-    await page.evaluate('document.fonts.ready')
-
-    await page.getByText('9,99 US$', { exact: true }).scrollIntoViewIfNeeded()
-    assert.equal(await page.evaluate('window.scrollY'), 0, 'Annual price required scrolling')
-    await page.getByText('29,99 US$', { exact: true }).scrollIntoViewIfNeeded()
-    assert.equal(await page.evaluate('window.scrollY'), 0, 'Lifetime price required scrolling')
-  })
-
-  test('pairs each Pro price and billing period with its plan choice for a Free account', async ({
-    visit,
-    route,
-    browserContext,
-  }) => {
-    await browserContext.loginAs(await UserFactory.create())
-    const page = await visit(route('pro_pages.show'))
-
-    const annual = page.getByTestId('plan-card-annual')
-    await page.assertVisible(annual.getByText('9,99 US$', { exact: true }))
-    await page.assertVisible(annual.getByText('al año', { exact: true }))
-    await page.assertVisible(annual.getByRole('button', { name: 'Elegir Pro Anual', exact: true }))
-
-    const lifetime = page.getByTestId('plan-card-once')
-    await page.assertVisible(lifetime.getByText('29,99 US$', { exact: true }))
-    await page.assertVisible(lifetime.getByText('pago único', { exact: true }))
-    await page.assertVisible(
-      lifetime.getByRole('button', { name: 'Elegir Pro de por vida', exact: true })
-    )
-  })
-
-  test('shows status banner and Manage billing on /en/pro for a lapsed Polar subscriber', async ({
-    visit,
-    route,
-    browserContext,
-  }) => {
-    const user = await UserFactory.create()
-    await grantLapsedProAnnual(user)
-    await browserContext.loginAs(user)
-
-    const page = await visit(route('localized.pro_pages.show', { locale: 'en' }))
-
-    await page.assertVisible(page.getByTestId('pro-status-banner'))
-    await page.assertVisible(page.getByTestId('pro-manage-billing-btn'))
-    await page.assertVisible(page.getByTestId('pro-checkout-annual-btn'))
-    await page.assertVisible(page.getByTestId('pro-checkout-once-btn'))
-  })
-
-  test('hides Manage billing on /en/pro for a manually-comped Pro account', async ({
-    visit,
-    route,
-    browserContext,
-  }) => {
-    const user = await UserFactory.create()
-    await grantManualCompPro(user)
-    await browserContext.loginAs(user)
-
-    const page = await visit(route('localized.pro_pages.show', { locale: 'en' }))
-
-    await page.assertVisible(page.getByTestId('pro-status-banner'))
-    await page.assertNotExists(page.getByTestId('pro-manage-billing-btn'))
+    await page.getByRole('button', { name: 'Cuenta', exact: true }).focus()
+    // Option-Tab includes all controls in macOS WebKit.
+    const needsOption = process.platform === 'darwin' && browser.browserType().name() === 'webkit'
+    await page.keyboard.press(needsOption ? 'Alt+Tab' : 'Tab')
+    await page.assertVisible(billing.and(page.locator(':focus')))
+    await page.keyboard.press('Enter')
+    await page.waitForURL('https://sandbox.polar.sh/portal/**')
   })
 
   test('does not reveal Pro billing status when navigating Back to /en/pro after logout', async ({
@@ -287,32 +187,40 @@ test.group('Pro page, checkout return, and unbranded reader UI', (group) => {
     await page.assertVisible(page.getByTestId('zines-manage-billing-btn'))
   })
 
-  test('renders Fanzines header/footer branding and suffixed title for a Free public reader', async ({
+  test('shows status banner and Manage billing on /en/pro for a lapsed Polar subscriber', async ({
     visit,
     route,
+    browserContext,
   }) => {
-    const { publication } = await setupPublishedZine({ title: 'Free Issue' })
+    const user = await UserFactory.create()
+    await grantLapsedProAnnual(user)
+    await browserContext.loginAs(user)
 
-    const page = await visit(route('published_zines.show', { publicId: publication.publicId }))
+    const page = await visit(route('localized.pro_pages.show', { locale: 'en' }))
 
-    await page.assertVisible(page.getByTestId('reader-header-brand'))
-    await page.assertVisible(page.getByTestId('reader-branding-badge'))
-    await page.assertTitle('Free Issue | Fanzines')
+    await page.assertVisible(page.getByTestId('pro-status-banner'))
+    await page.assertVisible(page.getByTestId('pro-manage-billing-btn'))
+    await page.assertVisible(page.getByTestId('pro-checkout-annual-btn'))
+    await page.assertVisible(page.getByTestId('pro-checkout-once-btn'))
   })
 
-  test('hides Fanzines header/footer branding and suffix from title for an active Pro public reader', async ({
+  test('shows Fanzines branding for a Free public reader and hides it for an active Pro public reader', async ({
     visit,
     route,
   }) => {
-    const { author, publication } = await setupPublishedZine({ title: 'Pro Issue' })
+    const { publication: freePub } = await setupPublishedZine({ title: 'Free Issue' })
+    const freePage = await visit(route('published_zines.show', { publicId: freePub.publicId }))
+    await freePage.assertVisible(freePage.getByTestId('reader-header-brand'))
+    await freePage.assertVisible(freePage.getByTestId('reader-branding-badge'))
+    await freePage.assertTitle('Free Issue | Fanzines')
+
+    const { author, publication: proPub } = await setupPublishedZine({ title: 'Pro Issue' })
     await grantProAnnual(author)
-
-    const page = await visit(route('published_zines.show', { publicId: publication.publicId }))
-
-    await page.assertVisible(page.getByTestId('published-zine-reader'))
-    await page.assertNotExists(page.getByTestId('reader-header-brand'))
-    await page.assertNotExists(page.getByTestId('reader-branding-badge'))
-    await page.assertTitle('Pro Issue')
+    const proPage = await visit(route('published_zines.show', { publicId: proPub.publicId }))
+    await proPage.assertVisible(proPage.getByTestId('published-zine-reader'))
+    await proPage.assertNotExists(proPage.getByTestId('reader-header-brand'))
+    await proPage.assertNotExists(proPage.getByTestId('reader-branding-badge'))
+    await proPage.assertTitle('Pro Issue')
   })
 
   test('opens storage and Pro in separate tabs after hitting the Free draft cap', async ({

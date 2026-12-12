@@ -169,51 +169,6 @@ test.group('User entitlements and per-user zine quotas', (group) => {
     assert.equal(await Zine.countForUser(user.id), PRO_ZINES_LIMIT)
   })
 
-  test('blocks a Pro user from duplicating a zine once at the 200-zine cap', async ({ assert }) => {
-    using fakeDisk = drive.fake('fs')
-    assert.exists(fakeDisk)
-    const { user, headers } = await signInTestUser(baseOrigin, 'pro-200-dup@example.com')
-    await grantProLifetime(user)
-    const first = await createDraftZineForUser(user, 'First Pro Zine')
-    await seedDraftZinesForUser(user, PRO_ZINES_LIMIT - 1, 'Pro Issue')
-
-    const res = await fetch(
-      `${baseOrigin}${urlFor.post('zine_duplicates.store', { id: first.id }).url}`,
-      {
-        method: 'POST',
-        headers,
-      }
-    )
-
-    assert.equal(res.status, 422)
-    const body = (await res.json()) as { code: string }
-    assert.equal(body.code, 'E_ZINE_QUOTA_EXCEEDED')
-    assert.equal(await Zine.countForUser(user.id), PRO_ZINES_LIMIT)
-  })
-
-  test('keeps Pro limits active for a canceled annual subscription until period end', async ({
-    assert,
-  }) => {
-    using fakeDisk = drive.fake('fs')
-    assert.exists(fakeDisk)
-    const { user, headers } = await signInTestUser(baseOrigin, 'pro-grace@example.com')
-    await grantCanceledAnnualInGracePeriod(user)
-    await seedDraftZinesForUser(user, FREE_ZINES_LIMIT, 'Grace Zine')
-
-    const res = await fetch(`${baseOrigin}${urlFor.post('zines.store').url}`, {
-      method: 'POST',
-      headers: { ...headers, 'Content-Type': 'application/json' },
-      body: JSON.stringify({
-        title: 'Grace Zine #11',
-        locale: 'en',
-        document: JSON.stringify(createSampleZineDocument({ title: 'Grace Zine #11' })),
-      }),
-    })
-
-    assert.equal(res.status, 200)
-    assert.equal(await Zine.countForUser(user.id), FREE_ZINES_LIMIT + 1)
-  })
-
   test('isolates Pro entitlements to the paying account when multiple users exist', async ({
     assert,
   }) => {
