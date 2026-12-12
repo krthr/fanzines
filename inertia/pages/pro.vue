@@ -245,7 +245,10 @@ const upgradeLabel = computed(() =>
                     {{ t('pro.selected') }}
                   </span>
                 </h2>
-                <p class="plan-price">
+                <p v-if="isProAnnual && canManageBilling" class="plan-price-period">
+                  {{ t('pro.tiers.annual.billingDetails') }}
+                </p>
+                <p v-else-if="!isProAnnual" class="plan-price">
                   <span class="plan-price-amount">{{ props.prices.annual.formatted }}</span>
                   <span class="plan-price-period">{{ t('pro.tiers.annual.period') }}</span>
                 </p>
@@ -303,7 +306,7 @@ const upgradeLabel = computed(() =>
                     {{ t('pro.selected') }}
                   </span>
                 </h2>
-                <p class="plan-price">
+                <p v-if="!isProLifetime" class="plan-price">
                   <span class="plan-price-amount">{{ props.prices.once.formatted }}</span>
                   <span class="plan-price-period">{{ t('pro.tiers.once.period') }}</span>
                 </p>

@@ -29,6 +29,7 @@
       "ctaActive": "Incluido en tu cuenta"
     },
     "annual": {
+      "billingDetails": "Consulta el precio de tu suscripción en «Gestionar facturación».",
       "name": "Pro Anual",
       "period": "al año",
       "ctaStart": "Elegir Pro Anual",

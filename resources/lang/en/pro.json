@@ -29,6 +29,7 @@
       "ctaActive": "Included in your account"
     },
     "annual": {
+      "billingDetails": "Open “Manage billing” to see your subscription price.",
       "name": "Pro Annual",
       "period": "per year",
       "ctaStart": "Choose Pro Annual",

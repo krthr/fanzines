@@ -29,17 +29,25 @@ test.group('Regional Pro prices', (group) => {
 
   test('shows {currency} for {country} with trusted headers set to {trust}')
     .with([
-      { country: 'CO', trust: true, currency: 'COP', annual: 'COP 19,900', once: 'COP 59,900' },
-      { country: 'JP', trust: true, currency: 'JPY', annual: '¥1,100', once: '¥3,300' },
-      { country: 'ES', trust: true, currency: 'EUR', annual: '€9.99', once: '€29.99' },
+      {
+        country: 'CO',
+        trust: true,
+        currency: 'COP',
+        free: 'COP 0',
+        annual: 'COP 19,900',
+        once: 'COP 59,900',
+      },
+      { country: 'JP', trust: true, currency: 'JPY', free: '¥0', annual: '¥1,100', once: '¥3,300' },
+      { country: 'ES', trust: true, currency: 'EUR', free: '€0', annual: '€9.99', once: '€29.99' },
       ...['XX', 'T1', 'CA', 'CO,BR'].map((country) => ({
         country,
         trust: true,
         currency: 'USD',
+        free: '$0',
         annual: '$9.99',
         once: '$29.99',
       })),
-      { country: 'CO', trust: false, currency: 'USD', annual: '$9.99', once: '$29.99' },
+      { country: 'CO', trust: false, currency: 'USD', free: '$0', annual: '$9.99', once: '$29.99' },
     ])
     .run(async ({ assert }, row) => {
       billingConfig.trustCloudflareHeaders = row.trust
@@ -48,8 +56,9 @@ test.group('Regional Pro prices', (group) => {
       assert.equal(response.status, 200)
       assert.include(response.headers.get('cache-control') ?? '', 'no-store')
       const { props } = extractInertiaPageFromHtml<{
-        prices: Record<'annual' | 'once', { raw: ProPrice; formatted: string }>
+        prices: { free: string } & Record<'annual' | 'once', { raw: ProPrice; formatted: string }>
       }>(await response.text())
+      assert.equal(props.prices.free.replaceAll('\u00a0', ' '), row.free)
       for (const plan of ['annual', 'once'] as const) {
         assert.equal(props.prices[plan].raw.currency, row.currency)
         assert.equal(props.prices[plan].formatted.replaceAll('\u00a0', ' '), row[plan])
@@ -75,10 +84,11 @@ test.group('Regional Pro prices', (group) => {
           'Content-Type': 'application/json',
           'X-Inertia': 'true',
           'CF-IPCountry': 'CO',
-          'CF-Connecting-IP': '203.0.113.7',
+          'CF-Connecting-IP': row.trust ? '203.0.113.7' : 'unknown',
         },
         body: JSON.stringify({
           plan: row.plan,
+          expectedPrice: { currency: row.currency, amount: row.amount },
           country: 'IN',
           currency: 'INR',
           amount: 1,
@@ -92,6 +102,91 @@ test.group('Regional Pro prices', (group) => {
       if (row.trust) expected.push({ currency: 'USD', amount: row.plan === 'annual' ? 999 : 2999 })
       assert.deepEqual(checkout.prices, expected)
       assert.equal(checkout.customerIpAddress, row.trust ? '203.0.113.7' : undefined)
+    })
+
+  test('returns an older client without a quote to its localized Pro page', async ({
+    assert,
+    swap,
+  }) => {
+    // Replace the external Polar checkout API.
+    swap(PolarGatewayService, new FakePolarGatewayService())
+    const { headers } = await signInTestUser(baseOrigin, 'old-client@example.com')
+    const checkout = urlFor.post('localized.billing_checkouts.store', { locale: 'fr' })
+    const response = await fetch(baseOrigin + checkout.url, {
+      method: 'POST',
+      headers: { ...headers, 'Content-Type': 'application/json', 'X-Inertia': 'true' },
+      body: JSON.stringify({ plan: 'annual' }),
+      redirect: 'manual',
+    })
+    assert.equal(response.status, 302)
+    assert.equal(
+      response.headers.get('location'),
+      urlFor('localized.pro_pages.show', { locale: 'fr' })
+    )
+  })
+
+  test('blocks {label} on the Pro page and at checkout until the catalog is repaired')
+    .with([
+      { label: 'malformed JSON', contents: '{' },
+      {
+        label: 'a fractional price',
+        contents: JSON.stringify({
+          default: { currency: 'USD', annual: 999.5, once: 2999 },
+          markets: [],
+        }),
+      },
+      {
+        label: 'a non-ISO country',
+        contents: JSON.stringify({
+          default: { currency: 'USD', annual: 999, once: 2999 },
+          markets: [{ countries: ['UK'], currency: 'GBP', annual: 899, once: 2499 }],
+        }),
+      },
+      {
+        label: 'overlapping markets',
+        contents: JSON.stringify({
+          default: { currency: 'USD', annual: 999, once: 2999 },
+          markets: [
+            { countries: ['GB'], currency: 'GBP', annual: 899, once: 2499 },
+            { countries: ['IE', 'GB'], currency: 'EUR', annual: 999, once: 2999 },
+          ],
+        }),
+      },
+    ])
+    .run(async ({ assert, swap }, row) => {
+      // flow-allow testing.md: a disposable directory isolates runtime edits without changing the shipped catalog
+      await using directory = await mkdtempDisposable(join(tmpdir(), 'pro-pricing-'))
+      billingConfig.pricingFile = pathToFileURL(join(directory.path, 'pro.json'))
+      await writeFile(billingConfig.pricingFile, row.contents)
+      const polar = new FakePolarGatewayService()
+      // Replace the external Polar checkout API.
+      swap(PolarGatewayService, polar)
+      const { headers } = await signInTestUser(baseOrigin, 'repair@example.com')
+      const visitor = { ...headers, 'CF-IPCountry': 'GB', 'Content-Type': 'application/json' }
+      const proUrl = baseOrigin + urlFor('pro_pages.show')
+      const checkoutUrl = baseOrigin + urlFor.post('billing_checkouts.store').url
+      const request = {
+        method: 'POST',
+        headers: { ...visitor, 'X-Inertia': 'true' },
+        redirect: 'manual',
+        body: JSON.stringify({ plan: 'annual', expectedPrice: { currency: 'USD', amount: 700 } }),
+      } as const
+      assert.equal((await fetch(proUrl, { headers: visitor })).status, 500)
+      assert.equal((await fetch(checkoutUrl, request)).status, 500)
+      assert.isEmpty(polar.checkouts)
+
+      await writeFile(
+        billingConfig.pricingFile,
+        JSON.stringify({
+          default: { currency: 'USD', annual: 999, once: 2999 },
+          markets: [{ countries: ['GB'], currency: 'USD', annual: 700, once: 2100 }],
+        })
+      )
+      assert.equal((await fetch(proUrl, { headers: visitor })).status, 200)
+      const resumed = await fetch(checkoutUrl, request)
+      assert.equal(resumed.status, 409)
+      assert.equal(resumed.headers.get('x-inertia-location'), polar.checkouts[0].response.url)
+      assert.deepEqual(polar.checkouts[0].request.prices, [{ currency: 'USD', amount: 700 }])
     })
 
   test('removing a market invalidates an open quote and shows the default on refresh', async ({
@@ -119,7 +214,8 @@ test.group('Regional Pro prices', (group) => {
     assert.deepEqual(props.prices.annual.raw, { currency: 'USD', amount: 700 })
 
     await writeFile(billingConfig.pricingFile, JSON.stringify({ default: fallback, markets: [] }))
-    const response = await fetch(baseOrigin + urlFor.post('billing_checkouts.store').url, {
+    const checkout = urlFor.post('localized.billing_checkouts.store', { locale: 'en' })
+    const response = await fetch(baseOrigin + checkout.url, {
       method: 'POST',
       headers: { ...headers, ...visitor, 'Content-Type': 'application/json', 'Referer': proUrl },
       body: JSON.stringify({ plan: 'annual', expectedPrice: props.prices.annual.raw }),

@@ -47,16 +47,18 @@ export default class BillingCheckoutsController {
     const pricing = await ProPricing.forCountry(headers['cf-ipcountry'])
     const prices = pricing.checkoutPrices(plan)
     const [price] = prices
-    if (
-      expectedPrice &&
-      (price.currency !== expectedPrice.currency || price.amount !== expectedPrice.amount)
-    ) {
-      session.flash('error', i18n.t('billing.errors.priceChanged'))
-      return response.redirect().back()
-    }
-
     const locale: AppLocale =
       i18n.locale in LOCALE_BY_CODE ? (i18n.locale as AppLocale) : DEFAULT_LOCALE
+    if (
+      !expectedPrice ||
+      price.currency !== expectedPrice.currency ||
+      price.amount !== expectedPrice.amount
+    ) {
+      session.flash('error', i18n.t('billing.errors.priceChanged'))
+      if (locale === DEFAULT_LOCALE) return response.redirect().toRoute('pro_pages.show')
+      return response.redirect().toRoute('localized.pro_pages.show', { locale })
+    }
+
     const upgradeId = hasAnnual ? string.uuid() : null
     const qs = upgradeId ? { checkout: 'lifetime-upgrade', upgradeId } : { checkout: 'success' }
     const zinesPath =

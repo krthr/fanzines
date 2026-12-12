@@ -66,7 +66,7 @@
           "posthog": "When enabled, PostHog receives page views, device and browser details, and events such as exports, cloud saves, publishing, sign-ins and checkout. Errors, logs and traces help us fix problems. We use an internal account ID for signed-in activity. Browser analytics use memory only, with session recording and automatic click capture disabled.",
           "google": "Google verifies your identity when you choose “Continue with Google”.",
           "fonts": "Your browser may request fonts from Google Fonts when displaying templates or zines.",
-          "polar": "For Pro checkout, we send Polar your account ID, email, name if available, language and plan. Polar handles payments and invoices. We store customer, order or subscription IDs, billing events, plan status and renewal or end dates to manage access."
+          "polar": "For Pro checkout, we send Polar your account ID, email, name if available, language, plan, price and currency. When regional pricing is enabled, we use Cloudflare’s estimate of your country to set the price and send your IP address to Polar when available to prefill the billing country. Polar handles payments and invoices. We store customer, order or subscription IDs, billing events, plan status and renewal or end dates to manage access."
         },
         "p2": "We never sell, rent, or share your personal data with advertisers or data brokers."
       },

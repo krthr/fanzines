@@ -14,6 +14,7 @@ import {
   grantCanceledAnnualInGracePeriod,
   grantProAnnual,
   grantProLifetime,
+  useTestProPricing,
 } from '#tests/helpers/entitlement_fixtures'
 import { FakePolarGatewayService, signPolarWebhookRequest } from '#tests/helpers/fake_polar_gateway'
 import { useFakePostHog } from '#tests/helpers/fake_posthog'
@@ -23,6 +24,9 @@ import { signInTestUser } from '#tests/helpers/zine_fixtures'
 const baseOrigin = `http://${process.env.HOST ?? '127.0.0.1'}:${process.env.PORT}`
 
 test.group('Polar.sh checkouts and customer portal', (group) => {
+  group.setup(useTestProPricing)
+  const annual = { plan: 'annual', expectedPrice: { currency: 'USD', amount: 999 } }
+  const lifetime = { plan: 'once', expectedPrice: { currency: 'USD', amount: 2999 } }
   group.each.setup(() => testUtils.db().truncate())
   group.each.setup(() => () => limiter.clear(['memory']))
   group.each.setup(() => {
@@ -39,7 +43,7 @@ test.group('Polar.sh checkouts and customer portal', (group) => {
       {
         label: 'billing checkout',
         route: 'billing_checkouts.store' as const,
-        body: JSON.stringify({ plan: 'annual' }),
+        body: JSON.stringify(annual),
       },
       {
         label: 'billing portal',
@@ -105,7 +109,7 @@ test.group('Polar.sh checkouts and customer portal', (group) => {
     const res = await fetch(`${baseOrigin}${urlFor.post('billing_checkouts.store').url}`, {
       method: 'POST',
       headers: { ...headers, 'Content-Type': 'application/json', 'X-Inertia': 'true' },
-      body: JSON.stringify({ plan: 'annual' }),
+      body: JSON.stringify(annual),
       redirect: 'manual',
     })
 
@@ -151,7 +155,7 @@ test.group('Polar.sh checkouts and customer portal', (group) => {
       const res = await fetch(`${baseOrigin}${checkoutPath}`, {
         method: 'POST',
         headers: { ...headers, 'Content-Type': 'application/json', 'X-Inertia': 'true' },
-        body: JSON.stringify({ plan: 'once' }),
+        body: JSON.stringify(lifetime),
         redirect: 'manual',
       })
 
@@ -174,7 +178,7 @@ test.group('Polar.sh checkouts and customer portal', (group) => {
     const res = await fetch(`${baseOrigin}${urlFor.post('billing_checkouts.store').url}`, {
       method: 'POST',
       headers: { ...headers, 'Content-Type': 'application/json', 'X-Inertia': 'true' },
-      body: JSON.stringify({ plan: 'once' }),
+      body: JSON.stringify(lifetime),
       redirect: 'manual',
     })
 
@@ -196,7 +200,7 @@ test.group('Polar.sh checkouts and customer portal', (group) => {
     const res = await fetch(`${baseOrigin}${urlFor.post('billing_checkouts.store').url}`, {
       method: 'POST',
       headers: { ...headers, 'Content-Type': 'application/json' },
-      body: JSON.stringify({ plan: 'annual' }),
+      body: JSON.stringify(annual),
       redirect: 'manual',
     })
 
@@ -217,7 +221,7 @@ test.group('Polar.sh checkouts and customer portal', (group) => {
     const res = await fetch(`${baseOrigin}${urlFor.post('billing_checkouts.store').url}`, {
       method: 'POST',
       headers: { ...headers, 'Content-Type': 'application/json' },
-      body: JSON.stringify({ plan: 'once' }),
+      body: JSON.stringify(lifetime),
       redirect: 'manual',
     })
 
@@ -238,7 +242,7 @@ test.group('Polar.sh checkouts and customer portal', (group) => {
     const res = await fetch(`${baseOrigin}${urlFor.post('billing_checkouts.store').url}`, {
       method: 'POST',
       headers: { ...headers, 'Content-Type': 'application/json' },
-      body: JSON.stringify({ plan: 'once' }),
+      body: JSON.stringify(lifetime),
     })
 
     assert.equal(res.status, 503)
@@ -259,7 +263,7 @@ test.group('Polar.sh checkouts and customer portal', (group) => {
       {
         method: 'POST',
         headers: { ...headers, 'Content-Type': 'application/json' },
-        body: JSON.stringify({ plan: 'once' }),
+        body: JSON.stringify(lifetime),
       }
     )
 
@@ -291,7 +295,7 @@ test.group('Polar.sh checkouts and customer portal', (group) => {
           'X-Inertia': 'true',
           'Referer': referer,
         },
-        body: JSON.stringify({ plan: 'annual' }),
+        body: JSON.stringify(annual),
         redirect: 'manual',
       }
     )

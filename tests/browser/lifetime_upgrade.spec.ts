@@ -161,6 +161,10 @@ test.group('Annual to lifetime upgrade', (group) => {
       'Annual renewal is already off. Pro Annual ends on Jan 15, 2099.'
     )
 
+    await page.assertVisible(
+      banner.getByText('Awaiting confirmation of Pro Lifetime', { exact: true })
+    )
+
     // Advance the browser clock past the remaining retries, then wait for the last plan response.
     await firstRefresh
     await banner
@@ -186,7 +190,7 @@ test.group('Annual to lifetime upgrade', (group) => {
     })
     const refresh = banner.getByRole('button', { name: 'Refresh status', exact: true })
     await refresh.click()
-    await page.assertTextContains(banner, 'Pro Lifetime is active')
+    await page.assertVisible(banner.getByText('Pro Lifetime is active', { exact: true }))
     await page.assertNotExists(refresh)
   })
 
@@ -207,7 +211,7 @@ test.group('Annual to lifetime upgrade', (group) => {
       intercepted.fulfill({ status: 200, body: 'Portal de Polar' })
     )
     const banner = page.getByTestId('checkout-return-banner')
-    await page.assertTextContains(banner, 'Pro de por vida activo')
+    await page.assertVisible(banner.getByText('Pro de por vida activo', { exact: true }))
     await page.assertTextContains(banner, 'Revisa la renovación en Polar')
     await banner.getByRole('button', { name: 'Gestionar facturación', exact: true }).click()
     await page.waitForURL('https://sandbox.polar.sh/portal/**')

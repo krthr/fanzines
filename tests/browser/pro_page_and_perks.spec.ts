@@ -42,10 +42,10 @@ test.group('Pro page, checkout return, and unbranded reader UI', (group) => {
     swap(PolarGatewayService, new FakePolarGatewayService())
     await browserContext.initiateSession({ domain: process.env.HOST })
     await browserContext.loginAs(await UserFactory.create())
-    await browserContext.setExtraHTTPHeaders({ 'CF-IPCountry': 'CO' })
+    await browserContext.setExtraHTTPHeaders({ 'CF-IPCountry': 'ES' })
     const page = await visit(route('localized.pro_pages.show', { locale: 'en' }))
     const annual = page.getByTestId('plan-card-annual')
-    await page.assertVisible(annual.getByText('COP 19,900', { exact: true }))
+    await page.assertVisible(annual.getByText('€9.99', { exact: true }))
 
     await browserContext.setExtraHTTPHeaders({ 'CF-IPCountry': 'US' })
     await annual.getByRole('button', { name: 'Choose Pro Annual', exact: true }).click()
@@ -55,6 +55,25 @@ test.group('Pro page, checkout return, and unbranded reader UI', (group) => {
       })
     )
     await page.assertVisible(annual.getByText('$9.99', { exact: true }))
+  })
+
+  test('shows annual subscribers where to check their price when visiting another market', async ({
+    visit,
+    route,
+    browserContext,
+  }) => {
+    const user = await UserFactory.create()
+    await grantProAnnual(user)
+    await browserContext.initiateSession({ domain: process.env.HOST })
+    await browserContext.loginAs(user)
+    await browserContext.setExtraHTTPHeaders({ 'CF-IPCountry': 'CO' })
+    const page = await visit(route('localized.pro_pages.show', { locale: 'en' }))
+    const annual = page.getByTestId('plan-card-annual')
+    await page.assertNotExists(annual.getByText('COP 19,900', { exact: true }))
+    await page.assertVisible(
+      annual.getByText('Open “Manage billing” to see your subscription price.', { exact: true })
+    )
+    await page.assertVisible(page.getByText('COP 59,900', { exact: true }))
   })
 
   test('guests can compare both Pro prices without scrolling on a phone', async ({
