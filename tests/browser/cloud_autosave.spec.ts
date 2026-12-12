@@ -169,6 +169,8 @@ test.group('Cloud autosave recovery', (group) => {
     await title.click()
     await title.fill('Editable again')
     await page.assertInputValue(title, 'Editable again')
+    await title.press('Control+s')
+    await page.assertText(page.getByTestId('cloud-save-status'), 'Saved')
   })
 
   test('persists edits made while an earlier save is in flight', async (ctx) => {
