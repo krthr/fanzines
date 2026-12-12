@@ -17,6 +17,11 @@ import type {
 } from '~/types/fanzine_file'
 import { PAGE_IDS, isFillableShapeElement, type PageStyle, type ZineState } from '~/types/zine'
 import {
+  rewriteCloudAssetUrl,
+  rewriteElementsImageSrcs,
+  rewriteSyncedAssetUrls,
+} from '~/utils/cloud_asset_urls'
+import {
   clearPendingCloudDraft,
   loadPendingCloudDraft,
   savePendingCloudDraft,
@@ -216,7 +221,7 @@ function resetCloudContext() {
 registerZineSessionReset(resetCloudContext)
 
 export function useCloudZine() {
-  const { state, hasDraft, loadDocument, captureSnapshot } = useZineStore()
+  const { state, hasDraft, loadDocument, captureSnapshot, rewriteImageSrcs } = useZineStore()
   const { t, locale, currentLocale } = useI18n()
   const toast = useZineToast()
   const inertiaRouter = useRouter()
@@ -438,8 +443,8 @@ export function useCloudZine() {
         const snapshot = { ...state.value, ...captureSnapshot() }
         // Later uploads still need their blob URLs if the user deletes an image mid-save.
         releaseImages = retainSnapshotObjectUrls(snapshot)
-        const snapshotSig = computeDocumentSignature(snapshot)
-        const coverSig = computeCoverSignature(
+        let snapshotSig = computeDocumentSignature(snapshot)
+        let coverSig = computeCoverSignature(
           snapshot.elements,
           snapshot.pageElementIds,
           snapshot.pageStyles
@@ -523,6 +528,24 @@ export function useCloudZine() {
           cloudPublication.value = null
           updateBrowserUrlToDraft(json.data.id)
         }
+        let rewroteSnapshotAssets = false
+        const savedAssetIds = new Set(Object.keys(doc.assets))
+        if (savedAssetIds.size > 0) {
+          const rewriteUrl = (src: string) =>
+            rewriteCloudAssetUrl(src, json.data.id, savedAssetIds)
+          rewriteImageSrcs(rewriteUrl)
+          const replacedInSnapshot = rewriteElementsImageSrcs(snapshot.elements, rewriteUrl)
+          rewriteSyncedAssetUrls(syncedSrcToAsset, rewriteUrl)
+          if (replacedInSnapshot.size > 0) {
+            rewroteSnapshotAssets = true
+            snapshotSig = computeDocumentSignature(snapshot)
+            coverSig = computeCoverSignature(
+              snapshot.elements,
+              snapshot.pageElementIds,
+              snapshot.pageStyles
+            )
+          }
+        }
         if (savingHandoff) {
           const { guestRevision } = savingHandoff
           savingHandoff = null
@@ -531,7 +554,7 @@ export function useCloudZine() {
         }
         conflictInfo.value = null
         lastSavedSignature = snapshotSig
-        if (needsCover) {
+        if (needsCover || rewroteSnapshotAssets) {
           lastSavedCoverSignature = coverSig
         }
 

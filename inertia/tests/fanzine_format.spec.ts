@@ -17,6 +17,7 @@ import {
 import {
   FanzineFileError,
   buildFanzineFilename,
+  buildZineFilename,
   detectImageMime,
   hasNonDefaultJpegOrientation,
   hydrateZineDocumentToState,
@@ -232,6 +233,91 @@ test.group('fanzine_format', () => {
     assert.isTrue(isFanzineFile({ name: 'untitled', type: FANZINE_MIME_TYPE }))
     assert.isFalse(isFanzineFile({ name: 'photo.png', type: 'image/png' }))
   })
+
+  test('normalizes zine filenames for {label}')
+    .with([
+      {
+        label: 'normal title (.pdf)',
+        title: 'Summer Zine 2026',
+        ext: '.pdf' as const,
+        expected: 'summer-zine-2026.pdf',
+      },
+      {
+        label: 'accented title with punctuation (.pdf)',
+        title: 'Álbum!',
+        ext: '.pdf' as const,
+        expected: 'album.pdf',
+      },
+      {
+        label: 'accented Latin title (.pdf)',
+        title: 'Été',
+        ext: '.pdf' as const,
+        expected: 'ete.pdf',
+      },
+      {
+        label: 'non-Latin title (.pdf)',
+        title: '你好',
+        ext: '.pdf' as const,
+        expected: 'fanzine.pdf',
+      },
+      {
+        label: 'emoji-only title (.pdf)',
+        title: '🎨',
+        ext: '.pdf' as const,
+        expected: 'fanzine.pdf',
+      },
+      {
+        label: 'punctuation-only title (.pdf)',
+        title: '---',
+        ext: '.pdf' as const,
+        expected: 'fanzine.pdf',
+      },
+      {
+        label: 'empty title (.pdf)',
+        title: '   ',
+        ext: '.pdf' as const,
+        expected: 'fanzine.pdf',
+      },
+      {
+        label: 'null title (.pdf)',
+        title: null,
+        ext: '.pdf' as const,
+        expected: 'fanzine.pdf',
+      },
+      {
+        label: 'accented title with punctuation (.fanzine)',
+        title: 'Álbum!',
+        ext: '.fanzine' as const,
+        expected: 'album.fanzine',
+      },
+      {
+        label: 'non-Latin title (.fanzine)',
+        title: '你好',
+        ext: '.fanzine' as const,
+        expected: 'fanzine.fanzine',
+      },
+      {
+        label: 'emoji-only title (.fanzine)',
+        title: '🎨',
+        ext: '.fanzine' as const,
+        expected: 'fanzine.fanzine',
+      },
+      {
+        label: 'punctuation-only title (.fanzine)',
+        title: '---',
+        ext: '.fanzine' as const,
+        expected: 'fanzine.fanzine',
+      },
+      {
+        label: 'long title truncated on a separator (.pdf)',
+        title: `${'a'.repeat(63)} b`,
+        ext: '.pdf' as const,
+        expected: `${'a'.repeat(63)}.pdf`,
+      },
+    ])
+    .run(({ assert }, { title, ext, expected }) => {
+      assert.equal(buildZineFilename(title, ext), expected)
+    })
 
   test('round-trips a full zine with deduplicated assets, bundled starters, preview, and no UI state', async ({
     assert,
