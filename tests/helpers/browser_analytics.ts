@@ -9,12 +9,18 @@ export async function captureBrowserAnalytics(
   feedback?: { surveys: object[]; flags: Record<string, boolean>; token?: string }
 ) {
   await browserContext.route('**/sw.js*', (route) => route.abort())
-  const events: { event: string; properties: Record<string, unknown> }[] = []
+  const events: {
+    event: string
+    distinct_id?: string
+    properties: Record<string, unknown>
+  }[] = []
   const batches = new EventEmitter()
-  async function received(name: string) {
+  async function received(name: string, nth = 1) {
     const signal = AbortSignal.timeout(15000)
-    while (!events.some((item) => item.event === name)) await once(batches, 'batch', { signal })
-    return events.find((item) => item.event === name)!.properties
+    while (events.filter((item) => item.event === name).length < nth) {
+      await once(batches, 'batch', { signal })
+    }
+    return events.filter((item) => item.event === name)[nth - 1]!.properties
   }
 
   const original = { ...posthogConfig }

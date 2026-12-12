@@ -51,11 +51,12 @@
       },
       "cookies": {
         "title": "Cookies and browser storage",
-        "p1": "We use these cookies for sign-in, security and preferences.",
+        "p1": "We use these cookies for sign-in, security, preferences and analytics.",
         "items": {
           "session": "adonis-session: an HTTP-only session cookie (expires after 2 hours of inactivity) to keep you signed in.",
           "xsrf": "XSRF-TOKEN: a technical cookie used to protect forms and requests against CSRF.",
-          "lastLogin": "last_login_method: a 90-day cookie that remembers you signed in with Google so we can highlight that option on your next visit."
+          "lastLogin": "last_login_method: a 90-day cookie that remembers you signed in with Google so we can highlight that option on your next visit.",
+          "posthog": "ph_*_posthog: when analytics are enabled, a first-party cookie (up to 1 year) paired with localStorage and sessionStorage to keep an anonymous visitor ID and session state across page reloads and sign-in."
         },
         "p2": "Local storage records the active account ID or guest status to detect account changes across tabs. Local drafts have no fixed expiry. Starting over, replacing a draft or saving it to the cloud can remove the local copy. You can clear site data in your browser. We also cache pages, fonts and files for offline use. A separate IndexedDB copy linked to the tab via session storage lets you resume a save, publication or remix. We discard it if it’s over two hours old when retrieved."
       },
@@ -63,7 +64,7 @@
         "title": "Analytics, errors, and third-party services",
         "p1": "We use these services to run Fanzines, manage payments and diagnose problems.",
         "items": {
-          "posthog": "When enabled, PostHog receives page views, device and browser details, and events such as exports, cloud saves, publishing, sign-ins and checkout. Errors, logs and traces help us fix problems. We use an internal account ID for signed-in activity. Browser analytics use memory only, with session recording and automatic click capture disabled.",
+          "posthog": "When enabled, PostHog receives page views, device and browser details, and events such as exports, cloud saves, publishing, sign-ins and checkout. Errors, logs and traces help us fix problems. We use an internal account ID for signed-in activity. Browser analytics store an anonymous identifier and session state in localStorage and a first-party cookie so visits persist across reloads and sign-in, with session recording, heatmaps, dead-click tracking and automatic click capture disabled. You can clear cookies and site data in your browser at any time.",
           "google": "Google verifies your identity when you choose “Continue with Google”.",
           "fonts": "Your browser may request fonts from Google Fonts when displaying templates or zines.",
           "polar": "For Pro checkout, we send Polar your account ID, email, name if available, language, plan, price and currency. When regional pricing is enabled, we use Cloudflare’s estimate of your country to set the price and send your IP address to Polar when available to prefill the billing country. Polar handles payments and invoices. We store customer, order or subscription IDs, billing events, plan status and renewal or end dates to manage access."

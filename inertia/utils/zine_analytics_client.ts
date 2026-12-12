@@ -83,6 +83,27 @@ export function resetZineAnalyticsClient() {
   recentErrorKeys.clear()
 }
 
+function reconcileInitializedIdentity(posthog: PostHog, currentUserId: string | null) {
+  const persistedState = posthog.get_property?.('$user_state')
+  const persistedDistinctId = posthog.get_distinct_id?.()
+
+  if (!currentUserId) {
+    if (persistedState === 'identified') {
+      posthog.reset()
+    }
+    return
+  }
+
+  if (
+    persistedState === 'identified' &&
+    persistedDistinctId &&
+    persistedDistinctId !== currentUserId
+  ) {
+    posthog.reset()
+    posthog.identify(currentUserId)
+  }
+}
+
 export function initZineAnalytics(config?: PostHogClientConfig) {
   if (typeof window === 'undefined') return
 
@@ -130,7 +151,7 @@ export function initZineAnalytics(config?: PostHogClientConfig) {
         // Directory searches may contain email addresses or private draft titles.
         mask_personal_data_properties: true,
         custom_personal_data_properties: ['q'],
-        persistence: 'memory',
+        persistence: 'localStorage+cookie',
         ...(currentUserId
           ? {
               bootstrap: {
@@ -152,6 +173,8 @@ export function initZineAnalytics(config?: PostHogClientConfig) {
           capture_console_errors: false,
         },
       })
+      reconcileInitializedIdentity(posthog, currentUserId)
+      posthog.persistence?.flush?.()
       posthogClient = posthog
       return posthog
     })

@@ -51,11 +51,12 @@
       },
       "cookies": {
         "title": "Cookies y almacenamiento del navegador",
-        "p1": "Usamos estas cookies para el acceso, la seguridad y tus preferencias.",
+        "p1": "Usamos estas cookies para el acceso, la seguridad, tus preferencias y la analítica.",
         "items": {
           "session": "adonis-session: cookie de sesión HTTP-only (expira tras 2 horas de inactividad) para mantener tu sesión iniciada.",
           "xsrf": "XSRF-TOKEN: cookie técnica usada para proteger los formularios y peticiones frente a ataques CSRF.",
-          "lastLogin": "last_login_method: cookie con una vigencia de 90 días que recuerda que entraste con Google para mostrarte ese método destacado en tu próxima visita."
+          "lastLogin": "last_login_method: cookie con una vigencia de 90 días que recuerda que entraste con Google para mostrarte ese método destacado en tu próxima visita.",
+          "posthog": "ph_*_posthog: cuando la analítica está activa, cookie propia (hasta 1 año) junto con localStorage y sessionStorage para conservar un identificador anónimo y el estado de sesión entre recargas e inicios de sesión."
         },
         "p2": "El almacenamiento local registra el identificador de la cuenta activa o el estado de invitado para detectar cambios de cuenta entre pestañas. Los borradores locales no tienen fecha de caducidad. Empezar de nuevo, reemplazar un borrador o guardarlo en la nube puede eliminar la copia local. Puedes borrar los datos del sitio en el navegador. También guardamos páginas, fuentes y archivos para usarlos sin conexión. Una copia aparte en IndexedDB, vinculada a la pestaña mediante el almacenamiento de sesión, permite retomar un guardado, una publicación o una remezcla. Al recuperarla, la descartamos si han pasado más de dos horas."
       },
@@ -63,7 +64,7 @@
         "title": "Analítica, errores y servicios de terceros",
         "p1": "Usamos estos servicios para operar Fanzines, gestionar pagos y detectar problemas.",
         "items": {
-          "posthog": "Cuando está activo, PostHog recibe visitas, datos del dispositivo y navegador y eventos como exportaciones, guardados en la nube, publicaciones, accesos e inicios de compra. Los errores, registros y trazas nos ayudan a corregir fallos. Usamos un identificador interno si inicias sesión. La analítica del navegador solo usa memoria, sin grabar sesiones ni capturar clics automáticamente.",
+          "posthog": "Cuando está activo, PostHog recibe visitas, datos del dispositivo y navegador y eventos como exportaciones, guardados en la nube, publicaciones, accesos e inicios de compra. Los errores, registros y trazas nos ayudan a corregir fallos. Usamos un identificador interno si inicias sesión. La analítica del navegador guarda un identificador anónimo y el estado de sesión en localStorage y en una cookie propia para conservar las visitas entre recargas e inicio de sesión, con la grabación de sesiones, los mapas de calor, la detección de clics sin respuesta y la captura automática de clics desactivados. Puedes borrar las cookies y los datos del sitio desde tu navegador en cualquier momento.",
           "google": "Google verifica tu identidad cuando eliges «Continuar con Google».",
           "fonts": "Tu navegador puede solicitar fuentes a Google Fonts al mostrar plantillas o fanzines.",
           "polar": "Para contratar Pro enviamos a Polar tu identificador de cuenta, correo, nombre si está disponible, idioma, plan, precio y moneda. Cuando los precios regionales están activos, usamos el país que estima Cloudflare para fijar el precio. Si disponemos de tu dirección IP, la enviamos a Polar para que complete el país de facturación. Polar gestiona pagos y facturas. Para gestionar el acceso guardamos identificadores de cliente, pedido o suscripción, eventos de facturación, estado del plan y fechas de renovación o vencimiento."

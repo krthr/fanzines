@@ -51,11 +51,12 @@
       },
       "cookies": {
         "title": "Cookies et stockage dans le navigateur",
-        "p1": "Ces cookies servent à la connexion, à la sécurité et à vos préférences.",
+        "p1": "Ces cookies servent à la connexion, à la sécurité, à vos préférences et aux statistiques.",
         "items": {
           "session": "adonis-session : cookie de session HTTP-only (expire après 2 heures d'inactivité) pour maintenir votre session active.",
           "xsrf": "XSRF-TOKEN : cookie technique utilisé pour protéger les formulaires et requêtes contre les attaques CSRF.",
-          "lastLogin": "last_login_method : cookie valable 90 jours qui mémorise que vous vous êtes connecté avec Google afin de mettre cette option en évidence lors de votre prochaine visite."
+          "lastLogin": "last_login_method : cookie valable 90 jours qui mémorise que vous vous êtes connecté avec Google afin de mettre cette option en évidence lors de votre prochaine visite.",
+          "posthog": "ph_*_posthog : lorsque les statistiques sont activées, cookie interne (jusqu’à 1 an) associé à localStorage et sessionStorage pour conserver un identifiant anonyme et l’état de session entre les rechargements et la connexion."
         },
         "p2": "Le stockage local conserve l’identifiant du compte actif ou le statut invité pour détecter les changements de compte entre les onglets. Les brouillons locaux n’expirent pas. Recommencer, remplacer un brouillon ou l’enregistrer dans le cloud peut supprimer la copie locale. Vous pouvez effacer les données du site dans votre navigateur. Nous mettons aussi en cache des pages, polices et fichiers hors ligne. Une copie distincte dans IndexedDB, liée à l’onglet par le stockage de session, permet de reprendre une sauvegarde, une publication ou un remix. Nous l’écartons si elle a plus de deux heures à la lecture."
       },
@@ -63,7 +64,7 @@
         "title": "Statistiques, erreurs et services tiers",
         "p1": "Ces services nous aident à faire fonctionner Fanzines, à gérer les paiements et à détecter les problèmes.",
         "items": {
-          "posthog": "Lorsqu’il est activé, PostHog reçoit les pages vues, des informations sur l’appareil et le navigateur et des événements comme les exports, sauvegardes en ligne, publications, connexions et débuts d’achat. Les erreurs, journaux et traces nous aident à corriger les problèmes. Un identifiant interne relie l’activité au compte connecté. L’analyse dans le navigateur utilise uniquement la mémoire, sans enregistrement de session ni collecte automatique des clics.",
+          "posthog": "Lorsqu’il est activé, PostHog reçoit les pages vues, des informations sur l’appareil et le navigateur et des événements comme les exports, sauvegardes en ligne, publications, connexions et débuts d’achat. Les erreurs, journaux et traces nous aident à corriger les problèmes. Un identifiant interne relie l’activité au compte connecté. L’analyse dans le navigateur enregistre un identifiant anonyme et l’état de session dans localStorage et un cookie interne afin de conserver les visites entre les rechargements et la connexion, avec l’enregistrement de session, les cartes de chaleur, la détection des clics morts et la collecte automatique des clics désactivés. Vous pouvez effacer les cookies et les données du site dans votre navigateur à tout moment.",
           "google": "Google vérifie votre identité lorsque vous choisissez « Continuer avec Google ».",
           "fonts": "Votre navigateur peut demander des polices à Google Fonts pour afficher des modèles ou des fanzines.",
           "polar": "Pour l’achat de Pro, nous envoyons à Polar votre identifiant de compte, votre e-mail, votre nom si disponible, votre langue, l’offre choisie, le prix et la devise. Lorsque la tarification régionale est activée, nous utilisons le pays estimé par Cloudflare pour fixer le prix et transmettons votre adresse IP à Polar, si elle est disponible, pour préremplir le pays de facturation. Polar gère les paiements et les factures. Pour gérer vos accès, nous conservons les identifiants de client, de commande ou d’abonnement, les événements de facturation, le statut de l’offre et les dates de renouvellement ou de fin."

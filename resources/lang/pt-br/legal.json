@@ -51,11 +51,12 @@
       },
       "cookies": {
         "title": "Cookies e armazenamento do navegador",
-        "p1": "Usamos estes cookies para login, segurança e preferências.",
+        "p1": "Usamos estes cookies para login, segurança, preferências e métricas.",
         "items": {
           "session": "adonis-session: cookie de sessão HTTP-only (expira após 2 horas de inatividade) para manter sua sessão ativa.",
           "xsrf": "XSRF-TOKEN: cookie técnico usado para proteger formulários e requisições contra ataques CSRF.",
-          "lastLogin": "last_login_method: cookie com validade de 90 dias que lembra que você entrou com o Google para destacar essa opção na sua próxima visita."
+          "lastLogin": "last_login_method: cookie com validade de 90 dias que lembra que você entrou com o Google para destacar essa opção na sua próxima visita.",
+          "posthog": "ph_*_posthog: quando as métricas estão ativas, cookie próprio (até 1 ano) combinado com localStorage e sessionStorage para manter um identificador anônimo e o estado da sessão entre recarregamentos e login."
         },
         "p2": "O armazenamento local registra o identificador da conta ativa ou o modo visitante para detectar mudanças de conta entre abas. Os rascunhos locais não têm prazo de validade. Recomeçar, substituir um rascunho ou salvá-lo na nuvem pode remover a cópia local. Você pode limpar os dados do site no navegador. Também guardamos páginas, fontes e arquivos para uso offline. Uma cópia separada no IndexedDB, vinculada à aba pelo armazenamento de sessão, permite retomar um salvamento, uma publicação ou um remix. Ao recuperá-la, descartamos cópias com mais de duas horas."
       },
@@ -63,7 +64,7 @@
         "title": "Métricas, erros e serviços de terceiros",
         "p1": "Usamos estes serviços para manter o Fanzines, gerenciar pagamentos e detectar problemas.",
         "items": {
-          "posthog": "Quando ativado, o PostHog recebe visualizações de páginas, dados do dispositivo e navegador e eventos como exportações, salvamentos na nuvem, publicações, logins e início de compras. Erros, logs e rastros ajudam a corrigir falhas. Usamos um ID interno quando você está conectado. A análise no navegador usa apenas a memória, sem gravação de sessões nem captura automática de cliques.",
+          "posthog": "Quando ativado, o PostHog recebe visualizações de páginas, dados do dispositivo e navegador e eventos como exportações, salvamentos na nuvem, publicações, logins e início de compras. Erros, logs e rastros ajudam a corrigir falhas. Usamos um ID interno quando você está conectado. A análise no navegador salva um identificador anônimo e o estado da sessão em localStorage e em um cookie próprio para manter as visitas entre recarregamentos e login, com gravação de sessões, mapas de calor, detecção de cliques mortos e captura automática de cliques desativados. Você pode limpar os cookies e os dados do site no navegador a qualquer momento.",
           "google": "O Google verifica sua identidade quando você escolhe “Continuar com o Google”.",
           "fonts": "Seu navegador pode solicitar fontes ao Google Fonts ao exibir modelos ou fanzines.",
           "polar": "Na compra do Pro, enviamos ao Polar o ID da conta, e-mail, nome se disponível, idioma, plano, preço e moeda. Quando os preços regionais estão ativos, usamos o país estimado pela Cloudflare para definir o preço e enviamos seu endereço IP ao Polar, se disponível, para preencher o país de cobrança. O Polar gerencia pagamentos e faturas. Para administrar o acesso, guardamos IDs de cliente, pedido ou assinatura, eventos de cobrança, status do plano e datas de renovação ou término."

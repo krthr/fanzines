@@ -10,25 +10,43 @@ import {
 interface FakeBrowserPostHog {
   calls: Array<{ method: string; args: unknown[] }>
   init: (token: string, config?: Record<string, unknown>) => unknown
+  get_distinct_id: () => string
+  get_property: (key: string) => unknown
   identify: (id: string) => void
   reset: () => void
   capture: (event: string, properties?: Record<string, unknown>) => void
   captureException: (error: unknown, properties?: Record<string, unknown>) => void
 }
 
-function createFakeBrowserPostHog(): FakeBrowserPostHog {
+function createFakeBrowserPostHog(persisted?: {
+  distinctId: string
+  userState: 'anonymous' | 'identified'
+}): FakeBrowserPostHog {
   const calls: Array<{ method: string; args: unknown[] }> = []
+  let distinctId = persisted?.distinctId ?? 'anon-initial'
+  let userState: 'anonymous' | 'identified' = persisted?.userState ?? 'anonymous'
+
   const client: FakeBrowserPostHog = {
     calls,
     init(token, config) {
       calls.push({ method: 'init', args: [token, config] })
       return client
     },
+    get_distinct_id() {
+      return distinctId
+    },
+    get_property(key) {
+      return key === '$user_state' ? userState : undefined
+    },
     identify(id) {
       calls.push({ method: 'identify', args: [id] })
+      distinctId = id
+      userState = 'identified'
     },
     reset() {
       calls.push({ method: 'reset', args: [] })
+      distinctId = 'anon-reset'
+      userState = 'anonymous'
     },
     capture(event, properties) {
       calls.push({ method: 'capture', args: [event, properties] })
@@ -79,10 +97,51 @@ test.group('zineAnalyticsClient', (group) => {
     assert.equal(fake.calls[0].method, 'init')
     const initConfig = fake.calls[0].args[1] as Record<string, unknown>
     assert.isUndefined(initConfig.bootstrap)
+    assert.isFalse(initConfig.autocapture)
+    assert.isTrue(initConfig.disable_session_recording)
+    assert.isFalse(initConfig.capture_heatmaps)
+    assert.isFalse(initConfig.capture_dead_clicks)
+    assert.isTrue(initConfig.disable_conversations)
     assert.isTrue(initConfig.mask_personal_data_properties)
     assert.include(initConfig.custom_personal_data_properties as string[], 'q')
-    assert.equal(initConfig.persistence, 'memory')
+    assert.equal(initConfig.persistence, 'localStorage+cookie')
     assert.deepEqual(initConfig.tracing_headers, ['fanzines.app'])
+  })
+
+  test('resets a different persisted user on init without merging accounts', async ({ assert }) => {
+    const fake = createFakeBrowserPostHog({ distinctId: '10', userState: 'identified' })
+
+    initZineAnalytics({
+      projectToken: 'phc_test_token',
+      host: '/ingest',
+      initialUserId: '20',
+      loadClient: async () => fake as unknown as PostHog,
+    })
+    await Promise.resolve()
+    await Promise.resolve()
+
+    assert.deepEqual(
+      fake.calls.slice(1).map((call) => [call.method, ...call.args]),
+      [['reset'], ['identify', '20']]
+    )
+  })
+
+  test('resets a stale persisted user when a guest loads a shared browser', async ({ assert }) => {
+    const fake = createFakeBrowserPostHog({ distinctId: '10', userState: 'identified' })
+
+    initZineAnalytics({
+      projectToken: 'phc_test_token',
+      host: '/ingest',
+      initialUserId: null,
+      loadClient: async () => fake as unknown as PostHog,
+    })
+    await Promise.resolve()
+    await Promise.resolve()
+
+    assert.deepEqual(
+      fake.calls.slice(1).map((call) => [call.method, ...call.args]),
+      [['reset']]
+    )
   })
 
   test('does not send an admin search referrer to PostHog', async ({ assert }) => {
