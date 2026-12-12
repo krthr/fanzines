@@ -171,8 +171,10 @@ test.group('Regional Pro prices', (group) => {
         redirect: 'manual',
         body: JSON.stringify({ plan: 'annual', expectedPrice: { currency: 'USD', amount: 700 } }),
       } as const
-      assert.equal((await fetch(proUrl, { headers: visitor })).status, 500)
-      assert.equal((await fetch(checkoutUrl, request)).status, 500)
+      const blockedPage = await fetch(proUrl, { headers: visitor })
+      const blockedCheckout = await fetch(checkoutUrl, request)
+      assert.equal(blockedPage.status, 500)
+      assert.equal(blockedCheckout.status, 500)
       assert.isEmpty(polar.checkouts)
 
       await writeFile(
@@ -182,7 +184,8 @@ test.group('Regional Pro prices', (group) => {
           markets: [{ countries: ['GB'], currency: 'USD', annual: 700, once: 2100 }],
         })
       )
-      assert.equal((await fetch(proUrl, { headers: visitor })).status, 200)
+      const recoveredPage = await fetch(proUrl, { headers: visitor })
+      assert.equal(recoveredPage.status, 200)
       const resumed = await fetch(checkoutUrl, request)
       assert.equal(resumed.status, 409)
       assert.equal(resumed.headers.get('x-inertia-location'), polar.checkouts[0].response.url)
