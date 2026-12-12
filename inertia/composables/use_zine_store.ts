@@ -343,6 +343,15 @@ export function useZineStore() {
       !state.value.exportSafeMargins
   )
 
+  // An imported text box can be editable without leaving a mark on the page.
+  function pageHasContent(pageId: PageId) {
+    if (!isDefaultPageStyle(state.value.pageStyles[pageId])) return true
+    return state.value.pageElementIds[pageId].some((id) => {
+      const element = state.value.elements[id]
+      return element && !isEmptyTextElement(element)
+    })
+  }
+
   function deleteSelectedEmptyTextElement() {
     const selectedId = state.value.selectedElementId
     const element = selectedId ? state.value.elements[selectedId] : undefined
@@ -869,6 +878,7 @@ export function useZineStore() {
     elementCount,
     hasContent,
     hasDraft,
+    pageHasContent,
     selectPage,
     selectElement,
     setPageStyle,

@@ -3,7 +3,6 @@ import { computed } from 'vue'
 import { useI18n } from '~/composables/use_i18n'
 import type { PageId } from '~/types/zine'
 import { IMPOSITION_SLOTS, READING_SPREADS } from '~/utils/zine_layout'
-import { isDefaultPageStyle } from '~/utils/page_background'
 import { useZineStore } from '~/composables/use_zine_store'
 import { useZineEditorView } from '~/composables/use_zine_editor_view'
 import { useTrackedZinePageSelection } from '~/composables/use_tracked_zine_page_selection'
@@ -28,7 +27,7 @@ const emit = defineEmits<{ reset: [] }>()
 const { t } = useI18n()
 const { state } = useZineStore()
 const { pageLabel, spreadLabels } = useZinePageLabels()
-const { mode, sidebarView, dropTargetPageIds } = useZineEditorView()
+const { mode, sidebarView, dropTargetPageIds, filledPageIds } = useZineEditorView()
 const { selectTrackedPage } = useTrackedZinePageSelection()
 const { onTileDragOver, onTileDragLeave, onTileDrop } = usePageTileDrop()
 const { layoutDropPageId } = useLayoutDragState()
@@ -38,13 +37,6 @@ function isActive(pageId: PageId) {
   return mode.value === 'design' && state.value.selectedPageId === pageId
 }
 
-function pageHasContent(pageId: PageId) {
-  return (
-    state.value.pageElementIds[pageId].length > 0 ||
-    !isDefaultPageStyle(state.value.pageStyles[pageId])
-  )
-}
-
 // Where dragged photos would go, or the page under a dragged layout.
 function isDropTarget(pageId: PageId) {
   return dropTargetPageIds.value.includes(pageId) || layoutDropPageId.value === pageId
@@ -52,7 +44,7 @@ function isDropTarget(pageId: PageId) {
 
 function spreadStatus(pageIds: readonly PageId[]): SpreadDotStatus {
   const active = pageIds.some(isActive)
-  const filled = pageIds.some(pageHasContent)
+  const filled = pageIds.some((id) => filledPageIds.value.includes(id))
 
   if (active) return filled ? 'active-filled' : 'active-empty'
   return filled ? 'filled' : 'empty'

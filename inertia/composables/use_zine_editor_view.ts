@@ -12,14 +12,13 @@ import {
 export type EditorMode = 'design' | 'review'
 export type SidebarView = 'reading' | 'sheet'
 export type InspectorTab = 'page' | 'layouts'
-export type ReviewView = 'sheet' | 'reader'
 export type ExportMode = 'print' | 'digital' | 'social'
 
 // View state only: none of this is part of the zine, and none of it is exported.
 const mode = ref<EditorMode>('design')
 const sidebarView = ref<SidebarView>('reading')
 const inspectorTab = ref<InspectorTab>('page')
-const reviewView = ref<ReviewView>('sheet')
+const showFolded = ref(false)
 const exportMode = ref<ExportMode>('print')
 const digitalLayout = ref<DigitalPdfLayout>('pages')
 const socialAspect = ref<SocialCarouselAspect>('4:5')
@@ -31,7 +30,7 @@ const isPdfReadyOpen = ref(false)
 const isEditingText = ref(false)
 
 export function useZineEditorView() {
-  const { state } = useZineStore()
+  const { state, pageHasContent } = useZineStore()
   const { isDragActive, dragFileCount, dragStartPageId } = useZineDragState()
 
   const pageIndex = computed(() => PAGE_IDS.indexOf(state.value.selectedPageId))
@@ -42,9 +41,7 @@ export function useZineEditorView() {
   const canShowSpread = computed(() => facingPageId.value !== null)
   const showsSpread = computed(() => prefersSpread.value && canShowSpread.value)
 
-  const filledPageIds = computed(() =>
-    PAGE_IDS.filter((id) => state.value.pageElementIds[id].length > 0)
-  )
+  const filledPageIds = computed(() => PAGE_IDS.filter(pageHasContent))
 
   // One image per page, from the start page onward, in reading order.
   const dropStartPageId = computed(() => dragStartPageId.value ?? state.value.selectedPageId)
@@ -57,13 +54,13 @@ export function useZineEditorView() {
 
   function selectExportMode(next: ExportMode) {
     exportMode.value = next
-    reviewView.value = next === 'print' ? 'sheet' : 'reader'
+    showFolded.value = false
   }
 
   function resetView() {
     mode.value = 'design'
     inspectorTab.value = 'page'
-    reviewView.value = 'sheet'
+    showFolded.value = false
     exportMode.value = 'print'
     digitalLayout.value = 'pages'
     socialAspect.value = '4:5'
@@ -78,7 +75,7 @@ export function useZineEditorView() {
     mode,
     sidebarView,
     inspectorTab,
-    reviewView,
+    showFolded,
     exportMode,
     digitalLayout,
     socialAspect,
