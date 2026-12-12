@@ -34,41 +34,69 @@ test.group('Language switching', (group) => {
       await page.assertInputValue(page.getByTestId('editor-title-input'), draft.title)
     })
 
-  test('uses the newly assigned cloud ID when returning to Spanish', async ({
-    browserContext,
-    visit,
-    route,
-    assert,
-  }) => {
-    // @ts-ignore
-    using fakeDisk = drive.fake('fs')
-    await browserContext.loginAs(await UserFactory.create())
-    const page = await visit(route('localized.editor', { locale: 'en' }))
-    await page.setViewportSize({ width: 1280, height: 800 })
-    const title = page.getByTestId('editor-title-input')
-    await title.fill('First save')
-    await page.getByTestId('editor-cloud-save-btn').click()
-    await page.assertText(page.getByTestId('cloud-save-status'), 'Saved')
-    const savedPath = new URL(page.url()).pathname
-    await page.getByRole('button', { name: 'Language: English', exact: true }).click()
-    await page.getByRole('menuitem', { name: 'Español', exact: true }).click()
-    await page.assertPathMatches(/^\/zines\/\d+\/edit$/)
-    assert.equal(new URL(page.url()).pathname, savedPath.slice('/en'.length))
-    await page.assertInputValue(title, 'First save')
-  })
+  test('switches to Spanish only after the first cloud save finishes at {width}px')
+    .with([{ width: 390 }, { width: 1280 }])
+    .run(async ({ browserContext, visit, route, assert }, { width }) => {
+      // @ts-ignore
+      using fakeDisk = drive.fake('fs')
+      await browserContext.loginAs(await UserFactory.create())
+      const page = await visit(route('localized.editor', { locale: 'en' }))
+      const title = page.getByTestId('editor-title-input')
+      await title.fill('First save')
+      await page.setViewportSize({ width, height: 844 })
+      const trigger =
+        width < 1024
+          ? page.getByTestId('editor-file-menu')
+          : page.getByRole('button', { name: 'Language: English', exact: true })
+      const spanish = page.getByRole('menuitem', { name: 'Español', exact: true })
+      const resume = Promise.withResolvers<void>()
+      await page.route(
+        '**/zines',
+        async (request) => {
+          await resume.promise
+          await request.continue()
+        },
+        { times: 1 }
+      )
+      try {
+        await Promise.all([
+          page.waitForRequest('**/zines'),
+          page.getByRole('button', { name: 'Save to cloud', exact: true }).click(),
+        ])
+        if (width < 1024) await trigger.click()
+        await page.assertDisabled(width < 1024 ? spanish : trigger)
+      } finally {
+        resume.resolve()
+      }
+      await page.assertText(page.getByTestId('cloud-save-status'), 'Saved')
+      const savedPath = new URL(page.url()).pathname
+      if (width >= 1024) await trigger.click()
+      await spanish.click()
+      await page.assertPathMatches(/^\/zines\/\d+\/edit$/)
+      assert.equal(new URL(page.url()).pathname, savedPath.slice('/en'.length))
+      await page.setViewportSize({ width: 1280, height: 800 })
+      await page.assertInputValue(title, 'First save')
+    })
 
-  test('allows switching again once cloud edits are saved', async (ctx) => {
+  test('blocks switching until pending canvas text is committed and saved', async (ctx) => {
     // @ts-ignore
     using fakeDisk = drive.fake('fs')
-    const { page, title, status } = await openSavedDraft(ctx)
+    const { page, status } = await openSavedDraft(ctx)
     const language = page.getByRole('button', { name: 'Language: English', exact: true })
-    await title.fill('Updated draft')
+    await page.getByRole('button', { name: 'Text', exact: true }).click()
+    const text = page.getByLabel('Edit the zine text', { exact: true })
+    await text.fill('Original text')
+    await text.press('Control+Enter')
+    await page.assertText(status, 'Unsaved')
+    await page.assertText(status, 'Saved')
+    await page.keyboard.press('Enter')
+    await text.fill('Still typing')
     await page.assertDisabled(language)
+    await text.press('Control+Enter')
     await page.assertText(status, 'Saved')
     await language.click()
     await page.getByRole('menuitem', { name: 'Français', exact: true }).click()
     await page.assertVisible(page.getByRole('button', { name: 'Langue: Français', exact: true }))
-    await page.assertInputValue(title, 'Updated draft')
   })
 
   test('blocks switching after a failed autosave on desktop and phone', async (ctx) => {
@@ -131,6 +159,21 @@ test.group('Language switching', (group) => {
     await page.assertNotExists(page.getByTestId('template-card-photo-zine'))
   })
 
+  test('translates a failed template download when changing language', async ({ visit, route }) => {
+    const page = await visit(route('localized.templates', { locale: 'en' }))
+    await page.route('**/jspdf.js*', (request) => request.abort('connectionfailed'), { times: 1 })
+    await page.getByRole('button', { name: 'Download blank A4 PDF', exact: true }).click()
+    const alert = page.getByRole('alert')
+    await page.assertText(alert, 'Could not generate the blank template PDF. Please try again.')
+    await page
+      .getByRole('banner')
+      .getByRole('button', { name: 'Language: English', exact: true })
+      .click()
+    await page.getByRole('menuitem', { name: 'Français', exact: true }).click()
+    await page.assertPath(route('localized.templates', { locale: 'fr' }))
+    await page.assertText(alert, 'Impossible de générer le gabarit PDF. Réessayez.')
+  })
+
   test('keeps only the selected sign-up plan on a phone', async ({ visit, route, assert }) => {
     const page = await visit(`${route('accounts.create')}?plan=once&other=ignored`)
     await page.setViewportSize({ width: 390, height: 844 })
@@ -146,7 +189,8 @@ test.group('Language switching', (group) => {
     )
   })
 
-  test('keeps the library page and page size in the account menu', async ({
+  test('keeps only the library page and page size in the account menu', async ({
+    assert,
     browserContext,
     visit,
     route,
@@ -155,12 +199,12 @@ test.group('Language switching', (group) => {
     await createDraftZineForUser(author, 'First edition')
     await createDraftZineForUser(author, 'Second edition')
     await browserContext.loginAs(author)
-    const page = await visit(`${route('zines.index')}?page=2&perPage=1`)
+    const page = await visit(`${route('zines.index')}?page=2&perPage=1&other=ignored`)
     await page.setViewportSize({ width: 390, height: 844 })
     await page.getByRole('button', { name: 'Cuenta', exact: true }).click()
     await page.getByRole('menuitem', { name: 'Français', exact: true }).click()
     await page.assertPath(route('localized.zines.index', { locale: 'fr' }))
-    await page.assertQueryString({ page: '2', perPage: '1' })
+    assert.equal(new URL(page.url()).search, '?page=2&perPage=1')
     await page.assertVisible(page.getByRole('heading', { name: 'First edition', exact: true }))
     await page.assertNotExists(page.getByRole('heading', { name: 'Second edition', exact: true }))
   })
