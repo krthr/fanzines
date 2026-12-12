@@ -146,6 +146,33 @@ test.group('Annual to lifetime upgrade', (group) => {
       await page.assertVisible(returned.getByRole('button', { name: row.billing, exact: true }))
     })
 
+  test('shows the annual end date when only {signal} indicates cancellation')
+    .with([
+      { signal: 'cancelAtPeriodEnd', grant: grantProAnnual, cancelAtPeriodEnd: true },
+      {
+        signal: 'canceled status',
+        grant: grantCanceledAnnualInGracePeriod,
+        cancelAtPeriodEnd: false,
+      },
+    ])
+    .run(async ({ browserContext, visit, route }, { grant, cancelAtPeriodEnd }) => {
+      const user = await UserFactory.create()
+      const annual = await grant(user, {
+        currentPeriodEnd: DateTime.fromISO('2099-01-15T12:00:00Z'),
+      })
+      annual.cancelAtPeriodEnd = cancelAtPeriodEnd
+      await annual.save()
+      await browserContext.loginAs(user)
+      const page = await visit(route('localized.pro_pages.show', { locale: 'en' }))
+      await page.assertVisible(
+        page.getByTestId('pro-status-banner').getByText('Cancels on Jan 15, 2099', { exact: true })
+      )
+      await page.assertTextContains(
+        page.getByTestId('plan-card-once'),
+        'Annual renewal is off. Pro Annual ends on Jan 15, 2099. No action needed.'
+      )
+    })
+
   test('manual refresh confirms lifetime after automatic retries have finished', async ({
     visit,
     route,

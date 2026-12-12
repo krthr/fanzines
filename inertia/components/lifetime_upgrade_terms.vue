@@ -25,14 +25,5 @@ const { t } = useI18n()
     <template v-else>
       {{ t('billing.upgrade.checkRenewal') }}
     </template>
-    <slot v-if="plan.canManageBilling" />
   </p>
 </template>
-
-<style scoped>
-:slotted(button) {
-  display: block;
-  margin-top: 6px;
-  min-height: 24px;
-}
-</style>

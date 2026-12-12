@@ -81,7 +81,7 @@ test.group('Pro page, checkout return, and unbranded reader UI', (group) => {
 
   test('opens billing from the annual plan with the keyboard at {width}px')
     .with([{ width: 760 }, { width: 761 }, { width: 1024 }, { width: 1025 }])
-    .run(async ({ visit, route, browserContext, swap }, { width }) => {
+    .run(async ({ visit, route, browserContext, browser, swap }, { width }) => {
       // Keep Polar API calls and the hosted billing portal local.
       swap(PolarGatewayService, new FakePolarGatewayService())
       const user = await UserFactory.create()
@@ -106,7 +106,12 @@ test.group('Pro page, checkout return, and unbranded reader UI', (group) => {
           exact: true,
         })
       )
-      await billing.press('Enter')
+      await page.getByRole('button', { name: 'Cuenta', exact: true }).focus()
+      // Option-Tab includes all controls in macOS WebKit.
+      const needsOption = process.platform === 'darwin' && browser.browserType().name() === 'webkit'
+      await page.keyboard.press(needsOption ? 'Alt+Tab' : 'Tab')
+      await page.assertVisible(billing.and(page.locator(':focus')))
+      await page.keyboard.press('Enter')
       await page.waitForURL('https://sandbox.polar.sh/portal/**')
     })
 
