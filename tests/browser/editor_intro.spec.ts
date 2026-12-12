@@ -1,6 +1,6 @@
+import { readFile } from 'node:fs/promises'
 import { test } from '@japa/runner'
 import app from '@adonisjs/core/services/app'
-import { createMinimalFanzineArchiveBytes } from '#tests/helpers/fanzine_inspect'
 
 test.group('Editor first use', () => {
   test('keeps the phone start options after cancelling the photo picker', async ({
@@ -20,6 +20,52 @@ test.group('Editor first use', () => {
     ])
     await picker.setFiles([])
     await page.assertVisible(page.getByRole('button', { name: 'Empezar en blanco', exact: true }))
+  })
+
+  test('returns to the start options after closing templates in {locale}')
+    .with([
+      {
+        locale: 'fr',
+        width: 320,
+        height: 568,
+        templates: 'Utiliser un modèle',
+        close: 'Fermer',
+        blank: 'Partir de zéro',
+      },
+      {
+        locale: 'pt-br',
+        width: 568,
+        height: 320,
+        templates: 'Usar modelo',
+        close: 'Fechar',
+        blank: 'Começar em branco',
+      },
+    ])
+    .run(async ({ visit, route }, { locale, width, height, templates, close, blank }) => {
+      const page = await visit(route('localized.editor', { locale }))
+      await page.setViewportSize({ width, height })
+      await page.getByRole('button', { name: templates, exact: true }).click()
+      await page.getByRole('dialog').getByRole('button', { name: close, exact: true }).click()
+      const start = page.getByRole('button', { name: blank, exact: true })
+      await start.click()
+      await page.assertNotExists(start)
+    })
+
+  test('keeps the intro dismissed after a paper-only edit until reset', async ({
+    visit,
+    route,
+  }) => {
+    const page = await visit(route('localized.editor', { locale: 'en' }))
+    const blank = page.getByRole('button', { name: 'Start blank', exact: true })
+    await page.assertVisible(blank)
+    const paper = page.getByRole('radiogroup', { name: 'Page paper texture', exact: true })
+    await paper.getByText('Kraft', { exact: true }).click()
+    await page.assertNotExists(blank)
+    await paper.getByText('Clean', { exact: true }).click()
+    await page.assertNotExists(blank)
+    page.once('dialog', (dialog) => dialog.accept())
+    await page.getByRole('button', { name: 'Reset zine', exact: true }).click()
+    await page.assertVisible(blank)
   })
 
   test('starts blank without opening a picker when the paper is pressed at {width}px')
@@ -53,6 +99,8 @@ test.group('Editor first use', () => {
     const page = await visit(route('localized.editor', { locale: 'en' }))
     await page.setViewportSize({ width: 1440, height: 900 })
     await page.assertVisible(page.getByText('Drag and drop photos here.', { exact: true }))
+    await page.assertNotExists(page.getByRole('button', { name: 'Image', exact: true }))
+    await page.assertNotExists(page.getByTestId('inspector-templates-card'))
     await page
       .getByTestId('active-page')
       .drop({ files: app.makePath('tests/fixtures/blue-600x300.png') })
@@ -62,24 +110,27 @@ test.group('Editor first use', () => {
     await page.assertVisible(page.getByRole('button', { name: 'Image', exact: true }))
   })
 
-  test('opens a saved file from the phone intro and returns to editing', async ({
-    visit,
-    route,
-  }) => {
-    const page = await visit(route('localized.editor', { locale: 'en' }))
+  test('opens an empty archive without treating it as a new zine', async ({ visit, route }) => {
+    const editor = route('localized.editor', { locale: 'en' })
+    const desktop = await visit(editor)
+    await desktop.getByTestId('editor-file-menu').click()
+    const [download] = await Promise.all([
+      desktop.waitForEvent('download'),
+      desktop.getByRole('menuitem', { name: 'Save .fanzine', exact: true }).click(),
+    ])
+
+    const page = await visit(editor)
     await page.setViewportSize({ width: 390, height: 844 })
     const [picker] = await Promise.all([
       page.waitForEvent('filechooser'),
       page.getByRole('button', { name: 'Open .fanzine', exact: true }).click(),
     ])
     await picker.setFiles({
-      name: 'issue.fanzine',
+      name: download.suggestedFilename(),
       mimeType: 'application/zip',
-      buffer: Buffer.from(
-        createMinimalFanzineArchiveBytes({ title: 'Issue', coverText: 'My story' })
-      ),
+      buffer: await readFile(await download.path()),
     })
-    await page.assertVisible(page.getByText('Opened Issue', { exact: true }))
+    await page.assertVisible(page.getByText('Opened fanzine.fanzine', { exact: true }))
     await page.assertNotExists(page.getByRole('button', { name: 'Start blank', exact: true }))
     await page.assertVisible(page.getByRole('button', { name: '+ Photo', exact: true }))
   })

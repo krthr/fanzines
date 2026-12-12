@@ -179,7 +179,8 @@ const showIntro = computed(
     state.value.selectedPageId === 'front-cover'
 )
 watch(hasContent, (started) => {
-  if (started) introDismissed.value = true
+  if (!started) return
+  introDismissed.value = true
 })
 
 const mobileToolsOpen = ref(false)
