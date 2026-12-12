@@ -625,15 +625,15 @@ test.group('Fanzines editor', () => {
       .getByRole('radio', { name: 'Social carousel (ZIP)', exact: true })
       .click()
 
-    await page.getByTestId('social-slide-filename').dragTo(page.getByTestId('page-tile-p1'))
-    await page.assertVisible(page.getByTestId('social-page-front-cover'))
-    await page.assertVisible(page.getByText('01-cover.png', { exact: true }))
-
     await page.getByTestId('social-page-front-cover').dragTo(page.getByTestId('page-tile-p1'))
 
     await page.assertVisible(page.getByTestId('social-preview'))
     await page.assertVisible(page.getByTestId('social-page-p1'))
     await page.assertVisible(page.getByTestId('social-page-p2'))
+    await page.assertVisible(page.getByText('02-spread-1-2.png', { exact: true }))
+
+    await page.getByTestId('social-slide-filename').dragTo(page.getByTestId('page-tile-p1'))
+    await page.assertVisible(page.getByTestId('social-page-p1'))
     await page.assertVisible(page.getByText('02-spread-1-2.png', { exact: true }))
   })
 
