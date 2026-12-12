@@ -10,10 +10,12 @@ import {
   grantCanceledAnnualInGracePeriod,
   grantProAnnual,
   grantProLifetime,
+  useTestProPricing,
 } from '#tests/helpers/entitlement_fixtures'
 import { FakePolarGatewayService, signPolarWebhookRequest } from '#tests/helpers/fake_polar_gateway'
 
 test.group('Annual to lifetime upgrade', (group) => {
+  group.setup(useTestProPricing)
   group.each.setup(() => testUtils.db().truncate())
   // WebKit rejects the default test cookie domain when it includes the HTTP port.
   group.each.setup(({ context }) =>
@@ -39,11 +41,11 @@ test.group('Annual to lifetime upgrade', (group) => {
         timing: 'immediate',
         ending: true,
         width: 1280,
-        upgrade: 'Passer à Pro à vie (paiement unique de 29,99 $)',
+        upgrade: 'Passer à Pro à vie (paiement unique de 29,99 $US)',
         billing: 'Gérer la facturation',
         terms:
           'Le renouvellement annuel est déjà désactivé. Pro Annuel prend fin le 15 janv. 2099.',
-        confirmed: 'Pro à vie est actif (paiement unique de 29,99 $)',
+        confirmed: 'Pro à vie est actif (paiement unique de 29,99 $US)',
         historical:
           'le renouvellement annuel était désactivé et la fin de Pro Annuel était prévue le 15 janv. 2099.',
       },
@@ -52,10 +54,10 @@ test.group('Annual to lifetime upgrade', (group) => {
         timing: 'immediate',
         ending: false,
         width: 320,
-        upgrade: 'Mudar para Pro Vitalício (pagamento único de $29.99)',
+        upgrade: 'Mudar para Pro Vitalício (pagamento único de R$ 74,90)',
         billing: 'Gerenciar faturamento',
         terms: 'O Pro Anual será renovado separadamente em 15 de jan. de 2099.',
-        confirmed: 'Pro Vitalício ativo (pagamento único de $29.99)',
+        confirmed: 'Pro Vitalício ativo (pagamento único de R$ 74,90)',
         historical: 'a renovação do Pro Anual estava prevista para 15 de jan. de 2099.',
       },
     ] as const)
@@ -68,6 +70,7 @@ test.group('Annual to lifetime upgrade', (group) => {
       // Stub Polar checkout with a link back to the URL supplied by the app.
       const polar = new FakePolarGatewayService()
       swap(PolarGatewayService, polar)
+      if (row.locale === 'pt-br') await browserContext.setExtraHTTPHeaders({ 'CF-IPCountry': 'BR' })
       const page = await visit(route('localized.pro_pages.show', { locale: row.locale }))
       await page.setViewportSize({ width: row.width, height: 844 })
       const origin = new URL(page.url()).origin
@@ -106,6 +109,7 @@ test.group('Annual to lifetime upgrade', (group) => {
         })
 
       if (row.timing === 'immediate') await confirmPayment()
+      await browserContext.setExtraHTTPHeaders({})
       await returnLink.click()
       await page.waitForURL(
         (url) =>
@@ -157,6 +161,10 @@ test.group('Annual to lifetime upgrade', (group) => {
       'Annual renewal is already off. Pro Annual ends on Jan 15, 2099.'
     )
 
+    await page.assertVisible(
+      banner.getByText('Awaiting confirmation of Pro Lifetime', { exact: true })
+    )
+
     // Advance the browser clock past the remaining retries, then wait for the last plan response.
     await firstRefresh
     await banner
@@ -182,7 +190,7 @@ test.group('Annual to lifetime upgrade', (group) => {
     })
     const refresh = banner.getByRole('button', { name: 'Refresh status', exact: true })
     await refresh.click()
-    await page.assertTextContains(banner, 'Pro Lifetime is active ($29.99 once)')
+    await page.assertVisible(banner.getByText('Pro Lifetime is active', { exact: true }))
     await page.assertNotExists(refresh)
   })
 
@@ -203,7 +211,7 @@ test.group('Annual to lifetime upgrade', (group) => {
       intercepted.fulfill({ status: 200, body: 'Portal de Polar' })
     )
     const banner = page.getByTestId('checkout-return-banner')
-    await page.assertTextContains(banner, 'Pro de por vida activo (pago único de $29.99)')
+    await page.assertVisible(banner.getByText('Pro de por vida activo', { exact: true }))
     await page.assertTextContains(banner, 'Revisa la renovación en Polar')
     await banner.getByRole('button', { name: 'Gestionar facturación', exact: true }).click()
     await page.waitForURL('https://sandbox.polar.sh/portal/**')

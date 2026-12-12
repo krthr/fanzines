@@ -22,7 +22,7 @@ defineOptions({ layout: FanzinesLayout })
 const props = defineProps<{
   zines: Paginated<Data.Zine>
   plan: Data.UserPlan
-  annualAtCheckout: string | null
+  lifetimeUpgrade: { notice: string | null; price: string } | null
   quota: {
     usedZines: number
     usedBytes: { raw: number; formatted: string }
@@ -46,9 +46,10 @@ const checkoutConfirmed = computed(
 )
 const checkoutTitle = computed(() => {
   if (isLifetimeUpgrade.value) {
-    return t(checkoutConfirmed.value ? 'billing.upgrade.active' : 'billing.upgrade.pending', {
-      price: t('billing.upgrade.price'),
-    })
+    const status = checkoutConfirmed.value ? 'active' : 'pending'
+    const price = props.lifetimeUpgrade?.price
+    if (!price) return t(`billing.upgrade.${status}WithoutPrice`)
+    return t(`billing.upgrade.${status}`, { price })
   }
   return t(
     checkoutConfirmed.value ? 'billing.checkout.activeTitle' : 'billing.checkout.pendingTitle'
@@ -429,7 +430,7 @@ function publicationBadge(zine: Data.Zine): { label: string; kind: string } {
             <LifetimeUpgradeTerms
               v-if="isLifetimeUpgrade"
               :plan="plan"
-              :annual-at-checkout="annualAtCheckout"
+              :annual-at-checkout="lifetimeUpgrade?.notice"
               class="checkout-banner-desc"
             >
               <button

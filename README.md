@@ -87,6 +87,7 @@ All server-side variables are validated at startup in [`start/env.ts`](start/env
 | `DB_DATABASE` | Yes | `./tmp/db.sqlite3` | Path to the SQLite database file |
 | `DRIVE_DISK` | Yes | `fs` | AdonisJS Drive disk |
 | `DRIVE_LOCATION` | No | `./storage` | Local directory for stored uploads |
+| `TRUST_CLOUDFLARE_HEADERS` | No | `false` | Use Cloudflare country and visitor IP headers for Pro pricing and checkout. Enable only behind a trusted Cloudflare ingress. |
 | `LIMITER_STORE` | No | `database` | Rate-limiter backing store (`database` or `memory`) |
 | `GOOGLE_CLIENT_ID` | Yes | `placeholder` | Google OAuth client ID (placeholder works if not testing OAuth) |
 | `GOOGLE_CLIENT_SECRET` | Yes | `placeholder` | Google OAuth client secret |
@@ -99,6 +100,20 @@ All server-side variables are validated at startup in [`start/env.ts`](start/env
 | `OTEL_EXPORTER_OTLP_ENDPOINT` | No | *(empty)* | Optional custom OTLP collector endpoint (overrides PostHog OTLP export) |
 
 To test Google OAuth locally, create an OAuth 2.0 Client ID in Google Cloud Console and add `http://localhost:3333/oauth/google/callback` as an authorized redirect URI.
+
+### Regional Pro pricing
+
+Edit [the Pro catalog](resources/pricing/pro.json) to set both the Pro page and Polar checkout prices. Each market lists uppercase country codes, a currency, and two **integer amounts in Polar minor units**. For example, this entry charges 19,900 COP per year or 59,900 COP for lifetime access.
+
+```json
+{ "countries": ["CO"], "currency": "COP", "annual": 1990000, "once": 5990000 }
+```
+
+- Add a country to an existing group or create a new market. Each country can appear only once. Remove a country to restore the default price and delete any empty group. Two markets can charge different amounts in the same currency.
+- Keep `default.currency` aligned with Polar's default payment currency. Check [Polar's price limits](https://polar.sh/docs/features/fixed-pricing) before publishing. Use cents for USD and centavos for COP. Zero-decimal currencies such as JPY use whole units.
+- Enable [Cloudflare IP Geolocation](https://developers.cloudflare.com/network/ip-geolocation/), restrict the origin to trusted Cloudflare traffic, and ensure the proxy preserves `CF-IPCountry` and `CF-Connecting-IP` before setting `TRUST_CLOUDFLARE_HEADERS=true`. Missing or unrecognized countries and disabled header trust use the default price. The interface language only affects formatting.
+- The server rereads the file on Pro page visits and new checkouts. For live updates in Docker, mount a directory containing `pro.json` read-only at `/app/resources/pricing` on every instance and replace the file atomically on the host. Otherwise rebuild the image to ship edits. Invalid catalogs block pricing and checkout.
+- A changed quote sends the buyer back to review the new price. Existing Polar checkout sessions and subscriptions retain their original terms. Test both product IDs in Polar sandbox before rollout.
 
 ### Observability & PostHog
 

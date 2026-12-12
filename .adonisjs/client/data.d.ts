@@ -6,6 +6,7 @@
 /// <reference path="./manifest.d.ts" />
 import type { InferData, InferVariants } from '@adonisjs/core/types/transformers'
 import type { InferSharedProps, InferFlashData } from '@adonisjs/inertia/types'
+import type ProPricingTransformer from '#transformers/pro_pricing_transformer'
 import type UserPlanTransformer from '#transformers/user_plan_transformer'
 import type UserTransformer from '#transformers/user_transformer'
 import type ZineAssetTransformer from '#transformers/zine_asset_transformer'
@@ -14,6 +15,10 @@ import type ZineTransformer from '#transformers/zine_transformer'
 import type InertiaMiddleware from '#middleware/inertia_middleware'
 
 export namespace Data {
+  export type ProPricing = InferData<ProPricingTransformer>
+  export namespace ProPricing {
+    export type Variants = InferVariants<ProPricingTransformer>
+  }
   export type UserPlan = InferData<UserPlanTransformer>
   export namespace UserPlan {
     export type Variants = InferVariants<UserPlanTransformer>

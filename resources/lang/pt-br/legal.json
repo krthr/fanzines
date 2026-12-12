@@ -66,7 +66,7 @@
           "posthog": "Quando ativado, o PostHog recebe visualizações de páginas, dados do dispositivo e navegador e eventos como exportações, salvamentos na nuvem, publicações, logins e início de compras. Erros, logs e rastros ajudam a corrigir falhas. Usamos um ID interno quando você está conectado. A análise no navegador usa apenas a memória, sem gravação de sessões nem captura automática de cliques.",
           "google": "O Google verifica sua identidade quando você escolhe “Continuar com o Google”.",
           "fonts": "Seu navegador pode solicitar fontes ao Google Fonts ao exibir modelos ou fanzines.",
-          "polar": "Na compra do Pro, enviamos ao Polar o ID da conta, e-mail, nome se disponível, idioma e plano. O Polar gerencia pagamentos e faturas. Para administrar o acesso, guardamos IDs de cliente, pedido ou assinatura, eventos de cobrança, status do plano e datas de renovação ou término."
+          "polar": "Na compra do Pro, enviamos ao Polar o ID da conta, e-mail, nome se disponível, idioma, plano, preço e moeda. Quando os preços regionais estão ativos, usamos o país estimado pela Cloudflare para definir o preço e enviamos seu endereço IP ao Polar, se disponível, para preencher o país de cobrança. O Polar gerencia pagamentos e faturas. Para administrar o acesso, guardamos IDs de cliente, pedido ou assinatura, eventos de cobrança, status do plano e datas de renovação ou término."
         },
         "p2": "Nunca vendemos, alugamos nem compartilhamos seus dados pessoais com anunciantes ou corretores de dados."
       },

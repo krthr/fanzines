@@ -12,10 +12,18 @@ const REQUEST_TIMEOUT_MS = 10_000
 
 export default class PolarGatewayService {
   async createCheckout(params: PolarCheckoutRequest): Promise<PolarCheckoutSession> {
+    const prices = params.prices.map(({ currency, amount }) => ({
+      amount_type: 'fixed',
+      price_currency: currency.toLowerCase(),
+      price_amount: amount,
+    }))
     const body = await this.#postJson(
       '/v1/checkouts/',
       {
         products: [params.productId],
+        currency: prices[0].price_currency,
+        prices: { [params.productId]: prices },
+        customer_ip_address: params.customerIpAddress,
         external_customer_id: String(params.userId),
         customer_email: params.email,
         ...(params.name ? { customer_name: params.name } : {}),

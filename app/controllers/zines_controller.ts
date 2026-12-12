@@ -31,14 +31,14 @@ export default class ZinesController {
     inertia.encryptHistory()
 
     return inertia.render('zines/index', {
-      annualAtCheckout: (): string | null => {
+      lifetimeUpgrade: (): { notice: string | null; price: string } | null => {
         if (!filters.upgradeId) return null
 
         const upgrade = session.get('lifetimeUpgrade')
         if (upgrade?.userId !== user.id || upgrade.upgradeId !== filters.upgradeId) return null
 
         session.forget('lifetimeUpgrade')
-        return upgrade.notice
+        return { notice: upgrade.notice, price: upgrade.price }
       },
       zines: async () => {
         const paginator = await user

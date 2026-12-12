@@ -23,15 +23,14 @@
   "tiers": {
     "free": {
       "name": "Grátis",
-      "price": "$0",
       "period": "para sempre",
       "ctaGuest": "Abrir editor",
       "ctaCurrent": "Seu plano atual",
       "ctaActive": "Incluído na sua conta"
     },
     "annual": {
+      "billingDetails": "Consulte o preço da sua assinatura em “Gerenciar faturamento”.",
       "name": "Pro Anual",
-      "price": "$9.99",
       "period": "por ano",
       "ctaStart": "Escolher Pro Anual",
       "ctaGuest": "Criar conta para o Pro Anual",

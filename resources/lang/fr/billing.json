@@ -17,9 +17,10 @@
     "refreshStatus": "Actualiser le statut"
   },
   "upgrade": {
-    "price": "29,99 $",
     "pending": "Pro à vie en attente de confirmation (paiement unique de {price})",
+    "pendingWithoutPrice": "Pro à vie en attente de confirmation",
     "active": "Pro à vie est actif (paiement unique de {price})",
+    "activeWithoutPrice": "Pro à vie est actif",
     "renewing": "Pro Annuel se renouvelle séparément le {date}. L’achat de l’accès à vie ne désactive pas le renouvellement. Annulez-le dans Polar pour éviter un nouveau prélèvement annuel.",
     "ending": "Le renouvellement annuel est déjà désactivé. Pro Annuel prend fin le {date}. Aucune autre annulation n’est nécessaire.",
     "wasRenewing": "Au début du paiement, le renouvellement de Pro Annuel était prévu le {date}. L’accès à vie ne le désactive pas. Vérifiez dans Polar et annulez-le séparément s’il est encore actif.",
@@ -35,6 +36,7 @@
   "errors": {
     "unavailable": "La facturation est temporairement indisponible. Réessayez dans un instant.",
     "alreadyLifetime": "Votre compte dispose déjà d’un accès Pro à vie.",
+    "priceChanged": "Le prix a changé. Vérifiez le nouveau prix avant de continuer.",
     "alreadyAnnual": "Vous avez déjà un abonnement Pro annuel actif. Utilisez le portail de facturation pour le gérer.",
     "noBillingAccount": "Aucun compte de facturation n’est encore associé à votre profil."
   }
