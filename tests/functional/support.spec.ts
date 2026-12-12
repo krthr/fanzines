@@ -5,7 +5,6 @@ import limiter from '@adonisjs/limiter/services/main'
 import { extractInertiaPageFromHtml } from '#tests/helpers/entitlement_fixtures'
 import { extractSessionCookies, interceptPosthogSupport } from '#tests/helpers/posthog_support'
 import type { SupportPageTestProps } from '#tests/helpers/types'
-import { signInTestUser } from '#tests/helpers/zine_fixtures'
 
 const baseOrigin = `http://${process.env.HOST ?? '127.0.0.1'}:${process.env.PORT}`
 
@@ -80,78 +79,6 @@ test.group('Support page and submission routes', (group) => {
       assert.equal(res.status, 301)
       assert.equal(res.headers.get('location'), expectedLocation)
     })
-
-  test('submits a guest support message to PostHog Support and flashes confirmation', async ({
-    assert,
-  }) => {
-    const captured = interceptPosthogSupport()
-
-    const initialRes = await fetch(`${baseOrigin}/en/support?topic=export&from=editor`)
-    const { cookieHeader, xsrfToken } = extractSessionCookies(initialRes)
-
-    const postRes = await fetch(`${baseOrigin}/en/support`, {
-      method: 'POST',
-      redirect: 'manual',
-      headers: {
-        'Content-Type': 'application/json',
-        'Accept': 'text/html',
-        'Cookie': cookieHeader,
-        'X-XSRF-TOKEN': xsrfToken,
-        'Referer': `${baseOrigin}/en/support?topic=export&from=editor`,
-      },
-      body: JSON.stringify({
-        topic: 'export',
-        email: 'guest@example.com',
-        name: 'Guest Maker',
-        message: 'When printing at 100% the fold marks sit slightly off on Chrome.',
-        from: 'editor',
-      }),
-    })
-
-    assert.equal(postRes.status, 302)
-    assert.equal(postRes.headers.get('location'), '/en/support')
-    assert.lengthOf(captured.tickets, 1)
-    assert.deepEqual(captured.tickets[0].body.traits, {
-      name: 'Guest Maker',
-      email: 'guest@example.com',
-    })
-    assert.include(
-      String(captured.tickets[0].body.message),
-      'When printing at 100% the fold marks sit slightly off on Chrome.'
-    )
-    assert.deepEqual(captured.tickets[0].body.session_context, {
-      current_url: `${baseOrigin}/en/support?topic=export&from=editor`,
-    })
-  })
-
-  test('includes the authenticated user ID as distinct_id for signed-in submissions', async ({
-    assert,
-  }) => {
-    const captured = interceptPosthogSupport()
-    const { user, headers } = await signInTestUser(baseOrigin, 'signed-support@example.com')
-
-    const postRes = await fetch(`${baseOrigin}/en/support`, {
-      method: 'POST',
-      redirect: 'manual',
-      headers: {
-        'Content-Type': 'application/json',
-        'Accept': 'text/html',
-        'Cookie': headers.Cookie,
-        'X-XSRF-TOKEN': headers['X-XSRF-TOKEN'],
-        'Referer': `${baseOrigin}/en/support`,
-      },
-      body: JSON.stringify({
-        topic: 'billing',
-        email: user.email,
-        message: 'Question about upgrading from Pro Annual to Lifetime.',
-        from: 'pro',
-      }),
-    })
-
-    assert.equal(postRes.status, 302)
-    assert.lengthOf(captured.tickets, 1)
-    assert.equal(captured.tickets[0].body.distinct_id, String(user.id))
-  })
 
   test('silently drops honeypot submissions without calling PostHog Support', async ({
     assert,

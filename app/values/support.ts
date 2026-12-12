@@ -1,5 +1,3 @@
-export const SUPPORT_EMAIL = 'info@fanzines.app' as const
-
 export const SUPPORT_TOPICS = ['export', 'save', 'billing', 'bug', 'idea', 'other'] as const
 
 export type SupportTopic = (typeof SUPPORT_TOPICS)[number]

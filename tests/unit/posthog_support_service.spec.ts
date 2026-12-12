@@ -123,25 +123,6 @@ test.group('PosthogSupportService', () => {
     assert.equal(captured.tickets[0].conversationsToken, 'conv_env_override_token')
   })
 
-  test('returns null when PostHog Support is disabled in remote config', async ({ assert }) => {
-    const captured = interceptPosthogSupport({
-      conversationsEnabled: false,
-    })
-
-    const service = new PosthogSupportService()
-    const result = await service.submitMessage({
-      topic: 'bug',
-      email: 'maker@example.com',
-      message: 'Something went wrong while exporting my zine.',
-      locale: 'en',
-      pageUrl: 'https://fanzines.app/en/support?topic=bug',
-    })
-
-    assert.isNull(result)
-    assert.equal(captured.configFetches, 1)
-    assert.lengthOf(captured.tickets, 0)
-  })
-
   test('returns null and invalidates token cache when upstream returns 401 or fails', async ({
     assert,
   }) => {

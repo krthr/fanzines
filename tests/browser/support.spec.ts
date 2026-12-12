@@ -3,6 +3,7 @@ import testUtils from '@adonisjs/core/services/test_utils'
 import limiter from '@adonisjs/limiter/services/main'
 import posthogConfig from '#config/posthog'
 import { UserFactory } from '#database/factories/user_factory'
+import env from '#start/env'
 import { openFailedDraft } from '#tests/helpers/cloud_editor'
 import { openFailedBlankDownload } from '#tests/helpers/export_failures'
 import { interceptPosthogSupport } from '#tests/helpers/posthog_support'
@@ -13,7 +14,7 @@ test.group('Support page', (group) => {
     await context.browserContext.initiateSession({ domain: process.env.HOST })
     await context.browserContext.route('**/sw.js*', (request) => request.abort())
   })
-  group.each.teardown(() => limiter.clear(['memory']))
+  group.each.setup(() => () => limiter.clear(['memory']))
 
   test('renders localized FAQs and direct email fallback in {locale}')
     .with([
@@ -128,6 +129,9 @@ test.group('Support page', (group) => {
       String(captured.tickets[0].body.message),
       'Fold marks look slightly shifted when exporting from Safari.'
     )
+    assert.deepEqual(captured.tickets[0].body.session_context, {
+      current_url: new URL('/en/support?topic=bug&from=footer', env.get('APP_URL')).toString(),
+    })
   })
 
   test('prefills signed-in user details and links the ticket to their account ID', async ({
@@ -232,7 +236,7 @@ test.group('Support page', (group) => {
     assert.equal(await page.getByLabel(/Message/).inputValue(), draftMessage)
   })
 
-  test('links to support from the footer and Pro page with contextual query params', async ({
+  test('links to support from the Pro page FAQ with topic=billing and from=pro', async ({
     visit,
     route,
     assert,
@@ -247,12 +251,25 @@ test.group('Support page', (group) => {
     await page.assertPath(route('localized.support_messages.create', { locale: 'en' }))
     assert.equal(new URL(page.url()).search, '?topic=billing&from=pro')
     assert.equal(await page.getByLabel(/Topic/).inputValue(), 'billing')
+  })
 
+  test('links to support from the site footer with from=footer', async ({
+    visit,
+    route,
+    assert,
+  }) => {
+    interceptPosthogSupport()
+
+    const page = await visit(route('localized.home', { locale: 'en' }))
     const footerSupportLink = page
       .getByRole('contentinfo')
       .getByRole('link', { name: 'Support', exact: true })
     await page.assertVisible(footerSupportLink)
     assert.equal(await footerSupportLink.getAttribute('href'), '/en/support?from=footer')
+    await footerSupportLink.click()
+
+    await page.assertPath(route('localized.support_messages.create', { locale: 'en' }))
+    assert.equal(new URL(page.url()).search, '?from=footer')
   })
 
   test('opens editor Help & feedback link in a new tab at {width}px without leaving the canvas')

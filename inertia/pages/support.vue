@@ -233,7 +233,11 @@ onUnmounted(() => {
                   :to="isSignedIn ? 'zines' : 'pro'"
                   class="faq-link"
                 >
-                  {{ t('support.faq.items.cloudLimits.linkLabel') }}
+                  {{
+                    isSignedIn
+                      ? t('support.faq.items.cloudLimits.linkLabel')
+                      : t('support.faq.items.proBilling.linkLabel')
+                  }}
                   <Icon class="btn-icon" name="i-lucide-arrow-right" aria-hidden="true" />
                 </LocalizedLink>
                 <LocalizedLink v-else-if="faqKey === 'proBilling'" to="pro" class="faq-link">
