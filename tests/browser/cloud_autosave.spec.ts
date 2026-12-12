@@ -61,7 +61,8 @@ test.group('Cloud autosave recovery', (group) => {
     const { page, title, status } = await openFailedDraft(ctx)
     await title.fill('Edited after failure')
     await page.setViewportSize({ width: 320, height: 568 })
-    await page.getByRole('button', { name: 'Retry save', exact: true }).click()
+    // The mobile toolbar icon shares the recovery button's accessible name.
+    await page.getByText('Retry save', { exact: true }).click()
     await page.assertText(status, 'Saved')
     await page.setViewportSize({ width: 1280, height: 800 })
     await page.reload()

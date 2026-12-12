@@ -1,3 +1,6 @@
+import { urlFor } from '@adonisjs/core/services/url_builder'
+import UserTransformer from '#transformers/user_transformer'
+import { ZinePublicationStatusSlug } from '#values/zine_publication_status'
 import { inject } from '@adonisjs/core'
 import { HttpContext } from '@adonisjs/core/http'
 import { BaseTransformer } from '@adonisjs/core/transformers'
@@ -78,6 +81,41 @@ export default class ZineTransformer extends BaseTransformer<Zine> {
           timeStyle: 'short',
         }),
       },
+    }
+  }
+
+  @inject()
+  forAdmin({ i18n }: HttpContext) {
+    const publication = this.whenLoaded(this.resource.publication).value
+    return {
+      id: this.resource.id,
+      title: this.resource.title.trim() || i18n.t('zines.untitled'),
+      owner: UserTransformer.transform(this.whenLoaded(this.resource.user))?.useVariant(
+        'forCatalog'
+      ),
+      status: publication ? ZinePublicationStatusSlug[publication.status] : ('draft' as const),
+      hasUnpublishedChanges: this.resource.hasUnpublishedChanges(),
+      updated: {
+        raw: this.resource.updatedAt.toISO(),
+        formatted: i18n.formatDate(this.resource.updatedAt, {
+          dateStyle: 'medium',
+          timeStyle: 'short',
+        }),
+      },
+    }
+  }
+
+  @inject()
+  forAdminReader({ i18n }: HttpContext) {
+    const assetUrls: Record<string, string> = {}
+    for (const sha256 of Object.keys(this.resource.document.assets)) {
+      assetUrls[sha256] = urlFor('admin_zine_assets.show', { zine_id: this.resource.id, sha256 })
+    }
+
+    return {
+      title: this.resource.title.trim() || i18n.t('zines.untitled'),
+      document: this.resource.document,
+      assetUrls,
     }
   }
 }

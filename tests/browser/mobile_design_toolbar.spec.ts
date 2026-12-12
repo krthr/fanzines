@@ -52,29 +52,6 @@ test.group('Mobile design toolbar', (group) => {
     assert.isTrue(archive.allHashesValid)
   })
 
-  test('undoes a continuous opacity drag in one step', async ({ visit, route, assert }) => {
-    const page = await visit(route('localized.editor', { locale: 'en' }))
-    await page.setViewportSize({ width: 390, height: 844 })
-    await page.getByRole('button', { name: '+ Shape', exact: true }).click()
-    await page.getByRole('menuitem', { name: 'Circle', exact: true }).click()
-    await page.getByRole('button', { name: 'Settings', exact: true }).click()
-    const slider = page.getByRole('slider', { name: 'Opacity', exact: false })
-    await slider.scrollIntoViewIfNeeded()
-    const box = (await slider.boundingBox())!
-    const y = box.y + box.height / 2
-    await page.mouse.move(box.x + box.width - 8, y)
-    await page.mouse.down()
-    await page.mouse.move(box.x + box.width / 3, y, { steps: 12 })
-    await page.mouse.up()
-    assert.isBelow(Number(await slider.inputValue()), 75)
-    await page.keyboard.press('Escape')
-
-    await page.getByRole('button', { name: 'Undo', exact: true }).click()
-    const download = await saveFile(page)
-    const archive = inspectFanzineArchive(await download.path())
-    assert.equal(archive.document.pages[0].elements[0].opacity, 1)
-  })
-
   test('retains the photo when the oldest of 31 edits leaves history', async ({
     visit,
     route,

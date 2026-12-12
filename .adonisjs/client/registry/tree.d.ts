@@ -63,6 +63,16 @@ export interface ApiDefinition {
     store: typeof routes['billing_portal_sessions.store']
   }
   receivePolarWebhook: typeof routes['receive_polar_webhook']
+  adminUsers: {
+    index: typeof routes['admin_users.index']
+  }
+  adminZines: {
+    index: typeof routes['admin_zines.index']
+    show: typeof routes['admin_zines.show']
+  }
+  adminZineAssets: {
+    show: typeof routes['admin_zine_assets.show']
+  }
   adminZinePublications: {
     index: typeof routes['admin_zine_publications.index']
   }

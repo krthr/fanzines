@@ -70,7 +70,7 @@ select {
   --mc-surface: #f3f4f2;
   --mc-line: #e3e4e1;
   --mc-ink: #151716;
-  --mc-muted: #6c706d;
+  --mc-muted: #606561;
   --mc-accent: #e8612f;
   --mc-accent-hover: #d35223;
   --mc-accent-on-mat: #ff9468;
@@ -79,6 +79,7 @@ select {
   --mc-mat-line: #4e7f70;
   --mc-mat-text: #eaf1ed;
   --mc-mat-muted: #a7bdb4;
+  --mc-control-target: 44px;
   --mc-guide: #00a3ff;
   --mc-font-display:
     'Bricolage Grotesque', system-ui, -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;

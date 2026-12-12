@@ -194,6 +194,30 @@ const routes = {
     tokens: [[0,"webhooks"],[0,"polar"]],
     types: placeholder as Registry['receive_polar_webhook']['types'],
   },
+  'admin_users.index': {
+    methods: ["GET","HEAD"],
+    pattern: '/admin/users',
+    tokens: [[0,"admin"],[0,"users"]],
+    types: placeholder as Registry['admin_users.index']['types'],
+  },
+  'admin_zines.index': {
+    methods: ["GET","HEAD"],
+    pattern: '/admin/fanzines',
+    tokens: [[0,"admin"],[0,"fanzines"]],
+    types: placeholder as Registry['admin_zines.index']['types'],
+  },
+  'admin_zines.show': {
+    methods: ["GET","HEAD"],
+    pattern: '/admin/fanzines/:id',
+    tokens: [[0,"admin"],[0,"fanzines"],[1,"id"]],
+    types: placeholder as Registry['admin_zines.show']['types'],
+  },
+  'admin_zine_assets.show': {
+    methods: ["GET","HEAD"],
+    pattern: '/admin/fanzines/:zine_id/assets/:sha256',
+    tokens: [[0,"admin"],[0,"fanzines"],[1,"zine_id"],[0,"assets"],[1,"sha256"]],
+    types: placeholder as Registry['admin_zine_assets.show']['types'],
+  },
   'admin_zine_publications.index': {
     methods: ["GET","HEAD"],
     pattern: '/admin/zines',

@@ -1,4 +1,4 @@
-import { computed, onScopeDispose, ref, shallowReactive, watch, type Ref } from 'vue'
+import { computed, onScopeDispose, ref, shallowReactive, watch } from 'vue'
 import {
   retainSnapshotObjectUrls,
   useZineStore,
@@ -7,8 +7,8 @@ import {
 
 const MAX_EDITS = 30
 
-export function useMobileDesignHistory(isDesktopLayout: Ref<boolean>) {
-  const { state, captureSnapshot, restoreSnapshot } = useZineStore()
+export function useDesignHistory() {
+  const { state, selectedElement, captureSnapshot, restoreSnapshot } = useZineStore()
   const history = shallowReactive<{ snapshot: ZineSnapshot; release: () => void }[]>([])
   const index = ref(-1)
   let restoredElements: ZineSnapshot['elements'] | undefined
@@ -23,9 +23,8 @@ export function useMobileDesignHistory(isDesktopLayout: Ref<boolean>) {
   // are independent of the canvas and must neither create nor rewind edits.
   const edits = watch(
     [
-      () => (isDesktopLayout.value ? null : state.value.elements),
+      () => state.value.elements,
       () => {
-        if (isDesktopLayout.value) return null
         const { elements, pageElementIds, pageStyles } = state.value
         return JSON.stringify([elements, pageElementIds, pageStyles])
       },
@@ -40,14 +39,16 @@ export function useMobileDesignHistory(isDesktopLayout: Ref<boolean>) {
       // replaces the entire element collection. Never cross that boundary.
       if (elements !== previousElements) index.value = -1
       discardFrom(index.value + 1)
-      if (!elements) return
 
       const snapshot = captureSnapshot()
+      // A batch import selects each image before navigating to the final page.
+      if (selectedElement.value) snapshot.selectedPageId = selectedElement.value.pageId
       history.push({ snapshot, release: retainSnapshotObjectUrls(snapshot) })
       if (history.length > MAX_EDITS + 1) history.shift()?.release()
       index.value = history.length - 1
     },
-    { immediate: true }
+    // Include the canvas's automatic text fitting in the edit that triggered it.
+    { immediate: true, flush: 'post' }
   )
 
   // Ranges emit many input events during a drag. Keep rendering those
@@ -75,7 +76,7 @@ export function useMobileDesignHistory(isDesktopLayout: Ref<boolean>) {
   function move(step: -1 | 1) {
     const target = index.value + step
     const entry = history[target]
-    if (!entry) return
+    if (drag || !entry) return
 
     const { documentMeta, exportGuides, exportSafeMargins } = state.value
     restoreSnapshot({

@@ -269,7 +269,7 @@ test.group('Fanzines landing and locale switching', () => {
   }) => {
     const page = await visit(route('localized.home', { locale: 'en' }))
     await page.setViewportSize({ width: 360, height: 640 })
-    await page.getByRole('link', { name: 'Open editor', exact: true }).click()
+    await page.getByRole('link', { name: 'Make my zine', exact: true }).click()
 
     await page.assertPath(route('localized.editor', { locale: 'en' }))
     await page.assertTitleContains('Online Zine Editor — Free 8-Page A4 Layout Tool')
@@ -1089,7 +1089,7 @@ test.group('Fanzines editor', () => {
     await page.assertVisible(page.getByText('1 of 8 pages', { exact: true }))
     await page.assertVisible(page.getByText('Layout added', { exact: true }))
 
-    await page.getByRole('button', { name: 'Undo', exact: true }).click()
+    await page.getByRole('status').getByRole('button', { name: 'Undo', exact: true }).click()
     await page.assertVisible(page.getByText('0 of 8 pages', { exact: true }))
   })
 
@@ -1116,7 +1116,7 @@ test.group('Fanzines editor', () => {
       await backgroundGroup.getByRole('radio', { name: 'Ink black', exact: true }).isChecked()
     )
 
-    await page.getByRole('button', { name: 'Undo', exact: true }).click()
+    await page.getByRole('status').getByRole('button', { name: 'Undo', exact: true }).click()
     assert.isTrue(
       await backgroundGroup.getByRole('radio', { name: 'White', exact: true }).isChecked()
     )
@@ -1184,7 +1184,7 @@ test.group('Fanzines editor', () => {
       .getByRole('dialog', { name: '8-page starters', exact: true })
       .getByRole('button', { name: 'Start with Mini-comic', exact: true })
       .click()
-    await page.getByRole('button', { name: 'Undo', exact: true }).click()
+    await page.getByRole('status').getByRole('button', { name: 'Undo', exact: true }).click()
 
     await page.assertVisible(page.getByText('0 of 8 pages', { exact: true }))
   })
@@ -1205,7 +1205,7 @@ test.group('Fanzines editor', () => {
       .getByRole('dialog', { name: '8-page starters', exact: true })
       .getByRole('button', { name: 'Start with Mini-comic', exact: true })
       .click()
-    await page.getByRole('button', { name: 'Undo', exact: true }).click()
+    await page.getByRole('status').getByRole('button', { name: 'Undo', exact: true }).click()
 
     assert.isTrue(
       await page
@@ -1346,7 +1346,7 @@ test.group('Fanzines editor', () => {
       exact: true,
     })
     await confirmDialog.getByRole('button', { name: 'Replace zine', exact: true }).click()
-    await page.getByRole('button', { name: 'Undo', exact: true }).click()
+    await page.getByRole('status').getByRole('button', { name: 'Undo', exact: true }).click()
 
     await page.assertVisible(page.getByRole('heading', { name: 'Page 1', exact: true }))
     await page.getByTestId('active-page').dblclick({ position: { x: 180, y: 125 } })

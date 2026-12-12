@@ -21,11 +21,18 @@ function runAction(toastId: number, action: ZineToastAction) {
           v-for="item in toasts"
           :key="item.id"
           class="zine-toast"
-          :class="{ 'is-error': item.color === 'error' }"
+          :class="{ 'is-error': item.color === 'error', 'is-warning': item.color === 'warning' }"
           :role="item.color === 'error' ? 'alert' : 'status'"
         >
           <div class="zine-toast-body">
-            <p class="zine-toast-title">{{ item.title }}</p>
+            <p class="zine-toast-title">
+              <Icon
+                v-if="item.color === 'warning'"
+                name="i-lucide-triangle-alert"
+                aria-hidden="true"
+              />
+              {{ item.title }}
+            </p>
             <p v-if="item.description" class="zine-toast-desc">{{ item.description }}</p>
             <div v-if="item.actions?.length" class="zine-toast-actions">
               <button
@@ -62,25 +69,32 @@ function runAction(toastId: number, action: ZineToastAction) {
   z-index: 70;
   display: flex;
   width: min(320px, calc(100vw - 32px));
+  max-height: calc(100dvh - 40px);
   flex-direction: column;
   gap: 10px;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  filter: drop-shadow(0 4px 10px rgb(21 23 22 / 14%));
   font-family: var(--mc-font-ui);
 }
 
 .zine-toast {
   display: flex;
+  flex: none;
   align-items: flex-start;
   justify-content: space-between;
   gap: 12px;
-  padding: 14px 16px;
+  padding: 14px 8px 14px 16px;
+  overflow-wrap: anywhere;
   border: 1px solid var(--mc-line);
   border-left: 3px solid var(--mc-mat);
   border-radius: 6px;
   background: var(--mc-bg);
-  box-shadow:
-    0 12px 28px rgb(21 23 22 / 14%),
-    0 2px 6px rgb(21 23 22 / 6%);
   color: var(--mc-ink);
+}
+
+.zine-toast.is-warning {
+  border-left-color: var(--mc-accent);
 }
 
 .zine-toast.is-error {
@@ -115,6 +129,14 @@ function runAction(toastId: number, action: ZineToastAction) {
   line-height: 1.35;
 }
 
+.zine-toast-title .iconify {
+  display: inline-block;
+  width: 16px;
+  height: 16px;
+  margin-right: 4px;
+  vertical-align: text-bottom;
+}
+
 .zine-toast-desc {
   margin: 6px 0 0;
   color: var(--mc-muted);
@@ -133,8 +155,9 @@ function runAction(toastId: number, action: ZineToastAction) {
   display: inline-flex;
   align-items: center;
   gap: 6px;
+  min-height: var(--mc-control-target);
   padding: 6px 10px;
-  border: 1px solid var(--mc-line);
+  border: 1px solid var(--mc-muted);
   border-radius: 4px;
   background: var(--mc-surface);
   color: var(--mc-ink);
@@ -161,9 +184,9 @@ function runAction(toastId: number, action: ZineToastAction) {
 .zine-toast-close {
   display: grid;
   flex: none;
-  width: 24px;
-  height: 24px;
-  margin: -2px -4px 0 0;
+  width: var(--mc-control-target);
+  height: var(--mc-control-target);
+  margin-top: -6px;
   place-items: center;
   border: 0;
   border-radius: 4px;
@@ -173,6 +196,7 @@ function runAction(toastId: number, action: ZineToastAction) {
 }
 
 .zine-toast-close:hover {
+  background: color-mix(in srgb, currentColor 10%, transparent);
   color: var(--mc-ink);
 }
 

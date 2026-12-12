@@ -2,16 +2,20 @@ import { test } from '@japa/runner'
 import testUtils from '@adonisjs/core/services/test_utils'
 import drive from '@adonisjs/drive/services/main'
 import limiter from '@adonisjs/limiter/services/main'
+import PolarGatewayService from '#services/polar_gateway_service'
+import { FakePolarGatewayService } from '#tests/helpers/fake_polar_gateway'
 import { UserFactory } from '#database/factories/user_factory'
 import {
   grantLapsedProAnnual,
   grantManualCompPro,
   grantProAnnual,
   seedDraftZinesForUser,
+  useTestProPricing,
 } from '#tests/helpers/entitlement_fixtures'
 import { setupPublishedZine } from '#tests/helpers/zine_fixtures'
 
 test.group('Pro page, checkout return, and unbranded reader UI', (group) => {
+  group.setup(useTestProPricing)
   group.each.setup(() => testUtils.db().truncate())
   group.each.setup(() => () => limiter.clear(['memory']))
 
@@ -28,6 +32,50 @@ test.group('Pro page, checkout return, and unbranded reader UI', (group) => {
     await page.assertNotExists(page.getByTestId('pro-manage-billing-btn'))
   })
 
+  test('asks the buyer to review the new price when the country changes before checkout', async ({
+    visit,
+    route,
+    browserContext,
+    swap,
+  }) => {
+    // Replace the external Polar checkout API.
+    swap(PolarGatewayService, new FakePolarGatewayService())
+    await browserContext.initiateSession({ domain: process.env.HOST })
+    await browserContext.loginAs(await UserFactory.create())
+    await browserContext.setExtraHTTPHeaders({ 'CF-IPCountry': 'ES' })
+    const page = await visit(route('localized.pro_pages.show', { locale: 'en' }))
+    const annual = page.getByTestId('plan-card-annual')
+    await page.assertVisible(annual.getByText('€9.99', { exact: true }))
+
+    await browserContext.setExtraHTTPHeaders({ 'CF-IPCountry': 'US' })
+    await annual.getByRole('button', { name: 'Choose Pro Annual', exact: true }).click()
+    await page.assertVisible(
+      page.getByText('The price changed. Review the updated price before continuing.', {
+        exact: true,
+      })
+    )
+    await page.assertVisible(annual.getByText('$9.99', { exact: true }))
+  })
+
+  test('shows annual subscribers where to check their price when visiting another market', async ({
+    visit,
+    route,
+    browserContext,
+  }) => {
+    const user = await UserFactory.create()
+    await grantProAnnual(user)
+    await browserContext.initiateSession({ domain: process.env.HOST })
+    await browserContext.loginAs(user)
+    await browserContext.setExtraHTTPHeaders({ 'CF-IPCountry': 'CO' })
+    const page = await visit(route('localized.pro_pages.show', { locale: 'en' }))
+    const annual = page.getByTestId('plan-card-annual')
+    await page.assertNotExists(annual.getByText('COP 19,900', { exact: true }))
+    await page.assertVisible(
+      annual.getByText('Open “Manage billing” to see your subscription price.', { exact: true })
+    )
+    await page.assertVisible(page.getByText('COP 59,900', { exact: true }))
+  })
+
   test('guests can compare both Pro prices without scrolling on a phone', async ({
     visit,
     route,
@@ -37,9 +85,9 @@ test.group('Pro page, checkout return, and unbranded reader UI', (group) => {
     await page.setViewportSize({ width: 390, height: 844 })
     await page.evaluate('document.fonts.ready')
 
-    await page.getByText('$9.99', { exact: true }).scrollIntoViewIfNeeded()
+    await page.getByText('9,99 US$', { exact: true }).scrollIntoViewIfNeeded()
     assert.equal(await page.evaluate('window.scrollY'), 0, 'Annual price required scrolling')
-    await page.getByText('$29.99', { exact: true }).scrollIntoViewIfNeeded()
+    await page.getByText('29,99 US$', { exact: true }).scrollIntoViewIfNeeded()
     assert.equal(await page.evaluate('window.scrollY'), 0, 'Lifetime price required scrolling')
   })
 
@@ -54,12 +102,12 @@ test.group('Pro page, checkout return, and unbranded reader UI', (group) => {
     const page = await visit(route('pro_pages.show'))
 
     const annual = page.getByTestId('plan-card-annual')
-    await page.assertVisible(annual.getByText('$9.99', { exact: true }))
+    await page.assertVisible(annual.getByText('9,99 US$', { exact: true }))
     await page.assertVisible(annual.getByText('al año', { exact: true }))
     await page.assertVisible(annual.getByRole('button', { name: 'Elegir Pro Anual', exact: true }))
 
     const lifetime = page.getByTestId('plan-card-once')
-    await page.assertVisible(lifetime.getByText('$29.99', { exact: true }))
+    await page.assertVisible(lifetime.getByText('29,99 US$', { exact: true }))
     await page.assertVisible(lifetime.getByText('pago único', { exact: true }))
     await page.assertVisible(
       lifetime.getByRole('button', { name: 'Elegir Pro de por vida', exact: true })
@@ -112,7 +160,8 @@ test.group('Pro page, checkout return, and unbranded reader UI', (group) => {
     await page.assertVisible(page.getByTestId('pro-status-banner'))
     await page.assertVisible(page.getByTestId('pro-manage-billing-btn'))
 
-    await page.getByRole('button', { name: 'Log out', exact: true }).click()
+    await page.getByRole('button', { name: 'Account', exact: true }).click()
+    await page.getByRole('menuitem', { name: 'Log out', exact: true }).click()
     await page.waitForURL((url) => !url.pathname.endsWith('/pro'))
 
     await page.goBack()
@@ -164,7 +213,7 @@ test.group('Pro page, checkout return, and unbranded reader UI', (group) => {
     await page.assertVisible(page.getByTestId('checkout-return-banner'))
     await page.assertTextContains(
       page.getByTestId('checkout-return-banner'),
-      'Payment received — activating Pro'
+      'Waiting for Pro confirmation'
     )
 
     // Simulate the Polar webhook completing shortly after the browser returned to /zines

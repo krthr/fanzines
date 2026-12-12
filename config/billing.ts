@@ -4,6 +4,8 @@ import type { PolarEnvironment } from '../types/billing.js'
 const environment: PolarEnvironment = env.get('POLAR_ENVIRONMENT') ?? 'sandbox'
 
 const billingConfig = {
+  trustCloudflareHeaders: env.get('TRUST_CLOUDFLARE_HEADERS') ?? false,
+  pricingFile: new URL('../resources/pricing/pro.json', import.meta.url),
   provider: 'polar' as const,
   environment,
   apiBaseUrl:

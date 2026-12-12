@@ -30,6 +30,11 @@ test.group('PolarGatewayService', (group) => {
       email: 'maker@example.com',
       name: 'Ada Zine',
       productId: 'prod_annual_1',
+      prices: [
+        { currency: 'COP', amount: 1990000 },
+        { currency: 'USD', amount: 999 },
+      ],
+      customerIpAddress: '203.0.113.7',
       successUrl: 'https://fanzines.app/en/zines?checkout=success',
       locale: 'en',
     })
@@ -48,6 +53,14 @@ test.group('PolarGatewayService', (group) => {
     })
     assert.deepEqual(JSON.parse(String(calls[0].init?.body)), {
       products: ['prod_annual_1'],
+      currency: 'cop',
+      prices: {
+        prod_annual_1: [
+          { amount_type: 'fixed', price_currency: 'cop', price_amount: 1990000 },
+          { amount_type: 'fixed', price_currency: 'usd', price_amount: 999 },
+        ],
+      },
+      customer_ip_address: '203.0.113.7',
       external_customer_id: '42',
       customer_email: 'maker@example.com',
       customer_name: 'Ada Zine',
@@ -74,6 +87,7 @@ test.group('PolarGatewayService', (group) => {
       email: 'noname@example.com',
       name: null,
       productId: 'prod_once_1',
+      prices: [{ currency: 'USD', amount: 2999 }],
       successUrl: 'https://fanzines.app/zines?checkout=success',
       locale: 'es',
     })
@@ -135,6 +149,7 @@ test.group('PolarGatewayService', (group) => {
           email: 'a@example.com',
           name: null,
           productId: 'prod_once_1',
+          prices: [{ currency: 'USD', amount: 2999 }],
           successUrl: 'https://fanzines.app/zines',
           locale: 'es',
         }),
@@ -177,6 +192,7 @@ test.group('PolarGatewayService', (group) => {
           email: 'a@example.com',
           name: null,
           productId: 'prod_once_1',
+          prices: [{ currency: 'USD', amount: 2999 }],
           successUrl: 'https://fanzines.app/zines',
           locale: 'es',
         }),
@@ -202,6 +218,7 @@ test.group('PolarGatewayService', (group) => {
             email: 'a@example.com',
             name: null,
             productId: 'prod_once_1',
+            prices: [{ currency: 'USD', amount: 2999 }],
             successUrl: 'https://fanzines.app/zines',
             locale: 'es',
           }),
