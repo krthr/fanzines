@@ -11,7 +11,17 @@ import Guard from '~/utils/permissions.vue'
 
 const props = withDefaults(
   defineProps<{
-    active?: 'home' | 'zines' | 'templates' | 'guide' | 'pro' | 'legal' | 'auth' | 'error' | 'admin'
+    active?:
+      | 'home'
+      | 'zines'
+      | 'templates'
+      | 'guide'
+      | 'pro'
+      | 'legal'
+      | 'auth'
+      | 'error'
+      | 'admin'
+      | 'moderation'
     howHref?: string
     showNav?: boolean
     showAuth?: boolean
@@ -112,12 +122,23 @@ const showEditor = computed(() => !['home', 'templates', 'pro', 'zines'].include
                 >
                   {{ t('zines.quota.account') }}
                 </LocalizedLink>
+                <Guard for="admin.access">
+                  <Link
+                    route="admin_zines.index"
+                    class="ui-dropdown-item"
+                    role="menuitem"
+                    :aria-current="active === 'admin' ? 'page' : undefined"
+                    @click="close"
+                  >
+                    {{ t('zines.nav.admin') }}
+                  </Link>
+                </Guard>
                 <Guard for="admin.moderateZines">
                   <Link
                     route="admin_zine_publications.index"
                     class="ui-dropdown-item"
                     role="menuitem"
-                    :aria-current="active === 'admin' ? 'page' : undefined"
+                    :aria-current="active === 'moderation' ? 'page' : undefined"
                     @click="close"
                   >
                     {{ t('zines.nav.moderation') }}

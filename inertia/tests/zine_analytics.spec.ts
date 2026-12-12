@@ -79,8 +79,27 @@ test.group('zineAnalyticsClient', (group) => {
     assert.equal(fake.calls[0].method, 'init')
     const initConfig = fake.calls[0].args[1] as Record<string, unknown>
     assert.isUndefined(initConfig.bootstrap)
+    assert.isTrue(initConfig.mask_personal_data_properties)
+    assert.include(initConfig.custom_personal_data_properties as string[], 'q')
     assert.equal(initConfig.persistence, 'memory')
     assert.deepEqual(initConfig.tracing_headers, ['fanzines.app'])
+  })
+
+  test('does not send an admin search referrer to PostHog', async ({ assert }) => {
+    Object.defineProperty(window, 'document', {
+      value: { referrer: 'https://fanzines.app/admin/users?q=private%40example.org' },
+    })
+    Object.defineProperty(window.location, 'origin', { value: 'https://fanzines.app' })
+    const fake = createFakeBrowserPostHog()
+    initZineAnalytics({
+      projectToken: 'phc_test_token',
+      host: 'https://us.i.posthog.com',
+      loadClient: async () => fake as unknown as PostHog,
+    })
+    await Promise.resolve()
+    syncZineAnalyticsUser('10')
+    await Promise.resolve()
+    assert.isEmpty(fake.calls)
   })
 
   test('identifies on login, deduplicates, resets on account switch, and resets on logout', async ({
@@ -134,6 +153,8 @@ test.group('zineAnalyticsClient', (group) => {
     assert.equal(fake.calls[0].method, 'init')
     const initConfig = fake.calls[0].args[1] as Record<string, unknown>
     assert.isUndefined(initConfig.bootstrap)
+    assert.isTrue(initConfig.mask_personal_data_properties)
+    assert.include(initConfig.custom_personal_data_properties as string[], 'q')
   })
 
   test('bootstraps the new user when login occurs before posthog-js loads', async ({ assert }) => {

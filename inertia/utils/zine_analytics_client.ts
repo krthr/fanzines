@@ -85,6 +85,12 @@ export function resetZineAnalyticsClient() {
 export function initZineAnalytics(config?: PostHogClientConfig) {
   if (typeof window === 'undefined') return
 
+  // PostHog copies document.referrer verbatim, even when it masks the current URL.
+  if (window.document?.referrer) {
+    const referrer = new URL(window.document.referrer)
+    if (referrer.origin === window.location.origin && referrer.searchParams.has('q')) return
+  }
+
   if (typeof config?.projectToken === 'string') {
     runtimeToken = config.projectToken.trim()
   }
@@ -116,6 +122,9 @@ export function initZineAnalytics(config?: PostHogClientConfig) {
         defaults: '2026-08-30',
         autocapture: false,
         capture_pageview: 'history_change',
+        // Directory searches may contain email addresses or private draft titles.
+        mask_personal_data_properties: true,
+        custom_personal_data_properties: ['q'],
         persistence: 'memory',
         ...(currentUserId
           ? {

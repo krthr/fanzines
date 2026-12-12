@@ -118,6 +118,23 @@ router
 // External billing webhooks (CSRF-exempt, signature-verified)
 router.post('/webhooks/polar', [controllers.ReceivePolarWebhook]).use(polarWebhookThrottle)
 
+// Read-only administration. Moderation is a separate permission.
+router
+  .group(() => {
+    router.on('/').redirect('admin_zines.index')
+    router.get('/users', [controllers.AdminUsers, 'index'])
+    router.get('/fanzines', [controllers.AdminZines, 'index'])
+    router
+      .get('/fanzines/:id', [controllers.AdminZines, 'show'])
+      .where('id', router.matchers.number())
+    router
+      .get('/fanzines/:zine_id/assets/:sha256', [controllers.AdminZineAssets, 'show'])
+      .where('zine_id', router.matchers.number())
+      .where('sha256', SHA256_MATCHER)
+  })
+  .prefix('/admin')
+  .use([middleware.auth(), middleware.authorize('admin.access')])
+
 // Admin moderation
 router
   .group(() => {
