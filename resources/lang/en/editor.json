@@ -4,13 +4,13 @@
     "status": "A4 · 8 pages"
   },
   "steps": {
-    "label": "Steps to print",
+    "label": "Steps to export",
     "design": "Design",
     "review": "Review",
     "export": "Export",
     "print": "Print and fold",
     "digital": "Export PDF",
-    "social": "Publish carousel"
+    "social": "Export ZIP"
   },
   "topbar": {
     "undo": "Undo",
@@ -26,8 +26,7 @@
     "review": "Review",
     "backToDesign": "Back to editing",
     "download": "Download PDF",
-    "downloadDigital": "Download digital PDF",
-    "downloadZip": "Download ZIP"
+    "downloadDigital": "Download digital PDF"
   },
   "canvas": {
     "label": "Page",
@@ -544,7 +543,7 @@
     }
   },
   "review": {
-    "label": "Sheet review",
+    "label": "Review and export",
     "heading": "Review before you download",
     "format": "A4 landscape · 297 × 210 mm",
     "readerFormat": "Folded zine · 8 pages · 74 × 105 mm",
@@ -557,9 +556,12 @@
     "readingOrder": "Reading order is correct",
     "formatTitle": "Export format",
     "formatLabel": "Export format",
+    "downloadPrint": "Download A4 PDF",
+    "shareLink": "Share a link",
+    "signInToShare": "Sign in to share a link",
     "downloadZip": "Download ZIP (5 PNG)",
     "printFormatTitle": "Print & fold (A4)",
-    "printFormatHelp": "1 A4 sheet to cut and fold.",
+    "printFormatHelp": "One A4 PDF sheet to print, cut and fold.",
     "options": "Print options",
     "guides": "Cut and fold guides",
     "guidesHelp": "Thin lines that show where to cut.",
@@ -567,7 +569,7 @@
     "safeMarginHelp": "Keeps the printer from cropping your content.",
     "digital": {
       "title": "Digital PDF",
-      "help": "Right-side up in reading order, for screens and sharing.",
+      "help": "Read on screen in page order, as single pages or spreads.",
       "layoutLabel": "Digital PDF layout",
       "pages": "8 pages",
       "spreads": "5 spreads",
@@ -576,7 +578,7 @@
     },
     "social": {
       "title": "Social carousel (ZIP)",
-      "help": "5 PNG slides framed for Instagram and social posts.",
+      "help": "5 PNG slides in a ZIP for social posts.",
       "aspectLabel": "Slide ratio",
       "portrait": "4:5",
       "square": "1:1",

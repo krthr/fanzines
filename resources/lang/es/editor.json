@@ -4,13 +4,13 @@
     "status": "A4 · 8 pág."
   },
   "steps": {
-    "label": "Pasos para imprimir",
+    "label": "Pasos para exportar",
     "design": "Diseñar",
     "review": "Revisar",
     "export": "Exportar",
     "print": "Imprimir y doblar",
     "digital": "Exportar PDF",
-    "social": "Publicar carrusel"
+    "social": "Exportar ZIP"
   },
   "topbar": {
     "undo": "Deshacer",
@@ -26,8 +26,7 @@
     "review": "Revisar",
     "backToDesign": "Volver a editar",
     "download": "Descargar PDF",
-    "downloadDigital": "Descargar PDF digital",
-    "downloadZip": "Descargar ZIP"
+    "downloadDigital": "Descargar PDF digital"
   },
   "canvas": {
     "label": "Página",
@@ -544,7 +543,7 @@
     }
   },
   "review": {
-    "label": "Revisión del pliego",
+    "label": "Revisión y descarga",
     "heading": "Revisa antes de descargar",
     "format": "A4 horizontal · 297 × 210 mm",
     "readerFormat": "Fanzine doblado · 8 páginas · 74 × 105 mm",
@@ -557,9 +556,12 @@
     "readingOrder": "Orden de lectura correcto",
     "formatTitle": "Formato",
     "formatLabel": "Formato de descarga",
+    "downloadPrint": "Descargar PDF A4",
+    "shareLink": "Compartir enlace",
+    "signInToShare": "Iniciar sesión para compartir un enlace",
     "downloadZip": "Descargar ZIP (5 PNG)",
     "printFormatTitle": "Imprimir y doblar (A4)",
-    "printFormatHelp": "1 hoja A4 para cortar y doblar.",
+    "printFormatHelp": "Una hoja A4 en PDF para imprimir, cortar y doblar.",
     "options": "Opciones de impresión",
     "guides": "Guías de corte y doblez",
     "guidesHelp": "Líneas finas para saber dónde cortar.",
@@ -567,7 +569,7 @@
     "safeMarginHelp": "Evita que la impresora recorte el contenido.",
     "digital": {
       "title": "PDF digital",
-      "help": "Al derecho y en orden de lectura, para pantallas y compartir.",
+      "help": "Para leer en pantalla en orden, en páginas sueltas o dobles.",
       "layoutLabel": "Formato del PDF digital",
       "pages": "8 páginas",
       "spreads": "5 dobles",
@@ -576,7 +578,7 @@
     },
     "social": {
       "title": "Carrusel social (ZIP)",
-      "help": "5 diapositivas PNG listas para Instagram y redes.",
+      "help": "5 imágenes PNG en un ZIP para redes sociales.",
       "aspectLabel": "Proporción",
       "portrait": "4:5",
       "square": "1:1",
