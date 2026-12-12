@@ -8,6 +8,7 @@ export interface PostHogClientConfig {
   host?: string
   uiHost?: string
   initialUserId?: string | null
+  maskAdminSearch?: boolean
   loadClient?: () => Promise<PostHog>
 }
 
@@ -116,6 +117,9 @@ export function initZineAnalytics(config?: PostHogClientConfig) {
         defaults: '2026-08-30',
         autocapture: false,
         capture_pageview: 'history_change',
+        // Directory searches may contain email addresses or private draft titles.
+        mask_personal_data_properties: config?.maskAdminSearch ?? false,
+        custom_personal_data_properties: ['q'],
         persistence: 'memory',
         ...(currentUserId
           ? {

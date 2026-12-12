@@ -13,7 +13,12 @@ const LEGAL_ROUTES = new Set(['privacy', 'terms', 'localized.privacy', 'localize
 const TEMPLATES_ROUTES = new Set(['templates', 'localized.templates'])
 const GUIDE_ROUTES = new Set(['guide', 'localized.guide'])
 const PRO_ROUTES = new Set(['pro_pages.show', 'localized.pro_pages.show'])
-const ADMIN_ROUTES = new Set(['admin_zine_publications.index'])
+const ADMIN_ROUTES = new Set([
+  'admin_zine_publications.index',
+  'admin_users.index',
+  'admin_zines.index',
+  'admin_zines.show',
+])
 
 export default class InertiaMiddleware extends BaseInertiaMiddleware {
   share(ctx: HttpContext) {

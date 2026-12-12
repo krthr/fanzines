@@ -14,18 +14,11 @@ import ZineReaderPreview from '~/components/zine/zine_reader_preview.vue'
 import ZineToggle from '~/components/zine/zine_toggle.vue'
 import { useI18n } from '~/composables/use_i18n'
 import { useZineToast } from '~/composables/use_zine_toast'
-import type { ZineDocumentV1 } from '~/types/fanzine_file'
-import {
-  PAGE_IDS,
-  type PageId,
-  type PageStyle,
-  type ZineElement,
-  type ZineState,
-} from '~/types/zine'
+import type { ZineState } from '~/types/zine'
+import { useReaderDocument } from '~/composables/use_reader_document'
 import { savePendingCloudDraft } from '~/utils/cloud_handoff_idb'
 import { exportZinePdf } from '~/utils/export_pdf'
 import { exportZineToFanzineFile, packZineStateToBytes } from '~/utils/fanzine_browser'
-import { hydrateZineDocumentToState } from '~/utils/fanzine_format'
 import {
   EDITOR_FONTS_STYLESHEET_HREF,
   ensureFontStylesheet,
@@ -76,30 +69,7 @@ const robotsContent = computed(() =>
   props.publication.isIndexable ? 'index, follow' : 'noindex, nofollow'
 )
 
-const hydrated = computed(() => {
-  const doc = props.publication.document as ZineDocumentV1
-  const assetUrls = props.publication.assetUrls ?? {}
-  return hydrateZineDocumentToState(doc, (assetId) => {
-    const record = doc.assets?.[assetId]
-    return {
-      src: assetUrls[assetId] ?? '',
-      naturalWidth: record?.naturalWidth,
-      naturalHeight: record?.naturalHeight,
-    }
-  })
-})
-
-const elementsByPage = computed(() => {
-  const map = {} as Record<PageId, ZineElement[]>
-  for (const pageId of PAGE_IDS) {
-    map[pageId] = (hydrated.value.pageElementIds[pageId] ?? [])
-      .map((id) => hydrated.value.elements[id])
-      .filter((element): element is ZineElement => Boolean(element))
-  }
-  return map
-})
-
-const pageStyles = computed<Record<PageId, PageStyle>>(() => hydrated.value.pageStyles)
+const { hydrated, elementsByPage, pageStyles } = useReaderDocument(() => props.publication)
 
 watch(
   () => props.publication.publicId,

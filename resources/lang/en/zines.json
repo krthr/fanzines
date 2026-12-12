@@ -3,6 +3,7 @@
   "copyTitle": "{title} (copy)",
   "nav": {
     "myFanzines": "My fanzines",
+    "admin": "Admin",
     "moderation": "Moderation"
   },
   "page": {

@@ -21,5 +21,29 @@
       "takenDown": "Fanzine retirado",
       "restored": "Fanzine restaurado a despublicado"
     }
+  },
+  "search": "Buscar",
+  "clear": "Limpiar",
+  "view": "Ver",
+  "pagination": "Paginación",
+  "users": {
+    "title": "Usuarios",
+    "account": "Usuario",
+    "plan": "Plan",
+    "joined": "Registro",
+    "search": "Buscar por nombre o correo…",
+    "view": "Ver fanzines de {email}",
+    "empty": "No se encontraron usuarios.",
+    "viewZines": "Ver fanzines"
+  },
+  "catalog": {
+    "title": "Todos los fanzines",
+    "zine": "Fanzine",
+    "status": "Estado",
+    "updated": "Actualizado",
+    "search": "Buscar por título o correo…",
+    "view": "Ver {title}",
+    "empty": "No se encontraron fanzines.",
+    "preview": "Última versión guardada · Solo lectura"
   }
 }

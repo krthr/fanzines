@@ -5,7 +5,10 @@
 
 export const controllers = {
   Accounts: () => import('#controllers/accounts_controller'),
+  AdminUsers: () => import('#controllers/admin_users_controller'),
+  AdminZineAssets: () => import('#controllers/admin_zine_assets_controller'),
   AdminZinePublications: () => import('#controllers/admin_zine_publications_controller'),
+  AdminZines: () => import('#controllers/admin_zines_controller'),
   BillingCheckouts: () => import('#controllers/billing_checkouts_controller'),
   BillingPortalSessions: () => import('#controllers/billing_portal_sessions_controller'),
   ProPages: () => import('#controllers/pro_pages_controller'),

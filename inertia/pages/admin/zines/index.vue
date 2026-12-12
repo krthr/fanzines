@@ -5,6 +5,7 @@ import { Form, Link, useRouter } from '@adonisjs/inertia/vue'
 import type { Data } from '@generated/data'
 import type { Paginated } from '~/types'
 import FanzinesLayout from '~/layouts/fanzines.vue'
+import AdminNav from '~/components/admin/admin_nav.vue'
 import SiteHeader from '~/components/site_header.vue'
 import SiteFooter from '~/components/site_footer.vue'
 import Icon from '~/components/ui/icon.vue'
@@ -53,12 +54,12 @@ function applyFilters() {
   </Head>
 
   <div class="admin-page">
-    <SiteHeader active="admin" />
+    <SiteHeader active="moderation" />
 
     <main class="admin-main">
+      <AdminNav active="moderation" />
       <div class="admin-head">
         <div>
-          <p class="admin-kicker">{{ t('admin.zines.kicker') }}</p>
           <h1 class="admin-title">{{ t('admin.zines.title') }}</h1>
         </div>
 
@@ -209,7 +210,7 @@ function applyFilters() {
   max-width: 1120px;
   flex: 1;
   margin-inline: auto;
-  padding: 36px 28px 64px;
+  padding: 16px 28px 64px;
 }
 
 .admin-head {
@@ -220,14 +221,6 @@ function applyFilters() {
   gap: 16px;
   padding-bottom: 20px;
   border-bottom: 1px solid var(--mc-line);
-}
-
-.admin-kicker {
-  margin: 0 0 4px;
-  color: var(--mc-mat);
-  font-family: var(--mc-font-mono);
-  font-size: 12px;
-  text-transform: uppercase;
 }
 
 .admin-title {
