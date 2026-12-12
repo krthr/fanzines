@@ -42,6 +42,8 @@
     "error": "Não foi possível salvar neste navegador.",
     "conflict": "Outra aba alterou este rascunho. Baixe suas alterações antes de recarregar a página.",
     "leave": "Estas alterações não foram salvas neste navegador. Sair e perdê-las?",
+    "backupFailed": "Não foi possível criar uma cópia que você possa reabrir. Mantenha o rascunho e tente novamente.",
+    "checkDownload": "Confira se o arquivo .fanzine está nos seus downloads antes de descartar o rascunho.",
     "discard": "Recomeçar apagará este rascunho local, incluindo o título e as imagens. Baixe uma cópia .fanzine antes se quiser guardá-lo.",
     "start": "Descartar e recomeçar",
     "remix": "Substituir o rascunho salvo neste navegador por este remix?",

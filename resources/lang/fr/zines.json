@@ -42,6 +42,8 @@
     "error": "Échec de l’enregistrement dans ce navigateur.",
     "conflict": "Un autre onglet a modifié ce brouillon. Téléchargez vos modifications avant de recharger la page.",
     "leave": "Ces modifications ne sont pas enregistrées dans ce navigateur. Quitter et les perdre ?",
+    "backupFailed": "Impossible de créer une copie que vous pourrez rouvrir. Gardez le brouillon et réessayez.",
+    "checkDownload": "Avant de supprimer le brouillon, vérifiez que le fichier .fanzine figure dans vos téléchargements.",
     "discard": "Recommencer effacera ce brouillon local, son titre et ses images. Pour le conserver, téléchargez d’abord une copie .fanzine.",
     "start": "Supprimer et recommencer",
     "remix": "Remplacer le brouillon enregistré dans ce navigateur par ce remix ?",
