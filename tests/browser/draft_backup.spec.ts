@@ -1,4 +1,5 @@
 import { test } from '@japa/runner'
+import { openPhotoBackup } from '#tests/helpers/draft_backup'
 import { inspectFanzineArchive } from '#tests/helpers/fanzine_inspect'
 import { addPhoto } from '#tests/helpers/mobile_design_toolbar'
 
@@ -62,6 +63,7 @@ test.group('New fanzine backup', () => {
     await page.assertVisible(backup.and(focused))
     await Promise.all([page.waitForEvent('download'), page.keyboard.press('Enter')])
     await page.assertTextContains(dialog.getByRole('status'), 'Check that the .fanzine file')
+    await page.assertNotExists(page.getByText('Fanzine saved', { exact: true }))
     await page.assertVisible(backup.and(focused))
     await page.keyboard.press('Shift+Tab')
     await page.assertVisible(
@@ -76,25 +78,13 @@ test.group('New fanzine backup', () => {
     await page.assertInputValue(title, 'Unfinished')
   })
 
-  test('prevents discard during export and retries a failed image download in place', async ({
-    visit,
-    route,
-    assert,
-    browserContext,
-  }) => {
-    // Let Playwright interrupt the archive's asset fetch before the offline cache serves it.
-    await browserContext.route('**/sw.js*', (request) => request.abort())
-    const page = await visit(`${route('localized.editor', { locale: 'en' })}?template=photo-zine`)
-    await page.assertVisible(page.getByText('8 of 8 pages', { exact: true }))
-    await page.assertText(page.getByTestId('local-save-status'), 'Saved in this browser')
-    await page.getByTestId('editor-file-menu').click()
-    await page.getByRole('menuitem', { name: 'New fanzine', exact: true }).click()
-    const dialog = page.getByRole('dialog', { name: 'New fanzine', exact: true })
-    const backup = dialog.getByRole('button', { name: 'Download .fanzine backup', exact: true })
+  test('blocks discard until a stalled backup times out', async (ctx) => {
+    const { page, dialog, backup, photo } = await openPhotoBackup(ctx)
     const discard = dialog.getByRole('button', { name: 'Discard and start over', exact: true })
+    await page.clock.install()
     const release = Promise.withResolvers<void>()
     await page.route(
-      '**/images/templates/photo-sunlit.webp',
+      photo,
       async (request) => {
         await release.promise
         await request.abort()
@@ -103,31 +93,66 @@ test.group('New fanzine backup', () => {
     )
 
     try {
-      await Promise.all([
-        page.waitForRequest('**/images/templates/photo-sunlit.webp'),
-        backup.press('Enter'),
-      ])
+      await Promise.all([page.waitForRequest(photo), backup.press('Enter')])
       await page.assertDisabled(backup)
       await page.assertDisabled(discard)
       await page.keyboard.press('Enter')
       await page.keyboard.press('Escape')
       await page.keyboard.press('Tab')
       await page.assertVisible(backup.and(page.locator(':focus')))
+      await page.clock.fastForward(31_000)
+      await page.assertNotDisabled(discard)
+      await page.assertNotDisabled(backup)
+      await page.assertTextContains(dialog.getByRole('status'), 'Could not create a backup')
     } finally {
       release.resolve()
     }
-    await page.assertTextContains(
-      dialog.getByRole('status'),
-      'The editable file could not be generated'
-    )
-    await page.assertNotDisabled(discard)
+  })
+
+  test('retries a failed backup in place without duplicate notifications', async (ctx) => {
+    const { page, dialog, backup, photo } = await openPhotoBackup(ctx)
+    await page.route(photo, (request) => request.abort(), { times: 1 })
+    await backup.click()
+    await page.assertTextContains(dialog.getByRole('status'), 'Could not create a backup')
+    await page.assertNotExists(page.getByText('Could not save .fanzine', { exact: true }))
     const [download] = await Promise.all([page.waitForEvent('download'), backup.click()])
     const archive = inspectFanzineArchive(await download.path())
-    assert.isAbove(archive.assetPaths.length, 0)
-    assert.isTrue(archive.allHashesValid)
+    ctx.assert.isAbove(archive.assetPaths.length, 0)
+    ctx.assert.isTrue(archive.allHashesValid)
+    await page.assertTextContains(dialog.getByRole('status'), 'Check that the .fanzine file')
+  })
+
+  test('keeps the original pages when canceling after a failed backup', async (ctx) => {
+    const { page, dialog, backup, photo } = await openPhotoBackup(ctx)
+    await page.route(photo, (request) => request.abort(), { times: 1 })
+    await backup.click()
+    await page.assertTextContains(dialog.getByRole('status'), 'Could not create a backup')
     await dialog.getByRole('button', { name: 'Keep my zine', exact: true }).click()
     await page.assertNotExists(dialog)
     await page.assertVisible(page.getByText('8 of 8 pages', { exact: true }))
+  })
+
+  test('refuses to download a backup whose text box is too tall to reopen', async ({
+    visit,
+    route,
+    assert,
+  }) => {
+    const page = await visit(route('localized.editor', { locale: 'en' }))
+    await page.getByRole('button', { name: 'Text', exact: true }).click()
+    const text = page.getByLabel('Edit the zine text', { exact: true })
+    await text.fill('Line\n'.repeat(300))
+    await text.press('Control+Enter')
+    await page.assertText(page.getByTestId('local-save-status'), 'Saved in this browser')
+    await page.getByTestId('editor-file-menu').click()
+    await page.getByRole('menuitem', { name: 'New fanzine', exact: true }).click()
+    const dialog = page.getByRole('dialog', { name: 'New fanzine', exact: true })
+    const downloads: string[] = []
+    page.on('download', (file) => downloads.push(file.suggestedFilename()))
+    await dialog.getByRole('button', { name: 'Download .fanzine backup', exact: true }).click()
+    await page.assertTextContains(dialog.getByRole('status'), 'Could not create a backup')
+    await dialog.getByRole('button', { name: 'Keep my zine', exact: true }).click()
+    await page.assertVisible(page.getByText('1 of 8 pages', { exact: true }))
+    assert.isEmpty(downloads)
   })
 
   test('only discards a backed-up draft on explicit confirmation at {width}px')
@@ -154,6 +179,7 @@ test.group('New fanzine backup', () => {
       await dialog.getByRole('button', { name: 'Discard and start over', exact: true }).click()
       await page.assertNotExists(dialog)
       await page.assertVisible(page.getByRole('button', { name: 'Start blank', exact: true }))
+      await page.assertNotExists(page.getByTestId('local-save-status'))
       await page.reload()
       await page.setViewportSize({ width: 1280, height: 800 })
       await page.assertInputValue(title, '')

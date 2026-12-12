@@ -107,13 +107,16 @@ async function rasterizeImageSrc(
   }
 }
 
-async function fetchRawBrowserAssetBytes(src: string): Promise<Uint8Array<ArrayBuffer>> {
+async function fetchRawBrowserAssetBytes(
+  src: string,
+  signal?: AbortSignal
+): Promise<Uint8Array<ArrayBuffer>> {
   if (src.startsWith('data:')) {
     return decodeDataUrl(src)
   }
 
   if (src.startsWith('blob:')) {
-    const response = await fetch(src)
+    const response = await fetch(src, { signal })
     if (!response.ok) {
       throw new FanzineFileError('INVALID_ASSET', 'Could not read local image blob')
     }
@@ -132,7 +135,7 @@ async function fetchRawBrowserAssetBytes(src: string): Promise<Uint8Array<ArrayB
     throw new FanzineFileError('INVALID_ASSET', 'External image URLs cannot be bundled')
   }
 
-  const response = await fetch(resolvedUrl.href, { credentials: 'same-origin' })
+  const response = await fetch(resolvedUrl.href, { credentials: 'same-origin', signal })
   if (!response.ok) {
     throw new FanzineFileError(
       'INVALID_ASSET',
@@ -143,8 +146,11 @@ async function fetchRawBrowserAssetBytes(src: string): Promise<Uint8Array<ArrayB
   return new Uint8Array(await response.arrayBuffer())
 }
 
-export async function resolveBrowserAssetBytes(src: string): Promise<Uint8Array<ArrayBuffer>> {
-  const rawBytes = await fetchRawBrowserAssetBytes(src)
+export async function resolveBrowserAssetBytes(
+  src: string,
+  signal?: AbortSignal
+): Promise<Uint8Array<ArrayBuffer>> {
+  const rawBytes = await fetchRawBrowserAssetBytes(src, signal)
   const mime = detectImageMime(rawBytes)
   if (mime === 'image/jpeg' && hasNonDefaultJpegOrientation(rawBytes)) {
     return rasterizeImageSrc(src, 'image/jpeg', 0.92)
@@ -226,7 +232,7 @@ export type ExportFanzineResult = {
 
 export async function packZineStateToBytes(
   state: ZineState,
-  options: { locale?: string } = {}
+  options: { locale?: string; signal?: AbortSignal } = {}
 ): Promise<{
   bytes: Uint8Array<ArrayBuffer>
   filename: string
@@ -239,12 +245,17 @@ export async function packZineStateToBytes(
   }
 
   const preview = await renderCoverPreview(state)
-  const pkg = await serializeZineStateToDocument(state, resolveBrowserAssetBytes, {
-    title: state.documentMeta?.title,
-    createdAt: state.documentMeta?.createdAt,
-    locale: options.locale,
-    preview,
-  })
+  options.signal?.throwIfAborted()
+  const pkg = await serializeZineStateToDocument(
+    state,
+    (src) => resolveBrowserAssetBytes(src, options.signal),
+    {
+      title: state.documentMeta?.title,
+      createdAt: state.documentMeta?.createdAt,
+      locale: options.locale,
+      preview,
+    }
+  )
   const archiveBytes = await packFanzineArchive(pkg)
   const filename = buildFanzineFilename(pkg.document.metadata.title)
 
@@ -257,11 +268,36 @@ export async function packZineStateToBytes(
   }
 }
 
+async function prepareDraftBackup(state: ZineState, locale?: string) {
+  // A stalled cover render or image request must not lock the confirmation indefinitely.
+  const controller = new AbortController()
+  let timer: number | undefined
+  const timeout = new Promise<never>((_, reject) => {
+    timer = window.setTimeout(() => {
+      controller.abort()
+      reject(controller.signal.reason)
+    }, 30_000)
+  })
+  try {
+    const packed = await Promise.race([
+      packZineStateToBytes(state, { locale, signal: controller.signal }),
+      timeout,
+    ])
+    // Check the actual bytes against the importer's document and archive limits before discard.
+    await Promise.race([unpackFanzineArchive(packed.bytes), timeout])
+    return packed
+  } finally {
+    window.clearTimeout(timer)
+  }
+}
+
 export async function exportZineToFanzineFile(
   state: ZineState,
-  options: { locale?: string; filename?: string } = {}
+  options: { locale?: string; filename?: string; beforeDiscard?: boolean } = {}
 ): Promise<ExportFanzineResult> {
-  const packed = await packZineStateToBytes(state, { locale: options.locale })
+  const packed = options.beforeDiscard
+    ? await prepareDraftBackup(state, options.locale)
+    : await packZineStateToBytes(state, { locale: options.locale })
   const filename = options.filename ?? packed.filename
 
   triggerBlobDownload(new Blob([packed.bytes], { type: FANZINE_MIME_TYPE }), filename)

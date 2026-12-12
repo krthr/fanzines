@@ -664,7 +664,7 @@ function preventDefaultFileDrop(event: DragEvent) {
 }
 
 function downloadDraftBackup() {
-  return exportFanzine('local_recovery', { silent: true })
+  return exportFanzine('local_recovery', { beforeDiscard: true })
 }
 
 function confirmReset() {

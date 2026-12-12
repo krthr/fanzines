@@ -111,7 +111,7 @@ function cancel() {
           :class="{ 'sr-only': backupResult === undefined, 'is-error': backupResult === false }"
         >
           <template v-if="backupResult !== undefined">
-            {{ t(backupResult ? 'zines.local.checkDownload' : 'editor.file.errors.exportFailed') }}
+            {{ t(backupResult ? 'zines.local.checkDownload' : 'zines.local.backupFailed') }}
           </template>
         </p>
         <button type="button" class="ed-btn-line" :disabled="props.busy" @click="cancel">

@@ -42,6 +42,7 @@
     "error": "Couldn’t save in this browser.",
     "conflict": "Another tab changed this draft. Download your edits before reloading.",
     "leave": "These changes aren’t saved in this browser. Leave and lose them?",
+    "backupFailed": "Could not create a backup you can reopen. Keep your draft and try again.",
     "checkDownload": "Check that the .fanzine file is in your downloads before discarding this draft.",
     "discard": "Starting over will delete this local draft, including its title and images. Download a .fanzine copy first if you want to keep it.",
     "start": "Discard and start over",
