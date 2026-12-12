@@ -11,21 +11,12 @@ const SHA_B = 'b'.repeat(64)
 
 test.group('cloudAssetUrls', () => {
   test('rewrites draft asset URLs from any earlier zine ID to the target zine ID', ({ assert }) => {
-    assert.equal(
-      rewriteCloudAssetUrl(`/zines/10/assets/${SHA_A}`, 42),
-      `/zines/42/assets/${SHA_A}`
-    )
-    assert.equal(
-      rewriteCloudAssetUrl(`/zines/10/assets/${SHA_A}`, 43),
-      `/zines/43/assets/${SHA_A}`
-    )
+    assert.equal(rewriteCloudAssetUrl(`/zines/10/assets/${SHA_A}`, 42), `/zines/42/assets/${SHA_A}`)
+    assert.equal(rewriteCloudAssetUrl(`/zines/10/assets/${SHA_A}`, 43), `/zines/43/assets/${SHA_A}`)
   })
 
   test('leaves same-ID, malformed, and non-draft asset URLs unchanged', ({ assert }) => {
-    assert.equal(
-      rewriteCloudAssetUrl(`/zines/10/assets/${SHA_A}`, 10),
-      `/zines/10/assets/${SHA_A}`
-    )
+    assert.equal(rewriteCloudAssetUrl(`/zines/10/assets/${SHA_A}`, 10), `/zines/10/assets/${SHA_A}`)
     assert.equal(
       rewriteCloudAssetUrl(`/zines/abc/assets/${SHA_A}`, 42),
       `/zines/abc/assets/${SHA_A}`
@@ -159,7 +150,9 @@ test.group('cloudAssetUrls', () => {
     assert.strictEqual(elements.text, originalText)
   })
 
-  test('rewrites matching keys in syncedSrcToAsset while preserving other entries', ({ assert }) => {
+  test('rewrites matching keys in syncedSrcToAsset while preserving other entries', ({
+    assert,
+  }) => {
     const infoA = { sha256: SHA_A }
     const infoBlob = { sha256: SHA_B }
     const synced = new Map([

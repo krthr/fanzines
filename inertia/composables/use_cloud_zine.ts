@@ -531,8 +531,7 @@ export function useCloudZine() {
         let rewroteSnapshotAssets = false
         const savedAssetIds = new Set(Object.keys(doc.assets))
         if (savedAssetIds.size > 0) {
-          const rewriteUrl = (src: string) =>
-            rewriteCloudAssetUrl(src, json.data.id, savedAssetIds)
+          const rewriteUrl = (src: string) => rewriteCloudAssetUrl(src, json.data.id, savedAssetIds)
           rewriteImageSrcs(rewriteUrl)
           const replacedInSnapshot = rewriteElementsImageSrcs(snapshot.elements, rewriteUrl)
           rewriteSyncedAssetUrls(syncedSrcToAsset, rewriteUrl)

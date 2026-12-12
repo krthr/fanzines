@@ -1427,7 +1427,7 @@ test.group('Cloud drafts and shareable digital zines', (group) => {
 
     const deleteRes = await browserContext.request.delete(
       urlFor.delete('zines.destroy', { id: original.data.id }).url,
-      { headers }
+      { headers, maxRedirects: 0 }
     )
     assert.isBelow(deleteRes.status(), 400)
     await db.assertMissing('zines', { id: original.data.id })
@@ -1516,7 +1516,7 @@ test.group('Cloud drafts and shareable digital zines', (group) => {
 
     const deleteRes = await browserContext.request.delete(
       urlFor.delete('zines.destroy', { id: original.data.id }).url,
-      { headers }
+      { headers, maxRedirects: 0 }
     )
     assert.isBelow(deleteRes.status(), 400)
     await db.assertMissing('zines', { id: original.data.id })
