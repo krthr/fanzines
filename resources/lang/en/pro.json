@@ -6,10 +6,9 @@
     "imageAlt": "Fanzines Pro plans laid out on the fanzines.app cutting mat"
   },
   "hero": {
-    "eyebrow": "FANZINES PRO · SUPPORT OPEN-SOURCE FANZINES",
-    "title": "The editor stays free.\nPro grows your archive.",
-    "lede": "Print A4 sheets, export digital PDFs, and build social carousels for free. Upgrade to Pro for roomy cloud storage, an unbranded public reader, and a direct way to keep Fanzines independent.",
-    "openSourceNote": "100% open source · zero lock-in · your zines stay yours"
+    "eyebrow": "FANZINES PRO",
+    "title": "More space for your zines",
+    "lede": "The editor and all exports are free. With Pro, save up to 200 zines and share them in an unbranded reader."
   },
   "statusBanner": {
     "activeAnnual": "You are on Fanzines Pro Annual",
@@ -24,55 +23,50 @@
   "tiers": {
     "free": {
       "name": "Free",
-      "badge": "Forever",
       "price": "$0",
       "period": "forever",
-      "description": "Everything you need to design, print, and share your first issues.",
-      "features": {
-        "editor": "Full print & digital editor (8-page A4 sheet)",
-        "exports": "All exports included: A4 PDF, digital PDF, PNGs & .fanzine",
-        "zines": "10 cloud fanzines (all publishable)",
-        "storage": "50 MB cloud image storage"
-      },
       "ctaGuest": "Open the editor",
       "ctaCurrent": "Your current plan",
       "ctaActive": "Included in your account"
     },
     "annual": {
       "name": "Pro Annual",
-      "badge": "More room",
       "price": "$9.99",
-      "period": "/ year",
-      "description": "For regular zine makers who want a larger archive and a clean reader.",
-      "features": {
-        "zines": "200 cloud fanzines",
-        "storage": "1 GB cloud image storage",
-        "unbranded": "Unbranded public reader (no “Made with fanzines.app” badge)",
-        "support": "Directly supports open-source Fanzines"
-      },
+      "period": "per year",
       "ctaStart": "Choose Pro Annual",
       "ctaGuest": "Sign up to go Pro",
       "ctaCurrent": "Current plan",
       "ctaProcessing": "Opening checkout…"
     },
     "once": {
-      "name": "Pro Once",
-      "badge": "One-time",
+      "name": "Pro Lifetime",
       "price": "$29.99",
-      "period": "once",
-      "description": "Everything in Pro with a single payment and no recurring subscription.",
-      "features": {
-        "everything": "Everything in Pro Annual (200 fanzines, 1 GB, unbranded reader)",
-        "oneTime": "One-time payment, lifetime access",
-        "noRenewal": "Never renews, never expires",
-        "support": "Directly supports Fanzines for the long run"
-      },
-      "ctaStart": "Choose Pro Once",
-      "ctaUpgrade": "Upgrade to Lifetime ($29.99 once)",
+      "period": "one-time payment",
+      "ctaStart": "Choose Pro Lifetime",
       "ctaGuest": "Sign up to buy Lifetime",
       "ctaCurrent": "Lifetime access active",
       "ctaProcessing": "Opening checkout…"
     }
+  },
+  "comparison": {
+    "title": "Features",
+    "pro": "Both Pro plans",
+    "zines": {
+      "label": "Cloud zines",
+      "free": "10",
+      "pro": "200"
+    },
+    "storage": {
+      "label": "Image storage",
+      "free": "50 MB",
+      "pro": "1 GB"
+    },
+    "reader": {
+      "label": "Public reader",
+      "free": "Branded",
+      "pro": "Unbranded"
+    },
+    "note": "Both Pro plans support the development of Fanzines, an open-source project."
   },
   "promise": {
     "eyebrow": "ZERO LOCK-IN",
@@ -106,7 +100,7 @@
       },
       "upgradeLifetime": {
         "question": "Can I switch from Pro Annual to Lifetime?",
-        "answer": "Yes. You can buy Pro Once right from this page at any time. Remember to cancel your annual renewal in the billing portal if you no longer need it."
+        "answer": "Yes. You can buy Pro Lifetime right from this page at any time. Remember to cancel your annual renewal in the billing portal if you no longer need it."
       },
       "unbrandedReader": {
         "question": "What changes on the unbranded public reader?",

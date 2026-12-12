@@ -28,6 +28,44 @@ test.group('Pro page, checkout return, and unbranded reader UI', (group) => {
     await page.assertNotExists(page.getByTestId('pro-manage-billing-btn'))
   })
 
+  test('guests can compare both Pro prices without scrolling on a phone', async ({
+    visit,
+    route,
+    assert,
+  }) => {
+    const page = await visit(route('pro_pages.show'))
+    await page.setViewportSize({ width: 390, height: 844 })
+    await page.evaluate('document.fonts.ready')
+
+    await page.getByText('$9.99', { exact: true }).scrollIntoViewIfNeeded()
+    assert.equal(await page.evaluate('window.scrollY'), 0, 'Annual price required scrolling')
+    await page.getByText('$29.99', { exact: true }).scrollIntoViewIfNeeded()
+    assert.equal(await page.evaluate('window.scrollY'), 0, 'Lifetime price required scrolling')
+  })
+
+  test('pairs each Pro price and billing period with its plan choice for a Free account', async ({
+    visit,
+    route,
+    browserContext,
+  }) => {
+    // WebKit rejects the port in the default Japa session cookie domain.
+    await browserContext.initiateSession({ domain: process.env.HOST })
+    await browserContext.loginAs(await UserFactory.create())
+    const page = await visit(route('pro_pages.show'))
+
+    const annual = page.getByTestId('plan-card-annual')
+    await page.assertVisible(annual.getByText('$9.99', { exact: true }))
+    await page.assertVisible(annual.getByText('al año', { exact: true }))
+    await page.assertVisible(annual.getByRole('button', { name: 'Elegir Pro Anual', exact: true }))
+
+    const lifetime = page.getByTestId('plan-card-once')
+    await page.assertVisible(lifetime.getByText('$29.99', { exact: true }))
+    await page.assertVisible(lifetime.getByText('pago único', { exact: true }))
+    await page.assertVisible(
+      lifetime.getByRole('button', { name: 'Elegir Pro de por vida', exact: true })
+    )
+  })
+
   test('shows status banner and Manage billing on /en/pro for a lapsed Polar subscriber', async ({
     visit,
     route,

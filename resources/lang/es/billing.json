@@ -12,8 +12,8 @@
   "actions": {
     "upgradeToPro": "Pasar a Pro",
     "manageBilling": "Gestionar facturación",
-    "upgradeToLifetime": "Pasar a de por vida ($29.99)",
-    "lifetimeShort": "Pasar a de por vida",
+    "upgradeToLifetime": "Pasar a Pro de por vida ($29.99)",
+    "lifetimeShort": "Pasar a Pro de por vida",
     "refreshStatus": "Actualizar estado"
   },
   "checkout": {
