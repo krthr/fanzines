@@ -15,7 +15,6 @@
   "topbar": {
     "undo": "Deshacer",
     "redo": "Rehacer",
-    "save": "Guardar",
     "addText": "Texto",
     "addImage": "Imagen",
     "addShape": "Forma",
@@ -676,8 +675,8 @@
     "open": "Abrir .fanzine…",
     "save": "Guardar .fanzine",
     "saveEditable": "Guardar .fanzine editable",
-    "exportSuccess": "Fanzine guardado",
-    "exportSuccessDescription": "Se descargó {filename}. Ábrelo cuando quieras para seguir editando.",
+    "exportSuccess": "Descarga iniciada",
+    "exportSuccessDescription": "Busca {filename} en tus descargas. Ábrelo para seguir editando.",
     "importSuccess": "Se abrió {name}",
     "importSuccessDescription": "Las 8 páginas están listas para editar.",
     "importSuccessUndoDescription": "Se cargaron las 8 páginas. Deshaz para recuperar lo que tenías.",

@@ -44,23 +44,28 @@
     "leave": "Estos cambios no se han guardado en este navegador. ¿Salir y perderlos?",
     "discard": "Si empiezas de nuevo, borrarás este borrador local, con su título e imágenes. Descarga antes una copia .fanzine si quieres conservarlo.",
     "start": "Descartar y empezar de nuevo",
-    "remix": "¿Reemplazar el borrador guardado en este navegador por esta remezcla?"
+    "remix": "¿Reemplazar el borrador guardado en este navegador por esta remezcla?",
+    "retry": "Reintentar en el navegador",
+    "only": "Cambios guardados solo en este navegador."
   },
   "saveStatus": {
     "saved": "Guardado",
     "saving": "Guardando…",
     "unsaved": "Sin guardar",
     "error": "Error al guardar",
-    "conflict": "Conflicto"
+    "conflict": "Conflicto",
+    "cloud": "Nube",
+    "copy": "Copia en la nube"
   },
   "recovery": {
-    "paused": "Guardado automático en pausa. Reintenta o guarda una copia editable aquí.",
-    "imageLimit": "No queda espacio para imágenes. Quita las imágenes nuevas o libera espacio y vuelve a intentarlo.",
-    "draftLimit": "Has alcanzado el límite de borradores. Elimina otro borrador y vuelve a intentarlo.",
+    "paused": "Guardado automático en pausa",
+    "imageLimit": "Sin espacio para imágenes. Quita imágenes nuevas o libera espacio y vuelve a intentarlo.",
+    "draftLimit": "Límite de borradores alcanzado. Libera espacio y vuelve a intentarlo.",
     "manage": "Gestionar espacio",
     "resolve": "Resolver conflicto",
     "navigationFailed": "No se pudo abrir la página. Tu borrador sigue abierto.",
-    "leave": "Tus cambios no se han guardado en la nube. ¿Quieres salir y perderlos?"
+    "leave": "Tus cambios no se han guardado en la nube. ¿Quieres salir y perderlos?",
+    "backup": "Descarga una copia antes de salir."
   },
   "actions": {
     "newFanzine": "Nuevo fanzine",
@@ -69,7 +74,7 @@
     "saveNow": "Guardar ahora",
     "saveCopy": "Guardar como copia",
     "signInToSave": "Iniciar sesión para guardar",
-    "retrySave": "Reintentar",
+    "retrySave": "Reintentar en la nube",
     "share": "Compartir",
     "rename": "Renombrar",
     "duplicate": "Duplicar",
@@ -80,7 +85,9 @@
     "close": "Cerrar",
     "saveName": "Guardar nombre",
     "confirmDelete": "Eliminar fanzine",
-    "more": "Más opciones"
+    "more": "Más opciones",
+    "retryCopy": "Reintentar copia",
+    "saveOriginal": "Guardar en el original"
   },
   "renameModal": {
     "title": "Renombrar fanzine",
@@ -131,8 +138,8 @@
     }
   },
   "toast": {
-    "savedNew": "Guardado en tus fanzines",
-    "saved": "Borrador guardado"
+    "savedNew": "Versión creada en la nube",
+    "saved": "Versión actualizada en la nube"
   },
   "flash": {
     "created": "Fanzine guardado en tu cuenta",

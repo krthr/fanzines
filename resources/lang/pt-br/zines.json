@@ -44,23 +44,28 @@
     "leave": "Estas alterações não foram salvas neste navegador. Sair e perdê-las?",
     "discard": "Recomeçar apagará este rascunho local, incluindo o título e as imagens. Baixe uma cópia .fanzine antes se quiser guardá-lo.",
     "start": "Descartar e recomeçar",
-    "remix": "Substituir o rascunho salvo neste navegador por este remix?"
+    "remix": "Substituir o rascunho salvo neste navegador por este remix?",
+    "retry": "Tentar de novo no navegador",
+    "only": "Alterações salvas apenas neste navegador."
   },
   "saveStatus": {
     "saved": "Salvo",
     "saving": "Salvando…",
     "unsaved": "Não salvo",
     "error": "Falha ao salvar",
-    "conflict": "Conflito"
+    "conflict": "Conflito",
+    "cloud": "Nuvem",
+    "copy": "Cópia na nuvem"
   },
   "recovery": {
-    "paused": "Salvamento automático pausado. Tente de novo ou salve uma cópia editável aqui.",
-    "imageLimit": "O espaço para imagens acabou. Remova as novas imagens ou libere espaço e tente novamente.",
-    "draftLimit": "Limite de rascunhos atingido. Exclua outro rascunho e tente novamente.",
+    "paused": "Salvamento automático em pausa",
+    "imageLimit": "Sem espaço para imagens. Remova as novas imagens ou libere espaço e tente de novo.",
+    "draftLimit": "Limite de rascunhos atingido. Libere espaço e tente de novo.",
     "manage": "Gerenciar espaço",
     "resolve": "Resolver conflito",
     "navigationFailed": "Não foi possível abrir a página. Seu rascunho continua aberto.",
-    "leave": "Suas alterações não foram salvas na nuvem. Quer sair e perder essas alterações?"
+    "leave": "Suas alterações não foram salvas na nuvem. Quer sair e perder essas alterações?",
+    "backup": "Baixe uma cópia antes de sair."
   },
   "actions": {
     "newFanzine": "Novo fanzine",
@@ -69,7 +74,7 @@
     "saveNow": "Salvar agora",
     "saveCopy": "Salvar como cópia",
     "signInToSave": "Entrar para salvar na nuvem",
-    "retrySave": "Tentar novamente",
+    "retrySave": "Tentar de novo na nuvem",
     "share": "Compartilhar",
     "rename": "Renomear",
     "duplicate": "Duplicar",
@@ -80,7 +85,9 @@
     "close": "Fechar",
     "saveName": "Salvar nome",
     "confirmDelete": "Excluir fanzine",
-    "more": "Mais opções"
+    "more": "Mais opções",
+    "retryCopy": "Tentar copiar de novo",
+    "saveOriginal": "Salvar no original"
   },
   "renameModal": {
     "title": "Renomear fanzine",
@@ -131,8 +138,8 @@
     }
   },
   "toast": {
-    "savedNew": "Salvo em seus fanzines",
-    "saved": "Rascunho salvo"
+    "savedNew": "Versão criada na nuvem",
+    "saved": "Versão atualizada na nuvem"
   },
   "flash": {
     "created": "Fanzine salvo na sua conta",

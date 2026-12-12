@@ -15,7 +15,6 @@
   "topbar": {
     "undo": "Annuler",
     "redo": "Rétablir",
-    "save": "Enregistrer",
     "addText": "Texte",
     "addImage": "Image",
     "addShape": "Forme",
@@ -676,8 +675,8 @@
     "open": "Ouvrir .fanzine…",
     "save": "Enregistrer .fanzine",
     "saveEditable": "Enregistrer .fanzine modifiable",
-    "exportSuccess": "Fanzine enregistré",
-    "exportSuccessDescription": "{filename} téléchargé. Ouvrez-le à tout moment pour continuer l'édition.",
+    "exportSuccess": "Téléchargement lancé",
+    "exportSuccessDescription": "Cherchez {filename} dans vos téléchargements. Rouvrez ce fichier pour continuer à le modifier.",
     "importSuccess": "{name} ouvert",
     "importSuccessDescription": "Les 8 pages sont prêtes à être modifiées.",
     "importSuccessUndoDescription": "Les 8 pages ont été chargées. Annulez pour retrouver votre travail.",

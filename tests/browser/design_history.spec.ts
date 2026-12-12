@@ -28,7 +28,7 @@ test.group('Canvas history', (group) => {
     await page.assertNotDisabled(undo)
 
     await page.setViewportSize({ width: 768, height: 1024 })
-    const save = page.getByRole('button', { name: 'Save .fanzine', exact: true })
+    const save = page.getByRole('button', { name: 'Download .fanzine', exact: true })
     await page.assertNotDisabled(save)
     await redo.click()
     await page.assertDisabled(save)

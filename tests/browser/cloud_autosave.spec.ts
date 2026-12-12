@@ -40,16 +40,17 @@ test.group('Cloud autosave recovery', (group) => {
     const text = page.getByLabel('Edit the zine text', { exact: true })
     await text.fill('Offline artwork')
     await text.press('Control+Enter')
-    await page.assertText(status, 'Unsaved')
+    await page.assertVisible(page.getByRole('status').filter({ hasText: 'Cloud · Unsaved' }))
     await page.assertText(status, 'Saving…')
     connection.resolve()
     await page.assertText(status, 'Save failed')
+    await page.assertVisible(page.getByRole('status').filter({ hasText: 'Autosave paused' }))
     await page.setViewportSize({ width: 1280, height: 800 })
     await title.fill('Edited after failure')
     await page.setViewportSize({ width: 320, height: 568 })
     const [download] = await Promise.all([
       page.waitForEvent('download'),
-      page.getByRole('button', { name: 'Save .fanzine', exact: true }).click(),
+      page.getByRole('button', { name: 'Download .fanzine backup', exact: true }).click(),
     ])
     const archive = inspectFanzineArchive(await download.path())
     ctx.assert.equal(archive.manifest.title, 'Edited after failure')
@@ -61,8 +62,8 @@ test.group('Cloud autosave recovery', (group) => {
     const { page, title, status } = await openFailedDraft(ctx)
     await title.fill('Edited after failure')
     await page.setViewportSize({ width: 320, height: 568 })
-    // The mobile toolbar icon shares the recovery button's accessible name.
-    await page.getByText('Retry save', { exact: true }).click()
+    await page.assertNotExists(page.getByRole('button', { name: 'Save to cloud', exact: true }))
+    await page.getByRole('button', { name: 'Retry cloud save', exact: true }).click()
     await page.assertText(status, 'Saved')
     await page.setViewportSize({ width: 1280, height: 800 })
     await page.reload()
@@ -107,7 +108,7 @@ test.group('Cloud autosave recovery', (group) => {
     ctx.assert.equal(dialog.type(), 'confirm')
     await page.assertPath(editorPath)
     await page.assertInputValue(title, 'Keep this title')
-    await page.getByRole('button', { name: 'Retry save', exact: true }).click()
+    await page.getByRole('button', { name: 'Retry cloud save', exact: true }).click()
     await page.assertText(status, 'Saved')
     await page.goForward()
     await page.assertPath(home)
@@ -238,10 +239,15 @@ test.group('Cloud autosave recovery', (group) => {
       .click()
     await page.getByTestId('editor-file-menu').click()
     await page.getByRole('menuitem', { name: 'Save as new copy', exact: true }).click()
-    await page.assertText(page.getByTestId('cloud-save-status'), 'Save failed')
+    await page.assertVisible(
+      page.getByRole('status').filter({ hasText: 'Cloud copy · Draft limit reached' })
+    )
     const title = page.getByTestId('editor-title-input')
     await title.fill('Updated original')
-    await title.press('Control+s')
+    await page.setViewportSize({ width: 390, height: 844 })
+    await page.getByRole('button', { name: 'More options', exact: true }).click()
+    await page.getByRole('menuitem', { name: 'Save to original', exact: true }).click()
+    await page.setViewportSize({ width: 1280, height: 800 })
     await page.assertText(page.getByTestId('cloud-save-status'), 'Saved')
     await page.reload()
     await page.assertInputValue(title, 'Updated original')
@@ -280,7 +286,9 @@ test.group('Cloud autosave recovery', (group) => {
     await title.press('Control+s')
     await page.route('**/zines', (request) => request.abort('connectionfailed'), { times: 1 })
     await page.getByRole('button', { name: 'Save my edits as a copy', exact: true }).click()
-    await page.getByRole('button', { name: 'Retry save', exact: true }).click()
+    await page.setViewportSize({ width: 390, height: 844 })
+    await page.getByRole('button', { name: 'Retry copy', exact: true }).click()
+    await page.setViewportSize({ width: 1280, height: 800 })
     await page.assertText(page.getByTestId('cloud-save-status'), 'Saved')
     await page.getByTestId('editor-file-menu').click()
     await page.getByRole('menuitem', { name: 'My fanzines', exact: true }).click()
@@ -298,7 +306,9 @@ test.group('Cloud autosave recovery', (group) => {
     await page.getByLabel('Edit the zine text', { exact: true }).fill('Sign-in draft')
     await page.route('**/zines', (request) => request.abort('connectionfailed'), { times: 1 })
     await page.getByTestId('editor-cloud-save-btn').click()
-    await page.getByRole('button', { name: 'Retry save', exact: true }).click()
+    await page.assertVisible(page.getByText('Download a backup before leaving.', { exact: true }))
+    await page.assertNotExists(page.getByTestId('local-save-status'))
+    await page.getByRole('button', { name: 'Retry cloud save', exact: true }).click()
     await page.assertText(page.getByTestId('cloud-save-status'), 'Saved')
     const fresh = await visit(route('localized.editor', { locale: 'en' }))
     await fresh.setViewportSize({ width: 1440, height: 900 })
@@ -318,6 +328,34 @@ test.group('Cloud autosave recovery', (group) => {
       fresh.getByLabel('Edit the zine text', { exact: true }),
       'Sign-in draft'
     )
+  })
+
+  test('reports only a confirmed browser copy when a phone hits the cloud draft limit', async ({
+    visit,
+    route,
+    browserContext,
+    assert,
+  }) => {
+    const user = await UserFactory.create()
+    await seedDraftZinesForUser(user, 10)
+    await browserContext.loginAs(user)
+    const page = await visit(route('localized.editor', { locale: 'en' }))
+    await page.setViewportSize({ width: 390, height: 844 })
+    await page.getByRole('button', { name: '+ Text', exact: true }).click()
+    await page.getByLabel('Edit the zine text', { exact: true }).fill('Pocket edition')
+    const save = page.getByRole('button', { name: 'Save to cloud', exact: true })
+    await save.click()
+    const status = page.getByRole('status').filter({ hasText: 'Cloud · Draft limit reached' })
+    await page.assertTextContains(status, 'Changes saved only in this browser.')
+    await page.assertNotExists(save)
+    await page.assertVisible(page.getByRole('button', { name: 'Retry cloud save', exact: true }))
+    const [download] = await Promise.all([
+      page.waitForEvent('download'),
+      page.getByRole('button', { name: 'Download .fanzine backup', exact: true }).click(),
+    ])
+    const archive = inspectFanzineArchive(await download.path())
+    assert.include(JSON.stringify(archive.document.pages), 'Pocket edition')
+    await page.assertVisible(status)
   })
 
   test('offers storage management without upselling Pro after an image quota failure', async ({
@@ -341,7 +379,11 @@ test.group('Cloud autosave recovery', (group) => {
       page.getByRole('button', { name: '+ Photo', exact: true }).click(),
     ])
     await picker.setFiles(app.makePath('tests/fixtures/blue-600x300.png'))
-    await page.assertText(page.getByTestId('cloud-save-status'), 'Save failed')
+    await page.assertVisible(
+      page.getByRole('status').filter({ hasText: 'Cloud · Image storage full' })
+    )
+    await page.assertVisible(page.getByText('Download a backup before leaving.', { exact: true }))
+    await page.assertNotExists(page.getByTestId('local-save-status'))
     await page.assertVisible(page.getByRole('link', { name: 'Manage storage', exact: true }))
     await page.assertNotExists(page.getByRole('link', { name: 'Upgrade to Pro', exact: true }))
   })
