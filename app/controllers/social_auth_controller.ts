@@ -13,6 +13,7 @@ export default class SocialAuthController {
   async redirect({ ally, auth, i18n, params, request, response, session }: HttpContext) {
     // A new sign-in replaces any abandoned Google round-trip.
     session.forget('auth_pro_intent')
+    session.forget('auth_editor_intent')
     const locale: AppLocale =
       i18n.locale in LOCALE_BY_CODE ? (i18n.locale as AppLocale) : DEFAULT_LOCALE
 
@@ -33,6 +34,7 @@ export default class SocialAuthController {
       payload.locale && payload.locale in LOCALE_BY_CODE ? payload.locale : locale
 
     if (payload.next === 'editor') {
+      session.put('auth_editor_intent', true)
       session.put('auth_locale', targetLocale)
       session.setIntendedUrl(
         targetLocale === DEFAULT_LOCALE
@@ -58,6 +60,7 @@ export default class SocialAuthController {
 
   async callback({ ally, auth, params, response, session }: HttpContext) {
     const provider = params.provider as SocialProvider
+    const editorIntent = session.pull('auth_editor_intent')
     const proIntent: { plan: CheckoutPlanChoice; locale: AppLocale } | undefined =
       session.pull('auth_pro_intent')
     // Login and signup pages in other tabs can change the default auth locale.
@@ -135,6 +138,7 @@ export default class SocialAuthController {
       case 'linked':
       case 'signup': {
         await auth.use('web').login(result.user)
+        if (editorIntent) session.flash('editorSignIn', true)
         response.cookie('last_login_method', provider, { maxAge: '90d' })
         const posthog = await app.container.make('posthog')
         if (posthog) {

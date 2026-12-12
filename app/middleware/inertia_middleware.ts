@@ -103,7 +103,8 @@ export default class InertiaMiddleware extends BaseInertiaMiddleware {
     const selectedProPlan: CheckoutPlanChoice | undefined =
       session?.flashMessages.get('selectedProPlan')
 
-    return { success, error, selectedProPlan }
+    const editorSignIn = session?.flashMessages.get('editorSignIn') as true | undefined
+    return { success, error, selectedProPlan, editorSignIn }
   }
 
   async handle(ctx: HttpContext, next: NextFn) {

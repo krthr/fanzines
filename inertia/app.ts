@@ -10,6 +10,7 @@ import {
   syncZineAnalyticsUser,
 } from '~/composables/use_zine_analytics'
 import { installEditorHistoryGuard } from '~/composables/use_cloud_navigation'
+import { installDraftSession } from '~/utils/draft_session'
 import { initPwa } from '~/composables/use_pwa'
 
 const appName = import.meta.env.VITE_APP_NAME || 'Fanzines'
@@ -31,6 +32,7 @@ createInertiaApp({
     )
   },
   setup({ el, App, props, plugin }) {
+    installDraftSession(props.initialPage.props.user?.id)
     let currentLocale = props.initialPage.props.locale
     let currentComponent = props.initialPage.component
 
