@@ -12,32 +12,37 @@
   "privacy": {
     "seo": {
       "title": "Política de privacidade",
-      "description": "Como o Fanzines trata seus dados, por que seus fanzines ficam no navegador, o que o login opcional com o Google armazena e como exercer seus direitos.",
+      "description": "Como o Fanzines trata rascunhos locais, arquivos na nuvem, links publicados, login com o Google, dados de uso e pagamentos do Pro.",
       "imageAlt": "Política de privacidade do Fanzines"
     },
-    "tag": "Atualizada · 11 de dezembro de 2026",
+    "tag": "Atualizada · 12 de dezembro de 2026",
     "title": "Política de\nprivacidade.",
-    "lede": "Você pode usar o Fanzines sem criar conta e seus fanzines são montados direto no navegador. Aqui explicamos de forma simples quais poucos dados tratamos e por quê.",
+    "lede": "Você pode criar e exportar um fanzine sem conta. Veja o que fica no seu dispositivo, o que guardamos na nuvem e o que os leitores podem ver.",
     "summaryTitle": "Em resumo",
     "summary": {
-      "local": "Suas fotos, textos e PDFs exportados são processados no seu dispositivo e não são enviados aos nossos servidores.",
-      "account": "O login com o Google é opcional e armazena apenas seu nome, e-mail verificado e identificador do Google.",
-      "noSelling": "Não vendemos dados, não exibimos anúncios e não gravamos sua tela nem seus cliques."
+      "local": "A edição e a exportação acontecem no navegador. Ao salvar na nuvem, você envia o rascunho e as imagens.",
+      "account": "Rascunhos na nuvem são privados. Se você publicar uma cópia, qualquer pessoa com o link poderá ler e imprimir.",
+      "noSelling": "Não vendemos seus dados. Usamos o Google para login e o Polar para pagamentos do Pro."
     },
     "sections": {
       "controller": {
         "title": "Quem é responsável",
         "p1": "O Fanzines (fanzines.app) é um projeto independente operado por {author} a partir da Colômbia. Para dúvidas sobre privacidade ou solicitações sobre seus dados pessoais, escreva para {email}.",
-        "p2": "Esta política se aplica ao site, ao editor de fanzines e ao login opcional com o Google, junto com nossas {terms}."
+        "p2": "Esta política abrange o editor, as contas, o armazenamento na nuvem, a publicação e a cobrança do Pro. Consulte também nossas {terms}."
       },
       "editor": {
-        "title": "Seus fanzines ficam no seu navegador",
-        "p1": "Você não precisa de conta para criar nem exportar um fanzine. Ao adicionar fotos, escrever textos, organizar páginas ou gerar o PDF A4, todo o processamento acontece localmente no seu navegador.",
-        "p2": "As imagens escolhidas e o PDF baixado não são enviados nem armazenados nos servidores do Fanzines. Recarregar ou fechar a aba apaga o rascunho em memória, a menos que você tenha baixado o PDF."
+        "title": "Rascunhos locais e na nuvem",
+        "p1": "Você pode editar e exportar arquivos PDF, PNG e .fanzine no dispositivo sem enviar o projeto. Fechar ou recarregar a aba pode apagar alterações não salvas.",
+        "p2": "Ao salvar na nuvem, guardamos o título, o texto, o layout, as imagens e a capa na sua conta para você reabrir o fanzine. As alterações podem ser salvas automaticamente. Salvar não publica o fanzine."
+      },
+      "publishing": {
+        "title": "Quem pode ver um fanzine compartilhado",
+        "p1": "A publicação cria um link não listado para uma cópia do fanzine. Qualquer pessoa com o link pode abrir e repassar sem fazer login. Pedimos aos buscadores que não o indexem. Redes sociais e aplicativos de mensagens podem mostrar título, descrição, autoria e imagem de prévia.",
+        "p2": "As alterações ficam privadas até você atualizar a publicação. Retirar a publicação desativa o link e mantém a cópia salva. Publicar novamente pode reativar o mesmo link. Não podemos apagar cópias ou prévias salvas por terceiros."
       },
       "account": {
         "title": "Dados da conta (login opcional com o Google)",
-        "p1": "Se você escolher criar uma conta ou entrar com o Google (OAuth 2.0), recebemos e armazenamos apenas os dados básicos de perfil fornecidos pelo Google para identificar sua conta:",
+        "p1": "Usamos seu perfil do Google para criar e identificar sua conta.",
         "items": {
           "identity": "Seu endereço de e-mail verificado, nome ou apelido, URL da foto de perfil e identificador único da sua conta Google.",
           "noPassword": "Nunca pedimos nem armazenamos senhas no Fanzines.",
@@ -45,27 +50,29 @@
         }
       },
       "cookies": {
-        "title": "Cookies e sessões",
-        "p1": "Usamos apenas cookies técnicos essenciais para o funcionamento do login e da segurança:",
+        "title": "Cookies e armazenamento do navegador",
+        "p1": "Usamos estes cookies para login, segurança e preferências.",
         "items": {
           "session": "adonis-session: cookie de sessão HTTP-only (expira após 2 horas de inatividade) para manter sua sessão ativa.",
           "xsrf": "XSRF-TOKEN: cookie técnico usado para proteger formulários e requisições contra ataques CSRF.",
           "lastLogin": "last_login_method: cookie com validade de 90 dias que lembra que você entrou com o Google para destacar essa opção na sua próxima visita."
-        }
+        },
+        "p2": "O navegador pode guardar páginas, fontes e arquivos para uso offline. Para retomar um salvamento, uma publicação ou um remix, podemos guardar o projeto no IndexedDB. Ao recuperá-lo, descartamos cópias com mais de duas horas. Você pode limpar os dados do site no navegador."
       },
       "services": {
         "title": "Métricas, erros e serviços de terceiros",
-        "p1": "Para entender o uso da ferramenta e corrigir falhas técnicas, o Fanzines usa um conjunto pequeno de serviços externos:",
+        "p1": "Usamos estes serviços para manter o Fanzines, gerenciar pagamentos e detectar problemas.",
         "items": {
-          "posthog": "PostHog (quando ativado): registra visualizações de página, eventos básicos do editor (como adicionar elementos ou exportar um PDF), ações do ciclo de vida e publicação de fanzines na nuvem (usando apenas metadados não pessoais), eventos de cadastro, login e logout, além de erros no cliente e no servidor para correção de bugs. As requisições do navegador passam pelo caminho /ingest deste próprio site e rodam apenas em memória (sem cookies nem armazenamento local de métricas), com gravação de sessão, autocaptura de cliques, mapas de calor e pesquisas desativados. Traces e logs operacionais do servidor também podem ser enviados ao PostHog para confiabilidade e depuração. Quando você está conectado, eventos, traces e logs são associados apenas a um identificador numérico interno da conta (nunca enviando seu e-mail nem seu nome ao PostHog), e cabeçalhos de rastreamento da mesma origem correlacionam a atividade do navegador e do servidor.",
-          "google": "Google OAuth: atua somente quando você clica em «Continuar com o Google» para autenticar sua conta.",
-          "fonts": "Google Fonts: carrega as fontes web usadas no editor e nas prévias de modelos (como Anton, Outfit, Special Elite, Syne, Playfair Display, EB Garamond, Newsreader, Space Grotesk e outras fontes do editor), enquanto as fontes principais da interface são auto-hospedadas; ao acessar essas telas, seu navegador realiza requisições padrão aos servidores de fontes do Google."
+          "posthog": "Quando ativado, o PostHog recebe visualizações de páginas, dados do dispositivo e navegador e eventos como exportações, salvamentos na nuvem, publicações, logins e início de compras. Erros, logs e rastros ajudam a corrigir falhas. Usamos um ID interno quando você está conectado. A análise no navegador usa apenas a memória, sem gravação de sessões nem captura automática de cliques.",
+          "google": "O Google verifica sua identidade quando você escolhe “Continuar com o Google”.",
+          "fonts": "Seu navegador pode solicitar fontes ao Google Fonts ao exibir modelos ou fanzines.",
+          "polar": "Na compra do Pro, enviamos ao Polar o ID da conta, e-mail, nome se disponível, idioma e plano. O Polar gerencia pagamentos e faturas. Para administrar o acesso, guardamos IDs de cliente, pedido ou assinatura, eventos de cobrança, status do plano e datas de renovação ou término."
         },
         "p2": "Nunca vendemos, alugamos nem compartilhamos seus dados pessoais com anunciantes ou corretores de dados."
       },
       "retention": {
         "title": "Retenção e segurança",
-        "p1": "Mantemos os dados da sua conta apenas enquanto ela permanecer ativa ou até você solicitar a exclusão.",
+        "p1": "Guardamos seu perfil enquanto a conta estiver ativa. Você pode excluir um fanzine da nuvem e seu link na biblioteca. Mantemos as imagens usadas em outros rascunhos ou publicações. As imagens sem uso podem ficar armazenadas até a próxima limpeza. Podemos registrar decisões de moderação e manter dados de cobrança quando exigido por lei. Moderadores autorizados podem consultar publicações e dados das contas associadas.",
         "p2": "Adotamos medidas técnicas razoáveis para proteger essas informações, incluindo criptografia HTTPS em trânsito, cookies de sessão HTTP-only, validação de estado OAuth e exigência de e-mail verificado."
       },
       "rights": {
@@ -73,10 +80,10 @@
         "p1": "Conforme a legislação colombiana de proteção de dados pessoais (Lei 1581 de 2012 / Habeas Data) e normas internacionais aplicáveis, você pode exercer a qualquer momento os seguintes direitos:",
         "items": {
           "access": "Acessar, atualizar ou corrigir os dados pessoais vinculados à sua conta.",
-          "deletion": "Solicitar a exclusão permanente da sua conta e dos seus dados pessoais escrevendo para {email}.",
-          "revoke": "Revogar o acesso do Fanzines diretamente nas configurações de segurança da sua conta Google."
+          "deletion": "Escreva para {email} para solicitar a exclusão da conta ou dos dados, ou revogar o consentimento quando aplicável.",
+          "revoke": "Desconecte o Fanzines nas configurações de segurança do Google. Isso não apaga sua conta do Fanzines nem seus rascunhos na nuvem."
         },
-        "p2": "Responderemos em prazo razoável e confirmaremos por e-mail assim que seus dados forem removidos."
+        "p2": "Você também pode perguntar como usamos seus dados ou solicitar prova de autorização. Se a solicitação continuar sem solução, pode apresentar uma reclamação à Superintendencia de Industria y Comercio da Colômbia."
       },
       "children": {
         "title": "Privacidade de menores",
@@ -84,7 +91,7 @@
       },
       "changes": {
         "title": "Alterações e contato",
-        "p1": "Podemos atualizar esta política conforme o Fanzines evolui (por exemplo, se adicionarmos salvamento em nuvem no futuro). Sempre que houver mudanças relevantes, atualizaremos a data no topo desta página.",
+        "p1": "Quando houver mudanças importantes nesta política, atualizaremos a data no topo da página.",
         "p2": "Dúvidas ou pedidos de exclusão? Escreva para {email}."
       }
     }
@@ -92,17 +99,17 @@
   "terms": {
     "seo": {
       "title": "Condições de uso",
-      "description": "Regras claras para usar o Fanzines, propriedade dos seus fanzines, código aberto, disponibilidade do serviço e lei aplicável.",
+      "description": "Condições para criar, salvar e compartilhar fanzines, permissões de leitura, cobrança e cancelamento do Pro.",
       "imageAlt": "Condições de uso do Fanzines"
     },
-    "tag": "Atualizadas · 8 de dezembro de 2026",
+    "tag": "Atualizadas · 12 de dezembro de 2026",
     "title": "Condições\nde uso.",
-    "lede": "O Fanzines é uma ferramenta gratuita para montar e imprimir fanzines em uma única folha A4. Estas condições explicam o que você pode esperar do serviço e o que pedimos em troca.",
+    "lede": "Com o Fanzines você pode criar, imprimir e compartilhar fanzines. Estes termos explicam seus direitos, o que os leitores podem fazer e como funcionam os planos Pro opcionais.",
     "summaryTitle": "Em resumo",
     "summary": {
-      "yours": "Tudo o que você cria e exporta no Fanzines é 100% seu.",
-      "free": "O serviço é gratuito e oferecido como está; baixe e guarde sempre uma cópia dos seus PDFs.",
-      "open": "O código é aberto no GitHub e o projeto opera sob as leis da Colômbia."
+      "yours": "Você mantém os direitos sobre suas obras originais.",
+      "free": "O editor e as exportações são gratuitos. O Pro oferece mais espaço e um leitor sem marca.",
+      "sharing": "Qualquer pessoa com o link publicado pode ler e imprimir o fanzine."
     },
     "sections": {
       "about": {
@@ -112,26 +119,40 @@
       },
       "service": {
         "title": "Uso do serviço e contas",
-        "p1": "Você pode usar o editor A4 gratuitamente sem criar conta. Se escolher criar uma conta ou entrar, a autenticação é feita pelo Google usando um endereço de e-mail verificado.",
+        "p1": "Você pode usar modelos, editar e exportar sem conta. Para salvar na nuvem, publicar ou comprar o Pro, entre com o Google usando um e-mail verificado.",
         "p2": "Você é responsável por manter sua conta Google segura e por qualquer atividade realizada na sua sessão do Fanzines."
+      },
+      "plans": {
+        "title": "Planos, pagamentos e cancelamento",
+        "p1": "A conta gratuita inclui 10 fanzines na nuvem e 50 MB de imagens. O Pro inclui 200 fanzines, 1 GB de imagens e um leitor sem marca. O Polar processa o pagamento pelo preço exibido na compra.",
+        "items": {
+          "annual": "O Pro Anual é renovado automaticamente a cada ano. Abra “Gerenciar faturamento” para consultar faturas ou cancelar a renovação no Polar antes da próxima cobrança. O acesso continua até o fim do período pago.",
+          "lifetime": "O Pro Vitalício é pago uma única vez. Se a renovação do Pro Anual estiver ativa, a compra não a cancela. Cancele a renovação separadamente no Polar para evitar outra cobrança."
+        },
+        "p2": "Quando o Pro termina, os fanzines continuam editáveis e os links publicados seguem ativos. A marca volta ao leitor. Novos rascunhos na nuvem e envios de imagens ficam sujeitos aos limites gratuitos."
       },
       "content": {
         "title": "Seu conteúdo e propriedade",
-        "p1": "O Fanzines existe para ajudar você a criar suas publicações, nunca para reivindicar direitos sobre elas:",
+        "p1": "Você decide o que salvar e compartilhar.",
         "items": {
-          "ownership": "Você mantém 100% dos direitos autorais e de uso sobre textos, fotos, ilustrações e fanzines que criar ou exportar.",
-          "local": "Atualmente, suas imagens e montagens são processadas localmente no navegador e não são enviadas aos nossos servidores.",
+          "ownership": "Você mantém seus direitos autorais. Materiais de terceiros, inclusive fontes, continuam sujeitos às respectivas licenças.",
+          "hosting": "Ao salvar ou publicar, você autoriza o Fanzines a armazenar, copiar e exibir sua obra na medida necessária para essas funções, inclusive prévias de links.",
           "responsibility": "Você é o único responsável por garantir que possui direitos ou permissões para usar imagens, textos e materiais de terceiros incluídos nos seus fanzines."
         }
+      },
+      "publishing": {
+        "title": "Publicação e remix",
+        "p1": "Qualquer pessoa com o link não listado pode ler, imprimir, salvar um PDF e repassar o link. Ao ativar o download e o remix, você também permite baixar o arquivo .fanzine editável e adaptá-lo no editor.",
+        "p2": "Confira as permissões antes de compartilhar ou republicar obras de terceiros. Retirar a publicação desativa o link, mas os leitores podem conservar cópias anteriores."
       },
       "conduct": {
         "title": "Uso aceitável",
         "p1": "Use o Fanzines de boa-fé e dentro da lei. Em especial, você concorda em não:",
         "items": {
           "lawful": "Usar o serviço para fins ilícitos ou para violar direitos autorais, privacidade ou direitos de imagem de terceiros.",
-          "security": "Tentar acesso não autorizado a servidores, bancos de dados ou contas de outras pessoas, nem sobrecarregar ou interromper o funcionamento do site.",
-          "enforcement": "Podemos suspender ou encerrar contas que violem estas regras ou coloquem em risco a estabilidade do serviço."
-        }
+          "security": "Tentar acesso não autorizado a servidores, bancos de dados ou contas de outras pessoas, nem sobrecarregar ou interromper o funcionamento do site."
+        },
+        "p2": "Use o link de denúncia do leitor para informar abusos ou violações de direitos. Podemos analisar publicações, desativar links, impedir a republicação ou suspender contas que violem estes termos."
       },
       "ip": {
         "title": "Código aberto e propriedade do site",
@@ -139,9 +160,9 @@
         "p2": "O nome Fanzines, sua identidade visual, fotografias editoriais e textos do site pertencem a {author}, salvo quando indicada expressamente outra licença."
       },
       "availability": {
-        "title": "Serviço gratuito e disponibilidade",
-        "p1": "O Fanzines é oferecido gratuitamente, «como está» e «conforme disponibilidade». Embora trabalhemos para manter o editor confiável, não garantimos disponibilidade ininterrupta nem ausência total de falhas.",
-        "p2": "O editor mantém seu rascunho na memória do navegador: recarregar ou fechar a aba apaga alterações não exportadas. Baixe e salve sempre seus PDFs antes de sair."
+        "title": "Disponibilidade e backups",
+        "p1": "Não podemos garantir acesso contínuo e sem erros ao editor, ao armazenamento na nuvem ou aos links publicados.",
+        "p2": "Confira se o salvamento na nuvem terminou antes de fechar a aba. Guarde uma cópia .fanzine para editar e um PDF para imprimir."
       },
       "liability": {
         "title": "Limitação de responsabilidade",

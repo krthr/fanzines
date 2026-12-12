@@ -25,8 +25,8 @@ Canonical Origin: https://fanzines.app/
 - [Editor de fanzines online gratis — 8 páginas A4 PDF | Fanzines](https://fanzines.app/editor): Diseña un fanzine de 8 páginas en tu navegador: exporta en PDF A4 para imprimir, PDF digital, carrusel social, archivo .fanzine o enlace compartible.
 - [Plantillas de fanzine A4 para imprimir (PDF gratis) | Fanzines](https://fanzines.app/templates): Explora 9 plantillas de fanzine de 8 páginas editables en el navegador o descarga una plantilla en blanco en PDF A4 con guías de corte y doblez.
 - [Cómo hacer y doblar un fanzine de 8 páginas en una hoja A4 | Fanzines](https://fanzines.app/guide): Guía paso a paso para diseñar, imponer, imprimir al 100%, cortar y doblar un fanzine plegable de 8 páginas en una sola hoja A4 sin grapas ni pegamento.
-- [Política de privacidad | Fanzines](https://fanzines.app/privacy): Qué datos trata Fanzines, por qué tus fanzines se quedan en tu navegador, qué guarda el acceso opcional con Google y cómo ejercer tus derechos.
-- [Condiciones de uso | Fanzines](https://fanzines.app/terms): Reglas claras para usar Fanzines, derechos sobre tus fanzines, código abierto, disponibilidad del servicio y ley aplicable.
+- [Política de privacidad | Fanzines](https://fanzines.app/privacy): Cómo trata Fanzines tus borradores locales, archivos en la nube, enlaces publicados, acceso con Google, datos de uso y pagos de Pro.
+- [Condiciones de uso | Fanzines](https://fanzines.app/terms): Condiciones para crear, guardar y compartir fanzines, permisos de lectura, pagos y cancelación de Pro.
 
 ## Pages (English · en)
 
@@ -34,8 +34,8 @@ Canonical Origin: https://fanzines.app/
 - [Online Zine Editor — Free 8-Page A4 Layout Tool | Fanzines](https://fanzines.app/en/editor): Design an 8-page zine in your browser and export a printable A4 PDF, digital reading PDF, social carousel, editable .fanzine file, or shareable link.
 - [Free Printable A4 Zine Templates (8-Page PDF) | Fanzines](https://fanzines.app/en/templates): Browse 9 editable 8-page zine starter templates in your browser or download a blank A4 folding template PDF with cut and fold guides.
 - [How to make and fold an 8-page A4 zine | Fanzines](https://fanzines.app/en/guide): Step-by-step guide to laying out, imposing, printing at 100% scale, cutting, and folding an 8-page one-sheet A4 zine with no staples or glue.
-- [Privacy Policy | Fanzines](https://fanzines.app/en/privacy): How Fanzines handles your data, why your zines stay in your browser, what optional Google sign-in stores, and how to exercise your rights.
-- [Terms of Use | Fanzines](https://fanzines.app/en/terms): Clear rules for using Fanzines, ownership of your zines, open-source code, service availability, and governing law.
+- [Privacy Policy | Fanzines](https://fanzines.app/en/privacy): How Fanzines handles local drafts, cloud saves, published links, Google sign-in, analytics and Pro billing.
+- [Terms of Use | Fanzines](https://fanzines.app/en/terms): Terms for creating, saving and sharing zines, reader permissions, Pro billing and cancellation.
 
 ## Pages (Français · fr)
 
@@ -43,8 +43,8 @@ Canonical Origin: https://fanzines.app/
 - [Éditeur de fanzine en ligne gratuit — PDF A4 8 pages | Fanzines](https://fanzines.app/fr/editor): Composez un fanzine de 8 pages dans le navigateur et exportez en PDF A4 à plier, PDF numérique, carrousel social, fichier .fanzine ou lien partageable.
 - [Modèles de fanzine A4 à imprimer (PDF gratuit) | Fanzines](https://fanzines.app/fr/templates): Explorez 9 modèles de fanzine de 8 pages modifiables dans le navigateur ou téléchargez un gabarit A4 vierge en PDF avec repères de coupe et de pliage.
 - [Comment faire et plier un fanzine de 8 pages sur une feuille A4 | Fanzines](https://fanzines.app/fr/guide): Guide étape par étape pour concevoir, imposer, imprimer à 100 %, couper et plier un fanzine de 8 pages sur une seule feuille A4 sans agrafes ni colle.
-- [Politique de confidentialité | Fanzines](https://fanzines.app/fr/privacy): Comment Fanzines traite vos données, pourquoi vos fanzines restent dans votre navigateur, ce que conserve la connexion Google optionnelle et comment exercer vos droits.
-- [Conditions d'utilisation | Fanzines](https://fanzines.app/fr/terms): Règles claires pour utiliser Fanzines, propriété de vos fanzines, code open source, disponibilité du service et droit applicable.
+- [Politique de confidentialité | Fanzines](https://fanzines.app/fr/privacy): Comment Fanzines traite vos brouillons locaux, sauvegardes en ligne, liens publiés, données de connexion Google, statistiques et paiements Pro.
+- [Conditions d'utilisation | Fanzines](https://fanzines.app/fr/terms): Conditions de création, de sauvegarde et de partage des fanzines, droits des lecteurs, facturation et résiliation de Pro.
 
 ## Pages (Português (Brasil) · pt-BR)
 
@@ -52,5 +52,5 @@ Canonical Origin: https://fanzines.app/
 - [Editor de fanzine online grátis — 8 páginas A4 PDF | Fanzines](https://fanzines.app/pt-br/editor): Monte um fanzine de 8 páginas no navegador e exporte em PDF A4 para imprimir, PDF digital, carrossel social, arquivo .fanzine ou link compartilhável.
 - [Modelos de fanzine A4 para imprimir (PDF grátis) | Fanzines](https://fanzines.app/pt-br/templates): Explore 9 modelos de fanzine de 8 páginas editáveis no navegador ou baixe um molde A4 em branco em PDF com guias de corte e dobra.
 - [Como fazer e dobrar um fanzine de 8 páginas em uma folha A4 | Fanzines](https://fanzines.app/pt-br/guide): Guia passo a passo para diagramar, impor, imprimir em escala 100%, cortar e dobrar um fanzine de 8 páginas em uma única folha A4 sem grampos nem cola.
-- [Política de privacidade | Fanzines](https://fanzines.app/pt-br/privacy): Como o Fanzines trata seus dados, por que seus fanzines ficam no navegador, o que o login opcional com o Google armazena e como exercer seus direitos.
-- [Condições de uso | Fanzines](https://fanzines.app/pt-br/terms): Regras claras para usar o Fanzines, propriedade dos seus fanzines, código aberto, disponibilidade do serviço e lei aplicável.
+- [Política de privacidade | Fanzines](https://fanzines.app/pt-br/privacy): Como o Fanzines trata rascunhos locais, arquivos na nuvem, links publicados, login com o Google, dados de uso e pagamentos do Pro.
+- [Condições de uso | Fanzines](https://fanzines.app/pt-br/terms): Condições para criar, salvar e compartilhar fanzines, permissões de leitura, cobrança e cancelamento do Pro.
