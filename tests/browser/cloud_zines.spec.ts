@@ -617,16 +617,21 @@ test.group('Cloud drafts and shareable digital zines', (group) => {
   }) => {
     const subscriber = await UserFactory.create()
     await grantProAnnual(subscriber)
+    await browserContext.initiateSession({ domain: process.env.HOST })
     await browserContext.loginAs(subscriber)
 
     const page = await visit(route('localized.zines.index', { locale: 'en' }))
-    await page.assertVisible(page.getByText('0/200 fanzines · 0B / 1GB', { exact: true }))
+    const count = page.getByRole('meter', { name: 'Fanzines', exact: true })
+    const storage = page.getByRole('meter', { name: 'Storage', exact: true })
+    await page.assertTextContains(count, '0 / 200')
+    await page.assertTextContains(storage, '0B / 1GB')
 
     await page.getByRole('button', { name: 'Log out', exact: true }).click()
     await page.assertVisible(page.getByRole('link', { name: 'Log in', exact: true }))
 
     await page.goBack()
-    await page.assertNotVisible(page.getByText('0/200 fanzines · 0B / 1GB', { exact: true }))
+    await page.assertNotVisible(count)
+    await page.assertNotVisible(storage)
   })
 
   test('serves only snapshot assets and cover publicly and returns 410 after takedown', async ({

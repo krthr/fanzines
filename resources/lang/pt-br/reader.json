@@ -12,6 +12,7 @@
     "defaultDescription": "Leia e imprima “{title}”, um mini fanzine de 8 páginas feito no fanzines.app."
   },
   "actions": {
+    "menu": "Imprimir e mais",
     "printPdf": "Imprimir PDF",
     "exportingPdf": "Gerando PDF…",
     "foldGuide": "Como dobrar",
@@ -22,5 +23,14 @@
   "banner": {
     "unpublishedOwner": "Prévia do autor: este fanzine está despublicado e oculto para visitantes.",
     "takenDownOwner": "Este fanzine foi removido pela moderação e está oculto para visitantes."
-  }
+  },
+  "previousPage": "Página anterior",
+  "nextPage": "Próxima página",
+  "pageCount": "Página {current} de {total}",
+  "zoomIn": "Ampliar",
+  "zoomOut": "Reduzir",
+  "resetZoom": "Redefinir zoom",
+  "hideControls": "Ocultar controles",
+  "showControls": "Mostrar controles",
+  "gestureHint": "Deslize para virar a página · Use dois dedos ou toque duas vezes para ampliar"
 }

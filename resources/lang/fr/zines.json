@@ -7,12 +7,15 @@
   },
   "page": {
     "headTitle": "Mes fanzines | Fanzines",
-    "kicker": "Brouillons cloud",
     "title": "Mes fanzines"
   },
   "quota": {
-    "label": "Quota de stockage cloud",
-    "summary": "{used}/{max} fanzines · {bytes} / {maxBytes}"
+    "account": "Forfait et facturation",
+    "fanzines": "Fanzines",
+    "storage": "Stockage",
+    "usage": "{used} / {max}",
+    "nearLimit": "Presque plein",
+    "full": "Limite atteinte"
   },
   "empty": {
     "title": "Aucun fanzine enregistré",

@@ -10,7 +10,6 @@ import SiteFooter from '~/components/site_footer.vue'
 import LocalizedLink from '~/components/localized_link.vue'
 import Icon from '~/components/ui/icon.vue'
 import { useI18n } from '~/composables/use_i18n'
-import { toLines } from '~/utils/text_lines'
 
 defineOptions({ layout: FanzinesLayout })
 
@@ -18,9 +17,7 @@ const props = defineProps<{
   plan: Data.UserPlan | null
 }>()
 
-const FREE_FEATURES = ['editor', 'exports', 'zines', 'storage'] as const
-const ANNUAL_FEATURES = ['zines', 'storage', 'unbranded', 'support'] as const
-const ONCE_FEATURES = ['everything', 'oneTime', 'noRenewal', 'support'] as const
+const COMPARISON_ROWS = ['zines', 'storage', 'reader'] as const
 const PROMISE_POINTS = ['editable', 'online', 'portable'] as const
 const FAQ_KEYS = [
   'freeEnough',
@@ -141,11 +138,8 @@ const activeAnnualDetail = computed(() => {
         <div class="band-inner pro-hero-inner">
           <div class="pro-hero-copy">
             <p class="pro-eyebrow">{{ t('pro.hero.eyebrow') }}</p>
-            <h1 id="pro-title" class="pro-title">
-              <span v-for="line in toLines(t('pro.hero.title'))" :key="line">{{ line }}</span>
-            </h1>
+            <h1 id="pro-title" class="pro-title">{{ t('pro.hero.title') }}</h1>
             <p class="pro-lede">{{ t('pro.hero.lede') }}</p>
-            <p class="pro-stamp">{{ t('pro.hero.openSourceNote') }}</p>
           </div>
 
           <aside
@@ -224,23 +218,12 @@ const activeAnnualDetail = computed(() => {
             <!-- Free -->
             <article class="plan-card" data-testid="plan-card-free">
               <div class="plan-card-top">
-                <div class="plan-card-head">
-                  <h2 class="plan-name">{{ t('pro.tiers.free.name') }}</h2>
-                  <span class="plan-badge">{{ t('pro.tiers.free.badge') }}</span>
-                </div>
+                <h2 class="plan-name">{{ t('pro.tiers.free.name') }}</h2>
                 <p class="plan-price">
                   <span class="plan-price-amount">{{ t('pro.tiers.free.price') }}</span>
                   <span class="plan-price-period">{{ t('pro.tiers.free.period') }}</span>
                 </p>
-                <p class="plan-desc">{{ t('pro.tiers.free.description') }}</p>
               </div>
-
-              <ul class="plan-features">
-                <li v-for="key in FREE_FEATURES" :key="key" class="plan-feature">
-                  <Icon name="i-lucide-check" class="plan-feature-icon" aria-hidden="true" />
-                  <span>{{ t(`pro.tiers.free.features.${key}`) }}</span>
-                </li>
-              </ul>
 
               <div class="plan-card-foot">
                 <LocalizedLink v-if="!isSignedIn" to="editor" class="btn btn-outline-ink btn-full">
@@ -266,25 +249,17 @@ const activeAnnualDetail = computed(() => {
               data-testid="plan-card-annual"
             >
               <div class="plan-card-top">
-                <div class="plan-card-head">
-                  <h2 class="plan-name">{{ t('pro.tiers.annual.name') }}</h2>
-                  <span class="plan-badge is-mat">{{
-                    t(selectedPlan === 'annual' ? 'pro.selected' : 'pro.tiers.annual.badge')
-                  }}</span>
-                </div>
+                <h2 class="plan-name">
+                  {{ t('pro.tiers.annual.name') }}
+                  <span v-if="selectedPlan === 'annual'" class="plan-selected">
+                    {{ t('pro.selected') }}
+                  </span>
+                </h2>
                 <p class="plan-price">
                   <span class="plan-price-amount">{{ t('pro.tiers.annual.price') }}</span>
                   <span class="plan-price-period">{{ t('pro.tiers.annual.period') }}</span>
                 </p>
-                <p class="plan-desc">{{ t('pro.tiers.annual.description') }}</p>
               </div>
-
-              <ul class="plan-features">
-                <li v-for="key in ANNUAL_FEATURES" :key="key" class="plan-feature">
-                  <Icon name="i-lucide-check" class="plan-feature-icon" aria-hidden="true" />
-                  <span>{{ t(`pro.tiers.annual.features.${key}`) }}</span>
-                </li>
-              </ul>
 
               <div class="plan-card-foot">
                 <LocalizedLink
@@ -332,25 +307,17 @@ const activeAnnualDetail = computed(() => {
               data-testid="plan-card-once"
             >
               <div class="plan-card-top">
-                <div class="plan-card-head">
-                  <h2 class="plan-name">{{ t('pro.tiers.once.name') }}</h2>
-                  <span class="plan-badge is-accent">{{
-                    t(selectedPlan === 'once' ? 'pro.selected' : 'pro.tiers.once.badge')
-                  }}</span>
-                </div>
+                <h2 class="plan-name">
+                  {{ t('pro.tiers.once.name') }}
+                  <span v-if="selectedPlan === 'once'" class="plan-selected">
+                    {{ t('pro.selected') }}
+                  </span>
+                </h2>
                 <p class="plan-price">
                   <span class="plan-price-amount">{{ t('pro.tiers.once.price') }}</span>
                   <span class="plan-price-period">{{ t('pro.tiers.once.period') }}</span>
                 </p>
-                <p class="plan-desc">{{ t('pro.tiers.once.description') }}</p>
               </div>
-
-              <ul class="plan-features">
-                <li v-for="key in ONCE_FEATURES" :key="key" class="plan-feature">
-                  <Icon name="i-lucide-check" class="plan-feature-icon" aria-hidden="true" />
-                  <span>{{ t(`pro.tiers.once.features.${key}`) }}</span>
-                </li>
-              </ul>
 
               <div class="plan-card-foot">
                 <LocalizedLink
@@ -375,7 +342,7 @@ const activeAnnualDetail = computed(() => {
                     pendingAction === 'once'
                       ? t('pro.tiers.once.ctaProcessing')
                       : isProAnnual
-                        ? t('pro.tiers.once.ctaUpgrade')
+                        ? t('billing.actions.upgradeToLifetime')
                         : t(selectedPlan === 'once' ? 'pro.checkout' : 'pro.tiers.once.ctaStart')
                   }}</span>
                   <Icon class="btn-icon" name="i-lucide-arrow-right" aria-hidden="true" />
@@ -387,6 +354,24 @@ const activeAnnualDetail = computed(() => {
               </div>
             </article>
           </div>
+
+          <table class="plan-comparison" aria-labelledby="comparison-title">
+            <thead>
+              <tr>
+                <th id="comparison-title" scope="col">{{ t('pro.comparison.title') }}</th>
+                <th scope="col">{{ t('pro.tiers.free.name') }}</th>
+                <th scope="col">{{ t('pro.comparison.pro') }}</th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr v-for="key in COMPARISON_ROWS" :key="key">
+                <th scope="row">{{ t(`pro.comparison.${key}.label`) }}</th>
+                <td>{{ t(`pro.comparison.${key}.free`) }}</td>
+                <td>{{ t(`pro.comparison.${key}.pro`) }}</td>
+              </tr>
+            </tbody>
+          </table>
+          <p class="plan-note">{{ t('pro.comparison.note') }}</p>
         </div>
       </section>
 
@@ -450,7 +435,7 @@ const activeAnnualDetail = computed(() => {
 
 /* Cutting-mat hero */
 .pro-hero {
-  padding-block: 56px 64px;
+  padding-block: 40px;
   background-color: var(--mc-mat);
   background-image:
     linear-gradient(to right, rgb(255 255 255 / 4.5%) 1px, transparent 1px),
@@ -469,8 +454,8 @@ const activeAnnualDetail = computed(() => {
   display: flex;
   flex-direction: column;
   align-items: flex-start;
-  gap: 18px;
-  max-width: 720px;
+  gap: 12px;
+  max-width: 840px;
 }
 
 .pro-eyebrow {
@@ -493,24 +478,13 @@ const activeAnnualDetail = computed(() => {
   line-height: 1.04;
 }
 
-.pro-title span {
-  display: block;
-}
-
 .pro-lede {
+  max-width: 680px;
   margin: 0;
   color: var(--mc-mat-text);
   font-size: 17px;
   line-height: 1.55;
   opacity: 0.92;
-}
-
-.pro-stamp {
-  margin: 0;
-  padding-top: 4px;
-  color: var(--mc-mat-muted);
-  font-family: var(--mc-font-mono);
-  font-size: 12.5px;
 }
 
 .pro-status-banner {
@@ -560,7 +534,7 @@ const activeAnnualDetail = computed(() => {
 
 /* Plans band */
 .pro-plans-band {
-  padding-block: 64px 72px;
+  padding-block: 36px 48px;
   background: var(--mc-bg);
 }
 
@@ -575,7 +549,7 @@ const activeAnnualDetail = computed(() => {
   display: flex;
   flex-direction: column;
   gap: 24px;
-  padding: 28px;
+  padding: 24px;
   border: 1px solid var(--mc-line);
   border-radius: 8px;
   background: var(--mc-bg);
@@ -603,13 +577,6 @@ const activeAnnualDetail = computed(() => {
   gap: 12px;
 }
 
-.plan-card-head {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 10px;
-}
-
 .plan-name {
   margin: 0;
   font-family: var(--mc-font-display);
@@ -618,34 +585,30 @@ const activeAnnualDetail = computed(() => {
   letter-spacing: -0.02em;
 }
 
-.plan-badge {
-  display: inline-flex;
+.plan-card[aria-current='true'] .plan-name {
+  display: flex;
+  flex-wrap: wrap;
   align-items: center;
+  gap: 4px 10px;
+}
+
+.plan-selected {
   padding: 3px 8px;
   border-radius: 999px;
-  background: var(--mc-surface);
-  color: var(--mc-muted);
+  background: #e3f4ec;
+  color: #165c42;
   font-family: var(--mc-font-mono);
   font-size: 11px;
   font-weight: 600;
-  text-transform: uppercase;
   letter-spacing: 0.04em;
-}
-
-.plan-badge.is-mat {
-  background: #e3f4ec;
-  color: #165c42;
-}
-
-.plan-badge.is-accent {
-  background: rgb(232 97 47 / 22%);
-  color: var(--mc-accent-on-mat);
+  text-transform: uppercase;
 }
 
 .plan-price {
   display: flex;
+  flex-wrap: wrap;
   align-items: baseline;
-  gap: 6px;
+  gap: 4px 6px;
   margin: 0;
 }
 
@@ -663,54 +626,58 @@ const activeAnnualDetail = computed(() => {
   font-size: 13px;
 }
 
-.plan-card.is-featured .plan-price-period,
-.plan-card.is-featured .plan-desc {
+.plan-card.is-featured .plan-price-period {
   color: var(--mc-mat-muted);
 }
 
-.plan-desc {
-  margin: 0;
-  color: var(--mc-muted);
-  font-size: 14.5px;
-  line-height: 1.5;
+.plan-comparison {
+  width: 100%;
+  margin-top: 24px;
+  border-collapse: collapse;
+  table-layout: fixed;
+  overflow-wrap: anywhere;
+  font-size: 16px;
+  line-height: 1.4;
 }
 
-.plan-features {
-  display: flex;
-  flex: 1;
-  flex-direction: column;
-  gap: 12px;
-  padding-top: 16px;
+.plan-comparison th,
+.plan-comparison td {
+  padding: 14px 8px;
+  text-align: center;
+}
+
+.plan-comparison th:first-child {
+  padding-left: 0;
+  text-align: left;
+}
+
+.plan-comparison thead {
+  font-family: var(--mc-font-display);
+  font-size: 18px;
+}
+
+.plan-comparison tbody tr {
   border-top: 1px solid var(--mc-line);
 }
 
-.plan-card.is-featured .plan-features {
-  border-top-color: rgb(255 255 255 / 14%);
+.plan-comparison tbody th {
+  font-weight: 500;
 }
 
-.plan-feature {
-  display: flex;
-  align-items: flex-start;
-  gap: 10px;
-  font-size: 14.5px;
-  line-height: 1.45;
-}
-
-.plan-feature-icon {
-  flex: none;
-  width: 16px;
-  height: 16px;
-  margin-top: 3px;
+.plan-comparison td:last-child {
   color: var(--mc-mat);
+  font-weight: 600;
 }
 
-.plan-card.is-featured .plan-feature-icon {
-  color: var(--mc-accent-on-mat);
+.plan-note {
+  margin-top: 16px;
+  color: var(--mc-muted);
+  font-size: 14px;
+  line-height: 1.5;
 }
 
 .plan-card-foot {
   margin-top: auto;
-  padding-top: 8px;
 }
 
 .plan-current-pill {
@@ -757,6 +724,7 @@ const activeAnnualDetail = computed(() => {
   font-size: 14.5px;
   font-weight: 600;
   line-height: 1.2;
+  text-align: center;
   cursor: pointer;
   transition:
     background 150ms ease,
@@ -776,12 +744,12 @@ const activeAnnualDetail = computed(() => {
 .btn-accent {
   border-color: var(--mc-accent);
   background: var(--mc-accent);
-  color: #ffffff;
+  color: var(--mc-ink);
 }
 
 .btn-accent:hover:not(:disabled) {
-  border-color: var(--mc-accent-hover);
-  background: var(--mc-accent-hover);
+  border-color: var(--mc-accent-on-mat);
+  background: var(--mc-accent-on-mat);
 }
 
 .btn-ink {
@@ -950,7 +918,19 @@ const activeAnnualDetail = computed(() => {
     padding-inline: 28px;
   }
 
-  .plans-grid,
+  .plans-grid {
+    gap: 12px;
+  }
+
+  .plan-card {
+    padding: 16px;
+    gap: 16px;
+  }
+
+  .plan-price {
+    flex-direction: column;
+  }
+
   .promise-grid {
     grid-template-columns: 1fr;
   }
@@ -967,10 +947,79 @@ const activeAnnualDetail = computed(() => {
   }
 
   .pro-hero {
-    padding-block: 36px 44px;
+    padding-block: 20px;
   }
 
-  .pro-plans-band,
+  .pro-hero-inner {
+    gap: 18px;
+  }
+
+  .pro-title {
+    font-size: 1.875rem;
+    text-wrap: balance;
+  }
+
+  .pro-lede {
+    font-size: 15px;
+    line-height: 1.45;
+  }
+
+  .pro-status-banner {
+    padding: 16px;
+    gap: 12px;
+  }
+
+  .pro-status-actions,
+  .pro-status-actions .btn {
+    width: 100%;
+  }
+
+  .pro-plans-band {
+    padding-block: 20px 32px;
+  }
+
+  .plans-grid {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .plan-card {
+    gap: 12px;
+    padding-block: 12px;
+  }
+
+  .plan-card-top {
+    flex-direction: row;
+    justify-content: space-between;
+    align-items: center;
+    gap: 6px 12px;
+  }
+
+  .plan-name {
+    font-size: 20px;
+  }
+
+  .plan-price {
+    align-items: flex-end;
+    text-align: right;
+  }
+
+  .plan-price-amount {
+    font-size: 28px;
+  }
+
+  .plan-comparison {
+    font-size: 14px;
+  }
+
+  .plan-comparison thead {
+    font-size: 16px;
+  }
+
+  .plan-comparison th,
+  .plan-comparison td {
+    padding: 12px 4px;
+  }
+
   .pro-promise-band,
   .pro-faq-band {
     padding-block: 44px;
