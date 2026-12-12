@@ -663,6 +663,10 @@ function preventDefaultFileDrop(event: DragEvent) {
   if (event.dataTransfer?.types.includes('Files')) event.preventDefault()
 }
 
+function downloadDraftBackup() {
+  return exportFanzine('local_recovery', { silent: true })
+}
+
 function confirmReset() {
   if (!window.confirm(t('editor.sidebar.resetConfirm'))) return
   resetDocument()
@@ -1472,6 +1476,8 @@ onBeforeUnmount(() => {
       :body="t('zines.local.discard')"
       :cancel-label="t('editor.file.confirmCancel')"
       :confirm-label="t('zines.local.start')"
+      :backup="downloadDraftBackup"
+      :busy="isExportingFile"
       @cancel="confirmNew = false"
       @confirm="resetDocument"
     />

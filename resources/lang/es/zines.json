@@ -42,6 +42,7 @@
     "error": "No se pudo guardar en este navegador.",
     "conflict": "Otra pestaña cambió el borrador. Descarga tus cambios antes de recargar.",
     "leave": "Estos cambios no se han guardado en este navegador. ¿Salir y perderlos?",
+    "checkDownload": "Comprueba que el archivo .fanzine esté en tus descargas antes de descartar el borrador.",
     "discard": "Si empiezas de nuevo, borrarás este borrador local, con su título e imágenes. Descarga antes una copia .fanzine si quieres conservarlo.",
     "start": "Descartar y empezar de nuevo",
     "remix": "¿Reemplazar el borrador guardado en este navegador por esta remezcla?"

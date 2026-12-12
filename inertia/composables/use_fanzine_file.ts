@@ -305,7 +305,10 @@ export function useFanzineFile() {
     pendingImport.value = null
   }
 
-  async function exportFanzine(inputMethod: FanzineExportInputMethod): Promise<boolean> {
+  async function exportFanzine(
+    inputMethod: FanzineExportInputMethod,
+    options: { silent?: boolean } = {}
+  ): Promise<boolean> {
     if (isExportingFile.value) return false
 
     beforeExportHook?.()
@@ -326,10 +329,12 @@ export function useFanzineFile() {
         duration_ms: Math.round(performance.now() - startedAt),
       })
 
-      toast.add({
-        title: t('editor.file.exportSuccess'),
-        description: t('editor.file.exportSuccessDescription', { filename: result.filename }),
-      })
+      if (!options.silent) {
+        toast.add({
+          title: t('editor.file.exportSuccess'),
+          description: t('editor.file.exportSuccessDescription', { filename: result.filename }),
+        })
+      }
 
       return true
     } catch (error) {
@@ -343,11 +348,13 @@ export function useFanzineFile() {
         input_method: inputMethod,
       })
 
-      toast.add({
-        color: 'error',
-        title: t('editor.file.errors.exportTitle'),
-        description: t('editor.file.errors.exportFailed'),
-      })
+      if (!options.silent) {
+        toast.add({
+          color: 'error',
+          title: t('editor.file.errors.exportTitle'),
+          description: t('editor.file.errors.exportFailed'),
+        })
+      }
 
       return false
     } finally {
