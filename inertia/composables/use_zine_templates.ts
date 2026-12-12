@@ -42,7 +42,7 @@ let activeUndo: TemplateUndoEntry | null = null
 export function useZineTemplates() {
   const {
     elementCount,
-    hasContent,
+    hasDraft,
     captureSnapshot,
     replaceZine,
     restoreSnapshot,
@@ -176,7 +176,7 @@ export function useZineTemplates() {
   ): boolean {
     if (!resolveStarterTemplateId(id)) return false
 
-    if (!hasContent.value) {
+    if (!hasDraft.value) {
       applyTemplate(id, inputMethod)
       return true
     }

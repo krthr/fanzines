@@ -31,9 +31,11 @@ import DropdownMenu, { type DropdownItem } from '~/components/ui/dropdown_menu.v
 import Icon from '~/components/ui/icon.vue'
 import Drawer from '~/components/ui/drawer.vue'
 import Modal from '~/components/ui/modal.vue'
+import { useLocalDraft } from '~/composables/use_local_draft'
 import { useCloudNavigation } from '~/composables/use_cloud_navigation'
 import { useCloudZine } from '~/composables/use_cloud_zine'
 import { PAGE_IDS, isFillableShapeElement, type ShapeKind } from '~/types/zine'
+import { clearPendingCloudDraft } from '~/utils/cloud_handoff_idb'
 import { getSocialSlideSize } from '~/utils/export_social'
 import { PANEL_SIZE_LABEL, READING_SPREADS } from '~/utils/zine_layout'
 import { useDesignHistory } from '~/composables/use_design_history'
@@ -75,6 +77,7 @@ const currentUser = computed(() => page.props.user)
 const {
   state,
   hasContent,
+  hasDraft,
   currentPageElements,
   elementCount,
   selectedElement,
@@ -169,6 +172,11 @@ const {
 const fileInput = ref<HTMLInputElement | null>(null)
 const fanzineFileInput = ref<HTMLInputElement | null>(null)
 const pageCanvasRef = ref<InstanceType<typeof PageCanvas> | null>(null)
+const local = useLocalDraft(() => pageCanvasRef.value?.pendingTextEdit)
+const { status: localStatus } = local
+const ready = ref(false)
+const confirmNew = ref(false)
+let disposed = false
 const mobileToolsOpen = ref(false)
 const isDesktopLayout = ref(
   typeof window !== 'undefined' ? window.matchMedia('(min-width: 1024px)').matches : false
@@ -242,7 +250,7 @@ const fileMenuItems = computed<DropdownItem[]>(() => {
       icon: 'i-lucide-cloud-upload',
       onSelect: () => {
         pageCanvasRef.value?.commitTextEdit()
-        void prepareGuestSignInHandoff('save')
+        void prepareGuestSignInHandoff('save', local.savedRevision)
       },
     })
     if (hasContent.value) {
@@ -271,6 +279,15 @@ const fileMenuItems = computed<DropdownItem[]>(() => {
     })
   }
 
+  if (local.active.value && !isCloudDraft.value && hasDraft.value) {
+    items.push({
+      label: t('zines.actions.newFanzine'),
+      icon: 'i-lucide-plus',
+      onSelect: () => {
+        confirmNew.value = true
+      },
+    })
+  }
   return items
 })
 
@@ -278,7 +295,9 @@ const visibleSaveStatus = computed(() => {
   if (saveStatus.value === 'saved' && pageCanvasRef.value?.hasPendingText) return 'dirty'
   return saveStatus.value
 })
-const hasUnsavedChanges = computed(() => !['idle', 'saved'].includes(visibleSaveStatus.value))
+const hasUnsavedChanges = computed(
+  () => local.hasUnsavedLocalChanges.value || !['idle', 'saved'].includes(visibleSaveStatus.value)
+)
 
 const cloudStatusLabel = computed(() => {
   switch (visibleSaveStatus.value) {
@@ -300,7 +319,7 @@ const cloudStatusLabel = computed(() => {
 async function handleCloudSaveButton() {
   pageCanvasRef.value?.commitTextEdit()
   if (!currentUser.value) {
-    await prepareGuestSignInHandoff('save')
+    await prepareGuestSignInHandoff('save', local.savedRevision)
     return
   }
   await saveToCloud()
@@ -314,7 +333,7 @@ function retryCloudSave() {
 async function handleShareButton() {
   pageCanvasRef.value?.commitTextEdit()
   if (!currentUser.value) {
-    await prepareGuestSignInHandoff('publish')
+    await prepareGuestSignInHandoff('publish', local.savedRevision)
     return
   }
   if (!isCloudDraft.value) {
@@ -604,6 +623,11 @@ function preventDefaultFileDrop(event: DragEvent) {
 
 function confirmReset() {
   if (!window.confirm(t('editor.sidebar.resetConfirm'))) return
+  resetDocument()
+}
+
+function resetDocument() {
+  confirmNew.value = false
 
   const previousElementCount = elementCount.value
   forgetTemplateUndo()
@@ -636,6 +660,7 @@ function handleKeydown(event: KeyboardEvent) {
     isPdfReadyOpen.value ||
     isShareModalOpen.value ||
     isConflictModalOpen.value ||
+    confirmNew.value ||
     pendingTemplateId.value !== null ||
     pendingImport.value !== null
 
@@ -708,12 +733,38 @@ watch(
     state.value.documentMeta?.title,
   ],
   () => {
+    if (local.active.value) local.save()
     markDirtyAndScheduleAutosave()
   },
   { deep: true }
 )
 
-const { allowConflictReload, isLeaving } = useCloudNavigation(hasUnsavedChanges)
+watch(
+  () => pageCanvasRef.value?.pendingTextEdit,
+  () => local.save()
+)
+
+// A confirmed replacement must detach any in-flight cloud creation for the old document.
+watch(
+  () => state.value.elements,
+  () => {
+    if (!local.active.value || isCloudDraft.value) return
+    resetCloudContext()
+    if (!currentUser.value) void clearPendingCloudDraft()
+  },
+  { flush: 'sync' }
+)
+
+// An initial create can acknowledge an older snapshot. Keep the local copy
+// until the follow-up save, including any text still being typed, succeeds.
+watch(visibleSaveStatus, (status) => {
+  if (isCloudDraft.value && status === 'saved') void local.promoteToCloud()
+})
+
+const { allowConflictReload, isLeaving } = useCloudNavigation(
+  hasUnsavedChanges,
+  local.hasUnsavedLocalChanges
+)
 
 function handleVisibilityChange() {
   if (document.visibilityState === 'hidden' && isCloudDraft.value && saveStatus.value === 'dirty') {
@@ -721,14 +772,37 @@ function handleVisibilityChange() {
   }
 }
 
-onMounted(() => {
+onMounted(async () => {
   resetView()
+  const query = new URLSearchParams(window.location.search)
+  const requestedTemplate = resolveStarterTemplateId(query.get('template'))
   if (props.initialZine) {
     forgetLayouts()
     hydrateCloudZine(props.initialZine)
   } else {
-    resetCloudContext()
+    resetSession()
+    await local.recover()
+    if (disposed) return
+    const action = query.get('draft')
+    const intent =
+      action || requestedTemplate || query.get('source') === 'pwa-file'
+        ? null
+        : await consumePendingHandoff(Boolean(currentUser.value && page.flash?.editorSignIn))
+    if (disposed) return
+    if (intent === 'publish') isShareModalOpen.value = true
+    // Finish hydration before observing edits. A sign-in handoff, even one
+    // awaiting a cloud retry, never replaces the account's own local draft.
+    await nextTick()
+    if (disposed) return
+    local.active.value = !isCloudDraft.value && !failedSave.value
+    if (intent === 'remix') local.save()
+    if (action === 'new' && hasDraft.value) confirmNew.value = true
+    if (action === 'new' && !hasDraft.value && !currentUser.value && localStatus.value === 'idle')
+      void clearPendingCloudDraft()
+    if (action) window.history.replaceState(window.history.state, '', window.location.pathname)
+    if (requestedTemplate) requestTemplate(requestedTemplate, 'url_param')
   }
+  ready.value = true
   desktopMediaQuery = window.matchMedia('(min-width: 1024px)')
   const syncDesktopLayout = () => {
     isDesktopLayout.value = Boolean(desktopMediaQuery?.matches)
@@ -753,21 +827,6 @@ onMounted(() => {
     element_count: elementCount.value,
   })
 
-  if (!props.initialZine) {
-    void consumePendingHandoff(Boolean(currentUser.value)).then((intent) => {
-      if (intent === 'publish') {
-        isShareModalOpen.value = true
-      }
-    })
-  }
-
-  const requestedTemplate = resolveStarterTemplateId(
-    new URLSearchParams(window.location.search).get('template')
-  )
-  if (requestedTemplate) {
-    requestTemplate(requestedTemplate, 'url_param')
-  }
-
   registerBeforeFanzineExport(() => {
     pageCanvasRef.value?.commitTextEdit()
   })
@@ -786,6 +845,7 @@ onMounted(() => {
 })
 
 onBeforeUnmount(() => {
+  disposed = true
   removeDesktopMediaQueryListener?.()
   unsubscribeLaunchFiles?.()
   unsubscribeLaunchFiles = null
@@ -799,18 +859,16 @@ onBeforeUnmount(() => {
   cancelPendingImport()
   forgetFileImportUndo()
   resetDrag()
-  if (isCloudDraft.value) {
-    resetSession()
-  } else {
-    resetCloudContext()
-  }
+  resetSession()
 })
 </script>
 
 <template>
+  <p v-if="!ready" role="status">{{ t('editorPage.loading') }}</p>
   <div
+    v-else
     class="ed-shell"
-    :inert="isLeaving"
+    :inert="isLeaving || isStartingHandoff"
     :class="[isDesktopLayout ? 'is-desktop' : 'is-mobile', `is-${mode}`]"
     @dragenter="handleShellDragEnter"
     @dragover="handleShellDragOver"
@@ -838,7 +896,7 @@ onBeforeUnmount(() => {
       <div class="topbar-left">
         <EditorBrand />
         <input
-          v-if="isDesktopLayout && (isCloudDraft || currentUser)"
+          v-if="isDesktopLayout"
           v-model="zineTitle"
           type="text"
           maxlength="200"
@@ -895,7 +953,7 @@ onBeforeUnmount(() => {
               :aria-label="mobileSaveLabel"
               :title="mobileSaveLabel"
               :aria-busy="mobileSaveBusy"
-              :disabled="mobileSaveBusy || isImportingFile || (!isCloudDraft && !hasContent)"
+              :disabled="mobileSaveBusy || isImportingFile || (!isCloudDraft && !hasDraft)"
               @click="currentUser ? handleCloudSaveButton() : exportFanzine('topbar_menu')"
             >
               <Icon
@@ -1040,6 +1098,13 @@ onBeforeUnmount(() => {
       :label="cloudStatusLabel"
       @retry="retryCloudSave"
       @resolve="isConflictModalOpen = true"
+    />
+
+    <CloudSaveStatus
+      v-if="local.active.value && localStatus !== 'idle'"
+      :local="localStatus"
+      :label="t(`zines.local.${localStatus}`)"
+      @retry="local.save"
     />
 
     <div class="body">
@@ -1332,6 +1397,17 @@ onBeforeUnmount(() => {
         </div>
       </div>
     </Modal>
+
+    <ReplaceConfirmModal
+      :open="confirmNew"
+      :badge="t('editor.starters.confirmBadge')"
+      :title="t('zines.actions.newFanzine')"
+      :body="t('zines.local.discard')"
+      :cancel-label="t('editor.file.confirmCancel')"
+      :confirm-label="t('zines.local.start')"
+      @cancel="confirmNew = false"
+      @confirm="resetDocument"
+    />
 
     <ReplaceConfirmModal
       :open="pendingTemplateId !== null"

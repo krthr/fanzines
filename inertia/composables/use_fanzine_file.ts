@@ -24,7 +24,7 @@ import { FanzineFileError, isFanzineFile } from '~/utils/fanzine_format'
 import { ensureZineFontsLoaded } from '~/utils/zine_fonts'
 
 export type FanzineExportInputMethod =
-  'topbar_menu' | 'review_panel' | 'ready_dialog' | 'keyboard' | 'cloud_recovery'
+  'topbar_menu' | 'review_panel' | 'ready_dialog' | 'keyboard' | 'cloud_recovery' | 'local_recovery'
 export type FanzineImportInputMethod =
   'topbar_menu' | 'empty_state' | 'drag_drop' | 'keyboard' | 'pwa_launch'
 
@@ -102,7 +102,7 @@ export function useFanzineFile() {
   const {
     state,
     elementCount,
-    hasContent,
+    hasDraft,
     captureSnapshot,
     loadDocument,
     restoreSnapshot,
@@ -181,8 +181,13 @@ export function useFanzineFile() {
     if (isImportingFile.value) return false
     isImportingFile.value = true
 
+    const target = state.value.elements
     try {
       const hydrated = await hydrateUnpackedFanzineInBrowser(unpacked)
+      if (target !== state.value.elements || (!hadExistingContent && hasDraft.value)) {
+        revokeSnapshotObjectUrls({ ...captureSnapshot(), ...hydrated })
+        return false
+      }
       clearActiveReplaceUndo()
       forgetLayouts()
 
@@ -258,6 +263,7 @@ export function useFanzineFile() {
     if (isImportingFile.value) return false
 
     isImportingFile.value = true
+    const target = state.value.elements
     let unpacked: UnpackedFanzine
 
     try {
@@ -269,7 +275,8 @@ export function useFanzineFile() {
       isImportingFile.value = false
     }
 
-    if (!hasContent.value) {
+    if (target !== state.value.elements) return false
+    if (!hasDraft.value) {
       return applyUnpackedFanzine(file.name, unpacked, inputMethod, false)
     }
 

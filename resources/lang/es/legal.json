@@ -32,7 +32,7 @@
       },
       "editor": {
         "title": "Borradores locales y en la nube",
-        "p1": "Puedes editar y exportar archivos PDF, PNG y .fanzine en tu dispositivo sin subir el proyecto. Al cerrar o recargar la pestaña puedes perder los cambios sin guardar.",
+        "p1": "Puedes editar y exportar sin subir el proyecto. Si está disponible, IndexedDB conserva un borrador local para invitados y uno por cuenta en este navegador, con título, texto, diseño e imágenes. Los borradores pueden permanecer al cerrar la pestaña o la sesión. Quien use el mismo perfil del navegador puede abrir el borrador de invitado. Descarga una copia .fanzine por si falla o se borra el almacenamiento.",
         "p2": "Al guardar en la nube, almacenamos el título, los textos, el diseño, las imágenes y la portada en tu cuenta para que puedas volver a abrir el fanzine. Los cambios pueden guardarse automáticamente. Guardar no publica el fanzine. Para investigar problemas con los fanzines guardados, los administradores autorizados pueden consultar los datos de tu cuenta y la última versión guardada de tu fanzine, incluidos los textos y las imágenes sin publicar."
       },
       "publishing": {
@@ -57,7 +57,7 @@
           "xsrf": "XSRF-TOKEN: cookie técnica usada para proteger los formularios y peticiones frente a ataques CSRF.",
           "lastLogin": "last_login_method: cookie con una vigencia de 90 días que recuerda que entraste con Google para mostrarte ese método destacado en tu próxima visita."
         },
-        "p2": "El navegador puede guardar páginas, fuentes y archivos para usarlos sin conexión. Para retomar un guardado, una publicación o una remezcla, podemos guardar el proyecto en IndexedDB. Al recuperarlo, lo descartamos si han pasado más de dos horas. Puedes borrar los datos del sitio en el navegador."
+        "p2": "El almacenamiento local registra el identificador de la cuenta activa o el estado de invitado para detectar cambios de cuenta entre pestañas. Los borradores locales no tienen fecha de caducidad. Empezar de nuevo, reemplazar un borrador o guardarlo en la nube puede eliminar la copia local. Puedes borrar los datos del sitio en el navegador. También guardamos páginas, fuentes y archivos para usarlos sin conexión. Una copia aparte en IndexedDB, vinculada a la pestaña mediante el almacenamiento de sesión, permite retomar un guardado, una publicación o una remezcla. Al recuperarla, la descartamos si han pasado más de dos horas."
       },
       "services": {
         "title": "Analítica, errores y servicios de terceros",

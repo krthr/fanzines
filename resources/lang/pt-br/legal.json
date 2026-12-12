@@ -32,7 +32,7 @@
       },
       "editor": {
         "title": "Rascunhos locais e na nuvem",
-        "p1": "Você pode editar e exportar arquivos PDF, PNG e .fanzine no dispositivo sem enviar o projeto. Fechar ou recarregar a aba pode apagar alterações não salvas.",
+        "p1": "Você pode editar e exportar sem enviar o projeto. Quando disponível, o IndexedDB mantém um rascunho local para visitantes e um por conta neste navegador, com título, texto, layout e imagens. Os rascunhos podem permanecer após fechar a aba ou sair da conta. Quem usa o mesmo perfil do navegador pode abrir o rascunho de visitante. Baixe uma cópia .fanzine caso o armazenamento falhe ou seja apagado.",
         "p2": "Ao salvar na nuvem, guardamos o título, o texto, o layout, as imagens e a capa na sua conta para você reabrir o fanzine. As alterações podem ser salvas automaticamente. Salvar não publica o fanzine. Para investigar problemas com os fanzines salvos, administradores autorizados podem consultar os dados da sua conta e a última versão salva do seu fanzine, incluindo textos e imagens ainda não publicados."
       },
       "publishing": {
@@ -57,7 +57,7 @@
           "xsrf": "XSRF-TOKEN: cookie técnico usado para proteger formulários e requisições contra ataques CSRF.",
           "lastLogin": "last_login_method: cookie com validade de 90 dias que lembra que você entrou com o Google para destacar essa opção na sua próxima visita."
         },
-        "p2": "O navegador pode guardar páginas, fontes e arquivos para uso offline. Para retomar um salvamento, uma publicação ou um remix, podemos guardar o projeto no IndexedDB. Ao recuperá-lo, descartamos cópias com mais de duas horas. Você pode limpar os dados do site no navegador."
+        "p2": "O armazenamento local registra o identificador da conta ativa ou o modo visitante para detectar mudanças de conta entre abas. Os rascunhos locais não têm prazo de validade. Recomeçar, substituir um rascunho ou salvá-lo na nuvem pode remover a cópia local. Você pode limpar os dados do site no navegador. Também guardamos páginas, fontes e arquivos para uso offline. Uma cópia separada no IndexedDB, vinculada à aba pelo armazenamento de sessão, permite retomar um salvamento, uma publicação ou um remix. Ao recuperá-la, descartamos cópias com mais de duas horas."
       },
       "services": {
         "title": "Métricas, erros e serviços de terceiros",

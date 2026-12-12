@@ -335,6 +335,14 @@ export function useZineStore() {
       PAGE_IDS.some((pageId) => !isDefaultPageStyle(state.value.pageStyles[pageId]))
   )
 
+  const hasDraft = computed(
+    () =>
+      hasContent.value ||
+      Boolean(state.value.documentMeta?.title) ||
+      !state.value.exportGuides ||
+      !state.value.exportSafeMargins
+  )
+
   function deleteSelectedEmptyTextElement() {
     const selectedId = state.value.selectedElementId
     const element = selectedId ? state.value.elements[selectedId] : undefined
@@ -378,7 +386,12 @@ export function useZineStore() {
     }
 
     try {
+      const target = state.value.elements
       const { src, image } = await prepareImageFile(file)
+      if (target !== state.value.elements) {
+        revokeObjectUrl(src)
+        return false
+      }
       const margin = PAGE_W * 0.1
       const maxW = PAGE_W - margin * 2
       const maxH = PAGE_H - margin * 2
@@ -428,6 +441,7 @@ export function useZineStore() {
     let targetPageIndex = 0
     let lastInsertedPageId: PageId | null = null
 
+    const target = state.value.elements
     for (const file of files) {
       const pageId = targetPageIds[targetPageIndex]
 
@@ -438,6 +452,7 @@ export function useZineStore() {
       }
 
       const inserted = await addImageElement(file, pageId)
+      if (target !== state.value.elements) return result
 
       if (!inserted) {
         const reason: ImageBatchSkippedFile['reason'] =
@@ -853,6 +868,7 @@ export function useZineStore() {
     currentPageStyle,
     elementCount,
     hasContent,
+    hasDraft,
     selectPage,
     selectElement,
     setPageStyle,

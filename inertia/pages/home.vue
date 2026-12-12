@@ -1,5 +1,8 @@
 <script setup lang="ts">
-import { computed, onBeforeUnmount, onMounted, ref } from 'vue'
+import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue'
+import { usePage } from '@inertiajs/vue3'
+import { draftOwner } from '~/utils/draft_session'
+import { hasLocalDraft } from '~/utils/local_draft_idb'
 import { useI18n } from '~/composables/use_i18n'
 import { usePwa } from '~/composables/use_pwa'
 import { useZineAnalytics } from '~/composables/use_zine_analytics'
@@ -86,6 +89,24 @@ const { pageShortLabel } = useZinePageLabels()
 const { trackZineEvent, trackZineException } = useZineAnalytics()
 const { add: addToast } = useZineToast()
 
+const page = usePage()
+const canResume = ref(false)
+
+async function checkDraft() {
+  const owner = draftOwner(page.props.user?.id)
+  const exists = await hasLocalDraft(owner).catch(() => false)
+  if (owner === draftOwner(page.props.user?.id)) canResume.value = exists
+}
+
+// Logging out on Home preserves the Inertia page instance.
+watch(
+  () => page.props.user?.id,
+  () => {
+    canResume.value = false
+    void checkDraft()
+  }
+)
+
 const activeStage = ref<StageId>('pliego')
 // Default to pages 2-3 when entering Leer so the upside-down top row is immediately legible.
 const readerSpreadIndex = ref(1)
@@ -169,6 +190,8 @@ function loadHomePreviewFonts() {
 }
 
 onMounted(() => {
+  void checkDraft()
+  window.addEventListener('focus', checkDraft)
   syncStageFromHash()
   window.addEventListener('keydown', handleKeydown)
   window.addEventListener('hashchange', syncStageFromHash)
@@ -194,6 +217,7 @@ onMounted(() => {
 })
 
 onBeforeUnmount(() => {
+  window.removeEventListener('focus', checkDraft)
   window.removeEventListener('keydown', handleKeydown)
   window.removeEventListener('hashchange', syncStageFromHash)
   templatesObserver?.disconnect()
@@ -316,8 +340,20 @@ async function downloadHouseSheet() {
             </p>
 
             <div class="mat-actions">
-              <LocalizedLink to="editor" class="btn btn-accent">
-                {{ t('home.hero.cta') }}
+              <LocalizedLink
+                to="editor"
+                :qs="canResume ? { draft: 'continue' } : undefined"
+                class="btn btn-accent"
+              >
+                {{ canResume ? t('zines.local.continue') : t('home.hero.cta') }}
+              </LocalizedLink>
+              <LocalizedLink
+                v-if="canResume"
+                to="editor"
+                :qs="{ draft: 'new' }"
+                class="btn btn-on-mat"
+              >
+                {{ t('zines.actions.newFanzine') }}
               </LocalizedLink>
 
               <button
