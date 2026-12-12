@@ -215,19 +215,26 @@ const {
 } = useDesignHistory(milestones.edit)
 
 // Keep one document outside canvas history, only until the new draft is used.
-const discarded = shallowRef<{ snapshot: ZineSnapshot; release: () => void }>()
+const discarded = shallowRef<{
+  snapshot: ZineSnapshot
+  previewGuides: boolean
+  release: () => void
+}>()
 function forgetDiscardedDraft() {
   discarded.value?.release()
   discarded.value = undefined
 }
-watch([hasDraft, isSaving, isCloudDraft], ([started, saving, cloud]) => {
-  if (started || saving || cloud) forgetDiscardedDraft()
+watch([hasDraft, isCloudDraft], ([started, cloud]) => {
+  if (started || cloud) forgetDiscardedDraft()
 })
 onBeforeUnmount(forgetDiscardedDraft)
 
 function undo() {
   if (!discarded.value) return undoEdit()
-  restoreSnapshot(discarded.value.snapshot)
+  if (isSaving.value) return
+  const { snapshot, previewGuides } = discarded.value
+  restoreSnapshot(snapshot)
+  state.value.previewGuides = previewGuides
 }
 
 watch(
@@ -739,8 +746,7 @@ function startNewFanzine() {
   // for a separate local draft before offering a blank document.
   if (isCloudDraft.value) {
     if (visibleSaveStatus.value !== 'saved') return
-    // Inertia's cached editor props predate autosaves. Back must fetch the saved version.
-    window.history.replaceState({}, '')
+    refreshCloudOnBack()
     const qs = { draft: 'new' }
     if (currentLocale.value?.isDefault) {
       router.visit({ route: 'editor', qs })
@@ -753,11 +759,12 @@ function startNewFanzine() {
   if (!local.active.value || !hasDraft.value) return
   const previousElementCount = elementCount.value
   const snapshot = captureSnapshot()
+  const { previewGuides } = state.value
   const release = retainSnapshotObjectUrls(snapshot)
   forgetTemplateUndo()
   forgetFileImportUndo()
   resetZine()
-  discarded.value = { snapshot, release }
+  discarded.value = { snapshot, previewGuides, release }
   introDismissed.value = false
   forgetLayouts()
   trackZineEvent('zine_reset_confirmed', {
@@ -890,7 +897,7 @@ watch(visibleSaveStatus, (status) => {
   if (isCloudDraft.value && status === 'saved') void local.promoteToCloud()
 })
 
-const { allowConflictReload, isLeaving } = useCloudNavigation(
+const { allowConflictReload, refreshCloudOnBack, isLeaving } = useCloudNavigation(
   hasUnsavedChanges,
   local.hasUnsavedLocalChanges
 )
@@ -972,6 +979,11 @@ onMounted(async () => {
 
   registerBeforeFanzineExport(() => {
     pageCanvasRef.value?.commitTextEdit()
+    const previous = discarded.value
+    if (!previous) return
+    return () => {
+      if (previous === discarded.value) forgetDiscardedDraft()
+    }
   })
 
   unsubscribeLaunchFiles = subscribePwaLaunchFiles((file) => {
@@ -1082,7 +1094,7 @@ onBeforeUnmount(() => {
             :aria-label="t('editor.topbar.undo')"
             :title="`${t('editor.topbar.undo')} (${modifierKey} Z)`"
             aria-keyshortcuts="Control+Z Meta+Z"
-            :disabled="!canUndo && !discarded"
+            :disabled="discarded ? isSaving : !canUndo"
             @click="undo"
           >
             <Icon name="i-lucide-undo-2" aria-hidden="true" />

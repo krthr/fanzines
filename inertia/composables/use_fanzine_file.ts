@@ -48,9 +48,11 @@ const isExportingFile = ref(false)
 const isImportingFile = ref(false)
 const pendingImport = ref<PendingFanzineImport | null>(null)
 let activeUndo: FileImportUndoEntry | null = null
-let beforeExportHook: (() => void) | null = null
+// An editor may return a callback scoped to this particular file save.
+type BeforeExportHook = () => void | (() => void)
+let beforeExportHook: BeforeExportHook | null = null
 
-export function registerBeforeFanzineExport(hook: (() => void) | null) {
+export function registerBeforeFanzineExport(hook: BeforeExportHook | null) {
   beforeExportHook = hook
 }
 
@@ -315,11 +317,13 @@ export function useFanzineFile() {
     const startedAt = performance.now()
 
     try {
-      beforeExportHook?.()
+      const onSaved = beforeExportHook?.()
       const result = await exportZineToFanzineFile(state.value, {
         locale: locale.value,
         beforeDiscard: options.beforeDiscard,
       })
+
+      if (inputMethod !== 'cloud_recovery' && inputMethod !== 'local_recovery') onSaved?.()
 
       trackZineEvent('zine_file_exported', {
         input_method: inputMethod,
