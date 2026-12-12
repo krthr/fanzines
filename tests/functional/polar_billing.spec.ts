@@ -38,12 +38,12 @@ test.group('Polar.sh checkouts and customer portal', (group) => {
     .with([
       {
         label: 'billing checkout',
-        path: urlFor.post('billing_checkouts.store').url,
+        route: 'billing_checkouts.store' as const,
         body: JSON.stringify({ plan: 'annual' }),
       },
       {
         label: 'billing portal',
-        path: urlFor.post('billing_portal_sessions.store').url,
+        route: 'billing_portal_sessions.store' as const,
         body: undefined,
       },
     ])
@@ -64,7 +64,7 @@ test.group('Polar.sh checkouts and customer portal', (group) => {
         ...(xsrf ? { 'X-XSRF-TOKEN': decodeURIComponent(xsrf) } : {}),
       }
 
-      const res = await fetch(`${baseOrigin}${row.path}`, {
+      const res = await fetch(`${baseOrigin}${urlFor.post(row.route).url}`, {
         method: 'POST',
         headers: guestHeaders,
         ...(row.body ? { body: row.body } : {}),
@@ -281,8 +281,35 @@ test.group('Polar.sh checkouts and customer portal', (group) => {
       }
     )
 
-    assert.equal(res.status, 303)
+    assert.equal(res.status, 302)
     assert.equal(res.headers.get('location'), referer)
+
+    const updatedCookies = new Map(
+      headers.Cookie.split('; ').map((pair) => {
+        const eq = pair.indexOf('=')
+        return [pair.slice(0, eq), pair.slice(eq + 1)] as const
+      })
+    )
+    for (const raw of res.headers.getSetCookie()) {
+      const [pair] = raw.split(';')
+      const eq = pair.indexOf('=')
+      if (eq > 0) {
+        updatedCookies.set(pair.slice(0, eq).trim(), pair.slice(eq + 1).trim())
+      }
+    }
+
+    const followRes = await fetch(referer, {
+      headers: {
+        Cookie: [...updatedCookies.entries()].map(([k, v]) => `${k}=${v}`).join('; '),
+        Accept: 'text/html',
+      },
+    })
+    assert.equal(followRes.status, 200)
+    const page = extractInertiaPageFromHtml<ZinesIndexTestProps>(await followRes.text())
+    assert.equal(
+      page.flash?.error,
+      'Billing is temporarily unavailable. Please try again in a moment.'
+    )
   })
 
   test('redirects back without calling Polar when a free user opens the billing portal', async ({
@@ -396,7 +423,7 @@ test.group('Polar.sh checkouts and customer portal', (group) => {
       }
     )
 
-    assert.equal(res.status, 303)
+    assert.equal(res.status, 302)
     assert.equal(res.headers.get('location'), referer)
   })
 })
