@@ -245,6 +245,10 @@ test.group('Review exports', () => {
     const toolbar = page.getByTestId('editor-topbar')
     const steps = page.getByRole('list', { name: 'Steps to export', exact: true })
     const home = toolbar.getByRole('link', { name: 'Fanzines home', exact: true })
+    const back = { name: 'Back to editing', exact: true }
+    const toolbarBack = toolbar.getByRole('button', back)
+    await page.assertVisible(toolbarBack)
+    await page.assertElementsCount(page.getByRole('button', back), 1)
     await page.assertNotExists(steps)
     await page.assertNotExists(home)
 
@@ -254,7 +258,9 @@ test.group('Review exports', () => {
     await page.setViewportSize({ width: 1023, height: 768 })
     await page.assertNotExists(steps)
     await page.assertNotExists(home)
-    await toolbar.getByRole('button', { name: 'Back to editing', exact: true }).click()
+    await page.assertVisible(toolbarBack)
+    await page.assertElementsCount(page.getByRole('button', back), 1)
+    await toolbarBack.click()
     await page.assertVisible(home)
     await page.assertVisible(page.getByRole('button', { name: 'Review', exact: true }))
   })

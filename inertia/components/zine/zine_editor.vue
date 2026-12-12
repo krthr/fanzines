@@ -1382,7 +1382,7 @@ onBeforeUnmount(() => {
           <DropOverlay v-if="isDragActive" />
         </div>
 
-        <PageStrip v-if="!isDesktopLayout && isSheetPreview" class="review-pages" />
+        <PageStrip v-if="!isDesktopLayout && isSheetPreview" class="review-pages ed-light" />
         <div v-if="!isDesktopLayout" class="review-options ed-light">
           <ReviewPanel :share="reviewShare" @share="handleShareButton" />
         </div>
