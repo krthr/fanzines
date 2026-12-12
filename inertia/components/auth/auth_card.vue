@@ -61,8 +61,10 @@ const legalNoticeParts = computed(() =>
           :params="{ provider: 'google' }"
           class="auth-form"
         >
-          <input type="hidden" name="locale" :value="locale" />
-          <input v-if="authPlan" type="hidden" name="plan" :value="authPlan.plan" />
+          <template v-if="authPlan">
+            <input type="hidden" name="locale" :value="locale" />
+            <input type="hidden" name="plan" :value="authPlan.plan" />
+          </template>
           <div class="provider-wrap">
             <button type="submit" class="google-button" :disabled="processing">
               <svg class="google-mark" viewBox="0 0 24 24" aria-hidden="true">
