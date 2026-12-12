@@ -162,8 +162,9 @@ test.group('User entitlements and per-user zine quotas', (group) => {
     })
 
     assert.equal(res.status, 422)
-    const body = (await res.json()) as { code: string; message: string }
+    const body = (await res.json()) as { canUpgrade: boolean; code: string; message: string }
     assert.equal(body.code, 'E_ZINE_QUOTA_EXCEEDED')
+    assert.isFalse(body.canUpgrade)
     assert.include(body.message, '200')
     assert.equal(await Zine.countForUser(user.id), PRO_ZINES_LIMIT)
   })
@@ -267,8 +268,9 @@ test.group('User entitlements and per-user zine quotas', (group) => {
     })
 
     assert.equal(res.status, 422)
-    const body = (await res.json()) as { code: string }
+    const body = (await res.json()) as { canUpgrade: boolean; code: string }
     assert.equal(body.code, 'E_ZINE_QUOTA_EXCEEDED')
+    assert.isTrue(body.canUpgrade)
     assert.equal(await ZineAsset.totalBytesForUser(user.id), seededBytes)
   })
 

@@ -6,6 +6,7 @@ import type { Data } from '@generated/data'
 import { useI18n } from '~/composables/use_i18n'
 import { useLocalizedImage } from '~/composables/use_localized_image'
 import LocaleSwitch from '~/components/locale_switch.vue'
+import CloudSaveStatus from '~/components/zine/cloud_save_status.vue'
 import DropOverlay from '~/components/zine/drop_overlay.vue'
 import EditorBrand from '~/components/zine/editor_brand.vue'
 import ElementInspector from '~/components/zine/element_inspector.vue'
@@ -28,6 +29,7 @@ import DropdownMenu, { type DropdownItem } from '~/components/ui/dropdown_menu.v
 import Icon from '~/components/ui/icon.vue'
 import Drawer from '~/components/ui/drawer.vue'
 import Modal from '~/components/ui/modal.vue'
+import { useCloudNavigation } from '~/composables/use_cloud_navigation'
 import { useCloudZine } from '~/composables/use_cloud_zine'
 import { PAGE_IDS, isFillableShapeElement, type ShapeKind } from '~/types/zine'
 import { getSocialSlideSize } from '~/utils/export_social'
@@ -99,11 +101,9 @@ const {
   consumePendingHandoff,
 } = useCloudZine()
 const isShareModalOpen = ref(false)
-const isConflictModalOpen = computed({
-  get: () => conflictInfo.value !== null,
-  set: (value) => {
-    if (!value) conflictInfo.value = null
-  },
+const isConflictModalOpen = ref(false)
+watch(conflictInfo, (conflict) => {
+  isConflictModalOpen.value = Boolean(conflict)
 })
 const zineTitle = computed({
   get: () => state.value.documentMeta?.title ?? '',
@@ -262,9 +262,14 @@ const fileMenuItems = computed<DropdownItem[]>(() => {
   return items
 })
 
+const visibleSaveStatus = computed(() => {
+  if (saveStatus.value === 'saved' && pageCanvasRef.value?.hasPendingText) return 'dirty'
+  return saveStatus.value
+})
+const hasUnsavedChanges = computed(() => !['idle', 'saved'].includes(visibleSaveStatus.value))
+
 const cloudStatusLabel = computed(() => {
-  if (!isCloudDraft.value) return ''
-  switch (saveStatus.value) {
+  switch (visibleSaveStatus.value) {
     case 'saving':
       return t('zines.saveStatus.saving')
     case 'dirty':
@@ -304,7 +309,8 @@ async function handleShareButton() {
 
 function reloadLatestCloudVersion() {
   if (!cloudZineId.value) return
-  conflictInfo.value = null
+  // Reload is the explicit discard choice in the conflict dialog.
+  allowConflictReload()
   if (currentLocale.value?.isDefault) {
     router.visit({ route: 'zines.edit', routeParams: { id: cloudZineId.value } })
   } else {
@@ -316,7 +322,7 @@ function reloadLatestCloudVersion() {
 }
 
 async function saveConflictAsCopy() {
-  conflictInfo.value = null
+  isConflictModalOpen.value = false
   await saveToCloud({ forceNew: true })
 }
 
@@ -665,12 +671,7 @@ watch(
   { deep: true }
 )
 
-function handleBeforeUnload(event: BeforeUnloadEvent) {
-  if (isCloudDraft.value && (saveStatus.value === 'dirty' || saveStatus.value === 'saving')) {
-    event.preventDefault()
-    event.returnValue = ''
-  }
-}
+const { allowConflictReload } = useCloudNavigation(hasUnsavedChanges, cloudZineId)
 
 function handleVisibilityChange() {
   if (document.visibilityState === 'hidden' && isCloudDraft.value && saveStatus.value === 'dirty') {
@@ -699,7 +700,6 @@ onMounted(() => {
   window.addEventListener('keydown', handleKeydown)
   window.addEventListener('dragover', preventDefaultFileDragOver)
   window.addEventListener('drop', preventDefaultFileDrop)
-  window.addEventListener('beforeunload', handleBeforeUnload)
   document.addEventListener('visibilitychange', handleVisibilityChange)
   trackZineEvent('zine_editor_opened', {
     layout: isDesktopLayout.value ? 'desktop' : 'mobile',
@@ -748,7 +748,6 @@ onBeforeUnmount(() => {
   window.removeEventListener('keydown', handleKeydown)
   window.removeEventListener('dragover', preventDefaultFileDragOver)
   window.removeEventListener('drop', preventDefaultFileDrop)
-  window.removeEventListener('beforeunload', handleBeforeUnload)
   document.removeEventListener('visibilitychange', handleVisibilityChange)
   cancelPendingTemplate()
   forgetTemplateUndo()
@@ -802,15 +801,6 @@ onBeforeUnmount(() => {
           :aria-label="t('zines.renameModal.label')"
           data-testid="editor-title-input"
         />
-        <span
-          v-if="isDesktopLayout && cloudStatusLabel"
-          class="ed-cloud-status"
-          :class="`is-${saveStatus}`"
-          role="status"
-          data-testid="cloud-save-status"
-        >
-          {{ cloudStatusLabel }}
-        </span>
       </div>
 
       <FlowSteps
@@ -886,7 +876,7 @@ onBeforeUnmount(() => {
           </ZineToggle>
 
           <button
-            v-if="isDesktopLayout && (!isCloudDraft || saveStatus === 'error')"
+            v-if="isDesktopLayout && !isCloudDraft && saveStatus !== 'error'"
             type="button"
             class="ed-btn-outline"
             :disabled="isSaving || isStartingHandoff"
@@ -900,15 +890,7 @@ onBeforeUnmount(() => {
               :class="{ 'ed-spinning': isSaving || isStartingHandoff }"
               aria-hidden="true"
             />
-            <span>
-              {{
-                saveStatus === 'error'
-                  ? t('zines.actions.retrySave')
-                  : currentUser
-                    ? t('zines.actions.saveToCloud')
-                    : t('zines.actions.saveToCloud')
-              }}
-            </span>
+            <span>{{ t('zines.actions.saveToCloud') }}</span>
           </button>
 
           <button
@@ -961,6 +943,13 @@ onBeforeUnmount(() => {
         </div>
       </template>
     </header>
+
+    <CloudSaveStatus
+      v-if="cloudStatusLabel"
+      :label="cloudStatusLabel"
+      @retry="handleCloudSaveButton"
+      @resolve="isConflictModalOpen = true"
+    />
 
     <div class="body">
       <PagesSidebar v-if="isDesktopLayout" class="pages-col" @reset="confirmReset" />
@@ -1318,19 +1307,6 @@ onBeforeUnmount(() => {
   outline: none;
 }
 
-.ed-cloud-status {
-  flex: none;
-  color: var(--mc-muted);
-  font-family: var(--mc-font-mono);
-  font-size: 11px;
-  white-space: nowrap;
-}
-
-.ed-cloud-status.is-error,
-.ed-cloud-status.is-conflict {
-  color: #b42318;
-}
-
 .is-share-live {
   border-color: var(--mc-mat);
   color: var(--mc-mat);
@@ -1349,8 +1325,16 @@ onBeforeUnmount(() => {
   line-height: 1.5;
 }
 
+.ed-conflict-actions button {
+  max-width: 100%;
+  height: auto;
+  min-height: 36px;
+  white-space: normal;
+}
+
 .ed-conflict-actions {
   display: flex;
+  flex-wrap: wrap;
   justify-content: flex-end;
   gap: 10px;
 }
@@ -1952,7 +1936,9 @@ onBeforeUnmount(() => {
 
 .ed-conflict-card {
   width: min(440px, 100%);
-  padding: 24px;
+  max-height: calc(100dvh - 32px);
+  overflow: auto;
+  padding: 20px;
   border: 1px solid var(--mc-line);
   border-radius: 8px;
   background: var(--mc-bg);

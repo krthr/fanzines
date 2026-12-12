@@ -10,7 +10,7 @@ import type {
   ZineDocumentPage,
   ZineDocumentV1,
 } from '~/types/fanzine_file'
-import { PAGE_IDS, isFillableShapeElement, type PageStyle } from '~/types/zine'
+import { PAGE_IDS, isFillableShapeElement, type PageStyle, type ZineState } from '~/types/zine'
 import {
   clearPendingCloudDraft,
   loadPendingCloudDraft,
@@ -54,7 +54,11 @@ const cloudZineId = ref<number | null>(null)
 const cloudVersion = ref<number>(1)
 const cloudPublication = ref<Data.ZinePublication | null>(null)
 const saveStatus = ref<CloudSaveStatus>('idle')
-const lastErrorMessage = ref<string | null>(null)
+const failedSave = ref<{
+  quota: 'images' | 'drafts' | null
+  canUpgrade: boolean
+  asCopy: boolean
+} | null>(null)
 const conflictInfo = ref<CloudConflictInfo | null>(null)
 const isSaving = ref(false)
 const isStartingHandoff = ref(false)
@@ -65,6 +69,7 @@ let lastSavedCoverSignature = ''
 let autosaveTimer: number | null = null
 let activeSavePromise: Promise<boolean> | null = null
 let cloudContextVersion = 0
+let savingHandoff = false
 
 function readXsrfToken(): string | null {
   if (typeof document === 'undefined') return null
@@ -110,11 +115,17 @@ function computeDocumentSignature(
 }
 
 class CloudRequestError extends Error {
-  code?: string
+  constructor(
+    readonly quota: 'images' | 'drafts' | null,
+    readonly canUpgrade: boolean
+  ) {
+    super('Cloud save failed')
+  }
 
-  constructor(message: string, code?: string) {
-    super(message)
-    this.code = code
+  static async fromResponse(response: Response, resource: 'images' | 'drafts') {
+    const body = await response.json().catch(() => null)
+    const quota = body?.code === 'E_ZINE_QUOTA_EXCEEDED' ? resource : null
+    return new CloudRequestError(quota, body?.canUpgrade === true)
   }
 }
 
@@ -137,11 +148,7 @@ async function uploadLocalAsset(src: string): Promise<UploadedAssetInfo> {
   })
 
   if (!response.ok) {
-    const body = (await response.json().catch(() => null)) as {
-      message?: string
-      code?: string
-    } | null
-    throw new CloudRequestError(body?.message || 'Could not upload image asset', body?.code)
+    throw await CloudRequestError.fromResponse(response, 'images')
   }
 
   const json = (await response.json()) as {
@@ -173,6 +180,7 @@ function clearAutosaveTimer() {
 
 function resetCloudContext() {
   cloudContextVersion += 1
+  savingHandoff = false
   clearAutosaveTimer()
   activeSavePromise = null
   isSaving.value = false
@@ -180,7 +188,7 @@ function resetCloudContext() {
   cloudVersion.value = 1
   cloudPublication.value = null
   saveStatus.value = 'idle'
-  lastErrorMessage.value = null
+  failedSave.value = null
   conflictInfo.value = null
   syncedSrcToAsset.clear()
   lastSavedSignature = ''
@@ -190,7 +198,7 @@ function resetCloudContext() {
 registerZineSessionReset(resetCloudContext)
 
 export function useCloudZine() {
-  const { state, hasContent, loadDocument } = useZineStore()
+  const { state, hasContent, loadDocument, captureSnapshot } = useZineStore()
   const { t, locale, currentLocale } = useI18n()
   const toast = useZineToast()
   const inertiaRouter = useRouter()
@@ -241,7 +249,7 @@ export function useCloudZine() {
     cloudVersion.value = zine.version
     cloudPublication.value = zine.publication ?? null
     conflictInfo.value = null
-    lastErrorMessage.value = null
+    failedSave.value = null
     lastSavedSignature = computeDocumentSignature(state.value)
     lastSavedCoverSignature = computeCoverSignature(
       state.value.elements,
@@ -261,13 +269,17 @@ export function useCloudZine() {
 
   function markDirtyAndScheduleAutosave() {
     if (!isCloudDraft.value) return
-    if (saveStatus.value === 'conflict') return
+    // An in-flight save checks for newer edits when it finishes. A failed
+    // save stays paused until retry so edits cannot dismiss recovery actions.
+    if (isSaving.value || conflictInfo.value || failedSave.value) return
 
-    const signature = computeDocumentSignature(state.value)
-    if (signature === lastSavedSignature) return
+    clearAutosaveTimer()
+    if (computeDocumentSignature(state.value) === lastSavedSignature) {
+      saveStatus.value = 'saved'
+      return
+    }
 
     saveStatus.value = 'dirty'
-    clearAutosaveTimer()
     if (typeof window !== 'undefined') {
       autosaveTimer = window.setTimeout(() => {
         autosaveTimer = null
@@ -276,20 +288,20 @@ export function useCloudZine() {
     }
   }
 
-  async function buildCloudDocumentPayload(): Promise<ZineDocumentV1> {
+  async function buildCloudDocumentPayload(snapshot: ZineState): Promise<ZineDocumentV1> {
     const nowIso = new Date().toISOString()
-    const title = (state.value.documentMeta?.title ?? '').trim().slice(0, 200)
-    const createdAt = state.value.documentMeta?.createdAt ?? nowIso
+    const title = (snapshot.documentMeta?.title ?? '').trim().slice(0, 200)
+    const createdAt = snapshot.documentMeta?.createdAt ?? nowIso
     const assetRecords: Record<string, ZineAssetRecord> = {}
     const pages: ZineDocumentPage[] = []
 
     for (const pageId of PAGE_IDS) {
-      const style: PageStyle = { ...state.value.pageStyles[pageId] }
+      const style: PageStyle = { ...snapshot.pageStyles[pageId] }
       const elements: ZineDocumentElement[] = []
-      const ids = state.value.pageElementIds[pageId] ?? []
+      const ids = snapshot.pageElementIds[pageId] ?? []
 
       for (const id of ids) {
-        const element = state.value.elements[id]
+        const element = snapshot.elements[id]
         if (!element) continue
 
         if (element.type === 'image') {
@@ -359,8 +371,8 @@ export function useCloudZine() {
         locale: locale.value,
       },
       print: {
-        guides: Boolean(state.value.exportGuides),
-        safeMargins: state.value.exportSafeMargins !== false,
+        guides: Boolean(snapshot.exportGuides),
+        safeMargins: snapshot.exportSafeMargins !== false,
       },
       pages,
       assets: assetRecords,
@@ -381,7 +393,7 @@ export function useCloudZine() {
     options: { silent?: boolean; forceNew?: boolean } = {}
   ): Promise<boolean> {
     const contextVersion = cloudContextVersion
-    if (activeSavePromise) {
+    while (activeSavePromise) {
       const previousResult = await activeSavePromise
       if (contextVersion !== cloudContextVersion) return false
       if (!previousResult) return false
@@ -390,28 +402,32 @@ export function useCloudZine() {
       }
     }
 
+    const asCopy = options.forceNew === true || failedSave.value?.asCopy === true
+    if (conflictInfo.value && !asCopy) return false
+
     clearAutosaveTimer()
     const run = async (): Promise<boolean> => {
       isSaving.value = true
       saveStatus.value = 'saving'
-      lastErrorMessage.value = null
+      failedSave.value = null
 
       try {
-        const snapshotSig = computeDocumentSignature(state.value)
+        const snapshot = { ...state.value, ...captureSnapshot() }
+        const snapshotSig = computeDocumentSignature(snapshot)
         const coverSig = computeCoverSignature(
-          state.value.elements,
-          state.value.pageElementIds,
-          state.value.pageStyles
+          snapshot.elements,
+          snapshot.pageElementIds,
+          snapshot.pageStyles
         )
-        const creatingNew = options.forceNew === true || cloudZineId.value === null
+        const creatingNew = asCopy || cloudZineId.value === null
         const targetZineId = cloudZineId.value
         const expectedVersion = cloudVersion.value
         const needsCover = creatingNew || coverSig !== lastSavedCoverSignature
 
-        const doc = await buildCloudDocumentPayload()
+        const doc = await buildCloudDocumentPayload(snapshot)
         if (contextVersion !== cloudContextVersion) return false
 
-        const preview = needsCover ? await renderCoverPreview(state.value) : null
+        const preview = needsCover ? await renderCoverPreview(snapshot) : null
         if (contextVersion !== cloudContextVersion) return false
 
         const form = new FormData()
@@ -458,14 +474,7 @@ export function useCloudZine() {
         }
 
         if (!response.ok) {
-          const errorBody = (await response.json().catch(() => null)) as {
-            message?: string
-            code?: string
-          } | null
-          throw new CloudRequestError(
-            errorBody?.message || t('zines.errors.saveFailed'),
-            errorBody?.code
-          )
+          throw await CloudRequestError.fromResponse(response, 'drafts')
         }
 
         const json = (await response.json()) as {
@@ -479,6 +488,10 @@ export function useCloudZine() {
         if (wasNew) {
           cloudPublication.value = null
           updateBrowserUrlToDraft(json.data.id)
+        }
+        if (savingHandoff) {
+          savingHandoff = false
+          void clearPendingCloudDraft()
         }
         conflictInfo.value = null
         lastSavedSignature = snapshotSig
@@ -502,38 +515,12 @@ export function useCloudZine() {
         return true
       } catch (error) {
         if (contextVersion !== cloudContextVersion) return false
-        const message =
-          error instanceof Error && error.message ? error.message : t('zines.errors.saveFailed')
-        const isQuotaError =
-          error instanceof CloudRequestError && error.code === 'E_ZINE_QUOTA_EXCEEDED'
-        lastErrorMessage.value = message
-        saveStatus.value = 'error'
-        if (!options.silent) {
-          toast.add({
-            color: 'error',
-            title: t('zines.errors.saveTitle'),
-            description: message,
-            ...(isQuotaError
-              ? {
-                  actions: [
-                    {
-                      label: t('billing.actions.upgradeToPro'),
-                      onClick: () => {
-                        if (currentLocale.value?.isDefault) {
-                          inertiaRouter.visit({ route: 'pro_pages.show' })
-                        } else {
-                          inertiaRouter.visit({
-                            route: 'localized.pro_pages.show',
-                            routeParams: { locale: locale.value },
-                          })
-                        }
-                      },
-                    },
-                  ],
-                }
-              : {}),
-          })
+        failedSave.value = {
+          quota: error instanceof CloudRequestError ? error.quota : null,
+          canUpgrade: error instanceof CloudRequestError && error.canUpgrade,
+          asCopy,
         }
+        saveStatus.value = 'error'
         return false
       } finally {
         if (contextVersion === cloudContextVersion) {
@@ -604,12 +591,10 @@ export function useCloudZine() {
         return 'remix'
       }
 
+      // A retry can complete this handoff after the initial request fails.
+      savingHandoff = true
       const saved = await saveToCloud({ forceNew: true })
-      if (saved) {
-        await clearPendingCloudDraft()
-        return pending.intent
-      }
-      return null
+      return saved ? pending.intent : null
     } catch {
       await clearPendingCloudDraft()
       return null
@@ -627,7 +612,7 @@ export function useCloudZine() {
     isCloudDraft,
     hasUnpublishedChanges,
     saveStatus,
-    lastErrorMessage,
+    failedSave,
     conflictInfo,
     isSaving,
     isStartingHandoff,

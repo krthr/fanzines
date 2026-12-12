@@ -568,7 +568,12 @@ test.group('Cloud drafts and shareable digital zines', (group) => {
     await page.assertVisible(
       page.getByRole('button', { name: 'Reload latest version', exact: true })
     )
+    await page.keyboard.press('Escape')
+    await page.setViewportSize({ width: 320, height: 568 })
+    await page.assertText(page.getByTestId('cloud-save-status'), 'Conflict')
+    await page.getByRole('button', { name: 'Resolve conflict', exact: true }).click()
     await page.getByRole('button', { name: 'Reload latest version', exact: true }).click()
+    await page.setViewportSize({ width: 1280, height: 800 })
     await page.assertInputValue(page.getByTestId('editor-title-input'), 'Updated Elsewhere v2')
   })
 
@@ -1410,7 +1415,9 @@ test.group('Cloud drafts and shareable digital zines', (group) => {
     await page.getByTestId('editor-file-menu').click()
     await page.getByRole('menuitem', { name: 'Save now', exact: true }).click()
     await patchIntercepted
+    await page.assertText(page.getByTestId('cloud-save-status'), 'Saving…')
 
+    page.once('dialog', (dialog) => dialog.accept())
     await page.getByTestId('editor-file-menu').click()
     await page.getByRole('menuitem', { name: 'My fanzines', exact: true }).click()
     await page.assertPath(route('localized.zines.index', { locale: 'en' }))
