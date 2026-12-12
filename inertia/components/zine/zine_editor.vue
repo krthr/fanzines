@@ -991,16 +991,22 @@ onBeforeUnmount(() => {
           {{ t('editor.topbar.backToDesign') }}
         </button>
         <EditorBrand v-else />
-        <input
+        <label
           v-if="isDesktopLayout"
-          v-model="zineTitle"
-          type="text"
-          maxlength="200"
-          class="ed-title-input"
-          :placeholder="t('zines.untitled')"
-          :aria-label="t('zines.renameModal.label')"
-          data-testid="editor-title-input"
-        />
+          class="ed-field ed-title"
+          :title="t('zines.renameModal.title')"
+        >
+          <Icon name="i-lucide-pencil" class="ed-field-label" aria-hidden="true" />
+          <input
+            v-model="zineTitle"
+            type="text"
+            maxlength="200"
+            :placeholder="t('zines.untitled')"
+            :aria-label="t('zines.renameModal.label')"
+            :title="zineTitle || t('zines.untitled')"
+            data-testid="editor-title-input"
+          />
+        </label>
       </div>
 
       <FlowSteps
@@ -1569,9 +1575,8 @@ onBeforeUnmount(() => {
   padding-block: 8px;
 }
 
-.is-desktop .topbar-left:not(:has(.ed-title-input)) {
-  flex: 1 1 120px;
-  max-width: max-content;
+.is-desktop .topbar-left {
+  flex: auto;
 }
 
 .is-desktop .topbar-right {
@@ -1588,26 +1593,40 @@ onBeforeUnmount(() => {
   gap: 10px;
 }
 
-.ed-title-input {
-  width: 170px;
-  min-width: 110px;
-  padding: 5px 8px;
-  border: 1px solid transparent;
-  border-radius: 4px;
-  background: transparent;
-  color: var(--mc-ink);
-  font-size: 13px;
-  font-weight: 600;
-  transition:
-    border-color 140ms ease,
-    background 140ms ease;
+.ed-title {
+  flex: auto;
+  width: 15rem;
+  max-width: 32rem;
+  height: 30px;
+  cursor: text;
 }
 
-.ed-title-input:hover,
-.ed-title-input:focus {
-  border-color: var(--mc-line);
-  background: var(--mc-surface);
+.ed-title .iconify {
+  width: 14px;
+  height: 14px;
+}
+
+.ed-title input {
+  font-size: 13px;
+  font-weight: 600;
+  text-align: start;
+}
+
+.ed-title input:not(:focus) {
+  text-overflow: ellipsis;
+}
+
+.ed-title input:focus {
   outline: none;
+}
+
+.ed-title:hover {
+  background: var(--mc-surface);
+}
+
+.ed-title:focus-within {
+  outline: 2px solid var(--ed-focus);
+  outline-offset: 2px;
 }
 
 .is-share-live {
