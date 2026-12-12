@@ -11,10 +11,12 @@ const props = withDefaults(
   defineProps<{
     // The short language code ("ES") instead of its full name, for bars that are short of room.
     short?: boolean
+    side?: 'top' | 'bottom'
     variant?: 'dropdown' | 'inline' | 'menu'
   }>(),
   {
     short: false,
+    side: 'bottom',
     variant: 'dropdown',
   }
 )
@@ -94,7 +96,7 @@ function linkAttrs(item: { code: string; language: string }) {
     </LocalizedLink>
   </component>
 
-  <DropdownMenu v-else-if="currentLocale">
+  <DropdownMenu v-else-if="currentLocale" :side="side">
     <button
       type="button"
       class="locale-trigger"

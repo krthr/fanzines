@@ -196,8 +196,9 @@
   },
   "footer": {
     "by": "By Wilson Tovar",
-    "repo": "Open source on GitHub",
-    "templates": "A4 zine templates",
+    "explore": "Explore",
+    "project": "Project",
+    "legal": "Legal",
     "guide": "How to make a zine",
     "pro": "Fanzines Pro",
     "privacy": "Privacy",

@@ -31,7 +31,10 @@ test.group('Shared controls', () => {
   }) => {
     const page = await visit(route('localized.home', { locale: 'fr' }))
     await page.setViewportSize({ width: 320, height: 568 })
-    await page.getByRole('button', { name: 'Langue: Français', exact: true }).press('Enter')
+    await page
+      .getByRole('banner')
+      .getByRole('button', { name: 'Langue: Français', exact: true })
+      .press('Enter')
     await page.assertVisible(page.getByRole('menu'))
     await page.keyboard.press('End')
     await page.keyboard.press('Enter')
@@ -44,7 +47,10 @@ test.group('Shared controls', () => {
     route,
   }) => {
     const page = await visit(route('localized.home', { locale: 'en' }))
-    await page.getByRole('button', { name: 'Language: English', exact: true }).click()
+    await page
+      .getByRole('banner')
+      .getByRole('button', { name: 'Language: English', exact: true })
+      .click()
     await page.assertVisible(page.getByRole('menu'))
     await page.getByRole('contentinfo').scrollIntoViewIfNeeded()
     await page.getByRole('menuitem', { name: 'Français', exact: true }).click()
