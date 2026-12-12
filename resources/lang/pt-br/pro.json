@@ -18,6 +18,8 @@
     "lapsedTitle": "Seu passe Pro anterior terminou",
     "lapsedBody": "Todos os seus fanzines existentes e links publicados continuam online e editáveis. Reative o Pro quando quiser para ampliar os limites e remover a marca do leitor."
   },
+  "selected": "Selecionado",
+  "checkout": "Continuar para o pagamento",
   "tiers": {
     "free": {
       "name": "Grátis",
@@ -32,7 +34,7 @@
       "price": "$9.99",
       "period": "por ano",
       "ctaStart": "Escolher Pro Anual",
-      "ctaGuest": "Criar conta para mudar para Pro",
+      "ctaGuest": "Criar conta para o Pro Anual",
       "ctaCurrent": "Plano ativo",
       "ctaProcessing": "Abrindo checkout…"
     },
@@ -40,7 +42,7 @@
       "name": "Pro Vitalício",
       "period": "pagamento único",
       "ctaStart": "Escolher Pro Vitalício",
-      "ctaGuest": "Criar conta para comprar",
+      "ctaGuest": "Criar conta para o Pro Vitalício",
       "ctaCurrent": "Acesso vitalício ativo",
       "ctaProcessing": "Abrindo checkout…"
     }

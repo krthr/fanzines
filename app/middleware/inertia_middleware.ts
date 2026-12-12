@@ -7,6 +7,7 @@ import UserTransformer from '#transformers/user_transformer'
 import posthogConfig from '#config/posthog'
 import { permissions, type PermissionKey } from '#start/permissions'
 import { DEFAULT_LOCALE, LOCALES, LOCALE_BY_CODE, type AppLocale } from '#values/locales'
+import type { CheckoutPlanChoice } from '../../types/billing.js'
 
 const LEGAL_ROUTES = new Set(['privacy', 'terms', 'localized.privacy', 'localized.terms'])
 const TEMPLATES_ROUTES = new Set(['templates', 'localized.templates'])
@@ -94,8 +95,10 @@ export default class InertiaMiddleware extends BaseInertiaMiddleware {
 
     const success: string | undefined = session?.flashMessages.get('success')
     const error: string | undefined = session?.flashMessages.get('error')
+    const selectedProPlan: CheckoutPlanChoice | undefined =
+      session?.flashMessages.get('selectedProPlan')
 
-    return { success, error }
+    return { success, error, selectedProPlan }
   }
 
   async handle(ctx: HttpContext, next: NextFn) {

@@ -38,6 +38,15 @@
     "error": "Falha ao salvar",
     "conflict": "Conflito"
   },
+  "recovery": {
+    "paused": "Salvamento automático pausado. Tente de novo ou salve uma cópia editável aqui.",
+    "imageLimit": "O espaço para imagens acabou. Remova as novas imagens ou libere espaço e tente novamente.",
+    "draftLimit": "Limite de rascunhos atingido. Exclua outro rascunho e tente novamente.",
+    "manage": "Gerenciar espaço",
+    "resolve": "Resolver conflito",
+    "navigationFailed": "Não foi possível abrir a página. Seu rascunho continua aberto.",
+    "leave": "Suas alterações não foram salvas na nuvem. Quer sair e perder essas alterações?"
+  },
   "actions": {
     "newFanzine": "Novo fanzine",
     "browseTemplates": "Ver modelos",

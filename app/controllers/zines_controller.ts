@@ -101,7 +101,8 @@ export default class ZinesController {
     const [currentCount, limits] = await Promise.all([Zine.countForUser(user.id), user.limits()])
     if (currentCount >= limits.maxZines) {
       throw new ZineQuotaExceededException(
-        i18n.t('zines.errors.maxZinesReached', { max: limits.maxZines })
+        i18n.t('zines.errors.maxZinesReached', { max: limits.maxZines }),
+        !limits.isPro
       )
     }
 
@@ -152,7 +153,8 @@ export default class ZinesController {
       const trxLimits = await user.limits(trx)
       if ((await Zine.countForUser(user.id, trx)) >= trxLimits.maxZines) {
         throw new ZineQuotaExceededException(
-          i18n.t('zines.errors.maxZinesReached', { max: trxLimits.maxZines })
+          i18n.t('zines.errors.maxZinesReached', { max: trxLimits.maxZines }),
+          !trxLimits.isPro
         )
       }
 

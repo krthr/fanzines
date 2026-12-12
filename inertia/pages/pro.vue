@@ -1,5 +1,6 @@
 <script setup lang="ts">
-import { computed, ref } from 'vue'
+import { computed, onMounted, onUnmounted, ref, useTemplateRef } from 'vue'
+import { router as inertia, usePage } from '@inertiajs/vue3'
 import { useRouter } from '@adonisjs/inertia/vue'
 import type { Data } from '@generated/data'
 import FanzinesLayout from '~/layouts/fanzines.vue'
@@ -40,6 +41,26 @@ const isLapsed = computed(
 const canManageBilling = computed(() => props.plan?.canManageBilling === true)
 const isDefaultLocale = computed(() => currentLocale.value?.isDefault ?? true)
 const pendingAction = ref<'annual' | 'once' | 'portal' | null>(null)
+const page = usePage()
+const selectedPlan = computed(() =>
+  isSignedIn.value && !isPro.value ? page.flash?.selectedProPlan : undefined
+)
+const annualCard = useTemplateRef('annualCard')
+const onceCard = useTemplateRef('onceCard')
+let stopFlash: (() => void) | undefined
+
+onMounted(() => {
+  if (!selectedPlan.value) return
+
+  // Inertia restores scroll after mount and before emitting the initial flash.
+  stopFlash = inertia.on('flash', () => {
+    if (!selectedPlan.value) return
+    const card = selectedPlan.value === 'annual' ? annualCard.value : onceCard.value
+    card?.focus({ preventScroll: true })
+    card?.scrollIntoView({ block: 'center' })
+  })
+})
+onUnmounted(() => stopFlash?.())
 
 function startCheckout(plan: 'annual' | 'once') {
   if (pendingAction.value !== null) return
@@ -209,12 +230,20 @@ const upgradeLabel = computed(() =>
 
             <!-- Pro Annual -->
             <article
+              ref="annualCard"
               class="plan-card"
               :class="{ 'is-active': isProAnnual }"
+              :aria-current="selectedPlan === 'annual' || undefined"
+              :tabindex="selectedPlan === 'annual' ? -1 : undefined"
               data-testid="plan-card-annual"
             >
               <div class="plan-card-top">
-                <h2 class="plan-name">{{ t('pro.tiers.annual.name') }}</h2>
+                <h2 class="plan-name">
+                  {{ t('pro.tiers.annual.name') }}
+                  <span v-if="selectedPlan === 'annual'" class="plan-selected">
+                    {{ t('pro.selected') }}
+                  </span>
+                </h2>
                 <p class="plan-price">
                   <span class="plan-price-amount">{{ t('pro.tiers.annual.price') }}</span>
                   <span class="plan-price-period">{{ t('pro.tiers.annual.period') }}</span>
@@ -222,7 +251,12 @@ const upgradeLabel = computed(() =>
               </div>
 
               <div class="plan-card-foot">
-                <LocalizedLink v-if="!isSignedIn" to="signup" class="btn btn-ink btn-full">
+                <LocalizedLink
+                  v-if="!isSignedIn"
+                  to="signup"
+                  :qs="{ plan: 'annual' }"
+                  class="btn btn-ink btn-full"
+                >
                   <span>{{ t('pro.tiers.annual.ctaGuest') }}</span>
                   <Icon class="btn-icon" name="i-lucide-arrow-right" aria-hidden="true" />
                 </LocalizedLink>
@@ -238,7 +272,7 @@ const upgradeLabel = computed(() =>
                   <span>{{
                     pendingAction === 'annual'
                       ? t('pro.tiers.annual.ctaProcessing')
-                      : t('pro.tiers.annual.ctaStart')
+                      : t(selectedPlan === 'annual' ? 'pro.checkout' : 'pro.tiers.annual.ctaStart')
                   }}</span>
                   <Icon class="btn-icon" name="i-lucide-arrow-right" aria-hidden="true" />
                 </button>
@@ -254,12 +288,20 @@ const upgradeLabel = computed(() =>
 
             <!-- Pro Once (Lifetime) -->
             <article
+              ref="onceCard"
               class="plan-card is-featured"
               :class="{ 'is-active': isProLifetime }"
+              :aria-current="selectedPlan === 'once' || undefined"
+              :tabindex="selectedPlan === 'once' ? -1 : undefined"
               data-testid="plan-card-once"
             >
               <div class="plan-card-top">
-                <h2 class="plan-name">{{ t('pro.tiers.once.name') }}</h2>
+                <h2 class="plan-name">
+                  {{ t('pro.tiers.once.name') }}
+                  <span v-if="selectedPlan === 'once'" class="plan-selected">
+                    {{ t('pro.selected') }}
+                  </span>
+                </h2>
                 <p class="plan-price">
                   <span class="plan-price-amount">{{ t('billing.upgrade.price') }}</span>
                   <span class="plan-price-period">{{ t('pro.tiers.once.period') }}</span>
@@ -277,7 +319,12 @@ const upgradeLabel = computed(() =>
                   </button>
                 </LifetimeUpgradeTerms>
 
-                <LocalizedLink v-if="!isSignedIn" to="signup" class="btn btn-accent btn-full">
+                <LocalizedLink
+                  v-if="!isSignedIn"
+                  to="signup"
+                  :qs="{ plan: 'once' }"
+                  class="btn btn-accent btn-full"
+                >
                   <span>{{ t('pro.tiers.once.ctaGuest') }}</span>
                   <Icon class="btn-icon" name="i-lucide-arrow-right" aria-hidden="true" />
                 </LocalizedLink>
@@ -295,7 +342,7 @@ const upgradeLabel = computed(() =>
                       ? t('pro.tiers.once.ctaProcessing')
                       : isProAnnual
                         ? upgradeLabel
-                        : t('pro.tiers.once.ctaStart')
+                        : t(selectedPlan === 'once' ? 'pro.checkout' : 'pro.tiers.once.ctaStart')
                   }}</span>
                   <Icon class="btn-icon" name="i-lucide-arrow-right" aria-hidden="true" />
                 </button>
@@ -512,6 +559,11 @@ const upgradeLabel = computed(() =>
   box-shadow: 0 0 0 1px var(--mc-mat);
 }
 
+.plan-card[aria-current='true'] {
+  outline: 2px solid var(--mc-accent);
+  outline-offset: 3px;
+}
+
 .plan-card.is-featured {
   border-color: var(--mc-mat);
   background: var(--mc-mat-deep);
@@ -530,6 +582,25 @@ const upgradeLabel = computed(() =>
   font-size: 22px;
   font-weight: 700;
   letter-spacing: -0.02em;
+}
+
+.plan-card[aria-current='true'] .plan-name {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 10px;
+}
+
+.plan-selected {
+  padding: 3px 8px;
+  border-radius: 999px;
+  background: #e3f4ec;
+  color: #165c42;
+  font-family: var(--mc-font-mono);
+  font-size: 11px;
+  font-weight: 600;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
 }
 
 .plan-price {

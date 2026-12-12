@@ -8,27 +8,23 @@ import { useZineExport } from '~/composables/use_zine_export'
 import { useFanzineFile } from '~/composables/use_fanzine_file'
 import { SOCIAL_CAROUSEL_BACKDROPS } from '~/utils/export_social'
 import type { SocialCarouselBackdrop } from '~/utils/zine_layout'
+import ReviewFormats from '~/components/zine/review_formats.vue'
 import ZineToggle from '~/components/zine/zine_toggle.vue'
 import Icon from '~/components/ui/icon.vue'
 
-// The right panel in review: readiness checks, export format selector, format-specific options,
-// and (on desktop) the pinned primary download action.
-const props = withDefaults(
-  defineProps<{
-    showDownload?: boolean
-  }>(),
-  {
-    showDownload: false,
-  }
-)
+const props = defineProps<{
+  downloadLabel?: string
+  share?: { label: string; disabled: boolean }
+}>()
 
 const emit = defineEmits<{
   download: []
+  share: []
 }>()
 
 const { t } = useI18n()
 const { state } = useZineStore()
-const { filledPageIds, exportMode, digitalLayout, socialAspect, socialBackdrop, selectExportMode } =
+const { filledPageIds, exportMode, digitalLayout, socialAspect, socialBackdrop } =
   useZineEditorView()
 const { isExporting, exportError } = useZineExport()
 const { isExportingFile, exportFanzine } = useFanzineFile()
@@ -53,123 +49,24 @@ const socialAspectHelp = computed(() => {
   if (socialAspect.value === '9:16') return t('editor.review.social.storyHelp')
   return t('editor.review.social.portraitHelp')
 })
-const downloadLabel = computed(() => {
-  if (exportMode.value === 'social') return t('editor.review.downloadZip')
-  if (exportMode.value === 'digital') return t('editor.topbar.downloadDigital')
-  return t('editor.topbar.download')
-})
 </script>
 
 <template>
   <section class="review" data-testid="review-panel">
-    <div class="block">
-      <h2 class="ed-display">
-        {{ t('editor.review.title') }}
-      </h2>
-      <ul class="checks">
-        <li class="check" :class="{ 'is-pending': !allFilled }">
-          <Icon
-            :name="allFilled ? 'i-lucide-circle-check' : 'i-lucide-circle-dashed'"
-            aria-hidden="true"
-          />
-          {{ t('editor.review.filled', { filled: filledPageIds.length, total: PAGE_IDS.length }) }}
-        </li>
-        <li class="check">
-          <Icon name="i-lucide-circle-check" aria-hidden="true" />
-          {{ orderCheckLabel }}
-        </li>
-      </ul>
-    </div>
-
-    <hr class="divider" />
-
-    <div class="block is-format">
-      <h2 class="ed-display">
-        {{ t('editor.review.formatTitle') }}
-      </h2>
-      <div class="formats" role="radiogroup" :aria-label="t('editor.review.formatLabel')">
-        <button
-          type="button"
-          role="radio"
-          class="format-card"
-          :class="{ 'is-active': exportMode === 'print' }"
-          :aria-checked="exportMode === 'print'"
-          aria-labelledby="review-format-print-name"
-          aria-describedby="review-format-print-desc"
-          :disabled="isExporting"
-          @click="selectExportMode('print')"
-        >
-          <Icon name="i-lucide-printer" class="format-icon" aria-hidden="true" />
-          <span class="format-copy">
-            <span id="review-format-print-name" class="format-name">
-              {{ t('editor.review.printFormatTitle') }}
-            </span>
-            <span id="review-format-print-desc" class="format-desc">
-              {{ t('editor.review.printFormatHelp') }}
-            </span>
-          </span>
-        </button>
-
-        <button
-          type="button"
-          role="radio"
-          class="format-card"
-          :class="{ 'is-active': exportMode === 'digital' }"
-          :aria-checked="exportMode === 'digital'"
-          aria-labelledby="review-format-digital-name"
-          aria-describedby="review-format-digital-desc"
-          :disabled="isExporting"
-          @click="selectExportMode('digital')"
-        >
-          <Icon name="i-lucide-book-open" class="format-icon" aria-hidden="true" />
-          <span class="format-copy">
-            <span id="review-format-digital-name" class="format-name">
-              {{ t('editor.review.digital.title') }}
-            </span>
-            <span id="review-format-digital-desc" class="format-desc">
-              {{ t('editor.review.digital.help') }}
-            </span>
-          </span>
-        </button>
-
-        <button
-          type="button"
-          role="radio"
-          class="format-card"
-          :class="{ 'is-active': exportMode === 'social' }"
-          :aria-checked="exportMode === 'social'"
-          aria-labelledby="review-format-social-name"
-          aria-describedby="review-format-social-desc"
-          :disabled="isExporting"
-          @click="selectExportMode('social')"
-        >
-          <Icon name="i-lucide-images" class="format-icon" aria-hidden="true" />
-          <span class="format-copy">
-            <span id="review-format-social-name" class="format-name">
-              {{ t('editor.review.social.title') }}
-            </span>
-            <span id="review-format-social-desc" class="format-desc">
-              {{ t('editor.review.social.help') }}
-            </span>
-          </span>
-        </button>
-      </div>
-    </div>
-
-    <hr class="divider" />
+    <ReviewFormats v-if="props.downloadLabel" />
 
     <div v-if="exportMode === 'print'" class="block is-options">
       <h2 class="ed-display">
         {{ t('editor.review.options') }}
       </h2>
       <div class="option">
-        <ZineToggle v-model="state.exportGuides">
+        <ZineToggle v-model="state.exportGuides" :disabled="isExporting">
           {{ t('editor.review.guides') }}
         </ZineToggle>
         <p>{{ t('editor.review.guidesHelp') }}</p>
       </div>
       <div class="option">
-        <ZineToggle v-model="state.exportSafeMargins">
+        <ZineToggle v-model="state.exportSafeMargins" :disabled="isExporting">
           {{ t('editor.review.safeMargin') }}
         </ZineToggle>
         <p>{{ t('editor.review.safeMarginHelp') }}</p>
@@ -297,6 +194,27 @@ const downloadLabel = computed(() => {
       </div>
     </div>
 
+    <hr class="divider" />
+
+    <div class="block">
+      <h2 class="ed-display">
+        {{ t('editor.review.title') }}
+      </h2>
+      <ul class="checks">
+        <li class="check" :class="{ 'is-pending': !allFilled }">
+          <Icon
+            :name="allFilled ? 'i-lucide-circle-check' : 'i-lucide-circle-dashed'"
+            aria-hidden="true"
+          />
+          {{ t('editor.review.filled', { filled: filledPageIds.length, total: PAGE_IDS.length }) }}
+        </li>
+        <li class="check">
+          <Icon name="i-lucide-circle-check" aria-hidden="true" />
+          {{ orderCheckLabel }}
+        </li>
+      </ul>
+    </div>
+
     <div class="review-footer">
       <p v-if="exportError" class="error" role="alert">
         <Icon name="i-lucide-triangle-alert" aria-hidden="true" />
@@ -304,7 +222,7 @@ const downloadLabel = computed(() => {
       </p>
 
       <button
-        v-if="props.showDownload"
+        v-if="props.downloadLabel"
         type="button"
         class="ed-btn-primary download-btn"
         :disabled="isExporting"
@@ -320,7 +238,7 @@ const downloadLabel = computed(() => {
 
       <button
         type="button"
-        class="ed-btn-line save-file-btn"
+        class="ed-btn-line"
         :disabled="isExportingFile"
         @click="exportFanzine('review_panel')"
       >
@@ -330,6 +248,16 @@ const downloadLabel = computed(() => {
           aria-hidden="true"
         />
         {{ t('editor.file.saveEditable') }}
+      </button>
+      <button
+        v-if="props.share"
+        type="button"
+        class="ed-btn-line"
+        :disabled="props.share.disabled"
+        @click="emit('share')"
+      >
+        <Icon name="i-lucide-share" aria-hidden="true" />
+        {{ props.share.label }}
       </button>
     </div>
   </section>
@@ -354,7 +282,6 @@ const downloadLabel = computed(() => {
   gap: 14px;
 }
 
-.block.is-format,
 .block.is-digital {
   gap: 12px;
 }
@@ -414,79 +341,6 @@ const downloadLabel = computed(() => {
   background: var(--mc-line);
 }
 
-.formats {
-  display: flex;
-  flex-direction: column;
-  gap: 8px;
-}
-
-.format-card {
-  display: flex;
-  width: 100%;
-  align-items: flex-start;
-  gap: 10px;
-  padding: 12px;
-  border: 1px solid var(--mc-line);
-  border-radius: 6px;
-  background: var(--mc-bg);
-  color: var(--mc-ink);
-  text-align: left;
-  transition:
-    background 160ms ease,
-    border-color 160ms ease,
-    color 160ms ease;
-}
-
-.format-card:hover:not(:disabled):not(.is-active) {
-  border-color: var(--mc-ink);
-  background: var(--mc-surface);
-}
-
-.format-card.is-active {
-  border-color: var(--mc-ink);
-  background: var(--mc-ink);
-  color: #ffffff;
-}
-
-.format-card:disabled {
-  opacity: 0.6;
-}
-
-.format-icon {
-  flex: none;
-  width: 17px;
-  height: 17px;
-  margin-top: 1px;
-  color: var(--mc-ink);
-}
-
-.format-card.is-active .format-icon {
-  color: var(--mc-accent);
-}
-
-.format-copy {
-  display: flex;
-  min-width: 0;
-  flex-direction: column;
-  gap: 3px;
-}
-
-.format-name {
-  font-size: 13.5px;
-  font-weight: 700;
-  line-height: 18px;
-}
-
-.format-desc {
-  color: var(--mc-muted);
-  font-size: 12px;
-  line-height: 1.4;
-}
-
-.format-card.is-active .format-desc {
-  color: rgb(255 255 255 / 72%);
-}
-
 .option {
   display: flex;
   flex-direction: column;
@@ -503,7 +357,7 @@ const downloadLabel = computed(() => {
 
 .layout-switch {
   grid-template-columns: repeat(2, minmax(0, 1fr));
-  height: 36px;
+  min-height: 40px;
 }
 
 .layout-switch.is-three {
@@ -523,7 +377,8 @@ const downloadLabel = computed(() => {
 }
 
 .layout-option {
-  padding: 0 8px;
+  padding: 6px 4px;
+  white-space: normal;
   font-size: 12.5px;
   line-height: 16px;
 }
@@ -568,12 +423,13 @@ const downloadLabel = computed(() => {
   min-height: 44px;
   height: auto;
   padding: 10px 16px;
+  white-space: normal;
   border-radius: 6px;
   font-size: 14px;
   line-height: 1.25;
 }
 
-.save-file-btn {
+.review-footer .ed-btn-line {
   width: 100%;
   min-height: 38px;
   border-radius: 6px;

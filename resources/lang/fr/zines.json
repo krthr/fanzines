@@ -38,6 +38,15 @@
     "error": "Échec",
     "conflict": "Conflit"
   },
+  "recovery": {
+    "paused": "Enregistrement automatique en pause. Réessayez ou enregistrez une copie modifiable ici.",
+    "imageLimit": "Stockage plein. Retirez les nouvelles images ou libérez de l’espace et réessayez.",
+    "draftLimit": "Limite de brouillons atteinte. Supprimez un autre brouillon et réessayez.",
+    "manage": "Gérer le stockage",
+    "resolve": "Résoudre le conflit",
+    "navigationFailed": "Impossible d’ouvrir la page. Votre brouillon reste ouvert.",
+    "leave": "Vos modifications ne sont pas enregistrées dans le cloud. Quitter et perdre ces modifications ?"
+  },
   "actions": {
     "newFanzine": "Nouveau fanzine",
     "browseTemplates": "Voir les modèles",

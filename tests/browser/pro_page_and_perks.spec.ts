@@ -208,7 +208,7 @@ test.group('Pro page, checkout return, and unbranded reader UI', (group) => {
     await page.assertTitle('Pro Issue')
   })
 
-  test('shows an Upgrade to Pro toast action in the editor when hitting the 10-zine Free cap', async ({
+  test('opens storage and Pro in separate tabs after hitting the Free draft cap', async ({
     visit,
     route,
     browserContext,
@@ -222,12 +222,26 @@ test.group('Pro page, checkout return, and unbranded reader UI', (group) => {
     await page.setViewportSize({ width: 1280, height: 800 })
     await page.getByTestId('editor-cloud-save-btn').click()
 
-    const upgradeButton = page.getByRole('button', { name: 'Upgrade to Pro', exact: true })
-    await page.assertVisible(upgradeButton)
-    await upgradeButton.click()
-
-    await page.waitForURL((url) => url.pathname === '/en/pro')
-    await page.assertVisible(page.getByTestId('plan-card-once'))
+    await page.assertText(page.getByTestId('cloud-save-status'), 'Save failed')
+    const [library] = await Promise.all([
+      page.waitForEvent('popup'),
+      page.getByRole('link', { name: 'Manage storage', exact: true }).click(),
+    ])
+    await library.waitForURL(
+      (url) => url.pathname === route('localized.zines.index', { locale: 'en' })
+    )
+    await library.close()
+    const [pro] = await Promise.all([
+      page.waitForEvent('popup'),
+      page.getByRole('link', { name: 'Upgrade to Pro', exact: true }).click(),
+    ])
+    await pro.waitForURL(
+      (url) => url.pathname === route('localized.pro_pages.show', { locale: 'en' })
+    )
+    await pro.getByTestId('plan-card-once').waitFor()
+    await pro.close()
+    await page.assertPath(route('localized.editor', { locale: 'en' }))
+    await page.assertVisible(page.getByRole('button', { name: 'Retry save', exact: true }))
     fakeDisk.assertMissing('nonexistent')
   })
 })

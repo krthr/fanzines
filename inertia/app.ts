@@ -9,11 +9,13 @@ import {
   captureZineException,
   syncZineAnalyticsUser,
 } from '~/composables/use_zine_analytics'
+import { installEditorHistoryGuard } from '~/composables/use_cloud_navigation'
 import { initPwa } from '~/composables/use_pwa'
 
 const appName = import.meta.env.VITE_APP_NAME || 'Fanzines'
 
 initPwa()
+if (typeof window !== 'undefined') installEditorHistoryGuard()
 
 createInertiaApp({
   title: (title, page) => {

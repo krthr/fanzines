@@ -4,13 +4,13 @@
     "status": "A4 · 8 pages"
   },
   "steps": {
-    "label": "Étapes pour imprimer",
+    "label": "Étapes de l’export",
     "design": "Créer",
     "review": "Vérifier",
     "export": "Exporter",
     "print": "Imprimer et plier",
     "digital": "Exporter le PDF",
-    "social": "Publier le carrousel"
+    "social": "Exporter le ZIP"
   },
   "topbar": {
     "undo": "Annuler",
@@ -26,8 +26,7 @@
     "review": "Vérifier",
     "backToDesign": "Retour à l'édition",
     "download": "Télécharger le PDF",
-    "downloadDigital": "Télécharger le PDF numérique",
-    "downloadZip": "Télécharger le ZIP"
+    "downloadDigital": "Télécharger le PDF numérique"
   },
   "canvas": {
     "label": "Page",
@@ -544,7 +543,7 @@
     }
   },
   "review": {
-    "label": "Vérification de la planche",
+    "label": "Vérification et export",
     "heading": "Vérifiez avant de télécharger",
     "format": "A4 paysage · 297 × 210 mm",
     "readerFormat": "Fanzine plié · 8 pages · 74 × 105 mm",
@@ -557,9 +556,12 @@
     "readingOrder": "L'ordre de lecture est correct",
     "formatTitle": "Format",
     "formatLabel": "Format d'export",
+    "downloadPrint": "Télécharger le PDF A4",
+    "shareLink": "Partager un lien",
+    "signInToShare": "Se connecter pour partager un lien",
     "downloadZip": "Télécharger le ZIP (5 PNG)",
     "printFormatTitle": "Imprimer et plier (A4)",
-    "printFormatHelp": "1 feuille A4 à couper et plier.",
+    "printFormatHelp": "Une feuille A4 en PDF à imprimer, découper et plier.",
     "options": "Options d'impression",
     "guides": "Repères de coupe et de pliage",
     "guidesHelp": "Lignes fines indiquant où couper.",
@@ -567,7 +569,7 @@
     "safeMarginHelp": "Évite que l'imprimante rogne votre contenu.",
     "digital": {
       "title": "PDF numérique",
-      "help": "À l'endroit dans l'ordre de lecture, pour écrans et partage.",
+      "help": "Pour lire à l’écran dans l’ordre, en pages simples ou doubles.",
       "layoutLabel": "Mise en page du PDF numérique",
       "pages": "8 pages",
       "spreads": "5 doubles",
@@ -576,7 +578,7 @@
     },
     "social": {
       "title": "Carrousel social (ZIP)",
-      "help": "5 diapositives PNG prêtes pour Instagram et les réseaux.",
+      "help": "5 images PNG dans un ZIP pour les réseaux sociaux.",
       "aspectLabel": "Format",
       "portrait": "4:5",
       "square": "1:1",

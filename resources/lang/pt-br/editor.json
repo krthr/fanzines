@@ -4,13 +4,13 @@
     "status": "A4 · 8 pág."
   },
   "steps": {
-    "label": "Passos para imprimir",
+    "label": "Passos para exportar",
     "design": "Criar",
     "review": "Revisar",
     "export": "Exportar",
     "print": "Imprimir e dobrar",
     "digital": "Exportar PDF",
-    "social": "Publicar carrossel"
+    "social": "Exportar ZIP"
   },
   "topbar": {
     "undo": "Desfazer",
@@ -26,8 +26,7 @@
     "review": "Revisar",
     "backToDesign": "Voltar à edição",
     "download": "Baixar PDF",
-    "downloadDigital": "Baixar PDF digital",
-    "downloadZip": "Baixar ZIP"
+    "downloadDigital": "Baixar PDF digital"
   },
   "canvas": {
     "label": "Página",
@@ -544,7 +543,7 @@
     }
   },
   "review": {
-    "label": "Revisão da folha",
+    "label": "Revisão e exportação",
     "heading": "Revise antes de baixar",
     "format": "A4 paisagem · 297 × 210 mm",
     "readerFormat": "Fanzine dobrado · 8 páginas · 74 × 105 mm",
@@ -557,9 +556,12 @@
     "readingOrder": "Ordem de leitura correta",
     "formatTitle": "Formato",
     "formatLabel": "Formato de exportação",
+    "downloadPrint": "Baixar PDF A4",
+    "shareLink": "Compartilhar link",
+    "signInToShare": "Entrar para compartilhar um link",
     "downloadZip": "Baixar ZIP (5 PNG)",
     "printFormatTitle": "Imprimir e dobrar (A4)",
-    "printFormatHelp": "1 folha A4 para cortar e dobrar.",
+    "printFormatHelp": "Uma folha A4 em PDF para imprimir, cortar e dobrar.",
     "options": "Opções de impressão",
     "guides": "Guias de corte e dobra",
     "guidesHelp": "Linhas finas que mostram onde cortar.",
@@ -567,7 +569,7 @@
     "safeMarginHelp": "Evita que a impressora corte o conteúdo.",
     "digital": {
       "title": "PDF digital",
-      "help": "Na posição certa e em ordem de leitura, para telas e envio.",
+      "help": "Para ler na tela em ordem, em páginas simples ou duplas.",
       "layoutLabel": "Layout do PDF digital",
       "pages": "8 páginas",
       "spreads": "5 duplas",
@@ -576,7 +578,7 @@
     },
     "social": {
       "title": "Carrossel social (ZIP)",
-      "help": "5 slides PNG prontos para Instagram e redes sociais.",
+      "help": "5 imagens PNG em um ZIP para redes sociais.",
       "aspectLabel": "Proporção",
       "portrait": "4:5",
       "square": "1:1",

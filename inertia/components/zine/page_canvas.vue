@@ -1424,6 +1424,9 @@ watch(
 )
 
 defineExpose({
+  hasPendingText: computed(() =>
+    Boolean(editingTextElement.value && editingTextValue.value !== editingTextElement.value.text)
+  ),
   startTextEditing,
   commitTextEdit,
 })
