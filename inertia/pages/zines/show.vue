@@ -224,7 +224,7 @@ onUnmounted(() => phone?.removeEventListener('change', syncLayout))
   >
     <header class="pub-header">
       <div class="pub-header-left">
-        <template v-if="!hideBranding && !singlePage">
+        <template v-if="!hideBranding">
           <LocalizedLink to="home" class="pub-brand" data-testid="reader-header-brand">
             fanzines.app
           </LocalizedLink>
@@ -738,6 +738,15 @@ onUnmounted(() => phone?.removeEventListener('change', syncLayout))
   border-radius: 6px;
   font-size: 14px;
   line-height: 1.25;
+}
+
+/* The server renders before syncLayout can switch to the phone controls. */
+@media (max-width: 700px), (max-width: 960px) and (max-height: 520px) {
+  .pub-brand,
+  .pub-divider,
+  .pub-actions:not([popover]) {
+    display: none;
+  }
 }
 
 .is-phone .pub-header {
