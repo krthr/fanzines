@@ -227,31 +227,40 @@ test.group('Cloud autosave recovery', (group) => {
     await page.assertVisible(page.getByText('1 of 8 pages', { exact: true }))
   })
 
-  test('ordinary save still updates the original after a copy hits the draft cap', async (ctx) => {
-    const user = await UserFactory.create()
-    await seedDraftZinesForUser(user, 10)
-    await ctx.browserContext.loginAs(user)
-    const page = await ctx.visit(ctx.route('localized.zines.index', { locale: 'en' }))
-    await page.setViewportSize({ width: 1280, height: 800 })
-    await page
-      .getByRole('heading', { name: 'Seeded Zine #10', exact: true })
-      .getByRole('link')
-      .click()
-    await page.getByTestId('editor-file-menu').click()
-    await page.getByRole('menuitem', { name: 'Save as new copy', exact: true }).click()
-    await page.assertVisible(
-      page.getByRole('status').filter({ hasText: 'Cloud copy · Draft limit reached' })
-    )
-    const title = page.getByTestId('editor-title-input')
-    await title.fill('Updated original')
-    await page.setViewportSize({ width: 390, height: 844 })
-    await page.getByRole('button', { name: 'More options', exact: true }).click()
-    await page.getByRole('menuitem', { name: 'Save to original', exact: true }).click()
-    await page.setViewportSize({ width: 1280, height: 800 })
-    await page.assertText(page.getByTestId('cloud-save-status'), 'Saved')
-    await page.reload()
-    await page.assertInputValue(title, 'Updated original')
-  })
+  test('{action} updates the original after a copy hits the draft cap')
+    .with([{ action: 'Control+s' }, { action: 'Mobile menu' }])
+    .run(async (ctx, { action }) => {
+      const user = await UserFactory.create()
+      await seedDraftZinesForUser(user, 10)
+      await ctx.browserContext.loginAs(user)
+      const page = await ctx.visit(ctx.route('localized.zines.index', { locale: 'en' }))
+      await page.setViewportSize({ width: 1280, height: 800 })
+      await page
+        .getByRole('heading', { name: 'Seeded Zine #10', exact: true })
+        .getByRole('link')
+        .click()
+      await page.assertPathMatches(/^\/en\/zines\/\d+\/edit$/)
+      const original = page.url()
+      await page.getByTestId('editor-file-menu').click()
+      await page.getByRole('menuitem', { name: 'Save as new copy', exact: true }).click()
+      await page.assertVisible(
+        page.getByRole('status').filter({ hasText: 'Cloud copy · Draft limit reached' })
+      )
+      const title = page.getByTestId('editor-title-input')
+      await title.fill('Updated original')
+      if (action === 'Control+s') {
+        await title.press('Control+s')
+      } else {
+        await page.setViewportSize({ width: 390, height: 844 })
+        await page.getByRole('button', { name: 'More options', exact: true }).click()
+        await page.getByRole('menuitem', { name: 'Save to original', exact: true }).click()
+        await page.setViewportSize({ width: 1280, height: 800 })
+      }
+      await page.assertText(page.getByTestId('cloud-save-status'), 'Saved')
+      await page.reload()
+      await page.assertUrl(original)
+      await page.assertInputValue(title, 'Updated original')
+    })
 
   test('retries a failed conflict copy without overwriting the newer original', async ({
     visit,

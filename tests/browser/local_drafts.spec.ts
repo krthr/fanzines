@@ -10,19 +10,9 @@ import {
   createMinimalFanzineArchiveBytes,
   inspectFanzineArchive,
 } from '#tests/helpers/fanzine_inspect'
+import { abortLocalWrites } from '#tests/helpers/local_drafts'
 import { addPhoto, saveFile } from '#tests/helpers/mobile_design_toolbar'
 import { createDraftZineForUser } from '#tests/helpers/zine_fixtures'
-
-// Abort the first write like a browser rejecting a transaction at quota.
-const abortFirstWrite = `
-  const put = IDBObjectStore.prototype.put
-  IDBObjectStore.prototype.put = function (...args) {
-    const request = put.apply(this, args)
-    IDBObjectStore.prototype.put = put
-    request.addEventListener('success', () => this.transaction.abort())
-    return request
-  }
-`
 
 test.group('Local draft recovery', (group) => {
   group.each.setup(() => testUtils.db().truncate())
@@ -299,7 +289,7 @@ test.group('Local draft recovery', (group) => {
     route,
     browserContext,
   }) => {
-    await browserContext.addInitScript(abortFirstWrite)
+    await abortLocalWrites(browserContext, 'first')
     const page = await visit(route('localized.editor', { locale: 'en' }))
     const title = page.getByLabel('Fanzine title', { exact: true })
     await title.fill('Retry this issue')
@@ -310,6 +300,23 @@ test.group('Local draft recovery', (group) => {
     await page.assertInputValue(title, 'Retry this issue')
   })
 
+  test('downloads the latest guest text in one tap after a browser write fails', async ({
+    visit,
+    route,
+    browserContext,
+    assert,
+  }) => {
+    await abortLocalWrites(browserContext, 'all')
+    const page = await visit(route('localized.editor', { locale: 'en' }))
+    await page.setViewportSize({ width: 390, height: 844 })
+    await page.getByRole('button', { name: '+ Text', exact: true }).click()
+    await page.getByLabel('Edit the zine text', { exact: true }).fill('My only copy')
+    await page.assertText(page.getByTestId('local-save-status'), 'Couldn’t save in this browser.')
+    const download = await saveFile(page)
+    const archive = inspectFanzineArchive(await download.path())
+    assert.include(JSON.stringify(archive.document.pages), 'My only copy')
+  })
+
   test('keeps browser and cloud retries separate when both saves fail', async ({
     visit,
     route,
@@ -318,7 +325,7 @@ test.group('Local draft recovery', (group) => {
     const user = await UserFactory.create()
     await seedDraftZinesForUser(user, 10)
     await browserContext.loginAs(user)
-    await browserContext.addInitScript(abortFirstWrite)
+    await abortLocalWrites(browserContext, 'first')
     const page = await visit(route('localized.editor', { locale: 'en' }))
     await page.setViewportSize({ width: 1024, height: 768 })
     await page.getByLabel('Fanzine title', { exact: true }).fill('Only in memory')

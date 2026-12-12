@@ -201,9 +201,6 @@ const isDesktopLayout = ref(
 const isRenaming = ref(false)
 const { canUndo, canRedo, undo, redo, groupSliderDrag } = useDesignHistory()
 const cloudRecovery = computed(() => Boolean(failedSave.value || conflictInfo.value))
-const localRecovery = computed(
-  () => local.active.value && ['error', 'unavailable', 'conflict'].includes(localStatus.value)
-)
 const mobileSaveLabel = computed(() =>
   t(currentUser.value ? 'zines.actions.saveToCloud' : 'reader.actions.downloadFanzine')
 )
@@ -1001,7 +998,7 @@ onBeforeUnmount(() => {
           </button>
           <template v-if="!isDesktopLayout">
             <button
-              v-if="!cloudRecovery && (currentUser || !localRecovery)"
+              v-if="!cloudRecovery"
               type="button"
               class="ed-btn-outline mobile-save"
               :aria-label="mobileSaveLabel"
@@ -1153,7 +1150,7 @@ onBeforeUnmount(() => {
     <CloudSaveStatus
       :cloud="cloudStatusLabel"
       :local="local.active.value && localStatus !== 'idle' ? localStatus : undefined"
-      :local-recovery="localRecovery"
+      :has-toolbar-download="!isDesktopLayout && !currentUser && mode === 'design'"
       @retry="retryCloudSave"
       @retry-local="local.save"
       @resolve="isConflictModalOpen = true"

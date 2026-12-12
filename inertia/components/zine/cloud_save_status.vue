@@ -6,17 +6,20 @@ import { useCloudZine } from '~/composables/use_cloud_zine'
 import { useFanzineFile } from '~/composables/use_fanzine_file'
 import { useI18n } from '~/composables/use_i18n'
 
-const props = defineProps<{ cloud: string; local?: string; localRecovery: boolean }>()
+const props = defineProps<{ cloud: string; local?: string; hasToolbarDownload: boolean }>()
 defineEmits<{ retry: []; retryLocal: []; resolve: [] }>()
 
 const { t } = useI18n()
 const { failedSave, conflictInfo, isCloudDraft, isSaving } = useCloudZine()
 const { exportFanzine, isExportingFile } = useFanzineFile()
+const localRecovery = computed(() =>
+  ['error', 'unavailable', 'conflict'].includes(props.local ?? '')
+)
 const needsAttention = computed(() =>
-  Boolean(props.localRecovery || failedSave.value || (conflictInfo.value && !isSaving.value))
+  Boolean(localRecovery.value || failedSave.value || (conflictInfo.value && !isSaving.value))
 )
 const copyFailed = computed(() => failedSave.value?.asCopy && isCloudDraft.value)
-const backupFirst = computed(() => props.localRecovery || failedSave.value?.quota)
+const backupFirst = computed(() => localRecovery.value || failedSave.value?.quota)
 </script>
 
 <template>
@@ -44,8 +47,9 @@ const backupFirst = computed(() => props.localRecovery || failedSave.value?.quot
         </span>
       </template>
     </div>
-    <div v-if="needsAttention" class="actions">
+    <div v-if="needsAttention && (!hasToolbarDownload || local === 'error')" class="actions">
       <button
+        v-if="!hasToolbarDownload"
         type="button"
         :class="backupFirst ? 'ed-btn-primary' : 'ed-btn-outline'"
         :aria-label="t('zines.local.download')"
