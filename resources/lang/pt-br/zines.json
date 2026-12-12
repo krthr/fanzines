@@ -32,6 +32,20 @@
     "unpublishedChanges": "Alterações não publicadas",
     "takenDown": "Removido"
   },
+  "local": {
+    "legacy": "Este navegador tem um rascunho temporário de uma versão anterior do Fanzines. Baixar como arquivo .fanzine? Ele não será enviado para a nuvem.",
+    "download": "Baixar cópia .fanzine",
+    "continue": "Continuar rascunho",
+    "saving": "Salvando neste navegador…",
+    "saved": "Salvo neste navegador",
+    "unavailable": "Armazenamento local indisponível. Baixe uma cópia antes de sair.",
+    "error": "Não foi possível salvar neste navegador.",
+    "conflict": "Outra aba alterou este rascunho. Baixe suas alterações antes de recarregar a página.",
+    "leave": "Estas alterações não foram salvas neste navegador. Sair e perdê-las?",
+    "discard": "Recomeçar apagará este rascunho local, incluindo o título e as imagens. Baixe uma cópia .fanzine antes se quiser guardá-lo.",
+    "start": "Descartar e recomeçar",
+    "remix": "Substituir o rascunho salvo neste navegador por este remix?"
+  },
   "saveStatus": {
     "saved": "Salvo",
     "saving": "Salvando…",

@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import '~/css/editor.css'
 import { defineAsyncComponent, onMounted } from 'vue'
-import { Head } from '@inertiajs/vue3'
+import { Head, usePage } from '@inertiajs/vue3'
 import type { Data } from '@generated/data'
 import { useI18n } from '~/composables/use_i18n'
 import FanzinesLayout from '~/layouts/fanzines.vue'
@@ -20,6 +20,7 @@ const props = defineProps<{
 const ZineEditor = defineAsyncComponent(() => import('~/components/zine/zine_editor.vue'))
 
 const { t } = useI18n()
+const page = usePage()
 
 onMounted(() => {
   ensureFontStylesheet(EDITOR_FONTS_STYLESHEET_HREF, 'editor')
@@ -42,7 +43,11 @@ onMounted(() => {
   <main class="editor-page">
     <ClientOnly>
       <ZineEditor
-        :key="props.zine ? `${props.zine.id}:${props.zine.version}` : 'local'"
+        :key="
+          props.zine
+            ? `${props.zine.id}:${props.zine.version}`
+            : `local:${page.props.user?.id ?? 'guest'}`
+        "
         :initial-zine="props.zine"
       />
       <template #fallback>

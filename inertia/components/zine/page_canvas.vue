@@ -1424,6 +1424,16 @@ watch(
 )
 
 defineExpose({
+  pendingTextEdit: computed(() => {
+    const element = editingTextElement.value
+    const text = editingTextValue.value
+    if (!element || text === element.text) return
+    return {
+      id: element.id,
+      text,
+      height: Math.max(element.height, fitTextHeight({ ...element, text })),
+    }
+  }),
   hasPendingText: computed(() =>
     Boolean(editingTextElement.value && editingTextValue.value !== editingTextElement.value.text)
   ),

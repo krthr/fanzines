@@ -13,9 +13,7 @@ import LifetimeUpgradeTerms from '~/components/lifetime_upgrade_terms.vue'
 import Icon from '~/components/ui/icon.vue'
 import Modal from '~/components/ui/modal.vue'
 import { useI18n } from '~/composables/use_i18n'
-import { useZineStore } from '~/composables/use_zine_store'
 import { useZineToast } from '~/composables/use_zine_toast'
-import { clearPendingCloudDraft } from '~/utils/cloud_handoff_idb'
 
 defineOptions({ layout: FanzinesLayout })
 
@@ -32,7 +30,6 @@ const props = defineProps<{
 const { t, locale, currentLocale } = useI18n()
 const router = useRouter()
 const toast = useZineToast()
-const { resetSession } = useZineStore()
 
 const isDefaultLocale = computed(() => currentLocale.value?.isDefault ?? true)
 const checkout = new URL(usePage().url, import.meta.url).searchParams.get('checkout')
@@ -167,15 +164,6 @@ onUnmounted(() => {
   stopCheckoutListener?.()
   clearCheckoutRetryTimers()
 })
-
-function startNewFanzine(event: MouseEvent) {
-  if (event.metaKey || event.ctrlKey || event.shiftKey || event.altKey || event.button !== 0) {
-    return
-  }
-
-  resetSession()
-  void clearPendingCloudDraft()
-}
 
 const renameTarget = ref<Data.Zine | null>(null)
 const renameTitle = ref('')
@@ -335,7 +323,7 @@ function publicationBadge(zine: Data.Zine): { label: string; kind: string } {
     <main class="zines-main">
       <div class="zines-header">
         <h1 class="zines-title">{{ t('zines.page.title') }}</h1>
-        <LocalizedLink to="editor" class="zines-cta" @click="startNewFanzine">
+        <LocalizedLink to="editor" :qs="{ draft: 'new' }" class="zines-cta">
           <Icon name="i-lucide-plus" aria-hidden="true" />
           <span>{{ t('zines.actions.newFanzine') }}</span>
         </LocalizedLink>
