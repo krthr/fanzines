@@ -2,6 +2,7 @@
 import { useI18n } from '~/composables/use_i18n'
 import LocalizedLink from '~/components/localized_link.vue'
 import LocaleSwitch from '~/components/locale_switch.vue'
+import ClientOnly from '~/components/ui/client_only.vue'
 import Icon from '~/components/ui/icon.vue'
 
 const { t } = useI18n()
@@ -12,28 +13,29 @@ const { t } = useI18n()
     <div class="mc-footer-inner">
       <div class="mc-footer-brand-group">
         <LocalizedLink to="home" class="mc-footer-brand">fanzines.app</LocalizedLink>
-        <span class="mc-footer-by">
+        <p>{{ t('home.houseZine.p2Title') }}</p>
+        <a
+          class="mc-footer-by"
+          href="https://krthr.co"
+          target="_blank"
+          rel="author me noopener noreferrer"
+        >
           {{ t('home.footer.by') }}
-          <a href="https://krthr.co" target="_blank" rel="author me noopener noreferrer"
-            >krthr.co</a
-          >
-        </span>
+        </a>
       </div>
 
-      <div class="mc-footer-links">
-        <LocalizedLink to="templates">{{ t('home.footer.templates') }}</LocalizedLink>
+      <nav aria-labelledby="footer-explore">
+        <h2 id="footer-explore">{{ t('home.footer.explore') }}</h2>
+        <LocalizedLink to="templates">{{ t('home.nav.templates') }}</LocalizedLink>
         <LocalizedLink to="guide">{{ t('home.footer.guide') }}</LocalizedLink>
         <LocalizedLink to="pro">{{ t('home.footer.pro') }}</LocalizedLink>
-        <LocalizedLink to="privacy">{{ t('home.footer.privacy') }}</LocalizedLink>
-        <LocalizedLink to="terms">{{ t('home.footer.terms') }}</LocalizedLink>
-        <a
-          class="mc-footer-repo"
-          href="https://github.com/krthr/fanzines.app"
-          target="_blank"
-          rel="noopener noreferrer"
-        >
-          <Icon class="mc-footer-repo-icon" name="i-lucide-github" aria-hidden="true" />
-          {{ t('home.footer.repo') }}
+      </nav>
+
+      <nav aria-labelledby="footer-project">
+        <h2 id="footer-project">{{ t('home.footer.project') }}</h2>
+        <a href="https://github.com/krthr/fanzines" target="_blank" rel="noopener noreferrer">
+          GitHub
+          <Icon class="mc-footer-external" name="i-lucide-external-link" aria-hidden="true" />
         </a>
         <a
           href="https://www.instagram.com/wilson__tovar/"
@@ -41,8 +43,26 @@ const { t } = useI18n()
           rel="me noopener noreferrer"
         >
           Instagram
+          <Icon class="mc-footer-external" name="i-lucide-external-link" aria-hidden="true" />
         </a>
-        <LocaleSwitch variant="inline" />
+      </nav>
+
+      <nav aria-labelledby="footer-legal">
+        <h2 id="footer-legal">{{ t('home.footer.legal') }}</h2>
+        <LocalizedLink to="privacy">{{ t('home.footer.privacy') }}</LocalizedLink>
+        <LocalizedLink to="terms">{{ t('home.footer.terms') }}</LocalizedLink>
+      </nav>
+
+      <div class="mc-footer-language">
+        <h2>{{ t('app.languageLabel') }}</h2>
+        <ClientOnly>
+          <!-- LocaleSwitch forwards side to its DropdownMenu root. -->
+          <LocaleSwitch side="top" />
+          <!-- Keep localized destinations available to crawlers and visitors without JavaScript. -->
+          <template #fallback>
+            <LocaleSwitch variant="inline" short />
+          </template>
+        </ClientOnly>
       </div>
     </div>
   </footer>
@@ -51,124 +71,159 @@ const { t } = useI18n()
 <style scoped>
 .mc-footer {
   margin-top: auto;
-  border-top: 1px solid var(--mc-line);
-  background: var(--mc-bg);
-  color: var(--mc-ink);
-  font-family: var(--mc-font-ui);
+  background: var(--mc-mat);
+  color: var(--mc-mat-text);
+  font: 14px/1.4 var(--mc-font-ui);
+  overflow-wrap: anywhere;
 }
 
 .mc-footer-inner {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  justify-content: space-between;
-  gap: 16px 28px;
+  display: grid;
+  grid-template-columns: 1.6fr 1.25fr 0.8fr 1fr 1fr;
+  gap: 24px;
   max-width: 1440px;
   margin-inline: auto;
-  padding: 28px 48px;
+  padding: 32px 48px;
 }
 
 .mc-footer-brand-group {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: baseline;
-  gap: 8px 16px;
+  border-right: 1px solid var(--mc-mat-line);
+  padding-right: 20px;
 }
 
 .mc-footer-brand {
-  color: var(--mc-ink);
-  font-family: var(--mc-font-display);
-  font-size: 16px;
-  font-weight: 700;
-  letter-spacing: -0.02em;
+  font: 700 clamp(28px, 2.6vw, 38px)/1 var(--mc-font-display);
+  letter-spacing: -0.045em;
 }
 
 .mc-footer-by {
-  color: var(--mc-muted);
+  margin-top: 6px;
+  color: var(--mc-mat-muted);
   font-size: 13px;
-}
-
-.mc-footer-by a {
-  color: var(--mc-ink);
-  font-weight: 500;
   text-decoration: underline;
   text-underline-offset: 3px;
 }
 
-.mc-footer-by a:hover {
-  color: var(--mc-accent);
+.mc-footer h2 {
+  margin-bottom: 6px;
+  color: var(--mc-mat-muted);
+  font: 500 12px/1.4 var(--mc-font-mono);
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
 }
 
-.mc-footer-links {
+.mc-footer-inner > nav {
   display: flex;
-  flex-wrap: wrap;
+  flex-direction: column;
+  align-items: flex-start;
+}
+
+.mc-footer a {
+  display: inline-flex;
   align-items: center;
-  gap: 10px 26px;
-  color: var(--mc-muted);
-  font-size: 14px;
-  line-height: 1.3;
+  gap: 6px;
+  min-height: 32px;
 }
 
-.mc-footer-links a {
-  transition: color 160ms ease;
+.mc-footer-brand-group .mc-footer-brand {
+  min-height: var(--mc-control-target);
 }
 
-.mc-footer-links a:hover {
-  color: var(--mc-ink);
+.mc-footer-external {
+  flex: none;
+  width: 13px;
+  height: 13px;
+  color: var(--mc-mat-muted);
 }
 
-.mc-footer a:focus-visible {
-  outline: 2px solid var(--mc-accent);
+.mc-footer-language h2:only-child {
+  display: none;
+}
+
+.mc-footer-language :deep(.locale-inline) {
+  display: grid;
+  grid-template-columns: repeat(2, var(--mc-control-target));
+  gap: 0;
+}
+
+.mc-footer-language :deep(.locale-trigger) {
+  min-height: 32px;
+  padding: 0;
+  text-align: left;
+}
+
+.mc-footer-language :deep(.locale-caret) {
+  flex: none;
+  rotate: 180deg;
+}
+
+.mc-footer a:hover,
+.mc-footer-language :deep(.locale-trigger:hover),
+.mc-footer-language :deep(.locale-inline-link:hover),
+.mc-footer-language :deep(.locale-inline-link.is-active) {
+  color: var(--mc-accent-on-mat);
+}
+
+.mc-footer a:focus-visible,
+.mc-footer-language :deep(:focus-visible) {
+  outline: 2px solid var(--mc-accent-on-mat);
   outline-offset: 3px;
   border-radius: 2px;
 }
 
-.mc-footer-repo {
-  display: inline-flex;
-  align-items: center;
-  gap: 6px;
-}
-
-.mc-footer-repo-icon {
-  flex: none;
-  width: 15px;
-  height: 15px;
-}
-
 @media (max-width: 1024px) {
   .mc-footer-inner {
+    gap: 16px;
     padding: 24px 28px;
   }
 }
 
-@media (max-width: 760px) {
+@media (max-width: 900px) {
   .mc-footer-inner {
-    flex-direction: column;
-    align-items: flex-start;
-    padding: 20px 18px;
-    gap: 8px;
+    grid-template-columns: 1.25fr 0.8fr 1fr 1fr;
   }
 
   .mc-footer-brand-group {
+    grid-column: 1 / -1;
+    display: flex;
+    flex-wrap: wrap;
     align-items: center;
-    gap: 4px 14px;
+    gap: 0 16px;
+    padding: 0 0 12px;
+    border-right: 0;
+    border-bottom: 1px solid var(--mc-mat-line);
   }
 
-  .mc-footer-brand,
-  .mc-footer-by a {
-    display: inline-flex;
-    min-height: 44px;
-    align-items: center;
+  .mc-footer-by {
+    margin-top: 0;
+  }
+}
+
+@media (pointer: coarse), (max-width: 900px) {
+  .mc-footer a,
+  .mc-footer-language :deep(.locale-trigger) {
+    min-height: var(--mc-control-target);
+  }
+}
+
+@media (max-width: 640px) {
+  .mc-footer-inner {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 12px 16px;
+    padding: 16px 18px;
   }
 
-  .mc-footer-links {
-    gap: 2px 18px;
+  .mc-footer-brand-group {
+    column-gap: 12px;
+    padding-bottom: 4px;
   }
 
-  .mc-footer-links a {
-    display: inline-flex;
-    min-height: 44px;
-    align-items: center;
+  .mc-footer-brand {
+    width: 100%;
+  }
+
+  .mc-footer h2 {
+    margin-bottom: 2px;
   }
 }
 </style>
