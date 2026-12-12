@@ -546,15 +546,14 @@
     "label": "Revisão e exportação",
     "heading": "Revise antes de baixar",
     "format": "A4 paisagem · 297 × 210 mm",
-    "readerFormat": "Fanzine dobrado · 8 páginas · 74 × 105 mm",
-    "viewLabel": "Visualização da revisão",
+    "readerFormat": "Prévia após a dobra · O PDF contém uma folha A4",
+    "viewLabel": "Prévia de impressão",
     "viewSheet": "Folha A4",
-    "viewReader": "Leitor",
+    "viewReader": "Após dobrar",
     "title": "Revisão",
     "filled": "{filled} de {total} páginas com conteúdo",
     "order": "Ordem de impressão correta",
     "readingOrder": "Ordem de leitura correta",
-    "formatTitle": "Formato",
     "formatLabel": "Formato de exportação",
     "downloadPrint": "Baixar PDF A4",
     "shareLink": "Compartilhar link",
@@ -568,6 +567,7 @@
     "safeMargin": "Margem segura de 5 mm",
     "safeMarginHelp": "Evita que a impressora corte o conteúdo.",
     "digital": {
+      "previewHeading": "Prévia · PDF digital",
       "title": "PDF digital",
       "help": "Para ler na tela em ordem, em páginas simples ou duplas.",
       "layoutLabel": "Layout do PDF digital",
@@ -612,6 +612,15 @@
       "editBadge": "Editar",
       "turnHint": "virar páginas",
       "clickHint": "Clique em uma página para editar"
+    },
+    "blank": {
+      "badge": "As 8 páginas estão vazias",
+      "title": "Baixar um arquivo em branco?",
+      "print": "Você pode imprimir o modelo A4 em branco e preenchê-lo à mão.",
+      "digital": "O PDF digital terá apenas páginas em branco.",
+      "social": "As 5 imagens do ZIP mostrarão páginas em branco.",
+      "cancel": "Cancelar",
+      "downloaded": "Arquivo em branco baixado"
     }
   },
   "export": {

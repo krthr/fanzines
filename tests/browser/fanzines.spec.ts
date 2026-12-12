@@ -1407,14 +1407,16 @@ test.group('Fanzines editor', () => {
     await page.assertVisible(page.getByText('A4 landscape · 297 × 210 mm', { exact: true }))
 
     const sheetButton = page.getByRole('button', { name: 'A4 sheet', exact: true })
-    const readerButton = page.getByRole('button', { name: 'Reader', exact: true })
+    const readerButton = page.getByRole('button', { name: 'After folding', exact: true })
     assert.equal(await sheetButton.getAttribute('aria-pressed'), 'true')
     assert.equal(await readerButton.getAttribute('aria-pressed'), 'false')
 
     await readerButton.click()
     await page.assertVisible(page.getByTestId('reader-preview'))
     await page.assertNotVisible(page.getByTestId('sheet-preview'))
-    await page.assertVisible(page.getByText('Folded zine · 8 pages · 74 × 105 mm', { exact: true }))
+    await page.assertVisible(
+      page.getByText('Folded preview · Download is one A4 sheet', { exact: true })
+    )
     assert.equal(await readerButton.getAttribute('aria-pressed'), 'true')
 
     await sheetButton.click()
@@ -1431,7 +1433,7 @@ test.group('Fanzines editor', () => {
     await page.setViewportSize({ width: 1440, height: 900 })
 
     await page.getByRole('button', { name: 'Review', exact: true }).click()
-    await page.getByRole('button', { name: 'Reader', exact: true }).click()
+    await page.getByRole('button', { name: 'After folding', exact: true }).click()
 
     const previousButton = page.getByRole('button', { name: 'Previous spread', exact: true })
     const nextButton = page.getByRole('button', { name: 'Next spread', exact: true })
@@ -1471,7 +1473,7 @@ test.group('Fanzines editor', () => {
     await page.setViewportSize({ width: 1440, height: 900 })
 
     await page.getByRole('button', { name: 'Review', exact: true }).click()
-    await page.getByRole('button', { name: 'Reader', exact: true }).click()
+    await page.getByRole('button', { name: 'After folding', exact: true }).click()
 
     await page.assertVisible(page.getByTestId('reader-page-front-cover'))
 
@@ -1503,7 +1505,7 @@ test.group('Fanzines editor', () => {
     await page.setViewportSize({ width: 1440, height: 900 })
 
     await page.getByRole('button', { name: 'Review', exact: true }).click()
-    await page.getByRole('button', { name: 'Reader', exact: true }).click()
+    await page.getByRole('button', { name: 'After folding', exact: true }).click()
 
     await page.getByRole('button', { name: 'Pages 3–4', exact: true }).click()
     const pageFourButton = page.getByRole('button', { name: 'Edit page 4', exact: true })
@@ -1524,10 +1526,11 @@ test.group('Fanzines editor', () => {
     await page.getByRole('button', { name: 'Review', exact: true }).click()
     await page.assertVisible(page.getByTestId('sheet-preview'))
 
-    await page.getByRole('button', { name: 'Reader', exact: true }).click()
+    await page.getByRole('button', { name: 'After folding', exact: true }).click()
     await page.assertVisible(page.getByTestId('reader-preview'))
     await page.assertVisible(page.getByTestId('reader-page-front-cover'))
 
+    await page.assertNotExists(page.getByTestId('page-tile-front-cover'))
     await page.getByRole('button', { name: 'Next spread', exact: true }).click()
     await page.assertVisible(page.getByTestId('reader-page-p1'))
     await page.assertVisible(page.getByTestId('reader-page-p2'))
@@ -1541,7 +1544,7 @@ test.group('Fanzines editor', () => {
     await page.setViewportSize({ width: 1440, height: 900 })
 
     await page.getByRole('button', { name: 'Review', exact: true }).click()
-    await page.getByRole('button', { name: 'Reader', exact: true }).click()
+    await page.getByRole('button', { name: 'After folding', exact: true }).click()
 
     const coverButton = page.getByTestId('reader-page-front-cover')
     await page.assertVisible(coverButton)
@@ -1568,8 +1571,10 @@ test.group('Fanzines editor', () => {
     const page = await visit(route('localized.editor', { locale: 'en' }))
     await page.setViewportSize({ width: 1440, height: 900 })
 
+    await page.getByRole('button', { name: 'Text', exact: true }).first().click()
+    await page.getByLabel('Edit the zine text', { exact: true }).fill('Cover')
     await page.getByRole('button', { name: 'Review', exact: true }).click()
-    await page.getByRole('button', { name: 'Reader', exact: true }).click()
+    await page.getByRole('button', { name: 'After folding', exact: true }).click()
     await page.assertVisible(page.getByTestId('reader-page-front-cover'))
 
     const downloadPromise = page.waitForEvent('download')
@@ -1931,7 +1936,7 @@ test.group('Fanzines editor', () => {
 
     await page.getByRole('button', { name: 'Review', exact: true }).click()
     await page.assertVisible(page.getByTestId('sheet-preview'))
-    await page.assertVisible(page.getByRole('group', { name: 'Review view', exact: true }))
+    await page.assertVisible(page.getByRole('group', { name: 'Print preview', exact: true }))
 
     const socialOption = page
       .getByRole('radiogroup', { name: 'Export format', exact: true })
@@ -1942,7 +1947,7 @@ test.group('Fanzines editor', () => {
     await page.assertVisible(page.getByTestId('social-preview'))
     await page.assertNotVisible(page.getByTestId('reader-preview'))
     await page.assertNotVisible(page.getByTestId('sheet-preview'))
-    await page.assertNotVisible(page.getByRole('group', { name: 'Review view', exact: true }))
+    await page.assertNotVisible(page.getByRole('group', { name: 'Print preview', exact: true }))
     await page.assertVisible(
       page.getByRole('heading', { name: 'Preview · Social carousel (ZIP)', exact: true })
     )
@@ -1967,7 +1972,7 @@ test.group('Fanzines editor', () => {
       .click()
     await page.assertVisible(page.getByTestId('reader-preview'))
     await page.assertNotVisible(page.getByTestId('social-preview'))
-    await page.assertVisible(page.getByRole('group', { name: 'Review view', exact: true }))
+    await page.assertNotExists(page.getByRole('group', { name: 'Print preview', exact: true }))
   })
 
   test('updates social carousel preview ratio, dimensions, and backdrop live', async ({
@@ -2145,6 +2150,8 @@ test.group('Fanzines editor', () => {
     const page = await visit(route('localized.editor', { locale: 'en' }))
     await page.setViewportSize({ width: 1440, height: 900 })
 
+    await page.getByRole('button', { name: 'Text', exact: true }).first().click()
+    await page.getByLabel('Edit the zine text', { exact: true }).fill('Cover')
     await page.getByRole('button', { name: 'Review', exact: true }).click()
     await page
       .getByRole('radiogroup', { name: 'Export format', exact: true })
@@ -2179,6 +2186,7 @@ test.group('Fanzines editor', () => {
     await page.assertVisible(page.getByText('Exact export preview · 4:5', { exact: true }))
     await page.assertVisible(page.getByText('01-cover.png', { exact: true }))
 
+    await page.assertNotExists(page.getByTestId('page-tile-front-cover'))
     await page.getByRole('button', { name: 'Next slide', exact: true }).click()
     await page.assertVisible(page.getByTestId('social-page-p1'))
     await page.assertVisible(page.getByTestId('social-page-p2'))
@@ -2581,6 +2589,8 @@ test.group('Fanzines editor', () => {
 
     await page.getByRole('button', { name: 'Review', exact: true }).click()
     await page.assertVisible(page.getByTestId('sheet-preview').locator('img'))
+
+    await page.assertVisible(page.getByText('1 of 8 pages have content', { exact: true }))
 
     const [download] = await Promise.all([
       page.waitForEvent('download'),

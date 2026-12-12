@@ -546,15 +546,14 @@
     "label": "Vérification et export",
     "heading": "Vérifiez avant de télécharger",
     "format": "A4 paysage · 297 × 210 mm",
-    "readerFormat": "Fanzine plié · 8 pages · 74 × 105 mm",
-    "viewLabel": "Vue de vérification",
+    "readerFormat": "Aperçu après pliage · Le PDF contient une feuille A4",
+    "viewLabel": "Aperçu avant impression",
     "viewSheet": "Planche A4",
-    "viewReader": "Lecteur",
+    "viewReader": "Après pliage",
     "title": "Vérification",
     "filled": "{filled} sur {total} pages contiennent du contenu",
     "order": "L'ordre d'impression est correct",
     "readingOrder": "L'ordre de lecture est correct",
-    "formatTitle": "Format",
     "formatLabel": "Format d'export",
     "downloadPrint": "Télécharger le PDF A4",
     "shareLink": "Partager un lien",
@@ -568,6 +567,7 @@
     "safeMargin": "Marge de sécurité de 5 mm",
     "safeMarginHelp": "Évite que l'imprimante rogne votre contenu.",
     "digital": {
+      "previewHeading": "Aperçu · PDF numérique",
       "title": "PDF numérique",
       "help": "Pour lire à l’écran dans l’ordre, en pages simples ou doubles.",
       "layoutLabel": "Mise en page du PDF numérique",
@@ -612,6 +612,15 @@
       "editBadge": "Modifier",
       "turnHint": "tourner les pages",
       "clickHint": "Cliquez sur une page pour la modifier"
+    },
+    "blank": {
+      "badge": "Les 8 pages sont vides",
+      "title": "Télécharger un fichier vierge ?",
+      "print": "Vous pouvez imprimer le modèle A4 vierge et le remplir à la main.",
+      "digital": "Le PDF numérique ne contiendra que des pages blanches.",
+      "social": "Les 5 images du ZIP montreront des pages blanches.",
+      "cancel": "Annuler",
+      "downloaded": "Fichier vierge téléchargé"
     }
   },
   "export": {

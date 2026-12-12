@@ -3,7 +3,7 @@ import { computed, ref, watch } from 'vue'
 import type { CSSProperties } from 'vue'
 import { useI18n } from '~/composables/use_i18n'
 import { PAGE_IDS, type PageId, type PageStyle, type ZineElement } from '~/types/zine'
-import { PAGE_H, PAGE_W, READING_SPREADS } from '~/utils/zine_layout'
+import { PAGE_H, PAGE_W, READING_SPREADS, type DigitalPdfLayout } from '~/utils/zine_layout'
 import { useReaderZoom } from '~/composables/use_reader_zoom'
 import { useReviewStageNavigation } from '~/composables/use_review_stage_navigation'
 import { useTrackedZinePageSelection } from '~/composables/use_tracked_zine_page_selection'
@@ -15,6 +15,7 @@ type TurnDirection = 'forward' | 'backward'
 
 const props = defineProps<{
   compact?: boolean
+  digitalLayout?: DigitalPdfLayout
   readonly?: boolean
   singlePage?: boolean
   controlsHidden?: boolean
@@ -39,10 +40,12 @@ const stageRef = ref<HTMLElement | null>(null)
 const selectedPage = ref<PageId>('front-cover')
 const turnDirection = ref<TurnDirection>('forward')
 
+const individualPages = computed(() => props.digitalLayout === 'pages')
 const spreads = computed(() => {
-  const groups = props.singlePage
-    ? PAGE_IDS.map((id) => [id])
-    : READING_SPREADS.map((pair) => pair.filter((id): id is PageId => id !== null))
+  const groups =
+    props.singlePage || individualPages.value
+      ? PAGE_IDS.map((id) => [id])
+      : READING_SPREADS.map((pair) => pair.filter((id): id is PageId => id !== null))
   return groups.map((pageIds, index) => {
     return {
       index,
@@ -85,7 +88,7 @@ const fitWidth = computed(() => {
     return Math.max(1, Math.floor(Math.min(width - 16, (height - 16) / PAGE_RATIO)))
   }
 
-  const widthBudget = (width - (props.compact ? 18 : 28)) / 2
+  const widthBudget = (width - (props.compact ? 18 : 28)) / (individualPages.value ? 1 : 2)
   if (props.compact || !height) {
     return Math.round(Math.max(MIN_PAGE_WIDTH, Math.min(widthBudget, MAX_PAGE_WIDTH_MOBILE)))
   }
@@ -153,7 +156,9 @@ function choosePage(pageId: PageId) {
     class="reader"
     :class="{ 'is-compact': compact, 'is-single': singlePage }"
     role="region"
-    :aria-label="t('editor.review.reader.label')"
+    :aria-label="
+      digitalLayout ? t('editor.review.digital.previewHeading') : t('editor.review.reader.label')
+    "
     data-testid="reader-preview"
   >
     <div
@@ -284,7 +289,7 @@ function choosePage(pageId: PageId) {
       <p class="reader-hint">{{ t('reader.gestureHint') }}</p>
     </div>
 
-    <div v-else class="reader-footer">
+    <div v-else class="reader-footer" :class="{ 'is-pages': individualPages }">
       <div class="reader-meta" aria-live="polite">
         <strong class="reader-spread-title">{{ currentSpread.fullLabel }}</strong>
         <span class="reader-spread-position">
@@ -301,7 +306,9 @@ function choosePage(pageId: PageId) {
         <button
           type="button"
           class="reader-arrow"
-          :aria-label="t('editor.review.reader.previousSpread')"
+          :aria-label="
+            individualPages ? t('reader.previousPage') : t('editor.review.reader.previousSpread')
+          "
           :disabled="!canGoPrevious"
           @click="goPrevious"
         >
@@ -311,7 +318,11 @@ function choosePage(pageId: PageId) {
         <div
           class="ed-segment reader-steps"
           role="group"
-          :aria-label="t('editor.review.reader.spreadsLabel')"
+          :aria-label="
+            individualPages
+              ? t('editor.review.digital.pages')
+              : t('editor.review.reader.spreadsLabel')
+          "
         >
           <button
             v-for="spread in spreads"
@@ -330,7 +341,9 @@ function choosePage(pageId: PageId) {
         <button
           type="button"
           class="reader-arrow"
-          :aria-label="t('editor.review.reader.nextSpread')"
+          :aria-label="
+            individualPages ? t('reader.nextPage') : t('editor.review.reader.nextSpread')
+          "
           :disabled="!canGoNext"
           @click="goNext"
         >
@@ -738,6 +751,10 @@ function choosePage(pageId: PageId) {
   text-overflow: ellipsis;
 }
 
+.is-pages .reader-steps .ed-segment-item:is(:first-child, :last-child) {
+  flex: 0 0 auto;
+}
+
 .reader-hints {
   display: flex;
   flex-wrap: wrap;
@@ -769,6 +786,26 @@ function choosePage(pageId: PageId) {
 .reader.is-compact .reader-steps .ed-segment-item {
   padding: 7px 4px;
   font-size: 12px;
+}
+
+@media (max-width: 440px) {
+  .reader-footer.is-pages {
+    display: grid;
+    grid-template-columns: auto 1fr auto;
+  }
+
+  .is-pages .reader-meta {
+    grid-area: 1 / 2;
+    justify-content: center;
+  }
+
+  .is-pages .reader-controls {
+    display: contents;
+  }
+
+  .is-pages .reader-steps {
+    grid-area: 2 / 1 / 3 / -1;
+  }
 }
 
 @media (max-width: 380px) {

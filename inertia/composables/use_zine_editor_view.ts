@@ -1,5 +1,6 @@
 import { computed, ref } from 'vue'
 import { PAGE_IDS, type PageId } from '~/types/zine'
+import { isDefaultPageStyle } from '~/utils/page_background'
 import { useZineStore } from '~/composables/use_zine_store'
 import { useZineDragState } from '~/composables/use_zine_drag_state'
 import {
@@ -12,14 +13,13 @@ import {
 export type EditorMode = 'design' | 'review'
 export type SidebarView = 'reading' | 'sheet'
 export type InspectorTab = 'page' | 'layouts'
-export type ReviewView = 'sheet' | 'reader'
 export type ExportMode = 'print' | 'digital' | 'social'
 
 // View state only: none of this is part of the zine, and none of it is exported.
 const mode = ref<EditorMode>('design')
 const sidebarView = ref<SidebarView>('reading')
 const inspectorTab = ref<InspectorTab>('page')
-const reviewView = ref<ReviewView>('sheet')
+const showFolded = ref(false)
 const exportMode = ref<ExportMode>('print')
 const digitalLayout = ref<DigitalPdfLayout>('pages')
 const socialAspect = ref<SocialCarouselAspect>('4:5')
@@ -43,7 +43,10 @@ export function useZineEditorView() {
   const showsSpread = computed(() => prefersSpread.value && canShowSpread.value)
 
   const filledPageIds = computed(() =>
-    PAGE_IDS.filter((id) => state.value.pageElementIds[id].length > 0)
+    PAGE_IDS.filter(
+      (id) =>
+        state.value.pageElementIds[id].length > 0 || !isDefaultPageStyle(state.value.pageStyles[id])
+    )
   )
 
   // One image per page, from the start page onward, in reading order.
@@ -57,13 +60,13 @@ export function useZineEditorView() {
 
   function selectExportMode(next: ExportMode) {
     exportMode.value = next
-    reviewView.value = next === 'print' ? 'sheet' : 'reader'
+    showFolded.value = false
   }
 
   function resetView() {
     mode.value = 'design'
     inspectorTab.value = 'page'
-    reviewView.value = 'sheet'
+    showFolded.value = false
     exportMode.value = 'print'
     digitalLayout.value = 'pages'
     socialAspect.value = '4:5'
@@ -78,7 +81,7 @@ export function useZineEditorView() {
     mode,
     sidebarView,
     inspectorTab,
-    reviewView,
+    showFolded,
     exportMode,
     digitalLayout,
     socialAspect,

@@ -8,7 +8,7 @@ import { inspectZipPngArchive } from '#tests/helpers/zip_inspect'
 import { setupPublishedZine } from '#tests/helpers/zine_fixtures'
 
 test.group('Review exports', () => {
-  test('downloads {file} from the phone toolbar')
+  test('confirms a blank {file} from the phone toolbar')
     .with([
       { format: 'Print & fold (A4)', action: 'Download A4 PDF', file: 'fanzine-a4.pdf', pages: 1 },
       {
@@ -30,13 +30,18 @@ test.group('Review exports', () => {
       await page.getByRole('button', { name: 'Review', exact: true }).click()
       await page.getByRole('radio', { name: format, exact: true }).check()
 
+      await page
+        .getByTestId('editor-topbar')
+        .getByRole('button', { name: action, exact: true })
+        .click()
+      const warning = page.getByRole('dialog', { name: 'Download a blank file?', exact: true })
+      await page.assertVisible(warning)
       const [download] = await Promise.all([
         page.waitForEvent('download'),
-        page
-          .getByTestId('editor-topbar')
-          .getByRole('button', { name: action, exact: true })
-          .click(),
+        warning.getByRole('button', { name: action, exact: true }).press('Enter'),
       ])
+      await page.assertVisible(page.getByText('Blank file downloaded', { exact: true }))
+      await page.assertNotExists(page.getByRole('dialog'))
       assert.equal(download.suggestedFilename(), file)
       const path = await download.path()
       assert.isNotNull(path)
@@ -44,8 +49,88 @@ test.group('Review exports', () => {
         assert.equal(inspectZipPngArchive(path!).entryCount, pages)
         return
       }
-      assert.equal(inspectPdf(path!).pageCount, pages)
+      const pdf = inspectPdf(path!)
+      assert.equal(pdf.pageCount, pages)
+      assert.equal(pdf.pages[0].orientation, pages === 1 ? 'landscape' : 'portrait')
     })
+
+  test('downloads one A4 sheet from a folded preview after switching formats', async ({
+    visit,
+    route,
+    assert,
+  }) => {
+    const page = await visit(route('localized.editor', { locale: 'en' }))
+    await page.setViewportSize({ width: 390, height: 844 })
+    await page.getByRole('button', { name: '+ Text', exact: true }).click()
+    await page.getByLabel('Edit the zine text', { exact: true }).fill('Cover')
+    await page.getByRole('button', { name: 'Review', exact: true }).click()
+    await page.getByRole('radio', { name: 'Digital PDF', exact: true }).check()
+    await page.getByRole('radio', { name: 'Print & fold (A4)', exact: true }).check()
+    await page.assertVisible(page.getByTestId('sheet-preview'))
+    await page.getByRole('button', { name: 'After folding', exact: true }).click()
+    await page.assertVisible(page.getByTestId('reader-preview'))
+
+    const [download] = await Promise.all([
+      page.waitForEvent('download'),
+      page.getByRole('button', { name: 'Download A4 PDF', exact: true }).click(),
+    ])
+    assert.equal(download.suggestedFilename(), 'fanzine-a4.pdf')
+    const pdf = inspectPdf((await download.path())!)
+    assert.equal(pdf.pageCount, 1)
+    assert.equal(pdf.pages[0].orientation, 'landscape')
+    await page.assertVisible(page.getByRole('dialog', { name: 'Your zine is ready', exact: true }))
+  })
+
+  test('cancels a blank export and restores keyboard focus without downloading', async ({
+    visit,
+    route,
+    assert,
+  }) => {
+    const page = await visit(route('localized.editor', { locale: 'en' }))
+    await page.setViewportSize({ width: 1024, height: 768 })
+    await page.getByRole('button', { name: 'Review', exact: true }).click()
+    await page.getByRole('button', { name: 'After folding', exact: true }).press('Enter')
+    const action = page.getByRole('button', { name: 'Download A4 PDF', exact: true })
+    const warning = page.getByRole('dialog', { name: 'Download a blank file?', exact: true })
+    const downloads: string[] = []
+    page.on('download', (file) => downloads.push(file.suggestedFilename()))
+    await action.press('Enter')
+    await page.assertVisible(warning)
+    await page.keyboard.press('ArrowRight')
+    await page.keyboard.press('Escape')
+    await page.assertNotExists(warning)
+    await page.assertVisible(page.getByTestId('reader-page-front-cover'))
+    await page.keyboard.press('Enter')
+    await warning.getByRole('button', { name: 'Cancel', exact: true }).click()
+    await page.assertNotExists(warning)
+    await page.getByRole('button', { name: 'Back to editing', exact: true }).click()
+    await page.assertVisible(page.getByRole('heading', { name: 'Front cover', exact: true }))
+    assert.isEmpty(downloads)
+  })
+
+  test('keeps the selected page when switching digital layouts and opens it for editing', async ({
+    visit,
+    route,
+  }) => {
+    const page = await visit(route('localized.editor', { locale: 'en' }))
+    await page.setViewportSize({ width: 1023, height: 768 })
+    await page.getByRole('button', { name: 'Review', exact: true }).click()
+    await page.getByRole('button', { name: 'After folding', exact: true }).click()
+    await page.getByRole('radio', { name: 'Digital PDF', exact: true }).check()
+    await page.assertNotExists(page.getByTestId('page-tile-front-cover'))
+    const reader = page.getByTestId('reader-preview')
+    await reader.getByRole('button', { name: 'Page 2', exact: true }).click()
+    await page.assertVisible(page.getByTestId('reader-page-p2'))
+    await page.assertNotExists(page.getByTestId('reader-page-p1'))
+    await page.getByRole('button', { name: '5 spreads', exact: true }).click()
+    await page.assertVisible(page.getByTestId('reader-page-p1'))
+    await page.assertVisible(page.getByTestId('reader-page-p2'))
+    await page.getByRole('button', { name: '8 pages', exact: true }).click()
+    await page.assertNotExists(page.getByTestId('reader-page-p1'))
+    await reader.getByRole('button', { name: 'Edit page 2', exact: true }).click()
+    await page.assertVisible(page.getByRole('heading', { name: 'Page 2', exact: true }))
+    await page.assertVisible(page.getByTestId('page-tile-p2'))
+  })
 
   test('reaches format selection before preview controls on a narrow phone', async ({
     visit,
