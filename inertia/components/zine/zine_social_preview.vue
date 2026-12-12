@@ -37,7 +37,7 @@ const emit = defineEmits<{
 }>()
 
 const ARROW_GUTTER_DESKTOP = 148
-const ARROW_GUTTER_COMPACT = 92
+const ARROW_GUTTER_COMPACT = 100 // Two 44px arrows and two 6px gaps
 const FILENAME_RESERVE_DESKTOP = 36
 const MAX_FRAME_HEIGHT_COMPACT = 420
 
@@ -256,7 +256,7 @@ function choosePage(pageId: PageId) {
           :aria-label="slide.fullLabel"
           @click="goToSlide(slide.index)"
         >
-          {{ slide.index + 1 }} · {{ slide.shortLabel }}
+          {{ compact ? slide.shortLabel : `${slide.index + 1} · ${slide.shortLabel}` }}
         </button>
       </div>
     </div>
@@ -308,7 +308,7 @@ function choosePage(pageId: PageId) {
 }
 
 .social.is-compact .social-slide-row {
-  gap: 10px;
+  gap: 6px;
 }
 
 .social-arrow {
@@ -342,13 +342,8 @@ function choosePage(pageId: PageId) {
 }
 
 .social.is-compact .social-arrow {
-  width: 32px;
-  height: 32px;
-}
-
-.social.is-compact .social-arrow .iconify {
-  width: 15px;
-  height: 15px;
+  width: 44px;
+  height: 44px;
 }
 
 .social-frame-slot {
@@ -568,7 +563,7 @@ function choosePage(pageId: PageId) {
   display: block;
   flex: 0 1 auto;
   min-width: 0;
-  padding: 6px 12px;
+  padding: 6px min(12px, 2cqi);
   overflow: hidden;
   font-family: var(--mc-font-mono);
   font-size: 11.5px;
@@ -583,25 +578,11 @@ function choosePage(pageId: PageId) {
 }
 
 .social.is-compact .social-steps .ed-segment-item {
-  flex: 1 1 0;
-  padding: 7px 4px;
-  font-size: 11px;
-}
-
-@media (max-width: 380px) {
-  .social.is-compact .social-slide-row {
-    gap: 6px;
-  }
-
-  .social.is-compact .social-arrow {
-    width: 28px;
-    height: 28px;
-  }
-
-  .social.is-compact .social-steps .ed-segment-item {
-    padding: 7px 2px;
-    font-size: 10.5px;
-  }
+  flex: 1 1 auto;
+  min-width: 44px;
+  min-height: 44px;
+  padding: 6px 4px;
+  font-size: 12px;
 }
 
 @media (prefers-reduced-motion: reduce) {
