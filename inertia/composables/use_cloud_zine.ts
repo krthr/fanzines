@@ -131,7 +131,12 @@ class CloudRequestError extends Error {
 
   static async fromResponse(response: Response, resource: 'images' | 'drafts') {
     const body = await response.json().catch(() => null)
-    const quota = body?.code === 'E_ZINE_QUOTA_EXCEEDED' ? resource : null
+    const quota =
+      body?.code === 'E_ZINE_QUOTA_EXCEEDED'
+        ? body.quota === 'images'
+          ? 'images'
+          : resource
+        : null
     return new CloudRequestError(quota, body?.canUpgrade === true)
   }
 }

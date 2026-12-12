@@ -151,7 +151,8 @@ test.group('Cloud drafts and shareable digital zines', (group) => {
     assert.equal(upload2.status(), 200)
     const asset2 = (await upload2.json()) as { data: { id: number; sha256: string } }
     assert.equal(asset1.data.id, asset2.data.id)
-    fakeDisk.assertExists(`zine-assets/${owner.id}/${asset1.data.sha256}.png`)
+    const stored = await ZineAsset.findOrFail(asset1.data.id)
+    fakeDisk.assertExists(stored.storageKey)
 
     // Save draft referencing uploaded asset
     const createRes = await browserContext.request.post(urlFor.post('zines.store').url, {

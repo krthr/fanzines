@@ -39,22 +39,15 @@ export default class PruneZineAssets extends BaseCommand {
       reclaimedBytes = totals.totalBytes
     } else {
       const disk = drive.use()
-      const referenced = await ZineAsset.loadReferencedKeys()
       let lastId = 0
 
       while (true) {
-        const batch = await ZineAsset.listCreatedBeforeBatch(cutoff, lastId, PRUNE_BATCH_SIZE)
-        if (batch.length === 0) break
-
-        for (const asset of batch) {
-          lastId = asset.id
-          if (referenced.has(`${asset.userId}:${asset.sha256}`)) continue
-
-          orphanCount += 1
+        const batch = await ZineAsset.pruneBatch(cutoff, lastId, PRUNE_BATCH_SIZE)
+        if (!batch) break
+        lastId = batch.lastId
+        orphanCount += batch.removed.length
+        for (const asset of batch.removed) {
           try {
-            const removed = await ZineAsset.deleteIfCreatedBefore(asset.id, cutoff)
-            if (!removed) continue
-
             if (await disk.exists(asset.storageKey)) {
               await disk.delete(asset.storageKey)
             }
@@ -64,8 +57,6 @@ export default class PruneZineAssets extends BaseCommand {
             failedKeys.push(asset.storageKey)
           }
         }
-
-        if (batch.length < PRUNE_BATCH_SIZE) break
       }
     }
 

@@ -5,15 +5,16 @@ import type { TransactionClientContract } from '@adonisjs/lucid/types/database'
 import type { BelongsTo } from '@adonisjs/lucid/types/relations'
 import { ZineAssetSchema } from '#database/schema'
 import User from '#models/user'
+import type FanzineDocument from '#fanzine/fanzine_document'
+import ZineQuotaExceededException from '#exceptions/zine_quota_exceeded_exception'
 
-const MATERIALIZED_REFERENCED_ASSETS_CTE = `
-  WITH referenced AS MATERIALIZED (
-    SELECT zines.user_id, draft_asset.key AS sha256
-    FROM zines, json_each(zines.document, '$.assets') AS draft_asset
-    UNION
-    SELECT zine_publications.user_id, pub_asset.key AS sha256
-    FROM zine_publications, json_each(zine_publications.document, '$.assets') AS pub_asset
-  )
+// UNION counts a draft and its retained snapshot as one project, even after unpublishing.
+const PROJECT_IMAGES = `
+  SELECT z.id AS zine_id, image.key AS sha256
+  FROM zines z, json_each(z.document, '$.assets') image WHERE z.user_id = ?
+  UNION
+  SELECT p.zine_id, image.key AS sha256
+  FROM zine_publications p, json_each(p.document, '$.assets') image WHERE p.user_id = ?
 `
 
 export default class ZineAsset extends ZineAssetSchema {
@@ -24,91 +25,155 @@ export default class ZineAsset extends ZineAssetSchema {
     query.where('userId', userId)
   })
 
-  static async summarizeOrphansBefore(
-    cutoff: DateTime
-  ): Promise<{ count: number; totalBytes: number }> {
-    const result = await db.rawQuery(
-      `${MATERIALIZED_REFERENCED_ASSETS_CTE}
-      SELECT COUNT(*) AS total_count, COALESCE(SUM(zine_assets.bytes), 0) AS total_bytes
-      FROM zine_assets
-      LEFT JOIN referenced
-        ON referenced.user_id = zine_assets.user_id
-       AND referenced.sha256 = zine_assets.sha256
-      WHERE zine_assets.created_at < ?
-        AND referenced.sha256 IS NULL`,
-      [cutoff.toSQL()!]
+  static async storageForUser(userId: number) {
+    // One row per project plus a null bucket for charged uploads awaiting a save or cleanup.
+    const rows: { zine_id: number | null; exclusive: number; shared: number }[] = await db.rawQuery(
+      `WITH projects AS (${PROJECT_IMAGES}),
+      usage AS (
+        SELECT zine_id, a.bytes, COUNT(zine_id) OVER (PARTITION BY a.id) AS projects
+        FROM zine_assets a LEFT JOIN projects ON projects.sha256 = a.sha256
+        WHERE a.user_id = ? AND a.released_at IS NULL
+      )
+      SELECT zine_id,
+        SUM(CASE WHEN projects <= 1 THEN bytes ELSE 0 END) AS exclusive,
+        SUM(CASE WHEN projects > 1 THEN bytes ELSE 0 END) AS shared
+      FROM usage GROUP BY zine_id`,
+      [userId, userId, userId]
     )
-
-    const rows = (Array.isArray(result) ? result : (result.rows ?? [])) as Array<{
-      total_count: number | string
-      total_bytes: number | string
-    }>
-    const first = rows[0]
-    return {
-      count: Number(first?.total_count ?? 0),
-      totalBytes: Number(first?.total_bytes ?? 0),
-    }
+    return rows
   }
 
-  static async loadReferencedKeys(): Promise<Set<string>> {
-    const result = await db.rawQuery(
-      `SELECT zines.user_id, draft_asset.key AS sha256
-      FROM zines, json_each(zines.document, '$.assets') AS draft_asset
-      UNION
-      SELECT zine_publications.user_id, pub_asset.key AS sha256
-      FROM zine_publications, json_each(zine_publications.document, '$.assets') AS pub_asset`
-    )
+  static async releaseUnused(userId: number, removed: string[], trx: TransactionClientContract) {
+    if (!removed.length) return
 
-    const rows = (Array.isArray(result) ? result : (result.rows ?? [])) as Array<{
-      user_id: number | string
-      sha256: string
-    }>
-    const referenced = new Set<string>()
-    for (const row of rows) {
-      referenced.add(`${Number(row.user_id)}:${row.sha256}`)
-    }
-    return referenced
-  }
-
-  static async listCreatedBeforeBatch(
-    cutoff: DateTime,
-    afterId: number,
-    limit: number
-  ): Promise<
-    Array<{ id: number; userId: number; sha256: string; storageKey: string; bytes: number }>
-  > {
-    const rows = await ZineAsset.query()
-      .select('id', 'userId', 'sha256', 'storageKey', 'bytes')
-      .where('createdAt', '<', cutoff.toSQL()!)
-      .where('id', '>', afterId)
-      .orderBy('id', 'asc')
-      .limit(limit)
-
-    return rows.map((row) => ({
-      id: row.id,
-      userId: row.userId,
-      sha256: row.sha256,
-      storageKey: row.storageKey,
-      bytes: row.bytes,
-    }))
-  }
-
-  static async deleteIfCreatedBefore(id: number, cutoff: DateTime): Promise<boolean> {
-    const deleted = await ZineAsset.query()
-      .where('id', id)
-      .where('createdAt', '<', cutoff.toSQL()!)
-      .delete()
-
-    const affectedCount = Array.isArray(deleted) ? Number(deleted[0] ?? 0) : Number(deleted)
-    return affectedCount > 0
+    // Only the references just removed can release space. Unrelated pending uploads stay charged.
+    await ZineAsset.query({ client: trx })
+      .where('userId', userId)
+      .whereIn('sha256', removed)
+      .whereRaw(`sha256 NOT IN (SELECT sha256 FROM (${PROJECT_IMAGES}))`, [userId, userId])
+      .update({ releasedAt: DateTime.now().toSQL() })
   }
 
   static async totalBytesForUser(
     userId: number,
     client?: TransactionClientContract
   ): Promise<number> {
-    const query = client ? ZineAsset.query({ client }) : ZineAsset.query()
-    const row = await query.where('userId', userId).sum('bytes as total').first()
+    const row = await ZineAsset.query({ client })
+      .where('userId', userId)
+      .whereNull('releasedAt')
+      .sum('bytes as total')
+      .first()
     return Number(row?.$extras.total ?? 0)
+  }
+
+  static async checkSpace(
+    user: User,
+    bytes: number,
+    message: string,
+    client: TransactionClientContract
+  ) {
+    const used = await ZineAsset.totalBytesForUser(user.id, client)
+    const limits = await user.limits(client)
+    if (used + bytes > limits.maxAssetBytes) {
+      throw new ZineQuotaExceededException(message, !limits.isPro, 'images')
+    }
+  }
+
+  static async prepareUpload(
+    user: User,
+    sha256: string,
+    bytes: number,
+    message: string,
+    client: TransactionClientContract
+  ) {
+    const asset = await ZineAsset.query({ client })
+      .where('userId', user.id)
+      .where('sha256', sha256)
+      .first()
+    if (!asset || asset.releasedAt) {
+      await ZineAsset.checkSpace(user, asset?.bytes ?? bytes, message, client)
+    }
+    if (!asset) return null
+
+    asset.releasedAt = null
+    asset.createdAt = DateTime.now()
+    await asset.save()
+    return asset
+  }
+
+  static async verifyDocument(
+    user: User,
+    document: FanzineDocument,
+    message: string,
+    client: TransactionClientContract
+  ) {
+    const hashes = [...document.referencedAssetIds()]
+    if (!hashes.length) return document.withVerifiedAssets([])
+
+    const assets = await ZineAsset.query({ client })
+      .where('userId', user.id)
+      .whereIn('sha256', hashes)
+    const verified = document.withVerifiedAssets(assets)
+    // Undo and cached editor saves can reuse a hash without going through the upload endpoint.
+    const released = assets.filter((asset) => asset.releasedAt)
+    if (!released.length) return verified
+
+    const bytes = released.reduce((sum, asset) => sum + asset.bytes, 0)
+    await ZineAsset.checkSpace(user, bytes, message, client)
+    await ZineAsset.query({ client })
+      .where('userId', user.id)
+      .whereIn(
+        'id',
+        released.map((asset) => asset.id)
+      )
+      .update({ releasedAt: null })
+    return verified
+  }
+
+  static async summarizeOrphansBefore(cutoff: DateTime) {
+    // Maintenance spans all users. Match both the owner and the hash in either kind of document.
+    const [row] = await db.rawQuery(
+      `WITH referenced AS MATERIALIZED (
+        SELECT z.user_id, image.key AS sha256 FROM zines z, json_each(z.document, '$.assets') image
+        UNION
+        SELECT p.user_id, image.key FROM zine_publications p, json_each(p.document, '$.assets') image
+      )
+      SELECT COUNT(*) AS total_count, COALESCE(SUM(a.bytes), 0) AS total_bytes
+      FROM zine_assets a LEFT JOIN referenced r ON r.user_id = a.user_id AND r.sha256 = a.sha256
+      WHERE COALESCE(a.released_at, a.created_at) < ? AND r.sha256 IS NULL`,
+      [cutoff.toSQL()!]
+    )
+    return { count: Number(row.total_count), totalBytes: Number(row.total_bytes) }
+  }
+
+  static async pruneBatch(cutoff: DateTime, afterId: number, limit: number) {
+    // Global maintenance. Recheck references and remove rows atomically before deleting their
+    // unique files. Only inspect documents of users in this batch.
+    const candidates = await ZineAsset.query()
+      .select('id')
+      .where('id', '>', afterId)
+      .where('createdAt', '<', cutoff.toSQL()!)
+      .orderBy('id', 'asc')
+      .limit(limit)
+    const lastId = candidates.at(-1)?.id
+    if (!lastId) return null
+
+    const removed: { storageKey: string; bytes: number }[] = await db.rawQuery(
+      `WITH owners AS MATERIALIZED (
+        SELECT DISTINCT user_id FROM zine_assets WHERE id > ? AND id <= ?
+      ), referenced AS MATERIALIZED (
+        SELECT z.user_id, image.key AS sha256 FROM zines z, json_each(z.document, '$.assets') image
+        WHERE z.user_id IN owners
+        UNION
+        SELECT p.user_id, image.key FROM zine_publications p, json_each(p.document, '$.assets') image
+        WHERE p.user_id IN owners
+      )
+      DELETE FROM zine_assets
+      WHERE id > ? AND id <= ? AND COALESCE(released_at, created_at) < ?
+        AND (user_id, sha256) NOT IN referenced
+      RETURNING storage_key AS storageKey, bytes`,
+      [afterId, lastId, afterId, lastId, cutoff.toSQL()!]
+    )
+    return { lastId, removed }
   }
 }

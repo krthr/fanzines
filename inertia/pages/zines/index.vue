@@ -22,10 +22,7 @@ const props = defineProps<{
   zines: Paginated<Data.Zine>
   plan: Data.UserPlan
   lifetimeUpgrade: { notice: string | null; price: string } | null
-  quota: {
-    usedZines: number
-    usedBytes: { raw: number; formatted: string }
-  }
+  quota: Data.LibraryQuota
 }>()
 
 const { t, locale, currentLocale } = useI18n()
@@ -239,6 +236,14 @@ const planPeriodText = computed(() => {
   return t('billing.status.renewsOn', { date: props.plan.currentPeriodEnd.formatted })
 })
 
+function storageSummary(id: number) {
+  const usage = props.quota.projects[id]
+  if (!usage) return t('zines.quota.noImages')
+  const freed = t('zines.quota.reclaimable', { size: usage.reclaimable })
+  if (!usage.shared) return freed
+  return `${freed} · ${t('zines.quota.shared', { size: usage.shared })}`
+}
+
 function openRename(zine: Data.Zine) {
   renameTarget.value = zine
   renameTitle.value = zine.title
@@ -409,6 +414,11 @@ function publicationBadge(zine: Data.Zine): { label: string; kind: string } {
         </aside>
       </div>
 
+      <div v-if="quota.usedBytes.raw" class="storage-guide">
+        <p v-if="zines.data.length">{{ t('zines.quota.guide') }}</p>
+        <p v-if="quota.pending">{{ t('zines.quota.pending', { size: quota.pending }) }}</p>
+      </div>
+
       <section
         v-if="checkoutReturn"
         class="checkout-banner"
@@ -540,6 +550,10 @@ function publicationBadge(zine: Data.Zine): { label: string; kind: string } {
               {{ zine.publication.moderationReason }}
             </p>
 
+            <p v-if="quota.usedBytes.raw" class="image-usage">
+              {{ storageSummary(zine.id) }}
+            </p>
+
             <div class="zine-card-foot">
               <span class="zine-updated">{{ zine.updatedAt.formatted }}</span>
               <Link
@@ -646,6 +660,7 @@ function publicationBadge(zine: Data.Zine): { label: string; kind: string } {
         :options="{ preserveScroll: true }"
         @success="deleteTarget = null"
       >
+        <input type="hidden" name="locale" :value="locale" />
         <h3 class="modal-heading">{{ t('zines.deleteModal.title') }}</h3>
         <p class="modal-body">
           {{
@@ -653,6 +668,9 @@ function publicationBadge(zine: Data.Zine): { label: string; kind: string } {
               title: deleteTarget.title || t('zines.untitled'),
             })
           }}
+        </p>
+        <p v-if="quota.usedBytes.raw" class="image-usage">
+          {{ storageSummary(deleteTarget.id) }}
         </p>
         <div class="modal-actions">
           <button type="button" class="zines-secondary" @click="deleteTarget = null">
@@ -731,6 +749,25 @@ function publicationBadge(zine: Data.Zine): { label: string; kind: string } {
   justify-content: space-between;
   gap: 2px 6px;
   font-size: 13px;
+  font-weight: 600;
+}
+
+.storage-guide {
+  margin-top: 12px;
+  color: var(--mc-muted);
+  font-size: 13px;
+  line-height: 1.5;
+}
+
+.storage-guide p,
+.image-usage {
+  margin: 0;
+}
+
+.image-usage {
+  font-size: 13px;
+  line-height: 1.4;
+  color: var(--mc-mat);
   font-weight: 600;
 }
 

@@ -143,7 +143,7 @@ export class UserSchema extends BaseModel {
 }
 
 export class ZineAssetSchema extends BaseModel {
-  static $columns = ['bytes', 'createdAt', 'id', 'mimeType', 'naturalHeight', 'naturalWidth', 'sha256', 'storageKey', 'userId'] as const
+  static $columns = ['bytes', 'createdAt', 'id', 'mimeType', 'naturalHeight', 'naturalWidth', 'releasedAt', 'sha256', 'storageKey', 'userId'] as const
   $columns = ZineAssetSchema.$columns
   @column()
   declare bytes: number
@@ -157,6 +157,8 @@ export class ZineAssetSchema extends BaseModel {
   declare naturalHeight: number | null
   @column()
   declare naturalWidth: number | null
+  @column.dateTime()
+  declare releasedAt: DateTime | null
   @column({ columnName: 'sha256' })
   declare sha256: string
   @column()

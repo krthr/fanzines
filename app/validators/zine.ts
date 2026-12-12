@@ -1,4 +1,5 @@
 import vine from '@vinejs/vine'
+import { LOCALES } from '#values/locales'
 import FanzineDocument from '#fanzine/fanzine_document'
 import { MAX_TITLE_LENGTH } from '#values/zine_limits'
 
@@ -15,6 +16,10 @@ export const listZinesValidator = vine.create({
   upgradeId: vine.string().uuid().optional(),
   page: vine.number().positive().withoutDecimals().optional(),
   perPage: vine.number().range([1, 50]).withoutDecimals().optional(),
+})
+
+export const deleteZineValidator = vine.create({
+  locale: vine.enum(LOCALES.map(({ code }) => code)).optional(),
 })
 
 export const createZineValidator = vine.create({

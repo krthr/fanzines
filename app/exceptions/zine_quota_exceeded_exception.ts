@@ -7,7 +7,8 @@ export default class ZineQuotaExceededException extends Exception {
 
   constructor(
     message: string,
-    readonly canUpgrade?: boolean
+    readonly canUpgrade?: boolean,
+    readonly quota?: 'images'
   ) {
     super(message)
   }
@@ -19,6 +20,7 @@ export default class ZineQuotaExceededException extends Exception {
         code: ZineQuotaExceededException.code,
         message: this.message,
         canUpgrade: this.canUpgrade,
+        quota: this.quota,
       })
     }
 

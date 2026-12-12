@@ -1,0 +1,77 @@
+import { urlFor } from '@adonisjs/core/services/url_builder'
+import { extractInertiaPageFromHtml } from '#tests/helpers/entitlement_fixtures'
+import {
+  TINY_PNG_BYTES,
+  createJpegWithExifBytes,
+  createSampleZineDocument,
+  signInTestUser,
+} from '#tests/helpers/zine_fixtures'
+import type { Data } from '../../.adonisjs/client/data.js'
+
+const origin = `http://${process.env.HOST}:${process.env.PORT}`
+
+export async function status(request: Promise<Response>) {
+  const response = await request
+  return response.status
+}
+
+export async function library(email = 'quota@example.com') {
+  const { headers, user } = await signInTestUser(origin, email)
+  const request = (path: string, method: string, body?: FormData) =>
+    fetch(origin + path, { method, headers, body, redirect: 'manual' })
+
+  function upload(format: 'png' | 'jpeg' = 'png') {
+    const form = new FormData()
+    if (format === 'jpeg') {
+      form.append(
+        'file',
+        new Blob([new Uint8Array(createJpegWithExifBytes())], { type: 'image/jpeg' }),
+        'other.jpg'
+      )
+    } else {
+      form.append('file', new Blob([TINY_PNG_BYTES], { type: 'image/png' }), 'dot.png')
+    }
+    return request(urlFor.post('zine_assets.store').url, 'POST', form)
+  }
+
+  function save(hash?: string, id?: number, version = 1) {
+    const form = new FormData()
+    form.append('document', JSON.stringify(createSampleZineDocument({ assetSha256: hash })))
+    if (!id) return request(urlFor.post('zines.store').url, 'POST', form)
+    form.append('expectedVersion', String(version))
+    return request(urlFor.patch('zines.update', { id }).url, 'PATCH', form)
+  }
+
+  async function quota() {
+    const page = await fetch(origin + urlFor('zines.index'), {
+      headers: { Cookie: headers.Cookie, Accept: 'text/html' },
+    })
+    return extractInertiaPageFromHtml<{ quota: Data.LibraryQuota }>(await page.text()).props.quota
+  }
+
+  async function createImageDraft() {
+    const uploadResult = await upload()
+    const { data: image } = (await uploadResult.json()) as { data: Data.ZineAsset }
+    const saved = await save(image.sha256)
+    const { data: draft } = (await saved.json()) as { data: { id: number } }
+    return {
+      hash: image.sha256,
+      bytes: image.bytes.raw,
+      id: draft.id,
+    }
+  }
+
+  return {
+    user,
+    upload,
+    save,
+    quota,
+    createImageDraft,
+    readImage: (id: number, sha256: string) =>
+      request(urlFor('zine_draft_assets.show', { zine_id: id, sha256 }), 'GET'),
+    destroy: (id: number) => request(urlFor.delete('zines.destroy', { id }).url, 'DELETE'),
+    publish: (id: number) =>
+      request(urlFor.post('zine_publications.store', { zine_id: id }).url, 'POST'),
+    duplicate: (id: number) => request(urlFor.post('zine_duplicates.store', { id }).url, 'POST'),
+  }
+}

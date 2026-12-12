@@ -14,6 +14,11 @@
     "account": "Forfait et facturation",
     "fanzines": "Fanzines",
     "storage": "Stockage",
+    "guide": "Supprimer un fanzine libère uniquement les images propres à son brouillon et à sa version publiée. Gardez celui que vous modifiez, puis réessayez dans l’éditeur.",
+    "pending": "Les images importées hors des fanzines enregistrés occupent {size} jusqu’à leur enregistrement ou leur nettoyage.",
+    "reclaimable": "La suppression libère {size}",
+    "shared": "{size} aussi utilisés ailleurs",
+    "noImages": "Aucune image enregistrée",
     "usage": "{used} / {max}",
     "nearLimit": "Presque plein",
     "full": "Limite atteinte"
