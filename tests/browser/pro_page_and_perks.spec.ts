@@ -28,6 +28,21 @@ test.group('Pro page, checkout return, and unbranded reader UI', (group) => {
     await page.assertNotExists(page.getByTestId('pro-manage-billing-btn'))
   })
 
+  test('guests can compare both Pro prices without scrolling on a phone', async ({
+    visit,
+    route,
+    assert,
+  }) => {
+    const page = await visit(route('pro_pages.show'))
+    await page.setViewportSize({ width: 390, height: 844 })
+    await page.evaluate('document.fonts.ready')
+
+    await page.getByText('$9.99', { exact: true }).scrollIntoViewIfNeeded()
+    assert.equal(await page.evaluate('window.scrollY'), 0, 'Annual price required scrolling')
+    await page.getByText('$29.99', { exact: true }).scrollIntoViewIfNeeded()
+    assert.equal(await page.evaluate('window.scrollY'), 0, 'Lifetime price required scrolling')
+  })
+
   test('pairs each Pro price and billing period with its plan choice for a Free account', async ({
     visit,
     route,

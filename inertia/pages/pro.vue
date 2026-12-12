@@ -295,7 +295,7 @@ const activeAnnualDetail = computed(() => {
                     pendingAction === 'once'
                       ? t('pro.tiers.once.ctaProcessing')
                       : isProAnnual
-                        ? t('pro.tiers.once.ctaUpgrade')
+                        ? t('billing.actions.upgradeToLifetime')
                         : t('pro.tiers.once.ctaStart')
                   }}</span>
                   <Icon class="btn-icon" name="i-lucide-arrow-right" aria-hidden="true" />

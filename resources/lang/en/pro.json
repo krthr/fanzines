@@ -43,7 +43,6 @@
       "price": "$29.99",
       "period": "one-time payment",
       "ctaStart": "Choose Pro Lifetime",
-      "ctaUpgrade": "Upgrade to Lifetime ($29.99 once)",
       "ctaGuest": "Sign up to buy Lifetime",
       "ctaCurrent": "Lifetime access active",
       "ctaProcessing": "Opening checkout…"
