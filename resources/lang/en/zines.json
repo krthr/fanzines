@@ -7,12 +7,15 @@
   },
   "page": {
     "headTitle": "My fanzines | Fanzines",
-    "kicker": "Cloud drafts",
     "title": "My fanzines"
   },
   "quota": {
-    "label": "Cloud storage quota",
-    "summary": "{used}/{max} fanzines · {bytes} / {maxBytes}"
+    "account": "Plan and billing",
+    "fanzines": "Fanzines",
+    "storage": "Storage",
+    "usage": "{used} / {max}",
+    "nearLimit": "Almost full",
+    "full": "Limit reached"
   },
   "empty": {
     "title": "No saved fanzines yet",
