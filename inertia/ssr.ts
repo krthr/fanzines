@@ -10,7 +10,12 @@ const appName = import.meta.env.VITE_APP_NAME || 'Fanzines'
 export default function render(page: any) {
   return createInertiaApp({
     page,
-    title: (title) => (title ? `${title} | ${appName}` : appName),
+    title: (title, currentPage) => {
+      if (currentPage?.props?.hideBranding === true) {
+        return title || appName
+      }
+      return title ? `${title} | ${appName}` : appName
+    },
     render: renderToString,
     resolve: (name) => {
       return resolvePageComponent(

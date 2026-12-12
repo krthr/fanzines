@@ -110,6 +110,18 @@ export type InspectedFanzineArchive = {
   allHashesValid: boolean
 }
 
+export type UserPlanTestProp = {
+  plan: 'free' | 'pro'
+  isPro: boolean
+  billingKind: 'annual' | 'lifetime' | null
+  status: 'active' | 'canceled' | 'expired'
+  cancelAtPeriodEnd: boolean
+  currentPeriodEnd: { raw: string | null; formatted: string } | null
+  maxZines: number
+  maxBytes: { raw: number; formatted: string }
+  canManageBilling: boolean
+}
+
 export type ZinesIndexTestProps = {
   zines?: {
     data: Array<{ id: number; title: string }>
@@ -118,14 +130,19 @@ export type ZinesIndexTestProps = {
     usedZines: number
     usedBytes: { raw: number; formatted: string }
   }
-  plan?: {
-    plan: 'free' | 'pro'
-    isPro: boolean
-    billingKind: 'annual' | 'lifetime' | null
-    status: 'active' | 'canceled' | 'expired'
-    cancelAtPeriodEnd: boolean
-    currentPeriodEnd: { raw: string | null; formatted: string } | null
-    maxZines: number
-    maxBytes: { raw: number; formatted: string }
-  }
+  plan?: UserPlanTestProp
 }
+
+export type ProPageTestProps = {
+  locale: string
+  translations: Record<string, string>
+  plan: UserPlanTestProp | null
+}
+
+export type PublishedZineReaderTestProps = {
+  publication: Record<string, unknown> & {
+    publicId: string
+    title: string
+  }
+  hideBranding: boolean
+} & Record<string, unknown>

@@ -22,11 +22,12 @@ const { locale, locales, currentLocale, t } = useI18n()
 const page = usePage()
 
 const currentTarget = computed<
-  'editor' | 'templates' | 'guide' | 'login' | 'signup' | 'privacy' | 'terms' | 'home'
+  'editor' | 'templates' | 'guide' | 'pro' | 'login' | 'signup' | 'privacy' | 'terms' | 'home'
 >(() => {
   if (page.component === 'editor') return 'editor'
   if (page.component === 'templates') return 'templates'
   if (page.component === 'guide') return 'guide'
+  if (page.component === 'pro') return 'pro'
   if (page.component === 'auth/login') return 'login'
   if (page.component === 'auth/signup') return 'signup'
   if (page.component === 'legal/privacy') return 'privacy'

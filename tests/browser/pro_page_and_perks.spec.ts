@@ -1,0 +1,195 @@
+import { test } from '@japa/runner'
+import testUtils from '@adonisjs/core/services/test_utils'
+import drive from '@adonisjs/drive/services/main'
+import limiter from '@adonisjs/limiter/services/main'
+import { UserFactory } from '#database/factories/user_factory'
+import {
+  grantLapsedProAnnual,
+  grantManualCompPro,
+  grantProAnnual,
+  seedDraftZinesForUser,
+} from '#tests/helpers/entitlement_fixtures'
+import { setupPublishedZine } from '#tests/helpers/zine_fixtures'
+
+test.group('Pro page, checkout return, and unbranded reader UI', (group) => {
+  group.each.setup(() => testUtils.db().truncate())
+  group.each.setup(() => () => limiter.clear(['memory']))
+
+  test('renders guest pricing tiers on /en/pro without billing status or Manage billing', async ({
+    visit,
+    route,
+  }) => {
+    const page = await visit(route('localized.pro_pages.show', { locale: 'en' }))
+
+    await page.assertVisible(page.getByTestId('plan-card-free'))
+    await page.assertVisible(page.getByTestId('plan-card-annual'))
+    await page.assertVisible(page.getByTestId('plan-card-once'))
+    await page.assertNotExists(page.getByTestId('pro-status-banner'))
+    await page.assertNotExists(page.getByTestId('pro-manage-billing-btn'))
+  })
+
+  test('shows status banner and Manage billing on /en/pro for a lapsed Polar subscriber', async ({
+    visit,
+    route,
+    browserContext,
+  }) => {
+    const user = await UserFactory.create()
+    await grantLapsedProAnnual(user)
+    await browserContext.loginAs(user)
+
+    const page = await visit(route('localized.pro_pages.show', { locale: 'en' }))
+
+    await page.assertVisible(page.getByTestId('pro-status-banner'))
+    await page.assertVisible(page.getByTestId('pro-manage-billing-btn'))
+    await page.assertVisible(page.getByTestId('pro-checkout-annual-btn'))
+    await page.assertVisible(page.getByTestId('pro-checkout-once-btn'))
+  })
+
+  test('hides Manage billing on /en/pro for a manually-comped Pro account', async ({
+    visit,
+    route,
+    browserContext,
+  }) => {
+    const user = await UserFactory.create()
+    await grantManualCompPro(user)
+    await browserContext.loginAs(user)
+
+    const page = await visit(route('localized.pro_pages.show', { locale: 'en' }))
+
+    await page.assertVisible(page.getByTestId('pro-status-banner'))
+    await page.assertNotExists(page.getByTestId('pro-manage-billing-btn'))
+  })
+
+  test('does not reveal Pro billing status when navigating Back to /en/pro after logout', async ({
+    visit,
+    route,
+    browserContext,
+  }) => {
+    const user = await UserFactory.create()
+    await grantProAnnual(user)
+    await browserContext.loginAs(user)
+
+    const page = await visit(route('localized.pro_pages.show', { locale: 'en' }))
+    await page.setViewportSize({ width: 1280, height: 800 })
+    await page.assertVisible(page.getByTestId('pro-status-banner'))
+    await page.assertVisible(page.getByTestId('pro-manage-billing-btn'))
+
+    await page.getByRole('button', { name: 'Log out', exact: true }).click()
+    await page.waitForURL((url) => !url.pathname.endsWith('/pro'))
+
+    await page.goBack()
+    await page.assertVisible(page.getByTestId('plan-card-free'))
+    await page.assertNotExists(page.getByTestId('pro-status-banner'))
+    await page.assertNotExists(page.getByTestId('pro-manage-billing-btn'))
+  })
+
+  test('shows checkout welcome banner on /en/zines?checkout=success and strips the query without duplicating history', async ({
+    visit,
+    route,
+    browserContext,
+    assert,
+  }) => {
+    const user = await UserFactory.create()
+    await grantProAnnual(user)
+    await browserContext.loginAs(user)
+
+    const page = await visit(`${route('localized.zines.index', { locale: 'en' })}?checkout=success`)
+
+    await page.assertVisible(page.getByTestId('checkout-return-banner'))
+    await page.assertTextContains(
+      page.getByTestId('checkout-return-banner'),
+      'Welcome to Fanzines Pro'
+    )
+    await page.waitForURL(
+      (url) => url.pathname === '/en/zines' && !url.searchParams.has('checkout')
+    )
+
+    const locationHref = page.url()
+    assert.notInclude(locationHref, 'checkout=success')
+    const historyLength = (await page.evaluate('window.history.length')) as number
+    assert.isAtMost(historyLength, 2)
+
+    await page.reload()
+    await page.assertNotExists(page.getByTestId('checkout-return-banner'))
+  })
+
+  test('auto-refreshes /en/zines?checkout=success when a delayed Polar webhook activates Pro', async ({
+    visit,
+    route,
+    browserContext,
+  }) => {
+    const user = await UserFactory.create()
+    await browserContext.loginAs(user)
+
+    const page = await visit(`${route('localized.zines.index', { locale: 'en' })}?checkout=success`)
+
+    await page.assertVisible(page.getByTestId('checkout-return-banner'))
+    await page.assertTextContains(
+      page.getByTestId('checkout-return-banner'),
+      'Payment received — activating Pro'
+    )
+
+    // Simulate the Polar webhook completing shortly after the browser returned to /zines
+    await grantProAnnual(user)
+
+    await page
+      .getByTestId('checkout-return-banner')
+      .getByText('Welcome to Fanzines Pro', { exact: true })
+      .waitFor({ state: 'visible', timeout: 10_000 })
+    await page.assertVisible(
+      page.getByTestId('zines-plan-badge').getByText('Pro Annual', { exact: true })
+    )
+    await page.assertVisible(page.getByTestId('zines-manage-billing-btn'))
+  })
+
+  test('renders Fanzines header/footer branding and suffixed title for a Free public reader', async ({
+    visit,
+    route,
+  }) => {
+    const { publication } = await setupPublishedZine({ title: 'Free Issue' })
+
+    const page = await visit(route('published_zines.show', { publicId: publication.publicId }))
+
+    await page.assertVisible(page.getByTestId('reader-header-brand'))
+    await page.assertVisible(page.getByTestId('reader-branding-badge'))
+    await page.assertTitle('Free Issue | Fanzines')
+  })
+
+  test('hides Fanzines header/footer branding and suffix from title for an active Pro public reader', async ({
+    visit,
+    route,
+  }) => {
+    const { author, publication } = await setupPublishedZine({ title: 'Pro Issue' })
+    await grantProAnnual(author)
+
+    const page = await visit(route('published_zines.show', { publicId: publication.publicId }))
+
+    await page.assertVisible(page.getByTestId('published-zine-reader'))
+    await page.assertNotExists(page.getByTestId('reader-header-brand'))
+    await page.assertNotExists(page.getByTestId('reader-branding-badge'))
+    await page.assertTitle('Pro Issue')
+  })
+
+  test('shows an Upgrade to Pro toast action in the editor when hitting the 10-zine Free cap', async ({
+    visit,
+    route,
+    browserContext,
+  }) => {
+    using fakeDisk = drive.fake('fs')
+    const user = await UserFactory.create()
+    await seedDraftZinesForUser(user, 10, 'Free Cap Zine')
+    await browserContext.loginAs(user)
+
+    const page = await visit(route('localized.editor', { locale: 'en' }))
+    await page.setViewportSize({ width: 1280, height: 800 })
+    await page.getByTestId('editor-cloud-save-btn').click()
+
+    const upgradeButton = page.getByRole('button', { name: 'Upgrade to Pro', exact: true })
+    await page.assertVisible(upgradeButton)
+    await upgradeButton.click()
+
+    await page.waitForURL((url) => url.pathname === '/en/pro')
+    await page.assertVisible(page.getByTestId('plan-card-once'))
+    fakeDisk.assertMissing('nonexistent')
+  })
+})

@@ -23,6 +23,7 @@ const { t } = useI18n()
       <div class="mc-footer-links">
         <LocalizedLink to="templates">{{ t('home.footer.templates') }}</LocalizedLink>
         <LocalizedLink to="guide">{{ t('home.footer.guide') }}</LocalizedLink>
+        <LocalizedLink to="pro">{{ t('home.footer.pro') }}</LocalizedLink>
         <LocalizedLink to="privacy">{{ t('home.footer.privacy') }}</LocalizedLink>
         <LocalizedLink to="terms">{{ t('home.footer.terms') }}</LocalizedLink>
         <a

@@ -1,6 +1,6 @@
 <script setup lang="ts">
-import { computed, ref } from 'vue'
-import { Head } from '@inertiajs/vue3'
+import { computed, onMounted, onUnmounted, ref } from 'vue'
+import { Head, router as inertiaRouter } from '@inertiajs/vue3'
 import { Form, Link, useRouter } from '@adonisjs/inertia/vue'
 import type { Data } from '@generated/data'
 import type { Paginated } from '~/types'
@@ -27,10 +27,116 @@ const props = defineProps<{
   }
 }>()
 
-const { t } = useI18n()
+const { t, locale, currentLocale } = useI18n()
 const router = useRouter()
 const toast = useZineToast()
 const { resetSession } = useZineStore()
+
+const isDefaultLocale = computed(() => currentLocale.value?.isDefault ?? true)
+const checkoutBannerVisible = ref(false)
+const isRefreshingPlan = ref(false)
+const isOpeningPortal = ref(false)
+const checkoutRetryTimers: Array<ReturnType<typeof setTimeout>> = []
+
+function clearCheckoutRetryTimers() {
+  while (checkoutRetryTimers.length > 0) {
+    const timer = checkoutRetryTimers.pop()
+    if (timer !== undefined) {
+      clearTimeout(timer)
+    }
+  }
+}
+
+function refreshCheckoutPlan() {
+  if (isRefreshingPlan.value) return
+  isRefreshingPlan.value = true
+  inertiaRouter.reload({
+    only: ['plan'],
+    onFinish: () => {
+      isRefreshingPlan.value = false
+    },
+  })
+}
+
+function scheduleCheckoutPlanSync() {
+  clearCheckoutRetryTimers()
+
+  if (!props.plan.isPro) {
+    refreshCheckoutPlan()
+    for (const delayMs of [2000, 4000, 6000]) {
+      checkoutRetryTimers.push(
+        setTimeout(() => {
+          if (!checkoutBannerVisible.value || props.plan.isPro) {
+            clearCheckoutRetryTimers()
+            return
+          }
+          refreshCheckoutPlan()
+        }, delayMs)
+      )
+    }
+    return
+  }
+
+  if (props.plan.billingKind === 'annual') {
+    checkoutRetryTimers.push(
+      setTimeout(() => {
+        if (!checkoutBannerVisible.value || props.plan.billingKind === 'lifetime') {
+          return
+        }
+        refreshCheckoutPlan()
+      }, 2000)
+    )
+  }
+}
+
+function dismissCheckoutBanner() {
+  checkoutBannerVisible.value = false
+  clearCheckoutRetryTimers()
+}
+
+function openBillingPortal() {
+  if (isOpeningPortal.value) return
+  isOpeningPortal.value = true
+  const target = isDefaultLocale.value
+    ? { route: 'billing_portal_sessions.store' as const }
+    : {
+        route: 'localized.billing_portal_sessions.store' as const,
+        routeParams: { locale: locale.value },
+      }
+  router.post(
+    target,
+    {},
+    {
+      preserveScroll: true,
+      onFinish: () => {
+        isOpeningPortal.value = false
+      },
+    }
+  )
+}
+
+onMounted(() => {
+  const url = new URL(window.location.href)
+  if (url.searchParams.get('checkout') !== 'success') {
+    return
+  }
+
+  checkoutBannerVisible.value = true
+  url.searchParams.delete('checkout')
+  const cleanUrl = `${url.pathname}${url.search}${url.hash}`
+  inertiaRouter.replace({
+    url: cleanUrl,
+    preserveState: true,
+    preserveScroll: true,
+    onFinish: () => {
+      scheduleCheckoutPlanSync()
+    },
+  })
+})
+
+onUnmounted(() => {
+  clearCheckoutRetryTimers()
+})
 
 function startNewFanzine(event: MouseEvent) {
   if (event.metaKey || event.ctrlKey || event.shiftKey || event.altKey || event.button !== 0) {
@@ -62,6 +168,34 @@ const isDeleteOpen = computed({
 const storagePercent = computed(() => {
   if (props.plan.maxBytes.raw <= 0) return 0
   return Math.min(100, Math.round((props.quota.usedBytes.raw / props.plan.maxBytes.raw) * 100))
+})
+
+const planBadgeLabel = computed(() => {
+  if (props.plan.isPro && props.plan.billingKind === 'lifetime') {
+    return t('billing.plans.proLifetime')
+  }
+  if (props.plan.isPro && props.plan.billingKind === 'annual') {
+    return t('billing.plans.proAnnual')
+  }
+  if (props.plan.isPro) {
+    return t('billing.plans.pro')
+  }
+  return t('billing.plans.free')
+})
+
+const planPeriodText = computed(() => {
+  if (!props.plan.isPro || !props.plan.currentPeriodEnd) {
+    return null
+  }
+  if (props.plan.cancelAtPeriodEnd) {
+    return t('billing.status.cancelsOn', { date: props.plan.currentPeriodEnd.formatted })
+  }
+  return t('billing.status.renewsOn', { date: props.plan.currentPeriodEnd.formatted })
+})
+
+const isNearOrAtLimit = computed(() => {
+  if (props.plan.isPro) return false
+  return props.quota.usedZines >= Math.max(1, props.plan.maxZines - 2) || storagePercent.value >= 80
 })
 
 function openRename(zine: Data.Zine) {
@@ -155,7 +289,57 @@ function publicationBadge(zine: Data.Zine): { label: string; kind: string } {
         </div>
 
         <div class="zines-header-actions">
-          <div class="quota-pill" :aria-label="t('zines.quota.label')">
+          <div
+            class="quota-pill"
+            :aria-label="t('zines.quota.label')"
+            data-testid="zines-plan-summary"
+          >
+            <div class="quota-top-row">
+              <span
+                class="plan-badge"
+                :class="{ 'is-pro': plan.isPro }"
+                data-testid="zines-plan-badge"
+              >
+                {{ planBadgeLabel }}
+              </span>
+              <span v-if="planPeriodText" class="plan-period" data-testid="zines-plan-period">
+                {{ planPeriodText }}
+              </span>
+              <div class="plan-actions">
+                <LocalizedLink
+                  v-if="!plan.isPro"
+                  to="pro"
+                  class="plan-link"
+                  :class="{ 'is-highlighted': isNearOrAtLimit }"
+                  data-testid="zines-upgrade-link"
+                >
+                  {{ t('billing.actions.upgradeToPro') }}
+                </LocalizedLink>
+
+                <template v-else>
+                  <button
+                    v-if="plan.canManageBilling"
+                    type="button"
+                    class="plan-link"
+                    :disabled="isOpeningPortal"
+                    data-testid="zines-manage-billing-btn"
+                    @click="openBillingPortal"
+                  >
+                    {{ t('billing.actions.manageBilling') }}
+                  </button>
+
+                  <LocalizedLink
+                    v-if="plan.billingKind === 'annual'"
+                    to="pro"
+                    class="plan-link"
+                    data-testid="zines-lifetime-link"
+                  >
+                    {{ t('billing.actions.lifetimeShort') }}
+                  </LocalizedLink>
+                </template>
+              </div>
+            </div>
+
             <span class="quota-text">
               {{
                 t('zines.quota.summary', {
@@ -177,6 +361,57 @@ function publicationBadge(zine: Data.Zine): { label: string; kind: string } {
           </LocalizedLink>
         </div>
       </div>
+
+      <section
+        v-if="checkoutBannerVisible"
+        class="checkout-banner"
+        :class="{ 'is-active': plan.isPro }"
+        role="status"
+        data-testid="checkout-return-banner"
+      >
+        <div class="checkout-banner-content">
+          <Icon
+            :name="plan.isPro ? 'i-lucide-circle-check' : 'i-lucide-loader-circle'"
+            class="checkout-banner-icon"
+            :class="{ 'is-spinning': !plan.isPro && isRefreshingPlan }"
+            aria-hidden="true"
+          />
+          <div>
+            <p class="checkout-banner-title">
+              {{
+                plan.isPro ? t('billing.checkout.activeTitle') : t('billing.checkout.pendingTitle')
+              }}
+            </p>
+            <p class="checkout-banner-desc">
+              {{
+                plan.isPro
+                  ? t('billing.checkout.activeDescription')
+                  : t('billing.checkout.pendingDescription')
+              }}
+            </p>
+          </div>
+        </div>
+        <div class="checkout-banner-actions">
+          <button
+            v-if="!plan.isPro"
+            type="button"
+            class="zines-secondary checkout-refresh-btn"
+            :disabled="isRefreshingPlan"
+            @click="refreshCheckoutPlan"
+          >
+            <Icon name="i-lucide-refresh-cw" aria-hidden="true" />
+            <span>{{ t('billing.actions.refreshStatus') }}</span>
+          </button>
+          <button
+            type="button"
+            class="checkout-dismiss-btn"
+            :aria-label="t('zines.actions.close')"
+            @click="dismissCheckoutBanner"
+          >
+            <Icon name="i-lucide-x" aria-hidden="true" />
+          </button>
+        </div>
+      </section>
 
       <section v-if="zines.data.length === 0" class="zines-empty" data-testid="zines-empty">
         <div class="zines-empty-icon" aria-hidden="true">
@@ -436,12 +671,179 @@ function publicationBadge(zine: Data.Zine): { label: string; kind: string } {
 .quota-pill {
   display: flex;
   flex-direction: column;
-  gap: 5px;
-  min-width: 190px;
-  padding: 8px 12px;
+  gap: 6px;
+  min-width: 240px;
+  padding: 9px 12px;
   border: 1px solid var(--mc-line);
   border-radius: 6px;
   background: var(--mc-surface);
+}
+
+.quota-top-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px 10px;
+}
+
+.plan-badge {
+  display: inline-flex;
+  align-items: center;
+  padding: 2px 7px;
+  border-radius: 999px;
+  background: var(--mc-bg);
+  border: 1px solid var(--mc-line);
+  color: var(--mc-ink);
+  font-family: var(--mc-font-mono);
+  font-size: 10.5px;
+  font-weight: 600;
+  letter-spacing: 0.03em;
+  text-transform: uppercase;
+}
+
+.plan-badge.is-pro {
+  border-color: var(--mc-mat);
+  background: var(--mc-mat);
+  color: var(--mc-mat-text);
+}
+
+.plan-period {
+  color: var(--mc-muted);
+  font-family: var(--mc-font-mono);
+  font-size: 11px;
+}
+
+.plan-actions {
+  display: inline-flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  margin-left: auto;
+}
+
+.plan-link {
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: var(--mc-mat);
+  font-size: 12px;
+  font-weight: 600;
+  text-decoration: underline;
+  text-underline-offset: 2px;
+  cursor: pointer;
+  transition: color 140ms ease;
+}
+
+.plan-link:hover:not(:disabled) {
+  color: var(--mc-accent);
+}
+
+.plan-link:disabled {
+  opacity: 0.6;
+  cursor: progress;
+}
+
+.plan-link.is-highlighted {
+  padding: 2px 8px;
+  border-radius: 999px;
+  background: #fff2e8;
+  color: #b54708;
+  text-decoration: none;
+}
+
+.plan-link.is-highlighted:hover {
+  background: var(--mc-accent);
+  color: #ffffff;
+}
+
+.checkout-banner {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 14px 20px;
+  margin-top: 20px;
+  padding: 14px 16px;
+  border: 1px solid var(--mc-line);
+  border-left: 3px solid var(--mc-accent);
+  border-radius: 6px;
+  background: var(--mc-surface);
+}
+
+.checkout-banner.is-active {
+  border-left-color: var(--mc-mat);
+  background: #eef7f3;
+}
+
+.checkout-banner-content {
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+}
+
+.checkout-banner-icon {
+  flex: none;
+  width: 18px;
+  height: 18px;
+  margin-top: 2px;
+  color: var(--mc-mat);
+}
+
+.checkout-banner-icon.is-spinning {
+  animation: zines-spin 1s linear infinite;
+}
+
+@keyframes zines-spin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+.checkout-banner-title {
+  margin: 0;
+  color: var(--mc-ink);
+  font-size: 14px;
+  font-weight: 600;
+}
+
+.checkout-banner-desc {
+  margin: 2px 0 0;
+  color: var(--mc-muted);
+  font-size: 13px;
+  line-height: 1.45;
+}
+
+.checkout-banner-actions {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.checkout-refresh-btn {
+  padding: 6px 12px;
+  font-size: 12.5px;
+}
+
+.checkout-dismiss-btn {
+  display: grid;
+  width: 28px;
+  height: 28px;
+  place-items: center;
+  border: 0;
+  border-radius: 4px;
+  background: transparent;
+  color: var(--mc-muted);
+  cursor: pointer;
+}
+
+.checkout-dismiss-btn:hover {
+  background: rgb(21 23 22 / 6%);
+  color: var(--mc-ink);
+}
+
+.checkout-dismiss-btn .iconify {
+  width: 16px;
+  height: 16px;
 }
 
 .quota-text {

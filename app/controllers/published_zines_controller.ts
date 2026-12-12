@@ -1,5 +1,6 @@
 import type { HttpContext } from '@adonisjs/core/http'
 import i18nManager from '@adonisjs/i18n/services/main'
+import UserEntitlement from '#models/user_entitlement'
 import ZinePublication from '#models/zine_publication'
 import ZinePolicy from '#policies/zine_policy'
 import env from '#start/env'
@@ -40,13 +41,18 @@ export default class PublishedZinesController {
       response.header('X-Robots-Tag', 'noindex, nofollow')
     }
 
+    const authorEntitlement = await UserEntitlement.forUser(publication.userId)
+    const hideBranding = authorEntitlement?.hasActivePro() ?? false
+
     const baseUrl = env.get('APP_URL').replace(/\/+$/, '')
     const fallbackTitle = ctx.i18n.t('zines.untitled')
     const displayTitle = publication.title.trim() || fallbackTitle
-    const ogTitle = `${displayTitle} | Fanzines`
+    const ogTitle = hideBranding ? displayTitle : `${displayTitle} | Fanzines`
     const ogDescription =
       publication.description?.trim() ||
-      ctx.i18n.t('reader.seo.defaultDescription', { title: displayTitle })
+      (hideBranding
+        ? displayTitle
+        : ctx.i18n.t('reader.seo.defaultDescription', { title: displayTitle }))
     const ogToken = publication.ogImageKey
       ? publication.ogImageKey
           .split('/')
@@ -66,6 +72,7 @@ export default class PublishedZinesController {
       {
         publication: () =>
           ZinePublicationTransformer.transform(publication).useVariant('forReader'),
+        hideBranding,
       },
       {
         readerMeta: {

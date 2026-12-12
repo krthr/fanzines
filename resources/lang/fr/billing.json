@@ -1,4 +1,27 @@
 {
+  "plans": {
+    "free": "Gratuit",
+    "pro": "Pro",
+    "proAnnual": "Pro Annuel",
+    "proLifetime": "Pro À vie"
+  },
+  "status": {
+    "renewsOn": "Renouvellement le {date}",
+    "cancelsOn": "Se termine le {date}"
+  },
+  "actions": {
+    "upgradeToPro": "Passer à Pro",
+    "manageBilling": "Gérer la facturation",
+    "upgradeToLifetime": "Passer à vie (29,99 $ une fois)",
+    "lifetimeShort": "Passer à vie",
+    "refreshStatus": "Actualiser le statut"
+  },
+  "checkout": {
+    "activeTitle": "Bienvenue sur Fanzines Pro",
+    "activeDescription": "Vos limites Pro (200 fanzines dans le cloud, 1 Go d'images) et le lecteur public sans marque sont activés.",
+    "pendingTitle": "Paiement reçu — activation de Pro…",
+    "pendingDescription": "Nous synchronisons votre reçu. Vos avantages Pro apparaîtront dans quelques secondes."
+  },
   "errors": {
     "unavailable": "La facturation est temporairement indisponible. Réessayez dans un instant.",
     "alreadyLifetime": "Votre compte dispose déjà d’un accès Pro à vie.",

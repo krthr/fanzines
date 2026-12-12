@@ -1,0 +1,933 @@
+<script setup lang="ts">
+import { computed, ref } from 'vue'
+import { useRouter } from '@adonisjs/inertia/vue'
+import type { Data } from '@generated/data'
+import FanzinesLayout from '~/layouts/fanzines.vue'
+import SeoHead from '~/components/seo_head.vue'
+import SiteHeader from '~/components/site_header.vue'
+import SiteFooter from '~/components/site_footer.vue'
+import LocalizedLink from '~/components/localized_link.vue'
+import Icon from '~/components/ui/icon.vue'
+import { useI18n } from '~/composables/use_i18n'
+import { toLines } from '~/utils/text_lines'
+
+defineOptions({ layout: FanzinesLayout })
+
+const props = defineProps<{
+  plan: Data.UserPlan | null
+}>()
+
+const FREE_FEATURES = ['editor', 'exports', 'zines', 'storage'] as const
+const ANNUAL_FEATURES = ['zines', 'storage', 'unbranded', 'support'] as const
+const ONCE_FEATURES = ['everything', 'oneTime', 'noRenewal', 'support'] as const
+const PROMISE_POINTS = ['editable', 'online', 'portable'] as const
+const FAQ_KEYS = [
+  'freeEnough',
+  'afterCancel',
+  'upgradeLifetime',
+  'unbrandedReader',
+  'openSource',
+] as const
+
+const { t, locale, currentLocale } = useI18n()
+const router = useRouter()
+
+const isSignedIn = computed(() => props.plan !== null)
+const isPro = computed(() => props.plan?.isPro === true)
+const isProAnnual = computed(() => isPro.value && props.plan?.billingKind === 'annual')
+const isProLifetime = computed(() => isPro.value && props.plan?.billingKind === 'lifetime')
+const isLapsed = computed(
+  () => props.plan !== null && !isPro.value && props.plan.status === 'expired'
+)
+const canManageBilling = computed(() => props.plan?.canManageBilling === true)
+const isDefaultLocale = computed(() => currentLocale.value?.isDefault ?? true)
+const pendingAction = ref<'annual' | 'once' | 'portal' | null>(null)
+
+function startCheckout(plan: 'annual' | 'once') {
+  if (pendingAction.value !== null) return
+  pendingAction.value = plan
+  const target = isDefaultLocale.value
+    ? { route: 'billing_checkouts.store' as const }
+    : {
+        route: 'localized.billing_checkouts.store' as const,
+        routeParams: { locale: locale.value },
+      }
+  router.post(
+    target,
+    { plan },
+    {
+      preserveScroll: true,
+      onFinish: () => {
+        pendingAction.value = null
+      },
+    }
+  )
+}
+
+function openBillingPortal() {
+  if (pendingAction.value !== null) return
+  pendingAction.value = 'portal'
+  const target = isDefaultLocale.value
+    ? { route: 'billing_portal_sessions.store' as const }
+    : {
+        route: 'localized.billing_portal_sessions.store' as const,
+        routeParams: { locale: locale.value },
+      }
+  router.post(
+    target,
+    {},
+    {
+      preserveScroll: true,
+      onFinish: () => {
+        pendingAction.value = null
+      },
+    }
+  )
+}
+
+const activeAnnualDetail = computed(() => {
+  if (!isProAnnual.value || !props.plan?.currentPeriodEnd) {
+    return t('pro.statusBanner.activeManualBody')
+  }
+
+  if (props.plan.cancelAtPeriodEnd) {
+    return t('pro.statusBanner.activeAnnualCanceling', {
+      date: props.plan.currentPeriodEnd.formatted,
+    })
+  }
+
+  return t('pro.statusBanner.activeAnnualRenewing', {
+    date: props.plan.currentPeriodEnd.formatted,
+  })
+})
+</script>
+
+<template>
+  <SeoHead
+    path="/pro"
+    :title="t('pro.seo.title')"
+    :social-title="`${t('pro.seo.title')} | Fanzines`"
+    :description="t('pro.seo.description')"
+    :social-description="t('pro.seo.socialDescription')"
+    :image-alt="t('pro.seo.imageAlt')"
+  />
+
+  <div class="pro-page">
+    <SiteHeader active="pro" />
+
+    <main>
+      <section class="pro-hero" aria-labelledby="pro-title">
+        <div class="band-inner pro-hero-inner">
+          <div class="pro-hero-copy">
+            <p class="pro-eyebrow">{{ t('pro.hero.eyebrow') }}</p>
+            <h1 id="pro-title" class="pro-title">
+              <span v-for="line in toLines(t('pro.hero.title'))" :key="line">{{ line }}</span>
+            </h1>
+            <p class="pro-lede">{{ t('pro.hero.lede') }}</p>
+            <p class="pro-stamp">{{ t('pro.hero.openSourceNote') }}</p>
+          </div>
+
+          <aside
+            v-if="isPro || isLapsed"
+            class="pro-status-banner"
+            :class="{ 'is-lapsed': isLapsed }"
+            data-testid="pro-status-banner"
+          >
+            <div class="pro-status-copy">
+              <p class="pro-status-title">
+                <template v-if="isProLifetime">
+                  {{ t('pro.statusBanner.activeLifetime') }}
+                </template>
+                <template v-else-if="isProAnnual">
+                  {{ t('pro.statusBanner.activeAnnual') }}
+                </template>
+                <template v-else-if="isPro">
+                  {{ t('billing.plans.pro') }}
+                </template>
+                <template v-else>
+                  {{ t('pro.statusBanner.lapsedTitle') }}
+                </template>
+              </p>
+              <p class="pro-status-body">
+                <template v-if="isProLifetime">
+                  {{ t('pro.statusBanner.activeLifetimeBody') }}
+                </template>
+                <template v-else-if="isProAnnual">
+                  {{ activeAnnualDetail }}
+                </template>
+                <template v-else-if="isPro">
+                  {{ t('pro.statusBanner.activeManualBody') }}
+                </template>
+                <template v-else>
+                  {{ t('pro.statusBanner.lapsedBody') }}
+                </template>
+              </p>
+            </div>
+
+            <div v-if="isProAnnual || canManageBilling" class="pro-status-actions">
+              <button
+                v-if="isProAnnual"
+                type="button"
+                class="btn btn-accent"
+                :disabled="pendingAction !== null"
+                data-testid="pro-banner-upgrade-lifetime"
+                @click="startCheckout('once')"
+              >
+                <span>{{
+                  pendingAction === 'once'
+                    ? t('pro.tiers.once.ctaProcessing')
+                    : t('billing.actions.upgradeToLifetime')
+                }}</span>
+                <Icon class="btn-icon" name="i-lucide-arrow-right" aria-hidden="true" />
+              </button>
+
+              <button
+                v-if="canManageBilling"
+                type="button"
+                class="btn btn-on-mat"
+                :disabled="pendingAction !== null"
+                data-testid="pro-manage-billing-btn"
+                @click="openBillingPortal"
+              >
+                <span>{{ t('billing.actions.manageBilling') }}</span>
+                <Icon class="btn-icon" name="i-lucide-external-link" aria-hidden="true" />
+              </button>
+            </div>
+          </aside>
+        </div>
+      </section>
+
+      <section class="pro-plans-band">
+        <div class="band-inner">
+          <div class="plans-grid">
+            <!-- Free -->
+            <article class="plan-card" data-testid="plan-card-free">
+              <div class="plan-card-top">
+                <div class="plan-card-head">
+                  <h2 class="plan-name">{{ t('pro.tiers.free.name') }}</h2>
+                  <span class="plan-badge">{{ t('pro.tiers.free.badge') }}</span>
+                </div>
+                <p class="plan-price">
+                  <span class="plan-price-amount">{{ t('pro.tiers.free.price') }}</span>
+                  <span class="plan-price-period">{{ t('pro.tiers.free.period') }}</span>
+                </p>
+                <p class="plan-desc">{{ t('pro.tiers.free.description') }}</p>
+              </div>
+
+              <ul class="plan-features">
+                <li v-for="key in FREE_FEATURES" :key="key" class="plan-feature">
+                  <Icon name="i-lucide-check" class="plan-feature-icon" aria-hidden="true" />
+                  <span>{{ t(`pro.tiers.free.features.${key}`) }}</span>
+                </li>
+              </ul>
+
+              <div class="plan-card-foot">
+                <LocalizedLink v-if="!isSignedIn" to="editor" class="btn btn-outline-ink btn-full">
+                  <span>{{ t('pro.tiers.free.ctaGuest') }}</span>
+                  <Icon class="btn-icon" name="i-lucide-arrow-right" aria-hidden="true" />
+                </LocalizedLink>
+                <p v-else-if="!isPro" class="plan-current-pill">
+                  {{ t('pro.tiers.free.ctaCurrent') }}
+                </p>
+                <p v-else class="plan-current-pill">
+                  {{ t('pro.tiers.free.ctaActive') }}
+                </p>
+              </div>
+            </article>
+
+            <!-- Pro Annual -->
+            <article
+              class="plan-card"
+              :class="{ 'is-active': isProAnnual }"
+              data-testid="plan-card-annual"
+            >
+              <div class="plan-card-top">
+                <div class="plan-card-head">
+                  <h2 class="plan-name">{{ t('pro.tiers.annual.name') }}</h2>
+                  <span class="plan-badge is-mat">{{ t('pro.tiers.annual.badge') }}</span>
+                </div>
+                <p class="plan-price">
+                  <span class="plan-price-amount">{{ t('pro.tiers.annual.price') }}</span>
+                  <span class="plan-price-period">{{ t('pro.tiers.annual.period') }}</span>
+                </p>
+                <p class="plan-desc">{{ t('pro.tiers.annual.description') }}</p>
+              </div>
+
+              <ul class="plan-features">
+                <li v-for="key in ANNUAL_FEATURES" :key="key" class="plan-feature">
+                  <Icon name="i-lucide-check" class="plan-feature-icon" aria-hidden="true" />
+                  <span>{{ t(`pro.tiers.annual.features.${key}`) }}</span>
+                </li>
+              </ul>
+
+              <div class="plan-card-foot">
+                <LocalizedLink v-if="!isSignedIn" to="signup" class="btn btn-ink btn-full">
+                  <span>{{ t('pro.tiers.annual.ctaGuest') }}</span>
+                  <Icon class="btn-icon" name="i-lucide-arrow-right" aria-hidden="true" />
+                </LocalizedLink>
+
+                <button
+                  v-else-if="!isPro"
+                  type="button"
+                  class="btn btn-ink btn-full"
+                  :disabled="pendingAction !== null"
+                  data-testid="pro-checkout-annual-btn"
+                  @click="startCheckout('annual')"
+                >
+                  <span>{{
+                    pendingAction === 'annual'
+                      ? t('pro.tiers.annual.ctaProcessing')
+                      : t('pro.tiers.annual.ctaStart')
+                  }}</span>
+                  <Icon class="btn-icon" name="i-lucide-arrow-right" aria-hidden="true" />
+                </button>
+
+                <p v-else-if="isProAnnual" class="plan-current-pill is-live">
+                  {{ t('pro.tiers.annual.ctaCurrent') }}
+                </p>
+                <p v-else class="plan-current-pill">
+                  {{ t('pro.tiers.free.ctaActive') }}
+                </p>
+              </div>
+            </article>
+
+            <!-- Pro Once (Lifetime) -->
+            <article
+              class="plan-card is-featured"
+              :class="{ 'is-active': isProLifetime }"
+              data-testid="plan-card-once"
+            >
+              <div class="plan-card-top">
+                <div class="plan-card-head">
+                  <h2 class="plan-name">{{ t('pro.tiers.once.name') }}</h2>
+                  <span class="plan-badge is-accent">{{ t('pro.tiers.once.badge') }}</span>
+                </div>
+                <p class="plan-price">
+                  <span class="plan-price-amount">{{ t('pro.tiers.once.price') }}</span>
+                  <span class="plan-price-period">{{ t('pro.tiers.once.period') }}</span>
+                </p>
+                <p class="plan-desc">{{ t('pro.tiers.once.description') }}</p>
+              </div>
+
+              <ul class="plan-features">
+                <li v-for="key in ONCE_FEATURES" :key="key" class="plan-feature">
+                  <Icon name="i-lucide-check" class="plan-feature-icon" aria-hidden="true" />
+                  <span>{{ t(`pro.tiers.once.features.${key}`) }}</span>
+                </li>
+              </ul>
+
+              <div class="plan-card-foot">
+                <LocalizedLink v-if="!isSignedIn" to="signup" class="btn btn-accent btn-full">
+                  <span>{{ t('pro.tiers.once.ctaGuest') }}</span>
+                  <Icon class="btn-icon" name="i-lucide-arrow-right" aria-hidden="true" />
+                </LocalizedLink>
+
+                <button
+                  v-else-if="!isProLifetime"
+                  type="button"
+                  class="btn btn-accent btn-full"
+                  :disabled="pendingAction !== null"
+                  data-testid="pro-checkout-once-btn"
+                  @click="startCheckout('once')"
+                >
+                  <span>{{
+                    pendingAction === 'once'
+                      ? t('pro.tiers.once.ctaProcessing')
+                      : isProAnnual
+                        ? t('pro.tiers.once.ctaUpgrade')
+                        : t('pro.tiers.once.ctaStart')
+                  }}</span>
+                  <Icon class="btn-icon" name="i-lucide-arrow-right" aria-hidden="true" />
+                </button>
+
+                <p v-else class="plan-current-pill is-on-mat">
+                  {{ t('pro.tiers.once.ctaCurrent') }}
+                </p>
+              </div>
+            </article>
+          </div>
+        </div>
+      </section>
+
+      <!-- Zero lock-in promise -->
+      <section class="pro-promise-band" aria-labelledby="pro-promise-title">
+        <div class="band-inner">
+          <div class="promise-head">
+            <p class="section-eyebrow">{{ t('pro.promise.eyebrow') }}</p>
+            <h2 id="pro-promise-title" class="section-title">{{ t('pro.promise.title') }}</h2>
+            <p class="section-lede">{{ t('pro.promise.body') }}</p>
+          </div>
+
+          <div class="promise-grid">
+            <article v-for="(key, index) in PROMISE_POINTS" :key="key" class="promise-card">
+              <span class="promise-num" aria-hidden="true">{{
+                String(index + 1).padStart(2, '0')
+              }}</span>
+              <h3 class="promise-card-title">{{ t(`pro.promise.points.${key}.title`) }}</h3>
+              <p class="promise-card-body">{{ t(`pro.promise.points.${key}.body`) }}</p>
+            </article>
+          </div>
+        </div>
+      </section>
+
+      <!-- FAQ -->
+      <section class="pro-faq-band" aria-labelledby="pro-faq-title">
+        <div class="band-inner faq-grid">
+          <div>
+            <h2 id="pro-faq-title" class="section-title">{{ t('pro.faq.title') }}</h2>
+          </div>
+
+          <dl class="faq-list">
+            <div v-for="key in FAQ_KEYS" :key="key" class="faq-item">
+              <dt class="faq-q">{{ t(`pro.faq.items.${key}.question`) }}</dt>
+              <dd class="faq-a">{{ t(`pro.faq.items.${key}.answer`) }}</dd>
+            </div>
+          </dl>
+        </div>
+      </section>
+    </main>
+
+    <SiteFooter />
+  </div>
+</template>
+
+<style scoped>
+.pro-page {
+  display: flex;
+  min-height: 100dvh;
+  flex-direction: column;
+  background: var(--mc-bg);
+  color: var(--mc-ink);
+}
+
+.band-inner {
+  width: 100%;
+  max-width: 1240px;
+  margin-inline: auto;
+  padding-inline: 48px;
+}
+
+/* Cutting-mat hero */
+.pro-hero {
+  padding-block: 56px 64px;
+  background-color: var(--mc-mat);
+  background-image:
+    linear-gradient(to right, rgb(255 255 255 / 4.5%) 1px, transparent 1px),
+    linear-gradient(to bottom, rgb(255 255 255 / 4.5%) 1px, transparent 1px);
+  background-size: 48px 48px;
+  color: var(--mc-mat-text);
+}
+
+.pro-hero-inner {
+  display: flex;
+  flex-direction: column;
+  gap: 32px;
+}
+
+.pro-hero-copy {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 18px;
+  max-width: 720px;
+}
+
+.pro-eyebrow {
+  margin: 0;
+  color: var(--mc-accent-on-mat);
+  font-family: var(--mc-font-mono);
+  font-size: 12px;
+  font-weight: 500;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+}
+
+.pro-title {
+  margin: 0;
+  color: var(--mc-mat-text);
+  font-family: var(--mc-font-display);
+  font-size: clamp(2.2rem, 4.4vw, 3.45rem);
+  font-weight: 700;
+  letter-spacing: -0.03em;
+  line-height: 1.04;
+}
+
+.pro-title span {
+  display: block;
+}
+
+.pro-lede {
+  margin: 0;
+  color: var(--mc-mat-text);
+  font-size: 17px;
+  line-height: 1.55;
+  opacity: 0.92;
+}
+
+.pro-stamp {
+  margin: 0;
+  padding-top: 4px;
+  color: var(--mc-mat-muted);
+  font-family: var(--mc-font-mono);
+  font-size: 12.5px;
+}
+
+.pro-status-banner {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 18px 24px;
+  padding: 20px 24px;
+  border: 1px solid var(--mc-mat-line);
+  border-radius: 6px;
+  background: rgb(19 43 37 / 78%);
+}
+
+.pro-status-banner.is-lapsed {
+  border-color: rgb(255 148 104 / 55%);
+}
+
+.pro-status-copy {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  max-width: 620px;
+}
+
+.pro-status-title {
+  margin: 0;
+  color: #ffffff;
+  font-family: var(--mc-font-display);
+  font-size: 18px;
+  font-weight: 700;
+}
+
+.pro-status-body {
+  margin: 0;
+  color: var(--mc-mat-muted);
+  font-size: 14px;
+  line-height: 1.5;
+}
+
+.pro-status-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px;
+}
+
+/* Plans band */
+.pro-plans-band {
+  padding-block: 64px 72px;
+  background: var(--mc-bg);
+}
+
+.plans-grid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 24px;
+  align-items: stretch;
+}
+
+.plan-card {
+  display: flex;
+  flex-direction: column;
+  gap: 24px;
+  padding: 28px;
+  border: 1px solid var(--mc-line);
+  border-radius: 8px;
+  background: var(--mc-bg);
+}
+
+.plan-card.is-active {
+  border-color: var(--mc-mat);
+  box-shadow: 0 0 0 1px var(--mc-mat);
+}
+
+.plan-card.is-featured {
+  border-color: var(--mc-mat);
+  background: var(--mc-mat-deep);
+  color: var(--mc-mat-text);
+}
+
+.plan-card-top {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.plan-card-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+}
+
+.plan-name {
+  margin: 0;
+  font-family: var(--mc-font-display);
+  font-size: 22px;
+  font-weight: 700;
+  letter-spacing: -0.02em;
+}
+
+.plan-badge {
+  display: inline-flex;
+  align-items: center;
+  padding: 3px 8px;
+  border-radius: 999px;
+  background: var(--mc-surface);
+  color: var(--mc-muted);
+  font-family: var(--mc-font-mono);
+  font-size: 11px;
+  font-weight: 600;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+}
+
+.plan-badge.is-mat {
+  background: #e3f4ec;
+  color: #165c42;
+}
+
+.plan-badge.is-accent {
+  background: rgb(232 97 47 / 22%);
+  color: var(--mc-accent-on-mat);
+}
+
+.plan-price {
+  display: flex;
+  align-items: baseline;
+  gap: 6px;
+  margin: 0;
+}
+
+.plan-price-amount {
+  font-family: var(--mc-font-display);
+  font-size: 38px;
+  font-weight: 700;
+  letter-spacing: -0.03em;
+  line-height: 1;
+}
+
+.plan-price-period {
+  color: var(--mc-muted);
+  font-family: var(--mc-font-mono);
+  font-size: 13px;
+}
+
+.plan-card.is-featured .plan-price-period,
+.plan-card.is-featured .plan-desc {
+  color: var(--mc-mat-muted);
+}
+
+.plan-desc {
+  margin: 0;
+  color: var(--mc-muted);
+  font-size: 14.5px;
+  line-height: 1.5;
+}
+
+.plan-features {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  gap: 12px;
+  padding-top: 16px;
+  border-top: 1px solid var(--mc-line);
+}
+
+.plan-card.is-featured .plan-features {
+  border-top-color: rgb(255 255 255 / 14%);
+}
+
+.plan-feature {
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+  font-size: 14.5px;
+  line-height: 1.45;
+}
+
+.plan-feature-icon {
+  flex: none;
+  width: 16px;
+  height: 16px;
+  margin-top: 3px;
+  color: var(--mc-mat);
+}
+
+.plan-card.is-featured .plan-feature-icon {
+  color: var(--mc-accent-on-mat);
+}
+
+.plan-card-foot {
+  margin-top: auto;
+  padding-top: 8px;
+}
+
+.plan-current-pill {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 44px;
+  margin: 0;
+  padding: 10px 14px;
+  border: 1px dashed var(--mc-line);
+  border-radius: 4px;
+  background: var(--mc-surface);
+  color: var(--mc-muted);
+  font-family: var(--mc-font-mono);
+  font-size: 12.5px;
+  font-weight: 600;
+  text-align: center;
+}
+
+.plan-current-pill.is-live {
+  border-style: solid;
+  border-color: #b7e4ce;
+  background: #e3f4ec;
+  color: #165c42;
+}
+
+.plan-current-pill.is-on-mat {
+  border-style: solid;
+  border-color: var(--mc-mat-line);
+  background: rgb(255 255 255 / 8%);
+  color: var(--mc-mat-text);
+}
+
+/* Buttons */
+.btn {
+  display: inline-flex;
+  min-height: 44px;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  padding: 10px 18px;
+  border: 1px solid transparent;
+  border-radius: 4px;
+  font-size: 14.5px;
+  font-weight: 600;
+  line-height: 1.2;
+  cursor: pointer;
+  transition:
+    background 150ms ease,
+    border-color 150ms ease,
+    color 150ms ease;
+}
+
+.btn:disabled {
+  opacity: 0.65;
+  cursor: progress;
+}
+
+.btn-full {
+  width: 100%;
+}
+
+.btn-accent {
+  border-color: var(--mc-accent);
+  background: var(--mc-accent);
+  color: #ffffff;
+}
+
+.btn-accent:hover:not(:disabled) {
+  border-color: var(--mc-accent-hover);
+  background: var(--mc-accent-hover);
+}
+
+.btn-ink {
+  border-color: var(--mc-ink);
+  background: var(--mc-ink);
+  color: #ffffff;
+}
+
+.btn-ink:hover:not(:disabled) {
+  border-color: var(--mc-mat);
+  background: var(--mc-mat);
+}
+
+.btn-outline-ink {
+  border-color: var(--mc-ink);
+  background: transparent;
+  color: var(--mc-ink);
+}
+
+.btn-outline-ink:hover:not(:disabled) {
+  background: var(--mc-ink);
+  color: #ffffff;
+}
+
+.btn-on-mat {
+  border-color: var(--mc-mat-line);
+  background: transparent;
+  color: var(--mc-mat-text);
+}
+
+.btn-on-mat:hover:not(:disabled) {
+  border-color: var(--mc-mat-text);
+  background: rgb(255 255 255 / 8%);
+}
+
+.btn-icon {
+  flex: none;
+  width: 16px;
+  height: 16px;
+}
+
+/* Promise band */
+.pro-promise-band {
+  padding-block: 64px;
+  border-top: 1px solid var(--mc-line);
+  border-bottom: 1px solid var(--mc-line);
+  background: var(--mc-surface);
+}
+
+.promise-head {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  max-width: 680px;
+  margin-bottom: 32px;
+}
+
+.section-eyebrow {
+  margin: 0;
+  color: var(--mc-mat);
+  font-family: var(--mc-font-mono);
+  font-size: 12px;
+  font-weight: 600;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+}
+
+.section-title {
+  margin: 0;
+  font-family: var(--mc-font-display);
+  font-size: clamp(1.7rem, 3vw, 2.3rem);
+  font-weight: 700;
+  letter-spacing: -0.025em;
+  line-height: 1.1;
+}
+
+.section-lede {
+  margin: 0;
+  color: var(--mc-muted);
+  font-size: 16px;
+  line-height: 1.55;
+}
+
+.promise-grid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 20px;
+}
+
+.promise-card {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 22px;
+  border: 1px solid var(--mc-line);
+  border-radius: 6px;
+  background: var(--mc-bg);
+}
+
+.promise-num {
+  color: var(--mc-accent);
+  font-family: var(--mc-font-mono);
+  font-size: 12px;
+  font-weight: 600;
+}
+
+.promise-card-title {
+  margin: 0;
+  font-family: var(--mc-font-display);
+  font-size: 17px;
+  font-weight: 700;
+}
+
+.promise-card-body {
+  margin: 0;
+  color: var(--mc-muted);
+  font-size: 14.5px;
+  line-height: 1.5;
+}
+
+/* FAQ band */
+.pro-faq-band {
+  padding-block: 64px 80px;
+  background: var(--mc-bg);
+}
+
+.faq-grid {
+  display: grid;
+  grid-template-columns: minmax(0, 280px) minmax(0, 1fr);
+  gap: 48px;
+  align-items: start;
+}
+
+.faq-list {
+  display: flex;
+  flex-direction: column;
+}
+
+.faq-item {
+  padding-block: 20px;
+  border-top: 1px solid var(--mc-line);
+}
+
+.faq-item:first-child {
+  padding-top: 0;
+  border-top: 0;
+}
+
+.faq-q {
+  margin: 0 0 8px;
+  font-family: var(--mc-font-display);
+  font-size: 18px;
+  font-weight: 700;
+  line-height: 1.3;
+}
+
+.faq-a {
+  margin: 0;
+  color: var(--mc-muted);
+  font-size: 15px;
+  line-height: 1.6;
+}
+
+@media (max-width: 1024px) {
+  .band-inner {
+    padding-inline: 28px;
+  }
+
+  .plans-grid,
+  .promise-grid {
+    grid-template-columns: 1fr;
+  }
+
+  .faq-grid {
+    grid-template-columns: 1fr;
+    gap: 28px;
+  }
+}
+
+@media (max-width: 760px) {
+  .band-inner {
+    padding-inline: 18px;
+  }
+
+  .pro-hero {
+    padding-block: 36px 44px;
+  }
+
+  .pro-plans-band,
+  .pro-promise-band,
+  .pro-faq-band {
+    padding-block: 44px;
+  }
+}
+</style>

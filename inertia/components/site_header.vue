@@ -9,7 +9,7 @@ import Guard from '~/utils/permissions.vue'
 
 withDefaults(
   defineProps<{
-    active?: 'home' | 'zines' | 'templates' | 'guide' | 'legal' | 'auth' | 'error' | 'admin'
+    active?: 'home' | 'zines' | 'templates' | 'guide' | 'pro' | 'legal' | 'auth' | 'error' | 'admin'
     howHref?: string
     showNav?: boolean
     showAuth?: boolean
@@ -55,6 +55,15 @@ const user = computed(() => page.props.user)
           :aria-current="active === 'guide' ? 'page' : undefined"
         >
           {{ t('home.nav.guide') }}
+        </LocalizedLink>
+
+        <LocalizedLink
+          to="pro"
+          class="mc-nav-link"
+          :class="{ 'is-active': active === 'pro' }"
+          :aria-current="active === 'pro' ? 'page' : undefined"
+        >
+          {{ t('home.nav.pro') }}
         </LocalizedLink>
 
         <a

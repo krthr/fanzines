@@ -1,4 +1,27 @@
 {
+  "plans": {
+    "free": "Grátis",
+    "pro": "Pro",
+    "proAnnual": "Pro Anual",
+    "proLifetime": "Pro Vitalício"
+  },
+  "status": {
+    "renewsOn": "Renova em {date}",
+    "cancelsOn": "Termina em {date}"
+  },
+  "actions": {
+    "upgradeToPro": "Mudar para Pro",
+    "manageBilling": "Gerenciar faturamento",
+    "upgradeToLifetime": "Mudar para Vitalício ($29.99 único)",
+    "lifetimeShort": "Mudar para Vitalício",
+    "refreshStatus": "Atualizar status"
+  },
+  "checkout": {
+    "activeTitle": "Boas-vindas ao Fanzines Pro",
+    "activeDescription": "Seus limites Pro (200 fanzines na nuvem, 1 GB de imagens) e o leitor público sem marca já estão ativos.",
+    "pendingTitle": "Pagamento recebido — ativando Pro…",
+    "pendingDescription": "Estamos confirmando seu recibo. Seus benefícios Pro aparecerão em alguns segundos."
+  },
   "errors": {
     "unavailable": "O faturamento está temporariamente indisponível. Tente novamente em instantes.",
     "alreadyLifetime": "Sua conta já possui acesso Pro vitalício.",

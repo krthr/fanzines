@@ -9,7 +9,8 @@
 @let(isGuidePage = page.component === 'guide')
 @let(isPrivacyPage = page.component === 'legal/privacy')
 @let(isTermsPage = page.component === 'legal/terms')
-@let(isPublicSeoPage = isHomePage || isPublicEditorPage || isTemplatesPage || isGuidePage || isPrivacyPage || isTermsPage)
+@let(isProPage = page.component === 'pro')
+@let(isPublicSeoPage = isHomePage || isPublicEditorPage || isTemplatesPage || isGuidePage || isPrivacyPage || isTermsPage || isProPage)
 <!DOCTYPE html>
 <html dir="ltr" lang="{{ lang }}">
   <head>
@@ -48,7 +49,9 @@
               ? `${siteUrl}${localePrefix}/privacy`
               : isTermsPage
                 ? `${siteUrl}${localePrefix}/terms`
-                : siteOriginUrl)
+                : isProPage
+                  ? `${siteUrl}${localePrefix}/pro`
+                  : siteOriginUrl)
       @let(webpageId = `${pageUrl}#webpage`)
       @let(pageTitle = isEditorPage
         ? t('editorPage.seo.title')
@@ -60,7 +63,9 @@
               ? t('legal.privacy.seo.title')
               : isTermsPage
                 ? t('legal.terms.seo.title')
-                : t('home.seo.title'))
+                : isProPage
+                  ? t('pro.seo.title')
+                  : t('home.seo.title'))
       @let(pageDescription = isEditorPage
         ? t('editorPage.seo.description')
         : isTemplatesPage
@@ -71,7 +76,9 @@
               ? t('legal.privacy.seo.description')
               : isTermsPage
                 ? t('legal.terms.seo.description')
-                : t('home.seo.description'))
+                : isProPage
+                  ? t('pro.seo.description')
+                  : t('home.seo.description'))
       @let(ogImage = locale.isDefault ? `${siteUrl}/images/og-fanzines.png` : `${siteUrl}/images/og-fanzines-${locale.code}.png`)
       @let(editorShot = locale.imageVariant === 'en' ? `${siteUrl}/images/editor-shot-en-1200.webp` : `${siteUrl}/images/editor-shot-1200.webp`)
       @let(workTranslations = locales.filter((item) => !item.isDefault).map((item) => ({ '@id': `${siteUrl}/${item.code}#website` })))
