@@ -112,7 +112,8 @@ test.group('Pro page, checkout return, and unbranded reader UI', (group) => {
     await page.assertVisible(page.getByTestId('pro-status-banner'))
     await page.assertVisible(page.getByTestId('pro-manage-billing-btn'))
 
-    await page.getByRole('button', { name: 'Log out', exact: true }).click()
+    await page.getByRole('button', { name: 'Account', exact: true }).click()
+    await page.getByRole('menuitem', { name: 'Log out', exact: true }).click()
     await page.waitForURL((url) => !url.pathname.endsWith('/pro'))
 
     await page.goBack()

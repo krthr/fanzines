@@ -1,13 +1,15 @@
 <script setup lang="ts">
-import { computed } from 'vue'
+import { computed, useTemplateRef } from 'vue'
 import { usePage } from '@inertiajs/vue3'
 import { Form, Link } from '@adonisjs/inertia/vue'
 import { useI18n } from '~/composables/use_i18n'
 import LocalizedLink from '~/components/localized_link.vue'
 import LocaleSwitch from '~/components/locale_switch.vue'
+import DropdownMenu from '~/components/ui/dropdown_menu.vue'
+import Icon from '~/components/ui/icon.vue'
 import Guard from '~/utils/permissions.vue'
 
-withDefaults(
+const props = withDefaults(
   defineProps<{
     active?: 'home' | 'zines' | 'templates' | 'guide' | 'pro' | 'legal' | 'auth' | 'error' | 'admin'
     howHref?: string
@@ -28,7 +30,14 @@ const emit = defineEmits<{
 
 const { t, locale, currentLocale } = useI18n()
 const page = usePage()
-const user = computed(() => page.props.user)
+const showAccount = computed(() => props.showAuth && !!page.props.user)
+const logout = computed(() =>
+  currentLocale.value?.isDefault
+    ? { route: 'sessions.destroy' as const }
+    : { route: 'localized.sessions.destroy' as const, params: { locale: locale.value } }
+)
+const accountTrigger = useTemplateRef('accountTrigger')
+const showEditor = computed(() => !['home', 'templates', 'pro', 'zines'].includes(props.active))
 </script>
 
 <template>
@@ -58,6 +67,7 @@ const user = computed(() => page.props.user)
         </LocalizedLink>
 
         <LocalizedLink
+          v-if="!showAccount"
           to="pro"
           class="mc-nav-link"
           :class="{ 'is-active': active === 'pro' }"
@@ -75,63 +85,70 @@ const user = computed(() => page.props.user)
           {{ t('home.nav.how') }}
         </a>
 
-        <LocaleSwitch class="mc-nav-lang" short />
-
-        <template v-if="showAuth">
-          <template v-if="user">
-            <LocalizedLink
-              to="zines"
-              class="mc-nav-link"
-              :class="{ 'is-active': active === 'zines' }"
-              :aria-current="active === 'zines' ? 'page' : undefined"
-            >
-              {{ t('zines.nav.myFanzines') }}
-            </LocalizedLink>
-
-            <Guard for="admin.moderateZines">
-              <Link
-                route="admin_zine_publications.index"
-                class="mc-nav-link"
-                :class="{ 'is-active': active === 'admin' }"
-                :aria-current="active === 'admin' ? 'page' : undefined"
-              >
-                {{ t('zines.nav.moderation') }}
-              </Link>
-            </Guard>
-
-            <Form
-              v-if="currentLocale?.isDefault"
-              v-slot="{ processing }"
-              route="sessions.destroy"
-              class="mc-nav-auth-form"
-            >
-              <button type="submit" class="mc-nav-auth-link" :disabled="processing">
-                {{ t('auth.nav.logout') }}
-              </button>
-            </Form>
-            <Form
-              v-else
-              v-slot="{ processing }"
-              route="localized.sessions.destroy"
-              :params="{ locale }"
-              class="mc-nav-auth-form"
-            >
-              <button type="submit" class="mc-nav-auth-link" :disabled="processing">
-                {{ t('auth.nav.logout') }}
-              </button>
-            </Form>
-          </template>
+        <template v-if="showAccount">
           <LocalizedLink
-            v-else
-            to="login"
-            class="mc-nav-auth-link"
-            :class="{ 'is-active': active === 'auth' }"
+            to="zines"
+            class="mc-nav-link"
+            :class="{ 'is-active': active === 'zines' }"
+            :aria-current="active === 'zines' ? 'page' : undefined"
           >
+            {{ t('zines.nav.myFanzines') }}
+          </LocalizedLink>
+
+          <DropdownMenu :menu-label="t('auth.nav.account')">
+            <button ref="accountTrigger" type="button" class="mc-nav-link mc-account">
+              {{ t('auth.nav.account') }}
+              <Icon name="i-lucide-chevron-down" class="mc-caret" aria-hidden="true" />
+            </button>
+            <template #menu="{ close }">
+              <!-- Tab should continue from the trigger, even though the menu is teleported. -->
+              <div class="mc-account-items" @keydown.tab="accountTrigger?.focus()">
+                <LocalizedLink
+                  to="pro"
+                  class="ui-dropdown-item"
+                  role="menuitem"
+                  :aria-current="active === 'pro' ? 'page' : undefined"
+                  @click="close"
+                >
+                  {{ t('zines.quota.account') }}
+                </LocalizedLink>
+                <Guard for="admin.moderateZines">
+                  <Link
+                    route="admin_zine_publications.index"
+                    class="ui-dropdown-item"
+                    role="menuitem"
+                    :aria-current="active === 'admin' ? 'page' : undefined"
+                    @click="close"
+                  >
+                    {{ t('zines.nav.moderation') }}
+                  </Link>
+                </Guard>
+
+                <LocaleSwitch variant="menu" @select="close" />
+
+                <Form v-slot="{ processing }" v-bind="logout">
+                  <button
+                    type="submit"
+                    class="ui-dropdown-item"
+                    role="menuitem"
+                    :disabled="processing"
+                  >
+                    {{ t('auth.nav.logout') }}
+                  </button>
+                </Form>
+              </div>
+            </template>
+          </DropdownMenu>
+        </template>
+
+        <template v-else>
+          <LocaleSwitch class="mc-nav-lang" short />
+          <LocalizedLink v-if="showAuth" to="login" class="mc-nav-link">
             {{ t('auth.nav.login') }}
           </LocalizedLink>
         </template>
 
-        <LocalizedLink to="editor" class="mc-nav-cta">
+        <LocalizedLink v-if="showEditor" to="editor" class="mc-nav-cta">
           {{ t('home.nav.editor') }}
         </LocalizedLink>
       </nav>
@@ -177,7 +194,6 @@ const user = computed(() => page.props.user)
 
 .mc-brand:focus-visible,
 .mc-nav-link:focus-visible,
-.mc-nav-auth-link:focus-visible,
 .mc-nav-cta:focus-visible {
   outline: 2px solid var(--mc-accent);
   outline-offset: 3px;
@@ -191,8 +207,7 @@ const user = computed(() => page.props.user)
   gap: 0 28px;
 }
 
-.mc-nav-link,
-.mc-nav-auth-link {
+.mc-nav-link {
   padding: 0;
   border: 0;
   background: transparent;
@@ -204,18 +219,44 @@ const user = computed(() => page.props.user)
   transition: color 160ms ease;
 }
 
-.mc-nav-link:hover,
-.mc-nav-auth-link:hover {
+.mc-nav-link:hover {
   color: var(--mc-accent);
 }
 
-.mc-nav-link.is-active,
-.mc-nav-auth-link.is-active {
+.mc-nav-link.is-active {
   font-weight: 600;
 }
 
-.mc-nav-auth-form {
+.mc-account {
   display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  min-height: 44px;
+}
+
+.mc-caret {
+  width: 14px;
+  height: 14px;
+}
+
+.mc-account-items {
+  width: min(212px, 100vw - 32px);
+  max-height: calc(100dvh - 32px);
+  overflow-y: auto;
+  overscroll-behavior: contain;
+}
+
+.mc-account-items :deep(.ui-dropdown-item) {
+  min-height: 44px;
+}
+
+.mc-account-items :deep(.ui-dropdown-item:focus-visible) {
+  outline: 2px solid var(--mc-mat);
+  outline-offset: -2px;
+}
+
+.mc-account-items form {
+  border-top: 1px solid var(--mc-line);
 }
 
 .mc-nav-lang {
@@ -272,8 +313,7 @@ const user = computed(() => page.props.user)
     column-gap: 8px;
   }
 
-  .mc-nav-link,
-  .mc-nav-auth-link {
+  .mc-nav-link {
     display: inline-flex;
     min-height: 44px;
     align-items: center;
@@ -296,6 +336,7 @@ const user = computed(() => page.props.user)
   nav.mc-nav {
     width: 100%;
     justify-content: space-between;
+    column-gap: 0;
   }
 
   .mc-nav-cta {

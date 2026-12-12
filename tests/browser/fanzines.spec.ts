@@ -269,7 +269,7 @@ test.group('Fanzines landing and locale switching', () => {
   }) => {
     const page = await visit(route('localized.home', { locale: 'en' }))
     await page.setViewportSize({ width: 360, height: 640 })
-    await page.getByRole('link', { name: 'Open editor', exact: true }).click()
+    await page.getByRole('link', { name: 'Make my zine', exact: true }).click()
 
     await page.assertPath(route('localized.editor', { locale: 'en' }))
     await page.assertTitleContains('Online Zine Editor — Free 8-Page A4 Layout Tool')
