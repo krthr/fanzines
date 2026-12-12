@@ -1,0 +1,121 @@
+{
+  "seo": {
+    "title": "Fanzines Pro — Más espacio en la nube y lector sin marca",
+    "description": "El editor y todas las exportaciones siguen siendo gratis. Fanzines Pro amplía tu cuenta a 200 fanzines en la nube, 1 GB de imágenes y lector público sin marca.",
+    "socialDescription": "200 fanzines en la nube, 1 GB de almacenamiento de imágenes y lector público sin marca — apoya el proyecto open source Fanzines.",
+    "imageAlt": "Planes de Fanzines Pro sobre la mesa de corte de fanzines.app"
+  },
+  "hero": {
+    "eyebrow": "FANZINES PRO · APOYA EL PROYECTO OPEN SOURCE",
+    "title": "El editor siempre es gratis.\nPro amplía tu archivo.",
+    "lede": "Imprime pliegos A4, exporta PDFs digitales y carruseles sin pagar nada. Pasa a Pro si quieres más espacio en la nube, un lector público sin marca y apoyar el desarrollo independiente de Fanzines.",
+    "openSourceNote": "100% código abierto · sin permanencia · tus fanzines siguen siendo tuyos"
+  },
+  "statusBanner": {
+    "activeAnnual": "Tienes Fanzines Pro Anual activo",
+    "activeAnnualCanceling": "Tu pase Pro Anual sigue activo hasta el {date}.",
+    "activeAnnualRenewing": "Tu pase Pro Anual se renueva el {date}.",
+    "activeLifetime": "Tienes Fanzines Pro de por vida",
+    "activeLifetimeBody": "Gracias por apoyar el proyecto open source Fanzines. Tus 200 fanzines en la nube, 1 GB de almacenamiento y el lector sin marca nunca caducan.",
+    "activeManualBody": "Tus beneficios Pro están activos en esta cuenta.",
+    "lapsedTitle": "Tu pase Pro anterior finalizó",
+    "lapsedBody": "Todos tus fanzines guardados y enlaces publicados siguen en línea y editables. Puedes reactivar Pro cuando quieras para ampliar tus límites y ocultar la marca en el lector."
+  },
+  "tiers": {
+    "free": {
+      "name": "Gratis",
+      "badge": "Para siempre",
+      "price": "$0",
+      "period": "para siempre",
+      "description": "Todo lo necesario para diseñar, imprimir y compartir tus primeros fanzines.",
+      "features": {
+        "editor": "Editor completo de impresión y digital (8 páginas en A4)",
+        "exports": "Todas las exportaciones: PDF A4, PDF digital, PNGs y .fanzine",
+        "zines": "10 fanzines en la nube (todos publicables)",
+        "storage": "50 MB de almacenamiento de imágenes en la nube"
+      },
+      "ctaGuest": "Abrir el editor",
+      "ctaCurrent": "Tu plan actual",
+      "ctaActive": "Incluido en tu cuenta"
+    },
+    "annual": {
+      "name": "Pro Anual",
+      "badge": "Más espacio",
+      "price": "$9.99",
+      "period": "/ año",
+      "description": "Para quienes publican números con frecuencia y quieren un lector limpio.",
+      "features": {
+        "zines": "200 fanzines en la nube",
+        "storage": "1 GB de almacenamiento de imágenes en la nube",
+        "unbranded": "Lector público sin marca (sin el aviso «Hecho con fanzines.app»)",
+        "support": "Apoya directamente el proyecto open source Fanzines"
+      },
+      "ctaStart": "Elegir Pro Anual",
+      "ctaGuest": "Crear cuenta para pasar a Pro",
+      "ctaCurrent": "Plan activo",
+      "ctaProcessing": "Abriendo pago…"
+    },
+    "once": {
+      "name": "Pro de por vida",
+      "badge": "Pago único",
+      "price": "$29.99",
+      "period": "una sola vez",
+      "description": "Todo lo que incluye Pro, sin suscripciones ni renovaciones automáticas.",
+      "features": {
+        "everything": "Todo lo incluido en Pro Anual (200 fanzines, 1 GB, lector sin marca)",
+        "oneTime": "Un solo pago, acceso de por vida",
+        "noRenewal": "Nunca se renueva ni caduca",
+        "support": "Apoya directamente a Fanzines a largo plazo"
+      },
+      "ctaStart": "Elegir Pro de por vida",
+      "ctaUpgrade": "Pasar a de por vida ($29.99)",
+      "ctaGuest": "Crear cuenta para comprar",
+      "ctaCurrent": "Acceso de por vida activo",
+      "ctaProcessing": "Abriendo pago…"
+    }
+  },
+  "promise": {
+    "eyebrow": "SIN ATADURAS",
+    "title": "Si cancelas, nunca pierdes tu trabajo.",
+    "body": "Si un pase Pro Anual finaliza, tus fanzines ya creados y sus enlaces públicos siguen en línea y editables. Solo se pausa la creación de nuevos borradores por encima del límite gratuito.",
+    "points": {
+      "editable": {
+        "title": "Tus borradores siguen editables",
+        "body": "Nunca bloqueamos ni borramos los fanzines que ya guardaste en la nube."
+      },
+      "online": {
+        "title": "Tus enlaces públicos siguen vivos",
+        "body": "Quien tenga el enlace de tu fanzine podrá seguir leyéndolo e imprimiéndolo."
+      },
+      "portable": {
+        "title": "Exportación .fanzine siempre abierta",
+        "body": "Descarga el archivo fuente de cualquier número cuando quieras, incluso sin cuenta."
+      }
+    }
+  },
+  "faq": {
+    "title": "Preguntas frecuentes",
+    "items": {
+      "freeEnough": {
+        "question": "¿El editor o las exportaciones en PDF requieren Pro?",
+        "answer": "No. El editor completo, las plantillas, el PDF A4 listo para imprimir, el PDF digital, el carrusel en PNG y los archivos .fanzine son gratis para todos, sin marca de agua."
+      },
+      "afterCancel": {
+        "question": "¿Qué pasa con mis fanzines si cancelo Pro Anual?",
+        "answer": "Nada se borra ni se desconecta. Mantienes tus fanzines existentes editables y sus enlaces publicados en línea; únicamente no podrás crear nuevos borradores ni subir nuevas imágenes por encima de los límites gratuitos (10 fanzines / 50 MB)."
+      },
+      "upgradeLifetime": {
+        "question": "¿Puedo pasar de Pro Anual a Pro de por vida?",
+        "answer": "Sí. Puedes comprar el pase de por vida desde esta misma página en cualquier momento. Recuerda cancelar la renovación anual desde el portal de facturación si ya no la necesitas."
+      },
+      "unbrandedReader": {
+        "question": "¿Qué cambia en el lector público sin marca?",
+        "answer": "Mientras tengas Pro activo, tus enlaces públicos /z/ ocultan el logotipo y el pie «Hecho con fanzines.app» para que el foco sea 100% tu fanzine. Los controles de lectura, plegado e impresión funcionan igual."
+      },
+      "openSource": {
+        "question": "¿Cómo se procesan los pagos?",
+        "answer": "Los pagos y facturas se gestionan con Polar.sh. Puedes ver recibos, actualizar tu tarjeta o cancelar la renovación automática en cualquier momento desde «Gestionar facturación»."
+      }
+    }
+  }
+}

@@ -109,6 +109,15 @@ function computeDocumentSignature(
   })
 }
 
+class CloudRequestError extends Error {
+  code?: string
+
+  constructor(message: string, code?: string) {
+    super(message)
+    this.code = code
+  }
+}
+
 async function uploadLocalAsset(src: string): Promise<UploadedAssetInfo> {
   const cached = syncedSrcToAsset.get(src)
   if (cached) {
@@ -128,8 +137,11 @@ async function uploadLocalAsset(src: string): Promise<UploadedAssetInfo> {
   })
 
   if (!response.ok) {
-    const body = (await response.json().catch(() => null)) as { message?: string } | null
-    throw new Error(body?.message || 'Could not upload image asset')
+    const body = (await response.json().catch(() => null)) as {
+      message?: string
+      code?: string
+    } | null
+    throw new CloudRequestError(body?.message || 'Could not upload image asset', body?.code)
   }
 
   const json = (await response.json()) as {
@@ -448,15 +460,12 @@ export function useCloudZine() {
         if (!response.ok) {
           const errorBody = (await response.json().catch(() => null)) as {
             message?: string
+            code?: string
           } | null
-          if (contextVersion !== cloudContextVersion) return false
-          const message = errorBody?.message || t('zines.errors.saveFailed')
-          lastErrorMessage.value = message
-          saveStatus.value = 'error'
-          if (!options.silent) {
-            toast.add({ color: 'error', title: t('zines.errors.saveTitle'), description: message })
-          }
-          return false
+          throw new CloudRequestError(
+            errorBody?.message || t('zines.errors.saveFailed'),
+            errorBody?.code
+          )
         }
 
         const json = (await response.json()) as {
@@ -495,10 +504,35 @@ export function useCloudZine() {
         if (contextVersion !== cloudContextVersion) return false
         const message =
           error instanceof Error && error.message ? error.message : t('zines.errors.saveFailed')
+        const isQuotaError =
+          error instanceof CloudRequestError && error.code === 'E_ZINE_QUOTA_EXCEEDED'
         lastErrorMessage.value = message
         saveStatus.value = 'error'
         if (!options.silent) {
-          toast.add({ color: 'error', title: t('zines.errors.saveTitle'), description: message })
+          toast.add({
+            color: 'error',
+            title: t('zines.errors.saveTitle'),
+            description: message,
+            ...(isQuotaError
+              ? {
+                  actions: [
+                    {
+                      label: t('billing.actions.upgradeToPro'),
+                      onClick: () => {
+                        if (currentLocale.value?.isDefault) {
+                          inertiaRouter.visit({ route: 'pro_pages.show' })
+                        } else {
+                          inertiaRouter.visit({
+                            route: 'localized.pro_pages.show',
+                            routeParams: { locale: locale.value },
+                          })
+                        }
+                      },
+                    },
+                  ],
+                }
+              : {}),
+          })
         }
         return false
       } finally {

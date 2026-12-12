@@ -50,6 +50,12 @@ const routes = {
     tokens: [[0,"terms"]],
     types: placeholder as Registry['terms']['types'],
   },
+  'pro_pages.show': {
+    methods: ["GET","HEAD"],
+    pattern: '/pro',
+    tokens: [[0,"pro"]],
+    types: placeholder as Registry['pro_pages.show']['types'],
+  },
   'sessions.create': {
     methods: ["GET","HEAD"],
     pattern: '/login',
@@ -235,6 +241,12 @@ const routes = {
     pattern: '/:locale/terms',
     tokens: [[1,"locale"],[0,"terms"]],
     types: placeholder as Registry['localized.terms']['types'],
+  },
+  'localized.pro_pages.show': {
+    methods: ["GET","HEAD"],
+    pattern: '/:locale/pro',
+    tokens: [[1,"locale"],[0,"pro"]],
+    types: placeholder as Registry['localized.pro_pages.show']['types'],
   },
   'localized.zines.index': {
     methods: ["GET","HEAD"],

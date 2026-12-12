@@ -35,6 +35,7 @@ router.on('/guia').redirect('guide', {}, { status: 301 })
 router.on('/como-hacer-un-fanzine').redirect('guide', {}, { status: 301 })
 router.on('/privacy').renderInertia('legal/privacy', {}).as('privacy')
 router.on('/terms').renderInertia('legal/terms', {}).as('terms')
+router.get('/pro', [controllers.ProPages, 'show'])
 
 router
   .group(() => {
@@ -140,6 +141,7 @@ router
     router.on('/como-hacer-un-fanzine').redirect('guide', {}, { status: 301 })
     router.on('/privacy').redirect('privacy', {}, { status: 301 })
     router.on('/terms').redirect('terms', {}, { status: 301 })
+    router.on('/pro').redirect('pro_pages.show', {}, { status: 301 })
     router.on('/login').redirect('sessions.create', {}, { status: 301 })
     router.on('/signup').redirect('accounts.create', {}, { status: 301 })
   })
@@ -164,6 +166,7 @@ router
     router.on('/guide').renderInertia('guide', {}).as('guide')
     router.on('/privacy').renderInertia('legal/privacy', {}).as('privacy')
     router.on('/terms').renderInertia('legal/terms', {}).as('terms')
+    router.get('/pro', [controllers.ProPages, 'show'])
 
     router
       .group(() => {

@@ -36,6 +36,7 @@ defineOptions({ layout: FanzinesLayout })
 
 const props = defineProps<{
   publication: Data.ZinePublication.Variants['forReader']
+  hideBranding: boolean
 }>()
 
 const { t, locale, currentLocale } = useI18n()
@@ -51,11 +52,15 @@ const printExportGuides = ref(true)
 const printExportSafeMargins = ref(true)
 
 const displayTitle = computed(() => props.publication.title.trim() || t('zines.untitled'))
-const seoTitle = computed(() => `${displayTitle.value} | Fanzines`)
+const seoTitle = computed(() =>
+  props.hideBranding ? displayTitle.value : `${displayTitle.value} | Fanzines`
+)
 const seoDescription = computed(
   () =>
     props.publication.description?.trim() ||
-    t('reader.seo.defaultDescription', { title: displayTitle.value })
+    (props.hideBranding
+      ? displayTitle.value
+      : t('reader.seo.defaultDescription', { title: displayTitle.value }))
 )
 const robotsContent = computed(() =>
   props.publication.isIndexable ? 'index, follow' : 'noindex, nofollow'
@@ -173,13 +178,13 @@ onMounted(() => {
 </script>
 
 <template>
-  <Head :title="seoTitle">
+  <Head :title="displayTitle">
     <meta name="description" :content="seoDescription" />
     <meta name="robots" :content="robotsContent" />
     <meta property="og:title" :content="seoTitle" />
     <meta property="og:description" :content="seoDescription" />
     <meta property="og:type" content="article" />
-    <meta property="og:site_name" content="Fanzines" />
+    <meta v-if="!hideBranding" property="og:site_name" content="Fanzines" />
     <meta property="og:url" :content="publication.shareUrl" />
     <meta property="og:image" :content="publication.ogImageUrl" />
     <meta property="og:image:type" content="image/png" />
@@ -194,8 +199,12 @@ onMounted(() => {
   <div class="pub-reader-shell" data-testid="published-zine-reader">
     <header class="pub-header">
       <div class="pub-header-left">
-        <LocalizedLink to="home" class="pub-brand">fanzines.app</LocalizedLink>
-        <span class="pub-divider" aria-hidden="true">/</span>
+        <template v-if="!hideBranding">
+          <LocalizedLink to="home" class="pub-brand" data-testid="reader-header-brand">
+            fanzines.app
+          </LocalizedLink>
+          <span class="pub-divider" aria-hidden="true">/</span>
+        </template>
         <div class="pub-title-group">
           <h1 class="pub-title">{{ displayTitle }}</h1>
           <p v-if="publication.authorName" class="pub-author">
@@ -294,7 +303,12 @@ onMounted(() => {
     </main>
 
     <footer class="pub-footer">
-      <LocalizedLink to="editor" class="pub-attribution">
+      <LocalizedLink
+        v-if="!hideBranding"
+        to="editor"
+        class="pub-attribution"
+        data-testid="reader-branding-badge"
+      >
         <span>{{ t('reader.madeWith') }}</span>
         <strong>fanzines.app</strong>
       </LocalizedLink>
@@ -582,6 +596,7 @@ onMounted(() => {
 }
 
 .pub-report-link {
+  margin-left: auto;
   color: var(--mc-mat-muted);
   text-decoration: underline;
   text-underline-offset: 3px;

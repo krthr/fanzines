@@ -66,6 +66,18 @@ export async function grantLapsedProAnnual(
   })
 }
 
+export async function grantManualCompPro(user: User): Promise<UserEntitlement> {
+  return UserEntitlement.create({
+    userId: user.id,
+    plan: UserPlan.PRO,
+    billingKind: BillingKind.LIFETIME,
+    status: EntitlementStatus.ACTIVE,
+    provider: 'manual',
+    currentPeriodEnd: null,
+    cancelAtPeriodEnd: false,
+  })
+}
+
 export async function seedDraftZinesForUser(
   user: User,
   count: number,

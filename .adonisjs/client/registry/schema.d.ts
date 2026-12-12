@@ -99,6 +99,19 @@ export interface Registry {
       rawResponse: ExtractRawResponse<unknown>
     }
   }
+  'pro_pages.show': {
+    methods: ["GET","HEAD"]
+    pattern: '/pro'
+    types: {
+      body: {}
+      paramsTuple: []
+      params: {}
+      query: {}
+      response: ExtractResponse<Awaited<ReturnType<import('#controllers/pro_pages_controller').default['show']>>>
+      errorResponse: ExtractErrorResponse<Awaited<ReturnType<import('#controllers/pro_pages_controller').default['show']>>>
+      rawResponse: ExtractRawResponse<Awaited<ReturnType<import('#controllers/pro_pages_controller').default['show']>>>
+    }
+  }
   'sessions.create': {
     methods: ["GET","HEAD"]
     pattern: '/login'
@@ -500,6 +513,19 @@ export interface Registry {
       response: unknown
       errorResponse: unknown
       rawResponse: ExtractRawResponse<unknown>
+    }
+  }
+  'localized.pro_pages.show': {
+    methods: ["GET","HEAD"]
+    pattern: '/:locale/pro'
+    types: {
+      body: {}
+      paramsTuple: [ParamValue]
+      params: { locale: ParamValue }
+      query: {}
+      response: ExtractResponse<Awaited<ReturnType<import('#controllers/pro_pages_controller').default['show']>>>
+      errorResponse: ExtractErrorResponse<Awaited<ReturnType<import('#controllers/pro_pages_controller').default['show']>>>
+      rawResponse: ExtractRawResponse<Awaited<ReturnType<import('#controllers/pro_pages_controller').default['show']>>>
     }
   }
   'localized.zines.index': {

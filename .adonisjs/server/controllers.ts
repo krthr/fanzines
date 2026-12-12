@@ -8,6 +8,7 @@ export const controllers = {
   AdminZinePublications: () => import('#controllers/admin_zine_publications_controller'),
   BillingCheckouts: () => import('#controllers/billing_checkouts_controller'),
   BillingPortalSessions: () => import('#controllers/billing_portal_sessions_controller'),
+  ProPages: () => import('#controllers/pro_pages_controller'),
   PublishedZineAssets: () => import('#controllers/published_zine_assets_controller'),
   PublishedZineCovers: () => import('#controllers/published_zine_covers_controller'),
   PublishedZineOgImages: () => import('#controllers/published_zine_og_images_controller'),

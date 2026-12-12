@@ -18,6 +18,7 @@
     "print": "Imprimer",
     "templates": "Modèles",
     "guide": "Guide",
+    "pro": "Pro",
     "editor": "Ouvrir l'éditeur"
   },
   "hero": {
@@ -198,6 +199,7 @@
     "repo": "Open source sur GitHub",
     "templates": "Modèles de fanzine A4",
     "guide": "Comment faire un fanzine",
+    "pro": "Fanzines Pro",
     "privacy": "Confidentialité",
     "terms": "Conditions d'utilisation"
   }

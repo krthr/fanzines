@@ -11,6 +11,7 @@ export type ScannedRoutes = {
     'guide': { paramsTuple?: []; params?: {} }
     'privacy': { paramsTuple?: []; params?: {} }
     'terms': { paramsTuple?: []; params?: {} }
+    'pro_pages.show': { paramsTuple?: []; params?: {} }
     'sessions.create': { paramsTuple?: []; params?: {} }
     'accounts.create': { paramsTuple?: []; params?: {} }
     'sessions.destroy': { paramsTuple?: []; params?: {} }
@@ -42,6 +43,7 @@ export type ScannedRoutes = {
     'localized.guide': { paramsTuple: [ParamValue]; params: {'locale': ParamValue} }
     'localized.privacy': { paramsTuple: [ParamValue]; params: {'locale': ParamValue} }
     'localized.terms': { paramsTuple: [ParamValue]; params: {'locale': ParamValue} }
+    'localized.pro_pages.show': { paramsTuple: [ParamValue]; params: {'locale': ParamValue} }
     'localized.zines.index': { paramsTuple: [ParamValue]; params: {'locale': ParamValue} }
     'localized.zines.edit': { paramsTuple: [ParamValue,ParamValue]; params: {'locale': ParamValue,'id': ParamValue} }
     'localized.billing_checkouts.store': { paramsTuple: [ParamValue]; params: {'locale': ParamValue} }
@@ -58,6 +60,7 @@ export type ScannedRoutes = {
     'guide': { paramsTuple?: []; params?: {} }
     'privacy': { paramsTuple?: []; params?: {} }
     'terms': { paramsTuple?: []; params?: {} }
+    'pro_pages.show': { paramsTuple?: []; params?: {} }
     'sessions.create': { paramsTuple?: []; params?: {} }
     'accounts.create': { paramsTuple?: []; params?: {} }
     'social_auth.callback': { paramsTuple: [ParamValue]; params: {'provider': ParamValue} }
@@ -76,6 +79,7 @@ export type ScannedRoutes = {
     'localized.guide': { paramsTuple: [ParamValue]; params: {'locale': ParamValue} }
     'localized.privacy': { paramsTuple: [ParamValue]; params: {'locale': ParamValue} }
     'localized.terms': { paramsTuple: [ParamValue]; params: {'locale': ParamValue} }
+    'localized.pro_pages.show': { paramsTuple: [ParamValue]; params: {'locale': ParamValue} }
     'localized.zines.index': { paramsTuple: [ParamValue]; params: {'locale': ParamValue} }
     'localized.zines.edit': { paramsTuple: [ParamValue,ParamValue]; params: {'locale': ParamValue,'id': ParamValue} }
     'localized.sessions.create': { paramsTuple: [ParamValue]; params: {'locale': ParamValue} }
@@ -89,6 +93,7 @@ export type ScannedRoutes = {
     'guide': { paramsTuple?: []; params?: {} }
     'privacy': { paramsTuple?: []; params?: {} }
     'terms': { paramsTuple?: []; params?: {} }
+    'pro_pages.show': { paramsTuple?: []; params?: {} }
     'sessions.create': { paramsTuple?: []; params?: {} }
     'accounts.create': { paramsTuple?: []; params?: {} }
     'social_auth.callback': { paramsTuple: [ParamValue]; params: {'provider': ParamValue} }
@@ -107,6 +112,7 @@ export type ScannedRoutes = {
     'localized.guide': { paramsTuple: [ParamValue]; params: {'locale': ParamValue} }
     'localized.privacy': { paramsTuple: [ParamValue]; params: {'locale': ParamValue} }
     'localized.terms': { paramsTuple: [ParamValue]; params: {'locale': ParamValue} }
+    'localized.pro_pages.show': { paramsTuple: [ParamValue]; params: {'locale': ParamValue} }
     'localized.zines.index': { paramsTuple: [ParamValue]; params: {'locale': ParamValue} }
     'localized.zines.edit': { paramsTuple: [ParamValue,ParamValue]; params: {'locale': ParamValue,'id': ParamValue} }
     'localized.sessions.create': { paramsTuple: [ParamValue]; params: {'locale': ParamValue} }

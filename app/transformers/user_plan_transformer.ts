@@ -2,6 +2,7 @@ import { inject } from '@adonisjs/core'
 import string from '@adonisjs/core/helpers/string'
 import { HttpContext } from '@adonisjs/core/http'
 import { BaseTransformer } from '@adonisjs/core/transformers'
+import billingConfig from '#config/billing'
 import type UserEntitlement from '#models/user_entitlement'
 import { BillingKindSlug } from '#values/billing_kind'
 import { EntitlementStatusSlug } from '#values/entitlement_status'
@@ -35,6 +36,8 @@ export default class UserPlanTransformer extends BaseTransformer<UserEntitlement
         raw: maxAssetBytes,
         formatted: string.bytes.format(maxAssetBytes) ?? '50 MB',
       },
+      canManageBilling:
+        this.resource.$isPersisted && this.resource.provider === billingConfig.provider,
     }
   }
 }

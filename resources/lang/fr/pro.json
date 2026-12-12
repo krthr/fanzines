@@ -1,0 +1,121 @@
+{
+  "seo": {
+    "title": "Fanzines Pro — Plus d'espace cloud et lecteur sans marque",
+    "description": "L'éditeur et tous les exports restent gratuits. Fanzines Pro étend votre compte à 200 fanzines cloud, 1 Go d'images et un lecteur public sans marque.",
+    "socialDescription": "200 fanzines dans le cloud, 1 Go de stockage d'images et un lecteur public sans marque — pour soutenir le projet open source Fanzines.",
+    "imageAlt": "Offres Fanzines Pro présentées sur le tapis de coupe de fanzines.app"
+  },
+  "hero": {
+    "eyebrow": "FANZINES PRO · SOUTENIR FANZINES OPEN SOURCE",
+    "title": "L'éditeur reste gratuit.\nPro agrandit votre archive.",
+    "lede": "Imprimez vos planches A4, exportez en PDF numérique et en carrousel sans rien payer. Passez à Pro pour plus d'espace cloud, un lecteur public sans marque et soutenir un outil indépendant.",
+    "openSourceNote": "100 % open source · sans enfermement · vos fanzines restent les vôtres"
+  },
+  "statusBanner": {
+    "activeAnnual": "Vous utilisez Fanzines Pro Annuel",
+    "activeAnnualCanceling": "Votre passe Pro Annuel reste actif jusqu'au {date}.",
+    "activeAnnualRenewing": "Votre passe Pro Annuel se renouvelle le {date}.",
+    "activeLifetime": "Vous avez Fanzines Pro À vie",
+    "activeLifetimeBody": "Merci de soutenir le projet open source Fanzines. Vos 200 fanzines cloud, 1 Go d'images et le lecteur sans marque n'expirent jamais.",
+    "activeManualBody": "Vos avantages Pro sont actifs sur ce compte.",
+    "lapsedTitle": "Votre précédent passe Pro est arrivé à terme",
+    "lapsedBody": "Tous vos fanzines existants et liens publiés restent en ligne et modifiables. Réactivez Pro à tout moment pour retrouver des limites étendues et le lecteur sans marque."
+  },
+  "tiers": {
+    "free": {
+      "name": "Gratuit",
+      "badge": "Pour toujours",
+      "price": "0 $",
+      "period": "pour toujours",
+      "description": "Tout ce qu'il faut pour composer, imprimer et partager vos premiers numéros.",
+      "features": {
+        "editor": "Éditeur complet papier et numérique (8 pages sur A4)",
+        "exports": "Tous les exports inclus : PDF A4, PDF numérique, PNG et .fanzine",
+        "zines": "10 fanzines dans le cloud (tous publiables)",
+        "storage": "50 Mo de stockage d'images dans le cloud"
+      },
+      "ctaGuest": "Ouvrir l'éditeur",
+      "ctaCurrent": "Votre offre actuelle",
+      "ctaActive": "Inclus dans votre compte"
+    },
+    "annual": {
+      "name": "Pro Annuel",
+      "badge": "Plus d'espace",
+      "price": "9,99 $",
+      "period": "/ an",
+      "description": "Pour celles et ceux qui publient régulièrement et souhaitent un lecteur épuré.",
+      "features": {
+        "zines": "200 fanzines dans le cloud",
+        "storage": "1 Go de stockage d'images dans le cloud",
+        "unbranded": "Lecteur public sans marque (sans la mention « Créé avec fanzines.app »)",
+        "support": "Soutient directement le projet open source Fanzines"
+      },
+      "ctaStart": "Choisir Pro Annuel",
+      "ctaGuest": "Créer un compte pour passer à Pro",
+      "ctaCurrent": "Offre active",
+      "ctaProcessing": "Ouverture du paiement…"
+    },
+    "once": {
+      "name": "Pro À vie",
+      "badge": "Paiement unique",
+      "price": "29,99 $",
+      "period": "une fois",
+      "description": "Tout ce que contient Pro, en un seul règlement et sans abonnement.",
+      "features": {
+        "everything": "Tout le contenu de Pro Annuel (200 fanzines, 1 Go, lecteur sans marque)",
+        "oneTime": "Paiement unique, accès à vie",
+        "noRenewal": "Aucun renouvellement, n'expire jamais",
+        "support": "Soutient directement Fanzines sur la durée"
+      },
+      "ctaStart": "Choisir Pro À vie",
+      "ctaUpgrade": "Passer à vie (29,99 $ une fois)",
+      "ctaGuest": "Créer un compte pour acheter",
+      "ctaCurrent": "Accès à vie actif",
+      "ctaProcessing": "Ouverture du paiement…"
+    }
+  },
+  "promise": {
+    "eyebrow": "ZÉRO ENFERMEMENT",
+    "title": "Si votre passe prend fin, vous ne perdez rien.",
+    "body": "À la fin d'un passe annuel, vos fanzines existants et leurs liens publics restent modifiables et en ligne. Seule la création de nouveaux brouillons au-delà des limites gratuites est mise en pause.",
+    "points": {
+      "editable": {
+        "title": "Vos brouillons restent modifiables",
+        "body": "Nous ne verrouillons ni ne supprimons jamais les fanzines déjà enregistrés."
+      },
+      "online": {
+        "title": "Vos liens publics restent en ligne",
+        "body": "Toute personne disposant de votre lien peut continuer à lire et imprimer votre fanzine."
+      },
+      "portable": {
+        "title": "Export .fanzine toujours ouvert",
+        "body": "Téléchargez le fichier source portable de n'importe quel numéro à tout moment."
+      }
+    }
+  },
+  "faq": {
+    "title": "Questions fréquentes",
+    "items": {
+      "freeEnough": {
+        "question": "L'éditeur ou l'export PDF nécessitent-ils Pro ?",
+        "answer": "Non. L'éditeur complet, les modèles, le PDF A4 prêt à imprimer, le PDF numérique, le carrousel PNG et les fichiers .fanzine sont gratuits pour tout le monde, sans filigrane."
+      },
+      "afterCancel": {
+        "question": "Que deviennent mes fanzines si j'annule Pro Annuel ?",
+        "answer": "Rien n'est supprimé ni mis hors ligne. Vos fanzines existants restent modifiables et vos liens publiés accessibles ; seule la création de nouveaux brouillons ou l'envoi d'images au-dessus des limites gratuites (10 fanzines / 50 Mo) est mise en pause."
+      },
+      "upgradeLifetime": {
+        "question": "Puis-je passer de Pro Annuel à Pro À vie ?",
+        "answer": "Oui. Vous pouvez acheter l'accès à vie depuis cette page à tout moment. Pensez à annuler le renouvellement annuel depuis le portail de facturation si vous n'en avez plus besoin."
+      },
+      "unbrandedReader": {
+        "question": "Qu'est-ce qui change sur le lecteur public sans marque ?",
+        "answer": "Tant que Pro est actif, vos pages publiques /z/ masquent la marque Fanzines dans l'en-tête et la mention « Créé avec fanzines.app » en pied de page pour mettre uniquement votre numéro en avant."
+      },
+      "openSource": {
+        "question": "Comment les paiements sont-ils gérés ?",
+        "answer": "Le paiement et les factures sont gérés par Polar.sh. Vous pouvez télécharger vos reçus, changer de carte ou annuler le renouvellement depuis « Gérer la facturation »."
+      }
+    }
+  }
+}

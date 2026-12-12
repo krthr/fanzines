@@ -9,6 +9,9 @@ export interface ApiDefinition {
   guide: typeof routes['guide']
   privacy: typeof routes['privacy']
   terms: typeof routes['terms']
+  proPages: {
+    show: typeof routes['pro_pages.show']
+  }
   sessions: {
     create: typeof routes['sessions.create']
     destroy: typeof routes['sessions.destroy']
@@ -73,6 +76,9 @@ export interface ApiDefinition {
     guide: typeof routes['localized.guide']
     privacy: typeof routes['localized.privacy']
     terms: typeof routes['localized.terms']
+    proPages: {
+      show: typeof routes['localized.pro_pages.show']
+    }
     zines: {
       index: typeof routes['localized.zines.index']
       edit: typeof routes['localized.zines.edit']

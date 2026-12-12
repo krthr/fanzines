@@ -1,0 +1,121 @@
+{
+  "seo": {
+    "title": "Fanzines Pro — More cloud space & unbranded reader",
+    "description": "The editor and every export stay free. Fanzines Pro expands your account to 200 cloud fanzines, 1 GB image storage, and an unbranded public reader.",
+    "socialDescription": "200 cloud fanzines, 1 GB image storage, and an unbranded public reader — directly supporting open-source Fanzines.",
+    "imageAlt": "Fanzines Pro plans laid out on the fanzines.app cutting mat"
+  },
+  "hero": {
+    "eyebrow": "FANZINES PRO · SUPPORT OPEN-SOURCE FANZINES",
+    "title": "The editor stays free.\nPro grows your archive.",
+    "lede": "Print A4 sheets, export digital PDFs, and build social carousels for free. Upgrade to Pro for roomy cloud storage, an unbranded public reader, and a direct way to keep Fanzines independent.",
+    "openSourceNote": "100% open source · zero lock-in · your zines stay yours"
+  },
+  "statusBanner": {
+    "activeAnnual": "You are on Fanzines Pro Annual",
+    "activeAnnualCanceling": "Your Pro Annual pass stays active until {date}.",
+    "activeAnnualRenewing": "Your Pro Annual pass renews on {date}.",
+    "activeLifetime": "You have Fanzines Pro Lifetime",
+    "activeLifetimeBody": "Thank you for supporting open-source Fanzines. Your 200 cloud fanzines, 1 GB image storage, and unbranded public reader never expire.",
+    "activeManualBody": "Your Pro perks are active on this account.",
+    "lapsedTitle": "Your previous Pro pass has ended",
+    "lapsedBody": "All of your existing fanzines and published links stay online and editable. Reactivate Pro anytime for higher cloud limits and an unbranded reader."
+  },
+  "tiers": {
+    "free": {
+      "name": "Free",
+      "badge": "Forever",
+      "price": "$0",
+      "period": "forever",
+      "description": "Everything you need to design, print, and share your first issues.",
+      "features": {
+        "editor": "Full print & digital editor (8-page A4 sheet)",
+        "exports": "All exports included: A4 PDF, digital PDF, PNGs & .fanzine",
+        "zines": "10 cloud fanzines (all publishable)",
+        "storage": "50 MB cloud image storage"
+      },
+      "ctaGuest": "Open the editor",
+      "ctaCurrent": "Your current plan",
+      "ctaActive": "Included in your account"
+    },
+    "annual": {
+      "name": "Pro Annual",
+      "badge": "More room",
+      "price": "$9.99",
+      "period": "/ year",
+      "description": "For regular zine makers who want a larger archive and a clean reader.",
+      "features": {
+        "zines": "200 cloud fanzines",
+        "storage": "1 GB cloud image storage",
+        "unbranded": "Unbranded public reader (no “Made with fanzines.app” badge)",
+        "support": "Directly supports open-source Fanzines"
+      },
+      "ctaStart": "Choose Pro Annual",
+      "ctaGuest": "Sign up to go Pro",
+      "ctaCurrent": "Current plan",
+      "ctaProcessing": "Opening checkout…"
+    },
+    "once": {
+      "name": "Pro Once",
+      "badge": "One-time",
+      "price": "$29.99",
+      "period": "once",
+      "description": "Everything in Pro with a single payment and no recurring subscription.",
+      "features": {
+        "everything": "Everything in Pro Annual (200 fanzines, 1 GB, unbranded reader)",
+        "oneTime": "One-time payment, lifetime access",
+        "noRenewal": "Never renews, never expires",
+        "support": "Directly supports Fanzines for the long run"
+      },
+      "ctaStart": "Choose Pro Once",
+      "ctaUpgrade": "Upgrade to Lifetime ($29.99 once)",
+      "ctaGuest": "Sign up to buy Lifetime",
+      "ctaCurrent": "Lifetime access active",
+      "ctaProcessing": "Opening checkout…"
+    }
+  },
+  "promise": {
+    "eyebrow": "ZERO LOCK-IN",
+    "title": "If your pass ends, you never lose your zines.",
+    "body": "If an annual pass expires, all existing fanzines and public reader links stay editable and online. Only creating new drafts or uploading images above Free limits pauses.",
+    "points": {
+      "editable": {
+        "title": "Existing drafts stay editable",
+        "body": "We never lock or delete the fanzines you already saved in the cloud."
+      },
+      "online": {
+        "title": "Public links stay online",
+        "body": "Anyone with your share link can keep reading and printing your zine."
+      },
+      "portable": {
+        "title": "Open .fanzine export anytime",
+        "body": "Download the portable source file for any issue whenever you like."
+      }
+    }
+  },
+  "faq": {
+    "title": "Frequently asked questions",
+    "items": {
+      "freeEnough": {
+        "question": "Does the editor or PDF export require Pro?",
+        "answer": "No. The full editor, templates, printable A4 PDF, digital reading PDF, PNG social carousel, and .fanzine project files are free for everyone with no watermarks."
+      },
+      "afterCancel": {
+        "question": "What happens to my zines if I cancel Pro Annual?",
+        "answer": "Nothing is deleted or taken offline. Your existing fanzines remain editable and your published links stay live; only creating new drafts or uploading images beyond Free limits (10 fanzines / 50 MB) pauses."
+      },
+      "upgradeLifetime": {
+        "question": "Can I switch from Pro Annual to Lifetime?",
+        "answer": "Yes. You can buy Pro Once right from this page at any time. Remember to cancel your annual renewal in the billing portal if you no longer need it."
+      },
+      "unbrandedReader": {
+        "question": "What changes on the unbranded public reader?",
+        "answer": "While Pro is active, your public /z/ reader pages hide the Fanzines header brand and “Made with fanzines.app” footer badge so your issue stands on its own. Reading, folding, and printing controls stay intact."
+      },
+      "openSource": {
+        "question": "How are payments handled?",
+        "answer": "Checkout, receipts, and billing management are handled by Polar.sh. You can download invoices, update your card, or cancel auto-renewal anytime from “Manage billing”."
+      }
+    }
+  }
+}

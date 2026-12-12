@@ -16,7 +16,12 @@ const appName = import.meta.env.VITE_APP_NAME || 'Fanzines'
 initPwa()
 
 createInertiaApp({
-  title: (title) => (title ? `${title} | ${appName}` : appName),
+  title: (title, page) => {
+    if (page?.props?.hideBranding === true) {
+      return title || appName
+    }
+    return title ? `${title} | ${appName}` : appName
+  },
   resolve: (name) => {
     return resolvePageComponent(
       `./pages/${name}.vue`,
