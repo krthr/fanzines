@@ -214,6 +214,10 @@ test.group('Public reader', (group) => {
     const actions = page.getByRole('group', { name: 'Print & more', exact: true })
     const fullTitle = actions.getByText(title, { exact: true })
     const byline = actions.getByText('by Ada Ink', { exact: true })
+    const heading = page.getByRole('heading', { name: title, exact: true })
+    const headerByline = page.getByText('by Ada Ink', { exact: true })
+    await page.assertVisible(heading)
+    await page.assertVisible(headerByline)
     await menu.press('Enter')
     await page.assertVisible(actions)
     await page.assertNotExists(fullTitle)
@@ -226,11 +230,40 @@ test.group('Public reader', (group) => {
     await page.assertVisible(actions)
     await page.assertNotExists(fullTitle)
     await page.assertNotExists(byline)
+    await page.assertVisible(heading)
+    await page.assertVisible(headerByline)
 
     await page.setViewportSize({ width: 961, height: 520 })
     await page.assertNotExists(menu)
     await page.assertVisible(page.getByRole('button', { name: 'Print PDF', exact: true }))
     await page.assertVisible(page.getByText(title, { exact: true }))
+  })
+
+  test('removes the duplicate title when the display font finishes loading', async ({
+    browserContext,
+    visit,
+    route,
+  }) => {
+    // The display font has narrower ones than the system fallback.
+    const title = '1'.repeat(40)
+    const { publication } = await setupPublishedZine({ title })
+    const font = Promise.withResolvers<void>()
+    await browserContext.route('**/*bricolage*woff2*', async (request) => {
+      await font.promise
+      await request.continue()
+    })
+    const page = await visit(route('published_zines.show', { publicId: publication.publicId }), {
+      waitUntil: 'domcontentloaded',
+    })
+    await page.setViewportSize({ width: 390, height: 844 })
+    await page.getByRole('button', { name: 'Print & more', exact: true }).press('Enter')
+    const actions = page.getByRole('group', { name: 'Print & more', exact: true })
+    const fullTitle = actions.getByText(title, { exact: true })
+    await page.assertVisible(fullTitle)
+    font.resolve()
+    await page.assertNotExists(fullTitle)
+    await page.assertVisible(actions)
+    await page.assertVisible(page.getByRole('heading', { name: title, exact: true }))
   })
 
   test('a tap recovers a clipped translated byline even when the title fits', async ({
