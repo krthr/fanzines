@@ -56,6 +56,7 @@ const { t } = useI18n()
       <div class="mc-footer-language">
         <h2>{{ t('app.languageLabel') }}</h2>
         <ClientOnly>
+          <!-- LocaleSwitch forwards side to its DropdownMenu root. -->
           <LocaleSwitch side="top" />
           <!-- Keep localized destinations available to crawlers and visitors without JavaScript. -->
           <template #fallback>
@@ -135,6 +136,10 @@ const { t } = useI18n()
   color: var(--mc-mat-muted);
 }
 
+.mc-footer-language h2:only-child {
+  display: none;
+}
+
 .mc-footer-language :deep(.locale-inline) {
   display: grid;
   grid-template-columns: repeat(2, var(--mc-control-target));
@@ -154,6 +159,7 @@ const { t } = useI18n()
 
 .mc-footer a:hover,
 .mc-footer-language :deep(.locale-trigger:hover),
+.mc-footer-language :deep(.locale-inline-link:hover),
 .mc-footer-language :deep(.locale-inline-link.is-active) {
   color: var(--mc-accent-on-mat);
 }
