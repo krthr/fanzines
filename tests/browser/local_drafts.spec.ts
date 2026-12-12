@@ -28,7 +28,7 @@ test.group('Local draft recovery', (group) => {
   }) => {
     const page = await visit(route('localized.editor', { locale: 'en' }))
     await page.setViewportSize({ width: 320, height: 568 })
-    await page.getByRole('button', { name: 'Write a title', exact: true }).click()
+    await page.getByRole('button', { name: '+ Text', exact: true }).click()
     await page.getByLabel('Edit the zine text', { exact: true }).fill('A small press')
     await page.assertText(page.getByTestId('local-save-status'), 'Saved in this browser')
     await page.reload()
@@ -94,7 +94,7 @@ test.group('Local draft recovery', (group) => {
     const page = await visit(route('localized.editor', { locale: 'en' }))
     await page.getByLabel('Fanzine title', { exact: true }).fill('Photo issue')
     await page.setViewportSize({ width: 390, height: 844 })
-    await addPhoto(page)
+    await addPhoto(page, '+ Photo')
     await page.assertVisible(page.getByRole('button', { name: 'Delete', exact: true }))
     const status = page.getByTestId('local-save-status')
     await page.assertText(status, 'Saved in this browser')
@@ -121,6 +121,7 @@ test.group('Local draft recovery', (group) => {
     await page.getByRole('link', { name: 'New fanzine', exact: true }).click()
     await page.getByRole('button', { name: 'Keep my zine', exact: true }).click()
     await page.assertInputValue(title, 'First edition')
+    await page.assertNotExists(page.getByRole('button', { name: 'Start blank', exact: true }))
   })
 
   test('removes a discarded title-only draft from the phone menu', async ({ visit, route }) => {
@@ -134,6 +135,7 @@ test.group('Local draft recovery', (group) => {
     await page.getByRole('menuitem', { name: 'New fanzine', exact: true }).click()
     await page.getByRole('button', { name: 'Discard and start over', exact: true }).click()
     await page.assertNotExists(page.getByTestId('local-save-status'))
+    await page.assertVisible(page.getByRole('button', { name: 'Start blank', exact: true }))
     await page.reload()
     await page.setViewportSize({ width: 1280, height: 800 })
     await page.assertInputValue(title, '')

@@ -12,6 +12,7 @@ import Icon from '~/components/ui/icon.vue'
 // The mobile context bar: the selection's actions, or the ways to add something when
 // nothing is selected. "Layouts" opens the drawer, where the catalog shows while
 // nothing is selected.
+defineProps<{ hidePhoto: boolean }>()
 const emit = defineEmits<{
   'add-text': []
   'add-image': []
@@ -90,7 +91,7 @@ const sizeLabel = computed(() =>
         <Icon name="i-lucide-type" aria-hidden="true" />
         {{ t('editor.actions.addText') }}
       </button>
-      <button type="button" class="action" @click="emit('add-image')">
+      <button v-if="!hidePhoto" type="button" class="action" @click="emit('add-image')">
         <Icon name="i-lucide-image-plus" aria-hidden="true" />
         {{ t('editor.actions.addPhoto') }}
       </button>
@@ -101,7 +102,7 @@ const sizeLabel = computed(() =>
         </button>
       </AddShapeMenu>
       <button type="button" class="action" @click="emit('open-layouts')">
-        <Icon name="i-lucide-layout-template" aria-hidden="true" />
+        <Icon name="i-lucide-layout-grid" aria-hidden="true" />
         {{ t('editor.actions.layouts') }}
       </button>
     </div>
@@ -172,7 +173,7 @@ const sizeLabel = computed(() =>
   font-size: 11.5px;
   font-weight: 600;
   line-height: 14px;
-  white-space: nowrap;
+  white-space: normal;
   transition: background 140ms ease;
 }
 
@@ -207,12 +208,15 @@ const sizeLabel = computed(() =>
     grid-template-columns: repeat(2, minmax(0, 1fr));
   }
 
+  .action:last-child:nth-child(3) {
+    grid-column: span 2;
+  }
+
   .action {
     width: 100%;
     min-height: 44px;
     flex-direction: row;
     justify-content: center;
-    white-space: normal;
   }
 }
 </style>

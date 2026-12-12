@@ -50,12 +50,13 @@
     "label": "Ajouter des éléments"
   },
   "empty": {
-    "title": "Déposez vos photos",
-    "upTo": "Jusqu'à {count} à la fois : une par page",
-    "lastPage": "Une ici : c'est la dernière page",
+    "title": "Créez votre fanzine",
+    "drop": "Vous pouvez aussi glisser vos photos ici.",
+    "upTo": "Jusqu’à 8 photos, une par page.",
     "choose": "Choisir des photos",
     "useTemplate": "Utiliser un modèle",
-    "writeTitle": "Écrire un titre",
+    "templatePages": "8 pages",
+    "blank": "Partir de zéro",
     "openFile": "Ouvrir .fanzine"
   },
   "hints": {
@@ -79,13 +80,13 @@
     "addText": "+ Texte",
     "addPhoto": "+ Photo",
     "addShape": "+ Forme",
-    "layouts": "Modèles"
+    "layouts": "Mise en page"
   },
   "settings": {
     "title": "Réglages",
     "description": "Options de l'élément sélectionné",
     "pageDescription": "Couleur du papier, texture et modèles pour la page ouverte",
-    "layoutsDescription": "Modèles de page à ajouter à la page ouverte"
+    "layoutsDescription": "Mises en page pour la page ouverte"
   },
   "sidebar": {
     "label": "Pages du fanzine",
@@ -131,7 +132,7 @@
   "inspector": {
     "tabsLabel": "Panneau de page",
     "tabPage": "Page",
-    "tabLayouts": "Modèles",
+    "tabLayouts": "Mise en page",
     "backToPage": "Retour à {page}",
     "editingText": "Édition du texte",
     "empty": "Sélectionnez une photo, un texte ou une forme sur la page pour modifier ses options ici.",
@@ -264,11 +265,11 @@
     }
   },
   "layouts": {
-    "title": "Modèles",
+    "title": "Mise en page",
     "intro": "Cliquez pour ajouter à {page}, ou glissez sur n'importe quelle page.",
-    "introTouch": "Touchez un modèle pour l'ajouter à {page}.",
+    "introTouch": "Touchez une mise en page pour l'ajouter à {page}.",
     "add": "Ajouter {layout} à {page}",
-    "added": "Modèle ajouté",
+    "added": "Mise en page ajoutée",
     "addedTo": "« {layout} » ajouté à {page}.",
     "undo": "Annuler",
     "remove": "Retirer « {layout} »",

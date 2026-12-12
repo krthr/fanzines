@@ -89,7 +89,7 @@ test.group('Shared controls', () => {
     await page.setViewportSize({ width: 568, height: 320 })
     const [chooser] = await Promise.all([
       page.waitForEvent('filechooser'),
-      page.getByRole('button', { name: '+ Photo', exact: true }).click(),
+      page.getByRole('button', { name: 'Choose photos', exact: true }).click(),
     ])
     await chooser.setFiles(
       [1, 2, 3].map((index) => ({
@@ -108,7 +108,7 @@ test.group('Shared controls', () => {
     await page.setViewportSize({ width: 320, height: 568 })
     const [chooser] = await Promise.all([
       page.waitForEvent('filechooser'),
-      page.getByRole('button', { name: '+ Photo', exact: true }).click(),
+      page.getByRole('button', { name: 'Choose photos', exact: true }).click(),
     ])
     await chooser.setFiles(Array(9).fill(app.makePath('tests/fixtures/blue-600x300.png')))
 
