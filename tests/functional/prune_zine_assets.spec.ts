@@ -132,9 +132,8 @@ test.group('Command zines:prune-assets', (group) => {
     await db.assertModelExists(usedInPub)
   })
 
-  test('reports failed deletions in JSON summary and exits non-zero', async ({ cleanup }) => {
-    drive.fake('fs')
-    cleanup(() => drive.restore('fs'))
+  test('reports failed deletions in JSON summary and exits non-zero', async () => {
+    using fake = drive.fake('fs')
     const user = await UserFactory.create()
 
     const orphan = await ZineAsset.create({
@@ -171,5 +170,20 @@ test.group('Command zines:prune-assets', (group) => {
     } finally {
       disk.delete = originalDelete
     }
+
+    const retry = await ace.create(PruneZineAssets, ['--json'])
+    await retry.exec()
+    retry.assertSucceeded()
+    retry.assertLog(
+      JSON.stringify({
+        dryRun: false,
+        graceHours: 24,
+        orphanCount: 1,
+        deletedCount: 1,
+        reclaimedBytes: TINY_PNG_BYTES.byteLength,
+        failedCount: 0,
+      })
+    )
+    fake.assertMissing(orphan.storageKey)
   })
 })

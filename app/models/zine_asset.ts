@@ -5,6 +5,7 @@ import type { TransactionClientContract } from '@adonisjs/lucid/types/database'
 import type { BelongsTo } from '@adonisjs/lucid/types/relations'
 import { ZineAssetSchema } from '#database/schema'
 import User from '#models/user'
+import type { ZineDocumentV1 } from '../../types/fanzine.js'
 import type FanzineDocument from '#fanzine/fanzine_document'
 import ZineQuotaExceededException from '#exceptions/zine_quota_exceeded_exception'
 
@@ -30,7 +31,8 @@ export default class ZineAsset extends ZineAssetSchema {
     const rows: { zine_id: number | null; exclusive: number; shared: number }[] = await db.rawQuery(
       `WITH projects AS (${PROJECT_IMAGES}),
       usage AS (
-        SELECT zine_id, a.bytes, COUNT(zine_id) OVER (PARTITION BY a.id) AS projects
+        SELECT zine_id, a.bytes, COUNT(zine_id) OVER (PARTITION BY a.id)
+          + EXISTS (SELECT 1 FROM zine_asset_reservations r WHERE r.asset_id = a.id) AS projects
         FROM zine_assets a LEFT JOIN projects ON projects.sha256 = a.sha256
         WHERE a.user_id = ? AND a.released_at IS NULL
       )
@@ -50,6 +52,9 @@ export default class ZineAsset extends ZineAssetSchema {
     await ZineAsset.query({ client: trx })
       .where('userId', userId)
       .whereIn('sha256', removed)
+      .whereNotExists((query) =>
+        query.from('zine_asset_reservations').whereColumn('asset_id', 'zine_assets.id')
+      )
       .whereRaw(`sha256 NOT IN (SELECT sha256 FROM (${PROJECT_IMAGES}))`, [userId, userId])
       .update({ releasedAt: DateTime.now().toSQL() })
   }
@@ -79,12 +84,22 @@ export default class ZineAsset extends ZineAssetSchema {
     }
   }
 
+  // The asset is already owner-scoped. Older clients without a session share one reservation.
+  async reserve(client: TransactionClientContract, editor = 'legacy') {
+    await client
+      .table('zine_asset_reservations')
+      .insert({ asset_id: this.id, editor, created_at: this.createdAt.toSQL() })
+      .onConflict(['asset_id', 'editor'])
+      .merge(['created_at'])
+  }
+
   static async prepareUpload(
     user: User,
     sha256: string,
     bytes: number,
     message: string,
-    client: TransactionClientContract
+    client: TransactionClientContract,
+    editor?: string
   ) {
     const asset = await ZineAsset.query({ client })
       .where('userId', user.id)
@@ -98,36 +113,47 @@ export default class ZineAsset extends ZineAssetSchema {
     asset.releasedAt = null
     asset.createdAt = DateTime.now()
     await asset.save()
+    await asset.reserve(client, editor)
     return asset
   }
 
   static async verifyDocument(
     user: User,
     document: FanzineDocument,
-    message: string,
-    client: TransactionClientContract
+    client: TransactionClientContract,
+    editor?: string,
+    previous?: ZineDocumentV1
   ) {
     const hashes = [...document.referencedAssetIds()]
-    if (!hashes.length) return document.withVerifiedAssets([])
-
-    const assets = await ZineAsset.query({ client })
-      .where('userId', user.id)
-      .whereIn('sha256', hashes)
+    const assets = hashes.length
+      ? await ZineAsset.query({ client }).where('userId', user.id).whereIn('sha256', hashes)
+      : []
     const verified = document.withVerifiedAssets(assets)
-    // Undo and cached editor saves can reuse a hash without going through the upload endpoint.
+    // An unrelated legacy rename must not claim a pending duplicate in another draft.
+    const claimed = assets.filter(
+      (asset) => editor || !Object.hasOwn(previous?.assets ?? {}, asset.sha256)
+    )
+    if (claimed.length) {
+      await client
+        .from('zine_asset_reservations')
+        .where('editor', editor ?? 'legacy')
+        .whereIn(
+          'asset_id',
+          claimed.map((asset) => asset.id)
+        )
+        .delete()
+    }
     const released = assets.filter((asset) => asset.releasedAt)
-    if (!released.length) return verified
-
-    const bytes = released.reduce((sum, asset) => sum + asset.bytes, 0)
-    await ZineAsset.checkSpace(user, bytes, message, client)
-    await ZineAsset.query({ client })
-      .where('userId', user.id)
-      .whereIn(
-        'id',
-        released.map((asset) => asset.id)
-      )
-      .update({ releasedAt: null })
-    return verified
+    if (released.length) {
+      await ZineAsset.query({ client })
+        .where('userId', user.id)
+        .whereIn(
+          'id',
+          released.map((asset) => asset.id)
+        )
+        .update({ releasedAt: null })
+    }
+    return { verified, reactivated: released.length > 0 }
   }
 
   static async summarizeOrphansBefore(cutoff: DateTime) {
@@ -138,7 +164,8 @@ export default class ZineAsset extends ZineAssetSchema {
         UNION
         SELECT p.user_id, image.key FROM zine_publications p, json_each(p.document, '$.assets') image
       )
-      SELECT COUNT(*) AS total_count, COALESCE(SUM(a.bytes), 0) AS total_bytes
+      SELECT COUNT(*) + (SELECT COUNT(*) FROM zine_asset_deletions) AS total_count,
+        COALESCE(SUM(a.bytes), 0) + (SELECT COALESCE(SUM(bytes), 0) FROM zine_asset_deletions) AS total_bytes
       FROM zine_assets a LEFT JOIN referenced r ON r.user_id = a.user_id AND r.sha256 = a.sha256
       WHERE COALESCE(a.released_at, a.created_at) < ? AND r.sha256 IS NULL`,
       [cutoff.toSQL()!]
@@ -158,22 +185,30 @@ export default class ZineAsset extends ZineAssetSchema {
     const lastId = candidates.at(-1)?.id
     if (!lastId) return null
 
-    const removed: { storageKey: string; bytes: number }[] = await db.rawQuery(
-      `WITH owners AS MATERIALIZED (
-        SELECT DISTINCT user_id FROM zine_assets WHERE id > ? AND id <= ?
-      ), referenced AS MATERIALIZED (
-        SELECT z.user_id, image.key AS sha256 FROM zines z, json_each(z.document, '$.assets') image
-        WHERE z.user_id IN owners
-        UNION
-        SELECT p.user_id, image.key FROM zine_publications p, json_each(p.document, '$.assets') image
-        WHERE p.user_id IN owners
+    const ids = candidates.map(({ id }) => id)
+    await db.transaction(async (trx) => {
+      // Maintenance spans all users but is restricted to this batch, including the owner lookup.
+      const removed: { storage_key: string; bytes: number }[] = await trx.rawQuery(
+        `WITH candidates AS MATERIALIZED (SELECT value AS id FROM json_each(?)),
+        owners AS MATERIALIZED (
+          SELECT DISTINCT user_id FROM zine_assets WHERE id IN candidates
+        ), referenced AS MATERIALIZED (
+          SELECT z.user_id, image.key AS sha256 FROM zines z, json_each(z.document, '$.assets') image
+          WHERE z.user_id IN owners
+          UNION
+          SELECT p.user_id, image.key FROM zine_publications p, json_each(p.document, '$.assets') image
+          WHERE p.user_id IN owners
+        )
+        DELETE FROM zine_assets
+        WHERE id IN candidates AND COALESCE(released_at, created_at) < ?
+          AND (user_id, sha256) NOT IN referenced
+        RETURNING storage_key, bytes`,
+        [JSON.stringify(ids), cutoff.toSQL()!]
       )
-      DELETE FROM zine_assets
-      WHERE id > ? AND id <= ? AND COALESCE(released_at, created_at) < ?
-        AND (user_id, sha256) NOT IN referenced
-      RETURNING storage_key AS storageKey, bytes`,
-      [afterId, lastId, afterId, lastId, cutoff.toSQL()!]
-    )
-    return { lastId, removed }
+      if (removed.length) {
+        await trx.table('zine_asset_deletions').multiInsert(removed)
+      }
+    })
+    return lastId
   }
 }

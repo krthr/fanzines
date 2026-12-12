@@ -142,6 +142,28 @@ export class UserSchema extends BaseModel {
   declare updatedAt: DateTime | null
 }
 
+export class ZineAssetDeletionSchema extends BaseModel {
+  static $columns = ['bytes', 'storageKey'] as const
+  $columns = ZineAssetDeletionSchema.$columns
+  @column()
+  declare bytes: number
+  @column({ isPrimary: true })
+  declare storageKey: string
+}
+
+export class ZineAssetReservationSchema extends BaseModel {
+  static $columns = ['assetId', 'createdAt', 'editor', 'id'] as const
+  $columns = ZineAssetReservationSchema.$columns
+  @column()
+  declare assetId: number
+  @column.dateTime({ autoCreate: true })
+  declare createdAt: DateTime
+  @column()
+  declare editor: string
+  @column({ isPrimary: true })
+  declare id: number
+}
+
 export class ZineAssetSchema extends BaseModel {
   static $columns = ['bytes', 'createdAt', 'id', 'mimeType', 'naturalHeight', 'naturalWidth', 'releasedAt', 'sha256', 'storageKey', 'userId'] as const
   $columns = ZineAssetSchema.$columns

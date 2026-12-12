@@ -1,4 +1,5 @@
 import { test } from '@japa/runner'
+import { urlFor } from '@adonisjs/core/services/url_builder'
 import app from '@adonisjs/core/services/app'
 import testUtils from '@adonisjs/core/services/test_utils'
 import drive from '@adonisjs/drive/services/main'
@@ -22,7 +23,7 @@ test.group('Manage image storage', (group) => {
         locale: 'es',
         more: 'Más opciones',
         remove: 'Eliminar',
-        shared: '10MB en otros fanzines también',
+        shared: '10MB también en uso',
       },
       {
         width: 521,
@@ -36,7 +37,7 @@ test.group('Manage image storage', (group) => {
         locale: 'pt-br',
         more: 'Mais opções',
         remove: 'Excluir',
-        shared: '10MB também usados em outros fanzines',
+        shared: '10MB também em uso',
       },
       {
         width: 761,
@@ -72,7 +73,7 @@ test.group('Manage image storage', (group) => {
       { width: 320, height: 568, button: '+ Photo' },
       { width: 1280, height: 800, button: 'Image' },
     ])
-    .run(async ({ browserContext, visit, route }, { width, height, button }) => {
+    .run(async ({ browserContext, visit, route, assert }, { width, height, button }) => {
       using disk = drive.fake('fs')
       const user = await UserFactory.create()
       await seedAssetsSummingToBytes(user, FREE_MAX_ASSET_BYTES_PER_USER)
@@ -109,9 +110,21 @@ test.group('Manage image storage', (group) => {
         .waitFor()
       await library.close()
       disk.assertExists(image.storageKey)
+      const upload = page.waitForResponse(
+        (response) => new URL(response.url()).pathname === urlFor.post('zine_assets.store').url
+      )
       await page.getByRole('button', { name: 'Retry cloud save', exact: true }).click()
       await page.assertText(status, 'Saved')
+      const uploaded = await upload
+      const { data } = (await uploaded.json()) as {
+        data: { sha256: string; bytes: { raw: number } }
+      }
+      const path = route('zine_draft_assets.show', { zine_id: draft.id, sha256: data.sha256 })
+      const reloaded = page.waitForResponse((response) => new URL(response.url()).pathname === path)
       await page.reload()
+      const persisted = await reloaded
+      assert.equal(persisted.status(), 200)
+      assert.lengthOf(await persisted.body(), data.bytes.raw)
       await page.assertText(status, 'Saved')
     })
 })

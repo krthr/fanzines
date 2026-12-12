@@ -7,23 +7,28 @@ export default class LibraryQuotaTransformer extends BaseTransformer<{
   usedBytes: number
   storage: Awaited<ReturnType<typeof ZineAsset.storageForUser>>
 }> {
+  #size(raw: number) {
+    return { raw, formatted: string.bytes.format(raw) ?? '0 B' }
+  }
+
   toObject() {
     const { usedZines, usedBytes, storage } = this.resource
-    const projects: Record<number, { reclaimable: string; shared: string | null }> = {}
+    const used = this.#size(usedBytes)
+    const projects: Record<number, { reclaimable: typeof used; shared: typeof used | null }> = {}
     let pending = null
     for (const row of storage) {
       if (row.zine_id === null) {
-        pending = string.bytes.format(row.exclusive)
+        pending = this.#size(row.exclusive)
         continue
       }
       projects[row.zine_id] = {
-        reclaimable: string.bytes.format(row.exclusive) ?? '0 B',
-        shared: row.shared ? string.bytes.format(row.shared) : null,
+        reclaimable: this.#size(row.exclusive),
+        shared: row.shared ? this.#size(row.shared) : null,
       }
     }
     return {
       usedZines,
-      usedBytes: { raw: usedBytes, formatted: string.bytes.format(usedBytes) ?? '0 B' },
+      usedBytes: used,
       projects,
       pending,
     }

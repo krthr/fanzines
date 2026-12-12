@@ -239,9 +239,9 @@ const planPeriodText = computed(() => {
 function storageSummary(id: number) {
   const usage = props.quota.projects[id]
   if (!usage) return t('zines.quota.noImages')
-  const freed = t('zines.quota.reclaimable', { size: usage.reclaimable })
+  const freed = t('zines.quota.reclaimable', { size: usage.reclaimable.formatted })
   if (!usage.shared) return freed
-  return `${freed} · ${t('zines.quota.shared', { size: usage.shared })}`
+  return `${freed} · ${t('zines.quota.shared', { size: usage.shared.formatted })}`
 }
 
 function openRename(zine: Data.Zine) {
@@ -415,8 +415,12 @@ function publicationBadge(zine: Data.Zine): { label: string; kind: string } {
       </div>
 
       <div v-if="quota.usedBytes.raw" class="storage-guide">
-        <p v-if="zines.data.length">{{ t('zines.quota.guide') }}</p>
-        <p v-if="quota.pending">{{ t('zines.quota.pending', { size: quota.pending }) }}</p>
+        <p v-if="zines.data.length && quota.usedBytes.raw !== quota.pending?.raw">
+          {{ t('zines.quota.guide') }}
+        </p>
+        <p v-if="quota.pending">
+          {{ t('zines.quota.pending', { size: quota.pending.formatted }) }}
+        </p>
       </div>
 
       <section

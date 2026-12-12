@@ -20,8 +20,9 @@ export async function library(email = 'quota@example.com') {
   const request = (path: string, method: string, body?: FormData) =>
     fetch(origin + path, { method, headers, body, redirect: 'manual' })
 
-  function upload(format: 'png' | 'jpeg' = 'png') {
+  function upload(format: 'png' | 'jpeg' = 'png', editor?: string) {
     const form = new FormData()
+    if (editor) form.append('uploadSession', editor)
     if (format === 'jpeg') {
       form.append(
         'file',
@@ -34,8 +35,10 @@ export async function library(email = 'quota@example.com') {
     return request(urlFor.post('zine_assets.store').url, 'POST', form)
   }
 
-  function save(hash?: string, id?: number, version = 1) {
+  function save(hash?: string, id?: number, version = 1, editor?: string, cover?: Blob) {
     const form = new FormData()
+    if (editor) form.append('uploadSession', editor)
+    if (cover) form.append('cover', cover, 'cover.png')
     form.append('document', JSON.stringify(createSampleZineDocument({ assetSha256: hash })))
     if (!id) return request(urlFor.post('zines.store').url, 'POST', form)
     form.append('expectedVersion', String(version))
@@ -70,8 +73,10 @@ export async function library(email = 'quota@example.com') {
     readImage: (id: number, sha256: string) =>
       request(urlFor('zine_draft_assets.show', { zine_id: id, sha256 }), 'GET'),
     destroy: (id: number) => request(urlFor.delete('zines.destroy', { id }).url, 'DELETE'),
-    publish: (id: number) =>
-      request(urlFor.post('zine_publications.store', { zine_id: id }).url, 'POST'),
+    publish: (id: number, body?: FormData) =>
+      request(urlFor.post('zine_publications.store', { zine_id: id }).url, 'POST', body),
+    unpublish: (id: number) =>
+      request(urlFor.delete('zine_publications.destroy', { zine_id: id }).url, 'DELETE'),
     duplicate: (id: number) => request(urlFor.post('zine_duplicates.store', { id }).url, 'POST'),
   }
 }

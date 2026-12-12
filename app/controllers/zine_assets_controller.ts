@@ -18,7 +18,7 @@ export default class ZineAssetsController {
     const user = auth.getUserOrFail()
     await bouncer.with(ZinePolicy).authorize('create')
 
-    const { file } = await request.validateUsing(uploadZineAssetValidator)
+    const { file, uploadSession } = await request.validateUsing(uploadZineAssetValidator)
     if (!file.tmpPath) {
       throw new InvalidZinePayloadException(i18n.t('zines.errors.uploadFailed'))
     }
@@ -31,7 +31,7 @@ export default class ZineAssetsController {
     const sha256 = image.sha256()
     const message = i18n.t('zines.errors.storageQuotaExceeded')
     const existing = await db.transaction((trx) =>
-      ZineAsset.prepareUpload(user, sha256, image.byteLength(), message, trx)
+      ZineAsset.prepareUpload(user, sha256, image.byteLength(), message, trx, uploadSession)
     )
     if (existing) return serialize(ZineAssetTransformer.transform(existing))
 
@@ -61,7 +61,8 @@ export default class ZineAssetsController {
         sha256,
         image.byteLength(),
         message,
-        trx
+        trx,
+        uploadSession
       )
       if (duplicate) {
         trx.after('commit', discardUpload)
@@ -80,6 +81,7 @@ export default class ZineAssetsController {
         },
         { client: trx }
       )
+      await createdAsset.reserve(trx, uploadSession)
       return { asset: createdAsset, created: true }
     })
 

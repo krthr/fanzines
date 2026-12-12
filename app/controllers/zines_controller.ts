@@ -148,12 +148,16 @@ export default class ZinesController {
         )
       }
 
-      parsed = await ZineAsset.verifyDocument(
+      const { verified, reactivated } = await ZineAsset.verifyDocument(
         user,
         parsed,
-        i18n.t('zines.errors.storageQuotaExceeded'),
-        trx
+        trx,
+        payload.uploadSession
       )
+      parsed = verified
+      if (reactivated) {
+        await ZineAsset.checkSpace(user, 0, i18n.t('zines.errors.storageQuotaExceeded'), trx)
+      }
       const created = await Zine.create(
         {
           userId: user.id,
@@ -273,12 +277,14 @@ export default class ZinesController {
         })
       }
 
-      parsed = await ZineAsset.verifyDocument(
+      const { verified, reactivated } = await ZineAsset.verifyDocument(
         user,
         parsed,
-        i18n.t('zines.errors.storageQuotaExceeded'),
-        trx
+        trx,
+        payload.uploadSession,
+        zine.document
       )
+      parsed = verified
       const updatedRows = await trx
         .from('zines')
         .where('id', zine.id)
@@ -310,6 +316,10 @@ export default class ZinesController {
         (hash) => !Object.hasOwn(parsed.toValue().assets, hash)
       )
       await ZineAsset.releaseUnused(user.id, removed, trx)
+      // An undo can replace an exclusive image at the cap. Charge only the final document.
+      if (reactivated) {
+        await ZineAsset.checkSpace(user, 0, i18n.t('zines.errors.storageQuotaExceeded'), trx)
+      }
 
       if (uploadedNewCoverKey && previousCoverKey && previousCoverKey !== uploadedNewCoverKey) {
         trx.after('commit', async () => {
