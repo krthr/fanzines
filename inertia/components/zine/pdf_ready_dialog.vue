@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { computed } from 'vue'
 import { useI18n } from '~/composables/use_i18n'
+import ExportError from '~/components/zine/export_error.vue'
 import FoldGuide from '~/components/zine/fold_guide.vue'
 import ZinePageRender from '~/components/zine/zine_page_render.vue'
 import { getPdfExportFilename, useZineExport } from '~/composables/use_zine_export'
@@ -31,6 +32,7 @@ const filename = computed(() => getPdfExportFilename(lastExportFormat.value))
 const socialSlideSize = computed(() => getSocialSlideSize(lastSocialAspect.value))
 const socialBackdropColor = computed(() => SOCIAL_CAROUSEL_BACKDROPS[lastSocialBackdrop.value])
 
+const showSuccess = computed(() => !exportError.value && !isExporting.value)
 const dialogTitle = computed(() => {
   if (isPrint.value) return t('editor.ready.dialogTitle')
   if (isSocial.value) return t('editor.ready.social.dialogTitle')
@@ -81,8 +83,8 @@ const calloutText = computed(() => {
 <template>
   <Modal
     v-model:open="open"
-    :title="dialogTitle"
-    :description="dialogDescription"
+    :title="showSuccess ? dialogTitle : t('editor.ready.downloadAgain')"
+    :description="showSuccess ? dialogDescription : undefined"
     overlay-class="pdf-ready-overlay"
     content-class="pdf-ready-content ed-light"
   >
@@ -115,10 +117,10 @@ const calloutText = computed(() => {
       </div>
 
       <div class="content">
-        <p class="sticker">
+        <p v-if="showSuccess" class="sticker">
           {{ stickerText }}
         </p>
-        <h2 class="title">
+        <h2 v-if="showSuccess" class="title">
           <span v-for="line in headingLines" :key="line">{{ line }}</span>
         </h2>
 
@@ -139,18 +141,17 @@ const calloutText = computed(() => {
           <li>{{ t('editor.ready.stepOpen') }}</li>
         </ol>
 
-        <p v-if="exportError" class="error" role="alert">
-          {{ exportError }}
-        </p>
+        <ExportError v-if="exportError" :message="exportError" />
 
         <div class="buttons">
           <button
             type="button"
             class="ed-btn-primary is-tall"
-            :disabled="isExporting"
+            :aria-disabled="isExporting"
+            :aria-busy="isExporting"
             @click="emit('download-again')"
           >
-            {{ t('editor.ready.downloadAgain') }}
+            {{ t(exportError ? 'editor.export.retry' : 'editor.ready.downloadAgain') }}
             <Icon
               :name="isExporting ? 'i-lucide-loader-circle' : 'i-lucide-download'"
               :class="{ 'ed-spinning': isExporting }"
@@ -439,17 +440,6 @@ const calloutText = computed(() => {
   font-size: 12px;
   font-weight: 600;
   line-height: 1;
-}
-
-.error {
-  margin: 0;
-  padding: 10px 12px;
-  border: 1px solid rgb(232 97 47 / 45%);
-  border-radius: 6px;
-  background: #fff5f0;
-  color: var(--mc-ink);
-  font-size: 13px;
-  line-height: 1.4;
 }
 
 .buttons {

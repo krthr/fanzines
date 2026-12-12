@@ -8,12 +8,14 @@ import { useZineExport } from '~/composables/use_zine_export'
 import { useFanzineFile } from '~/composables/use_fanzine_file'
 import { SOCIAL_CAROUSEL_BACKDROPS } from '~/utils/export_social'
 import type { SocialCarouselBackdrop } from '~/utils/zine_layout'
+import ExportError from '~/components/zine/export_error.vue'
 import ReviewFormats from '~/components/zine/review_formats.vue'
 import ZineToggle from '~/components/zine/zine_toggle.vue'
 import Icon from '~/components/ui/icon.vue'
 
 const props = defineProps<{
   downloadLabel?: string
+  downloadError?: string
   share?: { label: string; disabled: boolean }
 }>()
 
@@ -26,7 +28,7 @@ const { t } = useI18n()
 const { state } = useZineStore()
 const { filledPageIds, exportMode, digitalLayout, socialAspect, socialBackdrop } =
   useZineEditorView()
-const { isExporting, exportError } = useZineExport()
+const { isExporting } = useZineExport()
 const { isExportingFile, exportFanzine } = useFanzineFile()
 
 const BACKDROP_OPTIONS: ReadonlyArray<{ id: SocialCarouselBackdrop; color: string }> = [
@@ -216,16 +218,14 @@ const socialAspectHelp = computed(() => {
     </div>
 
     <div class="review-footer">
-      <p v-if="exportError" class="error" role="alert">
-        <Icon name="i-lucide-triangle-alert" aria-hidden="true" />
-        {{ exportError }}
-      </p>
+      <ExportError v-if="downloadError" :message="downloadError" />
 
       <button
         v-if="props.downloadLabel"
         type="button"
         class="ed-btn-primary download-btn"
-        :disabled="isExporting"
+        :aria-disabled="isExporting"
+        :aria-busy="isExporting"
         @click="emit('download')"
       >
         {{ downloadLabel }}
@@ -387,27 +387,6 @@ const socialAspectHelp = computed(() => {
   flex: none;
   width: 14px;
   height: 14px;
-}
-
-.error {
-  display: flex;
-  gap: 10px;
-  margin: 0;
-  padding: 12px;
-  border: 1px solid rgb(232 97 47 / 45%);
-  border-radius: 6px;
-  background: #fff5f0;
-  color: var(--mc-ink);
-  font-size: 13px;
-  line-height: 1.4;
-}
-
-.error .iconify {
-  flex: none;
-  width: 16px;
-  height: 16px;
-  margin-top: 1px;
-  color: var(--mc-accent-hover);
 }
 
 .review-footer {

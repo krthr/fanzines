@@ -1,4 +1,4 @@
-import { ref } from 'vue'
+import { computed, ref } from 'vue'
 import { useI18n } from '~/composables/use_i18n'
 import { retainSnapshotObjectUrls, useZineStore } from '~/composables/use_zine_store'
 import { useZineAnalytics } from '~/composables/use_zine_analytics'
@@ -36,12 +36,27 @@ const isExporting = ref(false)
 const lastExportFormat = ref<PdfExportFormat>('print_sheet')
 const lastSocialAspect = ref<SocialCarouselAspect>('4:5')
 const lastSocialBackdrop = ref<SocialCarouselBackdrop>('studio')
-const exportError = ref('')
+const failureKey = ref('')
+let exportContext = 0
+
+export async function loadPdfExporter() {
+  // WebKit can cache a failed static dependency of export_pdf. Load jsPDF directly
+  // so a transient network failure can be retried without reloading the draft.
+  await import('jspdf')
+  return import('~/utils/export_pdf')
+}
+
+function clearExportError() {
+  // A failure from a dismissed dialog or a replaced draft is no longer relevant.
+  exportContext++
+  failureKey.value = ''
+}
 
 export function useZineExport() {
   const { state, elementCount, captureSnapshot } = useZineStore()
   const { trackZineEvent, trackZineException } = useZineAnalytics()
   const { t } = useI18n()
+  const exportError = computed(() => (failureKey.value ? t(failureKey.value) : ''))
 
   function buildExportEventProperties(
     inputMethod: ExportInputMethod,
@@ -91,13 +106,16 @@ export function useZineExport() {
       backdrop: options.socialBackdrop ?? lastSocialBackdrop.value,
     }
 
-    exportError.value = ''
+    const context = exportContext
+    failureKey.value = ''
     isExporting.value = true
     const startedAt = performance.now()
     const eventProperties = buildExportEventProperties(inputMethod, format, socialOptions)
 
     trackZineEvent('zine_pdf_export_started', eventProperties)
 
+    let errorKey =
+      format === 'social_carousel' ? 'editor.export.socialFailed' : 'editor.export.failed'
     let releaseImages: (() => void) | undefined
     try {
       // The user can reset or edit the document while fonts, images or jsPDF load.
@@ -111,7 +129,9 @@ export function useZineExport() {
         lastSocialAspect.value = socialOptions.aspect
         lastSocialBackdrop.value = socialOptions.backdrop
       } else {
-        const { exportDigitalZinePdf, exportZinePdf } = await import('~/utils/export_pdf')
+        errorKey = 'editor.export.loadFailed'
+        const { exportDigitalZinePdf, exportZinePdf } = await loadPdfExporter()
+        errorKey = 'editor.export.failed'
 
         if (format === 'print_sheet') {
           await exportZinePdf(snapshot)
@@ -130,8 +150,7 @@ export function useZineExport() {
 
       return true
     } catch (error) {
-      exportError.value =
-        format === 'social_carousel' ? t('editor.export.socialFailed') : t('editor.export.failed')
+      if (context === exportContext) failureKey.value = errorKey
       trackZineEvent('zine_pdf_export_failed', {
         ...eventProperties,
         duration_ms: Math.round(performance.now() - startedAt),
@@ -156,6 +175,7 @@ export function useZineExport() {
     lastSocialAspect,
     lastSocialBackdrop,
     exportError,
+    clearExportError,
     exportPdf,
   }
 }

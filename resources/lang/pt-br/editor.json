@@ -624,8 +624,10 @@
     }
   },
   "export": {
-    "failed": "Não foi possível gerar o PDF. Confira as imagens enviadas e tente novamente.",
-    "socialFailed": "Não foi possível gerar o ZIP do carrossel. Confira as imagens enviadas e tente novamente."
+    "retry": "Tentar baixar de novo",
+    "loadFailed": "Não foi possível carregar as ferramentas de exportação. Confira sua conexão e tente novamente.",
+    "failed": "Não foi possível criar o PDF. Tente novamente ou escolha outro formato.",
+    "socialFailed": "Não foi possível criar o ZIP do carrossel. Tente novamente ou escolha outro formato."
   },
   "ready": {
     "title": "Seu fanzine\nestá pronto.",

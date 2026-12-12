@@ -624,8 +624,10 @@
     }
   },
   "export": {
-    "failed": "Impossible de générer le PDF. Vérifiez les images importées et réessayez.",
-    "socialFailed": "Impossible de générer le ZIP du carrousel. Vérifiez les images importées et réessayez."
+    "retry": "Réessayer",
+    "loadFailed": "Impossible de charger les outils d’export. Vérifiez votre connexion et réessayez.",
+    "failed": "Impossible de créer le PDF. Réessayez ou choisissez un autre format.",
+    "socialFailed": "Impossible de créer le ZIP du carrousel. Réessayez ou choisissez un autre format."
   },
   "ready": {
     "title": "Votre fanzine\nest prêt.",
