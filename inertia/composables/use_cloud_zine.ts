@@ -9,13 +9,8 @@ import {
   useZineStore,
 } from '~/composables/use_zine_store'
 import { useZineToast } from '~/composables/use_zine_toast'
-import type {
-  ZineAssetRecord,
-  ZineDocumentElement,
-  ZineDocumentPage,
-  ZineDocumentV1,
-} from '~/types/fanzine_file'
-import { PAGE_IDS, isFillableShapeElement, type PageStyle, type ZineState } from '~/types/zine'
+import type { ZineAssetRecord, ZineDocumentV1 } from '~/types/fanzine_file'
+import type { ZineState } from '~/types/zine'
 import {
   rewriteCloudAssetUrl,
   rewriteElementsImageSrcs,
@@ -34,7 +29,7 @@ import {
   resolveBrowserAssetBytes,
 } from '~/utils/fanzine_browser'
 import {
-  formatAssetRef,
+  buildZineDocumentFromState,
   getCanonicalAssetExtension,
   hydrateZineDocumentToState,
   sanitizeBasename,
@@ -43,7 +38,6 @@ import {
 import { triggerBlobDownload } from '~/utils/download'
 import { writeLocalDraft } from '~/utils/local_draft_idb'
 import { ensureZineFontsLoaded } from '~/utils/zine_fonts'
-import { PAGE_H, PAGE_W } from '~/utils/zine_layout'
 
 export type CloudSaveStatus = 'idle' | 'dirty' | 'saving' | 'saved' | 'error' | 'conflict'
 
@@ -314,94 +308,25 @@ export function useCloudZine() {
   }
 
   async function buildCloudDocumentPayload(snapshot: ZineState): Promise<ZineDocumentV1> {
-    const nowIso = new Date().toISOString()
-    const title = (snapshot.documentMeta?.title ?? '').trim().slice(0, 200)
-    const createdAt = snapshot.documentMeta?.createdAt ?? nowIso
-    const assetRecords: Record<string, ZineAssetRecord> = {}
-    const pages: ZineDocumentPage[] = []
-
-    for (const pageId of PAGE_IDS) {
-      const style: PageStyle = { ...snapshot.pageStyles[pageId] }
-      const elements: ZineDocumentElement[] = []
-      const ids = snapshot.pageElementIds[pageId] ?? []
-
-      for (const id of ids) {
-        const element = snapshot.elements[id]
-        if (!element) continue
-
-        if (element.type === 'image') {
-          const uploaded = await uploadLocalAsset(element.src)
-          const ext = getCanonicalAssetExtension(uploaded.mimeType)
-          const safeFileName = sanitizeBasename(element.fileName)
-          assetRecords[uploaded.sha256] = {
-            id: uploaded.sha256,
-            path: `assets/${uploaded.sha256}.${ext}`,
-            mimeType: uploaded.mimeType,
-            bytes: uploaded.bytes,
-            ...(uploaded.naturalWidth ? { naturalWidth: uploaded.naturalWidth } : {}),
-            ...(uploaded.naturalHeight ? { naturalHeight: uploaded.naturalHeight } : {}),
-            ...(safeFileName ? { fileName: safeFileName } : {}),
-          }
-          const copy = { ...element } as Record<string, unknown>
-          delete copy.pageId
-          elements.push({
-            ...(copy as Omit<typeof element, 'pageId'>),
-            src: formatAssetRef(uploaded.sha256),
-          })
-          continue
+    const { document } = await buildZineDocumentFromState(
+      snapshot,
+      async (src, meta) => {
+        const uploaded = await uploadLocalAsset(src)
+        const ext = getCanonicalAssetExtension(uploaded.mimeType)
+        const safeFileName = sanitizeBasename(meta.fileName)
+        return {
+          id: uploaded.sha256,
+          path: `assets/${uploaded.sha256}.${ext}`,
+          mimeType: uploaded.mimeType,
+          bytes: uploaded.bytes,
+          ...(uploaded.naturalWidth ? { naturalWidth: uploaded.naturalWidth } : {}),
+          ...(uploaded.naturalHeight ? { naturalHeight: uploaded.naturalHeight } : {}),
+          ...(safeFileName ? { fileName: safeFileName } : {}),
         }
-
-        if (isFillableShapeElement(element) && element.fillImage) {
-          const uploaded = await uploadLocalAsset(element.fillImage.src)
-          const ext = getCanonicalAssetExtension(uploaded.mimeType)
-          const safeFileName = sanitizeBasename(element.fillImage.fileName)
-          assetRecords[uploaded.sha256] = {
-            id: uploaded.sha256,
-            path: `assets/${uploaded.sha256}.${ext}`,
-            mimeType: uploaded.mimeType,
-            bytes: uploaded.bytes,
-            ...(uploaded.naturalWidth ? { naturalWidth: uploaded.naturalWidth } : {}),
-            ...(uploaded.naturalHeight ? { naturalHeight: uploaded.naturalHeight } : {}),
-            ...(safeFileName ? { fileName: safeFileName } : {}),
-          }
-          const copy = { ...element } as Record<string, unknown>
-          delete copy.pageId
-          elements.push({
-            ...(copy as Omit<typeof element, 'pageId'>),
-            fillImage: {
-              ...element.fillImage,
-              src: formatAssetRef(uploaded.sha256),
-            },
-          })
-          continue
-        }
-
-        const copy = { ...element } as Record<string, unknown>
-        delete copy.pageId
-        elements.push(copy as ZineDocumentElement)
-      }
-
-      pages.push({ id: pageId, style, elements })
-    }
-
-    return {
-      schemaVersion: 1,
-      format: 'mini-8',
-      paperSize: 'a4',
-      pageUnits: { width: PAGE_W, height: PAGE_H },
-      metadata: {
-        title,
-        createdAt,
-        updatedAt: nowIso,
-        locale: locale.value,
       },
-      print: {
-        guides: Boolean(snapshot.exportGuides),
-        safeMargins: snapshot.exportSafeMargins !== false,
-      },
-      pages,
-      assets: assetRecords,
-    }
+      { locale: locale.value }
+    )
+    return document
   }
 
   function updateBrowserUrlToDraft(zineId: number) {

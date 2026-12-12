@@ -22,6 +22,10 @@ export const deleteZineValidator = vine.create({
   locale: vine.enum(LOCALES.map(({ code }) => code)).optional(),
 })
 
+export const duplicateZineValidator = vine.create({
+  locale: vine.enum(LOCALES.map(({ code }) => code)).optional(),
+})
+
 export const createZineValidator = vine.create({
   uploadSession: vine.string().uuid().optional(),
   title: vine.string().trim().maxLength(MAX_TITLE_LENGTH).nullable().optional(),
@@ -43,6 +47,7 @@ export const updateZineValidator = vine.create({
   expectedVersion: vine.number().positive().withoutDecimals().optional(),
   title: vine.string().trim().maxLength(MAX_TITLE_LENGTH).nullable().optional(),
   locale: vine.string().trim().maxLength(10).nullable().optional(),
+  uiLocale: vine.enum(LOCALES.map(({ code }) => code)).optional(),
   document: vine
     .any()
     .use(fanzineDocumentRule())

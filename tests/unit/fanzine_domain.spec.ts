@@ -45,6 +45,42 @@ test.group('FanzineDocument', () => {
 
     assert.throws(() => FanzineDocument.parse(raw), /Unsupported zine schemaVersion/)
   })
+
+  test('normalizes metadata.locale when value is {label}')
+    .with([
+      { label: 'padded valid locale', input: '  es-ES  ', expected: 'es-ES' },
+      { label: 'longer than 10 characters', input: 'en-US-x-long', expected: null },
+      { label: 'blank whitespace', input: '   ', expected: null },
+    ])
+    .run(({ assert }, { input, expected }) => {
+      const raw = createSampleZineDocument()
+      raw.metadata.locale = input
+
+      assert.equal(FanzineDocument.parse(raw).locale(), expected)
+    })
+
+  test('rejects text elements with fontFamily longer than 120 characters', ({ assert }) => {
+    const raw = createSampleZineDocument()
+    raw.pages[0].elements.push({
+      id: 'bad-font',
+      type: 'text',
+      text: 'Hi',
+      fontFamily: 'F'.repeat(121),
+      fontSize: 36,
+      fontStyle: 'normal',
+      fill: '#0b0a09',
+      align: 'left',
+      lineHeight: 1.2,
+      x: 0,
+      y: 0,
+      width: 200,
+      height: 80,
+      rotation: 0,
+      opacity: 1,
+    })
+
+    assert.throws(() => FanzineDocument.parse(raw), /Invalid fontFamily/)
+  })
 })
 
 test.group('ImagePayload', () => {
@@ -104,6 +140,29 @@ test.group('ImagePayload', () => {
       () => ImagePayload.fromBytes(new Uint8Array(createAvifBytes())),
       /Could not verify image dimensions/
     )
+  })
+
+  test('rejects a deeply nested AVIF without overflowing the call stack', ({ assert }) => {
+    const ftyp = createAvifBytes()
+    const nestingDepth = 20_000
+    const ispeSize = 20
+    const bytes = new Uint8Array(ftyp.byteLength + nestingDepth * 8 + ispeSize)
+    const view = new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength)
+    bytes.set(ftyp, 0)
+
+    for (let i = 0; i < nestingDepth; i++) {
+      const boxOffset = ftyp.byteLength + i * 8
+      view.setUint32(boxOffset, (nestingDepth - i) * 8 + ispeSize, false)
+      bytes.set([0x69, 0x70, 0x72, 0x70], boxOffset + 4) // 'iprp'
+    }
+
+    const ispeOffset = ftyp.byteLength + nestingDepth * 8
+    view.setUint32(ispeOffset, ispeSize, false)
+    bytes.set([0x69, 0x73, 0x70, 0x65], ispeOffset + 4) // 'ispe'
+    view.setUint32(ispeOffset + 12, 64, false)
+    view.setUint32(ispeOffset + 16, 32, false)
+
+    assert.throws(() => ImagePayload.fromBytes(bytes), /Could not verify image dimensions/)
   })
 
   test('rejects a truncated JPEG whose dimensions cannot be verified', ({ assert }) => {

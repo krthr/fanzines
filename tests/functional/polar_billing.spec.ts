@@ -1232,4 +1232,368 @@ test.group('Polar.sh webhooks and entitlement sync', (group) => {
     assert.deepEqual(await res.json(), { received: true, applied: false })
     await db.assertCount('user_entitlements', 0)
   })
+
+  test('ignores delayed subscription.active arriving after a newer subscription.revoked', async ({
+    assert,
+    db,
+  }) => {
+    const fakePostHog = useFakePostHog()
+    const { user } = await signInTestUser(baseOrigin, 'stale-after-revoke@example.com')
+    const periodEndIso = DateTime.now().plus({ days: 365 }).toISO()!
+    const revokedAt = DateTime.utc(2026, 12, 12, 12, 5, 0)
+    const olderActiveAt = DateTime.utc(2026, 12, 12, 12, 0, 0)
+
+    const revokedBody = JSON.stringify({
+      type: 'subscription.revoked',
+      timestamp: revokedAt.toISO(),
+      data: {
+        id: 'sub_stale_after_revoke',
+        status: 'revoked',
+        customer_id: 'cst_stale_revoke',
+        product_id: billingConfig.products.annual,
+        current_period_end: periodEndIso,
+        cancel_at_period_end: false,
+        customer: { id: 'cst_stale_revoke', external_id: String(user.id) },
+      },
+    })
+
+    const revokedRes = await fetch(`${baseOrigin}${urlFor.post('receive_polar_webhook').url}`, {
+      method: 'POST',
+      headers: signPolarWebhookRequest(revokedBody, { webhookId: 'msg_revoke_newer_1' }),
+      body: revokedBody,
+    })
+    assert.equal(revokedRes.status, 202)
+    assert.deepEqual(await revokedRes.json(), { received: true, applied: true })
+
+    fakePostHog.events = []
+
+    const staleActiveBody = JSON.stringify({
+      type: 'subscription.active',
+      timestamp: olderActiveAt.toISO(),
+      data: {
+        id: 'sub_stale_after_revoke',
+        status: 'active',
+        customer_id: 'cst_stale_revoke',
+        product_id: billingConfig.products.annual,
+        current_period_end: periodEndIso,
+        cancel_at_period_end: false,
+        customer: { id: 'cst_stale_revoke', external_id: String(user.id) },
+      },
+    })
+
+    const staleRes = await fetch(`${baseOrigin}${urlFor.post('receive_polar_webhook').url}`, {
+      method: 'POST',
+      headers: signPolarWebhookRequest(staleActiveBody, { webhookId: 'msg_active_older_1' }),
+      body: staleActiveBody,
+    })
+
+    assert.equal(staleRes.status, 202)
+    assert.deepEqual(await staleRes.json(), { received: true, applied: false })
+
+    const entitlement = await UserEntitlement.forUser(user.id)
+    assert.equal(entitlement?.status, EntitlementStatus.EXPIRED)
+    assert.isFalse(entitlement?.hasActivePro())
+    assert.equal(entitlement?.lastWebhookEventAt?.toSeconds(), revokedAt.toSeconds())
+    await db.assertCount('billing_webhook_events', 2)
+    assert.isFalse(fakePostHog.events.some((event) => event.event === 'plan_upgraded'))
+  })
+
+  test('ignores delayed subscription.active arriving after a newer subscription.canceled', async ({
+    assert,
+    db,
+  }) => {
+    const { user } = await signInTestUser(baseOrigin, 'stale-after-cancel@example.com')
+    const periodEndIso = DateTime.now().plus({ days: 60 }).toISO()!
+    const canceledAt = DateTime.utc(2026, 12, 12, 12, 5, 0)
+    const olderActiveAt = DateTime.utc(2026, 12, 12, 12, 0, 0)
+
+    const canceledBody = JSON.stringify({
+      type: 'subscription.canceled',
+      timestamp: canceledAt.toISO(),
+      data: {
+        id: 'sub_stale_after_cancel',
+        status: 'canceled',
+        customer_id: 'cst_stale_cancel',
+        product_id: billingConfig.products.annual,
+        current_period_end: periodEndIso,
+        cancel_at_period_end: true,
+        customer: { id: 'cst_stale_cancel', external_id: String(user.id) },
+      },
+    })
+
+    const canceledRes = await fetch(`${baseOrigin}${urlFor.post('receive_polar_webhook').url}`, {
+      method: 'POST',
+      headers: signPolarWebhookRequest(canceledBody, { webhookId: 'msg_cancel_newer_1' }),
+      body: canceledBody,
+    })
+    assert.equal(canceledRes.status, 202)
+    assert.deepEqual(await canceledRes.json(), { received: true, applied: true })
+
+    const staleActiveBody = JSON.stringify({
+      type: 'subscription.active',
+      timestamp: olderActiveAt.toISO(),
+      data: {
+        id: 'sub_stale_after_cancel',
+        status: 'active',
+        customer_id: 'cst_stale_cancel',
+        product_id: billingConfig.products.annual,
+        current_period_end: periodEndIso,
+        cancel_at_period_end: false,
+        customer: { id: 'cst_stale_cancel', external_id: String(user.id) },
+      },
+    })
+
+    const staleRes = await fetch(`${baseOrigin}${urlFor.post('receive_polar_webhook').url}`, {
+      method: 'POST',
+      headers: signPolarWebhookRequest(staleActiveBody, { webhookId: 'msg_active_older_2' }),
+      body: staleActiveBody,
+    })
+
+    assert.equal(staleRes.status, 202)
+    assert.deepEqual(await staleRes.json(), { received: true, applied: false })
+
+    const entitlement = await UserEntitlement.forUser(user.id)
+    assert.equal(entitlement?.status, EntitlementStatus.CANCELED)
+    assert.isTrue(entitlement?.cancelAtPeriodEnd)
+    assert.equal(entitlement?.lastWebhookEventAt?.toSeconds(), canceledAt.toSeconds())
+    await db.assertCount('billing_webhook_events', 2)
+  })
+
+  test('applies newer subscription.uncanceled after cancellation and advances lastWebhookEventAt', async ({
+    assert,
+  }) => {
+    const { user } = await signInTestUser(baseOrigin, 'newer-uncancel@example.com')
+    const periodEndIso = DateTime.now().plus({ days: 60 }).toISO()!
+    const canceledAt = DateTime.utc(2026, 12, 12, 12, 5, 0)
+    const uncanceledAt = DateTime.utc(2026, 12, 12, 12, 10, 0)
+
+    const canceledBody = JSON.stringify({
+      type: 'subscription.canceled',
+      timestamp: canceledAt.toISO(),
+      data: {
+        id: 'sub_newer_uncancel',
+        status: 'canceled',
+        customer_id: 'cst_newer_uncancel',
+        product_id: billingConfig.products.annual,
+        current_period_end: periodEndIso,
+        cancel_at_period_end: true,
+        customer: { id: 'cst_newer_uncancel', external_id: String(user.id) },
+      },
+    })
+
+    const canceledRes = await fetch(`${baseOrigin}${urlFor.post('receive_polar_webhook').url}`, {
+      method: 'POST',
+      headers: signPolarWebhookRequest(canceledBody, { webhookId: 'msg_cancel_first_1' }),
+      body: canceledBody,
+    })
+    assert.equal(canceledRes.status, 202)
+
+    const uncanceledBody = JSON.stringify({
+      type: 'subscription.uncanceled',
+      timestamp: uncanceledAt.toISO(),
+      data: {
+        id: 'sub_newer_uncancel',
+        status: 'active',
+        customer_id: 'cst_newer_uncancel',
+        product_id: billingConfig.products.annual,
+        current_period_end: periodEndIso,
+        cancel_at_period_end: false,
+        customer: { id: 'cst_newer_uncancel', external_id: String(user.id) },
+      },
+    })
+
+    const uncanceledRes = await fetch(`${baseOrigin}${urlFor.post('receive_polar_webhook').url}`, {
+      method: 'POST',
+      headers: signPolarWebhookRequest(uncanceledBody, { webhookId: 'msg_uncancel_newer_1' }),
+      body: uncanceledBody,
+    })
+
+    assert.equal(uncanceledRes.status, 202)
+    assert.deepEqual(await uncanceledRes.json(), { received: true, applied: true })
+
+    const entitlement = await UserEntitlement.forUser(user.id)
+    assert.equal(entitlement?.status, EntitlementStatus.ACTIVE)
+    assert.isFalse(entitlement?.cancelAtPeriodEnd)
+    assert.isTrue(entitlement?.hasActivePro())
+    assert.equal(entitlement?.lastWebhookEventAt?.toSeconds(), uncanceledAt.toSeconds())
+  })
+
+  test('applies a same-second subscription transition when event timestamps are equal', async ({
+    assert,
+  }) => {
+    const { user } = await signInTestUser(baseOrigin, 'same-second@example.com')
+    const periodEndIso = DateTime.now().plus({ days: 60 }).toISO()!
+    const eventTime = DateTime.utc(2026, 12, 12, 12, 5, 0)
+
+    const activeBody = JSON.stringify({
+      type: 'subscription.active',
+      timestamp: eventTime.toISO(),
+      data: {
+        id: 'sub_same_second',
+        status: 'active',
+        customer_id: 'cst_same_second',
+        product_id: billingConfig.products.annual,
+        current_period_end: periodEndIso,
+        cancel_at_period_end: false,
+        customer: { id: 'cst_same_second', external_id: String(user.id) },
+      },
+    })
+
+    const activeRes = await fetch(`${baseOrigin}${urlFor.post('receive_polar_webhook').url}`, {
+      method: 'POST',
+      headers: signPolarWebhookRequest(activeBody, { webhookId: 'msg_same_sec_active' }),
+      body: activeBody,
+    })
+    assert.equal(activeRes.status, 202)
+
+    const canceledBody = JSON.stringify({
+      type: 'subscription.canceled',
+      timestamp: eventTime.toISO(),
+      data: {
+        id: 'sub_same_second',
+        status: 'canceled',
+        customer_id: 'cst_same_second',
+        product_id: billingConfig.products.annual,
+        current_period_end: periodEndIso,
+        cancel_at_period_end: true,
+        customer: { id: 'cst_same_second', external_id: String(user.id) },
+      },
+    })
+
+    const canceledRes = await fetch(`${baseOrigin}${urlFor.post('receive_polar_webhook').url}`, {
+      method: 'POST',
+      headers: signPolarWebhookRequest(canceledBody, { webhookId: 'msg_same_sec_canceled' }),
+      body: canceledBody,
+    })
+
+    assert.equal(canceledRes.status, 202)
+    assert.deepEqual(await canceledRes.json(), { received: true, applied: true })
+
+    const entitlement = await UserEntitlement.forUser(user.id)
+    assert.equal(entitlement?.status, EntitlementStatus.CANCELED)
+    assert.isTrue(entitlement?.cancelAtPeriodEnd)
+    assert.equal(entitlement?.lastWebhookEventAt?.toSeconds(), eventTime.toSeconds())
+  })
+
+  test('handles malformed webhook timestamps safely without clearing lastWebhookEventAt', async ({
+    assert,
+  }) => {
+    const { user } = await signInTestUser(baseOrigin, 'bad-timestamp@example.com')
+    const periodEndIso = DateTime.now().plus({ days: 60 }).toISO()!
+    const activeAt = DateTime.utc(2026, 12, 12, 12, 5, 0)
+
+    const activeBody = JSON.stringify({
+      type: 'subscription.active',
+      timestamp: activeAt.toISO(),
+      data: {
+        id: 'sub_bad_timestamp',
+        status: 'active',
+        customer_id: 'cst_bad_timestamp',
+        product_id: billingConfig.products.annual,
+        current_period_end: periodEndIso,
+        cancel_at_period_end: false,
+        customer: { id: 'cst_bad_timestamp', external_id: String(user.id) },
+      },
+    })
+
+    const activeRes = await fetch(`${baseOrigin}${urlFor.post('receive_polar_webhook').url}`, {
+      method: 'POST',
+      headers: signPolarWebhookRequest(activeBody, { webhookId: 'msg_valid_ts_1' }),
+      body: activeBody,
+    })
+    assert.equal(activeRes.status, 202)
+
+    const invalidTsBody = JSON.stringify({
+      type: 'subscription.canceled',
+      timestamp: 'not-a-valid-timestamp',
+      data: {
+        id: 'sub_bad_timestamp',
+        status: 'canceled',
+        customer_id: 'cst_bad_timestamp',
+        product_id: billingConfig.products.annual,
+        current_period_end: periodEndIso,
+        cancel_at_period_end: true,
+        customer: { id: 'cst_bad_timestamp', external_id: String(user.id) },
+      },
+    })
+
+    const invalidTsRes = await fetch(`${baseOrigin}${urlFor.post('receive_polar_webhook').url}`, {
+      method: 'POST',
+      headers: signPolarWebhookRequest(invalidTsBody, { webhookId: 'msg_invalid_ts_1' }),
+      body: invalidTsBody,
+    })
+
+    assert.equal(invalidTsRes.status, 202)
+    assert.deepEqual(await invalidTsRes.json(), { received: true, applied: true })
+
+    const entitlement = await UserEntitlement.forUser(user.id)
+    assert.equal(entitlement?.status, EntitlementStatus.CANCELED)
+    assert.isTrue(entitlement?.cancelAtPeriodEnd)
+    assert.equal(entitlement?.lastWebhookEventAt?.toSeconds(), activeAt.toSeconds())
+  })
+
+  test('ignores delayed subscription.active arriving earlier in the same second after subscription.revoked', async ({
+    assert,
+    db,
+  }) => {
+    const fakePostHog = useFakePostHog()
+    const { user } = await signInTestUser(baseOrigin, 'subsecond-stale@example.com')
+    const periodEndIso = DateTime.now().plus({ days: 365 }).toISO()!
+    const revokedAt = DateTime.fromISO('2026-12-12T12:05:00.800Z', { zone: 'utc' })
+    const olderActiveAt = DateTime.fromISO('2026-12-12T12:05:00.200Z', { zone: 'utc' })
+
+    const revokedBody = JSON.stringify({
+      type: 'subscription.revoked',
+      timestamp: revokedAt.toISO(),
+      data: {
+        id: 'sub_subsecond_stale',
+        status: 'revoked',
+        customer_id: 'cst_subsecond_stale',
+        product_id: billingConfig.products.annual,
+        current_period_end: periodEndIso,
+        cancel_at_period_end: false,
+        customer: { id: 'cst_subsecond_stale', external_id: String(user.id) },
+      },
+    })
+
+    const revokedRes = await fetch(`${baseOrigin}${urlFor.post('receive_polar_webhook').url}`, {
+      method: 'POST',
+      headers: signPolarWebhookRequest(revokedBody, { webhookId: 'msg_subsec_revoke_1' }),
+      body: revokedBody,
+    })
+    assert.equal(revokedRes.status, 202)
+    assert.deepEqual(await revokedRes.json(), { received: true, applied: true })
+
+    fakePostHog.events = []
+
+    const staleActiveBody = JSON.stringify({
+      type: 'subscription.active',
+      timestamp: olderActiveAt.toISO(),
+      data: {
+        id: 'sub_subsecond_stale',
+        status: 'active',
+        customer_id: 'cst_subsecond_stale',
+        product_id: billingConfig.products.annual,
+        current_period_end: periodEndIso,
+        cancel_at_period_end: false,
+        customer: { id: 'cst_subsecond_stale', external_id: String(user.id) },
+      },
+    })
+
+    const staleRes = await fetch(`${baseOrigin}${urlFor.post('receive_polar_webhook').url}`, {
+      method: 'POST',
+      headers: signPolarWebhookRequest(staleActiveBody, { webhookId: 'msg_subsec_active_1' }),
+      body: staleActiveBody,
+    })
+
+    assert.equal(staleRes.status, 202)
+    assert.deepEqual(await staleRes.json(), { received: true, applied: false })
+
+    const entitlement = await UserEntitlement.forUser(user.id)
+    assert.equal(entitlement?.status, EntitlementStatus.EXPIRED)
+    assert.isFalse(entitlement?.hasActivePro())
+    assert.equal(entitlement?.lastWebhookEventAt?.toMillis(), revokedAt.toMillis())
+    await db.assertCount('billing_webhook_events', 2)
+    assert.isFalse(fakePostHog.events.some((event) => event.event === 'plan_upgraded'))
+  })
 })

@@ -20,6 +20,43 @@ export default class UserEntitlement extends UserEntitlementSchema {
   })
   declare cancelAtPeriodEnd: boolean
 
+  @column({
+    prepare: (value: DateTime | null | undefined): string | null => {
+      if (!value) {
+        return null
+      }
+
+      return value.toUTC().toISO()
+    },
+    consume: (value: unknown): DateTime | null => {
+      if (!value) {
+        return null
+      }
+
+      if (DateTime.isDateTime(value)) {
+        return value.isValid ? value.toUTC() : null
+      }
+
+      if (value instanceof Date) {
+        const parsed = DateTime.fromJSDate(value, { zone: 'utc' })
+        return parsed.isValid ? parsed : null
+      }
+
+      if (typeof value !== 'string') {
+        return null
+      }
+
+      const iso = DateTime.fromISO(value, { zone: 'utc' })
+      if (iso.isValid) {
+        return iso
+      }
+
+      const sql = DateTime.fromSQL(value, { zone: 'utc' })
+      return sql.isValid ? sql : null
+    },
+  })
+  declare lastWebhookEventAt: DateTime | null
+
   @belongsTo(() => User)
   declare user: BelongsTo<typeof User>
 
@@ -43,6 +80,7 @@ export default class UserEntitlement extends UserEntitlementSchema {
     entitlement.providerOrderId = null
     entitlement.currentPeriodEnd = null
     entitlement.cancelAtPeriodEnd = false
+    entitlement.lastWebhookEventAt = null
     return entitlement
   }
 

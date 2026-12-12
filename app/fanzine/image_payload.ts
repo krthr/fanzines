@@ -8,17 +8,11 @@ import {
   MAX_SINGLE_ASSET_BYTES,
   type AllowedAssetMimeType,
 } from '#values/zine_limits'
-
-const MIME_TO_EXT: Record<AllowedAssetMimeType, string> = {
-  'image/png': 'png',
-  'image/jpeg': 'jpg',
-  'image/webp': 'webp',
-  'image/gif': 'gif',
-  'image/avif': 'avif',
-}
+import { ASSET_MIME_TO_EXT, detectImageMime } from '../../shared/fanzine/image_mime.js'
 
 const PNG_METADATA_CHUNKS = new Set(['eXIf', 'tEXt', 'zTXt', 'iTXt'])
 const WEBP_METADATA_CHUNKS = new Set(['EXIF', 'XMP '])
+const MAX_AVIF_BOX_DEPTH = 16
 
 export default class ImagePayload {
   readonly #bytes: Uint8Array
@@ -54,7 +48,7 @@ export default class ImagePayload {
       throw new InvalidZinePayloadException('Image exceeds the allowed size limit or is empty')
     }
 
-    const mimeType = ImagePayload.#detectMime(rawBytes)
+    const mimeType = detectImageMime(rawBytes)
     if (!mimeType || !allowedMimeTypes.includes(mimeType)) {
       throw new InvalidZinePayloadException('Unsupported or invalid raster image format')
     }
@@ -105,7 +99,7 @@ export default class ImagePayload {
   }
 
   extension(): string {
-    return MIME_TO_EXT[this.#mimeType]
+    return ASSET_MIME_TO_EXT[this.#mimeType]
   }
 
   bytes(): Uint8Array {
@@ -126,58 +120,6 @@ export default class ImagePayload {
       result += String.fromCharCode(bytes[i])
     }
     return result
-  }
-
-  static #detectMime(bytes: Uint8Array): AllowedAssetMimeType | null {
-    if (bytes.byteLength < 12) return null
-
-    if (
-      bytes[0] === 0x89 &&
-      bytes[1] === 0x50 &&
-      bytes[2] === 0x4e &&
-      bytes[3] === 0x47 &&
-      bytes[4] === 0x0d &&
-      bytes[5] === 0x0a &&
-      bytes[6] === 0x1a &&
-      bytes[7] === 0x0a
-    ) {
-      return 'image/png'
-    }
-
-    if (bytes[0] === 0xff && bytes[1] === 0xd8 && bytes[2] === 0xff) {
-      return 'image/jpeg'
-    }
-
-    if (
-      ImagePayload.#readAscii(bytes, 0, 4) === 'RIFF' &&
-      ImagePayload.#readAscii(bytes, 8, 4) === 'WEBP'
-    ) {
-      return 'image/webp'
-    }
-
-    const gifHeader = ImagePayload.#readAscii(bytes, 0, 6)
-    if (gifHeader === 'GIF87a' || gifHeader === 'GIF89a') {
-      return 'image/gif'
-    }
-
-    if (bytes.byteLength >= 16 && ImagePayload.#readAscii(bytes, 4, 4) === 'ftyp') {
-      const view = new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength)
-      const boxSize = Math.min(view.getUint32(0, false), bytes.byteLength)
-      if (boxSize >= 16) {
-        const majorBrand = ImagePayload.#readAscii(bytes, 8, 4)
-        if (majorBrand === 'avif' || majorBrand === 'avis') {
-          return 'image/avif'
-        }
-        for (let offset = 16; offset + 4 <= boxSize; offset += 4) {
-          const brand = ImagePayload.#readAscii(bytes, offset, 4)
-          if (brand === 'avif' || brand === 'avis') {
-            return 'image/avif'
-          }
-        }
-      }
-    }
-
-    return null
   }
 
   static #readDimensions(
@@ -273,7 +215,15 @@ export default class ImagePayload {
     bytes: Uint8Array,
     view: DataView
   ): { width: number; height: number } | null {
-    const findMaxIspe = (start: number, end: number): { width: number; height: number } | null => {
+    const findMaxIspe = (
+      start: number,
+      end: number,
+      depth = 0
+    ): { width: number; height: number } | null => {
+      if (depth > MAX_AVIF_BOX_DEPTH) {
+        return null
+      }
+
       let best: { width: number; height: number } | null = null
       let offset = start
 
@@ -292,7 +242,7 @@ export default class ImagePayload {
           boxSize = end - offset
         }
 
-        if (boxSize < headerSize || offset + boxSize > end) break
+        if (!Number.isSafeInteger(boxSize) || boxSize < headerSize || boxSize > end - offset) break
         const bodyStart = offset + headerSize
         const boxEnd = offset + boxSize
 
@@ -311,7 +261,7 @@ export default class ImagePayload {
             }
           }
         } else if (boxType === 'meta' && bodyStart + 4 <= boxEnd) {
-          const nested = findMaxIspe(bodyStart + 4, boxEnd)
+          const nested = findMaxIspe(bodyStart + 4, boxEnd, depth + 1)
           if (nested) {
             if (nested.width === 0 || nested.height === 0) return nested
             best = best
@@ -322,7 +272,7 @@ export default class ImagePayload {
               : nested
           }
         } else if (boxType === 'iprp' || boxType === 'ipco') {
-          const nested = findMaxIspe(bodyStart, boxEnd)
+          const nested = findMaxIspe(bodyStart, boxEnd, depth + 1)
           if (nested) {
             if (nested.width === 0 || nested.height === 0) return nested
             best = best
@@ -340,7 +290,7 @@ export default class ImagePayload {
       return best
     }
 
-    return findMaxIspe(0, bytes.byteLength)
+    return findMaxIspe(0, bytes.byteLength, 0)
   }
 
   // Losslessly strips APP1 (EXIF/GPS/XMP), APP13 (IPTC), and COM segments from JPEG.

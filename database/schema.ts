@@ -86,7 +86,7 @@ export class SocialIdentitySchema extends BaseModel {
 }
 
 export class UserEntitlementSchema extends BaseModel {
-  static $columns = ['billingKind', 'cancelAtPeriodEnd', 'createdAt', 'currentPeriodEnd', 'id', 'plan', 'provider', 'providerCustomerId', 'providerOrderId', 'providerSubscriptionId', 'status', 'updatedAt', 'userId'] as const
+  static $columns = ['billingKind', 'cancelAtPeriodEnd', 'createdAt', 'currentPeriodEnd', 'id', 'lastWebhookEventAt', 'plan', 'provider', 'providerCustomerId', 'providerOrderId', 'providerSubscriptionId', 'status', 'updatedAt', 'userId'] as const
   $columns = UserEntitlementSchema.$columns
   @column()
   declare billingKind: BillingKind | null
@@ -98,6 +98,8 @@ export class UserEntitlementSchema extends BaseModel {
   declare currentPeriodEnd: DateTime | null
   @column({ isPrimary: true })
   declare id: number
+  @column.dateTime()
+  declare lastWebhookEventAt: DateTime | null
   @column()
   declare plan: UserPlan
   @column()

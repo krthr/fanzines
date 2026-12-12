@@ -236,12 +236,17 @@ export async function signInTestUser(baseOrigin: string, email: string) {
   return { user, headers }
 }
 
-export async function createDraftZineForUser(user: User, title: string) {
+export async function createDraftZineForUser(
+  user: User,
+  title: string,
+  options: { locale?: string | null } = {}
+) {
+  const locale = options.locale === undefined ? 'en' : options.locale
   const document = createSampleZineDocument({ title })
   return Zine.create({
     userId: user.id,
     title,
-    locale: 'en',
+    locale,
     schemaVersion: document.schemaVersion,
     format: document.format,
     paperSize: document.paperSize,

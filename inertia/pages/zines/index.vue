@@ -256,7 +256,7 @@ function openDelete(zine: Data.Zine) {
 function duplicateZine(zine: Data.Zine) {
   router.post(
     { route: 'zine_duplicates.store', routeParams: { id: zine.id } },
-    {},
+    { locale: locale.value },
     { preserveScroll: true }
   )
 }
@@ -627,6 +627,7 @@ function publicationBadge(zine: Data.Zine): { label: string; kind: string } {
         :options="{ preserveScroll: true }"
         @success="renameTarget = null"
       >
+        <input type="hidden" name="uiLocale" :value="locale" />
         <h3 class="modal-heading">{{ t('zines.renameModal.title') }}</h3>
         <label for="rename-zine-title" class="modal-label">{{
           t('zines.renameModal.label')

@@ -17,11 +17,13 @@ import {
 import {
   FanzineFileError,
   buildFanzineFilename,
+  buildZineDocumentFromState,
   buildZineFilename,
   detectImageMime,
   hasNonDefaultJpegOrientation,
   hydrateZineDocumentToState,
   isFanzineFile,
+  migrateZineDocument,
   packFanzineArchive,
   serializeZineStateToDocument,
   unpackFanzineArchive,
@@ -958,5 +960,132 @@ test.group('fanzine_format', () => {
 
     assert.isTrue(hasNonDefaultJpegOrientation(buildExifJpeg(6)))
     assert.isFalse(hasNonDefaultJpegOrientation(buildExifJpeg(1)))
+  })
+
+  test('drops metadata.locale longer than 10 characters and trims valid locales', ({ assert }) => {
+    const base = {
+      schemaVersion: 1,
+      format: 'mini-8',
+      paperSize: 'a4',
+      pages: [],
+      assets: {},
+    }
+
+    const kept = migrateZineDocument({ ...base, metadata: { title: 'Test', locale: '  pt-BR  ' } })
+    assert.equal(kept.document.metadata.locale, 'pt-BR')
+
+    const dropped = migrateZineDocument({
+      ...base,
+      metadata: { title: 'Test', locale: 'en-US-x-long' },
+    })
+    assert.isUndefined(dropped.document.metadata.locale)
+
+    const blank = migrateZineDocument({ ...base, metadata: { title: 'Test', locale: '   ' } })
+    assert.isUndefined(blank.document.metadata.locale)
+  })
+
+  test('rejects text elements whose fontFamily exceeds 120 characters', ({ assert }) => {
+    const doc = {
+      schemaVersion: 1,
+      format: 'mini-8',
+      paperSize: 'a4',
+      pages: [
+        {
+          id: 'front-cover',
+          elements: [
+            {
+              id: 't-long-font',
+              type: 'text',
+              x: 0,
+              y: 0,
+              width: 200,
+              height: 80,
+              rotation: 0,
+              opacity: 1,
+              text: 'Hello',
+              fontFamily: 'F'.repeat(121),
+              fontSize: 32,
+              fontStyle: 'normal',
+              fill: '#0b0a09',
+              align: 'left',
+              lineHeight: 1.2,
+            },
+          ],
+        },
+      ],
+      assets: {},
+    }
+
+    try {
+      migrateZineDocument(doc)
+      assert.fail('Expected INVALID_DOCUMENT for oversized fontFamily')
+    } catch (error) {
+      assert.instanceOf(error, FanzineFileError)
+      assert.equal((error as FanzineFileError).code, 'INVALID_DOCUMENT')
+    }
+  })
+
+  test('serializes state with a custom asset resolver for cloud saves', async ({ assert }) => {
+    const state = createRichZineState()
+    const uploadedShaA = '1'.repeat(64)
+    const uploadedShaB = '2'.repeat(64)
+    const resolvedSrcs: string[] = []
+
+    const { document, elementCount } = await buildZineDocumentFromState(
+      state,
+      async (src, meta) => {
+        resolvedSrcs.push(src)
+        const id = src.includes('user-photo') ? uploadedShaA : uploadedShaB
+        const mimeType = id === uploadedShaA ? 'image/png' : 'image/webp'
+        const ext = id === uploadedShaA ? 'png' : 'webp'
+        return {
+          id,
+          path: `assets/${id}.${ext}`,
+          mimeType,
+          bytes: 1234,
+          ...(meta.naturalWidth ? { naturalWidth: meta.naturalWidth } : {}),
+          ...(meta.naturalHeight ? { naturalHeight: meta.naturalHeight } : {}),
+          ...(meta.fileName ? { fileName: meta.fileName } : {}),
+        }
+      },
+      { locale: 'es', updatedAt: '2026-06-16T12:00:00.000Z' }
+    )
+
+    assert.equal(elementCount, 6)
+    assert.deepEqual(resolvedSrcs, [
+      'blob:https://fanzines.app/user-photo-1',
+      'blob:https://fanzines.app/user-photo-duplicate',
+      '/images/templates/photo-sunlit.webp',
+    ])
+    assert.equal(document.metadata.locale, 'es')
+    assert.deepEqual(Object.keys(document.assets).sort(), [uploadedShaA, uploadedShaB])
+
+    const coverImage = document.pages[0].elements[0]
+    assert.equal(coverImage.type, 'image')
+    assert.notProperty(coverImage, 'pageId')
+    if (coverImage.type === 'image') {
+      assert.equal(coverImage.src, `asset://${uploadedShaA}`)
+    }
+
+    const p1Rect = document.pages[1].elements[0]
+    assert.equal(p1Rect.type, 'rect')
+    if (p1Rect.type === 'rect') {
+      assert.equal(p1Rect.fillImage?.src, `asset://${uploadedShaA}`)
+    }
+  })
+
+  test('detects AVIF from compatible brands even on non-zero byteOffset views', ({ assert }) => {
+    const padded = new Uint8Array(28)
+    // 4-byte prefix + 24-byte ftyp box with majorBrand "mif1" and compatible brand "avif"
+    padded.set(
+      [
+        0, 0, 0, 24, 0x66, 0x74, 0x79, 0x70, 0x6d, 0x69, 0x66, 0x31, 0, 0, 0, 0, 0x6d, 0x69, 0x61,
+        0x66, 0x61, 0x76, 0x69, 0x66,
+      ],
+      4
+    )
+    const slice = padded.subarray(4)
+
+    assert.equal(detectImageMime(slice), 'image/avif')
   })
 })

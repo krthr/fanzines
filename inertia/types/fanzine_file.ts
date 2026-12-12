@@ -1,26 +1,32 @@
 import type { PageId, PageStyle, ZineDocumentMeta, ZineElement } from './zine.js'
+import {
+  ALLOWED_ASSET_MIME_TYPES,
+  type AllowedAssetMimeType,
+} from '../../shared/fanzine/image_mime.js'
+import {
+  FANZINE_SCHEMA_VERSION,
+  ZINE_FORMATS,
+  ZINE_PAPER_SIZES,
+  type ZineAssetRecord,
+  type ZineFormat,
+  type ZinePaperSize,
+} from '../../shared/fanzine/document.js'
+
+export {
+  ALLOWED_ASSET_MIME_TYPES,
+  FANZINE_SCHEMA_VERSION,
+  ZINE_FORMATS,
+  ZINE_PAPER_SIZES,
+  type AllowedAssetMimeType,
+  type ZineAssetRecord,
+  type ZineFormat,
+  type ZinePaperSize,
+}
 
 export const FANZINE_CONTAINER_VERSION = 1 as const
-export const FANZINE_SCHEMA_VERSION = 1 as const
 export const FANZINE_MIME_TYPE = 'application/vnd.fanzines+zip' as const
 export const FANZINE_EXTENSION = '.fanzine' as const
 export const FANZINE_DEFAULT_FILENAME = 'fanzine.fanzine' as const
-
-export const ZINE_FORMATS = ['mini-8'] as const
-export type ZineFormat = (typeof ZINE_FORMATS)[number]
-
-export const ZINE_PAPER_SIZES = ['a4'] as const
-export type ZinePaperSize = (typeof ZINE_PAPER_SIZES)[number]
-
-export const ALLOWED_ASSET_MIME_TYPES = [
-  'image/png',
-  'image/jpeg',
-  'image/webp',
-  'image/gif',
-  'image/avif',
-] as const
-
-export type AllowedAssetMimeType = (typeof ALLOWED_ASSET_MIME_TYPES)[number]
 
 export const MAX_FANZINE_ARCHIVE_BYTES = 100 * 1024 * 1024
 export const MAX_FANZINE_UNCOMPRESSED_BYTES = 150 * 1024 * 1024
@@ -47,16 +53,6 @@ export type FanzineManifestV1 = {
   assetCount: number
   createdAt: string
   updatedAt: string
-}
-
-export type ZineAssetRecord = {
-  id: string
-  path: string
-  mimeType: AllowedAssetMimeType
-  bytes: number
-  naturalWidth?: number
-  naturalHeight?: number
-  fileName?: string
 }
 
 type DistributiveOmit<T, K extends PropertyKey> = T extends unknown ? Omit<T, K> : never

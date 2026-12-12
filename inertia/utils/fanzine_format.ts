@@ -1,32 +1,30 @@
 import {
+  MAX_ZINE_LOCALE_LENGTH,
+  MAX_ZINE_TITLE_LENGTH,
+  ZINE_ASSET_PATH_PATTERN,
+  ZineDocumentParseError,
+  formatAssetRef,
+  parseAssetRef,
+  parseZineDocumentV1,
+  sanitizeBasename,
+} from '../../shared/fanzine/document.js'
+import { ASSET_MIME_TO_EXT, detectImageMime } from '../../shared/fanzine/image_mime.js'
+import {
   DEFAULT_PAGE_STYLE,
-  DEFAULT_RISOGRAPH_COLOR,
   FONT_OPTIONS,
-  IMAGE_FILTERS,
-  NO_PAINT,
   PAGE_IDS,
   PAGE_TEXTURES,
-  PATTERN_KINDS,
   isFillableShapeElement,
-  type CircleElement,
   type FillableShapeElement,
   type FontOption,
   type ImageElement,
-  type ImageFilter,
-  type LineElement,
   type PageId,
   type PageStyle,
-  type PageTexture,
-  type PatternElement,
-  type PatternKind,
-  type RectElement,
   type ShapeImageFill,
-  type TextElement,
   type ZineElement,
   type ZineState,
 } from '../types/zine.js'
 import {
-  ALLOWED_ASSET_MIME_TYPES,
   FANZINE_CONTAINER_VERSION,
   FANZINE_DEFAULT_FILENAME,
   FANZINE_EXTENSION,
@@ -67,50 +65,17 @@ import {
   type ZipWriteEntry,
 } from './zip.js'
 
+export { detectImageMime, formatAssetRef, parseAssetRef, sanitizeBasename }
+
 const textEncoder = new TextEncoder()
 const textDecoder = new TextDecoder('utf-8', { fatal: true })
 
-const ASSET_REF_PREFIX = 'asset://'
-const ASSET_REF_PATTERN = /^asset:\/\/([0-9a-f]{64})$/
-const ASSET_PATH_PATTERN = /^assets\/([0-9a-f]{64})\.(png|jpg|jpeg|webp|gif|avif)$/
 const PREVIEW_PATH_PATTERN = /^preview\/cover\.(webp|png)$/
-const MAX_TEXT_LENGTH = 50_000
-const MAX_TITLE_LENGTH = 200
-const MAX_FILENAME_LENGTH = 255
-const MAX_ELEMENT_COORD = 100_000
-const MAX_ELEMENT_SIZE = 20_000
-const MAX_PATTERN_SIZE = 5_000
-const MAX_PATTERN_SPACING = 5_000
-const MAX_FONT_SIZE = 2_000
-const MAX_LINE_HEIGHT = 20
-const MAX_STROKE_WIDTH = 1_000
-const PAGE_UNITS_TOLERANCE = 1
 
 const FONT_SET = new Set<string>(FONT_OPTIONS)
-const PAGE_ID_SET = new Set<string>(PAGE_IDS)
 const PAGE_TEXTURE_SET = new Set<string>(PAGE_TEXTURES)
-const IMAGE_FILTER_SET = new Set<string>(IMAGE_FILTERS)
-const PATTERN_KIND_SET = new Set<string>(PATTERN_KINDS)
-const ALLOWED_MIME_SET = new Set<string>(ALLOWED_ASSET_MIME_TYPES)
 const ZINE_FORMAT_SET = new Set<string>(ZINE_FORMATS)
 const ZINE_PAPER_SIZE_SET = new Set<string>(ZINE_PAPER_SIZES)
-
-const MIME_TO_EXT: Record<AllowedAssetMimeType, string> = {
-  'image/png': 'png',
-  'image/jpeg': 'jpg',
-  'image/webp': 'webp',
-  'image/gif': 'gif',
-  'image/avif': 'avif',
-}
-
-const EXT_TO_MIME: Record<string, AllowedAssetMimeType> = {
-  png: 'image/png',
-  jpg: 'image/jpeg',
-  jpeg: 'image/jpeg',
-  webp: 'image/webp',
-  gif: 'image/gif',
-  avif: 'image/avif',
-}
 
 export class FanzineFileError extends Error {
   readonly code: FanzineFileErrorCode
@@ -157,87 +122,6 @@ export function buildFanzineFilename(
   fallbackFilename: string = FANZINE_DEFAULT_FILENAME
 ): string {
   return buildZineFilename(title, FANZINE_EXTENSION, fallbackFilename)
-}
-
-export function sanitizeBasename(rawName?: string): string | undefined {
-  if (!rawName) return undefined
-
-  const base = rawName.split(/[\\/]/).pop()?.trim() ?? ''
-  if (!base) return undefined
-
-  let cleaned = ''
-  for (let i = 0; i < base.length && cleaned.length < MAX_FILENAME_LENGTH; i++) {
-    const code = base.charCodeAt(i)
-    if (code >= 0x20 && code !== 0x7f) {
-      cleaned += base[i]
-    }
-  }
-  return cleaned || undefined
-}
-
-function readAscii(bytes: Uint8Array, start: number, length: number): string {
-  let result = ''
-  for (let i = start; i < start + length; i++) {
-    result += String.fromCharCode(bytes[i])
-  }
-  return result
-}
-
-// Sniffs binary magic bytes so MIME type never trusts filenames or HTTP headers.
-export function detectImageMime(bytes: Uint8Array): AllowedAssetMimeType | null {
-  if (bytes.byteLength < 12) {
-    return null
-  }
-
-  // PNG: 89 50 4E 47 0D 0A 1A 0A
-  if (
-    bytes[0] === 0x89 &&
-    bytes[1] === 0x50 &&
-    bytes[2] === 0x4e &&
-    bytes[3] === 0x47 &&
-    bytes[4] === 0x0d &&
-    bytes[5] === 0x0a &&
-    bytes[6] === 0x1a &&
-    bytes[7] === 0x0a
-  ) {
-    return 'image/png'
-  }
-
-  // JPEG: FF D8 FF
-  if (bytes[0] === 0xff && bytes[1] === 0xd8 && bytes[2] === 0xff) {
-    return 'image/jpeg'
-  }
-
-  // WebP: RIFF....WEBP
-  if (readAscii(bytes, 0, 4) === 'RIFF' && readAscii(bytes, 8, 4) === 'WEBP') {
-    return 'image/webp'
-  }
-
-  // GIF: GIF87a / GIF89a
-  const gifHeader = readAscii(bytes, 0, 6)
-  if (gifHeader === 'GIF87a' || gifHeader === 'GIF89a') {
-    return 'image/gif'
-  }
-
-  // AVIF: ISO BMFF ftyp box with avif or avis brand
-  if (bytes.byteLength >= 16 && readAscii(bytes, 4, 4) === 'ftyp') {
-    const view = new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength)
-    const boxSize = Math.min(view.getUint32(0, false), bytes.byteLength)
-    if (boxSize >= 16) {
-      const majorBrand = readAscii(bytes, 8, 4)
-      if (majorBrand === 'avif' || majorBrand === 'avis') {
-        return 'image/avif'
-      }
-      for (let offset = 16; offset + 4 <= boxSize; offset += 4) {
-        const brand = readAscii(bytes, offset, 4)
-        if (brand === 'avif' || brand === 'avis') {
-          return 'image/avif'
-        }
-      }
-    }
-  }
-
-  return null
 }
 
 export function hasNonDefaultJpegOrientation(bytes: Uint8Array): boolean {
@@ -302,25 +186,24 @@ export function hasNonDefaultJpegOrientation(bytes: Uint8Array): boolean {
 }
 
 export function getCanonicalAssetExtension(mimeType: AllowedAssetMimeType): string {
-  return MIME_TO_EXT[mimeType]
-}
-
-export function formatAssetRef(assetId: string): string {
-  return `${ASSET_REF_PREFIX}${assetId}`
-}
-
-export function parseAssetRef(src: string): string | null {
-  const match = ASSET_REF_PATTERN.exec(src)
-  return match ? match[1] : null
+  return ASSET_MIME_TO_EXT[mimeType]
 }
 
 export type AssetSourceResolver = (src: string) => Promise<Uint8Array<ArrayBuffer>>
 
-export type SerializeZineDocumentOptions = {
+export type ZineStateAssetResolver = (
+  src: string,
+  meta: { naturalWidth?: number; naturalHeight?: number; fileName?: string }
+) => Promise<ZineAssetRecord>
+
+export type BuildZineDocumentOptions = {
   title?: string
   createdAt?: string | null
   updatedAt?: string
   locale?: string
+}
+
+export type SerializeZineDocumentOptions = BuildZineDocumentOptions & {
   preview?: FanzinePreviewData | null
 }
 
@@ -337,66 +220,29 @@ function omitPageId<T extends ZineElement>(element: T): Omit<T, 'pageId'> {
   return copy
 }
 
-export async function serializeZineStateToDocument(
+export async function buildZineDocumentFromState(
   state: ZineState,
-  resolveAssetBytes: AssetSourceResolver,
-  options: SerializeZineDocumentOptions = {}
-): Promise<SerializedFanzinePackage> {
+  resolveAsset: ZineStateAssetResolver,
+  options: BuildZineDocumentOptions = {}
+): Promise<{ document: ZineDocumentV1; elementCount: number }> {
   const nowIso = options.updatedAt ?? new Date().toISOString()
-  const title = (options.title ?? state.documentMeta?.title ?? '').trim().slice(0, MAX_TITLE_LENGTH)
+  const title = (options.title ?? state.documentMeta?.title ?? '')
+    .trim()
+    .slice(0, MAX_ZINE_TITLE_LENGTH)
   const createdAt = options.createdAt ?? state.documentMeta?.createdAt ?? nowIso
+  const rawLocale = typeof options.locale === 'string' ? options.locale.trim() : ''
 
-  const srcToAssetId = new Map<string, string>()
   const assetRecords: Record<string, ZineAssetRecord> = {}
-  const assetBinaries = new Map<string, FanzineAssetData>()
 
   async function registerImageAsset(
     src: string,
     meta: { naturalWidth?: number; naturalHeight?: number; fileName?: string }
   ): Promise<string> {
-    const existingId = srcToAssetId.get(src)
-    if (existingId) {
-      return formatAssetRef(existingId)
+    const record = await resolveAsset(src, meta)
+    if (!Object.hasOwn(assetRecords, record.id)) {
+      assetRecords[record.id] = record
     }
-
-    const rawBytes = await resolveAssetBytes(src)
-    if (rawBytes.byteLength === 0 || rawBytes.byteLength > MAX_FANZINE_ASSET_BYTES) {
-      throw new FanzineFileError('INVALID_ASSET', 'Image asset exceeds allowed size or is empty')
-    }
-
-    const mimeType = detectImageMime(rawBytes)
-    if (!mimeType) {
-      throw new FanzineFileError('INVALID_ASSET', 'Unsupported or invalid image asset format')
-    }
-
-    const assetId = await sha256Hex(rawBytes)
-    srcToAssetId.set(src, assetId)
-
-    if (!assetBinaries.has(assetId)) {
-      const ext = getCanonicalAssetExtension(mimeType)
-      const path = `assets/${assetId}.${ext}`
-      assetBinaries.set(assetId, {
-        id: assetId,
-        path,
-        mimeType,
-        bytes: rawBytes,
-      })
-
-      const record: ZineAssetRecord = {
-        id: assetId,
-        path,
-        mimeType,
-        bytes: rawBytes.byteLength,
-      }
-      if (meta.naturalWidth && meta.naturalWidth > 0) record.naturalWidth = meta.naturalWidth
-      if (meta.naturalHeight && meta.naturalHeight > 0) record.naturalHeight = meta.naturalHeight
-      const safeFileName = sanitizeBasename(meta.fileName)
-      if (safeFileName) record.fileName = safeFileName
-
-      assetRecords[assetId] = record
-    }
-
-    return formatAssetRef(assetId)
+    return formatAssetRef(record.id)
   }
 
   const pages: ZineDocumentPage[] = []
@@ -486,7 +332,9 @@ export async function serializeZineStateToDocument(
       title,
       createdAt,
       updatedAt: nowIso,
-      ...(options.locale ? { locale: options.locale } : {}),
+      ...(rawLocale.length > 0 && rawLocale.length <= MAX_ZINE_LOCALE_LENGTH
+        ? { locale: rawLocale }
+        : {}),
     },
     print: {
       guides: Boolean(state.exportGuides),
@@ -496,6 +344,66 @@ export async function serializeZineStateToDocument(
     assets: assetRecords,
   }
 
+  return { document, elementCount }
+}
+
+export async function serializeZineStateToDocument(
+  state: ZineState,
+  resolveAssetBytes: AssetSourceResolver,
+  options: SerializeZineDocumentOptions = {}
+): Promise<SerializedFanzinePackage> {
+  const srcToRecord = new Map<string, ZineAssetRecord>()
+  const assetBinaries = new Map<string, FanzineAssetData>()
+
+  const { document, elementCount } = await buildZineDocumentFromState(
+    state,
+    async (src, meta) => {
+      const existing = srcToRecord.get(src)
+      if (existing) {
+        return existing
+      }
+
+      const rawBytes = await resolveAssetBytes(src)
+      if (rawBytes.byteLength === 0 || rawBytes.byteLength > MAX_FANZINE_ASSET_BYTES) {
+        throw new FanzineFileError('INVALID_ASSET', 'Image asset exceeds allowed size or is empty')
+      }
+
+      const mimeType = detectImageMime(rawBytes)
+      if (!mimeType) {
+        throw new FanzineFileError('INVALID_ASSET', 'Unsupported or invalid image asset format')
+      }
+
+      const assetId = await sha256Hex(rawBytes)
+      const ext = getCanonicalAssetExtension(mimeType)
+      const path = `assets/${assetId}.${ext}`
+
+      if (!assetBinaries.has(assetId)) {
+        assetBinaries.set(assetId, {
+          id: assetId,
+          path,
+          mimeType,
+          bytes: rawBytes,
+        })
+      }
+
+      const safeFileName = sanitizeBasename(meta.fileName)
+      const record: ZineAssetRecord = {
+        id: assetId,
+        path,
+        mimeType,
+        bytes: rawBytes.byteLength,
+        ...(meta.naturalWidth && meta.naturalWidth > 0 ? { naturalWidth: meta.naturalWidth } : {}),
+        ...(meta.naturalHeight && meta.naturalHeight > 0
+          ? { naturalHeight: meta.naturalHeight }
+          : {}),
+        ...(safeFileName ? { fileName: safeFileName } : {}),
+      }
+      srcToRecord.set(src, record)
+      return record
+    },
+    options
+  )
+
   const preview = options.preview ?? null
   const manifest: FanzineManifestV1 = {
     containerVersion: FANZINE_CONTAINER_VERSION,
@@ -504,14 +412,14 @@ export async function serializeZineStateToDocument(
     app: { name: 'fanzines.app' },
     entry: 'zine.json',
     preview: preview ? preview.path : null,
-    title,
+    title: document.metadata.title,
     format: document.format,
     paperSize: document.paperSize,
-    pageCount: pages.length,
+    pageCount: document.pages.length,
     elementCount,
     assetCount: assetBinaries.size,
-    createdAt,
-    updatedAt: nowIso,
+    createdAt: document.metadata.createdAt,
+    updatedAt: document.metadata.updatedAt,
   }
 
   return {
@@ -565,18 +473,6 @@ function isPlainRecord(value: unknown): value is Record<string, unknown> {
   }
   const proto = Object.getPrototypeOf(value)
   return proto === Object.prototype || proto === null
-}
-
-function isFiniteNumber(value: unknown): value is number {
-  return typeof value === 'number' && Number.isFinite(value)
-}
-
-function isPositiveNumber(value: unknown): value is number {
-  return isFiniteNumber(value) && value > 0
-}
-
-function isNonNegativeNumber(value: unknown): value is number {
-  return isFiniteNumber(value) && value >= 0
 }
 
 function parseJsonBytes(
@@ -640,7 +536,7 @@ function parseManifest(raw: unknown): FanzineManifestV1 {
     app: { name: 'fanzines.app' },
     entry: 'zine.json',
     preview,
-    title: typeof raw.title === 'string' ? raw.title.trim().slice(0, MAX_TITLE_LENGTH) : '',
+    title: typeof raw.title === 'string' ? raw.title.trim().slice(0, MAX_ZINE_TITLE_LENGTH) : '',
     format: format as ZineFormat,
     paperSize: paperSize as ZinePaperSize,
     pageCount:
@@ -671,506 +567,37 @@ function addUniqueWarning(
   warnings.push(warning)
 }
 
-function parsePaint(value: unknown, allowTransparent: boolean): string | null {
-  if (typeof value !== 'string') return null
-  if (allowTransparent && value === NO_PAINT) return NO_PAINT
-  return parseHex(value)
-}
-
-function parseOptionalFilter(
-  rawFilter: unknown,
-  warnings: FanzineImportWarning[],
-  seenWarnings: Set<string>
-): ImageFilter | undefined {
-  if (rawFilter === undefined) return undefined
-  if (typeof rawFilter !== 'string') {
-    throw new FanzineFileError('INVALID_DOCUMENT', 'Invalid image filter value')
-  }
-  if (IMAGE_FILTER_SET.has(rawFilter)) {
-    return rawFilter as ImageFilter
-  }
-
-  addUniqueWarning(warnings, seenWarnings, { code: 'UNKNOWN_FILTER', value: rawFilter })
-  return 'none'
-}
-
-function parseOptionalRisographColor(rawColor: unknown): string | undefined {
-  if (rawColor === undefined) return undefined
-  if (typeof rawColor !== 'string') {
-    throw new FanzineFileError('INVALID_DOCUMENT', 'Invalid risographColor value')
-  }
-  return parseHex(rawColor) ?? DEFAULT_RISOGRAPH_COLOR
-}
-
-function parseShapeImageFill(
-  raw: unknown,
-  referencedAssetIds: Set<string>,
-  warnings: FanzineImportWarning[],
-  seenWarnings: Set<string>
-): ShapeImageFill {
-  if (!isPlainRecord(raw)) {
-    throw new FanzineFileError('INVALID_DOCUMENT', 'Shape fillImage must be an object')
-  }
-
-  if (typeof raw.src !== 'string') {
-    throw new FanzineFileError('INVALID_DOCUMENT', 'Shape fillImage.src must be a string')
-  }
-
-  const assetId = parseAssetRef(raw.src)
-  if (!assetId) {
-    throw new FanzineFileError('INVALID_DOCUMENT', 'Shape fillImage.src must be an asset:// ref')
-  }
-  referencedAssetIds.add(assetId)
-
-  if (!isPositiveNumber(raw.naturalWidth) || !isPositiveNumber(raw.naturalHeight)) {
-    throw new FanzineFileError(
-      'INVALID_DOCUMENT',
-      'Shape fillImage dimensions must be positive numbers'
-    )
-  }
-
-  const filter = parseOptionalFilter(raw.filter, warnings, seenWarnings)
-  const risographColor = parseOptionalRisographColor(raw.risographColor)
-  const fileName = typeof raw.fileName === 'string' ? sanitizeBasename(raw.fileName) : undefined
-
-  return {
-    src: formatAssetRef(assetId),
-    naturalWidth: raw.naturalWidth,
-    naturalHeight: raw.naturalHeight,
-    ...(fileName ? { fileName } : {}),
-    ...(filter ? { filter } : {}),
-    ...(risographColor ? { risographColor } : {}),
-  }
-}
-
-function parseElement(
-  raw: unknown,
-  referencedAssetIds: Set<string>,
-  warnings: FanzineImportWarning[],
-  seenWarnings: Set<string>
-): ZineDocumentElement {
-  if (!isPlainRecord(raw)) {
-    throw new FanzineFileError('INVALID_DOCUMENT', 'Page element must be an object')
-  }
-
-  if (typeof raw.id !== 'string' || raw.id.trim().length === 0 || raw.id.length > 128) {
-    throw new FanzineFileError('INVALID_DOCUMENT', 'Element id must be a non-empty string')
-  }
-
-  if (
-    !isFiniteNumber(raw.x) ||
-    !isFiniteNumber(raw.y) ||
-    !isNonNegativeNumber(raw.width) ||
-    !isNonNegativeNumber(raw.height) ||
-    !isFiniteNumber(raw.rotation) ||
-    !isFiniteNumber(raw.opacity) ||
-    Math.abs(raw.x) > MAX_ELEMENT_COORD ||
-    Math.abs(raw.y) > MAX_ELEMENT_COORD ||
-    raw.width > MAX_ELEMENT_SIZE ||
-    raw.height > MAX_ELEMENT_SIZE
-  ) {
-    throw new FanzineFileError('INVALID_DOCUMENT', `Invalid geometry for element ${raw.id}`)
-  }
-
-  const base = {
-    id: raw.id,
-    x: raw.x,
-    y: raw.y,
-    width: raw.width,
-    height: raw.height,
-    rotation: raw.rotation,
-    opacity: Math.min(Math.max(raw.opacity, 0), 1),
-  }
-
-  switch (raw.type) {
-    case 'text': {
-      if (typeof raw.text !== 'string' || raw.text.length > MAX_TEXT_LENGTH) {
-        throw new FanzineFileError('INVALID_DOCUMENT', `Invalid text content on ${raw.id}`)
-      }
-      if (typeof raw.fontFamily !== 'string' || raw.fontFamily.trim().length === 0) {
-        throw new FanzineFileError('INVALID_DOCUMENT', `Invalid fontFamily on ${raw.id}`)
-      }
-      let fontFamily: FontOption = DEFAULT_TEXT_FONT
-      if (FONT_SET.has(raw.fontFamily)) {
-        fontFamily = raw.fontFamily as FontOption
-      } else {
-        addUniqueWarning(warnings, seenWarnings, { code: 'UNKNOWN_FONT', value: raw.fontFamily })
-      }
-
-      if (
-        !isPositiveNumber(raw.fontSize) ||
-        raw.fontSize > MAX_FONT_SIZE ||
-        !isPositiveNumber(raw.lineHeight) ||
-        raw.lineHeight > MAX_LINE_HEIGHT
-      ) {
-        throw new FanzineFileError('INVALID_DOCUMENT', `Invalid font metrics on ${raw.id}`)
-      }
-
-      if (raw.fontStyle !== 'normal' && raw.fontStyle !== 'bold' && raw.fontStyle !== 'italic') {
-        throw new FanzineFileError('INVALID_DOCUMENT', `Invalid fontStyle on ${raw.id}`)
-      }
-
-      if (raw.align !== 'left' && raw.align !== 'center' && raw.align !== 'right') {
-        throw new FanzineFileError('INVALID_DOCUMENT', `Invalid align on ${raw.id}`)
-      }
-
-      const fill = parsePaint(raw.fill, false)
-      if (!fill) {
-        throw new FanzineFileError('INVALID_DOCUMENT', `Invalid text fill color on ${raw.id}`)
-      }
-
-      const element: Omit<TextElement, 'pageId'> = {
-        ...base,
-        type: 'text',
-        text: raw.text,
-        fontFamily,
-        fontSize: raw.fontSize,
-        fontStyle: raw.fontStyle,
-        fill,
-        align: raw.align,
-        lineHeight: raw.lineHeight,
-      }
-      return element
-    }
-
-    case 'image': {
-      if (typeof raw.src !== 'string') {
-        throw new FanzineFileError('INVALID_DOCUMENT', `Missing image src on ${raw.id}`)
-      }
-      const assetId = parseAssetRef(raw.src)
-      if (!assetId) {
-        throw new FanzineFileError(
-          'INVALID_DOCUMENT',
-          `Image src must be an asset:// ref on ${raw.id}`
-        )
-      }
-      referencedAssetIds.add(assetId)
-
-      if (!isPositiveNumber(raw.naturalWidth) || !isPositiveNumber(raw.naturalHeight)) {
-        throw new FanzineFileError('INVALID_DOCUMENT', `Invalid image dimensions on ${raw.id}`)
-      }
-
-      const filter = parseOptionalFilter(raw.filter, warnings, seenWarnings)
-      const risographColor = parseOptionalRisographColor(raw.risographColor)
-      const fileName = typeof raw.fileName === 'string' ? sanitizeBasename(raw.fileName) : undefined
-
-      const element: Omit<ImageElement, 'pageId'> = {
-        ...base,
-        type: 'image',
-        src: formatAssetRef(assetId),
-        naturalWidth: raw.naturalWidth,
-        naturalHeight: raw.naturalHeight,
-        ...(fileName ? { fileName } : {}),
-        ...(filter ? { filter } : {}),
-        ...(risographColor ? { risographColor } : {}),
-      }
-      return element
-    }
-
-    case 'rect':
-    case 'circle': {
-      const fill = parsePaint(raw.fill, true)
-      const stroke = parsePaint(raw.stroke, true)
-      if (
-        !fill ||
-        !stroke ||
-        !isNonNegativeNumber(raw.strokeWidth) ||
-        raw.strokeWidth > MAX_STROKE_WIDTH
-      ) {
-        throw new FanzineFileError('INVALID_DOCUMENT', `Invalid shape paint on ${raw.id}`)
-      }
-
-      const fillImage =
-        raw.fillImage !== undefined
-          ? parseShapeImageFill(raw.fillImage, referencedAssetIds, warnings, seenWarnings)
-          : undefined
-
-      const element: Omit<RectElement | CircleElement, 'pageId'> = {
-        ...base,
-        type: raw.type,
-        fill,
-        stroke,
-        strokeWidth: raw.strokeWidth,
-        ...(fillImage ? { fillImage } : {}),
-      }
-      return element
-    }
-
-    case 'line': {
-      const stroke = parsePaint(raw.stroke, false)
-      if (!stroke || !isNonNegativeNumber(raw.strokeWidth) || raw.strokeWidth > MAX_STROKE_WIDTH) {
-        throw new FanzineFileError('INVALID_DOCUMENT', `Invalid line stroke on ${raw.id}`)
-      }
-
-      let dash: LineElement['dash']
-      if (raw.dash !== undefined) {
-        if (raw.dash === 'dashed' || raw.dash === 'dotted') {
-          dash = raw.dash
-        } else if (typeof raw.dash === 'string') {
-          addUniqueWarning(warnings, seenWarnings, { code: 'UNKNOWN_LINE_DASH', value: raw.dash })
-        } else {
-          throw new FanzineFileError('INVALID_DOCUMENT', `Invalid line dash on ${raw.id}`)
-        }
-      }
-
-      const element: Omit<LineElement, 'pageId'> = {
-        ...base,
-        type: 'line',
-        stroke,
-        strokeWidth: raw.strokeWidth,
-        ...(dash ? { dash } : {}),
-      }
-      return element
-    }
-
-    case 'pattern': {
-      if (typeof raw.pattern !== 'string' || !PATTERN_KIND_SET.has(raw.pattern)) {
-        throw new FanzineFileError('INVALID_DOCUMENT', `Invalid pattern kind on ${raw.id}`)
-      }
-      if (base.width > MAX_PATTERN_SIZE || base.height > MAX_PATTERN_SIZE) {
-        throw new FanzineFileError(
-          'INVALID_DOCUMENT',
-          `Pattern dimensions exceed safe limit on ${raw.id}`
-        )
-      }
-      const stroke = parsePaint(raw.stroke, false)
-      if (
-        !stroke ||
-        !isPositiveNumber(raw.spacing) ||
-        raw.spacing > MAX_PATTERN_SPACING ||
-        !isNonNegativeNumber(raw.strokeWidth) ||
-        raw.strokeWidth > MAX_STROKE_WIDTH
-      ) {
-        throw new FanzineFileError('INVALID_DOCUMENT', `Invalid pattern geometry on ${raw.id}`)
-      }
-
-      const element: Omit<PatternElement, 'pageId'> = {
-        ...base,
-        type: 'pattern',
-        pattern: raw.pattern as PatternKind,
-        spacing: raw.spacing,
-        stroke,
-        strokeWidth: raw.strokeWidth,
-      }
-      return element
-    }
-
-    default:
-      throw new FanzineFileError('INVALID_DOCUMENT', `Unsupported element type on ${raw.id}`)
-  }
-}
-
-function parseZineDocumentV1(
-  raw: Record<string, unknown>,
-  warnings: FanzineImportWarning[],
-  seenWarnings: Set<string>
-): { document: ZineDocumentV1; referencedAssetIds: Set<string> } {
-  const format = raw.format
-  if (typeof format !== 'string' || !ZINE_FORMAT_SET.has(format)) {
-    throw new FanzineFileError('UNSUPPORTED_FORMAT', `Unsupported zine format: ${String(format)}`)
-  }
-
-  const paperSize = raw.paperSize
-  if (typeof paperSize !== 'string' || !ZINE_PAPER_SIZE_SET.has(paperSize)) {
-    throw new FanzineFileError('UNSUPPORTED_FORMAT', `Unsupported paper size: ${String(paperSize)}`)
-  }
-
-  let pageUnits = { width: PAGE_W, height: PAGE_H }
-  if (raw.pageUnits !== undefined) {
-    if (
-      !isPlainRecord(raw.pageUnits) ||
-      !isPositiveNumber(raw.pageUnits.width) ||
-      !isPositiveNumber(raw.pageUnits.height)
-    ) {
-      throw new FanzineFileError('INVALID_DOCUMENT', 'Invalid pageUnits in zine.json')
-    }
-    if (
-      Math.abs(raw.pageUnits.width - PAGE_W) > PAGE_UNITS_TOLERANCE ||
-      Math.abs(raw.pageUnits.height - PAGE_H) > PAGE_UNITS_TOLERANCE
-    ) {
-      throw new FanzineFileError('UNSUPPORTED_FORMAT', 'Unsupported pageUnits dimensions')
-    }
-    pageUnits = { width: raw.pageUnits.width, height: raw.pageUnits.height }
-  }
-
-  const nowIso = new Date().toISOString()
-  const rawMeta = isPlainRecord(raw.metadata) ? raw.metadata : {}
-  const metadata = {
-    title: typeof rawMeta.title === 'string' ? rawMeta.title.trim().slice(0, MAX_TITLE_LENGTH) : '',
-    createdAt:
-      typeof rawMeta.createdAt === 'string' && rawMeta.createdAt ? rawMeta.createdAt : nowIso,
-    updatedAt:
-      typeof rawMeta.updatedAt === 'string' && rawMeta.updatedAt ? rawMeta.updatedAt : nowIso,
-    ...(typeof rawMeta.locale === 'string' && rawMeta.locale ? { locale: rawMeta.locale } : {}),
-  }
-
-  const rawPrint = isPlainRecord(raw.print) ? raw.print : {}
-  const print = {
-    guides: typeof rawPrint.guides === 'boolean' ? rawPrint.guides : true,
-    safeMargins: typeof rawPrint.safeMargins === 'boolean' ? rawPrint.safeMargins : true,
-  }
-
-  if (!Array.isArray(raw.pages)) {
-    throw new FanzineFileError('INVALID_DOCUMENT', 'zine.json pages must be an array')
-  }
-
-  const referencedAssetIds = new Set<string>()
-  const parsedPagesById = new Map<PageId, ZineDocumentPage>()
-  let totalElements = 0
-
-  for (const rawPage of raw.pages) {
-    if (!isPlainRecord(rawPage) || typeof rawPage.id !== 'string' || !PAGE_ID_SET.has(rawPage.id)) {
-      throw new FanzineFileError('INVALID_DOCUMENT', 'Invalid page id in zine.json')
-    }
-
-    const pageId = rawPage.id as PageId
-    if (parsedPagesById.has(pageId)) {
-      throw new FanzineFileError('INVALID_DOCUMENT', `Duplicate page id ${pageId} in zine.json`)
-    }
-
-    let style: PageStyle = { ...DEFAULT_PAGE_STYLE }
-    if (rawPage.style !== undefined) {
-      if (!isPlainRecord(rawPage.style)) {
-        throw new FanzineFileError('INVALID_DOCUMENT', `Invalid page style on ${pageId}`)
-      }
-      const bg =
-        rawPage.style.backgroundColor === undefined
-          ? DEFAULT_PAGE_STYLE.backgroundColor
-          : parsePaint(rawPage.style.backgroundColor, false)
-      if (!bg) {
-        throw new FanzineFileError('INVALID_DOCUMENT', `Invalid backgroundColor on ${pageId}`)
-      }
-
-      let texture: PageTexture = DEFAULT_PAGE_STYLE.texture
-      if (rawPage.style.texture !== undefined) {
-        if (typeof rawPage.style.texture !== 'string') {
-          throw new FanzineFileError('INVALID_DOCUMENT', `Invalid texture on ${pageId}`)
-        }
-        if (PAGE_TEXTURE_SET.has(rawPage.style.texture)) {
-          texture = rawPage.style.texture as PageTexture
-        } else {
-          addUniqueWarning(warnings, seenWarnings, {
-            code: 'UNKNOWN_TEXTURE',
-            value: rawPage.style.texture,
-          })
-        }
-      }
-
-      style = { backgroundColor: bg, texture }
-    }
-
-    if (!Array.isArray(rawPage.elements)) {
-      throw new FanzineFileError('INVALID_DOCUMENT', `Page ${pageId} elements must be an array`)
-    }
-
-    const elements: ZineDocumentElement[] = []
-    for (const rawElement of rawPage.elements) {
-      totalElements += 1
-      if (totalElements > MAX_FANZINE_ELEMENT_COUNT) {
-        throw new FanzineFileError(
-          'INVALID_DOCUMENT',
-          `Document exceeds maximum of ${MAX_FANZINE_ELEMENT_COUNT} elements`
-        )
-      }
-      elements.push(parseElement(rawElement, referencedAssetIds, warnings, seenWarnings))
-    }
-
-    parsedPagesById.set(pageId, { id: pageId, style, elements })
-  }
-
-  // Canonicalize pages in reading order, defaulting any omitted page to an empty default page.
-  const pages: ZineDocumentPage[] = PAGE_IDS.map(
-    (pageId) =>
-      parsedPagesById.get(pageId) ?? {
-        id: pageId,
-        style: { ...DEFAULT_PAGE_STYLE },
-        elements: [],
-      }
-  )
-
-  const assets: Record<string, ZineAssetRecord> = {}
-  if (raw.assets !== undefined) {
-    if (!isPlainRecord(raw.assets)) {
-      throw new FanzineFileError('INVALID_DOCUMENT', 'zine.json assets must be an object')
-    }
-
-    for (const [key, rawRecord] of Object.entries(raw.assets)) {
-      if (!Object.hasOwn(raw.assets, key)) continue
-      if (key === '__proto__' || key === 'constructor' || key === 'prototype') continue
-      if (!/^[0-9a-f]{64}$/.test(key) || !isPlainRecord(rawRecord)) {
-        throw new FanzineFileError('INVALID_DOCUMENT', `Invalid asset table entry: ${key}`)
-      }
-      if (rawRecord.id !== key || typeof rawRecord.path !== 'string') {
-        throw new FanzineFileError('INVALID_DOCUMENT', `Mismatched asset record for ${key}`)
-      }
-      const pathMatch = ASSET_PATH_PATTERN.exec(rawRecord.path)
-      if (!pathMatch || pathMatch[1] !== key) {
-        throw new FanzineFileError('INVALID_ASSET', `Invalid asset path for ${key}`)
-      }
-      if (typeof rawRecord.mimeType !== 'string' || !ALLOWED_MIME_SET.has(rawRecord.mimeType)) {
-        throw new FanzineFileError('INVALID_ASSET', `Unsupported asset MIME for ${key}`)
-      }
-      if (EXT_TO_MIME[pathMatch[2]] !== rawRecord.mimeType) {
-        throw new FanzineFileError('INVALID_ASSET', `Asset extension/MIME mismatch for ${key}`)
-      }
-      if (!Number.isInteger(rawRecord.bytes) || (rawRecord.bytes as number) <= 0) {
-        throw new FanzineFileError('INVALID_ASSET', `Invalid asset byte size for ${key}`)
-      }
-
-      const record: ZineAssetRecord = {
-        id: key,
-        path: rawRecord.path,
-        mimeType: rawRecord.mimeType as AllowedAssetMimeType,
-        bytes: rawRecord.bytes as number,
-        ...(isPositiveNumber(rawRecord.naturalWidth)
-          ? { naturalWidth: rawRecord.naturalWidth }
-          : {}),
-        ...(isPositiveNumber(rawRecord.naturalHeight)
-          ? { naturalHeight: rawRecord.naturalHeight }
-          : {}),
-        ...(typeof rawRecord.fileName === 'string' && sanitizeBasename(rawRecord.fileName)
-          ? { fileName: sanitizeBasename(rawRecord.fileName) }
-          : {}),
-      }
-
-      assets[key] = record
-    }
-  }
-
-  return {
-    document: {
-      schemaVersion: 1,
-      format: format as ZineFormat,
-      paperSize: paperSize as ZinePaperSize,
-      pageUnits,
-      metadata,
-      print,
-      pages,
-      assets,
-    },
-    referencedAssetIds,
-  }
-}
-
 // Version-dispatch seam for future schema migrations (e.g., v1 -> v2).
 export function migrateZineDocument(
   raw: unknown,
   warnings: FanzineImportWarning[] = [],
   seenWarnings: Set<string> = new Set()
 ): { document: ZineDocumentV1; referencedAssetIds: Set<string> } {
-  if (!isPlainRecord(raw)) {
-    throw new FanzineFileError('INVALID_DOCUMENT', 'zine.json must be a JSON object')
-  }
+  try {
+    const parsed = parseZineDocumentV1<FontOption>(raw, {
+      maxElementCount: MAX_FANZINE_ELEMENT_COUNT,
+      resolveFontFamily: (fontFamily) => {
+        if (FONT_SET.has(fontFamily)) {
+          return fontFamily as FontOption
+        }
+        addUniqueWarning(warnings, seenWarnings, { code: 'UNKNOWN_FONT', value: fontFamily })
+        return DEFAULT_TEXT_FONT
+      },
+      onWarning: (warning) => {
+        addUniqueWarning(warnings, seenWarnings, warning)
+      },
+    })
 
-  const version = raw.schemaVersion
-  if (!Number.isInteger(version) || (version as number) < 1) {
-    throw new FanzineFileError('INVALID_DOCUMENT', 'Invalid schemaVersion in zine.json')
+    return {
+      document: parsed.document,
+      referencedAssetIds: parsed.referencedAssetIds,
+    }
+  } catch (error) {
+    if (error instanceof ZineDocumentParseError) {
+      throw new FanzineFileError(error.code, error.message)
+    }
+    throw error
   }
-  if ((version as number) > FANZINE_SCHEMA_VERSION) {
-    throw new FanzineFileError('UNSUPPORTED_VERSION', `Unsupported schemaVersion ${version}`)
-  }
-
-  return parseZineDocumentV1(raw, warnings, seenWarnings)
 }
 
 function mapZipError(error: unknown): FanzineFileError {
@@ -1200,7 +627,7 @@ function isKnownFanzineEntryPath(path: string): boolean {
   return (
     path === 'manifest.json' ||
     path === 'zine.json' ||
-    ASSET_PATH_PATTERN.test(path) ||
+    ZINE_ASSET_PATH_PATTERN.test(path) ||
     PREVIEW_PATH_PATTERN.test(path)
   )
 }
