@@ -71,6 +71,8 @@
     "fit": "Encajar",
     "fillPaperHint": "Cubre toda la página, de borde a borde",
     "fitPaperHint": "Encaja dentro del margen seguro de 5 mm",
+    "edit": "Editar",
+    "done": "Listo",
     "forward": "Al frente",
     "backward": "Atrás",
     "delete": "Eliminar",

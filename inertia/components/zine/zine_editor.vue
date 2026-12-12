@@ -1458,6 +1458,8 @@ onBeforeUnmount(() => {
           v-if="mode === 'design'"
           :hide-photo="showIntro"
           @add-text="handleAddTextElement('mobile_bar')"
+          @edit-text="pageCanvasRef?.startTextEditing($event)"
+          @finish-text="pageCanvasRef?.commitTextEdit()"
           @add-image="openFilePicker('mobile_bar')"
           @add-shape="handleAddShapeElement($event, 'mobile_bar')"
           @open-settings="openMobileTools('page')"

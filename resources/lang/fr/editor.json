@@ -71,6 +71,8 @@
     "fit": "Ajuster",
     "fillPaperHint": "Couvrir toute la page, bord à bord",
     "fitPaperHint": "Ajuster dans la marge de sécurité de 5 mm",
+    "edit": "Modifier",
+    "done": "Terminé",
     "forward": "Avancer",
     "backward": "Reculer",
     "delete": "Supprimer",
