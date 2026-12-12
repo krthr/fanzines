@@ -13,6 +13,9 @@
     "social": "Publish carousel"
   },
   "topbar": {
+    "undo": "Undo",
+    "redo": "Redo",
+    "save": "Save",
     "addText": "Text",
     "addImage": "Image",
     "addShape": "Shape",

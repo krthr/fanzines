@@ -11,6 +11,7 @@ import EditorBrand from '~/components/zine/editor_brand.vue'
 import ElementInspector from '~/components/zine/element_inspector.vue'
 import FlowSteps from '~/components/zine/flow_steps.vue'
 import MobileBar from '~/components/zine/mobile_bar.vue'
+import MobileDesignMenu from '~/components/zine/mobile_design_menu.vue'
 import PageCanvas from '~/components/zine/page_canvas.vue'
 import PageStrip from '~/components/zine/page_strip.vue'
 import PagesSidebar from '~/components/zine/pages_sidebar.vue'
@@ -32,6 +33,7 @@ import { useCloudZine } from '~/composables/use_cloud_zine'
 import { PAGE_IDS, isFillableShapeElement, type ShapeKind } from '~/types/zine'
 import { getSocialSlideSize } from '~/utils/export_social'
 import { PANEL_SIZE_LABEL, READING_SPREADS } from '~/utils/zine_layout'
+import { useMobileDesignHistory } from '~/composables/use_mobile_design_history'
 import { useZineStore } from '~/composables/use_zine_store'
 import { useZineAnalytics } from '~/composables/use_zine_analytics'
 import { useZineImageImport, type ImageInputMethod } from '~/composables/use_zine_image_import'
@@ -129,6 +131,7 @@ const {
   forgetTemplateUndo,
 } = useZineTemplates()
 const {
+  isExportingFile,
   isImportingFile,
   pendingImport,
   exportFanzine,
@@ -168,6 +171,16 @@ const mobileToolsOpen = ref(false)
 const isDesktopLayout = ref(
   typeof window !== 'undefined' ? window.matchMedia('(min-width: 1024px)').matches : false
 )
+const isRenaming = ref(false)
+const { canUndo, canRedo, undo, redo, groupSliderDrag } = useMobileDesignHistory(isDesktopLayout)
+const mobileSaveLabel = computed(() => {
+  if (!currentUser.value) return t('editor.file.save')
+  if (saveStatus.value === 'error') return t('zines.actions.retrySave')
+  return isCloudDraft.value ? t('zines.actions.saveNow') : t('zines.actions.saveToCloud')
+})
+const mobileSaveBusy = computed(
+  () => isSaving.value || isStartingHandoff.value || isExportingFile.value
+)
 const commitKeyLabel =
   typeof window !== 'undefined' && /Mac|iPhone|iPad/.test(navigator.platform)
     ? '⌘ Enter'
@@ -195,14 +208,13 @@ const fileMenuItems = computed<DropdownItem[]>(() => {
         }
       },
     })
-    items.push({
-      label: isCloudDraft.value ? t('zines.actions.saveNow') : t('zines.actions.saveToCloud'),
-      icon: 'i-lucide-cloud-upload',
-      onSelect: () => {
-        pageCanvasRef.value?.commitTextEdit()
-        void saveToCloud()
-      },
-    })
+    if (isDesktopLayout.value) {
+      items.push({
+        label: isCloudDraft.value ? t('zines.actions.saveNow') : t('zines.actions.saveToCloud'),
+        icon: 'i-lucide-cloud-upload',
+        onSelect: handleCloudSaveButton,
+      })
+    }
     if (isCloudDraft.value) {
       items.push({
         label: t('zines.actions.saveCopy'),
@@ -244,20 +256,20 @@ const fileMenuItems = computed<DropdownItem[]>(() => {
     }
   }
 
-  items.push(
-    {
-      label: t('editor.file.open'),
-      icon: 'i-lucide-folder-open',
-      onSelect: () => openFanzinePicker('topbar_menu'),
-    },
-    {
+  items.push({
+    label: t('editor.file.open'),
+    icon: 'i-lucide-folder-open',
+    onSelect: () => openFanzinePicker('topbar_menu'),
+  })
+  if (currentUser.value || isDesktopLayout.value) {
+    items.push({
       label: t('editor.file.save'),
       icon: 'i-lucide-save',
       onSelect: () => {
         void exportFanzine('topbar_menu')
       },
-    }
-  )
+    })
+  }
 
   return items
 })
@@ -595,6 +607,7 @@ function handleKeydown(event: KeyboardEvent) {
   const inMenu = Boolean(target?.closest('[role="menu"], [role="listbox"]'))
   const hasBlockingDialog =
     mobileToolsOpen.value ||
+    isRenaming.value ||
     isTemplatesModalOpen.value ||
     isPdfReadyOpen.value ||
     isShareModalOpen.value ||
@@ -689,7 +702,10 @@ onMounted(() => {
   desktopMediaQuery = window.matchMedia('(min-width: 1024px)')
   const syncDesktopLayout = () => {
     isDesktopLayout.value = Boolean(desktopMediaQuery?.matches)
-    if (isDesktopLayout.value) mobileToolsOpen.value = false
+    if (isDesktopLayout.value) {
+      mobileToolsOpen.value = false
+      isRenaming.value = false
+    }
   }
 
   syncDesktopLayout()
@@ -830,23 +846,61 @@ onBeforeUnmount(() => {
             <Icon name="i-lucide-download" aria-hidden="true" />
             {{ t('app.pwa.install') }}
           </button>
-          <LocaleSwitch class="lang" short />
-          <DropdownMenu :items="fileMenuItems" side="bottom">
+          <template v-if="!isDesktopLayout">
             <button
               type="button"
-              class="ed-btn-outline"
-              :class="{ 'file-btn-compact': !isDesktopLayout }"
-              :aria-label="isDesktopLayout ? undefined : t('editor.file.menu')"
-              data-testid="editor-file-menu"
+              class="history-btn"
+              :aria-label="t('editor.topbar.undo')"
+              :disabled="!canUndo"
+              @click="undo"
             >
-              <Icon name="i-lucide-folder-open" aria-hidden="true" />
-              <span v-if="isDesktopLayout">{{ t('editor.file.menu') }}</span>
+              <Icon name="i-lucide-undo-2" aria-hidden="true" />
+            </button>
+            <button
+              type="button"
+              class="history-btn"
+              :aria-label="t('editor.topbar.redo')"
+              :disabled="!canRedo"
+              @click="redo"
+            >
+              <Icon class="redo" name="i-lucide-undo-2" aria-hidden="true" />
+            </button>
+            <button
+              type="button"
+              class="ed-btn-outline mobile-save"
+              :aria-label="mobileSaveLabel"
+              :title="mobileSaveLabel"
+              :aria-busy="mobileSaveBusy"
+              :disabled="mobileSaveBusy || isImportingFile || (!isCloudDraft && !hasContent)"
+              @click="currentUser ? handleCloudSaveButton() : exportFanzine('topbar_menu')"
+            >
               <Icon
-                v-if="isDesktopLayout"
-                name="i-lucide-chevron-down"
-                class="menu-caret"
+                :name="
+                  mobileSaveBusy
+                    ? 'i-lucide-loader-circle'
+                    : currentUser
+                      ? 'i-lucide-cloud-upload'
+                      : 'i-lucide-save'
+                "
+                :class="{ 'ed-spinning': mobileSaveBusy }"
                 aria-hidden="true"
               />
+              <span>{{ t('editor.topbar.save') }}</span>
+            </button>
+            <MobileDesignMenu
+              v-model:title="zineTitle"
+              v-model:renaming="isRenaming"
+              :items="fileMenuItems"
+              :can-change-language="!isCloudDraft || saveStatus === 'saved'"
+              :cloud-zine-id="cloudZineId"
+            />
+          </template>
+          <LocaleSwitch v-if="isDesktopLayout" class="lang" short />
+          <DropdownMenu v-if="isDesktopLayout" :items="fileMenuItems" side="bottom">
+            <button type="button" class="ed-btn-outline" data-testid="editor-file-menu">
+              <Icon name="i-lucide-folder-open" aria-hidden="true" />
+              <span>{{ t('editor.file.menu') }}</span>
+              <Icon name="i-lucide-chevron-down" class="menu-caret" aria-hidden="true" />
             </button>
           </DropdownMenu>
           <button
@@ -929,7 +983,10 @@ onBeforeUnmount(() => {
           <button
             type="button"
             class="ed-btn-primary"
-            :class="{ 'is-quiet': filledPageIds.length === 0, 'is-small': !isDesktopLayout }"
+            :class="{
+              'is-quiet': isDesktopLayout && filledPageIds.length === 0,
+              'is-small': !isDesktopLayout,
+            }"
             @click="openReview"
           >
             {{ t('editor.topbar.review') }}
@@ -1206,7 +1263,7 @@ onBeforeUnmount(() => {
       overlay-class="ed-drawer-overlay"
       content-class="ed-drawer ed-light"
     >
-      <div data-text-edit-keep-open>
+      <div data-text-edit-keep-open @pointerdown.capture="groupSliderDrag">
         <ElementInspector @layout-applied="mobileToolsOpen = false" />
       </div>
     </Drawer>
@@ -1364,11 +1421,95 @@ onBeforeUnmount(() => {
   gap: 12px;
 }
 
-.file-btn-compact {
-  width: 32px;
-  height: 32px;
+.is-mobile.is-design .ed-topbar {
+  gap: 4px;
+  padding-inline: 6px;
+}
+
+.is-mobile.is-design .topbar-right {
+  gap: 4px;
+}
+
+.is-mobile.is-design :deep(.ed-brand-mark),
+.history-btn,
+.mobile-save {
+  width: 44px;
+  height: 44px;
   justify-content: center;
   padding: 0;
+}
+
+.history-btn {
+  display: grid;
+  flex: none;
+  place-items: center;
+  border: 0;
+  border-radius: 4px;
+  background: transparent;
+  color: var(--mc-ink);
+}
+
+.history-btn:hover:enabled {
+  background: var(--mc-surface);
+}
+
+.history-btn:disabled,
+.mobile-save:disabled {
+  opacity: 0.4;
+}
+
+.history-btn .iconify,
+.mobile-save .iconify {
+  width: 19px;
+  height: 19px;
+}
+
+.redo {
+  transform: scaleX(-1);
+}
+
+.is-mobile.is-design .ed-btn-primary {
+  height: 44px;
+}
+
+@media (max-width: 539.98px) {
+  .is-mobile.is-design :deep(.ed-brand-text) {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+  }
+
+  .is-mobile.is-design .topbar-right {
+    flex: 1;
+    justify-content: space-between;
+  }
+}
+
+@media (max-width: 429.98px) {
+  .is-mobile.is-design .ed-btn-primary .iconify {
+    display: none;
+  }
+}
+
+@media (max-width: 389.98px) {
+  .mobile-save span {
+    display: none;
+  }
+}
+
+@media (max-width: 359.98px) {
+  .is-mobile.is-design .ed-btn-primary {
+    padding-inline: 8px;
+  }
+}
+
+@media (min-width: 390px) {
+  .mobile-save {
+    width: auto;
+    padding-inline: 6px;
+  }
 }
 
 .menu-caret {
@@ -1433,17 +1574,11 @@ onBeforeUnmount(() => {
   text-decoration: underline;
 }
 
-/* On the narrowest phones the language link would otherwise clip the editor's name. */
-@media (max-width: 359.98px) {
-  .topbar-right {
-    gap: 10px;
-  }
-}
-
 /* The previewGuides toggle lives in the canvas header on desktop. Tablets keep
    it in the top bar, where it was before; phones never had it. */
 .guides-tablet {
   display: none;
+  min-height: 44px;
 }
 
 @media (min-width: 768px) {
