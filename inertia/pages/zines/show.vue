@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import '~/css/editor.css'
-import { computed, onMounted, ref, watch } from 'vue'
+import { computed, onMounted, onUnmounted, ref, watch } from 'vue'
 import { Head } from '@inertiajs/vue3'
 import { useRouter } from '@adonisjs/inertia/vue'
 import type { Data } from '@generated/data'
@@ -42,6 +42,16 @@ const props = defineProps<{
 const { t, locale, currentLocale } = useI18n()
 const router = useRouter()
 const toast = useZineToast()
+
+const singlePage = ref(false)
+const controlsHidden = ref(false)
+const actions = ref<HTMLElement | null>(null)
+let phone: MediaQueryList | undefined
+
+function syncLayout() {
+  singlePage.value = Boolean(phone?.matches)
+  controlsHidden.value = false
+}
 
 const isExportingPdf = ref(false)
 const isExportingFanzine = ref(false)
@@ -172,9 +182,14 @@ async function handleRemix() {
 }
 
 onMounted(() => {
+  phone = window.matchMedia('(max-width: 700px), (max-width: 960px) and (max-height: 520px)')
+  syncLayout()
+  phone.addEventListener('change', syncLayout)
   ensureFontStylesheet(EDITOR_FONTS_STYLESHEET_HREF, 'editor')
   void ensureZineFontsLoaded(Object.values(hydrated.value.elements))
 })
+
+onUnmounted(() => phone?.removeEventListener('change', syncLayout))
 </script>
 
 <template>
@@ -196,7 +211,11 @@ onMounted(() => {
     <meta name="twitter:image" :content="publication.ogImageUrl" />
   </Head>
 
-  <div class="pub-reader-shell" data-testid="published-zine-reader">
+  <div
+    class="pub-reader-shell"
+    :class="{ 'is-phone': singlePage, 'is-reading': controlsHidden }"
+    data-testid="published-zine-reader"
+  >
     <header class="pub-header">
       <div class="pub-header-left">
         <template v-if="!hideBranding">
@@ -213,7 +232,23 @@ onMounted(() => {
         </div>
       </div>
 
-      <div class="pub-actions">
+      <button
+        v-if="singlePage"
+        type="button"
+        class="pub-btn-primary"
+        popovertarget="reader-actions"
+      >
+        {{ t('reader.actions.menu') }}
+        <Icon name="i-lucide-chevron-down" aria-hidden="true" />
+      </button>
+
+      <div
+        id="reader-actions"
+        ref="actions"
+        class="pub-actions"
+        :popover="singlePage ? 'auto' : undefined"
+        @click="singlePage && actions?.hidePopover()"
+      >
         <button
           type="button"
           class="pub-btn-outline"
@@ -275,6 +310,15 @@ onMounted(() => {
           <span class="pub-btn-label">{{ t('reader.actions.edit') }}</span>
         </LocalizedLink>
       </div>
+      <button
+        v-if="singlePage"
+        type="button"
+        class="pub-btn-outline pub-focus"
+        :aria-label="controlsHidden ? t('reader.showControls') : t('reader.hideControls')"
+        @click="controlsHidden = !controlsHidden"
+      >
+        <Icon :name="controlsHidden ? 'i-lucide-eye' : 'i-lucide-expand'" aria-hidden="true" />
+      </button>
     </header>
 
     <div v-if="!publication.isPubliclyReadable" class="pub-preview-banner" role="status">
@@ -287,7 +331,13 @@ onMounted(() => {
 
     <main class="pub-stage">
       <ClientOnly>
-        <ZineReaderPreview readonly :elements-by-page="elementsByPage" :page-styles="pageStyles" />
+        <ZineReaderPreview
+          readonly
+          :single-page="singlePage"
+          :controls-hidden="controlsHidden"
+          :elements-by-page="elementsByPage"
+          :page-styles="pageStyles"
+        />
         <template #fallback>
           <div class="pub-fallback">
             <img
@@ -302,7 +352,7 @@ onMounted(() => {
       </ClientOnly>
     </main>
 
-    <footer class="pub-footer">
+    <footer v-show="!controlsHidden" class="pub-footer">
       <LocalizedLink
         v-if="!hideBranding"
         to="editor"
@@ -673,21 +723,83 @@ onMounted(() => {
   line-height: 1.25;
 }
 
-@media (max-width: 700px) {
-  .pub-header {
-    padding: 10px 14px;
-  }
-
-  .pub-btn-label {
-    display: none;
-  }
-
-  .pub-stage :deep(.reader-hints) {
-    display: none;
-  }
+.is-phone .pub-header {
+  min-height: 0;
+  flex-wrap: nowrap;
+  gap: 8px;
+  padding: 6px 8px;
 }
 
-@media (max-height: 520px) {
+.is-phone .pub-header-left {
+  flex: 1;
+  gap: 6px;
+}
+
+.is-phone .pub-author {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.is-phone .pub-btn-primary,
+.is-phone .pub-btn-outline {
+  justify-content: center;
+  min-height: 44px;
+  padding: 8px 10px;
+}
+
+.is-phone .pub-focus {
+  flex: none;
+  width: 44px;
+}
+
+.is-phone .pub-actions {
+  position: fixed;
+  inset: 56px 8px auto auto;
+  max-height: calc(100dvh - 64px);
+  margin: 0;
+  padding: 8px;
+  border: 1px solid var(--mc-mat-line);
+  border-radius: 6px;
+  background: var(--mc-mat);
+  color: var(--mc-mat-text);
+  box-shadow: 0 12px 28px rgb(7 18 15 / 40%);
+  flex-direction: column;
+  align-items: stretch;
+  flex-wrap: nowrap;
+}
+
+.is-phone .pub-actions:not(:popover-open) {
+  display: none;
+}
+
+.is-phone .pub-stage {
+  padding: 0;
+}
+
+.is-phone .pub-footer {
+  padding: 8px 12px max(8px, env(safe-area-inset-bottom));
+}
+
+.is-reading .pub-header {
+  position: absolute;
+  top: 0;
+  right: 0;
+  z-index: 5;
+  border: 0;
+  background: transparent;
+  backdrop-filter: none;
+}
+
+.is-reading .pub-header > :not(.pub-focus) {
+  display: none;
+}
+
+.is-reading .pub-focus {
+  background: var(--mc-mat);
+}
+
+@media (min-width: 961px) and (max-height: 520px) {
   .pub-reader-shell {
     height: auto;
     min-height: 100dvh;
@@ -696,6 +808,29 @@ onMounted(() => {
 
   .pub-stage {
     min-height: 360px;
+  }
+}
+
+@media (max-width: 540px) {
+  .pub-header-left {
+    flex-direction: column;
+    align-items: flex-start;
+  }
+
+  .is-phone .pub-header-left {
+    gap: 1px;
+  }
+
+  .pub-title-group {
+    max-width: 100%;
+  }
+
+  .pub-brand {
+    font-size: 13px;
+  }
+
+  .pub-divider {
+    display: none;
   }
 }
 </style>

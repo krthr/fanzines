@@ -1,9 +1,10 @@
 <script setup lang="ts">
-import { computed, ref } from 'vue'
+import { computed, ref, watch } from 'vue'
 import type { CSSProperties } from 'vue'
 import { useI18n } from '~/composables/use_i18n'
-import type { PageId, PageStyle, ZineElement } from '~/types/zine'
+import { PAGE_IDS, type PageId, type PageStyle, type ZineElement } from '~/types/zine'
 import { PAGE_H, PAGE_W, READING_SPREADS } from '~/utils/zine_layout'
+import { useReaderZoom } from '~/composables/use_reader_zoom'
 import { useReviewStageNavigation } from '~/composables/use_review_stage_navigation'
 import { useTrackedZinePageSelection } from '~/composables/use_tracked_zine_page_selection'
 import { useZinePageLabels } from '~/composables/use_zine_page_labels'
@@ -15,6 +16,8 @@ type TurnDirection = 'forward' | 'backward'
 const props = defineProps<{
   compact?: boolean
   readonly?: boolean
+  singlePage?: boolean
+  controlsHidden?: boolean
   elementsByPage?: Record<PageId, ZineElement[]>
   pageStyles?: Record<PageId, PageStyle>
 }>()
@@ -33,12 +36,14 @@ const { selectTrackedPage } = useTrackedZinePageSelection()
 const { pageName, spreadLabels } = useZinePageLabels()
 
 const stageRef = ref<HTMLElement | null>(null)
-const spreadIndex = ref(0)
+const selectedPage = ref<PageId>('front-cover')
 const turnDirection = ref<TurnDirection>('forward')
 
-const spreads = computed(() =>
-  READING_SPREADS.map(([left, right], index) => {
-    const pageIds = [left, right].filter((pageId): pageId is PageId => pageId !== null)
+const spreads = computed(() => {
+  const groups = props.singlePage
+    ? PAGE_IDS.map((id) => [id])
+    : READING_SPREADS.map((pair) => pair.filter((id): id is PageId => id !== null))
+  return groups.map((pageIds, index) => {
     return {
       index,
       pageIds,
@@ -46,11 +51,17 @@ const spreads = computed(() =>
       ...spreadLabels(pageIds),
     }
   })
-)
+})
 
+const spreadIndex = computed(() =>
+  spreads.value.findIndex(({ pageIds }) => pageIds.includes(selectedPage.value))
+)
 const currentSpread = computed(() => spreads.value[spreadIndex.value] ?? spreads.value[0])
+const pageCount = computed(() =>
+  t('reader.pageCount', { current: spreadIndex.value + 1, total: spreads.value.length })
+)
 const canGoPrevious = computed(() => spreadIndex.value > 0)
-const canGoNext = computed(() => spreadIndex.value < READING_SPREADS.length - 1)
+const canGoNext = computed(() => spreadIndex.value < spreads.value.length - 1)
 const transitionName = computed(() =>
   turnDirection.value === 'forward' ? 'flip-forward' : 'flip-backward'
 )
@@ -64,10 +75,14 @@ const { stageSize, handleStagePointerDown, isSwipeClickSuppressed } = useReviewS
   }
 )
 
-const pageWidth = computed(() => {
+const fitWidth = computed(() => {
   const { width, height } = stageSize
   if (!width) {
     return props.compact ? 160 : 300
+  }
+
+  if (props.singlePage) {
+    return Math.max(1, Math.floor(Math.min(width - 16, (height - 16) / PAGE_RATIO)))
   }
 
   const widthBudget = (width - (props.compact ? 18 : 28)) / 2
@@ -80,6 +95,28 @@ const pageWidth = computed(() => {
   return Math.round(Math.max(MIN_PAGE_WIDTH, Math.min(fit, MAX_PAGE_WIDTH_DESKTOP)))
 })
 
+const {
+  pageWidth,
+  zoom,
+  zoomed,
+  canZoomIn,
+  offset,
+  zoomTo,
+  resetZoom,
+  start,
+  move,
+  end,
+  cancel,
+  handlePanKey,
+} = useReaderZoom(stageRef, stageSize, fitWidth, PAGE_RATIO)
+watch([selectedPage, () => props.singlePage], resetZoom)
+
+function startGesture(event: PointerEvent) {
+  if (props.singlePage) start(event)
+  // A second pointer clears the pending swipe in useReviewStageNavigation.
+  if (!props.singlePage || (event.isPrimary && !zoomed.value)) handleStagePointerDown(event)
+}
+
 const pageHeight = computed(() => Math.round(pageWidth.value * PAGE_RATIO))
 
 const pageBoxStyle = computed<CSSProperties>(() => ({
@@ -88,11 +125,11 @@ const pageBoxStyle = computed<CSSProperties>(() => ({
 }))
 
 function goToSpread(index: number) {
-  if (index < 0 || index >= READING_SPREADS.length) return
+  if (index < 0 || index >= spreads.value.length) return
   if (index === spreadIndex.value) return
 
   turnDirection.value = index > spreadIndex.value ? 'forward' : 'backward'
-  spreadIndex.value = index
+  selectedPage.value = spreads.value[index].pageIds[0]
 }
 
 function goPrevious() {
@@ -114,13 +151,29 @@ function choosePage(pageId: PageId) {
 <template>
   <div
     class="reader"
-    :class="{ 'is-compact': compact }"
+    :class="{ 'is-compact': compact, 'is-single': singlePage }"
     role="region"
     :aria-label="t('editor.review.reader.label')"
     data-testid="reader-preview"
   >
-    <div ref="stageRef" class="reader-stage" @pointerdown="handleStagePointerDown">
-      <div class="reader-viewport">
+    <div
+      ref="stageRef"
+      class="reader-stage"
+      :class="{ 'is-zoomed': zoomed }"
+      :tabindex="zoomed ? 0 : undefined"
+      :role="singlePage ? 'group' : undefined"
+      :aria-label="singlePage ? pageCount : undefined"
+      @pointerdown="startGesture"
+      @pointermove="move"
+      @pointerup="end"
+      @pointercancel="cancel"
+      @lostpointercapture="cancel"
+      @keydown="handlePanKey"
+    >
+      <div
+        class="reader-viewport"
+        :style="zoomed ? { translate: `${offset.x}px ${offset.y}px` } : undefined"
+      >
         <Transition :name="transitionName" mode="out-in">
           <div
             :key="currentSpread.index"
@@ -128,7 +181,7 @@ function choosePage(pageId: PageId) {
             :class="{
               'is-double': currentSpread.isDouble,
               'is-front': currentSpread.index === 0,
-              'is-back': currentSpread.index === READING_SPREADS.length - 1,
+              'is-back': currentSpread.index === spreads.length - 1,
             }"
           >
             <template v-for="pageId in visiblePages" :key="pageId">
@@ -173,14 +226,72 @@ function choosePage(pageId: PageId) {
       </div>
     </div>
 
-    <div class="reader-footer">
+    <div v-if="singlePage" v-show="!controlsHidden" class="phone-controls">
+      <div class="reader-controls">
+        <button
+          type="button"
+          class="reader-arrow"
+          :aria-label="t('reader.previousPage')"
+          :disabled="!canGoPrevious"
+          @click="goPrevious"
+        >
+          <Icon name="i-lucide-chevron-left" aria-hidden="true" />
+        </button>
+        <span class="reader-count" role="status" aria-atomic="true">
+          <span aria-hidden="true">{{ spreadIndex + 1 }} / {{ spreads.length }}</span>
+          <span class="sr-only">{{ pageCount }}</span>
+        </span>
+        <button
+          type="button"
+          class="reader-arrow"
+          :aria-label="t('reader.nextPage')"
+          :disabled="!canGoNext"
+          @click="goNext"
+        >
+          <Icon name="i-lucide-chevron-right" aria-hidden="true" />
+        </button>
+      </div>
+      <div class="reader-controls">
+        <button
+          type="button"
+          class="reader-arrow"
+          :aria-label="t('reader.zoomOut')"
+          :disabled="!zoomed"
+          @click="zoomTo(zoom - 0.5)"
+        >
+          <Icon name="i-lucide-minus" aria-hidden="true" />
+        </button>
+        <button
+          type="button"
+          class="reader-arrow zoom-reset"
+          :title="t('reader.resetZoom')"
+          :aria-label="t('reader.resetZoom')"
+          :disabled="!zoomed"
+          @click="resetZoom"
+        >
+          <span aria-live="polite">{{ Math.round(zoom * 100) }}%</span>
+        </button>
+        <button
+          type="button"
+          class="reader-arrow"
+          :aria-label="t('reader.zoomIn')"
+          :disabled="!canZoomIn"
+          @click="zoomTo(zoom + 0.5)"
+        >
+          <Icon name="i-lucide-plus" aria-hidden="true" />
+        </button>
+      </div>
+      <p class="reader-hint">{{ t('reader.gestureHint') }}</p>
+    </div>
+
+    <div v-else class="reader-footer">
       <div class="reader-meta" aria-live="polite">
         <strong class="reader-spread-title">{{ currentSpread.fullLabel }}</strong>
         <span class="reader-spread-position">
           {{
             t('editor.review.reader.position', {
               current: currentSpread.index + 1,
-              total: READING_SPREADS.length,
+              total: spreads.length,
             })
           }}
         </span>
@@ -443,6 +554,105 @@ function choosePage(pageId: PageId) {
 .flip-backward-enter-from {
   opacity: 0;
   transform: translateX(-18px) rotateY(-10deg) scale(0.985);
+}
+
+/* Phone reader */
+.reader.is-single {
+  gap: 4px;
+}
+
+.is-single .reader-stage {
+  align-self: stretch;
+  overflow: hidden;
+  touch-action: none;
+  user-select: none;
+}
+
+.is-single .reader-stage.is-zoomed {
+  cursor: grab;
+}
+
+.is-single .reader-stage:focus-visible {
+  outline: 2px solid var(--mc-mat-text);
+  outline-offset: -2px;
+}
+
+.is-single .reader-viewport {
+  inset: 0;
+}
+
+.is-single .book {
+  flex: none;
+}
+
+.phone-controls {
+  display: flex;
+  width: 100%;
+  max-width: 364px;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  padding: 0 8px 8px;
+}
+
+.phone-controls .reader-controls {
+  width: auto;
+  gap: 2px;
+  font: 600 13px var(--mc-font-mono);
+  white-space: nowrap;
+}
+
+.phone-controls .reader-arrow {
+  width: 44px;
+  height: 44px;
+}
+
+.phone-controls .reader-arrow .iconify {
+  width: 20px;
+  height: 20px;
+}
+
+.phone-controls .zoom-reset {
+  width: 54px;
+  padding: 0;
+  font: inherit;
+}
+
+.phone-controls .zoom-reset:disabled {
+  border-color: transparent;
+  background: transparent;
+  opacity: 1;
+}
+
+.reader-count {
+  min-width: 50px;
+  text-align: center;
+}
+
+.phone-controls .reader-hint {
+  display: none;
+}
+
+@media (orientation: portrait) and (min-height: 700px) {
+  .phone-controls .reader-hint {
+    display: block;
+    width: 100%;
+    margin-top: 6px;
+    text-align: center;
+    text-wrap: balance;
+  }
+}
+
+@media (orientation: landscape) and (min-width: 540px) {
+  .reader.is-single {
+    flex-direction: row;
+  }
+
+  .phone-controls {
+    width: auto;
+    flex-direction: column;
+    gap: 12px;
+    padding: 0 12px 0 0;
+  }
 }
 
 /* Footer controls */
