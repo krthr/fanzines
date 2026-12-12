@@ -57,6 +57,9 @@ const spreadIndex = computed(() =>
   spreads.value.findIndex(({ pageIds }) => pageIds.includes(selectedPage.value))
 )
 const currentSpread = computed(() => spreads.value[spreadIndex.value] ?? spreads.value[0])
+const pageCount = computed(() =>
+  t('reader.pageCount', { current: spreadIndex.value + 1, total: spreads.value.length })
+)
 const canGoPrevious = computed(() => spreadIndex.value > 0)
 const canGoNext = computed(() => spreadIndex.value < spreads.value.length - 1)
 const transitionName = computed(() =>
@@ -159,7 +162,7 @@ function choosePage(pageId: PageId) {
       :class="{ 'is-zoomed': zoomed }"
       :tabindex="zoomed ? 0 : undefined"
       :role="singlePage ? 'group' : undefined"
-      :aria-label="singlePage ? currentSpread.fullLabel : undefined"
+      :aria-label="singlePage ? pageCount : undefined"
       @pointerdown="startGesture"
       @pointermove="move"
       @pointerup="end"
@@ -236,9 +239,7 @@ function choosePage(pageId: PageId) {
         </button>
         <span class="reader-count" role="status" aria-atomic="true">
           <span aria-hidden="true">{{ spreadIndex + 1 }} / {{ spreads.length }}</span>
-          <span class="sr-only">{{
-            t('reader.pageCount', { current: spreadIndex + 1, total: spreads.length })
-          }}</span>
+          <span class="sr-only">{{ pageCount }}</span>
         </span>
         <button
           type="button"
