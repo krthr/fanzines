@@ -177,35 +177,33 @@ function bumpShapeFillVersion(id: string) {
   return next
 }
 
-// A cloud save reads its snapshot one image at a time. Deleting or replacing
-// an image in the live editor must not invalidate an upload still in the queue.
-const retainedImages = new Map<string, { readers: number; revoke: boolean }>()
+// A deleted image can still be needed by a toolbar undo or redo. Defer only
+// requested revocations so an import's own undo snapshot keeps its URLs too.
+const retainedUrls = new Map<string, { count: number; pending: boolean }>()
 
-function retainSnapshotImages(snapshot: ZineSnapshot) {
-  const sources = [...collectImageSrcs(snapshot.elements)].filter((src) => src.startsWith('blob:'))
-  for (const src of sources) {
-    const image = retainedImages.get(src) ?? { readers: 0, revoke: false }
-    image.readers++
-    retainedImages.set(src, image)
+export function retainSnapshotObjectUrls(snapshot: ZineSnapshot) {
+  const urls = [...collectImageSrcs(snapshot.elements)].filter((src) => src.startsWith('blob:'))
+  for (const src of urls) {
+    const entry = retainedUrls.get(src) ?? { count: 0, pending: false }
+    entry.count++
+    retainedUrls.set(src, entry)
   }
 
   return () => {
-    for (const src of sources) {
-      const image = retainedImages.get(src)
-      if (!image) continue
-      image.readers--
-      if (image.readers > 0) continue
-      retainedImages.delete(src)
-      if (image.revoke) URL.revokeObjectURL(src)
+    for (const src of urls) {
+      const entry = retainedUrls.get(src)
+      if (!entry || --entry.count > 0) continue
+      retainedUrls.delete(src)
+      if (entry.pending) revokeObjectUrl(src)
     }
   }
 }
 
 function revokeObjectUrl(src?: string | null) {
   if (typeof window === 'undefined' || !src?.startsWith('blob:')) return
-  const retained = retainedImages.get(src)
+  const retained = retainedUrls.get(src)
   if (retained) {
-    retained.revoke = true
+    retained.pending = true
     return
   }
   URL.revokeObjectURL(src)
@@ -800,6 +798,10 @@ export function useZineStore() {
   function restoreSnapshot(snapshot: ZineSnapshot) {
     shapeFillVersions.clear()
     const keptSrcs = collectImageSrcs(snapshot.elements)
+    for (const src of keptSrcs) {
+      const retained = retainedUrls.get(src)
+      if (retained) retained.pending = false
+    }
 
     for (const element of Object.values(state.value.elements)) {
       const src = getElementImageSrc(element)
@@ -870,7 +872,6 @@ export function useZineStore() {
     moveElementForward,
     moveElementBackward,
     captureSnapshot,
-    retainSnapshotImages,
     loadDocument,
     replaceZine,
     restoreSnapshot,

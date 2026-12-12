@@ -2,7 +2,11 @@ import { computed, ref } from 'vue'
 import { useRouter } from '@adonisjs/inertia/vue'
 import type { Data } from '@generated/data'
 import { useI18n } from '~/composables/use_i18n'
-import { registerZineSessionReset, useZineStore } from '~/composables/use_zine_store'
+import {
+  registerZineSessionReset,
+  retainSnapshotObjectUrls,
+  useZineStore,
+} from '~/composables/use_zine_store'
 import { useZineToast } from '~/composables/use_zine_toast'
 import type {
   ZineAssetRecord,
@@ -198,7 +202,7 @@ function resetCloudContext() {
 registerZineSessionReset(resetCloudContext)
 
 export function useCloudZine() {
-  const { state, hasContent, loadDocument, captureSnapshot, retainSnapshotImages } = useZineStore()
+  const { state, hasContent, loadDocument, captureSnapshot } = useZineStore()
   const { t, locale, currentLocale } = useI18n()
   const toast = useZineToast()
   const inertiaRouter = useRouter()
@@ -414,7 +418,8 @@ export function useCloudZine() {
       let releaseImages: (() => void) | undefined
       try {
         const snapshot = { ...state.value, ...captureSnapshot() }
-        releaseImages = retainSnapshotImages(snapshot)
+        // Later uploads still need their blob URLs if the user deletes an image mid-save.
+        releaseImages = retainSnapshotObjectUrls(snapshot)
         const snapshotSig = computeDocumentSignature(snapshot)
         const coverSig = computeCoverSignature(
           snapshot.elements,
