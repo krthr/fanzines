@@ -56,6 +56,7 @@ export default await Env.create(new URL('../', import.meta.url), {
   */
   POSTHOG_PROJECT_TOKEN: Env.schema.string.optional(),
   POSTHOG_HOST: Env.schema.string.optional(),
+  POSTHOG_CONVERSATIONS_TOKEN: Env.schema.string.optional(),
 
   /*
   |----------------------------------------------------------

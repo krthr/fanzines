@@ -29,6 +29,9 @@ const { t } = useI18n()
         <LocalizedLink to="templates">{{ t('home.nav.templates') }}</LocalizedLink>
         <LocalizedLink to="guide">{{ t('home.footer.guide') }}</LocalizedLink>
         <LocalizedLink to="pro">{{ t('home.footer.pro') }}</LocalizedLink>
+        <LocalizedLink to="support" :qs="{ from: 'footer' }">{{
+          t('home.footer.support')
+        }}</LocalizedLink>
       </nav>
 
       <nav aria-labelledby="footer-project">

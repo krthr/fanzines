@@ -19,6 +19,7 @@ export const controllers = {
   ReceivePolarWebhook: () => import('#controllers/receive_polar_webhook_controller'),
   Sessions: () => import('#controllers/sessions_controller'),
   SocialAuth: () => import('#controllers/social_auth_controller'),
+  SupportMessages: () => import('#controllers/support_messages_controller'),
   ZineAssets: () => import('#controllers/zine_assets_controller'),
   ZineCovers: () => import('#controllers/zine_covers_controller'),
   ZineDraftAssets: () => import('#controllers/zine_draft_assets_controller'),

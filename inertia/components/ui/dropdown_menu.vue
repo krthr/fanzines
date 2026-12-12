@@ -267,4 +267,12 @@ onBeforeUnmount(() => {
   margin-left: auto;
   color: var(--mc-accent);
 }
+
+.ui-dropdown-external {
+  flex: none;
+  width: 13px;
+  height: 13px;
+  margin-left: auto;
+  color: var(--mc-muted);
+}
 </style>

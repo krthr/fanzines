@@ -23,6 +23,7 @@ declare module '@adonisjs/inertia/types' {
     'legal/privacy': ExtractProps<(typeof import('../../inertia/pages/legal/privacy.vue'))['default']>
     'legal/terms': ExtractProps<(typeof import('../../inertia/pages/legal/terms.vue'))['default']>
     'pro': ExtractProps<(typeof import('../../inertia/pages/pro.vue'))['default']>
+    'support': ExtractProps<(typeof import('../../inertia/pages/support.vue'))['default']>
     'templates': ExtractProps<(typeof import('../../inertia/pages/templates.vue'))['default']>
     'zines/index': ExtractProps<(typeof import('../../inertia/pages/zines/index.vue'))['default']>
     'zines/show': ExtractProps<(typeof import('../../inertia/pages/zines/show.vue'))['default']>

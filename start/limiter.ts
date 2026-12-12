@@ -65,3 +65,15 @@ export const polarWebhookThrottle = limiter.define('polar_webhook', (ctx) => {
     .every('1 minute')
     .usingKey(`polar_webhook_ip_${ctx.request.ip()}`)
 })
+
+export const supportMessageThrottle = limiter.define('support_message', (ctx) => {
+  const user = ctx.auth.user
+  if (user) {
+    return limiter.allowRequests(5).every('15 minutes').usingKey(`support_message_user_${user.id}`)
+  }
+
+  return limiter
+    .allowRequests(5)
+    .every('15 minutes')
+    .usingKey(`support_message_ip_${ctx.request.ip()}`)
+})
