@@ -78,7 +78,7 @@ const { t } = useI18n()
             <Link
               route="admin_zines.index"
               :qs="{ userId: user.id }"
-              rel="noreferrer"
+              v-bind="{ rel: 'noreferrer' }"
               class="directory-action"
             >
               <Icon name="i-lucide-book-open" aria-hidden="true" />

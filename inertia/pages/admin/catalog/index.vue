@@ -107,7 +107,7 @@ const statuses = {
               v-if="zine.owner"
               route="admin_zines.index"
               :qs="{ userId: zine.owner.id }"
-              rel="noreferrer"
+              v-bind="{ rel: 'noreferrer' }"
               class="owner-link"
             >
               <strong v-if="zine.owner.fullName">{{ zine.owner.fullName }}</strong>
@@ -127,7 +127,7 @@ const statuses = {
             <Link
               route="admin_zines.show"
               :params="{ id: zine.id }"
-              rel="noreferrer"
+              v-bind="{ rel: 'noreferrer' }"
               class="directory-action"
             >
               <Icon name="i-lucide-eye" aria-hidden="true" />

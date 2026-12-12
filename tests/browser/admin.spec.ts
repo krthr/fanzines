@@ -154,8 +154,12 @@ test.group('Read-only administration', (group) => {
         ? await shared.zine.merge({ title, document, version: 2 }).save()
         : await Zine.create({ userId: author.id, title, document })
       await browserContext.loginAs(admin)
-      const page = await visit(route('admin_zines.index'))
+      const page = await visit(route('home'))
       await page.setViewportSize({ width: 375, height: 812 })
+      await page.getByRole('button', { name: 'Cuenta', exact: true }).click()
+      await page.assertNotExists(page.getByRole('menuitem', { name: 'Moderación', exact: true }))
+      await page.getByRole('menuitem', { name: 'Admin', exact: true }).click()
+      await page.assertPath(route('admin_zines.index'))
       const imageUrl = route('admin_zine_assets.show', { zine_id: zine.id, sha256 })
       const image = page.waitForResponse(
         (response) => new URL(response.url()).pathname === new URL(imageUrl, page.url()).pathname
