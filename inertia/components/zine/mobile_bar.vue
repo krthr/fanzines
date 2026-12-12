@@ -5,6 +5,7 @@ import type { ShapeKind } from '~/types/zine'
 import { PANEL_SIZE_LABEL, formatElementSize } from '~/utils/zine_layout'
 import { useZineStore } from '~/composables/use_zine_store'
 import { canFitToPage, useZineElementActions } from '~/composables/use_zine_element_actions'
+import { useZineEditorView } from '~/composables/use_zine_editor_view'
 import { useZinePageLabels } from '~/composables/use_zine_page_labels'
 import AddShapeMenu from '~/components/zine/add_shape_menu.vue'
 import Icon from '~/components/ui/icon.vue'
@@ -15,6 +16,8 @@ import Icon from '~/components/ui/icon.vue'
 defineProps<{ hidePhoto: boolean }>()
 const emit = defineEmits<{
   'add-text': []
+  'edit-text': [id: string]
+  'finish-text': []
   'add-image': []
   'add-shape': [kind: ShapeKind]
   'open-settings': []
@@ -23,9 +26,9 @@ const emit = defineEmits<{
 
 const { t } = useI18n()
 const { state, selectedElement } = useZineStore()
+const { isEditingText } = useZineEditorView()
 const { pageLabel } = useZinePageLabels()
-const { coverPage, containPage, bringForward, sendBackward, removeSelected } =
-  useZineElementActions()
+const { coverPage, containPage, removeSelected } = useZineElementActions()
 
 const title = computed(() => {
   const element = selectedElement.value
@@ -58,7 +61,23 @@ const sizeLabel = computed(() =>
     </div>
 
     <div v-if="selectedElement" class="actions">
-      <template v-if="canFitToPage(selectedElement)">
+      <template v-if="selectedElement.type === 'text'">
+        <button
+          v-if="isEditingText"
+          type="button"
+          class="action"
+          data-text-edit-keep-open="finish"
+          @click="emit('finish-text')"
+        >
+          <Icon name="i-lucide-check" aria-hidden="true" />
+          {{ t('editor.actions.done') }}
+        </button>
+        <button v-else type="button" class="action" @click="emit('edit-text', selectedElement.id)">
+          <Icon name="i-lucide-pencil" aria-hidden="true" />
+          {{ t('editor.actions.edit') }}
+        </button>
+      </template>
+      <template v-else-if="canFitToPage(selectedElement)">
         <button type="button" class="action" @click="coverPage">
           <Icon name="i-lucide-expand" aria-hidden="true" />
           {{ t('editor.actions.fill') }}
@@ -68,14 +87,6 @@ const sizeLabel = computed(() =>
           {{ t('editor.actions.fit') }}
         </button>
       </template>
-      <button type="button" class="action" @click="bringForward">
-        <Icon name="i-lucide-bring-to-front" aria-hidden="true" />
-        {{ t('editor.actions.forward') }}
-      </button>
-      <button type="button" class="action" @click="sendBackward">
-        <Icon name="i-lucide-send-to-back" aria-hidden="true" />
-        {{ t('editor.actions.backward') }}
-      </button>
       <button type="button" class="action" @click="emit('open-settings')">
         <Icon name="i-lucide-sliders-horizontal" aria-hidden="true" />
         {{ t('editor.actions.settings') }}
@@ -170,9 +181,9 @@ const sizeLabel = computed(() =>
   border-radius: 6px;
   background: transparent;
   color: var(--mc-ink);
-  font-size: 11.5px;
+  font-size: 13px;
   font-weight: 600;
-  line-height: 14px;
+  line-height: 16px;
   white-space: normal;
   transition: background 140ms ease;
 }

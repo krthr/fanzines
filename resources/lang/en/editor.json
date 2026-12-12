@@ -71,6 +71,8 @@
     "fit": "Fit",
     "fillPaperHint": "Cover the whole page, edge to edge",
     "fitPaperHint": "Fit inside the 5 mm safe margin",
+    "edit": "Edit",
+    "done": "Done",
     "forward": "Forward",
     "backward": "Backward",
     "delete": "Delete",
