@@ -469,6 +469,7 @@ test.group('Cloud drafts and shareable digital zines', (group) => {
     assert.equal(pdf.pages[0].orientation, 'landscape')
     assert.closeTo(pdf.pages[0].images[0].xPt, 0, 0.5)
     assert.closeTo(pdf.pages[0].images[0].widthPt, DIGITAL_LANDSCAPE_WIDTH_PT, 0.5)
+    assert.deepInclude(pdf.pages[0].linesMm, [74.25, 0, 74.25, 210])
     assert.deepInclude(pdf.pages[0].linesMm, [74.25, 105, 222.75, 105])
     const pdfRaw = readFileSync(downloadPath!, 'latin1')
     assert.match(pdfRaw, /\[\s*[\d.]+\s+[\d.]+\s*\]\s+0\.?\s+d/)
