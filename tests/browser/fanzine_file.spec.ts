@@ -310,7 +310,7 @@ test.group('Fanzines .fanzine export and import', () => {
     await confirmDialog.getByRole('button', { name: 'Open fanzine', exact: true }).click()
     await page.assertNotVisible(confirmDialog)
 
-    await page.getByRole('button', { name: 'Undo', exact: true }).click()
+    await page.getByRole('status').getByRole('button', { name: 'Undo', exact: true }).click()
 
     await page.getByTestId('active-page').dblclick({ position: { x: 180, y: 125 } })
     const restoredText = page.getByLabel('Edit the zine text', { exact: true })

@@ -36,7 +36,7 @@ import { useCloudZine } from '~/composables/use_cloud_zine'
 import { PAGE_IDS, isFillableShapeElement, type ShapeKind } from '~/types/zine'
 import { getSocialSlideSize } from '~/utils/export_social'
 import { PANEL_SIZE_LABEL, READING_SPREADS } from '~/utils/zine_layout'
-import { useMobileDesignHistory } from '~/composables/use_mobile_design_history'
+import { useDesignHistory } from '~/composables/use_design_history'
 import { useZineStore } from '~/composables/use_zine_store'
 import { useZineAnalytics } from '~/composables/use_zine_analytics'
 import { useZineImageImport, type ImageInputMethod } from '~/composables/use_zine_image_import'
@@ -174,7 +174,7 @@ const isDesktopLayout = ref(
   typeof window !== 'undefined' ? window.matchMedia('(min-width: 1024px)').matches : false
 )
 const isRenaming = ref(false)
-const { canUndo, canRedo, undo, redo, groupSliderDrag } = useMobileDesignHistory(isDesktopLayout)
+const { canUndo, canRedo, undo, redo, groupSliderDrag } = useDesignHistory()
 const mobileSaveLabel = computed(() => {
   if (!currentUser.value) return t('editor.file.save')
   if (saveStatus.value === 'error') return t('zines.actions.retrySave')
@@ -183,10 +183,8 @@ const mobileSaveLabel = computed(() => {
 const mobileSaveBusy = computed(
   () => isSaving.value || isStartingHandoff.value || isExportingFile.value
 )
-const commitKeyLabel =
-  typeof window !== 'undefined' && /Mac|iPhone|iPad/.test(navigator.platform)
-    ? '⌘ Enter'
-    : 'Ctrl Enter'
+const modifierKey =
+  typeof window !== 'undefined' && /Mac|iPhone|iPad/.test(navigator.platform) ? '⌘' : 'Ctrl'
 
 let pickerInputMethod: ImageInputMethod = 'file_picker'
 let fanzinePickerInputMethod: FanzineImportInputMethod = 'topbar_menu'
@@ -437,7 +435,7 @@ const hints = computed(() => {
   if (isEditingText.value) {
     return [
       { key: 'Esc', label: t('editor.hints.cancel') },
-      { key: commitKeyLabel, label: t('editor.hints.finish') },
+      { key: `${modifierKey} Enter`, label: t('editor.hints.finish') },
     ]
   }
 
@@ -619,12 +617,12 @@ function confirmReset() {
 }
 
 function handleKeydown(event: KeyboardEvent) {
-  if (isLeaving.value) return
+  if (isLeaving.value || event.defaultPrevented || event.isComposing) return
   const target = event.target as HTMLElement | null
   // Radios and sliders are inputs, but nobody types in them.
-  const isTyping = target?.matches(
-    'textarea, select, [contenteditable="true"], input:not([type="radio"], [type="range"])'
-  )
+  const isTyping =
+    target?.isContentEditable ||
+    target?.matches('textarea, select, input:not([type="radio"], [type="range"])')
 
   // The canvas is not on screen in review and is covered by the drawer on mobile, so
   // its shortcuts are off there: Esc closes the drawer without dropping the selection.
@@ -641,8 +639,9 @@ function handleKeydown(event: KeyboardEvent) {
     pendingTemplateId.value !== null ||
     pendingImport.value !== null
 
-  if ((event.metaKey || event.ctrlKey) && !event.altKey && !hasBlockingDialog) {
-    const key = event.key.toLowerCase()
+  const key = event.key.toLowerCase()
+  const shortcut = (event.metaKey || event.ctrlKey) && !event.altKey
+  if (shortcut && !hasBlockingDialog) {
     if (key === 's') {
       event.preventDefault()
       if (isCloudDraft.value && currentUser.value) {
@@ -661,6 +660,16 @@ function handleKeydown(event: KeyboardEvent) {
   }
 
   if (isTyping || inMenu || isEditingText.value || mode.value !== 'design' || hasBlockingDialog) {
+    return
+  }
+
+  const redoWithY = key === 'y' && event.ctrlKey && !event.metaKey && !event.shiftKey
+  if (shortcut && (key === 'z' || redoWithY)) {
+    if (document.querySelector('[role="dialog"], [role="alertdialog"]')) return
+
+    event.preventDefault()
+    if (event.shiftKey || redoWithY) redo()
+    else undo()
     return
   }
 
@@ -857,25 +866,29 @@ onBeforeUnmount(() => {
             <Icon name="i-lucide-download" aria-hidden="true" />
             {{ t('app.pwa.install') }}
           </button>
+          <button
+            type="button"
+            class="history-btn"
+            :aria-label="t('editor.topbar.undo')"
+            :title="`${t('editor.topbar.undo')} (${modifierKey} Z)`"
+            aria-keyshortcuts="Control+Z Meta+Z"
+            :disabled="!canUndo"
+            @click="undo"
+          >
+            <Icon name="i-lucide-undo-2" aria-hidden="true" />
+          </button>
+          <button
+            type="button"
+            class="history-btn"
+            :aria-label="t('editor.topbar.redo')"
+            :title="`${t('editor.topbar.redo')} (${modifierKey} Shift Z)`"
+            aria-keyshortcuts="Control+Shift+Z Meta+Shift+Z Control+Y"
+            :disabled="!canRedo"
+            @click="redo"
+          >
+            <Icon class="redo" name="i-lucide-undo-2" aria-hidden="true" />
+          </button>
           <template v-if="!isDesktopLayout">
-            <button
-              type="button"
-              class="history-btn"
-              :aria-label="t('editor.topbar.undo')"
-              :disabled="!canUndo"
-              @click="undo"
-            >
-              <Icon name="i-lucide-undo-2" aria-hidden="true" />
-            </button>
-            <button
-              type="button"
-              class="history-btn"
-              :aria-label="t('editor.topbar.redo')"
-              :disabled="!canRedo"
-              @click="redo"
-            >
-              <Icon class="redo" name="i-lucide-undo-2" aria-hidden="true" />
-            </button>
             <button
               type="button"
               class="ed-btn-outline mobile-save"
@@ -1249,7 +1262,12 @@ onBeforeUnmount(() => {
         </div>
       </section>
 
-      <aside v-if="isDesktopLayout" class="inspector ed-light ed-scroll" data-text-edit-keep-open>
+      <aside
+        v-if="isDesktopLayout"
+        class="inspector ed-light ed-scroll"
+        data-text-edit-keep-open
+        @pointerdown.capture="groupSliderDrag"
+      >
         <ElementInspector v-if="mode === 'design'" />
         <ReviewPanel
           v-else
@@ -1459,6 +1477,11 @@ onBeforeUnmount(() => {
   border-radius: 4px;
   background: transparent;
   color: var(--mc-ink);
+}
+
+.is-desktop .history-btn {
+  width: 34px;
+  height: 34px;
 }
 
 .history-btn:hover:enabled {

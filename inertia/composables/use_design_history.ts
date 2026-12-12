@@ -1,4 +1,4 @@
-import { computed, onScopeDispose, ref, shallowReactive, watch, type Ref } from 'vue'
+import { computed, onScopeDispose, ref, shallowReactive, watch } from 'vue'
 import {
   retainSnapshotObjectUrls,
   useZineStore,
@@ -7,7 +7,7 @@ import {
 
 const MAX_EDITS = 30
 
-export function useMobileDesignHistory(isDesktopLayout: Ref<boolean>) {
+export function useDesignHistory() {
   const { state, captureSnapshot, restoreSnapshot } = useZineStore()
   const history = shallowReactive<{ snapshot: ZineSnapshot; release: () => void }[]>([])
   const index = ref(-1)
@@ -23,9 +23,8 @@ export function useMobileDesignHistory(isDesktopLayout: Ref<boolean>) {
   // are independent of the canvas and must neither create nor rewind edits.
   const edits = watch(
     [
-      () => (isDesktopLayout.value ? null : state.value.elements),
+      () => state.value.elements,
       () => {
-        if (isDesktopLayout.value) return null
         const { elements, pageElementIds, pageStyles } = state.value
         return JSON.stringify([elements, pageElementIds, pageStyles])
       },
@@ -40,7 +39,6 @@ export function useMobileDesignHistory(isDesktopLayout: Ref<boolean>) {
       // replaces the entire element collection. Never cross that boundary.
       if (elements !== previousElements) index.value = -1
       discardFrom(index.value + 1)
-      if (!elements) return
 
       const snapshot = captureSnapshot()
       history.push({ snapshot, release: retainSnapshotObjectUrls(snapshot) })
@@ -75,7 +73,7 @@ export function useMobileDesignHistory(isDesktopLayout: Ref<boolean>) {
   function move(step: -1 | 1) {
     const target = index.value + step
     const entry = history[target]
-    if (!entry) return
+    if (drag || !entry) return
 
     const { documentMeta, exportGuides, exportSafeMargins } = state.value
     restoreSnapshot({
