@@ -61,8 +61,7 @@ import { HOUSE_ZINE_PDF_IMAGE_SRCS } from '~/utils/house_zine_pdf'
 import { TEMPLATE_PLACEHOLDER_IMAGE_SRCS } from '~/utils/page_layouts'
 import { resolveStarterTemplateId, useZineTemplates } from '~/composables/use_zine_templates'
 
-type TextInputMethod = 'canvas_dock' | 'empty_state_link' | 'mobile_bar'
-type ShapeInputMethod = 'canvas_dock' | 'mobile_bar'
+type AddInputMethod = 'canvas_dock' | 'mobile_bar'
 
 const props = defineProps<{
   initialZine?: Data.Zine.Variants['forEditor']
@@ -169,6 +168,21 @@ const {
 const fileInput = ref<HTMLInputElement | null>(null)
 const fanzineFileInput = ref<HTMLInputElement | null>(null)
 const pageCanvasRef = ref<InstanceType<typeof PageCanvas> | null>(null)
+
+// This choice belongs to the editor session. Clearing the last element should
+// leave a clean sheet, just like choosing to start blank.
+const introDismissed = ref(Boolean(props.initialZine) || hasContent.value)
+const showIntro = computed(
+  () =>
+    !introDismissed.value &&
+    !state.value.documentMeta?.createdAt &&
+    state.value.selectedPageId === 'front-cover'
+)
+watch(hasContent, (started) => {
+  if (!started) return
+  introDismissed.value = true
+})
+
 const mobileToolsOpen = ref(false)
 const isDesktopLayout = ref(
   typeof window !== 'undefined' ? window.matchMedia('(min-width: 1024px)').matches : false
@@ -256,6 +270,13 @@ const fileMenuItems = computed<DropdownItem[]>(() => {
     }
   }
 
+  if (!isDesktopLayout.value && !showIntro.value) {
+    items.push({
+      label: t('editor.topbar.templates'),
+      icon: 'i-lucide-layout-template',
+      onSelect: openTemplatesModal,
+    })
+  }
   items.push({
     label: t('editor.file.open'),
     icon: 'i-lucide-folder-open',
@@ -453,7 +474,7 @@ function isFileDrag(event: DragEvent): boolean {
   return Boolean(event.dataTransfer?.types.includes('Files'))
 }
 
-function openFilePicker(inputMethod: ImageInputMethod = 'file_picker') {
+function openFilePicker(inputMethod: ImageInputMethod) {
   pickerInputMethod = inputMethod
   fileInput.value?.click()
 }
@@ -483,7 +504,7 @@ async function handleFanzineFileChange(event: Event) {
   await openFanzineFile(file, fanzinePickerInputMethod)
 }
 
-async function handleAddTextElement(inputMethod: TextInputMethod) {
+async function handleAddTextElement(inputMethod: AddInputMethod) {
   const pageId = state.value.selectedPageId
 
   const elementId = addTextElement(t('editor.canvas.defaultText'))
@@ -497,7 +518,7 @@ async function handleAddTextElement(inputMethod: TextInputMethod) {
   await pageCanvasRef.value?.startTextEditing(elementId, { selectAll: true })
 }
 
-function handleAddShapeElement(kind: ShapeKind, inputMethod: ShapeInputMethod) {
+function handleAddShapeElement(kind: ShapeKind, inputMethod: AddInputMethod) {
   const pageId = state.value.selectedPageId
 
   addShapeElement(kind)
@@ -609,6 +630,7 @@ function confirmReset() {
   forgetTemplateUndo()
   forgetFileImportUndo()
   resetZine()
+  introDismissed.value = false
   forgetLayouts()
   trackZineEvent('zine_reset_confirmed', {
     previous_element_count: previousElementCount,
@@ -1136,8 +1158,9 @@ onBeforeUnmount(() => {
             ref="pageCanvasRef"
             :spread="isDesktopLayout && showsSpread"
             :compact="!isDesktopLayout"
-            @request-upload="openFilePicker"
-            @add-text="handleAddTextElement('empty_state_link')"
+            :show-intro="showIntro"
+            @request-upload="openFilePicker('empty_state_button')"
+            @start-blank="introDismissed = true"
             @open-templates="openTemplatesModal"
             @open-file="openFanzinePicker('empty_state')"
           />
@@ -1165,7 +1188,12 @@ onBeforeUnmount(() => {
               <Icon name="i-lucide-type" aria-hidden="true" />
               {{ t('editor.topbar.addText') }}
             </button>
-            <button type="button" class="dock-btn" @click="openFilePicker('file_picker')">
+            <button
+              v-if="!showIntro"
+              type="button"
+              class="dock-btn"
+              @click="openFilePicker('file_picker')"
+            >
               <Icon name="i-lucide-image-plus" aria-hidden="true" />
               {{ t('editor.topbar.addImage') }}
             </button>
@@ -1268,7 +1296,7 @@ onBeforeUnmount(() => {
         data-text-edit-keep-open
         @pointerdown.capture="groupSliderDrag"
       >
-        <ElementInspector v-if="mode === 'design'" />
+        <ElementInspector v-if="mode === 'design'" :hide-templates="showIntro" />
         <ReviewPanel
           v-else
           :download-label="reviewDownloadLabel"
@@ -1281,6 +1309,7 @@ onBeforeUnmount(() => {
       <template v-else>
         <MobileBar
           v-if="mode === 'design'"
+          :hide-photo="showIntro"
           @add-text="handleAddTextElement('mobile_bar')"
           @add-image="openFilePicker('mobile_bar')"
           @add-shape="handleAddShapeElement($event, 'mobile_bar')"

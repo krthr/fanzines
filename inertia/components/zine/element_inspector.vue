@@ -44,6 +44,8 @@ import {
 
 type MeasureKey = 'x' | 'y' | 'width' | 'height'
 
+defineProps<{ hideTemplates?: boolean }>()
+
 // A layout added from the catalog; the mobile drawer closes to show it.
 const emit = defineEmits<{ 'layout-applied': [] }>()
 
@@ -467,7 +469,11 @@ function strokeLabel(element: ZineElement) {
       >
         <PageBackgroundPanel />
 
-        <section class="templates-promo" data-testid="inspector-templates-card">
+        <section
+          v-if="!hideTemplates"
+          class="templates-promo"
+          data-testid="inspector-templates-card"
+        >
           <h3 class="promo-title">
             <Icon name="i-lucide-sparkles" class="promo-icon" aria-hidden="true" />
             {{ t('editor.starters.title') }}

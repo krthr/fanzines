@@ -30,7 +30,6 @@ import type { Stage as KonvaStage } from 'konva/lib/Stage'
 import type { Rect as KonvaRect } from 'konva/lib/shapes/Rect'
 import type { Box, Transformer as KonvaTransformer } from 'konva/lib/shapes/Transformer'
 import {
-  PAGE_IDS,
   getElementImageSrc,
   isFillableShapeElement,
   type FillableShapeElement,
@@ -41,7 +40,7 @@ import {
 } from '~/types/zine'
 import { useZineStore } from '~/composables/use_zine_store'
 import { useFanzineFile } from '~/composables/use_fanzine_file'
-import { useZineImageImport, type ImageInputMethod } from '~/composables/use_zine_image_import'
+import { useZineImageImport } from '~/composables/use_zine_image_import'
 import { useZineDragState } from '~/composables/use_zine_drag_state'
 import { useZineEditorView } from '~/composables/use_zine_editor_view'
 import { canFitToPage, useZineElementActions } from '~/composables/use_zine_element_actions'
@@ -66,11 +65,7 @@ import {
   rectNodeConfig,
 } from '~/utils/zine_shapes'
 import { fitTextHeight } from '~/utils/render_zine'
-import {
-  isDarkBackgroundColor,
-  pageBackgroundRectConfig,
-  pageTextureRectConfig,
-} from '~/utils/page_background'
+import { pageBackgroundRectConfig, pageTextureRectConfig } from '~/utils/page_background'
 import {
   ensureZineFontsLoaded,
   getFontCssStack,
@@ -104,11 +99,12 @@ const props = defineProps<{
   spread?: boolean
   // Mobile: larger handles, and the context bar replaces the floating toolbar.
   compact?: boolean
+  showIntro: boolean
 }>()
 
 const emit = defineEmits<{
-  'request-upload': [inputMethod: ImageInputMethod]
-  'add-text': []
+  'request-upload': []
+  'start-blank': []
   'open-templates': []
   'open-file': []
 }>()
@@ -150,7 +146,6 @@ const {
   state,
   currentPageElements,
   currentPageStyle,
-  hasContent,
   selectElement,
   updateElement,
   deleteElement,
@@ -201,7 +196,6 @@ const editingTextElement = computed(() => {
   const element = editingTextId.value ? (state.value.elements[editingTextId.value] ?? null) : null
   return element?.type === 'text' ? element : null
 })
-const isEmptyPage = computed(() => currentPageElements.value.length === 0)
 const fillableShapesOnPage = computed(() =>
   currentPageElements.value.filter(isFillableShapeElement)
 )
@@ -290,7 +284,6 @@ const backgroundConfig = computed(() =>
 )
 
 const textureConfig = computed(() => pageTextureRectConfig(currentPageStyle.value))
-const isDarkPaper = computed(() => isDarkBackgroundColor(currentPageStyle.value.backgroundColor))
 
 const contentConfig = {
   clipX: 0,
@@ -369,13 +362,6 @@ const sizeTagStyle = computed<CSSProperties>(() => {
     left: `${Math.round((box.left + box.right) / 2)}px`,
     top: `${Math.round(Math.min(box.bottom + TAG_GAP, maxTop))}px`,
   }
-})
-
-// ── Empty page ──────────────────────────────────────────────────────────────
-
-const emptySub = computed(() => {
-  const remaining = PAGE_IDS.length - PAGE_IDS.indexOf(activePageId.value)
-  return remaining > 1 ? t('editor.empty.upTo', { count: remaining }) : t('editor.empty.lastPage')
 })
 
 // ── Inline text editor ──────────────────────────────────────────────────────
@@ -649,20 +635,14 @@ function handleCanvasMouseLeave() {
   }
 }
 
-// A pointer cursor where a press does something other than deselect: the band
-// over the facing page, and an empty page (which opens the file picker).
+// The band over the facing page also switches pages.
 let showsHintCursor = false
 
 function handleStageMouseMove(event: KonvaEvent) {
   const stage = event.target.getStage()
   if (!stage || isDraggingElement.value || isTransforming.value) return
 
-  const hint =
-    event.target === stage
-      ? isOverFacingPage(stage)
-      : isEmptyPage.value && event.target.name() === 'page-background'
-
-  if (hint) {
+  if (event.target === stage && isOverFacingPage(stage)) {
     showsHintCursor = true
     setStageCursor('pointer', event)
   } else if (showsHintCursor) {
@@ -702,10 +682,6 @@ function handleStagePointer(event: KonvaEvent) {
 
   if (event.target.name() === 'page-background') {
     resetStageCursor(event)
-    if (isEmptyPage.value) {
-      emit('request-upload', 'file_picker')
-      return
-    }
     selectElement(null)
   }
 }
@@ -1517,45 +1493,35 @@ defineExpose({
             </VLayer>
           </VStage>
 
-          <div v-if="isEmptyPage" class="empty" :class="{ 'is-dark-paper': isDarkPaper }">
-            <span class="empty-icon">
+          <div v-if="showIntro" class="intro ed-light">
+            <h3>{{ t('editor.empty.title') }}</h3>
+            <p class="photo-hint">
+              <span v-if="!compact" class="drop-hint">{{ t('editor.empty.drop') }}</span>
+              {{ t('editor.empty.upTo') }}
+            </p>
+            <button type="button" class="ed-btn-primary" @click="emit('request-upload')">
               <Icon name="i-lucide-image-plus" aria-hidden="true" />
-            </span>
-            <p class="empty-title">
-              {{ t('editor.empty.title') }}
-            </p>
-            <p class="empty-sub">
-              {{ emptySub }}
-            </p>
-            <div class="empty-actions">
-              <button
-                type="button"
-                class="empty-pick"
-                @click="emit('request-upload', 'empty_state_button')"
-              >
-                <Icon name="i-lucide-upload" aria-hidden="true" />
-                {{ t('editor.empty.choose') }}
-              </button>
-              <div class="empty-secondary">
-                <button type="button" class="empty-secondary-btn" @click="emit('open-templates')">
-                  <Icon name="i-lucide-layout-template" aria-hidden="true" />
-                  {{ t('editor.empty.useTemplate') }}
-                </button>
-                <button type="button" class="empty-secondary-btn" @click="emit('add-text')">
-                  <Icon name="i-lucide-type" aria-hidden="true" />
-                  {{ t('editor.empty.writeTitle') }}
-                </button>
-                <button
-                  v-if="!hasContent"
-                  type="button"
-                  class="empty-secondary-btn"
-                  @click="emit('open-file')"
-                >
-                  <Icon name="i-lucide-folder-open" aria-hidden="true" />
-                  {{ t('editor.empty.openFile') }}
-                </button>
-              </div>
-            </div>
+              {{ t('editor.empty.choose') }}
+            </button>
+            <button
+              type="button"
+              class="ed-btn-line"
+              :aria-label="t('editor.empty.useTemplate')"
+              aria-describedby="template-pages"
+              @click="emit('open-templates')"
+            >
+              <Icon name="i-lucide-layout-template" aria-hidden="true" />
+              {{ t('editor.empty.useTemplate') }}
+              <small id="template-pages">{{ t('editor.empty.templatePages') }}</small>
+            </button>
+            <button type="button" class="ed-btn-line" @click="emit('start-blank')">
+              <Icon name="i-lucide-file" aria-hidden="true" />
+              {{ t('editor.empty.blank') }}
+            </button>
+            <button type="button" class="ed-btn-line open-file" @click="emit('open-file')">
+              <Icon name="i-lucide-folder-open" aria-hidden="true" />
+              {{ t('editor.empty.openFile') }}
+            </button>
           </div>
 
           <div v-if="editingTextElement" class="text-edit" :style="textEditorStyle">
@@ -1785,228 +1751,115 @@ defineExpose({
   line-height: 14px;
 }
 
-/* Empty page */
-
-.empty {
+/* First use */
+.intro {
   position: absolute;
   top: 50%;
   left: 50%;
   z-index: 2;
-  display: flex;
-  width: min(320px, 100% - 40px);
-  min-height: 268px;
-  flex-direction: column;
-  align-items: center;
-  justify-content: center;
-  gap: 12px;
-  padding: 24px 18px;
+  display: grid;
+  width: min(304px, 100% - 48px);
+  gap: 8px;
+  padding: 20px;
   border: 1.5px dashed var(--mc-line);
   border-radius: 6px;
   background: var(--mc-surface);
-  color: var(--mc-ink);
-  pointer-events: none;
   text-align: center;
   transform: translate(-50%, -50%);
 }
 
-.empty-icon {
-  display: grid;
-  width: 48px;
-  height: 48px;
-  place-items: center;
-  border-radius: 50%;
-  background: var(--mc-mat);
-  color: var(--mc-mat-text);
-}
-
-.empty-icon .iconify {
-  width: 22px;
-  height: 22px;
-}
-
-.empty-title {
+.intro h3 {
   margin: 0;
   font-family: var(--mc-font-display);
   font-size: 22px;
-  font-weight: 700;
   letter-spacing: -0.02em;
   line-height: 1.15;
 }
 
-.empty-sub {
-  margin: 0;
+.photo-hint {
+  margin: 0 0 6px;
   color: var(--mc-muted);
-  font-size: 13.5px;
   line-height: 1.4;
 }
 
-.empty-actions {
-  display: flex;
-  width: 100%;
-  max-width: 268px;
-  flex-direction: column;
-  align-items: stretch;
-  gap: 8px;
-  padding-top: 6px;
+.drop-hint {
+  display: none;
 }
 
-.empty-pick,
-.empty-secondary-btn {
-  pointer-events: auto;
+@media (hover: hover) and (pointer: fine) {
+  .drop-hint {
+    display: block;
+  }
 }
 
-.empty-pick {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  gap: 8px;
-  height: 38px;
-  padding: 0 14px;
-  border: 0;
-  border-radius: 5px;
-  background: var(--mc-accent);
-  color: var(--mc-ink);
-  font-size: 13.5px;
-  font-weight: 600;
-  line-height: 1;
-  transition:
-    background 160ms ease,
-    color 160ms ease;
+.intro button {
+  min-height: 44px;
+  padding: 4px;
 }
 
-.empty-pick:hover {
-  background: var(--mc-accent-hover);
-  color: #ffffff;
-}
-
-.empty-pick .iconify {
-  width: 15px;
-  height: 15px;
-}
-
-.empty-secondary {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 8px;
-}
-
-.empty-secondary-btn {
-  display: inline-flex;
-  min-width: 0;
-  flex: 1 1 118px;
-  align-items: center;
-  justify-content: center;
-  gap: 5px;
-  min-height: 34px;
-  padding: 6px 8px;
-  border: 1px solid var(--mc-line);
-  border-radius: 5px;
-  background: var(--mc-bg);
-  color: var(--mc-ink);
-  font-size: 12px;
-  font-weight: 600;
-  line-height: 1.2;
-  transition:
-    border-color 160ms ease,
-    background 160ms ease;
-}
-
-.empty-secondary-btn:hover {
-  border-color: var(--mc-ink);
-  background: var(--mc-surface);
-}
-
-.empty-secondary-btn .iconify {
-  flex: none;
-  width: 13.5px;
-  height: 13.5px;
+.intro small {
   color: var(--mc-muted);
+  font-weight: 500;
+  white-space: nowrap;
+}
+
+.intro .open-file {
+  border-color: transparent;
+  background: transparent;
+  text-decoration: underline;
+  text-underline-offset: 3px;
 }
 
 @container (height < 400px) {
-  .empty {
-    width: max(144px, 100% - 16px);
-    min-height: 0;
-    padding: 10px 6px;
+  .intro {
+    width: calc(100% - 24px);
+    padding: 10px;
     gap: 6px;
   }
 
-  .empty-icon,
-  .empty-sub {
+  .intro h3 {
+    font-size: 18px;
+  }
+
+  .photo-hint {
+    margin: 0;
+    font-size: 12px;
+  }
+}
+
+@container (height < 320px) {
+  .intro {
+    width: calc(100% - 12px);
+    padding: 4px;
+    gap: 3px;
+  }
+
+  .intro h3,
+  .is-compact .photo-hint,
+  .intro .iconify {
     display: none;
   }
 
-  .empty-title {
-    font-size: 16px;
-  }
-
-  .empty-pick,
-  .empty-secondary-btn {
-    padding-inline: 4px;
+  .intro button {
+    flex-direction: column;
+    gap: 0;
+    font-size: 12px;
+    white-space: normal;
   }
 }
 
-@container (height < 270px) {
-  .empty-title,
-  .empty-actions .iconify {
-    display: none;
+/* At desktop widths the header and dock can leave less height than the paper. */
+@media (min-width: 1024px) and (max-height: 500px) {
+  .intro {
+    width: 360px;
+    grid-template-columns: repeat(2, 1fr);
+    max-height: calc(100dvh - 220px);
+    overflow-y: auto;
   }
 
-  .empty-actions,
-  .empty-secondary {
-    gap: 4px;
-    padding-top: 0;
+  .photo-hint {
+    grid-column: 1 / -1;
   }
-}
-
-.empty-pick:focus-visible,
-.empty-secondary-btn:focus-visible {
-  outline-color: var(--mc-ink);
-}
-
-.empty.is-dark-paper {
-  border-color: rgb(234 241 237 / 28%);
-  background: rgb(21 23 22 / 84%);
-  color: var(--mc-mat-text);
-}
-
-.empty.is-dark-paper .empty-icon {
-  background: var(--mc-accent);
-  color: var(--mc-ink);
-}
-
-.empty.is-dark-paper .empty-sub {
-  color: var(--mc-mat-muted);
-}
-
-.empty.is-dark-paper .empty-pick {
-  background: var(--mc-bg);
-  color: var(--mc-ink);
-}
-
-.empty.is-dark-paper .empty-pick:hover {
-  background: var(--mc-surface);
-  color: var(--mc-ink);
-}
-
-.empty.is-dark-paper .empty-secondary-btn {
-  border-color: rgb(234 241 237 / 24%);
-  background: rgb(234 241 237 / 10%);
-  color: var(--mc-mat-text);
-}
-
-.empty.is-dark-paper .empty-secondary-btn:hover {
-  border-color: rgb(234 241 237 / 48%);
-  background: rgb(234 241 237 / 18%);
-}
-
-.empty.is-dark-paper .empty-secondary-btn .iconify {
-  color: var(--mc-mat-muted);
-}
-
-.empty.is-dark-paper .empty-pick:focus-visible,
-.empty.is-dark-paper .empty-secondary-btn:focus-visible {
-  outline-color: var(--mc-mat-text);
 }
 
 /* Inline text editor: the frame and its four corner marks stand in for the transformer. */

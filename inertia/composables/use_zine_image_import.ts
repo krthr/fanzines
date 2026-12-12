@@ -4,7 +4,6 @@ import { useZineStore } from '~/composables/use_zine_store'
 import { useZineAnalytics } from '~/composables/use_zine_analytics'
 import { useZineToast } from '~/composables/use_zine_toast'
 
-// 'file_picker' is the top bar button and a click on an empty page, as before.
 export type ImageInputMethod =
   'file_picker' | 'empty_state_button' | 'mobile_bar' | 'drag_drop' | 'shape_inspector'
 export type ImageDropTarget = 'canvas' | 'page_tile' | 'shell' | 'shape'
