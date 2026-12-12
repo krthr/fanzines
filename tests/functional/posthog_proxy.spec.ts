@@ -306,6 +306,7 @@ test.group('PostHog reverse proxy middleware', (group) => {
       projectToken: 'phc_test',
       host: '/ingest',
       uiHost: 'https://us.posthog.com',
+      captureTestEvents: true,
     })
   })
 })

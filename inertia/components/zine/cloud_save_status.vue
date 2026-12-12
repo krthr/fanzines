@@ -1,15 +1,17 @@
 <script setup lang="ts">
-import { computed } from 'vue'
+import { computed, watch } from 'vue'
 import LocalizedLink from '~/components/localized_link.vue'
 import Icon from '~/components/ui/icon.vue'
 import { useCloudZine } from '~/composables/use_cloud_zine'
 import { useFanzineFile } from '~/composables/use_fanzine_file'
+import { useZineAnalytics } from '~/composables/use_zine_analytics'
 import { useI18n } from '~/composables/use_i18n'
 
 const props = defineProps<{ cloud: string; local?: string; hasToolbarDownload: boolean }>()
 defineEmits<{ retry: []; retryLocal: []; resolve: [] }>()
 
 const { t } = useI18n()
+const { trackZineEvent } = useZineAnalytics()
 const { failedSave, conflictInfo, isCloudDraft, isSaving } = useCloudZine()
 const { exportFanzine, isExportingFile } = useFanzineFile()
 const localRecovery = computed(() =>
@@ -18,8 +20,19 @@ const localRecovery = computed(() =>
 const needsAttention = computed(() =>
   Boolean(localRecovery.value || failedSave.value || (conflictInfo.value && !isSaving.value))
 )
+const showActions = computed(
+  () => needsAttention.value && (!props.hasToolbarDownload || props.local === 'error')
+)
 const copyFailed = computed(() => failedSave.value?.asCopy && isCloudDraft.value)
 const backupFirst = computed(() => localRecovery.value || failedSave.value?.quota)
+
+watch(
+  () => showActions.value && failedSave.value?.canUpgrade && failedSave.value.quota,
+  (quota) => {
+    if (quota) trackZineEvent('upgrade_prompt_viewed', { source: 'quota', quota })
+  },
+  { immediate: true, flush: 'post' }
+)
 </script>
 
 <template>
@@ -47,7 +60,7 @@ const backupFirst = computed(() => localRecovery.value || failedSave.value?.quot
         </span>
       </template>
     </div>
-    <div v-if="needsAttention && (!hasToolbarDownload || local === 'error')" class="actions">
+    <div v-if="showActions" class="actions">
       <button
         v-if="!hasToolbarDownload"
         type="button"
@@ -65,7 +78,13 @@ const backupFirst = computed(() => localRecovery.value || failedSave.value?.quot
           {{ t('zines.recovery.manage') }}
           <Icon name="i-lucide-external-link" aria-hidden="true" />
         </LocalizedLink>
-        <LocalizedLink v-if="failedSave.canUpgrade" to="pro" target="_blank" rel="noopener">
+        <LocalizedLink
+          v-if="failedSave.canUpgrade"
+          to="pro"
+          target="_blank"
+          rel="noopener"
+          @click="trackZineEvent('upgrade_clicked', { source: 'quota', quota: failedSave?.quota })"
+        >
           {{ t('billing.actions.upgradeToPro') }}
           <Icon name="i-lucide-external-link" aria-hidden="true" />
         </LocalizedLink>

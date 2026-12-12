@@ -2,6 +2,7 @@
 import { computed } from 'vue'
 import { Head, usePage } from '@inertiajs/vue3'
 import { Form } from '@adonisjs/inertia/vue'
+import { useZineAnalytics } from '~/composables/use_zine_analytics'
 import { useI18n } from '~/composables/use_i18n'
 import { useAuthPlan } from '~/composables/use_auth_plan'
 import SiteHeader from '~/components/site_header.vue'
@@ -15,6 +16,7 @@ defineProps<{
 const { t, locale } = useI18n()
 const authPlan = useAuthPlan()
 const page = usePage()
+const { trackZineEvent } = useZineAnalytics('auth')
 const lastLoginMethod = computed(() => page.props.lastLoginMethod)
 
 const TERMS_TOKEN = '__TERMS__'
@@ -60,6 +62,7 @@ const legalNoticeParts = computed(() =>
           route="social_auth.redirect"
           :params="{ provider: 'google' }"
           class="auth-form"
+          @start="trackZineEvent('sign_in_started', { intent: mode, plan: authPlan?.plan })"
         >
           <template v-if="authPlan">
             <input type="hidden" name="locale" :value="locale" />

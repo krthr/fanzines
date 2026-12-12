@@ -3,7 +3,7 @@ import { draftTransaction } from '~/utils/draft_transaction'
 const DB_NAME = 'fanzines-cloud-handoff'
 const HANDOFF_TTL_MS = 2 * 60 * 60 * 1000
 
-export type PendingDraftIntent = 'save' | 'publish' | 'remix'
+export type PendingDraftIntent = 'save' | 'publish' | 'remix' | 'owner_remix'
 
 export type PendingCloudDraft = {
   bytes: Uint8Array<ArrayBuffer>

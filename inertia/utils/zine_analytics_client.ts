@@ -5,6 +5,7 @@ export type ZineAnalyticsProperties = Record<string, ZineAnalyticsValue>
 
 export interface PostHogClientConfig {
   projectToken?: string
+  captureTestEvents?: boolean
   host?: string
   uiHost?: string
   initialUserId?: string | null
@@ -120,6 +121,10 @@ export function initZineAnalytics(config?: PostHogClientConfig) {
         api_host: host,
         ...(uiHost ? { ui_host: uiHost } : {}),
         defaults: '2026-08-30',
+        // Browser tests intercept events locally. Avoid page-exit beacons after mock teardown.
+        ...(config?.captureTestEvents
+          ? { opt_out_useragent_filter: true, request_batching: false, capture_pageleave: false }
+          : {}),
         autocapture: false,
         capture_pageview: 'history_change',
         // Directory searches may contain email addresses or private draft titles.

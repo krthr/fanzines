@@ -12,6 +12,7 @@ import Modal from '~/components/ui/modal.vue'
 import FoldGuide from '~/components/zine/fold_guide.vue'
 import ZineReaderPreview from '~/components/zine/zine_reader_preview.vue'
 import ZineToggle from '~/components/zine/zine_toggle.vue'
+import { useZineAnalytics } from '~/composables/use_zine_analytics'
 import { useI18n } from '~/composables/use_i18n'
 import { useZineToast } from '~/composables/use_zine_toast'
 import type { ZineState } from '~/types/zine'
@@ -34,7 +35,26 @@ const props = defineProps<{
 
 const { t, locale, currentLocale } = useI18n()
 const router = useRouter()
+const { trackZineEvent } = useZineAnalytics('reader')
 const toast = useZineToast()
+
+function trackReaderEvent(
+  event:
+    | 'zine_reader_opened'
+    | 'zine_reader_completed'
+    | 'zine_reader_pdf_downloaded'
+    | 'zine_reader_file_downloaded'
+    | 'zine_reader_create_clicked'
+    | 'zine_remix_started'
+) {
+  if (!props.publication.isPubliclyReadable || props.publication.canManage) return
+  trackZineEvent(event, {
+    zine_id: props.publication.zineId,
+    remix_enabled: props.publication.allowDownloadFanzine,
+    branded: !props.hideBranding,
+    single_page: singlePage.value,
+  })
+}
 
 const singlePage = ref(false)
 const controlsHidden = ref(false)
@@ -150,6 +170,7 @@ async function handlePrintPdf() {
         filename: `${displayTitle.value.toLowerCase().replace(/[^a-z0-9]+/g, '-') || 'fanzine'}.pdf`,
       }
     )
+    trackReaderEvent('zine_reader_pdf_downloaded')
     isPrintModalOpen.value = false
     toast.add({ title: t('reader.pdfReady') })
   } catch {
@@ -166,6 +187,7 @@ async function handleDownloadFanzine() {
     await exportZineToFanzineFile(buildExportState(), {
       locale: props.publication.locale ?? locale.value,
     })
+    trackReaderEvent('zine_reader_file_downloaded')
   } catch {
     toast.add({ color: 'error', title: t('editor.file.errors.exportFailed') })
   } finally {
@@ -176,11 +198,12 @@ async function handleDownloadFanzine() {
 async function handleRemix() {
   if (isRemixing.value || !props.publication.allowDownloadFanzine) return
   isRemixing.value = true
+  trackReaderEvent('zine_remix_started')
   try {
     const packed = await packZineStateToBytes(buildExportState(), {
       locale: props.publication.locale ?? locale.value,
     })
-    await savePendingCloudDraft(packed.bytes, 'remix')
+    await savePendingCloudDraft(packed.bytes, props.publication.canManage ? 'owner_remix' : 'remix')
     if (currentLocale.value?.isDefault) {
       router.visit({ route: 'editor' })
     } else {
@@ -195,6 +218,7 @@ async function handleRemix() {
 onMounted(() => {
   phone = window.matchMedia('(max-width: 700px), (max-width: 960px) and (max-height: 520px)')
   syncLayout()
+  trackReaderEvent('zine_reader_opened')
   phone.addEventListener('change', syncLayout)
   ensureFontStylesheet(EDITOR_FONTS_STYLESHEET_HREF, 'editor')
   void ensureZineFontsLoaded(Object.values(hydrated.value.elements))
@@ -355,6 +379,7 @@ onUnmounted(() => phone?.removeEventListener('change', syncLayout))
           :controls-hidden="controlsHidden"
           :elements-by-page="elementsByPage"
           :page-styles="pageStyles"
+          @completed.once="trackReaderEvent('zine_reader_completed')"
         />
         <template #fallback>
           <div class="pub-fallback">
@@ -374,8 +399,10 @@ onUnmounted(() => phone?.removeEventListener('change', syncLayout))
       <LocalizedLink
         v-if="!hideBranding"
         to="editor"
+        :qs="publication.canManage ? undefined : { source: 'reader' }"
         class="pub-attribution"
         data-testid="reader-branding-badge"
+        @click="trackReaderEvent('zine_reader_create_clicked')"
       >
         <span>{{ t('reader.madeWith') }}</span>
         <strong>fanzines.app</strong>
