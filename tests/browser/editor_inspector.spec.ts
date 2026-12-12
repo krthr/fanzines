@@ -46,7 +46,7 @@ test.group('Editor inspector', () => {
     await page.setViewportSize({ width: 320, height: 568 })
     await page.getByRole('button', { name: '+ Texto', exact: true }).click()
     await page.getByRole('button', { name: 'Ajustes', exact: true }).click()
-    await page.getByRole('button', { name: /^Fonte:/ }).click()
+    await page.getByRole('button', { name: 'Fonte: Outfit', exact: true }).click()
     const category = 'Máquina de escrever'
     await page
       .getByRole('group', { name: category, exact: true })
