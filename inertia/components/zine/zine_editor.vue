@@ -319,8 +319,9 @@ const visibleSaveStatus = computed(() => {
   if (saveStatus.value === 'saved' && pageCanvasRef.value?.hasPendingText) return 'dirty'
   return saveStatus.value
 })
+const hasUnsavedCloudChanges = computed(() => !['idle', 'saved'].includes(visibleSaveStatus.value))
 const hasUnsavedChanges = computed(
-  () => local.hasUnsavedLocalChanges.value || !['idle', 'saved'].includes(visibleSaveStatus.value)
+  () => local.hasUnsavedLocalChanges.value || hasUnsavedCloudChanges.value
 )
 
 const cloudStatusLabel = computed(() => {
@@ -1017,11 +1018,18 @@ onBeforeUnmount(() => {
               v-model:title="zineTitle"
               v-model:renaming="isRenaming"
               :items="fileMenuItems"
-              :can-change-language="!isCloudDraft || saveStatus === 'saved'"
+              :can-change-language="!hasUnsavedCloudChanges"
               :cloud-zine-id="cloudZineId"
             />
           </template>
-          <LocaleSwitch v-if="isDesktopLayout" class="lang" short />
+          <LocaleSwitch
+            v-if="isDesktopLayout"
+            :key="visibleSaveStatus"
+            class="lang"
+            short
+            :zine-id="cloudZineId ?? undefined"
+            :disabled="hasUnsavedCloudChanges"
+          />
           <DropdownMenu v-if="isDesktopLayout" :items="fileMenuItems" side="bottom">
             <button type="button" class="ed-btn-outline" data-testid="editor-file-menu">
               <Icon name="i-lucide-folder-open" aria-hidden="true" />
