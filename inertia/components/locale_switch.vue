@@ -11,10 +11,13 @@ const props = withDefaults(
   defineProps<{
     // The short language code ("ES") instead of its full name, for bars that are short of room.
     short?: boolean
+    zineId?: number
+    disabled?: boolean
     variant?: 'dropdown' | 'inline' | 'menu'
   }>(),
   {
     short: false,
+    zineId: undefined,
     variant: 'dropdown',
   }
 )
@@ -24,20 +27,10 @@ const { locale, locales, currentLocale, t } = useI18n()
 const page = usePage()
 const authPlan = useAuthPlan()
 
-const currentTarget = computed<
-  | 'editor'
-  | 'zines'
-  | 'templates'
-  | 'guide'
-  | 'pro'
-  | 'login'
-  | 'signup'
-  | 'privacy'
-  | 'terms'
-  | 'home'
->(() => {
+const currentTarget = computed(() => {
+  if (page.component === 'home') return 'home'
+  if (page.component === 'editor') return props.zineId === undefined ? 'editor' : 'zineEdit'
   if (page.component === 'zines/index') return 'zines'
-  if (page.component === 'editor') return 'editor'
   if (page.component === 'templates') return 'templates'
   if (page.component === 'guide') return 'guide'
   if (page.component === 'pro') return 'pro'
@@ -45,7 +38,18 @@ const currentTarget = computed<
   if (page.component === 'auth/signup') return 'signup'
   if (page.component === 'legal/privacy') return 'privacy'
   if (page.component === 'legal/terms') return 'terms'
-  return 'home'
+  // Admin and error pages have no equivalent localized route.
+  return null
+})
+
+const currentQuery = computed(() => {
+  if (currentTarget.value !== 'zines') return authPlan.value
+
+  // Keep the library view without replaying a checkout return.
+  const { searchParams } = new URL(page.url, import.meta.url)
+  return Object.fromEntries(
+    [...searchParams].filter(([key]) => key === 'page' || key === 'perPage')
+  )
 })
 
 const triggerLabel = computed(() => {
@@ -60,6 +64,7 @@ const triggerAriaLabel = computed(() => {
 
 function linkAttrs(item: { code: string; language: string }) {
   return {
+    'preserveState': currentTarget.value === 'templates',
     'role': props.variant === 'inline' ? undefined : 'menuitem',
     'hreflang': item.language,
     'lang': item.language,
@@ -71,7 +76,7 @@ function linkAttrs(item: { code: string; language: string }) {
 <template>
   <component
     :is="variant === 'inline' ? 'nav' : 'div'"
-    v-if="currentLocale && variant !== 'dropdown'"
+    v-if="currentLocale && currentTarget && variant !== 'dropdown'"
     :role="variant === 'menu' ? 'group' : undefined"
     :class="{ 'locale-inline': variant === 'inline' }"
     :aria-label="t('app.languageLabel')"
@@ -81,7 +86,8 @@ function linkAttrs(item: { code: string; language: string }) {
       v-for="item in locales"
       :key="item.code"
       :to="currentTarget"
-      :qs="authPlan"
+      :zine-id="zineId"
+      :qs="currentQuery"
       :locale="item.code"
       :class="[
         variant === 'menu' ? 'ui-dropdown-item' : 'locale-inline-link',
@@ -94,10 +100,11 @@ function linkAttrs(item: { code: string; language: string }) {
     </LocalizedLink>
   </component>
 
-  <DropdownMenu v-else-if="currentLocale">
+  <DropdownMenu v-else-if="currentLocale && currentTarget">
     <button
       type="button"
       class="locale-trigger"
+      :disabled="disabled"
       :aria-label="triggerAriaLabel"
       :title="props.short ? currentLocale.name : undefined"
     >
@@ -110,7 +117,8 @@ function linkAttrs(item: { code: string; language: string }) {
         v-for="item in locales"
         :key="item.code"
         :to="currentTarget"
-        :qs="authPlan"
+        :zine-id="zineId"
+        :qs="currentQuery"
         :locale="item.code"
         class="ui-dropdown-item"
         :class="{ 'is-active': item.code === locale }"
@@ -145,7 +153,16 @@ function linkAttrs(item: { code: string; language: string }) {
   transition: color 180ms ease;
 }
 
-.locale-trigger:hover {
+.locale-trigger:disabled {
+  opacity: 0.5;
+  cursor: default;
+}
+
+.locale-trigger:disabled > * {
+  pointer-events: none;
+}
+
+.locale-trigger:enabled:hover {
   color: var(--mc-ink);
 }
 
