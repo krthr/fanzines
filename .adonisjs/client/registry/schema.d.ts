@@ -106,10 +106,10 @@ export interface Registry {
       body: {}
       paramsTuple: []
       params: {}
-      query: {}
+      query: ExtractQueryForGet<InferInput<(typeof import('#validators/billing').showProValidator)>>
       response: ExtractResponse<Awaited<ReturnType<import('#controllers/pro_pages_controller').default['show']>>>
-      errorResponse: ExtractErrorResponse<Awaited<ReturnType<import('#controllers/pro_pages_controller').default['show']>>>
-      rawResponse: ExtractRawResponse<Awaited<ReturnType<import('#controllers/pro_pages_controller').default['show']>>>
+      errorResponse: ExtractErrorResponse<Awaited<ReturnType<import('#controllers/pro_pages_controller').default['show']>>> | { status: 422; response: { errors: SimpleError[] } }
+      rawResponse: ExtractRawResponse<Awaited<ReturnType<import('#controllers/pro_pages_controller').default['show']>>> | { status: 422; response: { errors: SimpleError[] } }
     }
   }
   'sessions.create': {
@@ -522,10 +522,10 @@ export interface Registry {
       body: {}
       paramsTuple: [ParamValue]
       params: { locale: ParamValue }
-      query: {}
+      query: ExtractQueryForGet<InferInput<(typeof import('#validators/billing').showProValidator)>>
       response: ExtractResponse<Awaited<ReturnType<import('#controllers/pro_pages_controller').default['show']>>>
-      errorResponse: ExtractErrorResponse<Awaited<ReturnType<import('#controllers/pro_pages_controller').default['show']>>>
-      rawResponse: ExtractRawResponse<Awaited<ReturnType<import('#controllers/pro_pages_controller').default['show']>>>
+      errorResponse: ExtractErrorResponse<Awaited<ReturnType<import('#controllers/pro_pages_controller').default['show']>>> | { status: 422; response: { errors: SimpleError[] } }
+      rawResponse: ExtractRawResponse<Awaited<ReturnType<import('#controllers/pro_pages_controller').default['show']>>> | { status: 422; response: { errors: SimpleError[] } }
     }
   }
   'localized.zines.index': {

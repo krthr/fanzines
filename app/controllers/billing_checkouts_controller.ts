@@ -13,6 +13,7 @@ import { createBillingCheckoutValidator } from '#validators/billing'
 import { BillingKind } from '#values/billing_kind'
 import { EntitlementStatus } from '#values/entitlement_status'
 import { DEFAULT_LOCALE, LOCALE_BY_CODE, type AppLocale } from '#values/locales'
+import ProPricing from '../pricing/pro_pricing.js'
 
 export default class BillingCheckoutsController {
   @inject()
@@ -21,7 +22,9 @@ export default class BillingCheckoutsController {
     polarGateway: PolarGatewayService
   ) {
     const user = auth.getUserOrFail()
-    const { plan } = await request.validateUsing(createBillingCheckoutValidator)
+    const { plan, headers, expectedPrice } = await request.validateUsing(
+      createBillingCheckoutValidator
+    )
 
     const entitlement = await UserEntitlement.forUser(user.id)
     if (entitlement?.billingKind === BillingKind.LIFETIME && entitlement.hasActivePro()) {
@@ -41,6 +44,17 @@ export default class BillingCheckoutsController {
       throw new BillingUnavailableException()
     }
 
+    const pricing = await ProPricing.forCountry(headers['cf-ipcountry'])
+    const prices = pricing.checkoutPrices(plan)
+    const [price] = prices
+    if (
+      expectedPrice &&
+      (price.currency !== expectedPrice.currency || price.amount !== expectedPrice.amount)
+    ) {
+      session.flash('error', i18n.t('billing.errors.priceChanged'))
+      return response.redirect().back()
+    }
+
     const locale: AppLocale =
       i18n.locale in LOCALE_BY_CODE ? (i18n.locale as AppLocale) : DEFAULT_LOCALE
     const upgradeId = hasAnnual ? string.uuid() : null
@@ -56,21 +70,28 @@ export default class BillingCheckoutsController {
       email: user.email,
       name: user.fullName,
       productId,
+      prices,
+      customerIpAddress: billingConfig.trustCloudflareHeaders
+        ? headers['cf-connecting-ip']
+        : undefined,
       successUrl,
       locale: LOCALE_BY_CODE[locale].language,
     })
 
     // The paid webhook replaces the annual entitlement. Keep only the latest
     // checkout notice in this session, without sending billing details to Polar.
-    if (upgradeId && entitlement?.currentPeriodEnd) {
+    if (upgradeId && entitlement) {
       const ending =
         entitlement.cancelAtPeriodEnd || entitlement.status === EntitlementStatus.CANCELED
       session.put('lifetimeUpgrade', {
         userId: user.id,
         upgradeId,
-        notice: i18n.t(ending ? 'billing.upgrade.wasEnding' : 'billing.upgrade.wasRenewing', {
-          date: i18n.formatDate(entitlement.currentPeriodEnd, { dateStyle: 'medium' }),
-        }),
+        price: pricing.format(price.amount, i18n),
+        notice: entitlement.currentPeriodEnd
+          ? i18n.t(ending ? 'billing.upgrade.wasEnding' : 'billing.upgrade.wasRenewing', {
+              date: i18n.formatDate(entitlement.currentPeriodEnd, { dateStyle: 'medium' }),
+            })
+          : null,
       })
     }
 

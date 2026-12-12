@@ -1,5 +1,6 @@
 import { DateTime } from 'luxon'
 import db from '@adonisjs/lucid/services/db'
+import billingConfig from '#config/billing'
 import type User from '#models/user'
 import UserEntitlement from '#models/user_entitlement'
 import { BillingKind } from '#values/billing_kind'
@@ -8,6 +9,15 @@ import { UserPlan } from '#values/user_plan'
 import { createSampleZineDocument } from '#tests/helpers/zine_fixtures'
 
 const MAX_REALISTIC_ASSET_BYTES = 10 * 1024 * 1024
+
+// Pricing assertions stay deterministic when the live catalog changes.
+export function useTestProPricing() {
+  const original = billingConfig.pricingFile
+  billingConfig.pricingFile = new URL('../fixtures/pro_pricing.json', import.meta.url)
+  return () => {
+    billingConfig.pricingFile = original
+  }
+}
 
 export async function grantProAnnual(
   user: User,

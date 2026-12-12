@@ -17,9 +17,10 @@
     "refreshStatus": "Atualizar status"
   },
   "upgrade": {
-    "price": "$29.99",
     "pending": "Aguardando confirmação do Pro Vitalício (pagamento único de {price})",
+    "pendingWithoutPrice": "Aguardando confirmação do Pro Vitalício",
     "active": "Pro Vitalício ativo (pagamento único de {price})",
+    "activeWithoutPrice": "Pro Vitalício ativo",
     "renewing": "O Pro Anual será renovado separadamente em {date}. Comprar o acesso vitalício não interrompe a renovação. Cancele a renovação no Polar para evitar outra cobrança anual.",
     "ending": "A renovação anual já está desativada. O Pro Anual termina em {date}. Não é preciso cancelar mais nada.",
     "wasRenewing": "No início da compra, a renovação do Pro Anual estava prevista para {date}. O acesso vitalício não interrompe a renovação. Confira no Polar e cancele-a separadamente se ainda estiver ativa.",
@@ -35,6 +36,7 @@
   "errors": {
     "unavailable": "O faturamento está temporariamente indisponível. Tente novamente em instantes.",
     "alreadyLifetime": "Sua conta já possui acesso Pro vitalício.",
+    "priceChanged": "O preço mudou. Confira o novo preço antes de continuar.",
     "alreadyAnnual": "Você já tem um plano Pro anual ativo. Use o portal de faturamento para gerenciá-lo.",
     "noBillingAccount": "Ainda não há uma conta de faturamento associada ao seu perfil."
   }

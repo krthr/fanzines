@@ -23,7 +23,6 @@
   "tiers": {
     "free": {
       "name": "Gratis",
-      "price": "$0",
       "period": "para siempre",
       "ctaGuest": "Abrir el editor",
       "ctaCurrent": "Tu plan actual",
@@ -31,7 +30,6 @@
     },
     "annual": {
       "name": "Pro Anual",
-      "price": "$9.99",
       "period": "al año",
       "ctaStart": "Elegir Pro Anual",
       "ctaGuest": "Crear cuenta para Pro Anual",

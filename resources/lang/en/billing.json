@@ -17,9 +17,10 @@
     "refreshStatus": "Refresh status"
   },
   "upgrade": {
-    "price": "$29.99",
     "pending": "Awaiting confirmation of Pro Lifetime ({price} once)",
+    "pendingWithoutPrice": "Awaiting confirmation of Pro Lifetime",
     "active": "Pro Lifetime is active ({price} once)",
+    "activeWithoutPrice": "Pro Lifetime is active",
     "renewing": "Pro Annual renews separately on {date}. Buying lifetime access does not stop renewal. Cancel it in Polar to avoid another annual charge.",
     "ending": "Annual renewal is already off. Pro Annual ends on {date}. No further cancellation is needed.",
     "wasRenewing": "At checkout, Pro Annual was set to renew on {date}. Lifetime access does not stop that renewal. Check Polar and cancel it separately if it’s still on.",
@@ -35,6 +36,7 @@
   "errors": {
     "unavailable": "Billing is temporarily unavailable. Please try again in a moment.",
     "alreadyLifetime": "Your account already has lifetime Pro access.",
+    "priceChanged": "The price changed. Review the updated price before continuing.",
     "alreadyAnnual": "You already have an active annual Pro plan. Use the billing portal to manage it.",
     "noBillingAccount": "No billing account was found for your profile yet."
   }

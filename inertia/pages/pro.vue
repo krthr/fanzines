@@ -16,6 +16,7 @@ defineOptions({ layout: FanzinesLayout })
 
 const props = defineProps<{
   plan: Data.UserPlan | null
+  prices: Data.ProPricing
 }>()
 
 const COMPARISON_ROWS = ['zines', 'storage', 'reader'] as const
@@ -73,7 +74,7 @@ function startCheckout(plan: 'annual' | 'once') {
       }
   router.post(
     target,
-    { plan },
+    { plan, expectedPrice: props.prices[plan].raw },
     {
       preserveScroll: true,
       onFinish: () => {
@@ -105,7 +106,7 @@ function openBillingPortal() {
 }
 
 const upgradeLabel = computed(() =>
-  t('billing.actions.upgradeToLifetime', { price: t('billing.upgrade.price') })
+  t('billing.actions.upgradeToLifetime', { price: props.prices.once.formatted })
 )
 </script>
 
@@ -209,7 +210,7 @@ const upgradeLabel = computed(() =>
               <div class="plan-card-top">
                 <h2 class="plan-name">{{ t('pro.tiers.free.name') }}</h2>
                 <p class="plan-price">
-                  <span class="plan-price-amount">{{ t('pro.tiers.free.price') }}</span>
+                  <span class="plan-price-amount">{{ props.prices.free }}</span>
                   <span class="plan-price-period">{{ t('pro.tiers.free.period') }}</span>
                 </p>
               </div>
@@ -245,7 +246,7 @@ const upgradeLabel = computed(() =>
                   </span>
                 </h2>
                 <p class="plan-price">
-                  <span class="plan-price-amount">{{ t('pro.tiers.annual.price') }}</span>
+                  <span class="plan-price-amount">{{ props.prices.annual.formatted }}</span>
                   <span class="plan-price-period">{{ t('pro.tiers.annual.period') }}</span>
                 </p>
               </div>
@@ -303,7 +304,7 @@ const upgradeLabel = computed(() =>
                   </span>
                 </h2>
                 <p class="plan-price">
-                  <span class="plan-price-amount">{{ t('billing.upgrade.price') }}</span>
+                  <span class="plan-price-amount">{{ props.prices.once.formatted }}</span>
                   <span class="plan-price-period">{{ t('pro.tiers.once.period') }}</span>
                 </p>
               </div>
@@ -612,6 +613,7 @@ const upgradeLabel = computed(() =>
 }
 
 .plan-price-amount {
+  overflow-wrap: anywhere;
   font-family: var(--mc-font-display);
   font-size: 38px;
   font-weight: 700;
@@ -1005,6 +1007,7 @@ const upgradeLabel = computed(() =>
 
   .plan-card-top {
     flex-direction: row;
+    flex-wrap: wrap;
     justify-content: space-between;
     align-items: center;
     gap: 6px 12px;
