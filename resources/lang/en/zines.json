@@ -32,6 +32,19 @@
     "unpublishedChanges": "Unpublished changes",
     "takenDown": "Taken down"
   },
+  "local": {
+    "download": "Download .fanzine backup",
+    "continue": "Continue draft",
+    "saving": "Saving in this browser…",
+    "saved": "Saved in this browser",
+    "unavailable": "Local storage unavailable. Download a copy before leaving.",
+    "error": "Couldn’t save in this browser.",
+    "conflict": "Another tab changed this draft. Download your edits before reloading.",
+    "leave": "These changes aren’t saved in this browser. Leave and lose them?",
+    "discard": "Starting over will delete this local draft, including its title and images. Download a .fanzine copy first if you want to keep it.",
+    "start": "Discard and start over",
+    "remix": "Replace the draft saved in this browser with this remix?"
+  },
   "saveStatus": {
     "saved": "Saved",
     "saving": "Saving…",

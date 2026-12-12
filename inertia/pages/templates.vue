@@ -302,6 +302,7 @@ async function downloadBlankTemplate() {
             <LocalizedLink
               v-if="activeCategory === 'all'"
               to="editor"
+              :qs="{ draft: 'new' }"
               class="blank-card"
               data-testid="template-card-blank"
             >
@@ -435,7 +436,7 @@ async function downloadBlankTemplate() {
                 }}
               </button>
 
-              <LocalizedLink to="editor" class="btn btn-outline-ink btn-lg">
+              <LocalizedLink to="editor" :qs="{ draft: 'new' }" class="btn btn-outline-ink btn-lg">
                 {{ t('templates.printable.openEditorCta') }}
               </LocalizedLink>
             </div>

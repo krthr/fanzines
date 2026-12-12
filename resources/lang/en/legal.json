@@ -32,7 +32,7 @@
       },
       "editor": {
         "title": "Local and cloud drafts",
-        "p1": "You can edit and export PDF, PNG and .fanzine files on your device without uploading your project. Closing or reloading the tab can erase unsaved work.",
+        "p1": "You can edit and export without uploading your project. When available, IndexedDB keeps one local draft for guests and one per account in this browser, including the title, text, layout and images. Drafts can survive closing the tab and signing out. Anyone sharing this browser profile can open the guest draft. Download a .fanzine backup in case storage fails or is cleared.",
         "p2": "When you save to the cloud, we store the title, text, layout, images and cover under your account so you can reopen the zine. Cloud drafts can autosave as you edit. Saving alone does not publish your work. To investigate issues with saved zines, authorized administrators can view account details and the latest saved version of your zine, including unpublished text and images."
       },
       "publishing": {
@@ -57,7 +57,7 @@
           "xsrf": "XSRF-TOKEN: a technical cookie used to protect forms and requests against CSRF.",
           "lastLogin": "last_login_method: a 90-day cookie that remembers you signed in with Google so we can highlight that option on your next visit."
         },
-        "p2": "Your browser may cache pages, fonts and app files for offline use. To resume a save, publication or remix, we may store a project in IndexedDB. We discard it if it’s over two hours old when retrieved. You can clear site data in your browser."
+        "p2": "Local drafts have no fixed expiry. Starting over, replacing a draft or saving it to the cloud can remove the local copy. You can clear site data in your browser. We also cache pages, fonts and files for offline use. A separate IndexedDB copy linked to the tab via session storage lets you resume a save, publication or remix. We discard it if it’s over two hours old when retrieved."
       },
       "services": {
         "title": "Analytics, errors, and third-party services",

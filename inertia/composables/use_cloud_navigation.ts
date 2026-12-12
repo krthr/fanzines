@@ -44,12 +44,16 @@ export function installEditorHistoryGuard() {
   })
 }
 
-export function useCloudNavigation(hasUnsavedChanges: Ref<boolean>) {
+export function useCloudNavigation(hasUnsavedChanges: Ref<boolean>, localChanges: Ref<boolean>) {
   const { t } = useI18n()
   const toast = useZineToast()
   const isLeaving = ref(false)
   let isReloadingConflict = false
   let restoringHistory = false
+
+  function confirmLeave() {
+    return window.confirm(t(localChanges.value ? 'zines.local.leave' : 'zines.recovery.leave'))
+  }
 
   function handleBeforeUnload(event: BeforeUnloadEvent) {
     if (!hasUnsavedChanges.value) return
@@ -63,7 +67,7 @@ export function useCloudNavigation(hasUnsavedChanges: Ref<boolean>) {
       isReloadingConflict = false
       return
     }
-    if (hasUnsavedChanges.value && !window.confirm(t('zines.recovery.leave'))) {
+    if (hasUnsavedChanges.value && !confirmLeave()) {
       event.preventDefault()
     }
   }
@@ -90,7 +94,7 @@ export function useCloudNavigation(hasUnsavedChanges: Ref<boolean>) {
       event.stopImmediatePropagation()
       return
     }
-    if (!distance || !hasUnsavedChanges.value || window.confirm(t('zines.recovery.leave'))) return
+    if (!distance || !hasUnsavedChanges.value || confirmLeave()) return
     event.stopImmediatePropagation()
     restoringHistory = true
     window.history.go(distance)

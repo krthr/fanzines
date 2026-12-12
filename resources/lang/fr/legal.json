@@ -32,7 +32,7 @@
       },
       "editor": {
         "title": "Brouillons locaux et en ligne",
-        "p1": "Vous pouvez créer et exporter des fichiers PDF, PNG et .fanzine sur votre appareil sans envoyer votre projet. Fermer ou recharger l’onglet peut effacer les modifications non enregistrées.",
+        "p1": "Vous pouvez créer et exporter sans envoyer votre projet. Si disponible, IndexedDB conserve dans ce navigateur un brouillon local pour les invités et un par compte, avec titre, texte, mise en page et images. Les brouillons peuvent subsister après fermeture de l’onglet ou déconnexion. Toute personne utilisant ce profil de navigateur peut ouvrir le brouillon invité. Téléchargez une copie .fanzine en cas de panne ou d’effacement du stockage.",
         "p2": "Quand vous enregistrez en ligne, nous conservons le titre, le texte, la mise en page, les images et la couverture dans votre compte pour vous permettre de rouvrir le fanzine. Les modifications peuvent être enregistrées automatiquement. La sauvegarde ne publie rien. Pour examiner les problèmes liés aux fanzines enregistrés, les administrateurs autorisés peuvent consulter les informations de votre compte et la dernière version enregistrée de votre fanzine, y compris les textes et images non publiés."
       },
       "publishing": {
@@ -57,7 +57,7 @@
           "xsrf": "XSRF-TOKEN : cookie technique utilisé pour protéger les formulaires et requêtes contre les attaques CSRF.",
           "lastLogin": "last_login_method : cookie valable 90 jours qui mémorise que vous vous êtes connecté avec Google afin de mettre cette option en évidence lors de votre prochaine visite."
         },
-        "p2": "Le navigateur peut conserver des pages, polices et fichiers hors ligne. Pour reprendre une sauvegarde, une publication ou un remix, nous pouvons placer le projet dans IndexedDB. À la lecture, nous l’écartons après deux heures. Vous pouvez effacer les données du site dans votre navigateur."
+        "p2": "Les brouillons locaux n’expirent pas. Recommencer, remplacer un brouillon ou l’enregistrer dans le cloud peut supprimer la copie locale. Vous pouvez effacer les données du site dans votre navigateur. Nous mettons aussi en cache des pages, polices et fichiers hors ligne. Une copie distincte dans IndexedDB, liée à l’onglet par le stockage de session, permet de reprendre une sauvegarde, une publication ou un remix. Nous l’écartons si elle a plus de deux heures à la lecture."
       },
       "services": {
         "title": "Statistiques, erreurs et services tiers",

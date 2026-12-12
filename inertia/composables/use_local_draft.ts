@@ -1,0 +1,111 @@
+import { computed, onBeforeUnmount, ref } from 'vue'
+import { usePage } from '@inertiajs/vue3'
+import { retainSnapshotObjectUrls, useZineStore } from '~/composables/use_zine_store'
+import { ensureZineFontsLoaded } from '~/utils/zine_fonts'
+import {
+  collectImages,
+  draftOwner,
+  LocalDraftConflict,
+  readLocalDraft,
+  restoreImages,
+  writeLocalDraft,
+} from '~/utils/local_draft_idb'
+
+type LocalStatus = 'idle' | 'saving' | 'saved' | 'unavailable' | 'error' | 'conflict'
+type TextEdit = { id: string; text: string; height: number }
+
+export function useLocalDraft(pendingText: () => TextEdit | undefined) {
+  const page = usePage()
+  const owner = draftOwner(page.props.user?.id)
+  const { state, hasDraft, captureSnapshot, restoreSnapshot } = useZineStore()
+  const status = ref<LocalStatus>('idle')
+  const dirty = ref(false)
+  const active = ref(false)
+  const hasUnsavedLocalChanges = computed(() => active.value && dirty.value)
+  let revision = 0
+  let images = new Map<string, Blob>()
+  let queued = false
+  let writing: Promise<void> | undefined
+  let disposed = false
+
+  onBeforeUnmount(() => {
+    disposed = true
+    active.value = false
+  })
+
+  async function recover() {
+    try {
+      const record = await readLocalDraft(owner)
+      if (disposed || owner !== draftOwner(page.props.user?.id)) return
+      revision = record.revision
+      if (!record.snapshot) return
+      restoreImages(record.snapshot, record.images)
+      restoreSnapshot(record.snapshot)
+      void ensureZineFontsLoaded(Object.values(state.value.elements))
+      status.value = 'saved'
+    } catch {
+      // A failed read is not proof of an empty slot. Never write over it.
+      status.value = 'unavailable'
+    }
+  }
+
+  async function drain() {
+    while (queued && active.value) {
+      queued = false
+      const snapshot = hasDraft.value ? captureSnapshot() : undefined
+      const edit = pendingText()
+      const element = edit && snapshot?.elements[edit.id]
+      if (edit && element?.type === 'text') Object.assign(element, edit)
+      const release = snapshot && retainSnapshotObjectUrls(snapshot)
+      try {
+        const next = snapshot ? await collectImages(snapshot, images) : new Map<string, Blob>()
+        if (queued || !active.value) continue
+        revision = await writeLocalDraft(
+          owner,
+          revision,
+          snapshot,
+          next === images ? undefined : next
+        )
+        images = next
+        if (queued) continue
+        dirty.value = false
+        status.value = snapshot ? 'saved' : 'idle'
+      } catch (error) {
+        if (error instanceof LocalDraftConflict) {
+          status.value = 'conflict'
+          return
+        }
+        if (!queued) status.value = 'error'
+      } finally {
+        release?.()
+      }
+    }
+  }
+
+  function save() {
+    if (!active.value || owner !== draftOwner(page.props.user?.id)) return
+    dirty.value = true
+    if (status.value === 'unavailable' || status.value === 'conflict') return
+    status.value = 'saving'
+    queued = true
+    writing ??= drain().finally(() => {
+      writing = undefined
+    })
+  }
+
+  async function promoteToCloud() {
+    if (!active.value) return
+    active.value = false
+    await writing
+    if (!revision || status.value === 'unavailable') return
+    // Only retire this editor's revision. A newer copy belongs to another tab.
+    await writeLocalDraft(owner, revision).catch(() => {})
+  }
+
+  async function savedRevision() {
+    await writing
+    return status.value === 'saved' ? revision : undefined
+  }
+
+  return { active, status, hasUnsavedLocalChanges, recover, save, promoteToCloud, savedRevision }
+}

@@ -34,6 +34,7 @@ import {
   sanitizeBasename,
   unpackFanzineArchive,
 } from '~/utils/fanzine_format'
+import { writeLocalDraft } from '~/utils/local_draft_idb'
 import { ensureZineFontsLoaded } from '~/utils/zine_fonts'
 import { PAGE_H, PAGE_W } from '~/utils/zine_layout'
 
@@ -73,7 +74,7 @@ let lastSavedCoverSignature = ''
 let autosaveTimer: number | null = null
 let activeSavePromise: Promise<boolean> | null = null
 let cloudContextVersion = 0
-let savingHandoff = false
+let savingHandoff: { guestRevision?: number } | null = null
 
 function readXsrfToken(): string | null {
   if (typeof document === 'undefined') return null
@@ -184,7 +185,8 @@ function clearAutosaveTimer() {
 
 function resetCloudContext() {
   cloudContextVersion += 1
-  savingHandoff = false
+  savingHandoff = null
+  isStartingHandoff.value = false
   clearAutosaveTimer()
   activeSavePromise = null
   isSaving.value = false
@@ -202,7 +204,7 @@ function resetCloudContext() {
 registerZineSessionReset(resetCloudContext)
 
 export function useCloudZine() {
-  const { state, hasContent, loadDocument, captureSnapshot } = useZineStore()
+  const { state, hasDraft, loadDocument, captureSnapshot } = useZineStore()
   const { t, locale, currentLocale } = useI18n()
   const toast = useZineToast()
   const inertiaRouter = useRouter()
@@ -497,8 +499,10 @@ export function useCloudZine() {
           updateBrowserUrlToDraft(json.data.id)
         }
         if (savingHandoff) {
-          savingHandoff = false
+          const { guestRevision } = savingHandoff
+          savingHandoff = null
           void clearPendingCloudDraft()
+          if (guestRevision) void writeLocalDraft('guest', guestRevision).catch(() => {})
         }
         conflictInfo.value = null
         lastSavedSignature = snapshotSig
@@ -551,19 +555,33 @@ export function useCloudZine() {
     return ok
   }
 
-  async function prepareGuestSignInHandoff(intent: PendingDraftIntent = 'save') {
+  async function prepareGuestSignInHandoff(
+    intent: PendingDraftIntent,
+    savedRevision: () => Promise<number | undefined>
+  ) {
     if (typeof window === 'undefined' || isStartingHandoff.value) return
+    const contextVersion = cloudContextVersion
     isStartingHandoff.value = true
 
     try {
-      if (hasContent.value) {
+      if (hasDraft.value) {
         const packed = await packZineStateToBytes(state.value, { locale: locale.value })
-        await savePendingCloudDraft(packed.bytes, intent)
+        const revision = await savedRevision()
+        if (contextVersion !== cloudContextVersion) return
+        await savePendingCloudDraft(packed.bytes, intent, revision)
+      } else {
+        await clearPendingCloudDraft()
       }
 
+      if (contextVersion !== cloudContextVersion) return
       inertiaRouter.post(
         { route: 'social_auth.redirect', routeParams: { provider: 'google' } },
-        { next: 'editor', locale: locale.value }
+        { next: 'editor', locale: locale.value },
+        {
+          onFinish: () => {
+            isStartingHandoff.value = false
+          },
+        }
       )
     } catch {
       isStartingHandoff.value = false
@@ -578,11 +596,16 @@ export function useCloudZine() {
     isAuthenticated: boolean
   ): Promise<PendingDraftIntent | null> {
     const contextVersion = cloudContextVersion
-    const pending = await loadPendingCloudDraft()
+    const pending = await loadPendingCloudDraft().catch(() => null)
     if (!pending || contextVersion !== cloudContextVersion) return null
 
     // Only auto-consume save/publish handoff once authenticated; remix works for anyone.
     if (pending.intent !== 'remix' && !isAuthenticated) {
+      return null
+    }
+
+    if (pending.intent === 'remix' && hasDraft.value && !window.confirm(t('zines.local.remix'))) {
+      await clearPendingCloudDraft()
       return null
     }
 
@@ -600,7 +623,7 @@ export function useCloudZine() {
       }
 
       // A retry can complete this handoff after the initial request fails.
-      savingHandoff = true
+      savingHandoff = { guestRevision: pending.guestRevision }
       const saved = await saveToCloud({ forceNew: true })
       return saved ? pending.intent : null
     } catch {

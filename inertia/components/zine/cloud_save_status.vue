@@ -6,15 +6,17 @@ import { useCloudZine } from '~/composables/use_cloud_zine'
 import { useFanzineFile } from '~/composables/use_fanzine_file'
 import { useI18n } from '~/composables/use_i18n'
 
-defineProps<{ label: string }>()
+const props = defineProps<{ label: string; local?: string }>()
 defineEmits<{ retry: []; resolve: [] }>()
 
 const { t } = useI18n()
 const { saveStatus, failedSave, conflictInfo } = useCloudZine()
 const { exportFanzine, isExportingFile } = useFanzineFile()
-const needsAttention = computed(() => ['error', 'conflict'].includes(saveStatus.value))
+const needsAttention = computed(() =>
+  ['error', 'conflict', 'unavailable'].includes(props.local ?? saveStatus.value)
+)
 const reason = computed(() => {
-  if (!failedSave.value) return ''
+  if (props.local || !failedSave.value) return ''
   if (failedSave.value.quota === 'images') return t('zines.recovery.imageLimit')
   if (failedSave.value.quota === 'drafts') return t('zines.recovery.draftLimit')
   return t('zines.recovery.paused')
@@ -25,33 +27,47 @@ const reason = computed(() => {
   <div class="cloud-status" :class="{ 'needs-attention': needsAttention }">
     <div role="status" aria-atomic="true" class="message">
       <Icon
-        :name="needsAttention ? 'i-lucide-triangle-alert' : 'i-lucide-cloud'"
+        :name="
+          needsAttention ? 'i-lucide-triangle-alert' : local ? 'i-lucide-save' : 'i-lucide-cloud'
+        "
         aria-hidden="true"
       />
       <span>
-        <strong data-testid="cloud-save-status">{{ label }}</strong>
+        <strong :data-testid="local ? 'local-save-status' : 'cloud-save-status'">{{
+          label
+        }}</strong>
         <span v-if="reason"> · {{ reason }}</span>
       </span>
     </div>
     <template v-if="needsAttention">
       <div class="actions">
-        <button v-if="failedSave" class="ed-btn-primary" type="button" @click="$emit('retry')">
+        <button
+          v-if="local ? local === 'error' : failedSave"
+          class="ed-btn-primary"
+          type="button"
+          @click="$emit('retry')"
+        >
           {{ t('zines.actions.retrySave') }}
         </button>
-        <button v-if="conflictInfo" class="ed-btn-primary" type="button" @click="$emit('resolve')">
+        <button
+          v-if="!local && conflictInfo"
+          class="ed-btn-primary"
+          type="button"
+          @click="$emit('resolve')"
+        >
           {{ t('zines.recovery.resolve') }}
         </button>
         <button
           class="ed-btn-outline"
           type="button"
           :disabled="isExportingFile"
-          @click="exportFanzine('cloud_recovery')"
+          @click="exportFanzine(local ? 'local_recovery' : 'cloud_recovery')"
         >
           <Icon name="i-lucide-file-down" aria-hidden="true" />
-          {{ t('editor.file.save') }}
+          {{ t(local ? 'zines.local.download' : 'editor.file.save') }}
         </button>
       </div>
-      <div v-if="failedSave?.quota" class="actions">
+      <div v-if="!local && failedSave?.quota" class="actions">
         <LocalizedLink to="zines" target="_blank" rel="noopener">
           {{ t('zines.recovery.manage') }}
           <Icon name="i-lucide-external-link" aria-hidden="true" />

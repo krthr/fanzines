@@ -32,6 +32,19 @@
     "unpublishedChanges": "Cambios sin publicar",
     "takenDown": "Retirado"
   },
+  "local": {
+    "download": "Descargar copia .fanzine",
+    "continue": "Continuar borrador",
+    "saving": "Guardando en este navegador…",
+    "saved": "Guardado en este navegador",
+    "unavailable": "Almacenamiento local no disponible. Descarga una copia antes de salir.",
+    "error": "No se pudo guardar en este navegador.",
+    "conflict": "Otra pestaña cambió el borrador. Descarga tus cambios antes de recargar.",
+    "leave": "Estos cambios no se han guardado en este navegador. ¿Salir y perderlos?",
+    "discard": "Si empiezas de nuevo, borrarás este borrador local, con su título e imágenes. Descarga antes una copia .fanzine si quieres conservarlo.",
+    "start": "Descartar y empezar de nuevo",
+    "remix": "¿Reemplazar el borrador guardado en este navegador por esta remezcla?"
+  },
   "saveStatus": {
     "saved": "Guardado",
     "saving": "Guardando…",
