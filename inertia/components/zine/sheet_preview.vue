@@ -10,11 +10,13 @@ import { useZinePageLabels } from '~/composables/use_zine_page_labels'
 import { renderSheetBlob } from '~/utils/render_sheet'
 import { isWebFont } from '~/utils/zine_fonts'
 import {
+  A4_H_MM,
   A4_W_MM,
   EXPORT_PIXEL_RATIO,
   IMPOSED_PAGE_IDS,
   IMPOSITION_SLOTS,
   PX_PER_MM,
+  SAFE_MARGIN_MM,
 } from '~/utils/zine_layout'
 import Icon from '~/components/ui/icon.vue'
 
@@ -46,6 +48,12 @@ let lastRenderedWidth = 0
 
 const showGuides = computed(() => !props.review || state.value.exportGuides)
 
+const safeMargins = computed(() => Boolean(props.review) && state.value.exportSafeMargins !== false)
+const guideInsets = computed(() => ({
+  '--edge-x': safeMargins.value ? `${(SAFE_MARGIN_MM / A4_W_MM) * 100}%` : '0%',
+  '--edge-y': safeMargins.value ? `${(SAFE_MARGIN_MM / A4_H_MM) * 100}%` : '0%',
+}))
+
 function isSlotActive(pageId: PageId) {
   return !props.review && mode.value === 'design' && state.value.selectedPageId === pageId
 }
@@ -55,6 +63,7 @@ const renderKey = computed(() =>
     elements: state.value.elements,
     pageElementIds: state.value.pageElementIds,
     pageStyles: state.value.pageStyles,
+    safeMargins: safeMargins.value,
   })
 )
 
@@ -107,7 +116,10 @@ async function renderPreview() {
   const version = ++renderVersion
 
   try {
-    const blob = await renderSheetBlob(state.value, getRenderOptions())
+    const blob = await renderSheetBlob(state.value, {
+      ...getRenderOptions(),
+      safeMargins: safeMargins.value,
+    })
 
     if (!blob) throw new Error('The sheet preview could not be rendered.')
 
@@ -197,7 +209,13 @@ watch(renderKey, schedulePreviewRender, { flush: 'post' })
 </script>
 
 <template>
-  <div ref="sheetRef" class="sheet" :class="{ 'is-review': review }" data-testid="sheet-preview">
+  <div
+    ref="sheetRef"
+    class="sheet"
+    :class="{ 'is-review': review }"
+    :style="guideInsets"
+    data-testid="sheet-preview"
+  >
     <img
       v-if="previewImageUrl && !renderFailed"
       :src="previewImageUrl"
@@ -235,8 +253,8 @@ watch(renderKey, schedulePreviewRender, { flush: 'post' })
       <span class="guide fold-v" style="left: 25%" />
       <span class="guide fold-v" style="left: 50%" />
       <span class="guide fold-v" style="left: 75%" />
-      <span class="guide fold-h" style="left: 0; width: 25%" />
-      <span class="guide fold-h" style="right: 0; width: 25%" />
+      <span class="guide fold-h" style="left: var(--edge-x); right: 75%" />
+      <span class="guide fold-h" style="right: var(--edge-x); left: 75%" />
       <span class="guide cut" />
       <span v-if="review" class="cut-label">
         <Icon name="i-lucide-scissors" aria-hidden="true" />
@@ -336,8 +354,8 @@ watch(renderKey, schedulePreviewRender, { flush: 'post' })
 }
 
 .guide.fold-v {
-  top: 0;
-  bottom: 0;
+  top: var(--edge-y);
+  bottom: var(--edge-y);
   border-left: 1px dashed rgb(0 163 255 / 55%);
 }
 
@@ -362,8 +380,9 @@ watch(renderKey, schedulePreviewRender, { flush: 'post' })
 
 .cut-label {
   position: absolute;
-  top: calc(50% - 13px);
-  left: 44.75%;
+  top: 50%;
+  left: 50%;
+  transform: translate(-50%, -50%);
   z-index: 3;
   display: flex;
   align-items: center;

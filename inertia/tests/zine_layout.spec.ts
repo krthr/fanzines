@@ -49,24 +49,27 @@ test.group('zineLayout', () => {
     })
   })
 
-  test('maps every panel onto its exact A4 grid cell without gaps or overlap', ({ assert }) => {
-    for (const pageId of IMPOSED_PAGE_IDS) {
-      const slot = IMPOSITION_SLOTS[pageId]
-      const transform = getImposedGroupTransform(slot)
-      const bounds = getRotatedBounds({
-        x: transform.x,
-        y: transform.y,
-        width: PANEL_W_MM,
-        height: PANEL_H_MM,
-        rotation: transform.rotation,
-      })
+  test('centers each page on its physical panel with a {margin} mm minimum margin')
+    .with([{ margin: 0 }, { margin: 5 }])
+    .run(({ assert }, { margin }) => {
+      for (const pageId of IMPOSED_PAGE_IDS) {
+        const slot = IMPOSITION_SLOTS[pageId]
+        const transform = getImposedGroupTransform(slot, margin > 0)
+        const bounds = getRotatedBounds({
+          ...transform,
+          width: PAGE_W * transform.scaleX,
+          height: PAGE_H * transform.scaleY,
+        })
 
-      assert.closeTo(bounds.left, slot.col * PANEL_W_MM, 1e-8)
-      assert.closeTo(bounds.right, (slot.col + 1) * PANEL_W_MM, 1e-8)
-      assert.closeTo(bounds.top, slot.row * PANEL_H_MM, 1e-8)
-      assert.closeTo(bounds.bottom, (slot.row + 1) * PANEL_H_MM, 1e-8)
-    }
-  })
+        assert.equal(transform.rotation, slot.row === 0 ? 180 : 0)
+        assert.equal(transform.scaleX, transform.scaleY)
+        assert.closeTo(bounds.left, slot.col * PANEL_W_MM + margin, 1e-8)
+        assert.closeTo(bounds.right, (slot.col + 1) * PANEL_W_MM - margin, 1e-8)
+        const verticalMargin = (margin * PANEL_H_MM) / PANEL_W_MM
+        assert.closeTo(bounds.top, slot.row * PANEL_H_MM + verticalMargin, 1e-8)
+        assert.closeTo(bounds.bottom, (slot.row + 1) * PANEL_H_MM - verticalMargin, 1e-8)
+      }
+    })
 
   test('computes rotated bounds accurately for cardinal and diagonal angles', ({ assert }) => {
     const box = { x: 100, y: 200, width: 300, height: 150, rotation: 0 }

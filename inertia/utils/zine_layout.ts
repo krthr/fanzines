@@ -16,6 +16,8 @@ export const PT_PER_UNIT = MM_PER_UNIT * (72 / 25.4)
 
 export const SAFE_MARGIN_MM = 5
 export const SAFE_MARGIN = SAFE_MARGIN_MM / MM_PER_UNIT
+// Width is the limiting dimension of a portrait panel. Keep the whole page in proportion.
+export const SAFE_PANEL_SCALE = (PANEL_W_MM - 2 * SAFE_MARGIN_MM) / PANEL_W_MM
 
 export const PX_PER_MM = 96 / 25.4
 export const EXPORT_DPI = 300
@@ -53,19 +55,17 @@ export const IMPOSITION_SLOTS: Record<PageId, ImpositionSlot> = {
 
 export const IMPOSED_PAGE_IDS = Object.keys(IMPOSITION_SLOTS) as PageId[]
 
-export function getImposedGroupTransform(slot: ImpositionSlot) {
-  if (slot.rotation === 180) {
-    return {
-      x: (slot.col + 1) * PANEL_W_MM,
-      y: PANEL_H_MM,
-      rotation: 180 as const,
-    }
-  }
-
+export function getImposedGroupTransform(slot: ImpositionSlot, safeMargins = false) {
+  const scale = safeMargins ? SAFE_PANEL_SCALE : 1
+  // Konva rotates around the origin. Anchor opposite corners around the same fixed panel center.
+  const direction = slot.rotation === 180 ? -1 : 1
+  const inset = (1 - direction * scale) / 2
   return {
-    x: slot.col * PANEL_W_MM,
-    y: slot.row * PANEL_H_MM,
-    rotation: 0 as const,
+    x: (slot.col + inset) * PANEL_W_MM,
+    y: (slot.row + inset) * PANEL_H_MM,
+    rotation: slot.rotation,
+    scaleX: scale * MM_PER_UNIT,
+    scaleY: scale * MM_PER_UNIT,
   }
 }
 

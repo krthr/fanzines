@@ -1425,6 +1425,7 @@ onBeforeUnmount(() => {
           <ZineReaderPreview
             v-else
             :compact="!isDesktopLayout"
+            :print-safe-margins="exportMode === 'print' && state.exportSafeMargins !== false"
             :digital-layout="exportMode === 'digital' ? digitalLayout : undefined"
             @select="backToDesign"
           />

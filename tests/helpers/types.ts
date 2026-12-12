@@ -5,6 +5,7 @@ export type PdfImagePlacement = {
   widthPt: number
   heightPt: number
   centerHex: string
+  samples: string[]
 }
 
 export type PdfPageInfo = {
@@ -12,6 +13,7 @@ export type PdfPageInfo = {
   heightPt: number
   orientation: 'portrait' | 'landscape'
   images: PdfImagePlacement[]
+  linesMm: number[][]
 }
 
 export type PdfDocumentInfo = {
