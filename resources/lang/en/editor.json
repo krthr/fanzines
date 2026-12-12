@@ -565,7 +565,7 @@
     "guides": "Cut and fold guides",
     "guidesHelp": "Thin lines that show where to cut.",
     "safeMargin": "5 mm safe margin",
-    "safeMarginHelp": "Leaves the outer 5 mm of the A4 sheet blank. Artwork in that strip won’t print.",
+    "safeMarginHelp": "Scales artwork to 93.3% to prevent clipping at the paper edges. Folds stay in place.",
     "digital": {
       "previewHeading": "Preview · Digital PDF",
       "title": "Digital PDF",

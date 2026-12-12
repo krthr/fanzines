@@ -17,7 +17,7 @@ test.group('A4 print sheet', () => {
       await applyDistinctPageColors(page)
       await page.setViewportSize({ width, height })
       await page.getByRole('button', { name: 'Review', exact: true }).click()
-      if (!safe) await page.getByRole('switch', { name: '5 mm safe margin', exact: true }).click()
+      if (safe) await page.getByRole('switch', { name: '5 mm safe margin', exact: true }).click()
       if (!guides) {
         await page.getByRole('switch', { name: 'Cut and fold guides', exact: true }).click()
       }
@@ -45,7 +45,7 @@ test.group('A4 print sheet', () => {
         [260, 6, '#0f766e'],
         [260, 204, '#15803d'],
         [260, 206, safe ? '#ffffff' : '#15803d'],
-        // Artwork meets across the folds and center cut in either mode.
+        // Paper backgrounds meet across the folds and center cut in either mode.
         [73.25, 52, '#be185d'],
         [75.25, 52, '#6d28d9'],
         [147.5, 158, '#c81e1e'],
@@ -96,6 +96,8 @@ test.group('A4 print sheet', () => {
     await applyDistinctPageColors(page)
     await page.getByRole('button', { name: 'Review', exact: true }).click()
     const preview = page.getByRole('img', { name: "Preview of the zine's A4 sheet", exact: true })
+    const margin = page.getByRole('switch', { name: '5 mm safe margin', exact: true })
+    assert.equal(await margin.getAttribute('aria-checked'), 'false')
     const initial = await preview.getAttribute('src')
     const points: [number, number][] = [
       [0.01, 0.25],
@@ -104,19 +106,62 @@ test.group('A4 print sheet', () => {
       [0.375, 0.51],
     ]
     assert.deepEqual(await samplePreviewPixels(preview, points), [
+      '#be185d',
+      '#be185d',
+      '#6d28d9',
+      '#c81e1e',
+    ])
+    await margin.click()
+    const updated = preview.and(page.locator(`[src]:not([src="${initial}"])`))
+    assert.deepEqual(await samplePreviewPixels(updated, points), [
       '#ffffff',
       '#be185d',
       '#6d28d9',
       '#c81e1e',
     ])
+  })
+
+  test('keeps a full-page photo frame intact in the safe preview and PDF', async ({
+    visit,
+    route,
+    assert,
+  }) => {
+    const page = await visit(route('localized.editor', { locale: 'en' }))
+    await page.setViewportSize({ width: 1440, height: 900 })
+    await page.getByTestId('page-tile-back-cover').click()
+    const [chooser] = await Promise.all([
+      page.waitForEvent('filechooser'),
+      page.getByRole('button', { name: 'Image', exact: true }).click(),
+    ])
+    await chooser.setFiles({
+      name: 'framed.svg',
+      mimeType: 'image/svg+xml',
+      buffer: Buffer.from(`<svg xmlns="http://www.w3.org/2000/svg" width="990" height="1400">
+        <rect width="990" height="1400" fill="#0000ff"/>
+        <rect x="40" y="40" width="910" height="1320" fill="#ff0000"/>
+      </svg>`),
+    })
+    await page.getByRole('button', { name: 'Fill', exact: true }).first().click()
+    await page.getByRole('button', { name: 'Review', exact: true }).click()
+    const preview = page.getByRole('img', { name: "Preview of the zine's A4 sheet", exact: true })
+    const initial = await preview.getAttribute('src')
     await page.getByRole('switch', { name: '5 mm safe margin', exact: true }).click()
     const updated = preview.and(page.locator(`[src]:not([src="${initial}"])`))
-    assert.deepEqual(await samplePreviewPixels(updated, points), [
-      '#be185d',
-      '#be185d',
-      '#6d28d9',
-      '#c81e1e',
+    const points: [number, number][] = [
+      [3 / 297, 0.75],
+      [6.5 / 297, 0.75],
+      [73 / 297, 0.75],
+      [0.125, 108.5 / 210],
+      [0.125, 203.5 / 210],
+      [0.125, 0.75],
+    ]
+    const frame = ['#ffffff', '#0000ff', '#0000ff', '#0000ff', '#0000ff', '#ff0000']
+    assert.deepEqual(await samplePreviewPixels(updated, points), frame)
+    const [download] = await Promise.all([
+      page.waitForEvent('download'),
+      page.getByRole('button', { name: 'Download A4 PDF', exact: true }).click(),
     ])
+    assert.deepEqual(inspectPdf((await download.path())!, points).pages[0].images[0].samples, frame)
   })
 
   test('rotates foreground artwork only on the top row with safe margins {safe}')
@@ -124,9 +169,6 @@ test.group('A4 print sheet', () => {
     .run(async ({ visit, route, assert }, { safe }) => {
       const page = await visit(route('localized.editor', { locale: 'en' }))
       await page.setViewportSize({ width: 1440, height: 900 })
-      // The planner's orange bar must stay at the same physical position with either setting.
-      const x = 15
-      const y = 10
       await page.getByRole('tab', { name: 'Layouts', exact: true }).click()
       await page
         .getByRole('button', { name: 'Add Planner cover to the front cover', exact: true })
@@ -135,53 +177,60 @@ test.group('A4 print sheet', () => {
       await page.getByRole('tab', { name: 'Layouts', exact: true }).click()
       await page.getByRole('button', { name: 'Add Planner cover to page 5', exact: true }).click()
       await page.getByRole('button', { name: 'Review', exact: true }).click()
-      if (!safe) await page.getByRole('switch', { name: '5 mm safe margin', exact: true }).click()
+      if (safe) await page.getByRole('switch', { name: '5 mm safe margin', exact: true }).click()
       const [download] = await Promise.all([
         page.waitForEvent('download'),
         page.getByRole('button', { name: 'Download A4 PDF', exact: true }).click(),
       ])
-      // Page 5 and the front cover share column two, on opposite sides of the cut.
+      // The 8–22 mm bar sits 9–11.1 mm down. In safe mode the front cover
+      // starts at its left spine, page 5 at its right spine, before rotation.
       const sheet = inspectPdf((await download.path())!, [
-        [(148.5 - x) / 297, (105 - y) / 210],
-        [(74.25 + x) / 297, (105 + y) / 210],
-        [(74.25 + x) / 297, y / 210],
-        [(148.5 - x) / 297, (210 - y) / 210],
+        [(74.25 + 10) / 297, (105 + 9.5) / 210],
+        [(74.25 + 10) / 297, (105 + 11.7) / 210],
+        [(148.5 - 10) / 297, (105 - 10) / 210],
+        [(148.5 - 15) / 297, (105 - 11.7) / 210],
+        [(148.5 - 10) / 297, (105 - 11.7) / 210],
       ]).pages[0]
-      assert.deepEqual(sheet.images[0].samples, ['#d25a36', '#d25a36', '#ffffff', '#ffffff'])
+      const orange = '#d25a36'
+      const white = '#ffffff'
+      assert.deepEqual(
+        sheet.images[0].samples,
+        safe ? [white, orange, white, orange, white] : [orange, white, orange, white, white]
+      )
     })
 
-  // flow-allow flow-design-tests: only the rendered clipping region shows which paper edges will be blank.
-  test('shows only the outer sheet margin on the folded cover for {mode}')
+  test('shows the planner artwork at its exported scale in {mode}')
     .with([
       { mode: 'print with margins' },
       { mode: 'print without margins' },
       { mode: 'digital PDF' },
     ])
     .run(async ({ visit, route, assert }, { mode }) => {
-      const page = await visit(route('localized.editor', { locale: 'en' }))
+      const page = await visit(
+        `${route('localized.editor', { locale: 'en' })}?template=pocket-planner`
+      )
       await page.setViewportSize({ width: 390, height: 844 })
       await page.getByRole('button', { name: 'Review', exact: true }).click()
-      await page.getByRole('button', { name: 'After folding', exact: true }).click()
-      if (mode === 'print without margins') {
+      if (mode !== 'print without margins') {
         await page.getByRole('switch', { name: '5 mm safe margin', exact: true }).click()
       }
       if (mode === 'digital PDF') {
         await page.getByRole('radio', { name: 'Digital PDF', exact: true }).check()
+      } else {
+        await page.getByRole('button', { name: 'After folding', exact: true }).click()
       }
-      const cover = page.getByTestId('reader-page-front-cover')
-      await cover.scrollIntoViewIfNeeded()
-      // flow-allow testing.md: hit-test the actual clip because a clipped canvas still has full page dimensions.
-      const visible = await cover.evaluate((panel) => {
-        const paper = panel.getBoundingClientRect()
-        const art = panel.querySelector('canvas')
-        const painted = (x: number, y: number) =>
-          panel.ownerDocument.elementFromPoint(
-            paper.left + (paper.width * x) / 74.25,
-            paper.top + (paper.height * y) / 105
-          ) === art
-        return [painted(2, 50), painted(72, 50), painted(37, 2), painted(37, 98), painted(37, 102)]
+      const cover = page.getByTestId('reader-page-front-cover').locator('canvas[width]')
+      const bar = await cover.evaluate((canvas) => {
+        const ctx = canvas.getContext('2d')!
+        const x = Math.floor((canvas.width * 15) / 74.25)
+        const pixels = ctx.getImageData(x, 0, 1, canvas.height).data
+        const rows = []
+        for (let y = 0; y < canvas.height; y++) {
+          if (pixels[4 * y] - pixels[4 * y + 1] > 80) rows.push(y + 0.5)
+        }
+        return ((rows[0] + rows[rows.length - 1]) * 105) / (2 * canvas.height)
       })
-      assert.deepEqual(visible, [true, true, true, true, mode !== 'print with margins'])
+      assert.closeTo(bar, mode === 'print with margins' ? 11.44 : 10.05, 0.55)
     })
 
   test('explains all three steps after downloading without guides in {locale}')

@@ -565,7 +565,7 @@
     "guides": "Guias de corte e dobra",
     "guidesHelp": "Linhas finas que mostram onde cortar.",
     "safeMargin": "Margem segura de 5 mm",
-    "safeMarginHelp": "Deixa em branco os 5 mm da borda externa da folha A4. O conteúdo nessa faixa não será impresso.",
+    "safeMarginHelp": "Reduz a arte para 93,3% para evitar cortes na impressão. As dobras ficam no mesmo lugar.",
     "digital": {
       "previewHeading": "Prévia · PDF digital",
       "title": "PDF digital",

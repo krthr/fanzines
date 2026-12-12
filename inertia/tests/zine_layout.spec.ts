@@ -20,6 +20,7 @@ import {
   formatMmSize,
   getFacingPageId,
   getImposedGroupTransform,
+  getPrintArtworkTransform,
   getSheetEdgeInsets,
   getPageSide,
   getRotatedBounds,
@@ -75,6 +76,18 @@ test.group('zineLayout', () => {
       assert.closeTo(unitsToMm(left), ['back-cover', 'p3'].includes(pageId) ? 5 : 0, 1e-8)
       assert.closeTo(unitsToMm(right), ['p2', 'p6'].includes(pageId) ? 5 : 0, 1e-8)
       assert.closeTo(unitsToMm(bottom), 5, 1e-8)
+    }
+  })
+
+  test('fits the entire design against the spine at one scale on all eight pages', ({ assert }) => {
+    for (const pageId of IMPOSED_PAGE_IDS) {
+      const { x, y, scaleX, scaleY } = getPrintArtworkTransform(pageId)
+      const leftPage = ['back-cover', 'p1', 'p3', 'p5'].includes(pageId)
+      assert.closeTo(scaleX, 69.25 / 74.25, 1e-8)
+      assert.equal(scaleY, scaleX)
+      assert.closeTo(unitsToMm(x), leftPage ? 5 : 0, 1e-8)
+      assert.closeTo(unitsToMm(y), 2.071, 0.001)
+      assert.closeTo(unitsToMm(y + PAGE_H * scaleY), 100, 1e-8)
     }
   })
 

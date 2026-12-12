@@ -1,4 +1,4 @@
-import type { Group } from 'konva/lib/Group'
+import { Group } from 'konva/lib/Group'
 import { Shape } from 'konva/lib/Shape'
 import { Image as KonvaImage } from 'konva/lib/shapes/Image'
 import { Rect } from 'konva/lib/shapes/Rect'
@@ -6,10 +6,18 @@ import { Text as KonvaText } from 'konva/lib/shapes/Text'
 import type {
   FillableShapeElement,
   ImageElement,
+  PageId,
   PageStyle,
   TextElement,
   ZineElement,
 } from '~/types/zine'
+import {
+  IMPOSITION_SLOTS,
+  PAGE_H,
+  PAGE_W,
+  getPrintArtworkTransform,
+  getSheetEdgeInsets,
+} from '~/utils/zine_layout'
 import { loadCachedHtmlImage } from '~/utils/zine_image_cache'
 import { getFilteredImageSource } from '~/utils/image_filters'
 import { getFontCssStack } from '~/utils/zine_fonts'
@@ -121,7 +129,7 @@ export async function createElementNode(element: ZineElement) {
   }
 }
 
-export function renderPageBackgroundIntoGroup(group: Group, style?: PageStyle) {
+function renderPageBackgroundIntoGroup(group: Group, style?: PageStyle) {
   group.add(new Rect(pageBackgroundRectConfig(style)))
 
   const textureConfig = pageTextureRectConfig(style)
@@ -130,8 +138,39 @@ export function renderPageBackgroundIntoGroup(group: Group, style?: PageStyle) {
   group.add(new Rect(textureConfig))
 }
 
-export async function renderElementsIntoGroup(group: Group, elements: ZineElement[]) {
+export async function renderPageIntoGroup(
+  group: Group,
+  elements: ZineElement[],
+  style?: PageStyle,
+  safePrintPage?: PageId
+) {
+  let artwork = group
+  if (safePrintPage) {
+    // Paper color and texture meet at the folds. Only the outside of the sheet stays white.
+    const { left, right, bottom } = getSheetEdgeInsets(IMPOSITION_SLOTS[safePrintPage])
+    group.add(new Rect({ width: PAGE_W, height: PAGE_H, fill: '#fff', listening: false }))
+    const paper = new Group({
+      clipX: left,
+      clipY: 0,
+      clipWidth: PAGE_W - left - right,
+      clipHeight: PAGE_H - bottom,
+    })
+    renderPageBackgroundIntoGroup(paper, style)
+
+    // Keep off-page portions of oversized elements outside the scaled page too.
+    artwork = new Group({
+      ...getPrintArtworkTransform(safePrintPage),
+      clipX: 0,
+      clipY: 0,
+      clipWidth: PAGE_W,
+      clipHeight: PAGE_H,
+    })
+    group.add(paper, artwork)
+  } else {
+    renderPageBackgroundIntoGroup(group, style)
+  }
+
   for (const element of elements) {
-    group.add(await createElementNode(element))
+    artwork.add(await createElementNode(element))
   }
 }

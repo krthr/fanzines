@@ -80,6 +80,18 @@ export function getSheetEdgeInsets(slot: ImpositionSlot) {
   }
 }
 
+// All eight pages use the same scale. The fore-edge and foot get 5 mm,
+// leaving the remaining vertical space above the artwork in reading order.
+export function getPrintArtworkTransform(pageId: PageId) {
+  const scale = (PAGE_W - SAFE_MARGIN) / PAGE_W
+  return {
+    x: getPageSide(pageId) === 'left' ? SAFE_MARGIN : 0,
+    y: PAGE_H * (1 - scale) - SAFE_MARGIN,
+    scaleX: scale,
+    scaleY: scale,
+  }
+}
+
 export function clampToPage(value: number, max: number) {
   if (Number.isNaN(value)) return 0
   return Math.min(Math.max(value, -max), max * 2)

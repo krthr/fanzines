@@ -3,14 +3,7 @@ import { computed, ref, watch } from 'vue'
 import type { CSSProperties } from 'vue'
 import { useI18n } from '~/composables/use_i18n'
 import { PAGE_IDS, type PageId, type PageStyle, type ZineElement } from '~/types/zine'
-import {
-  PAGE_H,
-  PAGE_W,
-  READING_SPREADS,
-  IMPOSITION_SLOTS,
-  getSheetEdgeInsets,
-  type DigitalPdfLayout,
-} from '~/utils/zine_layout'
+import { PAGE_H, PAGE_W, READING_SPREADS, type DigitalPdfLayout } from '~/utils/zine_layout'
 import { useReaderZoom } from '~/composables/use_reader_zoom'
 import { useReviewStageNavigation } from '~/composables/use_review_stage_navigation'
 import { useTrackedZinePageSelection } from '~/composables/use_tracked_zine_page_selection'
@@ -136,15 +129,6 @@ const pageBoxStyle = computed<CSSProperties>(() => ({
   height: `${pageHeight.value}px`,
 }))
 
-function printPageStyle(pageId: PageId): CSSProperties | undefined {
-  if (!props.printSafeMargins) return
-
-  const { left, right, bottom } = getSheetEdgeInsets(IMPOSITION_SLOTS[pageId])
-  return {
-    clipPath: `inset(0 ${(right / PAGE_W) * 100}% ${(bottom / PAGE_H) * 100}% ${(left / PAGE_W) * 100}%)`,
-  }
-}
-
 function goToSpread(index: number) {
   if (index < 0 || index >= spreads.value.length) return
   if (index === spreadIndex.value) return
@@ -237,7 +221,7 @@ function choosePage(pageId: PageId) {
                   :width="pageWidth"
                   :elements="elementsByPage?.[pageId]"
                   :page-style="pageStyles?.[pageId]"
-                  :style="printPageStyle(pageId)"
+                  :print-safe-margins="printSafeMargins"
                 />
                 <span class="page-edit-badge" aria-hidden="true">
                   {{ t('editor.review.reader.editBadge') }}

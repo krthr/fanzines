@@ -565,7 +565,7 @@
     "guides": "Guías de corte y doblez",
     "guidesHelp": "Líneas finas para saber dónde cortar.",
     "safeMargin": "Margen seguro de 5 mm",
-    "safeMarginHelp": "Deja en blanco los 5 mm del borde exterior de la hoja A4. Lo que quede en esa franja no se imprimirá.",
+    "safeMarginHelp": "Reduce el diseño al 93,3 % para evitar recortes al imprimir. Los pliegues no se mueven.",
     "digital": {
       "previewHeading": "Vista previa · PDF digital",
       "title": "PDF digital",
