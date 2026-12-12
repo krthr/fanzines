@@ -14,6 +14,11 @@
     "account": "Plan and billing",
     "fanzines": "Fanzines",
     "storage": "Storage",
+    "guide": "Choose More options → Delete on another fanzine, then retry in the editor. Images still in use by another draft, publication or upload stay in storage.",
+    "pending": "Uploads outside saved fanzines take up {size}. Unused uploads are removed during cleanup after the grace period.",
+    "reclaimable": "Deleting frees {size}",
+    "shared": "{size} also used elsewhere",
+    "noImages": "No stored images",
     "usage": "{used} / {max}",
     "nearLimit": "Almost full",
     "full": "Limit reached"

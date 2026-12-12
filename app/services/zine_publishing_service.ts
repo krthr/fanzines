@@ -6,6 +6,7 @@ import db from '@adonisjs/lucid/services/db'
 import type ImagePayload from '#fanzine/image_payload'
 import ZineTakenDownException from '#exceptions/zine_taken_down_exception'
 import type Zine from '#models/zine'
+import ZineAsset from '#models/zine_asset'
 import ZinePublication from '#models/zine_publication'
 import { ZinePublicationStatus } from '#values/zine_publication_status'
 import { type ZineVisibility } from '#values/zine_visibility'
@@ -66,7 +67,11 @@ export default class ZinePublishingService {
         await this.#deleteKeysQuietly(uploadedKeys)
       })
 
-      const current = await ZinePublication.query({ client: trx }).where('zineId', zine.id).first()
+      await zine.assertCurrent(trx)
+      const current = await ZinePublication.query({ client: trx })
+        .where('userId', zine.userId)
+        .where('zineId', zine.id)
+        .first()
       if (current?.isTakenDown()) {
         throw new ZineTakenDownException()
       }
@@ -101,6 +106,11 @@ export default class ZinePublishingService {
         if (affectedCount === 0) {
           throw new ZineTakenDownException()
         }
+
+        const removed = Object.keys(current.document.assets).filter(
+          (hash) => !zine.referencesAsset(hash)
+        )
+        await ZineAsset.releaseUnused(zine.userId, removed, trx)
 
         publication = await ZinePublication.query({ client: trx })
           .where('id', current.id)

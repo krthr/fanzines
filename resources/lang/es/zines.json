@@ -14,6 +14,11 @@
     "account": "Plan y facturación",
     "fanzines": "Fanzines",
     "storage": "Espacio",
+    "guide": "Elige Más opciones → Eliminar en otro fanzine y vuelve a guardar desde el editor. Las imágenes que se usan en otros borradores, publicaciones o subidas siguen ocupando espacio.",
+    "pending": "Las imágenes subidas sin vincular ocupan {size}. Si no las guardas en un fanzine, se eliminarán en la próxima limpieza tras el período de gracia.",
+    "reclaimable": "Al borrar liberas {size}",
+    "shared": "{size} también en uso",
+    "noImages": "Sin imágenes guardadas",
     "usage": "{used} / {max}",
     "nearLimit": "Casi al límite",
     "full": "Límite alcanzado"

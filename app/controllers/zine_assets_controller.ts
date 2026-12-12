@@ -1,5 +1,5 @@
 import { readFile } from 'node:fs/promises'
-import { DateTime } from 'luxon'
+import string from '@adonisjs/core/helpers/string'
 import type { HttpContext } from '@adonisjs/core/http'
 import app from '@adonisjs/core/services/app'
 import logger from '@adonisjs/core/services/logger'
@@ -7,7 +7,6 @@ import drive from '@adonisjs/drive/services/main'
 import db from '@adonisjs/lucid/services/db'
 import ImagePayload from '#fanzine/image_payload'
 import InvalidZinePayloadException from '#exceptions/invalid_zine_payload_exception'
-import ZineQuotaExceededException from '#exceptions/zine_quota_exceeded_exception'
 import ZineAsset from '#models/zine_asset'
 import ZinePolicy from '#policies/zine_policy'
 import ZineAssetTransformer from '#transformers/zine_asset_transformer'
@@ -19,7 +18,7 @@ export default class ZineAssetsController {
     const user = auth.getUserOrFail()
     await bouncer.with(ZinePolicy).authorize('create')
 
-    const { file } = await request.validateUsing(uploadZineAssetValidator)
+    const { file, uploadSession } = await request.validateUsing(uploadZineAssetValidator)
     if (!file.tmpPath) {
       throw new InvalidZinePayloadException(i18n.t('zines.errors.uploadFailed'))
     }
@@ -30,25 +29,14 @@ export default class ZineAssetsController {
     }).stripMetadata()
 
     const sha256 = image.sha256()
-    const existing = await user.related('zineAssets').query().where('sha256', sha256).first()
-    if (existing) {
-      existing.createdAt = DateTime.now()
-      await existing.save()
-      return serialize(ZineAssetTransformer.transform(existing))
-    }
+    const message = i18n.t('zines.errors.storageQuotaExceeded')
+    const existing = await db.transaction((trx) =>
+      ZineAsset.prepareUpload(user, sha256, image.byteLength(), message, trx, uploadSession)
+    )
+    if (existing) return serialize(ZineAssetTransformer.transform(existing))
 
-    const [usedBytes, limits] = await Promise.all([
-      ZineAsset.totalBytesForUser(user.id),
-      user.limits(),
-    ])
-    if (usedBytes + image.byteLength() > limits.maxAssetBytes) {
-      throw new ZineQuotaExceededException(
-        i18n.t('zines.errors.storageQuotaExceeded'),
-        !limits.isPro
-      )
-    }
-
-    const storageKey = `zine-assets/${user.id}/${sha256}.${image.extension()}`
+    // Pruning or rolling back another upload of this hash must never delete this file.
+    const storageKey = `zine-assets/${user.id}/${string.uuid()}.${image.extension()}`
     await drive.use().put(storageKey, image.bytes(), {
       contentType: image.mimeType(),
       visibility: 'private',
@@ -56,34 +44,29 @@ export default class ZineAssetsController {
 
     const dims = image.dimensions()
     const { asset, created } = await db.transaction(async (trx) => {
-      trx.after('rollback', async () => {
+      const discardUpload = async () => {
         try {
           await drive.use().delete(storageKey)
         } catch (error) {
-          logger.error({ err: error, key: storageKey }, 'failed to rollback zine asset upload')
+          logger.error(
+            { err: error, key: storageKey },
+            'failed to discard unused zine asset upload'
+          )
         }
-      })
-
-      const existingInTrx = await ZineAsset.query({ client: trx })
-        .where('userId', user.id)
-        .where('sha256', sha256)
-        .first()
-      if (existingInTrx) {
-        existingInTrx.useTransaction(trx)
-        existingInTrx.createdAt = DateTime.now()
-        await existingInTrx.save()
-        return { asset: existingInTrx, created: false }
       }
+      trx.after('rollback', discardUpload)
 
-      const [currentBytes, trxLimits] = await Promise.all([
-        ZineAsset.totalBytesForUser(user.id, trx),
-        user.limits(trx),
-      ])
-      if (currentBytes + image.byteLength() > trxLimits.maxAssetBytes) {
-        throw new ZineQuotaExceededException(
-          i18n.t('zines.errors.storageQuotaExceeded'),
-          !trxLimits.isPro
-        )
+      const duplicate = await ZineAsset.prepareUpload(
+        user,
+        sha256,
+        image.byteLength(),
+        message,
+        trx,
+        uploadSession
+      )
+      if (duplicate) {
+        trx.after('commit', discardUpload)
+        return { asset: duplicate, created: false }
       }
 
       const createdAsset = await ZineAsset.create(
@@ -98,6 +81,7 @@ export default class ZineAssetsController {
         },
         { client: trx }
       )
+      await createdAsset.reserve(trx, uploadSession)
       return { asset: createdAsset, created: true }
     })
 

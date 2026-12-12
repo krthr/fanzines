@@ -233,13 +233,13 @@ export interface Registry {
     methods: ["DELETE"]
     pattern: '/zines/:id'
     types: {
-      body: {}
+      body: ExtractBody<InferInput<(typeof import('#validators/zine').deleteZineValidator)>>
       paramsTuple: [ParamValue]
       params: { id: ParamValue }
-      query: {}
+      query: ExtractQuery<InferInput<(typeof import('#validators/zine').deleteZineValidator)>>
       response: ExtractResponse<Awaited<ReturnType<import('#controllers/zines_controller').default['destroy']>>>
-      errorResponse: ExtractErrorResponse<Awaited<ReturnType<import('#controllers/zines_controller').default['destroy']>>>
-      rawResponse: ExtractRawResponse<Awaited<ReturnType<import('#controllers/zines_controller').default['destroy']>>>
+      errorResponse: ExtractErrorResponse<Awaited<ReturnType<import('#controllers/zines_controller').default['destroy']>>> | { status: 422; response: { errors: SimpleError[] } }
+      rawResponse: ExtractRawResponse<Awaited<ReturnType<import('#controllers/zines_controller').default['destroy']>>> | { status: 422; response: { errors: SimpleError[] } }
     }
   }
   'zine_duplicates.store': {

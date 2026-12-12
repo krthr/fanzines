@@ -71,6 +71,7 @@ const isSaving = ref(false)
 const isStartingHandoff = ref(false)
 
 const syncedSrcToAsset = new Map<string, UploadedAssetInfo>()
+let uploadSession: string | undefined
 let lastSavedSignature = ''
 let lastSavedCoverSignature = ''
 let autosaveTimer: number | null = null
@@ -131,7 +132,12 @@ class CloudRequestError extends Error {
 
   static async fromResponse(response: Response, resource: 'images' | 'drafts') {
     const body = await response.json().catch(() => null)
-    const quota = body?.code === 'E_ZINE_QUOTA_EXCEEDED' ? resource : null
+    const quota =
+      body?.code === 'E_ZINE_QUOTA_EXCEEDED'
+        ? body.quota === 'images'
+          ? 'images'
+          : resource
+        : null
     return new CloudRequestError(quota, body?.canUpgrade === true)
   }
 }
@@ -146,6 +152,9 @@ async function uploadLocalAsset(src: string): Promise<UploadedAssetInfo> {
   const blob = new Blob([rawBytes])
   const form = new FormData()
   form.append('file', blob, 'image.png')
+  // Each editor can be saving the same image independently in another tab.
+  uploadSession ??= globalThis.crypto?.randomUUID?.()
+  if (uploadSession) form.append('uploadSession', uploadSession)
 
   const response = await fetch('/zine-assets', {
     method: 'POST',
@@ -199,6 +208,7 @@ function resetCloudContext() {
   failedSave.value = null
   conflictInfo.value = null
   syncedSrcToAsset.clear()
+  uploadSession = undefined
   lastSavedSignature = ''
   lastSavedCoverSignature = ''
 }
@@ -226,6 +236,7 @@ export function useCloudZine() {
     activeSavePromise = null
     isSaving.value = false
     syncedSrcToAsset.clear()
+    uploadSession = undefined
 
     const doc = zine.document as ZineDocumentV1
     const assetUrls = zine.assetUrls ?? {}
@@ -445,6 +456,7 @@ export function useCloudZine() {
         if (contextVersion !== cloudContextVersion) return false
 
         const form = new FormData()
+        if (uploadSession) form.append('uploadSession', uploadSession)
         form.append('title', doc.metadata.title)
         if (doc.metadata.locale) {
           form.append('locale', doc.metadata.locale)

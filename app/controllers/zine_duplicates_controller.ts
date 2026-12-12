@@ -61,6 +61,7 @@ export default class ZineDuplicatesController {
         })
       }
 
+      await source.assertCurrent(trx)
       const trxLimits = await user.limits(trx)
       if ((await Zine.countForUser(user.id, trx)) >= trxLimits.maxZines) {
         throw new ZineQuotaExceededException(

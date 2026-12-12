@@ -3,6 +3,7 @@ import { DateTime } from 'luxon'
 import string from '@adonisjs/core/helpers/string'
 import type { HttpContext } from '@adonisjs/core/http'
 import app from '@adonisjs/core/services/app'
+import i18nManager from '@adonisjs/i18n/services/main'
 import logger from '@adonisjs/core/services/logger'
 import drive from '@adonisjs/drive/services/main'
 import db from '@adonisjs/lucid/services/db'
@@ -14,9 +15,15 @@ import UserEntitlement from '#models/user_entitlement'
 import Zine from '#models/zine'
 import ZineAsset from '#models/zine_asset'
 import ZinePolicy from '#policies/zine_policy'
+import LibraryQuotaTransformer from '#transformers/library_quota_transformer'
 import UserPlanTransformer from '#transformers/user_plan_transformer'
 import ZineTransformer from '#transformers/zine_transformer'
-import { createZineValidator, listZinesValidator, updateZineValidator } from '#validators/zine'
+import {
+  createZineValidator,
+  deleteZineValidator,
+  listZinesValidator,
+  updateZineValidator,
+} from '#validators/zine'
 import { DEFAULT_LOCALE, LOCALE_BY_CODE, type AppLocale } from '#values/locales'
 import { ALLOWED_COVER_MIME_TYPES, MAX_COVER_BYTES, MAX_COVER_EDGE_PX } from '#values/zine_limits'
 
@@ -57,18 +64,12 @@ export default class ZinesController {
         return UserPlanTransformer.transform(entitlement)
       },
       quota: async () => {
-        const [usedZines, usedBytes] = await Promise.all([
+        const [usedZines, usedBytes, storage] = await Promise.all([
           Zine.countForUser(user.id),
           ZineAsset.totalBytesForUser(user.id),
+          ZineAsset.storageForUser(user.id),
         ])
-
-        return {
-          usedZines,
-          usedBytes: {
-            raw: usedBytes,
-            formatted: string.bytes.format(usedBytes) ?? '0 B',
-          },
-        }
+        return LibraryQuotaTransformer.transform({ usedZines, usedBytes, storage })
       },
     })
   }
@@ -111,17 +112,6 @@ export default class ZinesController {
       parsed = parsed.withTitle(payload.title ?? '')
     }
 
-    const referencedIds = parsed.referencedAssetIds()
-    const ownedAssets =
-      referencedIds.length > 0
-        ? await user
-            .related('zineAssets')
-            .query()
-            .whereIn('sha256', [...referencedIds])
-        : []
-
-    parsed = parsed.withVerifiedAssets(ownedAssets)
-
     let coverKey: string | null = null
     if (payload.cover?.tmpPath) {
       const rawCover = await readFile(payload.cover.tmpPath)
@@ -158,6 +148,16 @@ export default class ZinesController {
         )
       }
 
+      const { verified, reactivated } = await ZineAsset.verifyDocument(
+        user,
+        parsed,
+        trx,
+        payload.uploadSession
+      )
+      parsed = verified
+      if (reactivated) {
+        await ZineAsset.checkSpace(user, 0, i18n.t('zines.errors.storageQuotaExceeded'), trx)
+      }
       const created = await Zine.create(
         {
           userId: user.id,
@@ -241,17 +241,6 @@ export default class ZinesController {
       parsed = parsed.withTitle(payload.title ?? '')
     }
 
-    const referencedIds = parsed.referencedAssetIds()
-    const ownedAssets =
-      referencedIds.length > 0
-        ? await user
-            .related('zineAssets')
-            .query()
-            .whereIn('sha256', [...referencedIds])
-        : []
-
-    parsed = parsed.withVerifiedAssets(ownedAssets)
-
     const previousCoverKey = zine.coverKey
     let nextCoverKey = previousCoverKey
     let uploadedNewCoverKey: string | null = null
@@ -288,6 +277,14 @@ export default class ZinesController {
         })
       }
 
+      const { verified, reactivated } = await ZineAsset.verifyDocument(
+        user,
+        parsed,
+        trx,
+        payload.uploadSession,
+        zine.document
+      )
+      parsed = verified
       const updatedRows = await trx
         .from('zines')
         .where('id', zine.id)
@@ -313,6 +310,15 @@ export default class ZinesController {
           .where('userId', user.id)
           .firstOrFail()
         throw new ZineConflictException(latest.version, latest.updatedAt.toISO()!)
+      }
+
+      const removed = Object.keys(zine.document.assets).filter(
+        (hash) => !Object.hasOwn(parsed.toValue().assets, hash)
+      )
+      await ZineAsset.releaseUnused(user.id, removed, trx)
+      // An undo can replace an exclusive image at the cap. Charge only the final document.
+      if (reactivated) {
+        await ZineAsset.checkSpace(user, 0, i18n.t('zines.errors.storageQuotaExceeded'), trx)
       }
 
       if (uploadedNewCoverKey && previousCoverKey && previousCoverKey !== uploadedNewCoverKey) {
@@ -341,26 +347,29 @@ export default class ZinesController {
     return response.redirect().back()
   }
 
-  async destroy({ auth, bouncer, i18n, params, response, session }: HttpContext) {
+  async destroy({ auth, bouncer, params, request, response, session }: HttpContext) {
+    const { locale = DEFAULT_LOCALE } = await request.validateUsing(deleteZineValidator)
     const user = auth.getUserOrFail()
-    const zine = await user
-      .related('zines')
-      .query()
-      .where('id', params.id)
-      .preload('publication')
-      .firstOrFail()
+    const zine = await db.transaction(async (trx) => {
+      const current = await Zine.query({ client: trx })
+        .where('userId', user.id)
+        .where('id', params.id)
+        .preload('publication')
+        .firstOrFail()
+      await bouncer.with(ZinePolicy).authorize('delete', current)
 
-    await bouncer.with(ZinePolicy).authorize('delete', zine)
+      const keysToDelete = [
+        current.coverKey,
+        current.publication?.coverKey ?? null,
+        current.publication?.ogImageKey ?? null,
+      ].filter((key): key is string => Boolean(key))
 
-    const keysToDelete = [
-      zine.coverKey,
-      zine.publication?.coverKey ?? null,
-      zine.publication?.ogImageKey ?? null,
-    ].filter((key): key is string => Boolean(key))
-
-    await db.transaction(async (trx) => {
-      zine.useTransaction(trx)
-      await zine.delete()
+      const hashes = [
+        ...Object.keys(current.document.assets),
+        ...Object.keys(current.publication?.document.assets ?? {}),
+      ]
+      await current.delete()
+      await ZineAsset.releaseUnused(user.id, hashes, trx)
 
       if (keysToDelete.length > 0) {
         trx.after('commit', async () => {
@@ -374,6 +383,7 @@ export default class ZinesController {
           }
         })
       }
+      return current
     })
 
     const posthog = await app.container.make('posthog')
@@ -391,9 +401,7 @@ export default class ZinesController {
       })
     }
 
-    session.flash('success', i18n.t('zines.flash.deleted'))
-    const locale: AppLocale =
-      i18n.locale in LOCALE_BY_CODE ? (i18n.locale as AppLocale) : DEFAULT_LOCALE
+    session.flash('success', i18nManager.locale(locale).t('zines.flash.deleted'))
     if (locale === DEFAULT_LOCALE) {
       return response.redirect().toRoute('zines.index')
     }

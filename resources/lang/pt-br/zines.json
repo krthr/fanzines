@@ -14,6 +14,11 @@
     "account": "Plano e cobrança",
     "fanzines": "Fanzines",
     "storage": "Espaço",
+    "guide": "Escolha Mais opções → Excluir em outro fanzine e tente salvar novamente no editor. Imagens usadas em outros rascunhos, publicações ou envios continuam ocupando espaço.",
+    "pending": "Imagens enviadas fora dos fanzines salvos ocupam {size}. As imagens sem uso são removidas na limpeza após o período de carência.",
+    "reclaimable": "Excluir libera {size}",
+    "shared": "{size} também em uso",
+    "noImages": "Sem imagens salvas",
     "usage": "{used} / {max}",
     "nearLimit": "Quase no limite",
     "full": "Limite atingido"

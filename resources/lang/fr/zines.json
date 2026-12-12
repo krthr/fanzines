@@ -14,6 +14,11 @@
     "account": "Forfait et facturation",
     "fanzines": "Fanzines",
     "storage": "Stockage",
+    "guide": "Choisissez Plus d’options → Supprimer sur un autre fanzine, puis réessayez dans l’éditeur. Les images utilisées par un autre brouillon, une publication ou un import restent stockées.",
+    "pending": "Les images importées hors des fanzines enregistrés occupent {size}. Les images inutilisées sont supprimées lors du nettoyage après le délai de grâce.",
+    "reclaimable": "La suppression libère {size}",
+    "shared": "{size} aussi utilisés ailleurs",
+    "noImages": "Aucune image enregistrée",
     "usage": "{used} / {max}",
     "nearLimit": "Presque plein",
     "full": "Limite atteinte"
