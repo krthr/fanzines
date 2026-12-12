@@ -42,25 +42,32 @@
     "error": "Échec de l’enregistrement dans ce navigateur.",
     "conflict": "Un autre onglet a modifié ce brouillon. Téléchargez vos modifications avant de recharger la page.",
     "leave": "Ces modifications ne sont pas enregistrées dans ce navigateur. Quitter et les perdre ?",
+    "backupFailed": "Impossible de créer une copie que vous pourrez rouvrir. Gardez le brouillon et réessayez.",
+    "checkDownload": "Avant de supprimer le brouillon, vérifiez que le fichier .fanzine figure dans vos téléchargements.",
     "discard": "Recommencer effacera ce brouillon local, son titre et ses images. Pour le conserver, téléchargez d’abord une copie .fanzine.",
     "start": "Supprimer et recommencer",
-    "remix": "Remplacer le brouillon enregistré dans ce navigateur par ce remix ?"
+    "remix": "Remplacer le brouillon enregistré dans ce navigateur par ce remix ?",
+    "retry": "Réessayer dans ce navigateur",
+    "only": "Modifications enregistrées uniquement dans ce navigateur."
   },
   "saveStatus": {
     "saved": "Enregistré",
     "saving": "Enregistrement…",
     "unsaved": "Non enregistré",
     "error": "Échec",
-    "conflict": "Conflit"
+    "conflict": "Conflit",
+    "cloud": "Cloud",
+    "copy": "Copie dans le cloud"
   },
   "recovery": {
-    "paused": "Enregistrement automatique en pause. Réessayez ou enregistrez une copie modifiable ici.",
-    "imageLimit": "Stockage plein. Retirez les nouvelles images ou libérez de l’espace et réessayez.",
-    "draftLimit": "Limite de brouillons atteinte. Supprimez un autre brouillon et réessayez.",
+    "paused": "Enregistrement automatique en pause",
+    "imageLimit": "Stockage des images plein. Retirez les nouvelles images ou libérez de la place et réessayez.",
+    "draftLimit": "Limite de brouillons atteinte. Libérez de la place et réessayez.",
     "manage": "Gérer le stockage",
     "resolve": "Résoudre le conflit",
     "navigationFailed": "Impossible d’ouvrir la page. Votre brouillon reste ouvert.",
-    "leave": "Vos modifications ne sont pas enregistrées dans le cloud. Quitter et perdre ces modifications ?"
+    "leave": "Vos modifications ne sont pas enregistrées dans le cloud. Quitter et perdre ces modifications ?",
+    "backup": "Téléchargez une copie avant de quitter."
   },
   "actions": {
     "newFanzine": "Nouveau fanzine",
@@ -69,7 +76,7 @@
     "saveNow": "Enregistrer",
     "saveCopy": "Enregistrer une copie",
     "signInToSave": "Se connecter pour enregistrer",
-    "retrySave": "Réessayer",
+    "retrySave": "Réessayer dans le cloud",
     "share": "Partager",
     "rename": "Renommer",
     "duplicate": "Dupliquer",
@@ -80,7 +87,9 @@
     "close": "Fermer",
     "saveName": "Enregistrer le nom",
     "confirmDelete": "Supprimer le fanzine",
-    "more": "Plus d'options"
+    "more": "Plus d'options",
+    "retryCopy": "Réessayer la copie",
+    "saveOriginal": "Enregistrer dans l’original"
   },
   "renameModal": {
     "title": "Renommer le fanzine",
@@ -131,8 +140,8 @@
     }
   },
   "toast": {
-    "savedNew": "Enregistré dans vos fanzines",
-    "saved": "Brouillon enregistré"
+    "savedNew": "Version créée dans le cloud",
+    "saved": "Version mise à jour dans le cloud"
   },
   "flash": {
     "created": "Fanzine enregistré sur votre compte",

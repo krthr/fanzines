@@ -207,62 +207,6 @@ test.group('Fanzines landing and locale switching', () => {
       }
     })
 
-  test('renders direct inline locale links in the footer and switches language without opening a dropdown', async ({
-    visit,
-    route,
-    assert,
-  }) => {
-    const page = await visit(route('home'))
-    const footerLocaleNav = page.locator('footer').getByRole('navigation', {
-      name: 'Idioma',
-      exact: true,
-    })
-
-    const spanishLink = footerLocaleNav.getByRole('link', { name: 'Español', exact: true })
-    const englishLink = footerLocaleNav.getByRole('link', { name: 'English', exact: true })
-    const frenchLink = footerLocaleNav.getByRole('link', { name: 'Français', exact: true })
-    const portugueseLink = footerLocaleNav.getByRole('link', {
-      name: 'Português (Brasil)',
-      exact: true,
-    })
-
-    await page.assertVisible(spanishLink)
-    await page.assertVisible(englishLink)
-    await page.assertVisible(frenchLink)
-    await page.assertVisible(portugueseLink)
-
-    assert.equal(await spanishLink.getAttribute('href'), '/')
-    assert.equal(await spanishLink.getAttribute('hreflang'), 'es')
-    assert.equal(await spanishLink.getAttribute('lang'), 'es')
-    assert.equal(await spanishLink.getAttribute('aria-current'), 'page')
-
-    assert.equal(await englishLink.getAttribute('href'), '/en')
-    assert.equal(await englishLink.getAttribute('hreflang'), 'en')
-    assert.equal(await englishLink.getAttribute('lang'), 'en')
-    assert.isNull(await englishLink.getAttribute('aria-current'))
-
-    assert.equal(await frenchLink.getAttribute('href'), '/fr')
-    assert.equal(await frenchLink.getAttribute('hreflang'), 'fr')
-    assert.equal(await frenchLink.getAttribute('lang'), 'fr')
-    assert.isNull(await frenchLink.getAttribute('aria-current'))
-
-    assert.equal(await portugueseLink.getAttribute('href'), '/pt-br')
-    assert.equal(await portugueseLink.getAttribute('hreflang'), 'pt-BR')
-    assert.equal(await portugueseLink.getAttribute('lang'), 'pt-BR')
-    assert.isNull(await portugueseLink.getAttribute('aria-current'))
-
-    await englishLink.click()
-    await page.assertPath(route('localized.home', { locale: 'en' }))
-    assert.equal(
-      await page
-        .locator('footer')
-        .getByRole('navigation', { name: 'Language', exact: true })
-        .getByRole('link', { name: 'English', exact: true })
-        .getAttribute('aria-current'),
-      'page'
-    )
-  })
-
   test('navigates from the landing page to the editor in the current language', async ({
     visit,
     route,

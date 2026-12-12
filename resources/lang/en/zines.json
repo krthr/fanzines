@@ -42,25 +42,32 @@
     "error": "Couldn’t save in this browser.",
     "conflict": "Another tab changed this draft. Download your edits before reloading.",
     "leave": "These changes aren’t saved in this browser. Leave and lose them?",
+    "backupFailed": "Could not create a backup you can reopen. Keep your draft and try again.",
+    "checkDownload": "Check that the .fanzine file is in your downloads before discarding this draft.",
     "discard": "Starting over will delete this local draft, including its title and images. Download a .fanzine copy first if you want to keep it.",
     "start": "Discard and start over",
-    "remix": "Replace the draft saved in this browser with this remix?"
+    "remix": "Replace the draft saved in this browser with this remix?",
+    "retry": "Retry in browser",
+    "only": "Changes saved only in this browser."
   },
   "saveStatus": {
     "saved": "Saved",
     "saving": "Saving…",
     "unsaved": "Unsaved",
     "error": "Save failed",
-    "conflict": "Conflict"
+    "conflict": "Conflict",
+    "cloud": "Cloud",
+    "copy": "Cloud copy"
   },
   "recovery": {
-    "paused": "Autosave paused. Retry or save an editable copy here.",
-    "imageLimit": "Image storage is full. Remove new images or free up space, then retry.",
-    "draftLimit": "Cloud draft limit reached. Delete another draft, then retry.",
+    "paused": "Autosave paused",
+    "imageLimit": "Image storage full. Remove new images or free up space, then retry.",
+    "draftLimit": "Draft limit reached. Free up a slot, then retry.",
     "manage": "Manage storage",
     "resolve": "Resolve conflict",
     "navigationFailed": "Could not open the page. Your draft is still open.",
-    "leave": "Your changes haven’t been saved to the cloud. Leave and lose these changes?"
+    "leave": "Your changes haven’t been saved to the cloud. Leave and lose these changes?",
+    "backup": "Download a backup before leaving."
   },
   "actions": {
     "newFanzine": "New fanzine",
@@ -69,7 +76,7 @@
     "saveNow": "Save now",
     "saveCopy": "Save as new copy",
     "signInToSave": "Sign in to save to cloud",
-    "retrySave": "Retry save",
+    "retrySave": "Retry cloud save",
     "share": "Share",
     "rename": "Rename",
     "duplicate": "Duplicate",
@@ -80,7 +87,9 @@
     "close": "Close",
     "saveName": "Save name",
     "confirmDelete": "Delete fanzine",
-    "more": "More options"
+    "more": "More options",
+    "retryCopy": "Retry copy",
+    "saveOriginal": "Save to original"
   },
   "renameModal": {
     "title": "Rename fanzine",
@@ -131,8 +140,8 @@
     }
   },
   "toast": {
-    "savedNew": "Saved to your fanzines",
-    "saved": "Draft saved"
+    "savedNew": "Cloud version created",
+    "saved": "Cloud version updated"
   },
   "flash": {
     "created": "Fanzine saved to your account",

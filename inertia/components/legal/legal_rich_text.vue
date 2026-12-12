@@ -46,7 +46,7 @@ const parts = computed(() =>
     <a
       v-else-if="part === REPO_TOKEN"
       class="legal-inline-link"
-      href="https://github.com/krthr/fanzines.app"
+      href="https://github.com/krthr/fanzines"
       target="_blank"
       rel="noopener noreferrer"
       >{{ 'GitHub' }}</a

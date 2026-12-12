@@ -196,8 +196,9 @@
   },
   "footer": {
     "by": "Par Wilson Tovar",
-    "repo": "Open source sur GitHub",
-    "templates": "Modèles de fanzine A4",
+    "explore": "Explorer",
+    "project": "Projet",
+    "legal": "Mentions légales",
     "guide": "Comment faire un fanzine",
     "pro": "Fanzines Pro",
     "privacy": "Confidentialité",

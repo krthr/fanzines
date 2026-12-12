@@ -218,11 +218,10 @@ function chooseIntro(choice: 'upload' | 'blank' | 'templates' | 'file') {
   introDismissed.value = true
 }
 
-const mobileSaveLabel = computed(() => {
-  if (!currentUser.value) return t('editor.file.save')
-  if (saveStatus.value === 'error') return t('zines.actions.retrySave')
-  return isCloudDraft.value ? t('zines.actions.saveNow') : t('zines.actions.saveToCloud')
-})
+const cloudRecovery = computed(() => Boolean(failedSave.value || conflictInfo.value))
+const mobileSaveLabel = computed(() =>
+  t(currentUser.value ? 'zines.actions.saveToCloud' : 'reader.actions.downloadFanzine')
+)
 const mobileSaveBusy = computed(
   () => isSaving.value || isStartingHandoff.value || isExportingFile.value
 )
@@ -251,14 +250,19 @@ const fileMenuItems = computed<DropdownItem[]>(() => {
         }
       },
     })
-    if (isDesktopLayout.value) {
+    const canSaveOriginal = isCloudDraft.value && failedSave.value?.asCopy && !conflictInfo.value
+    if ((isDesktopLayout.value && !cloudRecovery.value) || canSaveOriginal) {
       items.push({
-        label: isCloudDraft.value ? t('zines.actions.saveNow') : t('zines.actions.saveToCloud'),
+        label: canSaveOriginal
+          ? t('zines.actions.saveOriginal')
+          : isCloudDraft.value
+            ? t('zines.actions.saveNow')
+            : t('zines.actions.saveToCloud'),
         icon: 'i-lucide-cloud-upload',
         onSelect: handleCloudSaveButton,
       })
     }
-    if (isCloudDraft.value) {
+    if (isCloudDraft.value && !failedSave.value?.asCopy) {
       items.push({
         label: t('zines.actions.saveCopy'),
         icon: 'i-lucide-copy',
@@ -337,8 +341,9 @@ const visibleSaveStatus = computed(() => {
   if (saveStatus.value === 'saved' && pageCanvasRef.value?.hasPendingText) return 'dirty'
   return saveStatus.value
 })
+const hasUnsavedCloudChanges = computed(() => !['idle', 'saved'].includes(visibleSaveStatus.value))
 const hasUnsavedChanges = computed(
-  () => local.hasUnsavedLocalChanges.value || !['idle', 'saved'].includes(visibleSaveStatus.value)
+  () => local.hasUnsavedLocalChanges.value || hasUnsavedCloudChanges.value
 )
 
 const cloudStatusLabel = computed(() => {
@@ -348,6 +353,8 @@ const cloudStatusLabel = computed(() => {
     case 'dirty':
       return t('zines.saveStatus.unsaved')
     case 'error':
+      if (failedSave.value?.quota === 'drafts') return t('zines.recovery.draftLimit')
+      if (failedSave.value?.quota === 'images') return t('zines.recovery.imageLimit')
       return t('zines.saveStatus.error')
     case 'conflict':
       return t('zines.saveStatus.conflict')
@@ -681,6 +688,10 @@ function preventDefaultFileDrop(event: DragEvent) {
   if (event.dataTransfer?.types.includes('Files')) event.preventDefault()
 }
 
+function downloadDraftBackup() {
+  return exportFanzine('local_recovery', { beforeDiscard: true })
+}
+
 function confirmReset() {
   if (!window.confirm(t('editor.sidebar.resetConfirm'))) return
   resetDocument()
@@ -970,7 +981,16 @@ onBeforeUnmount(() => {
 
     <header class="ed-topbar" data-testid="editor-topbar">
       <div class="topbar-left">
-        <EditorBrand />
+        <button
+          v-if="mode === 'review' && !isDesktopLayout"
+          type="button"
+          class="review-back"
+          @click="backToDesign"
+        >
+          <Icon name="i-lucide-arrow-left" aria-hidden="true" />
+          {{ t('editor.topbar.backToDesign') }}
+        </button>
+        <EditorBrand v-else />
         <input
           v-if="isDesktopLayout"
           v-model="zineTitle"
@@ -1024,6 +1044,7 @@ onBeforeUnmount(() => {
           </button>
           <template v-if="!isDesktopLayout">
             <button
+              v-if="!cloudRecovery"
               type="button"
               class="ed-btn-outline mobile-save"
               :aria-label="mobileSaveLabel"
@@ -1038,22 +1059,32 @@ onBeforeUnmount(() => {
                     ? 'i-lucide-loader-circle'
                     : currentUser
                       ? 'i-lucide-cloud-upload'
-                      : 'i-lucide-save'
+                      : 'i-lucide-file-down'
                 "
                 :class="{ 'ed-spinning': mobileSaveBusy }"
                 aria-hidden="true"
               />
-              <span>{{ t('editor.topbar.save') }}</span>
+              <span class="short-label">{{
+                currentUser ? t('zines.saveStatus.cloud') : '.fanzine'
+              }}</span>
+              <span class="full-label">{{ mobileSaveLabel }}</span>
             </button>
             <MobileDesignMenu
               v-model:title="zineTitle"
               v-model:renaming="isRenaming"
               :items="fileMenuItems"
-              :can-change-language="!isCloudDraft || saveStatus === 'saved'"
+              :can-change-language="!hasUnsavedCloudChanges"
               :cloud-zine-id="cloudZineId"
             />
           </template>
-          <LocaleSwitch v-if="isDesktopLayout" class="lang" short />
+          <LocaleSwitch
+            v-if="isDesktopLayout"
+            :key="visibleSaveStatus"
+            class="lang"
+            short
+            :zine-id="cloudZineId ?? undefined"
+            :disabled="hasUnsavedCloudChanges"
+          />
           <DropdownMenu v-if="isDesktopLayout" :items="fileMenuItems" side="bottom">
             <button type="button" class="ed-btn-outline" data-testid="editor-file-menu">
               <Icon name="i-lucide-folder-open" aria-hidden="true" />
@@ -1098,7 +1129,7 @@ onBeforeUnmount(() => {
           </ZineToggle>
 
           <button
-            v-if="isDesktopLayout && !isCloudDraft && saveStatus !== 'error'"
+            v-if="isDesktopLayout && !isCloudDraft && !cloudRecovery"
             type="button"
             class="ed-btn-outline"
             :disabled="isSaving || isStartingHandoff"
@@ -1170,17 +1201,12 @@ onBeforeUnmount(() => {
     </header>
 
     <CloudSaveStatus
-      v-if="cloudStatusLabel"
-      :label="cloudStatusLabel"
+      :cloud="cloudStatusLabel"
+      :local="local.active.value && localStatus !== 'idle' ? localStatus : undefined"
+      :has-toolbar-download="!isDesktopLayout && !currentUser && mode === 'design'"
       @retry="retryCloudSave"
+      @retry-local="local.save"
       @resolve="isConflictModalOpen = true"
-    />
-
-    <CloudSaveStatus
-      v-if="local.active.value && localStatus !== 'idle'"
-      :local="localStatus"
-      :label="t(`zines.local.${localStatus}`)"
-      @retry="local.save"
     />
 
     <div class="body">
@@ -1340,18 +1366,14 @@ onBeforeUnmount(() => {
         class="canvas-area is-review ed-scroll"
         :aria-label="t('editor.review.label')"
       >
-        <div v-if="!isDesktopLayout" class="review-nav ed-light">
-          <button type="button" class="back" @click="backToDesign">
-            <Icon name="i-lucide-arrow-left" aria-hidden="true" />
-            {{ t('editor.topbar.backToDesign') }}
-          </button>
-          <FlowSteps :current="isPdfReadyOpen ? 3 : 2" :export-mode="exportMode" />
-          <ReviewFormats />
-        </div>
-
         <div class="canvas-head">
+          <div v-if="!isDesktopLayout" class="review-nav ed-light">
+            <h1 class="sr-only">{{ reviewHeading }}</h1>
+            <ReviewFormats compact />
+          </div>
+
           <div class="page-title">
-            <h2>{{ reviewHeading }}</h2>
+            <h2 v-if="isDesktopLayout">{{ reviewHeading }}</h2>
             <p aria-live="polite">{{ reviewFormat }}</p>
           </div>
 
@@ -1409,6 +1431,7 @@ onBeforeUnmount(() => {
           <DropOverlay v-if="isDragActive" />
         </div>
 
+        <PageStrip v-if="!isDesktopLayout && isSheetPreview" class="review-pages ed-light" />
         <div v-if="!isDesktopLayout" class="review-options ed-light">
           <ReviewPanel :share="reviewShare" @share="handleShareButton" />
         </div>
@@ -1440,7 +1463,7 @@ onBeforeUnmount(() => {
           @open-settings="openMobileTools('page')"
           @open-layouts="openMobileTools('layouts')"
         />
-        <PageStrip v-if="mode === 'design' || isSheetPreview" />
+        <PageStrip v-if="mode === 'design'" />
       </template>
     </div>
 
@@ -1504,6 +1527,8 @@ onBeforeUnmount(() => {
       :body="t('zines.local.discard')"
       :cancel-label="t('editor.file.confirmCancel')"
       :confirm-label="t('zines.local.start')"
+      :backup="downloadDraftBackup"
+      :busy="isExportingFile"
       @cancel="confirmNew = false"
       @confirm="resetDocument"
     />
@@ -1704,8 +1729,11 @@ onBeforeUnmount(() => {
 }
 
 @media (max-width: 389.98px) {
-  .mobile-save span {
-    display: none;
+  .mobile-save {
+    flex-direction: column;
+    gap: 2px;
+    width: 52px;
+    font-size: 11px;
   }
 }
 
@@ -1719,6 +1747,18 @@ onBeforeUnmount(() => {
   .mobile-save {
     width: auto;
     padding-inline: 6px;
+  }
+}
+
+@media (max-width: 639.98px) {
+  .mobile-save .full-label {
+    display: none;
+  }
+}
+
+@media (min-width: 640px) {
+  .mobile-save .short-label {
+    display: none;
   }
 }
 
@@ -2201,13 +2241,6 @@ onBeforeUnmount(() => {
   max-width: 58%;
 }
 
-.is-mobile.is-review :deep(.ed-brand-name) {
-  font-size: 14px;
-  line-height: 16px;
-  white-space: normal;
-  text-wrap: balance;
-}
-
 .review-download {
   width: 100%;
   height: auto;
@@ -2224,11 +2257,11 @@ onBeforeUnmount(() => {
 }
 
 .is-mobile .canvas-area.is-review .canvas-head {
-  height: auto;
+  min-height: 0;
   flex-direction: column;
   align-items: stretch;
-  gap: 12px;
-  padding: 12px;
+  gap: 8px;
+  padding: 0 12px 10px;
 }
 
 .is-mobile .canvas-area.is-review .review-switch {
@@ -2237,6 +2270,7 @@ onBeforeUnmount(() => {
 
 .is-mobile .canvas-area.is-review .review-sync-pill {
   align-self: flex-start;
+  white-space: normal;
 }
 
 .is-mobile .canvas-area.is-review .review-switch .ed-segment-item {
@@ -2259,19 +2293,15 @@ onBeforeUnmount(() => {
 }
 
 .review-nav {
-  display: flex;
-  flex: none;
-  flex-direction: column;
-  align-items: flex-start;
-  gap: 12px;
-  padding: 12px;
+  margin-inline: -12px;
+  padding: 8px 12px;
   border-bottom: 1px solid var(--mc-line);
-  background: var(--mc-bg);
-  color: var(--mc-ink);
 }
 
-.review-nav .back {
+.review-back {
   display: inline-flex;
+  min-height: 44px;
+  text-align: left;
   align-items: center;
   gap: 6px;
   padding: 0;
@@ -2283,11 +2313,12 @@ onBeforeUnmount(() => {
   line-height: 18px;
 }
 
-.review-nav .back:hover {
+.review-back:hover {
   text-decoration: underline;
 }
 
-.review-nav .back .iconify {
+.review-back .iconify {
+  flex: none;
   width: 16px;
   height: 16px;
 }
@@ -2296,6 +2327,46 @@ onBeforeUnmount(() => {
   flex: none;
   padding: 20px 12px 24px;
   border-top: 1px solid var(--mc-line);
+}
+
+@media (min-width: 568px) and (max-height: 560px) and (orientation: landscape) {
+  .is-mobile .canvas-area.is-review {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    grid-auto-rows: max-content;
+    align-items: start;
+  }
+
+  .is-mobile .canvas-area.is-review .stage {
+    padding-top: 12px;
+  }
+
+  .is-mobile .review-pages,
+  .is-mobile .review-options {
+    grid-column: 1 / -1;
+  }
+
+  /* Keep the eight page targets on their own row in the half-width preview. */
+  .is-mobile .stage.is-reader :deep(.is-pages .reader-controls) {
+    display: grid;
+    grid-template-columns: repeat(2, 1fr);
+    justify-items: center;
+  }
+
+  .is-mobile .stage.is-reader :deep(.is-pages .reader-steps) {
+    grid-area: 2 / 1 / auto / -1;
+    width: 100%;
+  }
+
+  .is-mobile .canvas-area.is-review .stage :deep(.ed-segment-item) {
+    padding-inline: 2px;
+    font-size: 11px;
+    white-space: normal;
+  }
+
+  .is-mobile .sheet-wrap {
+    max-width: max(240px, (100dvh - 116px) * 297 / 210);
+  }
 }
 </style>
 

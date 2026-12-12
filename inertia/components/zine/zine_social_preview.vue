@@ -466,7 +466,7 @@ function choosePage(pageId: PageId) {
   padding: 3px 7px;
   border-radius: 4px;
   background: var(--mc-accent);
-  color: #ffffff;
+  color: var(--mc-ink);
   font-family: var(--mc-font-mono);
   font-size: 10.5px;
   font-weight: 600;

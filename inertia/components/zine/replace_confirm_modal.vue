@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { ref, watch } from 'vue'
 import { useI18n } from '~/composables/use_i18n'
 import Icon from '~/components/ui/icon.vue'
 import Modal from '~/components/ui/modal.vue'
@@ -15,11 +16,13 @@ const props = withDefaults(
     confirmLabel: string
     previewUrl?: string | null
     previewAlt?: string
+    backup?: () => Promise<boolean>
     busy?: boolean
   }>(),
   {
     previewUrl: null,
     previewAlt: '',
+    backup: undefined,
     busy: false,
   }
 )
@@ -31,8 +34,19 @@ const emit = defineEmits<{
 
 const { t } = useI18n()
 
-function handleUpdateOpen(value: boolean) {
-  if (value) return
+const backupResult = ref<boolean>()
+watch(open, () => {
+  backupResult.value = undefined
+})
+
+async function downloadBackup() {
+  if (!props.backup || props.busy) return
+  backupResult.value = undefined
+  backupResult.value = await props.backup()
+}
+
+function cancel() {
+  if (props.backup && props.busy) return
   emit('cancel')
 }
 </script>
@@ -44,7 +58,7 @@ function handleUpdateOpen(value: boolean) {
     :description="props.body"
     overlay-class="replace-confirm-overlay"
     content-class="replace-confirm-content ed-light"
-    @update:open="handleUpdateOpen"
+    @update:open="!$event && cancel()"
   >
     <div class="confirm">
       <div class="confirm-head" :class="{ 'has-preview': Boolean(props.previewUrl) }">
@@ -73,13 +87,39 @@ function handleUpdateOpen(value: boolean) {
         </div>
       </div>
 
-      <div class="actions">
-        <button type="button" class="ed-btn-line" :disabled="props.busy" @click="emit('cancel')">
+      <div class="actions" :class="{ 'has-backup': props.backup }">
+        <!-- Keep the download button in the tab order while the archive is being built. -->
+        <button
+          v-if="props.backup"
+          type="button"
+          class="ed-btn-primary backup"
+          :aria-busy="props.busy"
+          :aria-disabled="props.busy"
+          @click="downloadBackup"
+        >
+          <Icon
+            :name="props.busy ? 'i-lucide-loader-circle' : 'i-lucide-download'"
+            :class="{ 'ed-spinning': props.busy }"
+            aria-hidden="true"
+          />
+          {{ t('zines.local.download') }}
+        </button>
+        <p
+          v-if="props.backup"
+          role="status"
+          class="backup-status body"
+          :class="{ 'sr-only': backupResult === undefined, 'is-error': backupResult === false }"
+        >
+          <template v-if="backupResult !== undefined">
+            {{ t(backupResult ? 'zines.local.checkDownload' : 'zines.local.backupFailed') }}
+          </template>
+        </p>
+        <button type="button" class="ed-btn-line" :disabled="props.busy" @click="cancel">
           {{ props.cancelLabel }}
         </button>
         <button
           type="button"
-          class="ed-btn-primary"
+          :class="props.backup ? 'ed-btn-line is-danger' : 'ed-btn-primary'"
           :disabled="props.busy"
           @click="emit('confirm')"
         >
@@ -90,8 +130,9 @@ function handleUpdateOpen(value: boolean) {
       <button
         type="button"
         class="close"
+        :disabled="Boolean(props.backup && props.busy)"
         :aria-label="t('editor.ready.close')"
-        @click="emit('cancel')"
+        @click="cancel"
       >
         <Icon name="i-lucide-x" aria-hidden="true" />
       </button>
@@ -183,7 +224,7 @@ function handleUpdateOpen(value: boolean) {
   border: 1px solid rgb(232 97 47 / 35%);
   border-radius: 4px;
   background: #fff6f2;
-  color: var(--mc-accent-hover);
+  color: var(--ed-accent-text);
   font-family: var(--mc-font-mono);
   font-size: 11.5px;
   font-weight: 500;
@@ -234,6 +275,52 @@ function handleUpdateOpen(value: boolean) {
   height: 36px;
   padding: 0 14px;
   font-size: 13.5px;
+}
+
+.actions.has-backup {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+
+.actions.has-backup button {
+  height: auto;
+  min-height: var(--mc-control-target);
+  padding-block: 8px;
+  line-height: 1.25;
+  text-wrap: balance;
+}
+
+.has-backup .backup,
+.backup-status {
+  grid-column: 1 / -1;
+}
+
+.has-backup .backup:hover {
+  background: var(--mc-mat);
+  color: var(--mc-bg);
+}
+
+.backup-status.is-error,
+.has-backup .is-danger {
+  color: #b42318;
+}
+
+.has-backup .is-danger:hover:not(:disabled) {
+  border-color: #b42318;
+  background: #b42318;
+  color: white;
+}
+
+.has-backup button:disabled,
+.has-backup button[aria-disabled='true'] {
+  cursor: wait;
+  opacity: 0.6;
+}
+
+@media (max-width: 479.98px) {
+  .actions.has-backup {
+    grid-template-columns: minmax(0, 1fr);
+  }
 }
 
 .close {

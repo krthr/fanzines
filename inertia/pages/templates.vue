@@ -73,7 +73,7 @@ const { trackZineEvent, trackZineException } = useZineAnalytics()
 const activeCategory = ref<TemplateCategory>('all')
 const activeSpreadByTemplate = ref<Record<string, SpreadView>>({})
 const isDownloadingBlank = ref(false)
-const blankDownloadError = ref('')
+const blankDownloadFailed = ref(false)
 
 onMounted(() => {
   ensureFontStylesheet(EDITOR_FONTS_STYLESHEET_HREF, 'editor')
@@ -145,7 +145,7 @@ async function downloadBlankTemplate() {
   if (isDownloadingBlank.value) return
 
   isDownloadingBlank.value = true
-  blankDownloadError.value = ''
+  blankDownloadFailed.value = false
 
   const startedAt = Date.now()
   trackZineEvent('zine_pdf_export_started', {
@@ -178,7 +178,7 @@ async function downloadBlankTemplate() {
       duration_ms: Date.now() - startedAt,
     })
   } catch (error) {
-    blankDownloadError.value = t('templates.printable.downloadError')
+    blankDownloadFailed.value = true
     trackZineEvent('zine_pdf_export_failed', {
       surface: 'templates_page',
       input_method: 'blank_template',
@@ -441,8 +441,8 @@ async function downloadBlankTemplate() {
               </LocalizedLink>
             </div>
 
-            <p v-if="blankDownloadError" class="download-error" role="alert">
-              {{ blankDownloadError }}
+            <p v-if="blankDownloadFailed" class="download-error" role="alert">
+              {{ t('templates.printable.downloadError') }}
             </p>
 
             <ol class="print-steps">

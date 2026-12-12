@@ -12,7 +12,7 @@ export async function addPhoto(page: Page, button: 'Choose photos' | '+ Photo' =
 export async function saveFile(page: Page) {
   const [download] = await Promise.all([
     page.waitForEvent('download'),
-    page.getByRole('button', { name: 'Save .fanzine', exact: true }).click(),
+    page.getByRole('button', { name: 'Download .fanzine', exact: true }).click(),
   ])
   return download
 }

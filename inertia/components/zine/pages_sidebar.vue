@@ -388,7 +388,7 @@ function leaveReview() {
 
 .sheet-position-page {
   margin: 0;
-  color: var(--mc-accent-hover);
+  color: var(--ed-accent-text);
   font-size: 11.5px;
   font-weight: 600;
   line-height: 15px;

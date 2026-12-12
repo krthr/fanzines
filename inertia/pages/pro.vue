@@ -42,6 +42,17 @@ const isLapsed = computed(
   () => props.plan !== null && !isPro.value && props.plan.status === 'expired'
 )
 const canManageBilling = computed(() => props.plan?.canManageBilling === true)
+const annualStatus = computed(() => {
+  const plan = props.plan
+  if (!isProAnnual.value || !plan?.currentPeriodEnd) return null
+
+  return t(
+    plan.cancelAtPeriodEnd || plan.status === 'canceled'
+      ? 'billing.status.cancelsOn'
+      : 'billing.status.renewsOn',
+    { date: plan.currentPeriodEnd.formatted }
+  )
+})
 const isDefaultLocale = computed(() => currentLocale.value?.isDefault ?? true)
 const pendingAction = ref<'annual' | 'once' | 'portal' | null>(null)
 const page = usePage()
@@ -129,88 +140,57 @@ const upgradeLabel = computed(() =>
 
     <main>
       <section class="pro-hero" aria-labelledby="pro-title">
-        <div class="band-inner pro-hero-inner">
+        <div
+          v-if="isPro || isLapsed"
+          class="band-inner pro-status-banner"
+          data-testid="pro-status-banner"
+        >
+          <div class="pro-hero-copy">
+            <p class="pro-eyebrow">{{ t('pro.hero.eyebrow') }}</p>
+            <h1 id="pro-title" class="pro-title">
+              <template v-if="isProLifetime">{{ t('pro.statusBanner.activeLifetime') }}</template>
+              <template v-else-if="isProAnnual">{{ t('pro.statusBanner.activeAnnual') }}</template>
+              <template v-else-if="isPro">{{ t('billing.plans.pro') }}</template>
+              <template v-else>{{ t('pro.statusBanner.lapsedTitle') }}</template>
+            </h1>
+            <template v-if="isProAnnual">
+              <p v-if="annualStatus" class="pro-lede">{{ annualStatus }}</p>
+              <p v-if="canManageBilling" class="pro-status-body">
+                {{ t('pro.tiers.annual.billingDetails') }}
+              </p>
+            </template>
+            <p v-else-if="isProLifetime" class="pro-lede">
+              {{ t('pro.statusBanner.activeLifetimeBody') }}
+            </p>
+            <p v-else-if="isPro" class="pro-lede">{{ t('pro.statusBanner.activeManualBody') }}</p>
+            <p v-else class="pro-lede">{{ t('pro.statusBanner.lapsedBody') }}</p>
+          </div>
+          <button
+            v-if="canManageBilling"
+            type="button"
+            class="btn btn-on-mat"
+            :disabled="pendingAction !== null"
+            data-testid="pro-manage-billing-btn"
+            @click="openBillingPortal"
+          >
+            <span>{{ t('billing.actions.manageBilling') }}</span>
+            <Icon class="btn-icon" name="i-lucide-external-link" aria-hidden="true" />
+          </button>
+        </div>
+        <div v-else class="band-inner">
           <div class="pro-hero-copy">
             <p class="pro-eyebrow">{{ t('pro.hero.eyebrow') }}</p>
             <h1 id="pro-title" class="pro-title">{{ t('pro.hero.title') }}</h1>
             <p class="pro-lede">{{ t('pro.hero.lede') }}</p>
           </div>
-
-          <aside
-            v-if="isPro || isLapsed"
-            class="pro-status-banner"
-            :class="{ 'is-lapsed': isLapsed }"
-            data-testid="pro-status-banner"
-          >
-            <div class="pro-status-copy">
-              <p class="pro-status-title">
-                <template v-if="isProLifetime">
-                  {{ t('pro.statusBanner.activeLifetime') }}
-                </template>
-                <template v-else-if="isProAnnual">
-                  {{ t('pro.statusBanner.activeAnnual') }}
-                </template>
-                <template v-else-if="isPro">
-                  {{ t('billing.plans.pro') }}
-                </template>
-                <template v-else>
-                  {{ t('pro.statusBanner.lapsedTitle') }}
-                </template>
-              </p>
-              <LifetimeUpgradeTerms
-                v-if="isProAnnual && plan"
-                :plan="plan"
-                class="pro-status-body"
-              />
-              <p v-else class="pro-status-body">
-                <template v-if="isProLifetime">
-                  {{ t('pro.statusBanner.activeLifetimeBody') }}
-                </template>
-                <template v-else-if="isPro">
-                  {{ t('pro.statusBanner.activeManualBody') }}
-                </template>
-                <template v-else>
-                  {{ t('pro.statusBanner.lapsedBody') }}
-                </template>
-              </p>
-            </div>
-
-            <div v-if="isProAnnual || canManageBilling" class="pro-status-actions">
-              <button
-                v-if="isProAnnual"
-                type="button"
-                class="btn btn-accent"
-                :disabled="pendingAction !== null"
-                data-testid="pro-banner-upgrade-lifetime"
-                @click="startCheckout('once')"
-              >
-                <span>{{
-                  pendingAction === 'once' ? t('pro.tiers.once.ctaProcessing') : upgradeLabel
-                }}</span>
-                <Icon class="btn-icon" name="i-lucide-arrow-right" aria-hidden="true" />
-              </button>
-
-              <button
-                v-if="canManageBilling"
-                type="button"
-                class="btn btn-on-mat"
-                :disabled="pendingAction !== null"
-                data-testid="pro-manage-billing-btn"
-                @click="openBillingPortal"
-              >
-                <span>{{ t('billing.actions.manageBilling') }}</span>
-                <Icon class="btn-icon" name="i-lucide-external-link" aria-hidden="true" />
-              </button>
-            </div>
-          </aside>
         </div>
       </section>
 
       <section class="pro-plans-band">
         <div class="band-inner">
-          <div class="plans-grid">
+          <div v-if="!isProLifetime" class="plans-grid" :class="{ 'is-upgrade': isPro }">
             <!-- Free -->
-            <article class="plan-card" data-testid="plan-card-free">
+            <article v-if="!isPro" class="plan-card" data-testid="plan-card-free">
               <div class="plan-card-top">
                 <h2 class="plan-name">{{ t('pro.tiers.free.name') }}</h2>
                 <p class="plan-price">
@@ -224,20 +204,17 @@ const upgradeLabel = computed(() =>
                   <span>{{ t('pro.tiers.free.ctaGuest') }}</span>
                   <Icon class="btn-icon" name="i-lucide-arrow-right" aria-hidden="true" />
                 </LocalizedLink>
-                <p v-else-if="!isPro" class="plan-current-pill">
-                  {{ t('pro.tiers.free.ctaCurrent') }}
-                </p>
                 <p v-else class="plan-current-pill">
-                  {{ t('pro.tiers.free.ctaActive') }}
+                  {{ t('pro.tiers.free.ctaCurrent') }}
                 </p>
               </div>
             </article>
 
             <!-- Pro Annual -->
             <article
+              v-if="!isPro"
               ref="annualCard"
               class="plan-card"
-              :class="{ 'is-active': isProAnnual }"
               :aria-current="selectedPlan === 'annual' || undefined"
               :tabindex="selectedPlan === 'annual' ? -1 : undefined"
               data-testid="plan-card-annual"
@@ -249,10 +226,7 @@ const upgradeLabel = computed(() =>
                     {{ t('pro.selected') }}
                   </span>
                 </h2>
-                <p v-if="isProAnnual && canManageBilling" class="plan-price-period">
-                  {{ t('pro.tiers.annual.billingDetails') }}
-                </p>
-                <p v-else-if="!isProAnnual" class="plan-price">
+                <p class="plan-price">
                   <span class="plan-price-amount">{{ props.prices.annual.formatted }}</span>
                   <span class="plan-price-period">{{ t('pro.tiers.annual.period') }}</span>
                 </p>
@@ -271,7 +245,7 @@ const upgradeLabel = computed(() =>
                 </LocalizedLink>
 
                 <button
-                  v-else-if="!isPro"
+                  v-else
                   type="button"
                   class="btn btn-ink btn-full"
                   :disabled="pendingAction !== null"
@@ -285,13 +259,6 @@ const upgradeLabel = computed(() =>
                   }}</span>
                   <Icon class="btn-icon" name="i-lucide-arrow-right" aria-hidden="true" />
                 </button>
-
-                <p v-else-if="isProAnnual" class="plan-current-pill is-live">
-                  {{ t('pro.tiers.annual.ctaCurrent') }}
-                </p>
-                <p v-else class="plan-current-pill">
-                  {{ t('pro.tiers.free.ctaActive') }}
-                </p>
               </div>
             </article>
 
@@ -299,7 +266,6 @@ const upgradeLabel = computed(() =>
             <article
               ref="onceCard"
               class="plan-card is-featured"
-              :class="{ 'is-active': isProLifetime }"
               :aria-current="selectedPlan === 'once' || undefined"
               :tabindex="selectedPlan === 'once' ? -1 : undefined"
               data-testid="plan-card-once"
@@ -311,22 +277,19 @@ const upgradeLabel = computed(() =>
                     {{ t('pro.selected') }}
                   </span>
                 </h2>
-                <p v-if="!isProLifetime" class="plan-price">
+                <p class="plan-price">
                   <span class="plan-price-amount">{{ props.prices.once.formatted }}</span>
                   <span class="plan-price-period">{{ t('pro.tiers.once.period') }}</span>
                 </p>
               </div>
 
               <div class="plan-card-foot">
-                <LifetimeUpgradeTerms v-if="isProAnnual && plan" :plan="plan" class="upgrade-terms">
-                  <button
-                    type="button"
-                    :disabled="pendingAction !== null"
-                    @click="openBillingPortal"
-                  >
-                    {{ t('billing.actions.manageBilling') }}
-                  </button>
-                </LifetimeUpgradeTerms>
+                <LifetimeUpgradeTerms
+                  v-if="isProAnnual && plan"
+                  id="upgrade-terms"
+                  :plan="plan"
+                  class="upgrade-terms"
+                />
 
                 <LocalizedLink
                   v-if="!isSignedIn"
@@ -340,7 +303,8 @@ const upgradeLabel = computed(() =>
                 </LocalizedLink>
 
                 <button
-                  v-else-if="!isProLifetime"
+                  v-else
+                  :aria-describedby="isProAnnual ? 'upgrade-terms' : undefined"
                   type="button"
                   class="btn btn-accent btn-full"
                   :disabled="pendingAction !== null"
@@ -356,10 +320,6 @@ const upgradeLabel = computed(() =>
                   }}</span>
                   <Icon class="btn-icon" name="i-lucide-arrow-right" aria-hidden="true" />
                 </button>
-
-                <p v-else class="plan-current-pill is-on-mat">
-                  {{ t('pro.tiers.once.ctaCurrent') }}
-                </p>
               </div>
             </article>
           </div>
@@ -453,12 +413,6 @@ const upgradeLabel = computed(() =>
   color: var(--mc-mat-text);
 }
 
-.pro-hero-inner {
-  display: flex;
-  flex-direction: column;
-  gap: 32px;
-}
-
 .pro-hero-copy {
   display: flex;
   flex-direction: column;
@@ -502,29 +456,10 @@ const upgradeLabel = computed(() =>
   align-items: center;
   justify-content: space-between;
   gap: 18px 24px;
-  padding: 20px 24px;
-  border: 1px solid var(--mc-mat-line);
-  border-radius: 6px;
-  background: rgb(19 43 37 / 78%);
 }
 
-.pro-status-banner.is-lapsed {
-  border-color: rgb(255 148 104 / 55%);
-}
-
-.pro-status-copy {
-  display: flex;
-  flex-direction: column;
-  gap: 4px;
-  max-width: 620px;
-}
-
-.pro-status-title {
-  margin: 0;
-  color: #ffffff;
-  font-family: var(--mc-font-display);
-  font-size: 18px;
-  font-weight: 700;
+.pro-status-banner .pro-hero-copy {
+  flex: 1 1 440px;
 }
 
 .pro-status-body {
@@ -532,13 +467,6 @@ const upgradeLabel = computed(() =>
   color: var(--mc-mat-muted);
   font-size: 14px;
   line-height: 1.5;
-}
-
-.pro-status-actions {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 10px;
 }
 
 /* Plans band */
@@ -564,9 +492,16 @@ const upgradeLabel = computed(() =>
   background: var(--mc-bg);
 }
 
-.plan-card.is-active {
-  border-color: var(--mc-mat);
-  box-shadow: 0 0 0 1px var(--mc-mat);
+.plans-grid.is-upgrade {
+  grid-template-columns: minmax(0, 1fr);
+}
+
+@media (min-width: 761px) {
+  .is-upgrade .plan-card {
+    display: grid;
+    grid-template-columns: minmax(0, 2fr) minmax(0, 3fr);
+    align-items: center;
+  }
 }
 
 .plan-card[aria-current='true'] {
@@ -640,9 +575,12 @@ const upgradeLabel = computed(() =>
   color: var(--mc-mat-muted);
 }
 
+.plans-grid + .plan-comparison {
+  margin-top: 24px;
+}
+
 .plan-comparison {
   width: 100%;
-  margin-top: 24px;
   border-collapse: collapse;
   table-layout: fixed;
   overflow-wrap: anywhere;
@@ -691,20 +629,9 @@ const upgradeLabel = computed(() =>
 }
 
 .upgrade-terms {
-  margin-bottom: 12px;
-  padding-top: 16px;
-  border-top: 1px solid rgb(255 255 255 / 14%);
-  font-size: 14px;
+  margin: 0 0 12px;
+  font-size: 15px;
   line-height: 1.5;
-}
-
-.upgrade-terms button {
-  padding: 0;
-  border: 0;
-  background: transparent;
-  color: var(--mc-accent-on-mat);
-  text-decoration: underline;
-  cursor: pointer;
 }
 
 .plan-current-pill {
@@ -722,20 +649,6 @@ const upgradeLabel = computed(() =>
   font-size: 12.5px;
   font-weight: 600;
   text-align: center;
-}
-
-.plan-current-pill.is-live {
-  border-style: solid;
-  border-color: #b7e4ce;
-  background: #e3f4ec;
-  color: #165c42;
-}
-
-.plan-current-pill.is-on-mat {
-  border-style: solid;
-  border-color: var(--mc-mat-line);
-  background: rgb(255 255 255 / 8%);
-  color: var(--mc-mat-text);
 }
 
 /* Buttons */
@@ -977,10 +890,6 @@ const upgradeLabel = computed(() =>
     padding-block: 20px;
   }
 
-  .pro-hero-inner {
-    gap: 18px;
-  }
-
   .pro-title {
     font-size: 1.875rem;
     text-wrap: balance;
@@ -991,13 +900,7 @@ const upgradeLabel = computed(() =>
     line-height: 1.45;
   }
 
-  .pro-status-banner {
-    padding: 16px;
-    gap: 12px;
-  }
-
-  .pro-status-actions,
-  .pro-status-actions .btn {
+  .pro-status-banner .btn {
     width: 100%;
   }
 

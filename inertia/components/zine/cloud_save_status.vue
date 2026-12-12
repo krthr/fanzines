@@ -7,76 +7,73 @@ import { useFanzineFile } from '~/composables/use_fanzine_file'
 import { useZineAnalytics } from '~/composables/use_zine_analytics'
 import { useI18n } from '~/composables/use_i18n'
 
-const props = defineProps<{ label: string; local?: string }>()
-defineEmits<{ retry: []; resolve: [] }>()
+const props = defineProps<{ cloud: string; local?: string; hasToolbarDownload: boolean }>()
+defineEmits<{ retry: []; retryLocal: []; resolve: [] }>()
 
 const { t } = useI18n()
 const { trackZineEvent } = useZineAnalytics()
-const { saveStatus, failedSave, conflictInfo } = useCloudZine()
+const { failedSave, conflictInfo, isCloudDraft, isSaving } = useCloudZine()
 const { exportFanzine, isExportingFile } = useFanzineFile()
-const needsAttention = computed(() =>
-  ['error', 'conflict', 'unavailable'].includes(props.local ?? saveStatus.value)
+const localRecovery = computed(() =>
+  ['error', 'unavailable', 'conflict'].includes(props.local ?? '')
 )
+const needsAttention = computed(() =>
+  Boolean(localRecovery.value || failedSave.value || (conflictInfo.value && !isSaving.value))
+)
+const showActions = computed(
+  () => needsAttention.value && (!props.hasToolbarDownload || props.local === 'error')
+)
+const copyFailed = computed(() => failedSave.value?.asCopy && isCloudDraft.value)
+const backupFirst = computed(() => localRecovery.value || failedSave.value?.quota)
+
 watch(
-  () => !props.local && failedSave.value?.canUpgrade && failedSave.value.quota,
+  () => showActions.value && failedSave.value?.canUpgrade && failedSave.value.quota,
   (quota) => {
     if (quota) trackZineEvent('upgrade_prompt_viewed', { source: 'quota', quota })
   },
   { immediate: true, flush: 'post' }
 )
-const reason = computed(() => {
-  if (props.local || !failedSave.value) return ''
-  if (failedSave.value.quota === 'images') return t('zines.recovery.imageLimit')
-  if (failedSave.value.quota === 'drafts') return t('zines.recovery.draftLimit')
-  return t('zines.recovery.paused')
-})
 </script>
 
 <template>
-  <div class="cloud-status" :class="{ 'needs-attention': needsAttention }">
+  <div :class="{ 'cloud-status': cloud || local, 'needs-attention': needsAttention }">
     <div role="status" aria-atomic="true" class="message">
-      <Icon
-        :name="
-          needsAttention ? 'i-lucide-triangle-alert' : local ? 'i-lucide-save' : 'i-lucide-cloud'
-        "
-        aria-hidden="true"
-      />
-      <span>
-        <strong :data-testid="local ? 'local-save-status' : 'cloud-save-status'">{{
-          label
-        }}</strong>
-        <span v-if="reason"> · {{ reason }}</span>
-      </span>
+      <template v-if="cloud || local">
+        <Icon
+          :name="
+            needsAttention ? 'i-lucide-triangle-alert' : cloud ? 'i-lucide-cloud' : 'i-lucide-save'
+          "
+          aria-hidden="true"
+        />
+        <span>
+          <strong v-if="cloud">
+            {{ t(copyFailed ? 'zines.saveStatus.copy' : 'zines.saveStatus.cloud') }} ·
+            <span data-testid="cloud-save-status">{{ cloud }}</span>
+            <span v-if="failedSave && isCloudDraft && !failedSave.quota">
+              · {{ t('zines.recovery.paused') }}</span
+            >
+          </strong>
+          <span v-if="local" data-testid="local-save-status" :class="{ warning: localRecovery }">
+            {{ t(failedSave && local === 'saved' ? 'zines.local.only' : `zines.local.${local}`) }}
+          </span>
+          <span v-else-if="needsAttention">{{ t('zines.recovery.backup') }}</span>
+        </span>
+      </template>
     </div>
-    <template v-if="needsAttention">
-      <div class="actions">
-        <button
-          v-if="local ? local === 'error' : failedSave"
-          class="ed-btn-primary"
-          type="button"
-          @click="$emit('retry')"
-        >
-          {{ t('zines.actions.retrySave') }}
-        </button>
-        <button
-          v-if="!local && conflictInfo"
-          class="ed-btn-primary"
-          type="button"
-          @click="$emit('resolve')"
-        >
-          {{ t('zines.recovery.resolve') }}
-        </button>
-        <button
-          class="ed-btn-outline"
-          type="button"
-          :disabled="isExportingFile"
-          @click="exportFanzine(local ? 'local_recovery' : 'cloud_recovery')"
-        >
-          <Icon name="i-lucide-file-down" aria-hidden="true" />
-          {{ t(local ? 'zines.local.download' : 'editor.file.save') }}
-        </button>
-      </div>
-      <div v-if="!local && failedSave?.quota" class="actions">
+    <div v-if="showActions" class="actions">
+      <button
+        v-if="!hasToolbarDownload"
+        type="button"
+        :class="backupFirst ? 'ed-btn-primary' : 'ed-btn-outline'"
+        :aria-label="t('zines.local.download')"
+        :disabled="isExportingFile"
+        @click="exportFanzine(cloud ? 'cloud_recovery' : 'local_recovery')"
+      >
+        <Icon name="i-lucide-file-down" aria-hidden="true" />
+        <span v-if="failedSave?.quota" class="short-label">.fanzine</span>
+        <span>{{ t('zines.local.download') }}</span>
+      </button>
+      <template v-if="failedSave?.quota">
         <LocalizedLink to="zines" target="_blank" rel="noopener">
           {{ t('zines.recovery.manage') }}
           <Icon name="i-lucide-external-link" aria-hidden="true" />
@@ -91,8 +88,27 @@ const reason = computed(() => {
           {{ t('billing.actions.upgradeToPro') }}
           <Icon name="i-lucide-external-link" aria-hidden="true" />
         </LocalizedLink>
-      </div>
-    </template>
+      </template>
+      <button
+        v-if="local === 'error'"
+        class="ed-btn-outline"
+        type="button"
+        @click="$emit('retryLocal')"
+      >
+        {{ t('zines.local.retry') }}
+      </button>
+      <button
+        v-if="failedSave"
+        :class="backupFirst ? 'ed-btn-outline' : 'ed-btn-primary'"
+        type="button"
+        @click="$emit('retry')"
+      >
+        {{ t(copyFailed ? 'zines.actions.retryCopy' : 'zines.actions.retrySave') }}
+      </button>
+      <button v-if="conflictInfo" class="ed-btn-primary" type="button" @click="$emit('resolve')">
+        {{ t('zines.recovery.resolve') }}
+      </button>
+    </div>
   </div>
 </template>
 
@@ -134,6 +150,11 @@ const reason = computed(() => {
   max-width: 32rem;
 }
 
+.message strong + span {
+  display: block;
+}
+
+.needs-attention .warning,
 .needs-attention strong,
 .needs-attention .message .iconify {
   color: #b42318;
@@ -141,6 +162,27 @@ const reason = computed(() => {
 
 .actions {
   flex-wrap: wrap;
+}
+
+.short-label {
+  display: none;
+}
+
+@media (max-width: 389.98px), (max-height: 480px) {
+  .short-label {
+    display: inline;
+  }
+
+  .short-label + span {
+    display: none;
+  }
+}
+
+@media (max-height: 600px) {
+  .needs-attention {
+    max-height: 35dvh;
+    overflow-y: auto;
+  }
 }
 
 .actions button {
