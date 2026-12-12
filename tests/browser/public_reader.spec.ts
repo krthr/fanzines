@@ -1,6 +1,7 @@
 import { test } from '@japa/runner'
 import type { Locator } from 'playwright'
 import testUtils from '@adonisjs/core/services/test_utils'
+import { grantProAnnual } from '#tests/helpers/entitlement_fixtures'
 import { setupPublishedZine } from '#tests/helpers/zine_fixtures'
 
 test.group('Public reader', (group) => {
@@ -204,14 +205,77 @@ test.group('Public reader', (group) => {
     await page.assertVisible(menu)
   })
 
-  test('opens the print dialog from the phone action menu', async ({ visit, route }) => {
+  test('reveals the full title and author in the phone overflow', async ({ visit, route }) => {
+    const title = 'An illustrated field guide to all the plants growing through the pavement'
+    const { publication } = await setupPublishedZine({ title })
+    const page = await visit(route('published_zines.show', { publicId: publication.publicId }))
+    await page.setViewportSize({ width: 320, height: 568 })
+    await page.assertVisible(page.getByRole('heading', { name: title, exact: true }))
+
+    const menu = page.getByRole('button', { name: 'Print & more', exact: true })
+    const actions = page.getByRole('group', { name: 'Print & more', exact: true })
+    await menu.press('Enter')
+    await actions.getByText(title, { exact: true }).click()
+    await page.assertVisible(actions.getByText('by Ada Ink', { exact: true }))
+    await page.keyboard.press('Escape')
+    await page.assertNotVisible(actions)
+  })
+
+  test('keeps gesture help available on demand while reading', async ({ visit, route }) => {
+    const { publication } = await setupPublishedZine()
+    const page = await visit(route('published_zines.show', { publicId: publication.publicId }))
+    await page.setViewportSize({ width: 390, height: 844 })
+    const hint = page.getByText('Swipe to turn pages · Pinch or double-tap to zoom', {
+      exact: true,
+    })
+    const menu = page.getByRole('button', { name: 'Print & more', exact: true })
+    await page.assertVisible(menu)
+    await page.assertNotVisible(hint)
+    await menu.click()
+    await page.assertVisible(hint)
+    await menu.click()
+    await page.getByRole('button', { name: 'Next page', exact: true }).click()
+    await page.assertNotVisible(hint)
+  })
+
+  test('shows one attribution link on a free phone reader', async ({ visit, route }) => {
     const { publication } = await setupPublishedZine()
     const page = await visit(route('published_zines.show', { publicId: publication.publicId }))
     await page.setViewportSize({ width: 320, height: 568 })
-    await page.getByRole('button', { name: 'Print & more', exact: true }).click()
-    await page.getByRole('button', { name: 'Print PDF', exact: true }).click()
-    await page.assertVisible(page.getByRole('dialog', { name: 'Print options', exact: true }))
+    await page.assertVisible(page.getByRole('button', { name: 'Print & more', exact: true }))
+    await page.assertNotExists(page.getByRole('link', { name: 'fanzines.app', exact: true }))
+    await page.assertVisible(
+      page.getByRole('link', { name: 'Made with fanzines.app', exact: true })
+    )
   })
+
+  test('keeps reporting available on an unbranded Pro phone reader', async ({ visit, route }) => {
+    const { author, publication } = await setupPublishedZine()
+    await grantProAnnual(author)
+    const page = await visit(route('published_zines.show', { publicId: publication.publicId }))
+    await page.setViewportSize({ width: 390, height: 844 })
+    await page.assertVisible(page.getByRole('button', { name: 'Print & more', exact: true }))
+    await page.assertNotExists(page.getByRole('link', { name: 'fanzines.app', exact: false }))
+    await page.assertVisible(page.getByRole('link', { name: 'Report', exact: true }))
+  })
+
+  test('opens print options from the phone action menu at {width}×{height}')
+    .with([
+      { width: 320, height: 568 },
+      { width: 568, height: 320 },
+    ])
+    .run(async ({ visit, route }, size) => {
+      const { publication } = await setupPublishedZine({
+        title: 'The longest walk home through the neighbourhood after the rain',
+        allowDownloadFanzine: true,
+      })
+      const page = await visit(route('published_zines.show', { publicId: publication.publicId }))
+      await page.setViewportSize(size)
+      await page.getByRole('button', { name: 'Print & more', exact: true }).click()
+      await page.getByRole('button', { name: 'Print PDF', exact: true }).click()
+      await page.assertVisible(page.getByRole('dialog', { name: 'Print options', exact: true }))
+      await page.assertNotVisible(page.getByRole('group', { name: 'Print & more', exact: true }))
+    })
 
   test('shows permitted phone actions in {locale}')
     .with([

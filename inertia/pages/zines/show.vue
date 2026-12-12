@@ -53,6 +53,12 @@ function syncLayout() {
   controlsHidden.value = false
 }
 
+function closeOnAction(event: MouseEvent) {
+  if (!singlePage.value || !(event.target instanceof Element)) return
+  if (!event.target.closest('button, a')) return
+  actions.value?.hidePopover()
+}
+
 const isExportingPdf = ref(false)
 const isExportingFanzine = ref(false)
 const isRemixing = ref(false)
@@ -218,14 +224,14 @@ onUnmounted(() => phone?.removeEventListener('change', syncLayout))
   >
     <header class="pub-header">
       <div class="pub-header-left">
-        <template v-if="!hideBranding">
+        <template v-if="!hideBranding && !singlePage">
           <LocalizedLink to="home" class="pub-brand" data-testid="reader-header-brand">
             fanzines.app
           </LocalizedLink>
           <span class="pub-divider" aria-hidden="true">/</span>
         </template>
         <div class="pub-title-group">
-          <h1 class="pub-title">{{ displayTitle }}</h1>
+          <h1 class="pub-title" :title="displayTitle">{{ displayTitle }}</h1>
           <p v-if="publication.authorName" class="pub-author">
             {{ t('reader.byAuthor', { author: publication.authorName }) }}
           </p>
@@ -235,11 +241,12 @@ onUnmounted(() => phone?.removeEventListener('change', syncLayout))
       <button
         v-if="singlePage"
         type="button"
-        class="pub-btn-primary"
+        class="pub-btn-outline pub-more"
         popovertarget="reader-actions"
+        :aria-label="t('reader.actions.menu')"
+        :title="t('reader.actions.menu')"
       >
-        {{ t('reader.actions.menu') }}
-        <Icon name="i-lucide-chevron-down" aria-hidden="true" />
+        <Icon name="i-lucide-more-vertical" aria-hidden="true" />
       </button>
 
       <div
@@ -247,8 +254,17 @@ onUnmounted(() => phone?.removeEventListener('change', syncLayout))
         ref="actions"
         class="pub-actions"
         :popover="singlePage ? 'auto' : undefined"
-        @click="singlePage && actions?.hidePopover()"
+        :role="singlePage ? 'group' : undefined"
+        :tabindex="singlePage ? 0 : undefined"
+        :aria-label="singlePage ? t('reader.actions.menu') : undefined"
+        @click="closeOnAction"
       >
+        <div v-if="singlePage" class="pub-details">
+          <strong>{{ displayTitle }}</strong>
+          <p v-if="publication.authorName" class="pub-author">
+            {{ t('reader.byAuthor', { author: publication.authorName }) }}
+          </p>
+        </div>
         <button
           type="button"
           class="pub-btn-outline"
@@ -309,6 +325,7 @@ onUnmounted(() => phone?.removeEventListener('change', syncLayout))
           <Icon name="i-lucide-pencil" aria-hidden="true" />
           <span class="pub-btn-label">{{ t('reader.actions.edit') }}</span>
         </LocalizedLink>
+        <p v-if="singlePage" class="pub-hint">{{ t('reader.gestureHint') }}</p>
       </div>
       <button
         v-if="singlePage"
@@ -727,15 +744,14 @@ onUnmounted(() => phone?.removeEventListener('change', syncLayout))
   min-height: 0;
   flex-wrap: nowrap;
   gap: 8px;
-  padding: 6px 8px;
+  padding: 2px 8px;
 }
 
 .is-phone .pub-header-left {
   flex: 1;
-  gap: 6px;
 }
 
-.is-phone .pub-author {
+.is-phone .pub-header-left .pub-author {
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
@@ -748,6 +764,7 @@ onUnmounted(() => phone?.removeEventListener('change', syncLayout))
   padding: 8px 10px;
 }
 
+.is-phone .pub-more,
 .is-phone .pub-focus {
   flex: none;
   width: 44px;
@@ -755,8 +772,10 @@ onUnmounted(() => phone?.removeEventListener('change', syncLayout))
 
 .is-phone .pub-actions {
   position: fixed;
-  inset: 56px 8px auto auto;
-  max-height: calc(100dvh - 64px);
+  inset: 48px 8px auto auto;
+  width: min(280px, 100% - 16px);
+  max-height: calc(100dvh - 56px);
+  overflow-y: auto;
   margin: 0;
   padding: 8px;
   border: 1px solid var(--mc-mat-line);
@@ -769,6 +788,24 @@ onUnmounted(() => phone?.removeEventListener('change', syncLayout))
   flex-wrap: nowrap;
 }
 
+.pub-details,
+.pub-hint {
+  padding: 4px;
+  overflow-wrap: anywhere;
+}
+
+.pub-details strong {
+  font-family: var(--mc-font-display);
+}
+
+.pub-hint {
+  font-size: 12px;
+  line-height: 1.4;
+  color: var(--mc-mat-muted);
+  text-align: center;
+  text-wrap: balance;
+}
+
 .is-phone .pub-actions:not(:popover-open) {
   display: none;
 }
@@ -778,7 +815,13 @@ onUnmounted(() => phone?.removeEventListener('change', syncLayout))
 }
 
 .is-phone .pub-footer {
-  padding: 8px 12px max(8px, env(safe-area-inset-bottom));
+  padding: 0 12px env(safe-area-inset-bottom);
+}
+
+.is-phone .pub-footer a {
+  display: inline-flex;
+  min-height: 28px;
+  align-items: center;
 }
 
 .is-reading .pub-header {
@@ -808,29 +851,6 @@ onUnmounted(() => phone?.removeEventListener('change', syncLayout))
 
   .pub-stage {
     min-height: 360px;
-  }
-}
-
-@media (max-width: 540px) {
-  .pub-header-left {
-    flex-direction: column;
-    align-items: flex-start;
-  }
-
-  .is-phone .pub-header-left {
-    gap: 1px;
-  }
-
-  .pub-title-group {
-    max-width: 100%;
-  }
-
-  .pub-brand {
-    font-size: 13px;
-  }
-
-  .pub-divider {
-    display: none;
   }
 }
 </style>
