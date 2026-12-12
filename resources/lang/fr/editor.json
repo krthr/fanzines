@@ -565,7 +565,7 @@
     "guides": "Repères de coupe et de pliage",
     "guidesHelp": "Lignes fines indiquant où couper.",
     "safeMargin": "Marge de sécurité de 5 mm",
-    "safeMarginHelp": "Ajuste chaque page à une marge de 5 mm sans la rogner.",
+    "safeMarginHelp": "Laisse une bordure blanche de 5 mm autour de la feuille A4. Le contenu de cette bande ne sera pas imprimé.",
     "digital": {
       "previewHeading": "Aperçu · PDF numérique",
       "title": "PDF numérique",

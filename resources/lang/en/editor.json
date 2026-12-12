@@ -565,7 +565,7 @@
     "guides": "Cut and fold guides",
     "guidesHelp": "Thin lines that show where to cut.",
     "safeMargin": "5 mm safe margin",
-    "safeMarginHelp": "Fits each page inside a 5 mm border without cropping.",
+    "safeMarginHelp": "Leaves the outer 5 mm of the A4 sheet blank. Artwork in that strip won’t print.",
     "digital": {
       "previewHeading": "Preview · Digital PDF",
       "title": "Digital PDF",

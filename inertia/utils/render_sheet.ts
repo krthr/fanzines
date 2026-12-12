@@ -10,7 +10,9 @@ import {
   IMPOSITION_SLOTS,
   PAGE_H,
   PAGE_W,
+  MM_PER_UNIT,
   getImposedGroupTransform,
+  getSheetEdgeInsets,
 } from '~/utils/zine_layout'
 import { renderElementsIntoGroup, renderPageBackgroundIntoGroup } from '~/utils/render_zine'
 import { ensureZineFontsLoaded } from '~/utils/zine_fonts'
@@ -53,12 +55,17 @@ async function renderSheetIntoRoot(root: Group, state: ZineState, safeMargins: b
 
   for (const pageId of IMPOSED_PAGE_IDS) {
     const slot = IMPOSITION_SLOTS[pageId]
+    const { left, right, bottom } = safeMargins
+      ? getSheetEdgeInsets(slot)
+      : { left: 0, right: 0, bottom: 0 }
     const pageGroup = new Group({
-      ...getImposedGroupTransform(slot, safeMargins),
-      clipX: 0,
+      ...getImposedGroupTransform(slot),
+      scaleX: MM_PER_UNIT,
+      scaleY: MM_PER_UNIT,
+      clipX: left,
       clipY: 0,
-      clipWidth: PAGE_W,
-      clipHeight: PAGE_H,
+      clipWidth: PAGE_W - left - right,
+      clipHeight: PAGE_H - bottom,
       listening: false,
     })
 

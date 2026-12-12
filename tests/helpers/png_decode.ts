@@ -171,11 +171,13 @@ export function decodePngPixels(bytes: Uint8Array): DecodedPngImage {
   return { width, height, channels, pixels }
 }
 
-export async function samplePreviewPixel(image: Locator, x: number, y: number) {
+export async function samplePreviewPixels(image: Locator, points: [number, number][]) {
   const bytes = await image.evaluate(async (img) => {
     const file = await fetch(img.getAttribute('src')!)
     return Array.from(new Uint8Array(await file.arrayBuffer()))
   })
   const { pixels, width, height, channels } = decodePngPixels(Uint8Array.from(bytes))
-  return pixelHexAt(pixels, width, height, channels, x, y)
+  return points.map(([x, y]) =>
+    pixelHexAt(pixels, width, height, channels, Math.floor(width * x), Math.floor(height * y))
+  )
 }

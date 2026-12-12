@@ -7,7 +7,8 @@ import {
   PAGE_H,
   PAGE_W,
   READING_SPREADS,
-  SAFE_PANEL_SCALE,
+  IMPOSITION_SLOTS,
+  getSheetEdgeInsets,
   type DigitalPdfLayout,
 } from '~/utils/zine_layout'
 import { useReaderZoom } from '~/composables/use_reader_zoom'
@@ -135,6 +136,15 @@ const pageBoxStyle = computed<CSSProperties>(() => ({
   height: `${pageHeight.value}px`,
 }))
 
+function printPageStyle(pageId: PageId): CSSProperties | undefined {
+  if (!props.printSafeMargins) return
+
+  const { left, right, bottom } = getSheetEdgeInsets(IMPOSITION_SLOTS[pageId])
+  return {
+    clipPath: `inset(0 ${(right / PAGE_W) * 100}% ${(bottom / PAGE_H) * 100}% ${(left / PAGE_W) * 100}%)`,
+  }
+}
+
 function goToSpread(index: number) {
   if (index < 0 || index >= spreads.value.length) return
   if (index === spreadIndex.value) return
@@ -227,7 +237,7 @@ function choosePage(pageId: PageId) {
                   :width="pageWidth"
                   :elements="elementsByPage?.[pageId]"
                   :page-style="pageStyles?.[pageId]"
-                  :style="printSafeMargins ? { scale: SAFE_PANEL_SCALE } : undefined"
+                  :style="printPageStyle(pageId)"
                 />
                 <span class="page-edit-badge" aria-hidden="true">
                   {{ t('editor.review.reader.editBadge') }}
