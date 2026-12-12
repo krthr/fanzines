@@ -135,13 +135,36 @@ Edit [the Pro catalog](resources/pricing/pro.json) to set both the Pro page and 
 
 The [Creator growth dashboard](https://us.posthog.com/project/809090/dashboard/2496129) filters to `$host = fanzines.app` and excludes internal and test traffic. Set `APP_URL` to each deployment's actual URL. The server uses its host for all PostHog events, including Polar webhooks. Older server events without a host are excluded.
 
-- **Weekly successful creators** counts distinct identities with a successful editor export or publication. Filter `zine_pdf_export_succeeded` to `surface = zine_editor` to exclude sample and blank downloads. Use `export_format` to distinguish print, digital and social exports.
+- **Weekly successful creators** counts distinct identities with a successful editor export or publication. Filter `zine_pdf_export_succeeded` to `surface = zine_editor` to exclude home and template downloads. A confirmed blank export inside the editor still has that surface. Use `export_format` to distinguish print, digital and social exports.
 - **Activation** starts at `zine_editor_opened`. The first edit and the first edit on a second distinct page each count once per editor opening, even across resets, imports and template changes. Direct background color and texture changes count on the selected page. Applying a style to all pages gives no additional page credit. Loading a draft, applying a template, navigating pages, undo, redo and automatic text height changes do not count as edits. Elapsed time is measured from editor readiness.
 - **Account conversion** uses separate guest and account funnels. Browser identity lives in memory and may change across reloads or Google sign-in. Retention uses signed-in edits only.
 - **Reader conversion** counts reaching the back cover once per reader visit. Remix completion means the editor loaded the document. `zine_created_from_reader` requires a subsequent edit after a reader link or remix. Authors can remix their own work locally. Their previews and remixes are excluded from reader conversions.
 - **Pro conversion** follows upgradeable quota failures through the upgrade prompt, Pro page, checkout and confirmed entitlement. The checkout return page alone does not count as payment.
 
 Run `node ace test browser --files=posthog_growth --browser=chromium` to check the event payloads with local interception. Keep document content, file names, titles and share links out of custom properties.
+
+### Creator surveys
+
+The editor shows one expandable question at a time without taking focus. It waits while a dialog, toast, text edit, drag, save or export is active. Input restarts the quiet period. The first eligible row wins. Any impression ends prompting for the lifetime of the loaded app, including Inertia navigation.
+
+| Priority and PostHog draft | Trigger | Quiet period |
+| --- | --- | --- |
+| [Free plan limit](https://us.posthog.com/project/809090/surveys/01a26b75-0d22-0000-f48c-9a84bb4f7a68) | An outstanding upgradeable draft or image quota failure | 2 s |
+| [Publication plans](https://us.posthog.com/project/809090/surveys/01a26b74-ff59-0000-a10b-e1e1dce6b3a9) | A new live publication, after closing Share. Updates to a live link are excluded. | 2 s |
+| [First editor export](https://us.posthog.com/project/809090/surveys/01a26b74-c808-0000-40dd-c01a7fa0c499) | Successful nonblank PDF or social ZIP, after closing the ready dialog. Excludes samples, retries from the dialog and editable project backups. | 2 s |
+| [Getting started](https://us.posthog.com/project/809090/surveys/01a26b74-f0b4-0000-0434-fdd51c61881e) | Fresh editor with no first edit. Editing, applying a starter, importing a draft or leaving cancels it. | 3 min |
+| [Returning creators](https://us.posthog.com/project/809090/surveys/01a26b75-1a60-0000-4c61-acc921759f83) | First edit on a fresh canvas after choosing New fanzine from a signed-in library with saved work | 45 s |
+| [Use case](https://us.posthog.com/project/809090/surveys/01a26b75-2823-0000-65fe-aa05bb873569) | First edit, sampled by a separate 5% PostHog audience flag | 45 s |
+
+**Identity and privacy.** First export means first observed in this loaded app. A library start is a proxy for returning, even if both zines were started today. Anonymous reloads and separate tabs can reset eligibility. There is no persistent anonymous identity, browser survey storage or cross-device guarantee. Signed-in creators use the existing account ID. The one-time PostHog flags check prior responses, dismissals and a 30-day gap since any impression. Flag updates can lag.
+
+The SDK keeps replay, autocapture and automatic surveys disabled. Even with memory persistence, SDK capture of survey events can write a seen marker. The app reads running API definitions and sends the [survey event contract](https://posthog.com/docs/surveys/implementing-custom-surveys) through the existing proxy using the [capture API](https://posthog.com/docs/api/capture). Only an explicit answer sends a response. Ratings are numeric, choices use the base label and optional feedback is limited to 400 characters. No draft fields, titles, URLs or automatic text capture are included. A creator can still type private information into an answer. Delivery is best effort, with no offline queue.
+
+**Review and activation**
+
+1. Keep the six API surveys unpublished until approved. Review the single question and inline translations for `en`, `es`, `fr` and `pt-br`, including choice order. Preserve IDs, question types, one-time scheduling, the 30-day gap and the use-case flag. The editor owns triggers. Leave URL, event and selector conditions empty.
+2. Run `node ace test browser --files=creator_surveys --browser=chromium` locally. Tests use synthetic definitions, a fake token, an intercepted upstream and a browser clock. Never preview by submitting to the live project.
+3. After approval, verify project 809090's survey setting and production configuration. Both `NODE_ENV` and `APP_ENV` must be `production`, with `APP_URL` and the browser on `https://fanzines.app` and the project's existing PostHog token and host configured. Deploy the reviewed code before launching one draft at a time. Verify the running definition and targeting flags, then monitor organic shown, dismissed and sent counts. Stop the survey in PostHog to remove it from new editor loads. Already open editors may retain their loaded definitions.
 
 ## Useful Commands
 

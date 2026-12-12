@@ -331,7 +331,11 @@ function publicationBadge(zine: Data.Zine): { label: string; kind: string } {
     <main class="zines-main">
       <div class="zines-header">
         <h1 class="zines-title">{{ t('zines.page.title') }}</h1>
-        <LocalizedLink to="editor" :qs="{ draft: 'new' }" class="zines-cta">
+        <LocalizedLink
+          to="editor"
+          :qs="quota.usedZines ? { draft: 'new', source: 'library' } : { draft: 'new' }"
+          class="zines-cta"
+        >
           <Icon name="i-lucide-plus" aria-hidden="true" />
           <span>{{ t('zines.actions.newFanzine') }}</span>
         </LocalizedLink>

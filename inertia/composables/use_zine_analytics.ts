@@ -112,7 +112,7 @@ function pageContent(snapshot: ZineSnapshot, pageId: PageId) {
   )
 }
 
-export function useEditorMilestones() {
+export function useEditorMilestones(onFirstEdit: () => void) {
   const { trackZineEvent } = useZineAnalytics()
   let origin: string | undefined
   let openedAt = 0
@@ -148,6 +148,7 @@ export function useEditorMilestones() {
         trackZineEvent('zine_second_page_edited', properties)
         return
       }
+      onFirstEdit()
       trackZineEvent('zine_first_edit', properties)
       if (origin === 'reader' || origin === 'remix') {
         trackZineEvent('zine_created_from_reader', properties)
