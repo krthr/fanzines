@@ -165,9 +165,35 @@ const isDeleteOpen = computed({
   },
 })
 
-const storagePercent = computed(() => {
-  if (props.plan.maxBytes.raw <= 0) return 0
-  return Math.min(100, Math.round((props.quota.usedBytes.raw / props.plan.maxBytes.raw) * 100))
+const quotaIndicators = computed(() => {
+  const { quota, plan } = props
+  return [
+    {
+      key: 'fanzines',
+      used: quota.usedZines,
+      max: plan.maxZines,
+      value: t('zines.quota.usage', { used: quota.usedZines, max: plan.maxZines }),
+    },
+    {
+      key: 'storage',
+      used: quota.usedBytes.raw,
+      max: plan.maxBytes.raw,
+      value: t('zines.quota.usage', {
+        used: quota.usedBytes.formatted,
+        max: plan.maxBytes.formatted,
+      }),
+    },
+  ].map(({ key, used, max, value }) => {
+    const percent = max > 0 ? Math.min(100, (used / max) * 100) : 0
+    return {
+      key,
+      value,
+      percent,
+      label: t(`zines.quota.${key}`),
+      warning:
+        percent >= 100 ? t('zines.quota.full') : percent >= 80 ? t('zines.quota.nearLimit') : null,
+    }
+  })
 })
 
 const planBadgeLabel = computed(() => {
@@ -191,11 +217,6 @@ const planPeriodText = computed(() => {
     return t('billing.status.cancelsOn', { date: props.plan.currentPeriodEnd.formatted })
   }
   return t('billing.status.renewsOn', { date: props.plan.currentPeriodEnd.formatted })
-})
-
-const isNearOrAtLimit = computed(() => {
-  if (props.plan.isPro) return false
-  return props.quota.usedZines >= Math.max(1, props.plan.maxZines - 2) || storagePercent.value >= 80
 })
 
 function openRename(zine: Data.Zine) {
@@ -283,83 +304,84 @@ function publicationBadge(zine: Data.Zine): { label: string; kind: string } {
 
     <main class="zines-main">
       <div class="zines-header">
-        <div>
-          <p class="zines-kicker">{{ t('zines.page.kicker') }}</p>
-          <h1 class="zines-title">{{ t('zines.page.title') }}</h1>
+        <h1 class="zines-title">{{ t('zines.page.title') }}</h1>
+        <LocalizedLink to="editor" class="zines-cta" @click="startNewFanzine">
+          <Icon name="i-lucide-plus" aria-hidden="true" />
+          <span>{{ t('zines.actions.newFanzine') }}</span>
+        </LocalizedLink>
+      </div>
+
+      <div class="zines-summary" data-testid="zines-plan-summary">
+        <div class="quota-indicators">
+          <div
+            v-for="indicator in quotaIndicators"
+            :key="indicator.key"
+            class="quota-item"
+            :class="{ 'is-warning': indicator.warning }"
+            role="meter"
+            :aria-label="indicator.label"
+            aria-valuemin="0"
+            aria-valuemax="100"
+            :aria-valuenow="indicator.percent"
+            :aria-valuetext="indicator.value"
+            :aria-describedby="indicator.warning ? `warning-${indicator.key}` : undefined"
+          >
+            <div class="quota-text">
+              <span>{{ indicator.label }}</span>
+              <span class="quota-value">{{ indicator.value }}</span>
+            </div>
+            <div class="quota-bar">
+              <span class="quota-fill" :style="{ width: `${indicator.percent}%` }" />
+            </div>
+            <p v-if="indicator.warning" :id="`warning-${indicator.key}`" class="quota-warning">
+              <Icon name="i-lucide-triangle-alert" aria-hidden="true" />
+              {{ indicator.warning }}
+            </p>
+          </div>
         </div>
 
-        <div class="zines-header-actions">
-          <div
-            class="quota-pill"
-            :aria-label="t('zines.quota.label')"
-            data-testid="zines-plan-summary"
-          >
-            <div class="quota-top-row">
-              <span
-                class="plan-badge"
-                :class="{ 'is-pro': plan.isPro }"
-                data-testid="zines-plan-badge"
-              >
-                {{ planBadgeLabel }}
-              </span>
-              <span v-if="planPeriodText" class="plan-period" data-testid="zines-plan-period">
-                {{ planPeriodText }}
-              </span>
-              <div class="plan-actions">
-                <LocalizedLink
-                  v-if="!plan.isPro"
-                  to="pro"
-                  class="plan-link"
-                  :class="{ 'is-highlighted': isNearOrAtLimit }"
-                  data-testid="zines-upgrade-link"
-                >
-                  {{ t('billing.actions.upgradeToPro') }}
-                </LocalizedLink>
-
-                <template v-else>
-                  <button
-                    v-if="plan.canManageBilling"
-                    type="button"
-                    class="plan-link"
-                    :disabled="isOpeningPortal"
-                    data-testid="zines-manage-billing-btn"
-                    @click="openBillingPortal"
-                  >
-                    {{ t('billing.actions.manageBilling') }}
-                  </button>
-
-                  <LocalizedLink
-                    v-if="plan.billingKind === 'annual'"
-                    to="pro"
-                    class="plan-link"
-                    data-testid="zines-lifetime-link"
-                  >
-                    {{ t('billing.actions.lifetimeShort') }}
-                  </LocalizedLink>
-                </template>
-              </div>
-            </div>
-
-            <span class="quota-text">
-              {{
-                t('zines.quota.summary', {
-                  used: quota.usedZines,
-                  max: plan.maxZines,
-                  bytes: quota.usedBytes.formatted,
-                  maxBytes: plan.maxBytes.formatted,
-                })
-              }}
+        <aside class="plan-account" :aria-label="t('zines.quota.account')">
+          <div class="plan-info">
+            <span
+              class="plan-badge"
+              :class="{ 'is-pro': plan.isPro }"
+              data-testid="zines-plan-badge"
+            >
+              {{ planBadgeLabel }}
             </span>
-            <span class="quota-bar" aria-hidden="true">
-              <span class="quota-fill" :style="{ width: `${storagePercent}%` }" />
+            <span v-if="planPeriodText" class="plan-period" data-testid="zines-plan-period">
+              {{ planPeriodText }}
             </span>
           </div>
-
-          <LocalizedLink to="editor" class="zines-cta" @click="startNewFanzine">
-            <Icon name="i-lucide-plus" aria-hidden="true" />
-            <span>{{ t('zines.actions.newFanzine') }}</span>
+          <LocalizedLink
+            v-if="!plan.isPro && !checkoutBannerVisible"
+            to="pro"
+            class="plan-link"
+            data-testid="zines-upgrade-link"
+          >
+            {{ t('billing.actions.upgradeToPro') }}
           </LocalizedLink>
-        </div>
+          <template v-if="plan.isPro">
+            <button
+              v-if="plan.canManageBilling"
+              type="button"
+              class="plan-link"
+              :disabled="isOpeningPortal"
+              data-testid="zines-manage-billing-btn"
+              @click="openBillingPortal"
+            >
+              {{ t('billing.actions.manageBilling') }}
+            </button>
+            <LocalizedLink
+              v-if="plan.billingKind === 'annual'"
+              to="pro"
+              class="plan-link"
+              data-testid="zines-lifetime-link"
+            >
+              {{ t('billing.actions.lifetimeShort') }}
+            </LocalizedLink>
+          </template>
+        </aside>
       </div>
 
       <section
@@ -419,16 +441,10 @@ function publicationBadge(zine: Data.Zine): { label: string; kind: string } {
         </div>
         <h2>{{ t('zines.empty.title') }}</h2>
         <p>{{ t('zines.empty.description') }}</p>
-        <div class="zines-empty-actions">
-          <LocalizedLink to="editor" class="zines-cta" @click="startNewFanzine">
-            <Icon name="i-lucide-plus" aria-hidden="true" />
-            <span>{{ t('zines.actions.newFanzine') }}</span>
-          </LocalizedLink>
-          <LocalizedLink to="templates" class="zines-secondary">
-            <Icon name="i-lucide-layout-template" aria-hidden="true" />
-            <span>{{ t('zines.actions.browseTemplates') }}</span>
-          </LocalizedLink>
-        </div>
+        <LocalizedLink to="templates" class="zines-secondary">
+          <Icon name="i-lucide-layout-template" aria-hidden="true" />
+          <span>{{ t('zines.actions.browseTemplates') }}</span>
+        </LocalizedLink>
       </section>
 
       <section v-else class="zines-grid" data-testid="zines-grid">
@@ -635,21 +651,9 @@ function publicationBadge(zine: Data.Zine): { label: string; kind: string } {
 .zines-header {
   display: flex;
   flex-wrap: wrap;
-  align-items: flex-end;
+  align-items: center;
   justify-content: space-between;
-  gap: 20px;
-  padding-bottom: 24px;
-  border-bottom: 1px solid var(--mc-line);
-}
-
-.zines-kicker {
-  margin: 0 0 6px;
-  color: var(--mc-mat);
-  font-family: var(--mc-font-mono);
-  font-size: 12px;
-  font-weight: 500;
-  letter-spacing: 0.06em;
-  text-transform: uppercase;
+  gap: 12px;
 }
 
 .zines-title {
@@ -661,28 +665,87 @@ function publicationBadge(zine: Data.Zine): { label: string; kind: string } {
   line-height: 1.08;
 }
 
-.zines-header-actions {
+.zines-summary {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
-  gap: 16px;
+  justify-content: space-between;
+  gap: 12px 32px;
+  padding-block: 20px;
+  border-bottom: 1px solid var(--mc-line);
 }
 
-.quota-pill {
-  display: flex;
-  flex-direction: column;
+.quota-indicators {
+  display: grid;
+  grid-template-columns: 2fr 3fr;
+  gap: 24px;
+  width: min(100%, 440px);
+}
+
+.quota-item {
+  display: grid;
+  align-content: start;
   gap: 6px;
-  min-width: 240px;
-  padding: 9px 12px;
-  border: 1px solid var(--mc-line);
-  border-radius: 6px;
-  background: var(--mc-surface);
 }
 
-.quota-top-row {
+.quota-text {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 2px 6px;
+  font-size: 13px;
+  font-weight: 600;
+}
+
+.quota-value {
+  color: var(--mc-muted);
+  font-family: var(--mc-font-mono);
+  font-size: 12px;
+  font-weight: 500;
+}
+
+.quota-bar {
+  height: 4px;
+  overflow: hidden;
+  border-radius: 999px;
+  background: var(--mc-line);
+}
+
+.quota-fill {
+  display: block;
+  height: 100%;
+  background: var(--mc-mat);
+}
+
+.quota-item.is-warning .quota-fill {
+  background: var(--mc-accent);
+}
+
+.quota-warning {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  color: #b54708;
+  font-size: 12px;
+  font-weight: 600;
+}
+
+.quota-warning .iconify {
+  flex: none;
+  width: 14px;
+  height: 14px;
+}
+
+.plan-account,
+.plan-info {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
+  gap: 4px 16px;
+}
+
+.plan-info {
   gap: 6px 10px;
 }
 
@@ -713,16 +776,8 @@ function publicationBadge(zine: Data.Zine): { label: string; kind: string } {
   font-size: 11px;
 }
 
-.plan-actions {
-  display: inline-flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 8px;
-  margin-left: auto;
-}
-
 .plan-link {
-  padding: 0;
+  padding: 8px 0;
   border: 0;
   background: transparent;
   color: var(--mc-mat);
@@ -741,19 +796,6 @@ function publicationBadge(zine: Data.Zine): { label: string; kind: string } {
 .plan-link:disabled {
   opacity: 0.6;
   cursor: progress;
-}
-
-.plan-link.is-highlighted {
-  padding: 2px 8px;
-  border-radius: 999px;
-  background: #fff2e8;
-  color: #b54708;
-  text-decoration: none;
-}
-
-.plan-link.is-highlighted:hover {
-  background: var(--mc-accent);
-  color: #ffffff;
 }
 
 .checkout-banner {
@@ -844,27 +886,6 @@ function publicationBadge(zine: Data.Zine): { label: string; kind: string } {
 .checkout-dismiss-btn .iconify {
   width: 16px;
   height: 16px;
-}
-
-.quota-text {
-  color: var(--mc-muted);
-  font-family: var(--mc-font-mono);
-  font-size: 11.5px;
-}
-
-.quota-bar {
-  display: block;
-  width: 100%;
-  height: 4px;
-  overflow: hidden;
-  border-radius: 999px;
-  background: var(--mc-line);
-}
-
-.quota-fill {
-  display: block;
-  height: 100%;
-  background: var(--mc-mat);
 }
 
 .zines-cta,
@@ -962,14 +983,6 @@ function publicationBadge(zine: Data.Zine): { label: string; kind: string } {
   line-height: 1.5;
 }
 
-.zines-empty-actions {
-  display: flex;
-  flex-wrap: wrap;
-  justify-content: center;
-  gap: 10px;
-  margin-top: 8px;
-}
-
 .zines-grid {
   display: grid;
   grid-template-columns: repeat(auto-fill, minmax(236px, 1fr));
@@ -1024,6 +1037,7 @@ function publicationBadge(zine: Data.Zine): { label: string; kind: string } {
   background: #ffffff;
   color: var(--mc-muted);
   text-align: center;
+  overflow-wrap: anywhere;
   font-size: 13px;
 }
 
@@ -1225,7 +1239,97 @@ function publicationBadge(zine: Data.Zine): { label: string; kind: string } {
 
 @media (max-width: 760px) {
   .zines-main {
-    padding: 24px 16px 48px;
+    padding: 20px 16px 48px;
+  }
+
+  .zines-summary {
+    gap: 8px;
+    padding-block: 16px 8px;
+  }
+
+  .quota-indicators {
+    width: 100%;
+    gap: 16px;
+  }
+
+  .plan-account {
+    width: 100%;
+    justify-content: space-between;
+    min-height: 44px;
+    row-gap: 0;
+  }
+
+  .plan-link {
+    display: inline-flex;
+    align-items: center;
+    min-height: 44px;
+    font-size: 13px;
+  }
+
+  .zines-grid {
+    margin-top: 16px;
+    gap: 16px;
+  }
+
+  .zines-empty {
+    margin-block: 24px;
+    padding: 24px 16px;
+  }
+}
+
+@media (max-width: 520px) {
+  .zines-title {
+    font-size: clamp(1.3rem, 6.5vw, 1.625rem);
+  }
+
+  .zines-header .zines-cta {
+    min-height: 44px;
+    gap: 6px;
+    padding-inline: 10px;
+    font-size: 13px;
+  }
+
+  .quota-text {
+    flex-direction: column;
+  }
+
+  .zine-card {
+    flex-direction: row;
+  }
+
+  .zine-cover-link {
+    flex: none;
+    width: min(30%, 104px);
+    align-self: flex-start;
+    padding: 6px;
+  }
+
+  .zine-cover-placeholder {
+    padding: 4px;
+    font-size: 11px;
+  }
+
+  .zine-cover-placeholder span {
+    display: -webkit-box;
+    overflow: hidden;
+    -webkit-box-orient: vertical;
+    -webkit-line-clamp: 3;
+  }
+
+  .zine-card-body {
+    min-width: 0;
+    padding: 10px 12px;
+    gap: 6px;
+  }
+
+  .zine-menu-btn {
+    width: 44px;
+    height: 44px;
+    margin: -8px -8px -8px 0;
+  }
+
+  .zine-card-foot {
+    flex-wrap: wrap;
   }
 }
 </style>

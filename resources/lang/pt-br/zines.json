@@ -7,12 +7,15 @@
   },
   "page": {
     "headTitle": "Meus fanzines | Fanzines",
-    "kicker": "Rascunhos na nuvem",
     "title": "Meus fanzines"
   },
   "quota": {
-    "label": "Cota de armazenamento na nuvem",
-    "summary": "{used}/{max} fanzines · {bytes} / {maxBytes}"
+    "account": "Plano e cobrança",
+    "fanzines": "Fanzines",
+    "storage": "Espaço",
+    "usage": "{used} / {max}",
+    "nearLimit": "Quase no limite",
+    "full": "Limite atingido"
   },
   "empty": {
     "title": "Nenhum fanzine salvo ainda",
