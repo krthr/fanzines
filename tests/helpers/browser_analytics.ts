@@ -9,11 +9,7 @@ export async function captureBrowserAnalytics(
   feedback?: { surveys: object[]; flags: Record<string, boolean>; token?: string }
 ) {
   await browserContext.route('**/sw.js*', (route) => route.abort())
-  const events: {
-    event: string
-    distinct_id?: string
-    properties: Record<string, unknown>
-  }[] = []
+  const events: { event: string; properties: Record<string, unknown> }[] = []
   const batches = new EventEmitter()
   async function received(name: string, nth = 1) {
     const signal = AbortSignal.timeout(15000)

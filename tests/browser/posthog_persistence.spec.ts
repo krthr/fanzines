@@ -12,7 +12,31 @@ test.group('PostHog persistence', (group) => {
     context.browserContext.initiateSession({ domain: process.env.HOST })
   )
 
-  test('persists anonymous identity in localStorage and cookie across reloads and stitches Google signup', async ({
+  test('persists anonymous identity in localStorage and cookie across reloads', async ({
+    visit,
+    browserContext,
+    route,
+    assert,
+  }) => {
+    const { received } = await captureBrowserAnalytics(browserContext)
+    const page = await visit(route('localized.pro_pages.show', { locale: 'en' }))
+    const firstView = await received('pro_page_viewed', 1)
+    const guestDistinctId = String(firstView.distinct_id)
+    assert.isNotEmpty(guestDistinctId)
+
+    const rawLocalStorage = await page.evaluate(() => localStorage.getItem('ph_phc_test_posthog'))
+    assert.isString(rawLocalStorage)
+    assert.equal(JSON.parse(rawLocalStorage!).distinct_id, guestDistinctId)
+
+    const cookies = await browserContext.cookies()
+    assert.isNotEmpty(cookies.filter((cookie) => cookie.name === 'ph_phc_test_posthog'))
+
+    await page.reload()
+    const secondView = await received('pro_page_viewed', 2)
+    assert.equal(secondView.distinct_id, guestDistinctId)
+  })
+
+  test('stitches guest activity to the new account across Google signup', async ({
     visit,
     browserContext,
     route,
@@ -31,17 +55,6 @@ test.group('PostHog persistence', (group) => {
     const firstView = await received('pro_page_viewed', 1)
     const guestDistinctId = String(firstView.distinct_id)
     assert.isNotEmpty(guestDistinctId)
-
-    const rawLocalStorage = await page.evaluate(() => localStorage.getItem('ph_phc_test_posthog'))
-    assert.isString(rawLocalStorage)
-    assert.equal(JSON.parse(rawLocalStorage!).distinct_id, guestDistinctId)
-
-    const cookies = await browserContext.cookies()
-    assert.isNotEmpty(cookies.filter((cookie) => cookie.name === 'ph_phc_test_posthog'))
-
-    await page.reload()
-    const secondView = await received('pro_page_viewed', 2)
-    assert.equal(secondView.distinct_id, guestDistinctId)
 
     await page.getByRole('link', { name: 'Sign up for Pro Annual', exact: true }).click()
     await page.getByRole('button', { name: 'Continue with Google', exact: true }).click()

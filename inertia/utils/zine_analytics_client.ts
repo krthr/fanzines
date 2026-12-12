@@ -84,24 +84,18 @@ export function resetZineAnalyticsClient() {
 }
 
 function reconcileInitializedIdentity(posthog: PostHog, currentUserId: string | null) {
-  const persistedState = posthog.get_property?.('$user_state')
-  const persistedDistinctId = posthog.get_distinct_id?.()
+  if (posthog.get_property?.('$user_state') !== 'identified') return
 
   if (!currentUserId) {
-    if (persistedState === 'identified') {
-      posthog.reset()
-    }
+    posthog.reset()
     return
   }
 
-  if (
-    persistedState === 'identified' &&
-    persistedDistinctId &&
-    persistedDistinctId !== currentUserId
-  ) {
-    posthog.reset()
-    posthog.identify(currentUserId)
-  }
+  const persistedDistinctId = posthog.get_distinct_id?.()
+  if (!persistedDistinctId || persistedDistinctId === currentUserId) return
+
+  posthog.reset()
+  posthog.identify(currentUserId)
 }
 
 export function initZineAnalytics(config?: PostHogClientConfig) {
