@@ -16,6 +16,7 @@ import ZinePublication from '#models/zine_publication'
 import { Roles } from '#values/roles'
 import { grantProAnnual } from '#tests/helpers/entitlement_fixtures'
 import { useFakeGoogleOAuth } from '#tests/helpers/fake_google_oauth'
+import { inspectFanzineArchive } from '#tests/helpers/fanzine_inspect'
 import { DIGITAL_LANDSCAPE_WIDTH_PT, inspectPdf } from '#tests/helpers/pdf_inspect'
 import {
   TINY_PNG_BYTES,
@@ -1573,4 +1574,179 @@ test.group('Cloud drafts and shareable digital zines', (group) => {
       assert.equal(ogImageTypeMeta, 'image/png')
       assert.equal(twitterImageMeta, ogImageMeta)
     })
+
+  test('rewrites draft asset URLs on save as copy so exports survive deleting the original', async ({
+    visit,
+    route,
+    browserContext,
+    db,
+    assert,
+  }) => {
+    // @ts-ignore
+    using fakeDisk = drive.fake('fs')
+    const author = await UserFactory.create()
+    await browserContext.loginAs(author)
+
+    await visit(route('localized.zines.index', { locale: 'en' }))
+    const headers = await getXsrfHeader(browserContext)
+
+    const uploadRes = await browserContext.request.post(urlFor.post('zine_assets.store').url, {
+      headers,
+      multipart: {
+        file: { name: 'cover.png', mimeType: 'image/png', buffer: TINY_PNG_BYTES },
+      },
+    })
+    assert.equal(uploadRes.status(), 200)
+    const uploaded = (await uploadRes.json()) as { data: { sha256: string } }
+
+    const createRes = await browserContext.request.post(urlFor.post('zines.store').url, {
+      headers,
+      data: {
+        title: 'Original Photo Zine',
+        locale: 'en',
+        document: JSON.stringify(
+          createSampleZineDocument({
+            title: 'Original Photo Zine',
+            assetSha256: uploaded.data.sha256,
+          })
+        ),
+      },
+    })
+    assert.equal(createRes.status(), 200)
+    const original = (await createRes.json()) as { data: { id: number } }
+
+    const page = await visit(route('localized.zines.edit', { locale: 'en', id: original.data.id }))
+    await page.setViewportSize({ width: 1280, height: 800 })
+    const status = page.getByTestId('cloud-save-status')
+    const undo = page.getByRole('button', { name: 'Undo', exact: true })
+    await page.assertText(status, 'Saved')
+    await page.assertDisabled(undo)
+
+    const copyResponsePromise = page.waitForResponse(
+      (res) => res.url().endsWith('/zines') && res.request().method() === 'POST'
+    )
+    await page.getByTestId('editor-file-menu').click()
+    await page.getByRole('menuitem', { name: 'Save as new copy', exact: true }).click()
+
+    const copyResponse = await copyResponsePromise
+    assert.equal(copyResponse.status(), 200)
+    const copied = (await copyResponse.json()) as { data: { id: number } }
+    assert.notEqual(copied.data.id, original.data.id)
+
+    await page.assertPath(route('localized.zines.edit', { locale: 'en', id: copied.data.id }))
+    await page.assertVisible(page.getByText('Cloud version created', { exact: true }))
+    await page.assertText(status, 'Saved')
+    await page.assertDisabled(undo)
+
+    const deleteRes = await browserContext.request.delete(
+      urlFor.delete('zines.destroy', { id: original.data.id }).url,
+      { headers }
+    )
+    assert.isBelow(deleteRes.status(), 400)
+    await db.assertMissing('zines', { id: original.data.id })
+
+    await page.getByTestId('editor-file-menu').click()
+    const [download] = await Promise.all([
+      page.waitForEvent('download'),
+      page.getByRole('menuitem', { name: 'Save .fanzine', exact: true }).click(),
+    ])
+    const downloadPath = await download.path()
+    assert.isNotNull(downloadPath)
+    const archive = inspectFanzineArchive(downloadPath!)
+    assert.lengthOf(archive.assetPaths, 1)
+    assert.isTrue(archive.allHashesValid)
+
+    await page.assertText(status, 'Saved')
+    const copiedRecord = await Zine.findOrFail(copied.data.id)
+    assert.equal(copiedRecord.version, 1)
+  })
+
+  test('rewrites history snapshot asset URLs on save as copy so undo survives deleting the original', async ({
+    visit,
+    route,
+    browserContext,
+    db,
+    assert,
+  }) => {
+    // @ts-ignore
+    using fakeDisk = drive.fake('fs')
+    const author = await UserFactory.create()
+    await browserContext.loginAs(author)
+
+    await visit(route('localized.zines.index', { locale: 'en' }))
+    const headers = await getXsrfHeader(browserContext)
+
+    const uploadRes = await browserContext.request.post(urlFor.post('zine_assets.store').url, {
+      headers,
+      multipart: {
+        file: { name: 'cover.png', mimeType: 'image/png', buffer: TINY_PNG_BYTES },
+      },
+    })
+    assert.equal(uploadRes.status(), 200)
+    const uploaded = (await uploadRes.json()) as { data: { sha256: string } }
+
+    const createRes = await browserContext.request.post(urlFor.post('zines.store').url, {
+      headers,
+      data: {
+        title: 'Original History Zine',
+        locale: 'en',
+        document: JSON.stringify(
+          createSampleZineDocument({
+            title: 'Original History Zine',
+            assetSha256: uploaded.data.sha256,
+          })
+        ),
+      },
+    })
+    assert.equal(createRes.status(), 200)
+    const original = (await createRes.json()) as { data: { id: number } }
+
+    const page = await visit(route('localized.zines.edit', { locale: 'en', id: original.data.id }))
+    await page.setViewportSize({ width: 1280, height: 800 })
+    const status = page.getByTestId('cloud-save-status')
+    const undo = page.getByRole('button', { name: 'Undo', exact: true })
+    await page.assertText(status, 'Saved')
+    await page.assertDisabled(undo)
+
+    await page.getByRole('button', { name: 'Shape', exact: true }).click()
+    await page.getByRole('menuitem', { name: 'Circle', exact: true }).click()
+    await page.assertNotDisabled(undo)
+
+    const copyResponsePromise = page.waitForResponse(
+      (res) => res.url().endsWith('/zines') && res.request().method() === 'POST'
+    )
+    await page.getByTestId('editor-file-menu').click()
+    await page.getByRole('menuitem', { name: 'Save as new copy', exact: true }).click()
+
+    const copyResponse = await copyResponsePromise
+    assert.equal(copyResponse.status(), 200)
+    const copied = (await copyResponse.json()) as { data: { id: number } }
+    assert.notEqual(copied.data.id, original.data.id)
+
+    await page.assertPath(route('localized.zines.edit', { locale: 'en', id: copied.data.id }))
+    await page.assertText(status, 'Saved')
+    await page.assertNotDisabled(undo)
+
+    const deleteRes = await browserContext.request.delete(
+      urlFor.delete('zines.destroy', { id: original.data.id }).url,
+      { headers }
+    )
+    assert.isBelow(deleteRes.status(), 400)
+    await db.assertMissing('zines', { id: original.data.id })
+
+    await undo.click()
+    await page.assertDisabled(undo)
+    await page.assertText(status, 'Saved')
+
+    await page.getByTestId('editor-file-menu').click()
+    const [download] = await Promise.all([
+      page.waitForEvent('download'),
+      page.getByRole('menuitem', { name: 'Save .fanzine', exact: true }).click(),
+    ])
+    const downloadPath = await download.path()
+    assert.isNotNull(downloadPath)
+    const archive = inspectFanzineArchive(downloadPath!)
+    assert.lengthOf(archive.assetPaths, 1)
+    assert.isTrue(archive.allHashesValid)
+  })
 })

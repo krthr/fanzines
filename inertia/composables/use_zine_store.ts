@@ -23,6 +23,7 @@ import type { HydratedZineDocument } from '~/types/fanzine_file'
 import { DEFAULT_TEXT_FONT } from '~/utils/zine_fonts'
 import { isDarkBackgroundColor, isDefaultPageStyle } from '~/utils/page_background'
 import { clearCachedHtmlImages, forgetCachedHtmlImage } from '~/utils/zine_image_cache'
+import { rewriteElementsImageSrcs } from '~/utils/cloud_asset_urls'
 import { PAGE_H, PAGE_W } from '~/utils/zine_layout'
 import { DEFAULT_STROKE_WIDTH, createShapeDraft, hasPaint } from '~/utils/zine_shapes'
 
@@ -149,10 +150,18 @@ function createInitialZineState(): ZineState {
 const zineState = ref<ZineState>(createInitialZineState())
 const shapeFillVersions = new Map<string, number>()
 const sessionResetCallbacks = new Set<() => void>()
+const imageSrcRewriteCallbacks = new Set<(transform: (src: string) => string) => void>()
 let activeReplaceUndoCleanup: (() => void) | null = null
 
 export function registerZineSessionReset(callback: () => void) {
   sessionResetCallbacks.add(callback)
+}
+
+export function registerImageSrcRewrite(callback: (transform: (src: string) => string) => void) {
+  imageSrcRewriteCallbacks.add(callback)
+  return () => {
+    imageSrcRewriteCallbacks.delete(callback)
+  }
 }
 
 export function setActiveReplaceUndoCleanup(cleanup: (() => void) | null) {
@@ -687,6 +696,21 @@ export function useZineStore() {
     } as ZineElement
   }
 
+  function rewriteImageSrcs(transform: (src: string) => string) {
+    const replacedSrcs = rewriteElementsImageSrcs(state.value.elements, transform)
+    for (const oldSrc of replacedSrcs) {
+      const stillUsed = Object.values(state.value.elements).some(
+        (element) => getElementImageSrc(element) === oldSrc
+      )
+      if (!stillUsed) {
+        forgetCachedHtmlImage(oldSrc)
+      }
+    }
+    for (const callback of imageSrcRewriteCallbacks) {
+      callback(transform)
+    }
+  }
+
   function deleteElement(id: string) {
     const current = state.value.elements[id]
     if (!current) return
@@ -893,6 +917,7 @@ export function useZineStore() {
     updateShapeFillImage,
     addElementDrafts,
     updateElement,
+    rewriteImageSrcs,
     deleteElement,
     deleteElements,
     moveElementForward,

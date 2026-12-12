@@ -130,10 +130,12 @@ export function isFanzineFile(file: Pick<File, 'name' | 'type'>): boolean {
   return file.name.trim().toLowerCase().endsWith(FANZINE_EXTENSION)
 }
 
-export function buildFanzineFilename(
+export function buildZineFilename(
   title?: string | null,
-  fallbackFilename: string = FANZINE_DEFAULT_FILENAME
+  extension: `.${string}` = FANZINE_EXTENSION,
+  fallbackFilename?: string
 ): string {
+  const fallback = fallbackFilename ?? `fanzine${extension}`
   const normalized = (title ?? '')
     .normalize('NFKD')
     .replace(/[\u0300-\u036f]/g, '')
@@ -141,14 +143,20 @@ export function buildFanzineFilename(
     .replace(/[^a-z0-9]+/g, '-')
     .replace(/^-+|-+$/g, '')
     .slice(0, 64)
+    .replace(/-+$/, '')
 
   if (!normalized) {
-    return fallbackFilename.endsWith(FANZINE_EXTENSION)
-      ? fallbackFilename
-      : `${fallbackFilename}${FANZINE_EXTENSION}`
+    return fallback.endsWith(extension) ? fallback : `${fallback}${extension}`
   }
 
-  return `${normalized}${FANZINE_EXTENSION}`
+  return `${normalized}${extension}`
+}
+
+export function buildFanzineFilename(
+  title?: string | null,
+  fallbackFilename: string = FANZINE_DEFAULT_FILENAME
+): string {
+  return buildZineFilename(title, FANZINE_EXTENSION, fallbackFilename)
 }
 
 export function sanitizeBasename(rawName?: string): string | undefined {
