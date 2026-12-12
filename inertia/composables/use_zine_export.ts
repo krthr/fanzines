@@ -1,6 +1,6 @@
 import { ref } from 'vue'
 import { useI18n } from '~/composables/use_i18n'
-import { useZineStore } from '~/composables/use_zine_store'
+import { retainSnapshotObjectUrls, useZineStore } from '~/composables/use_zine_store'
 import { useZineAnalytics } from '~/composables/use_zine_analytics'
 import { exportSocialCarouselZip } from '~/utils/export_social'
 import {
@@ -39,7 +39,7 @@ const lastSocialBackdrop = ref<SocialCarouselBackdrop>('studio')
 const exportError = ref('')
 
 export function useZineExport() {
-  const { state, elementCount } = useZineStore()
+  const { state, elementCount, captureSnapshot } = useZineStore()
   const { trackZineEvent, trackZineException } = useZineAnalytics()
   const { t } = useI18n()
 
@@ -98,9 +98,13 @@ export function useZineExport() {
 
     trackZineEvent('zine_pdf_export_started', eventProperties)
 
+    let releaseImages: (() => void) | undefined
     try {
+      // The user can reset or edit the document while fonts, images or jsPDF load.
+      const snapshot = { ...state.value, ...captureSnapshot() }
+      releaseImages = retainSnapshotObjectUrls(snapshot)
       if (format === 'social_carousel') {
-        await exportSocialCarouselZip(state.value, {
+        await exportSocialCarouselZip(snapshot, {
           aspect: socialOptions.aspect,
           backdrop: socialOptions.backdrop,
         })
@@ -110,9 +114,9 @@ export function useZineExport() {
         const { exportDigitalZinePdf, exportZinePdf } = await import('~/utils/export_pdf')
 
         if (format === 'print_sheet') {
-          await exportZinePdf(state.value)
+          await exportZinePdf(snapshot)
         } else {
-          await exportDigitalZinePdf(state.value, {
+          await exportDigitalZinePdf(snapshot, {
             layout: format === 'digital_spreads' ? 'spreads' : 'pages',
           })
         }
@@ -141,6 +145,7 @@ export function useZineExport() {
 
       return false
     } finally {
+      releaseImages?.()
       isExporting.value = false
     }
   }

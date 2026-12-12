@@ -1,6 +1,5 @@
 import { computed, ref } from 'vue'
 import { PAGE_IDS, type PageId } from '~/types/zine'
-import { isDefaultPageStyle } from '~/utils/page_background'
 import { useZineStore } from '~/composables/use_zine_store'
 import { useZineDragState } from '~/composables/use_zine_drag_state'
 import {
@@ -31,7 +30,7 @@ const isPdfReadyOpen = ref(false)
 const isEditingText = ref(false)
 
 export function useZineEditorView() {
-  const { state } = useZineStore()
+  const { state, pageHasContent } = useZineStore()
   const { isDragActive, dragFileCount, dragStartPageId } = useZineDragState()
 
   const pageIndex = computed(() => PAGE_IDS.indexOf(state.value.selectedPageId))
@@ -42,12 +41,7 @@ export function useZineEditorView() {
   const canShowSpread = computed(() => facingPageId.value !== null)
   const showsSpread = computed(() => prefersSpread.value && canShowSpread.value)
 
-  const filledPageIds = computed(() =>
-    PAGE_IDS.filter(
-      (id) =>
-        state.value.pageElementIds[id].length > 0 || !isDefaultPageStyle(state.value.pageStyles[id])
-    )
-  )
+  const filledPageIds = computed(() => PAGE_IDS.filter(pageHasContent))
 
   // One image per page, from the start page onward, in reading order.
   const dropStartPageId = computed(() => dragStartPageId.value ?? state.value.selectedPageId)

@@ -554,15 +554,17 @@ function backToDesign() {
   mode.value = 'design'
 }
 
-function requestDownload() {
-  if (!hasContent.value) {
+function requestDownload(inputMethod: ExportInputMethod) {
+  if (filledPageIds.value.length === 0) {
+    isPdfReadyOpen.value = false
     isBlankExportOpen.value = true
     return
   }
-  void downloadPdf('review')
+  void downloadPdf(inputMethod)
 }
 
 async function downloadPdf(inputMethod: ExportInputMethod) {
+  const draft = state.value
   const blank = isBlankExportOpen.value
   isBlankExportOpen.value = false
   const format = inputMethod === 'review' ? activeReviewExportFormat.value : lastExportFormat.value
@@ -578,7 +580,8 @@ async function downloadPdf(inputMethod: ExportInputMethod) {
   // The export takes a moment. If the person left review meanwhile, the file still
   // downloads but the dialog stays out of their way; a download started from the
   // dialog leaves it as it is, open or closed.
-  if (!exported || inputMethod !== 'review' || mode.value !== 'review') return
+  if (!exported || inputMethod !== 'review' || mode.value !== 'review' || draft !== state.value)
+    return
   if (blank) {
     toast.add({ title: t('editor.review.blank.downloaded') })
     return
@@ -1028,7 +1031,7 @@ onBeforeUnmount(() => {
             type="button"
             class="ed-btn-primary review-download"
             :disabled="isExporting"
-            @click="requestDownload"
+            @click="requestDownload('review')"
           >
             {{ reviewDownloadLabel }}
             <Icon
@@ -1280,7 +1283,7 @@ onBeforeUnmount(() => {
           :download-label="reviewDownloadLabel"
           :share="reviewShare"
           @share="handleShareButton"
-          @download="requestDownload"
+          @download="requestDownload('review')"
         />
       </aside>
 
@@ -1322,7 +1325,7 @@ onBeforeUnmount(() => {
 
     <PdfReadyDialog
       v-model:open="isPdfReadyOpen"
-      @download-again="downloadPdf('pdf_ready_dialog')"
+      @download-again="requestDownload('pdf_ready_dialog')"
       @back-to-editor="backToDesign"
     />
 

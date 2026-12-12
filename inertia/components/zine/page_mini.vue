@@ -4,7 +4,6 @@ import { useI18n } from '~/composables/use_i18n'
 import type { PageId } from '~/types/zine'
 import { useZineStore } from '~/composables/use_zine_store'
 import { useLayoutDragState } from '~/composables/use_page_layouts'
-import { isDefaultPageStyle } from '~/utils/page_background'
 import ZinePageRender from '~/components/zine/zine_page_render.vue'
 
 // The miniature of one page. The parent owns the button, the label and the size.
@@ -19,11 +18,9 @@ const props = defineProps<{
 }>()
 
 const { t } = useI18n()
-const { state } = useZineStore()
+const { pageHasContent } = useZineStore()
 const { draggedLayoutId } = useLayoutDragState()
-const pageStyle = computed(() => state.value.pageStyles[props.pageId])
-const isEmpty = computed(() => state.value.pageElementIds[props.pageId].length === 0)
-const hasVisualContent = computed(() => !isEmpty.value || !isDefaultPageStyle(pageStyle.value))
+const hasVisualContent = computed(() => pageHasContent(props.pageId))
 const dropCaption = computed(() =>
   draggedLayoutId.value ? t('editor.sidebar.addLayout') : t('editor.sidebar.addPhoto')
 )
