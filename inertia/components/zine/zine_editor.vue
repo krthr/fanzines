@@ -938,7 +938,16 @@ onBeforeUnmount(() => {
 
     <header class="ed-topbar" data-testid="editor-topbar">
       <div class="topbar-left">
-        <EditorBrand />
+        <button
+          v-if="mode === 'review' && !isDesktopLayout"
+          type="button"
+          class="review-back"
+          @click="backToDesign"
+        >
+          <Icon name="i-lucide-arrow-left" aria-hidden="true" />
+          {{ t('editor.topbar.backToDesign') }}
+        </button>
+        <EditorBrand v-else />
         <input
           v-if="isDesktopLayout"
           v-model="zineTitle"
@@ -1308,18 +1317,14 @@ onBeforeUnmount(() => {
         class="canvas-area is-review ed-scroll"
         :aria-label="t('editor.review.label')"
       >
-        <div v-if="!isDesktopLayout" class="review-nav ed-light">
-          <button type="button" class="back" @click="backToDesign">
-            <Icon name="i-lucide-arrow-left" aria-hidden="true" />
-            {{ t('editor.topbar.backToDesign') }}
-          </button>
-          <FlowSteps :current="isPdfReadyOpen ? 3 : 2" :export-mode="exportMode" />
-          <ReviewFormats />
-        </div>
-
         <div class="canvas-head">
+          <div v-if="!isDesktopLayout" class="review-nav ed-light">
+            <h1 class="sr-only">{{ reviewHeading }}</h1>
+            <ReviewFormats compact />
+          </div>
+
           <div class="page-title">
-            <h2>{{ reviewHeading }}</h2>
+            <h2 v-if="isDesktopLayout">{{ reviewHeading }}</h2>
             <p aria-live="polite">{{ reviewFormat }}</p>
           </div>
 
@@ -1377,6 +1382,7 @@ onBeforeUnmount(() => {
           <DropOverlay v-if="isDragActive" />
         </div>
 
+        <PageStrip v-if="!isDesktopLayout && isSheetPreview" class="review-pages" />
         <div v-if="!isDesktopLayout" class="review-options ed-light">
           <ReviewPanel :share="reviewShare" @share="handleShareButton" />
         </div>
@@ -1408,7 +1414,7 @@ onBeforeUnmount(() => {
           @open-settings="openMobileTools('page')"
           @open-layouts="openMobileTools('layouts')"
         />
-        <PageStrip v-if="mode === 'design' || isSheetPreview" />
+        <PageStrip v-if="mode === 'design'" />
       </template>
     </div>
 
@@ -2169,13 +2175,6 @@ onBeforeUnmount(() => {
   max-width: 58%;
 }
 
-.is-mobile.is-review :deep(.ed-brand-name) {
-  font-size: 14px;
-  line-height: 16px;
-  white-space: normal;
-  text-wrap: balance;
-}
-
 .review-download {
   width: 100%;
   height: auto;
@@ -2192,11 +2191,11 @@ onBeforeUnmount(() => {
 }
 
 .is-mobile .canvas-area.is-review .canvas-head {
-  height: auto;
+  min-height: 0;
   flex-direction: column;
   align-items: stretch;
-  gap: 12px;
-  padding: 12px;
+  gap: 8px;
+  padding: 0 12px 10px;
 }
 
 .is-mobile .canvas-area.is-review .review-switch {
@@ -2205,6 +2204,7 @@ onBeforeUnmount(() => {
 
 .is-mobile .canvas-area.is-review .review-sync-pill {
   align-self: flex-start;
+  white-space: normal;
 }
 
 .is-mobile .canvas-area.is-review .review-switch .ed-segment-item {
@@ -2227,19 +2227,15 @@ onBeforeUnmount(() => {
 }
 
 .review-nav {
-  display: flex;
-  flex: none;
-  flex-direction: column;
-  align-items: flex-start;
-  gap: 12px;
-  padding: 12px;
+  margin-inline: -12px;
+  padding: 8px 12px;
   border-bottom: 1px solid var(--mc-line);
-  background: var(--mc-bg);
-  color: var(--mc-ink);
 }
 
-.review-nav .back {
+.review-back {
   display: inline-flex;
+  min-height: 44px;
+  text-align: left;
   align-items: center;
   gap: 6px;
   padding: 0;
@@ -2251,11 +2247,12 @@ onBeforeUnmount(() => {
   line-height: 18px;
 }
 
-.review-nav .back:hover {
+.review-back:hover {
   text-decoration: underline;
 }
 
-.review-nav .back .iconify {
+.review-back .iconify {
+  flex: none;
   width: 16px;
   height: 16px;
 }
@@ -2264,6 +2261,46 @@ onBeforeUnmount(() => {
   flex: none;
   padding: 20px 12px 24px;
   border-top: 1px solid var(--mc-line);
+}
+
+@media (min-width: 568px) and (max-height: 560px) and (orientation: landscape) {
+  .is-mobile .canvas-area.is-review {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    grid-auto-rows: max-content;
+    align-items: start;
+  }
+
+  .is-mobile .canvas-area.is-review .stage {
+    padding-top: 12px;
+  }
+
+  .is-mobile .review-pages,
+  .is-mobile .review-options {
+    grid-column: 1 / -1;
+  }
+
+  /* Keep the eight page targets on their own row in the half-width preview. */
+  .is-mobile .stage.is-reader :deep(.is-pages .reader-controls) {
+    display: grid;
+    grid-template-columns: repeat(2, 1fr);
+    justify-items: center;
+  }
+
+  .is-mobile .stage.is-reader :deep(.is-pages .reader-steps) {
+    grid-area: 2 / 1 / auto / -1;
+    width: 100%;
+  }
+
+  .is-mobile .canvas-area.is-review .stage :deep(.ed-segment-item) {
+    padding-inline: 2px;
+    font-size: 11px;
+    white-space: normal;
+  }
+
+  .is-mobile .sheet-wrap {
+    max-width: max(240px, (100dvh - 116px) * 297 / 210);
+  }
 }
 </style>
 

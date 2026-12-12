@@ -5,6 +5,8 @@ import { useI18n } from '~/composables/use_i18n'
 import { useZineEditorView, type ExportMode } from '~/composables/use_zine_editor_view'
 import { useZineExport } from '~/composables/use_zine_export'
 
+defineProps<{ compact?: boolean }>()
+
 const id = useId()
 const { t } = useI18n()
 const { exportMode, selectExportMode } = useZineEditorView()
@@ -23,8 +25,8 @@ function chooseFormat(mode: ExportMode) {
 </script>
 
 <template>
-  <div class="formats">
-    <h2 class="ed-display">{{ t('editor.review.formatLabel') }}</h2>
+  <div class="formats" :class="{ 'is-compact': compact }">
+    <h2 v-if="!compact" class="ed-display">{{ t('editor.review.formatLabel') }}</h2>
     <div class="ed-choice" role="radiogroup" :aria-label="t('editor.review.formatLabel')">
       <label
         v-for="format in formats"
@@ -41,7 +43,7 @@ function chooseFormat(mode: ExportMode) {
           :disabled="isExporting"
           @change="chooseFormat(format.mode)"
         />
-        <Icon :name="format.icon" aria-hidden="true" />
+        <Icon v-if="!compact" :name="format.icon" aria-hidden="true" />
         <span>{{ t(`editor.review.${format.title}`) }}</span>
       </label>
     </div>
@@ -110,5 +112,14 @@ function chooseFormat(mode: ExportMode) {
   color: var(--mc-muted);
   font-size: 12.5px;
   line-height: 1.4;
+}
+
+.formats.is-compact {
+  gap: 6px;
+}
+
+.is-compact .ed-choice-item {
+  min-height: 44px;
+  padding-block: 4px;
 }
 </style>

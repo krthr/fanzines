@@ -235,6 +235,45 @@ test.group('Review exports', () => {
     await page.assertVisible(page.getByTestId('page-tile-p2'))
   })
 
+  test('keeps one way back in the mobile review toolbar across the desktop breakpoint', async ({
+    visit,
+    route,
+  }) => {
+    const page = await visit(route('localized.editor', { locale: 'en' }))
+    await page.setViewportSize({ width: 390, height: 844 })
+    await page.getByRole('button', { name: 'Review', exact: true }).click()
+    const toolbar = page.getByTestId('editor-topbar')
+    const steps = page.getByRole('list', { name: 'Steps to export', exact: true })
+    const home = toolbar.getByRole('link', { name: 'Fanzines home', exact: true })
+    await page.assertNotExists(steps)
+    await page.assertNotExists(home)
+
+    await page.setViewportSize({ width: 1024, height: 768 })
+    await page.assertVisible(steps)
+    await page.assertVisible(home)
+    await page.setViewportSize({ width: 1023, height: 768 })
+    await page.assertNotExists(steps)
+    await page.assertNotExists(home)
+    await toolbar.getByRole('button', { name: 'Back to editing', exact: true }).click()
+    await page.assertVisible(home)
+    await page.assertVisible(page.getByRole('button', { name: 'Review', exact: true }))
+  })
+
+  test('opens the back cover from the A4 review thumbnails after rotating a phone', async ({
+    visit,
+    route,
+  }) => {
+    const page = await visit(route('localized.editor', { locale: 'en' }))
+    await page.setViewportSize({ width: 320, height: 568 })
+    await page.getByRole('button', { name: 'Review', exact: true }).click()
+    await page.getByRole('button', { name: 'After folding', exact: true }).click()
+    await page.setViewportSize({ width: 568, height: 320 })
+    await page.getByRole('button', { name: 'A4 sheet', exact: true }).click()
+    const pages = page.getByRole('navigation', { name: 'Zine pages', exact: true })
+    await pages.getByRole('button', { name: 'Back cover', exact: true }).click()
+    await page.assertVisible(page.getByRole('heading', { name: 'Back cover', exact: true }))
+  })
+
   test('reaches format selection before preview controls on a narrow phone', async ({
     visit,
     route,
@@ -242,7 +281,7 @@ test.group('Review exports', () => {
     const page = await visit(route('localized.editor', { locale: 'fr' }))
     await page.setViewportSize({ width: 320, height: 640 })
     await page.getByRole('button', { name: 'Vérifier', exact: true }).click()
-    await page.getByRole('button', { name: "Retour à l'édition", exact: true }).focus()
+    await page.getByRole('button', { name: 'Télécharger le PDF A4', exact: true }).focus()
     // WebKit on macOS uses Option-Tab to include non-text controls in keyboard navigation.
     const needsOption =
       process.platform === 'darwin' && page.context().browser()?.browserType().name() === 'webkit'
