@@ -6,10 +6,9 @@
     "imageAlt": "Planos do Fanzines Pro sobre a base de corte do fanzines.app"
   },
   "hero": {
-    "eyebrow": "FANZINES PRO · APOIE O FANZINES OPEN SOURCE",
-    "title": "O editor continua grátis.\nO Pro amplia seu acervo.",
-    "lede": "Imprima folhas A4, exporte PDFs digitais e carrosséis sem pagar nada. Mude para o Pro quando quiser mais espaço na nuvem, leitor público sem marca e apoiar o desenvolvimento independente do Fanzines.",
-    "openSourceNote": "100% código aberto · sem aprisionamento · seus fanzines continuam seus"
+    "eyebrow": "FANZINES PRO",
+    "title": "Mais espaço para seus fanzines",
+    "lede": "O editor e todas as exportações são grátis. Com o Pro, salve até 200 fanzines e compartilhe suas edições em um leitor sem marca."
   },
   "statusBanner": {
     "activeAnnual": "Você está no Fanzines Pro Anual",
@@ -22,32 +21,16 @@
   "tiers": {
     "free": {
       "name": "Grátis",
-      "badge": "Para sempre",
       "price": "$0",
       "period": "para sempre",
-      "description": "Tudo o que você precisa para criar, imprimir e compartilhar suas primeiras edições.",
-      "features": {
-        "editor": "Editor completo para impressão e digital (8 páginas em A4)",
-        "exports": "Todas as exportações: PDF A4, PDF digital, PNGs e .fanzine",
-        "zines": "10 fanzines na nuvem (todos publicáveis)",
-        "storage": "50 MB de armazenamento de imagens na nuvem"
-      },
       "ctaGuest": "Abrir editor",
       "ctaCurrent": "Seu plano atual",
       "ctaActive": "Incluído na sua conta"
     },
     "annual": {
       "name": "Pro Anual",
-      "badge": "Mais espaço",
       "price": "$9.99",
-      "period": "/ ano",
-      "description": "Para quem publica com frequência e quer um acervo maior e leitor limpo.",
-      "features": {
-        "zines": "200 fanzines na nuvem",
-        "storage": "1 GB de armazenamento de imagens na nuvem",
-        "unbranded": "Leitor público sem marca (sem o selo “Feito com fanzines.app”)",
-        "support": "Apoia diretamente o projeto open source Fanzines"
-      },
+      "period": "por ano",
       "ctaStart": "Escolher Pro Anual",
       "ctaGuest": "Criar conta para mudar para Pro",
       "ctaCurrent": "Plano ativo",
@@ -55,20 +38,32 @@
     },
     "once": {
       "name": "Pro Vitalício",
-      "badge": "Pagamento único",
-      "period": "uma vez",
-      "description": "Tudo o que existe no Pro, em um pagamento único e sem assinatura.",
-      "features": {
-        "everything": "Tudo incluído no Pro Anual (200 fanzines, 1 GB, leitor sem marca)",
-        "oneTime": "Pagamento único, acesso vitalício",
-        "noRenewal": "Nunca renova, nunca expira",
-        "support": "Apoia o Fanzines diretamente a longo prazo"
-      },
+      "period": "pagamento único",
       "ctaStart": "Escolher Pro Vitalício",
       "ctaGuest": "Criar conta para comprar",
       "ctaCurrent": "Acesso vitalício ativo",
       "ctaProcessing": "Abrindo checkout…"
     }
+  },
+  "comparison": {
+    "title": "Recursos",
+    "pro": "Ambos os planos Pro",
+    "zines": {
+      "label": "Fanzines na nuvem",
+      "free": "10",
+      "pro": "200"
+    },
+    "storage": {
+      "label": "Espaço para imagens",
+      "free": "50 MB",
+      "pro": "1 GB"
+    },
+    "reader": {
+      "label": "Leitor público",
+      "free": "Com marca",
+      "pro": "Sem marca"
+    },
+    "note": "Os dois planos Pro apoiam o desenvolvimento do Fanzines, um projeto de código aberto."
   },
   "promise": {
     "eyebrow": "SEM APRISIONAMENTO",

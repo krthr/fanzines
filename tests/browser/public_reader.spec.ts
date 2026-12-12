@@ -1,0 +1,289 @@
+import { test } from '@japa/runner'
+import type { Locator } from 'playwright'
+import testUtils from '@adonisjs/core/services/test_utils'
+import { setupPublishedZine } from '#tests/helpers/zine_fixtures'
+
+test.group('Public reader', (group) => {
+  group.each.setup(() => testUtils.db().truncate())
+
+  test('turns one page at a time at {width}×{height}')
+    .with([
+      { width: 320, height: 568 },
+      { width: 390, height: 844 },
+      { width: 568, height: 320 },
+      { width: 844, height: 390 },
+    ])
+    .run(async ({ visit, route, assert }, size) => {
+      const { publication } = await setupPublishedZine()
+      const page = await visit(route('published_zines.show', { publicId: publication.publicId }))
+      await page.setViewportSize(size)
+      const count = page.getByText('1 / 8', { exact: true })
+      await page.assertVisible(count)
+      const cover = page.getByTestId('reader-page-front-cover')
+      // A visible element can still be clipped by an ancestor. Hit-test its content at both ends.
+      const canReachCorners = (locator: Locator) =>
+        locator.evaluate((element) => {
+          const rect = element.getBoundingClientRect()
+          const hit = (x: number, y: number) =>
+            element.contains(element.ownerDocument.elementFromPoint(x, y))
+          return hit(rect.left + 1, rect.top + 1) && hit(rect.right - 1, rect.bottom - 1)
+        })
+
+      await cover.hover({ trial: true })
+      assert.isTrue(await canReachCorners(cover), 'The entire cover is reachable')
+      assert.isTrue(await canReachCorners(count), 'The entire count is reachable')
+      await page.getByRole('button', { name: 'Next page', exact: true }).click()
+      await page.assertVisible(page.getByTestId('reader-page-p1'))
+      await page.assertNotExists(page.getByTestId('reader-page-p2'))
+      await page.assertVisible(page.getByRole('group', { name: 'Page 2 of 8', exact: true }))
+      await page.assertVisible(page.getByText('2 / 8', { exact: true }))
+      await page.getByRole('button', { name: 'Previous page', exact: true }).click()
+      await page.assertVisible(page.getByTestId('reader-page-front-cover'))
+    })
+
+  test('preserves the selected page across desktop spreads and phone views', async ({
+    visit,
+    route,
+  }) => {
+    const { publication } = await setupPublishedZine()
+    const page = await visit(route('published_zines.show', { publicId: publication.publicId }))
+    await page.setViewportSize({ width: 390, height: 844 })
+    await page.assertVisible(page.getByText('1 / 8', { exact: true }))
+    await page.keyboard.press('ArrowRight')
+    await page.keyboard.press('ArrowRight')
+    await page.assertVisible(page.getByTestId('reader-page-p2'))
+    await page.setViewportSize({ width: 1280, height: 800 })
+    await page.assertVisible(page.getByRole('button', { name: 'Next spread', exact: true }))
+    await page.assertVisible(page.getByTestId('reader-page-p1'))
+    await page.assertVisible(page.getByTestId('reader-page-p2'))
+    await page.setViewportSize({ width: 320, height: 568 })
+    await page.assertVisible(page.getByText('3 / 8', { exact: true }))
+    await page.assertVisible(page.getByTestId('reader-page-p2'))
+    await page.assertNotExists(page.getByTestId('reader-page-p1'))
+  })
+
+  test('stops at the minimum and maximum zoom levels', async ({ visit, route }) => {
+    const { publication } = await setupPublishedZine()
+    const page = await visit(route('published_zines.show', { publicId: publication.publicId }))
+    await page.setViewportSize({ width: 390, height: 844 })
+    const zoomIn = page.getByRole('button', { name: 'Zoom in', exact: true })
+    const zoomOut = page.getByRole('button', { name: 'Zoom out', exact: true })
+    const reset = page.getByRole('button', { name: 'Reset zoom', exact: true })
+    await page.assertDisabled(zoomOut)
+    await page.assertDisabled(reset)
+    await zoomIn.click({ clickCount: 4 })
+    await page.assertTextContains(reset, '300%')
+    await page.assertDisabled(zoomIn)
+    await zoomOut.click()
+    await page.assertTextContains(reset, '250%')
+  })
+
+  test('resets zoom with the keyboard', async ({ visit, route }) => {
+    const { publication } = await setupPublishedZine()
+    const page = await visit(route('published_zines.show', { publicId: publication.publicId }))
+    await page.setViewportSize({ width: 390, height: 844 })
+    const reset = page.getByRole('button', { name: 'Reset zoom', exact: true })
+    await page.getByRole('button', { name: 'Zoom in', exact: true }).press('Enter')
+    await page.assertTextContains(reset, '150%')
+    await reset.press('Enter')
+    await page.assertTextContains(reset, '100%')
+  })
+
+  test('double tap toggles between fitted and enlarged views', async ({ visit, route }) => {
+    const { publication } = await setupPublishedZine()
+    const page = await visit(route('published_zines.show', { publicId: publication.publicId }))
+    await page.setViewportSize({ width: 390, height: 844 })
+    const reset = page.getByRole('button', { name: 'Reset zoom', exact: true })
+    await page.assertVisible(reset)
+    const cover = page.getByTestId('reader-page-front-cover')
+    await cover.dblclick()
+    await page.assertTextContains(reset, '200%')
+    await cover.dblclick()
+    await page.assertTextContains(reset, '100%')
+  })
+
+  test('turning a zoomed page restores the fit', async ({ visit, route }) => {
+    const { publication } = await setupPublishedZine()
+    const page = await visit(route('published_zines.show', { publicId: publication.publicId }))
+    await page.setViewportSize({ width: 390, height: 844 })
+    await page.getByRole('button', { name: 'Zoom in', exact: true }).click()
+    await page.getByRole('button', { name: 'Next page', exact: true }).click()
+    await page.assertTextContains(
+      page.getByRole('button', { name: 'Reset zoom', exact: true }),
+      '100%'
+    )
+  })
+
+  test('pans by {input} without changing the zoomed page')
+    .with([{ input: 'drag' }, { input: 'keyboard' }])
+    .run(async ({ visit, route, assert }, { input }) => {
+      const { publication } = await setupPublishedZine()
+      const page = await visit(route('published_zines.show', { publicId: publication.publicId }))
+      await page.setViewportSize({ width: 390, height: 844 })
+      const cover = page.getByTestId('reader-page-front-cover')
+      await page.getByRole('button', { name: 'Zoom in', exact: true }).click()
+
+      // Verify that the clipped right edge becomes reachable, independent of the actual pan distance.
+      const canReachEdge = () =>
+        cover.evaluate((element) => {
+          const rect = element.getBoundingClientRect()
+          return element.contains(
+            element.ownerDocument.elementFromPoint(rect.right - 1, rect.top + rect.height / 2)
+          )
+        })
+      assert.isFalse(await canReachEdge())
+      if (input === 'keyboard') {
+        const stage = page.getByRole('group', { name: 'Page 1 of 8', exact: true })
+        await stage.press('ArrowRight')
+        await stage.press('ArrowRight')
+      } else {
+        await cover.dragTo(cover, {
+          sourcePosition: { x: 265, y: 200 },
+          targetPosition: { x: 140, y: 200 },
+        })
+      }
+      await page.assertVisible(page.getByText('1 / 8', { exact: true }))
+      assert.isTrue(await canReachEdge())
+    })
+
+  test('swipes turn pages after resetting gesture zoom', async ({
+    visit,
+    route,
+    browser,
+    browserContext,
+  }) => {
+    const { publication } = await setupPublishedZine()
+    const page = await visit(route('published_zines.show', { publicId: publication.publicId }))
+    await page.setViewportSize({ width: 390, height: 844 })
+    const reset = page.getByRole('button', { name: 'Reset zoom', exact: true })
+    await page.assertVisible(reset)
+    const cover = page.getByTestId('reader-page-front-cover')
+    // Playwright exposes multi-touch input through Chromium's DevTools protocol only.
+    if (browser.browserType().name() === 'chromium') {
+      const session = await browserContext.newCDPSession(page)
+      await session.send('Emulation.setTouchEmulationEnabled', { enabled: true, maxTouchPoints: 2 })
+      await session.send('Input.dispatchTouchEvent', {
+        type: 'touchStart',
+        touchPoints: [
+          { x: 145, y: 350, id: 0 },
+          { x: 245, y: 350, id: 1 },
+        ],
+      })
+      await session.send('Input.dispatchTouchEvent', {
+        type: 'touchMove',
+        touchPoints: [
+          { x: 95, y: 350, id: 0 },
+          { x: 295, y: 350, id: 1 },
+        ],
+      })
+      await session.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] })
+      await session.detach()
+    } else {
+      await cover.dblclick()
+    }
+    await page.assertTextContains(reset, '200%')
+    await page.assertVisible(page.getByText('1 / 8', { exact: true }))
+    await reset.click()
+    await cover.dragTo(cover, {
+      sourcePosition: { x: 265, y: 200 },
+      targetPosition: { x: 140, y: 200 },
+    })
+    await page.assertVisible(page.getByTestId('reader-page-p1'))
+  })
+
+  test('can hide controls, keep reading and restore the actions', async ({ visit, route }) => {
+    const { publication } = await setupPublishedZine()
+    const page = await visit(route('published_zines.show', { publicId: publication.publicId }))
+    await page.setViewportSize({ width: 320, height: 568 })
+    const menu = page.getByRole('button', { name: 'Print & more', exact: true })
+    await page.getByRole('button', { name: 'Hide controls', exact: true }).click()
+    await page.assertNotVisible(menu)
+    await page.keyboard.press('ArrowRight')
+    await page.assertVisible(page.getByTestId('reader-page-p1'))
+    await page.getByRole('button', { name: 'Show controls', exact: true }).click()
+    await page.assertVisible(menu)
+  })
+
+  test('opens the print dialog from the phone action menu', async ({ visit, route }) => {
+    const { publication } = await setupPublishedZine()
+    const page = await visit(route('published_zines.show', { publicId: publication.publicId }))
+    await page.setViewportSize({ width: 320, height: 568 })
+    await page.getByRole('button', { name: 'Print & more', exact: true }).click()
+    await page.getByRole('button', { name: 'Print PDF', exact: true }).click()
+    await page.assertVisible(page.getByRole('dialog', { name: 'Print options', exact: true }))
+  })
+
+  test('shows permitted phone actions in {locale}')
+    .with([
+      {
+        locale: 'en',
+        menu: 'Print & more',
+        fold: 'How to fold',
+        download: 'Download .fanzine',
+        remix: 'Remix',
+        edit: 'Edit',
+        allow: true,
+        owner: false,
+      },
+      {
+        locale: 'es',
+        menu: 'Imprimir y más',
+        fold: 'Cómo doblar',
+        download: 'Descargar .fanzine',
+        remix: 'Remezclar',
+        edit: 'Editar',
+        allow: false,
+        owner: true,
+      },
+      {
+        locale: 'fr',
+        menu: 'Imprimer et plus',
+        fold: 'Comment plier',
+        download: 'Télécharger .fanzine',
+        remix: 'Remixer',
+        edit: 'Modifier',
+        allow: false,
+        owner: false,
+      },
+      {
+        locale: 'pt-br',
+        menu: 'Imprimir e mais',
+        fold: 'Como dobrar',
+        download: 'Baixar .fanzine',
+        remix: 'Remixar',
+        edit: 'Editar',
+        allow: true,
+        owner: true,
+      },
+    ])
+    .run(
+      async (
+        { visit, route, browserContext },
+        { locale, menu, fold, download, remix, edit, allow, owner }
+      ) => {
+        const { author, publication } = await setupPublishedZine({
+          locale,
+          allowDownloadFanzine: allow,
+        })
+        if (owner) {
+          // WebKit rejects the default test cookie domain because it includes the server port.
+          await browserContext.initiateSession({ domain: process.env.HOST })
+          await browserContext.loginAs(author)
+        }
+        const page = await visit(route('published_zines.show', { publicId: publication.publicId }))
+        await page.setViewportSize({ width: 320, height: 568 })
+        await page.getByRole('button', { name: menu, exact: true }).click()
+        await page.assertVisible(page.getByRole('button', { name: fold, exact: true }))
+        const editLink = page.getByRole('link', { name: edit, exact: true })
+        if (owner) await page.assertVisible(editLink)
+        else await page.assertNotExists(editLink)
+        if (!allow) {
+          await page.assertNotExists(page.getByTestId('reader-download-fanzine-btn'))
+          await page.assertNotExists(page.getByTestId('reader-remix-btn'))
+          return
+        }
+        await page.assertVisible(page.getByRole('button', { name: download, exact: true }))
+        await page.assertVisible(page.getByRole('button', { name: remix, exact: true }))
+      }
+    )
+})

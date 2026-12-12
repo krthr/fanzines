@@ -7,12 +7,15 @@
   },
   "page": {
     "headTitle": "Mis fanzines | Fanzines",
-    "kicker": "Borradores en la nube",
     "title": "Mis fanzines"
   },
   "quota": {
-    "label": "Cuota de almacenamiento en la nube",
-    "summary": "{used}/{max} fanzines · {bytes} / {maxBytes}"
+    "account": "Plan y facturación",
+    "fanzines": "Fanzines",
+    "storage": "Espacio",
+    "usage": "{used} / {max}",
+    "nearLimit": "Casi al límite",
+    "full": "Límite alcanzado"
   },
   "empty": {
     "title": "Todavía no tienes fanzines guardados",

@@ -13,7 +13,7 @@
     "upgradeToPro": "Pasar a Pro",
     "manageBilling": "Gestionar facturación",
     "upgradeToLifetime": "Pasar a Pro de por vida (pago único de {price})",
-    "lifetimeShort": "Pasar a de por vida",
+    "lifetimeShort": "Pasar a Pro de por vida",
     "refreshStatus": "Actualizar estado"
   },
   "upgrade": {
