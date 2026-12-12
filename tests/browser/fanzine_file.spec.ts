@@ -166,7 +166,7 @@ test.group('Fanzines .fanzine export and import', () => {
     )
 
     const pdfPromise = page.waitForEvent('download')
-    await page.getByRole('button', { name: 'Download PDF', exact: true }).click()
+    await page.getByRole('button', { name: 'Download A4 PDF', exact: true }).click()
     const pdfDownload = await pdfPromise
 
     assert.equal(pdfDownload.suggestedFilename(), 'fanzine-a4.pdf')

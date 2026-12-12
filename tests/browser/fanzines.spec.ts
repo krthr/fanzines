@@ -1573,7 +1573,7 @@ test.group('Fanzines editor', () => {
     await page.assertVisible(page.getByTestId('reader-page-front-cover'))
 
     const downloadPromise = page.waitForEvent('download')
-    await page.getByRole('button', { name: 'Download PDF', exact: true }).click()
+    await page.getByRole('button', { name: 'Download A4 PDF', exact: true }).click()
     await downloadPromise
 
     const dialog = page.getByRole('dialog', { name: 'Your zine is ready', exact: true })
@@ -1600,7 +1600,7 @@ test.group('Fanzines editor', () => {
     await page.assertVisible(page.getByTestId('sheet-preview'))
 
     const downloadPromise = page.waitForEvent('download')
-    await page.getByRole('button', { name: 'Download PDF', exact: true }).click()
+    await page.getByRole('button', { name: 'Download A4 PDF', exact: true }).click()
     const download = await downloadPromise
     const downloadPath = await download.path()
 
@@ -1626,7 +1626,9 @@ test.group('Fanzines editor', () => {
     const reviewPanel = page.getByTestId('review-panel')
     await page.assertVisible(topbar.getByRole('button', { name: 'Back to editing', exact: true }))
     await page.assertNotExists(topbar.getByRole('button', { name: /Download/i }))
-    await page.assertVisible(reviewPanel.getByRole('button', { name: 'Download PDF', exact: true }))
+    await page.assertVisible(
+      reviewPanel.getByRole('button', { name: 'Download A4 PDF', exact: true })
+    )
     await page.assertNotVisible(
       reviewPanel.getByRole('button', { name: 'Download digital PDF', exact: true })
     )
@@ -1634,7 +1636,7 @@ test.group('Fanzines editor', () => {
     const formatGroup = page.getByRole('radiogroup', { name: 'Export format', exact: true })
     const printOption = formatGroup.getByRole('radio', { name: 'Print & fold (A4)', exact: true })
     const digitalOption = formatGroup.getByRole('radio', { name: 'Digital PDF', exact: true })
-    assert.equal(await printOption.getAttribute('aria-checked'), 'true')
+    assert.isTrue(await printOption.isChecked())
 
     await digitalOption.click()
     await page.assertVisible(page.getByTestId('reader-preview'))
@@ -1644,14 +1646,16 @@ test.group('Fanzines editor', () => {
       reviewPanel.getByRole('button', { name: 'Download digital PDF', exact: true })
     )
     await page.assertNotVisible(
-      reviewPanel.getByRole('button', { name: 'Download PDF', exact: true })
+      reviewPanel.getByRole('button', { name: 'Download A4 PDF', exact: true })
     )
-    assert.equal(await digitalOption.getAttribute('aria-checked'), 'true')
+    assert.isTrue(await digitalOption.isChecked())
 
     await printOption.click()
     await page.assertVisible(page.getByTestId('sheet-preview'))
     await page.assertNotVisible(page.getByTestId('reader-preview'))
-    await page.assertVisible(reviewPanel.getByRole('button', { name: 'Download PDF', exact: true }))
+    await page.assertVisible(
+      reviewPanel.getByRole('button', { name: 'Download A4 PDF', exact: true })
+    )
   })
 
   test('downloads an 8-page reading-order digital PDF with portrait pages in order', async ({
@@ -1900,18 +1904,20 @@ test.group('Fanzines editor', () => {
 
     await page.getByRole('button', { name: 'Review', exact: true }).click()
     await page.assertVisible(page.getByTestId('reader-preview'))
-    assert.equal(await digitalOption.getAttribute('aria-checked'), 'true')
+    assert.isTrue(await digitalOption.isChecked())
     assert.equal(await spreadsButton.getAttribute('aria-pressed'), 'true')
 
     await page.setViewportSize({ width: 800, height: 900 })
     await page.assertVisible(spreadsButton)
     await page.assertVisible(
-      page.getByTestId('editor-topbar').getByRole('button', { name: 'Download PDF', exact: true })
+      page
+        .getByTestId('editor-topbar')
+        .getByRole('button', { name: 'Download digital PDF', exact: true })
     )
     await page.assertNotExists(
       page.getByTestId('review-panel').getByRole('button', { name: /Download/i })
     )
-    assert.equal(await digitalOption.getAttribute('aria-checked'), 'true')
+    assert.isTrue(await digitalOption.isChecked())
     assert.equal(await spreadsButton.getAttribute('aria-pressed'), 'true')
   })
 
@@ -1932,7 +1938,7 @@ test.group('Fanzines editor', () => {
       .getByRole('radio', { name: 'Social carousel (ZIP)', exact: true })
     await socialOption.click()
 
-    assert.equal(await socialOption.getAttribute('aria-checked'), 'true')
+    assert.isTrue(await socialOption.isChecked())
     await page.assertVisible(page.getByTestId('social-preview'))
     await page.assertNotVisible(page.getByTestId('reader-preview'))
     await page.assertNotVisible(page.getByTestId('sheet-preview'))
@@ -2487,19 +2493,21 @@ test.group('Fanzines editor', () => {
     await page.assertVisible(
       page.getByText('Slide 1 of 5 · 1080 × 1080 px · Paper backdrop', { exact: true })
     )
-    assert.equal(await socialOption.getAttribute('aria-checked'), 'true')
+    assert.isTrue(await socialOption.isChecked())
     assert.equal(await squareButton.getAttribute('aria-pressed'), 'true')
     assert.equal(await paperBackdropButton.getAttribute('aria-pressed'), 'true')
 
     await page.setViewportSize({ width: 800, height: 900 })
     await page.assertVisible(squareButton)
     await page.assertVisible(
-      page.getByTestId('editor-topbar').getByRole('button', { name: 'Download ZIP', exact: true })
+      page
+        .getByTestId('editor-topbar')
+        .getByRole('button', { name: 'Download ZIP (5 PNG)', exact: true })
     )
     await page.assertNotExists(
       page.getByTestId('review-panel').getByRole('button', { name: /Download/i })
     )
-    assert.equal(await socialOption.getAttribute('aria-checked'), 'true')
+    assert.isTrue(await socialOption.isChecked())
     assert.equal(await squareButton.getAttribute('aria-pressed'), 'true')
     assert.equal(await paperBackdropButton.getAttribute('aria-pressed'), 'true')
   })
@@ -2576,7 +2584,7 @@ test.group('Fanzines editor', () => {
 
     const [download] = await Promise.all([
       page.waitForEvent('download'),
-      page.getByRole('button', { name: 'Download PDF', exact: true }).click(),
+      page.getByRole('button', { name: 'Download A4 PDF', exact: true }).click(),
     ])
     const downloadPath = await download.path()
 
@@ -2758,7 +2766,7 @@ test.group('Fanzines editor', () => {
 
     const [download] = await Promise.all([
       page.waitForEvent('download'),
-      page.getByRole('button', { name: 'Download PDF', exact: true }).click(),
+      page.getByRole('button', { name: 'Download A4 PDF', exact: true }).click(),
     ])
     const downloadPath = await download.path()
 
@@ -3020,7 +3028,7 @@ test.group('Fanzines editor', () => {
     await page.assertVisible(steps.getByText('Export PDF', { exact: true }))
 
     await formatGroup.getByRole('radio', { name: 'Social carousel (ZIP)', exact: true }).click()
-    await page.assertVisible(steps.getByText('Publish carousel', { exact: true }))
+    await page.assertVisible(steps.getByText('Export ZIP', { exact: true }))
   })
 
   test('adds elements from the floating canvas dock and hides the dock while editing text', async ({
@@ -3475,7 +3483,7 @@ test.group('Fanzines templates landing page', () => {
 
     const [download] = await Promise.all([
       page.waitForEvent('download'),
-      page.getByRole('button', { name: 'Download PDF', exact: true }).click(),
+      page.getByRole('button', { name: 'Download A4 PDF', exact: true }).click(),
     ])
     const downloadPath = await download.path()
 

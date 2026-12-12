@@ -15,6 +15,7 @@ import PageCanvas from '~/components/zine/page_canvas.vue'
 import PageStrip from '~/components/zine/page_strip.vue'
 import PagesSidebar from '~/components/zine/pages_sidebar.vue'
 import PdfReadyDialog from '~/components/zine/pdf_ready_dialog.vue'
+import ReviewFormats from '~/components/zine/review_formats.vue'
 import ReviewPanel from '~/components/zine/review_panel.vue'
 import ShareZineModal from '~/components/zine/share_zine_modal.vue'
 import SheetPreview from '~/components/zine/sheet_preview.vue'
@@ -332,9 +333,21 @@ const activeReviewExportFormat = computed<PdfExportFormat>(() => {
   return digitalLayout.value === 'spreads' ? 'digital_spreads' : 'digital_pages'
 })
 
-const mobileDownloadButtonLabel = computed(() =>
-  exportMode.value === 'social' ? t('editor.topbar.downloadZip') : t('editor.topbar.download')
-)
+const reviewDownloadLabel = computed(() => {
+  if (exportMode.value === 'social') return t('editor.review.downloadZip')
+  if (exportMode.value === 'digital') return t('editor.topbar.downloadDigital')
+  return t('editor.review.downloadPrint')
+})
+const reviewShare = computed(() => {
+  if (!isCloudDraft.value && !hasContent.value) return
+  const label = hasUnpublishedChanges.value
+    ? t('zines.share.updateShort')
+    : t('editor.review.shareLink')
+  return {
+    label: currentUser.value ? label : t('editor.review.signInToShare'),
+    disabled: isSaving.value || isStartingHandoff.value || isExporting.value,
+  }
+})
 const mobileDrawerTitle = computed(() => {
   if (selectedElement.value) return t('editor.settings.title')
   return inspectorTab.value === 'layouts'
@@ -947,11 +960,11 @@ onBeforeUnmount(() => {
           <button
             v-else
             type="button"
-            class="ed-btn-primary is-small"
+            class="ed-btn-primary review-download"
             :disabled="isExporting"
             @click="downloadPdf('review')"
           >
-            {{ mobileDownloadButtonLabel }}
+            {{ reviewDownloadLabel }}
             <Icon
               :name="isExporting ? 'i-lucide-loader-circle' : 'i-lucide-download'"
               :class="{ 'ed-spinning': isExporting }"
@@ -1119,6 +1132,7 @@ onBeforeUnmount(() => {
             {{ t('editor.topbar.backToDesign') }}
           </button>
           <FlowSteps :current="isPdfReadyOpen ? 3 : 2" :export-mode="exportMode" />
+          <ReviewFormats />
         </div>
 
         <div class="canvas-head">
@@ -1177,13 +1191,19 @@ onBeforeUnmount(() => {
         </div>
 
         <div v-if="!isDesktopLayout" class="review-options ed-light">
-          <ReviewPanel />
+          <ReviewPanel :share="reviewShare" @share="handleShareButton" />
         </div>
       </section>
 
       <aside v-if="isDesktopLayout" class="inspector ed-light ed-scroll" data-text-edit-keep-open>
         <ElementInspector v-if="mode === 'design'" />
-        <ReviewPanel v-else show-download @download="downloadPdf('review')" />
+        <ReviewPanel
+          v-else
+          :download-label="reviewDownloadLabel"
+          :share="reviewShare"
+          @share="handleShareButton"
+          @download="downloadPdf('review')"
+        />
       </aside>
 
       <template v-else>
@@ -1842,6 +1862,28 @@ onBeforeUnmount(() => {
   line-height: 19px;
 }
 
+.is-mobile.is-review .topbar-right {
+  max-width: 58%;
+}
+
+.is-mobile.is-review :deep(.ed-brand-name) {
+  font-size: 14px;
+  line-height: 16px;
+  white-space: normal;
+  text-wrap: balance;
+}
+
+.review-download {
+  width: 100%;
+  height: auto;
+  min-height: 40px;
+  padding: 5px 10px;
+  font-size: 13px;
+  line-height: 16px;
+  white-space: normal;
+  text-wrap: balance;
+}
+
 .is-mobile .canvas-area.is-review {
   overflow-y: auto;
 }
@@ -1851,7 +1893,11 @@ onBeforeUnmount(() => {
   flex-direction: column;
   align-items: stretch;
   gap: 12px;
-  padding: 4px 12px 12px;
+  padding: 12px;
+}
+
+.is-mobile .canvas-area.is-review .page-title :is(h2, p) {
+  white-space: normal;
 }
 
 .is-mobile .canvas-area.is-review .review-switch {
@@ -1894,8 +1940,8 @@ onBeforeUnmount(() => {
   flex: none;
   flex-direction: column;
   align-items: flex-start;
-  gap: 14px;
-  padding: 14px 12px 16px;
+  gap: 12px;
+  padding: 12px;
   border-bottom: 1px solid var(--mc-line);
   background: var(--mc-bg);
   color: var(--mc-ink);
