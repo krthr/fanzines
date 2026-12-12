@@ -141,7 +141,7 @@ function createInitialZineState(): ZineState {
     pageStyles: createInitialPageStyles(),
     previewGuides: true,
     exportGuides: true,
-    exportSafeMargins: true,
+    exportSafeMargins: false,
     documentMeta: createInitialDocumentMeta(),
   }
 }
@@ -340,7 +340,7 @@ export function useZineStore() {
       hasContent.value ||
       Boolean(state.value.documentMeta?.title) ||
       !state.value.exportGuides ||
-      !state.value.exportSafeMargins
+      state.value.exportSafeMargins
   )
 
   // An imported text box can be editable without leaving a mark on the page.

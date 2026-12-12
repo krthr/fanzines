@@ -138,6 +138,7 @@ const calloutText = computed(() => {
 
         <ol v-if="isPrint" class="steps">
           <li>{{ t('editor.ready.stepFold') }}</li>
+          <li>{{ t('editor.ready.stepCut') }}</li>
           <li>{{ t('editor.ready.stepOpen') }}</li>
         </ol>
 

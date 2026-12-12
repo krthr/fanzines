@@ -1,4 +1,5 @@
 import { inflateSync } from 'node:zlib'
+import type { Locator } from 'playwright'
 import type { DecodedPngImage } from '#tests/helpers/types'
 
 const PNG_SIGNATURE = [0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a] as const
@@ -168,4 +169,15 @@ export function decodePngPixels(bytes: Uint8Array): DecodedPngImage {
   const pixels = unfilterPngRows(inflated, width, height, channels)
 
   return { width, height, channels, pixels }
+}
+
+export async function samplePreviewPixels(image: Locator, points: [number, number][]) {
+  const bytes = await image.evaluate(async (img) => {
+    const file = await fetch(img.getAttribute('src')!)
+    return Array.from(new Uint8Array(await file.arrayBuffer()))
+  })
+  const { pixels, width, height, channels } = decodePngPixels(Uint8Array.from(bytes))
+  return points.map(([x, y]) =>
+    pixelHexAt(pixels, width, height, channels, Math.floor(width * x), Math.floor(height * y))
+  )
 }

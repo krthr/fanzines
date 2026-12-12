@@ -291,7 +291,9 @@ test.group('Fanzines landing and locale switching', () => {
 
     assert.equal(download.suggestedFilename(), 'fanzines-issue-0-a4.pdf')
     assert.isNotNull(downloadPath)
-    assert.isAbove(statSync(downloadPath!).size, 1000)
+    const sheet = inspectPdf(downloadPath!).pages[0]
+    assert.closeTo(sheet.images[0].widthPt, DIGITAL_LANDSCAPE_WIDTH_PT, 0.01)
+    assert.deepInclude(sheet.linesMm, [74.25, 105, 222.75, 105])
   })
 
   test('loads compact responsive house images and defers below-the-fold template SVG images on mobile', async ({
@@ -1673,9 +1675,7 @@ test.group('Fanzines editor', () => {
     await page.assertVisible(dialog)
     await page.assertVisible(dialog.getByText('fanzine-digital.pdf', { exact: true }))
     await page.assertVisible(dialog.getByText('8 single pages in reading order', { exact: true }))
-    await page.assertNotVisible(
-      dialog.getByText('Fold it lengthwise and cut only the red center line.', { exact: true })
-    )
+    await page.assertNotExists(dialog.getByRole('list'))
   })
 
   test('re-downloads the 8-page reading-order digital PDF from the digital ready dialog', async ({
@@ -2353,9 +2353,7 @@ test.group('Fanzines editor', () => {
     await page.assertVisible(dialog)
     await page.assertVisible(dialog.getByText('fanzine-carousel.zip', { exact: true }))
     await page.assertVisible(dialog.getByText('5 PNG slides · 1080 × 1350 px', { exact: true }))
-    await page.assertNotVisible(
-      dialog.getByText('Fold it lengthwise and cut only the red center line.', { exact: true })
-    )
+    await page.assertNotExists(dialog.getByRole('list'))
   })
 
   test('re-downloads the social carousel ZIP with 5 valid PNG slides from the ready dialog', async ({
@@ -3512,7 +3510,9 @@ test.group('Fanzines templates landing page', () => {
 
     assert.equal(download.suggestedFilename(), 'fanzine-template-a4.pdf')
     assert.isNotNull(downloadPath)
-    assert.isAbove(statSync(downloadPath!).size, 1000)
+    const sheet = inspectPdf(downloadPath!).pages[0]
+    assert.closeTo(sheet.images[0].widthPt, DIGITAL_LANDSCAPE_WIDTH_PT, 0.01)
+    assert.deepInclude(sheet.linesMm, [74.25, 105, 222.75, 105])
   })
 
   test('excludes templates.* translations from non-template Inertia responses ({label})')

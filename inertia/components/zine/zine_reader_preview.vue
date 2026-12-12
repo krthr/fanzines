@@ -16,6 +16,7 @@ type TurnDirection = 'forward' | 'backward'
 const props = defineProps<{
   compact?: boolean
   digitalLayout?: DigitalPdfLayout
+  printSafeMargins?: boolean
   readonly?: boolean
   singlePage?: boolean
   controlsHidden?: boolean
@@ -220,6 +221,7 @@ function choosePage(pageId: PageId) {
                   :width="pageWidth"
                   :elements="elementsByPage?.[pageId]"
                   :page-style="pageStyles?.[pageId]"
+                  :print-safe-margins="printSafeMargins"
                 />
                 <span class="page-edit-badge" aria-hidden="true">
                   {{ t('editor.review.reader.editBadge') }}

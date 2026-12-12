@@ -1,10 +1,10 @@
 import { Group } from 'konva/lib/Group'
 import { Layer } from 'konva/lib/Layer'
 import { Stage } from 'konva/lib/Stage'
-import type { PageStyle, ZineElement } from '~/types/zine'
+import type { PageId, PageStyle, ZineElement } from '~/types/zine'
 import { PAGE_H, PAGE_W } from '~/utils/zine_layout'
 import { createOffscreenContainer } from '~/utils/render_sheet'
-import { renderElementsIntoGroup, renderPageBackgroundIntoGroup } from '~/utils/render_zine'
+import { renderPageIntoGroup } from '~/utils/render_zine'
 import { ensureZineFontsLoaded } from '~/utils/zine_fonts'
 
 type RenderPageOptions = {
@@ -12,6 +12,7 @@ type RenderPageOptions = {
   width: number
   pixelRatio?: number
   pageStyle?: PageStyle
+  safePrintPage?: PageId
 }
 
 // Renders one page with the same nodes the sheet and the PDF use, so thumbnails
@@ -33,9 +34,7 @@ export async function renderPageCanvas(elements: ZineElement[], options: RenderP
 
     stage.add(layer)
     layer.add(root)
-    renderPageBackgroundIntoGroup(root, options.pageStyle)
-
-    await renderElementsIntoGroup(root, elements)
+    await renderPageIntoGroup(root, elements, options.pageStyle, options.safePrintPage)
     layer.draw()
 
     return stage.toCanvas({ pixelRatio: options.pixelRatio ?? 1 })

@@ -14,6 +14,7 @@ const props = defineProps<{
   // Optional standalone page data (used by the public reader so it stays decoupled from editor state).
   elements?: ZineElement[]
   pageStyle?: PageStyle
+  printSafeMargins?: boolean
 }>()
 
 const RENDER_DELAY_MS = 120
@@ -40,8 +41,14 @@ const pageStyle = computed(
   () => props.pageStyle ?? state.value.pageStyles[props.pageId] ?? DEFAULT_PAGE_STYLE
 )
 
-const renderKey = computed(
-  () => `${props.width}|${JSON.stringify(pageStyle.value)}|${JSON.stringify(elements.value)}`
+const renderKey = computed(() =>
+  JSON.stringify([
+    props.width,
+    props.pageId,
+    props.printSafeMargins,
+    pageStyle.value,
+    elements.value,
+  ])
 )
 
 async function render() {
@@ -52,6 +59,7 @@ async function render() {
       width: props.width,
       pixelRatio: Math.min(window.devicePixelRatio || 1, MAX_PIXEL_RATIO),
       pageStyle: pageStyle.value,
+      safePrintPage: props.printSafeMargins ? props.pageId : undefined,
     })
     const canvas = canvasRef.value
 

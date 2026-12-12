@@ -113,7 +113,7 @@ test.group('zineTemplates', () => {
     })
 
     assert.isTrue(state.exportGuides)
-    assert.isTrue(state.exportSafeMargins)
+    assert.isFalse(state.exportSafeMargins)
 
     for (const pageId of PAGE_IDS) {
       assert.deepEqual(state.pageStyles[pageId], DEFAULT_PAGE_STYLE)

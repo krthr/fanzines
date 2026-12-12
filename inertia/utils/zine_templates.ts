@@ -272,6 +272,6 @@ export function createBlankTemplateState(options: BlankTemplateOptions): ZineSta
     pageStyles,
     previewGuides: true,
     exportGuides: true,
-    exportSafeMargins: true,
+    exportSafeMargins: false,
   }
 }

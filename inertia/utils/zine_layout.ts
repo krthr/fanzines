@@ -69,6 +69,29 @@ export function getImposedGroupTransform(slot: ImpositionSlot) {
   }
 }
 
+// Insets in upright page units. Both rows meet at the tops of the pages.
+// On the upside-down row the sheet's left edge is the page's right edge.
+export function getSheetEdgeInsets(slot: ImpositionSlot) {
+  const uprightColumn = slot.rotation === 180 ? 3 - slot.col : slot.col
+  return {
+    left: uprightColumn === 0 ? SAFE_MARGIN : 0,
+    right: uprightColumn === 3 ? SAFE_MARGIN : 0,
+    bottom: SAFE_MARGIN,
+  }
+}
+
+// All eight pages use the same scale. The fore-edge and foot get 5 mm,
+// leaving the remaining vertical space above the artwork in reading order.
+export function getPrintArtworkTransform(pageId: PageId) {
+  const scale = (PAGE_W - SAFE_MARGIN) / PAGE_W
+  return {
+    x: getPageSide(pageId) === 'left' ? SAFE_MARGIN : 0,
+    y: PAGE_H * (1 - scale) - SAFE_MARGIN,
+    scaleX: scale,
+    scaleY: scale,
+  }
+}
+
 export function clampToPage(value: number, max: number) {
   if (Number.isNaN(value)) return 0
   return Math.min(Math.max(value, -max), max * 2)

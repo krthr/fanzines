@@ -83,7 +83,7 @@ function parsePdfObjects(buffer: Buffer): Map<number, PdfObject> {
   return objects
 }
 
-function sampleImageCenterHex(imageObj: PdfObject): string {
+function sampleImage(imageObj: PdfObject, points: [number, number][]) {
   if (!imageObj.stream) {
     throw new Error(`PDF image object ${imageObj.id} has no stream`)
   }
@@ -103,10 +103,9 @@ function sampleImageCenterHex(imageObj: PdfObject): string {
     : imageObj.stream
 
   const pixels = predictor >= 10 ? unfilterPngRows(inflated, width, height, channels) : inflated
-  const centerX = Math.floor(width / 2)
-  const centerY = Math.floor(height / 2)
-
-  return pixelHexAt(pixels, width, height, channels, centerX, centerY)
+  const sample = (x: number, y: number) =>
+    pixelHexAt(pixels, width, height, channels, Math.floor(width * x), Math.floor(height * y))
+  return { centerHex: sample(0.5, 0.5), samples: points.map(([x, y]) => sample(x, y)) }
 }
 
 function extractXObjectMap(resourcesDict: string): Map<string, number> {
@@ -130,7 +129,8 @@ function decodeContentStream(contentObj: PdfObject): string {
   return contentObj.stream.toString('latin1')
 }
 
-export function inspectPdf(filePath: string): PdfDocumentInfo {
+// Sample points are fractions of each image, measured from its top left.
+export function inspectPdf(filePath: string, points: [number, number][] = []): PdfDocumentInfo {
   const buffer = readFileSync(filePath)
   const objects = parsePdfObjects(buffer)
 
@@ -193,11 +193,19 @@ export function inspectPdf(filePath: string): PdfDocumentInfo {
         heightPt: Number(match[2]),
         xPt: Number(match[3]),
         yPt: Number(match[4]),
-        centerHex: sampleImageCenterHex(imageObj),
+        ...sampleImage(imageObj, points),
       })
     }
 
-    pages.push({ widthPt, heightPt, orientation, images })
+    // PDF paths use points from the bottom left. Report the printed sheet from the top left.
+    const linesMm = Array.from(
+      contentText.matchAll(/([\d.]+)\s+([\d.]+)\s+m\s+([\d.]+)\s+([\d.]+)\s+l\s+S/g),
+      ([, x1, y1, x2, y2]) =>
+        [Number(x1), heightPt - Number(y1), Number(x2), heightPt - Number(y2)].map((pt) =>
+          Number(((pt * 25.4) / 72).toFixed(2))
+        )
+    )
+    pages.push({ widthPt, heightPt, orientation, images, linesMm })
   }
 
   return { pageCount, pages }

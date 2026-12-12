@@ -660,6 +660,6 @@ export function createHouseZineState(copy: HouseZineCopy): ZineState {
     pageStyles,
     previewGuides: true,
     exportGuides: true,
-    exportSafeMargins: true,
+    exportSafeMargins: false,
   }
 }

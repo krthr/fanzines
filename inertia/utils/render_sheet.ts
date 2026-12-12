@@ -10,14 +10,14 @@ import {
   IMPOSITION_SLOTS,
   PAGE_H,
   PAGE_W,
-  PANEL_H_MM,
-  PANEL_W_MM,
+  MM_PER_UNIT,
   getImposedGroupTransform,
 } from '~/utils/zine_layout'
-import { renderElementsIntoGroup, renderPageBackgroundIntoGroup } from '~/utils/render_zine'
+import { renderPageIntoGroup } from '~/utils/render_zine'
 import { ensureZineFontsLoaded } from '~/utils/zine_fonts'
 
 type RenderSheetOptions = {
+  safeMargins: boolean
   pxPerMm: number
   pixelRatio?: number
 }
@@ -40,7 +40,7 @@ function getPageElements(state: ZineState, pageId: PageId): ZineElement[] {
     .filter((element): element is ZineElement => Boolean(element))
 }
 
-async function renderSheetIntoRoot(root: Group, state: ZineState) {
+async function renderSheetIntoRoot(root: Group, state: ZineState, safeMargins: boolean) {
   root.add(
     new Rect({
       x: 0,
@@ -54,13 +54,10 @@ async function renderSheetIntoRoot(root: Group, state: ZineState) {
 
   for (const pageId of IMPOSED_PAGE_IDS) {
     const slot = IMPOSITION_SLOTS[pageId]
-    const transform = getImposedGroupTransform(slot)
     const pageGroup = new Group({
-      x: transform.x,
-      y: transform.y,
-      rotation: transform.rotation,
-      scaleX: PANEL_W_MM / PAGE_W,
-      scaleY: PANEL_H_MM / PAGE_H,
+      ...getImposedGroupTransform(slot),
+      scaleX: MM_PER_UNIT,
+      scaleY: MM_PER_UNIT,
       clipX: 0,
       clipY: 0,
       clipWidth: PAGE_W,
@@ -68,9 +65,12 @@ async function renderSheetIntoRoot(root: Group, state: ZineState) {
       listening: false,
     })
 
-    renderPageBackgroundIntoGroup(pageGroup, state.pageStyles[pageId])
-
-    await renderElementsIntoGroup(pageGroup, getPageElements(state, pageId))
+    await renderPageIntoGroup(
+      pageGroup,
+      getPageElements(state, pageId),
+      state.pageStyles[pageId],
+      safeMargins ? pageId : undefined
+    )
     root.add(pageGroup)
   }
 }
@@ -95,7 +95,7 @@ export async function renderSheetCanvas(state: ZineState, options: RenderSheetOp
 
     stage.add(layer)
     layer.add(root)
-    await renderSheetIntoRoot(root, state)
+    await renderSheetIntoRoot(root, state, options.safeMargins)
     layer.draw()
 
     return stage.toCanvas({
