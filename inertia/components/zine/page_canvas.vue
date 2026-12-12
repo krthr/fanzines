@@ -1047,7 +1047,10 @@ function clearKeepingTextEditOnPointer() {
   window.removeEventListener('pointercancel', clearKeepingTextEditOnPointer)
 }
 
-function syncEditingTextDraft() {
+function syncEditingTextDraft(target: HTMLElement | null) {
+  // Unlike inspector controls, Done must not write to history until activated.
+  if (target?.closest('[data-text-edit-keep-open="finish"]')) return
+
   const element = editingTextElement.value
   if (!element) return
 
@@ -1068,7 +1071,7 @@ function handleTextEditorBlur(event: FocusEvent) {
 
   const nextTarget = event.relatedTarget as HTMLElement | null
   if (isTextEditKeepOpenTarget(nextTarget)) {
-    syncEditingTextDraft()
+    syncEditingTextDraft(nextTarget)
     return
   }
 
@@ -1083,7 +1086,7 @@ function handleDocumentPointerDownWhileEditing(event: PointerEvent) {
 
   if (isTextEditKeepOpenTarget(target)) {
     keepingTextEditOnPointer = true
-    syncEditingTextDraft()
+    syncEditingTextDraft(target)
     window.addEventListener('pointerup', clearKeepingTextEditOnPointer, { once: true })
     window.addEventListener('pointercancel', clearKeepingTextEditOnPointer, { once: true })
     return

@@ -57,6 +57,37 @@ test.group('Mobile context bar', () => {
     await page.assertInputValue(text, 'Portada')
   })
 
+  test('keeps canceled text out of undo history after {action} on Done')
+    .with([{ action: 'keyboard focus' }, { action: 'an aborted press' }])
+    .run(async ({ visit, route, browser }, { action }) => {
+      const page = await visit(route('localized.editor', { locale: 'en' }))
+      await page.setViewportSize({ width: 390, height: 844 })
+      const text = page.getByLabel('Edit the zine text', { exact: true })
+      const done = page.getByRole('button', { name: 'Done', exact: true })
+      await page.getByRole('button', { name: '+ Text', exact: true }).click()
+      await text.fill('Cover')
+      await done.click()
+      await page.getByRole('button', { name: 'Edit', exact: true }).click()
+      await text.fill('Discard me')
+
+      if (action === 'keyboard focus') {
+        // Option-Tab includes buttons in sequential navigation on macOS WebKit.
+        const macWebKit = process.platform === 'darwin' && browser.browserType().name() === 'webkit'
+        await text.press(macWebKit ? 'Alt+Tab' : 'Tab')
+        await page.assertVisible(done.and(page.locator(':focus')))
+      } else {
+        await done.hover()
+        await page.mouse.down()
+        await page.mouse.move(0, 0)
+        await page.mouse.up()
+      }
+
+      await page.keyboard.press('Escape')
+      await page.getByRole('button', { name: 'Undo', exact: true }).click()
+      await page.getByTestId('active-page').dblclick({ position: { x: 130, y: 92 } })
+      await page.assertInputValue(text, 'Type here')
+    })
+
   test('keeps shape ordering in Settings on a compact landscape phone', async ({
     visit,
     route,
@@ -67,6 +98,7 @@ test.group('Mobile context bar', () => {
     await page.getByRole('menuitem', { name: 'Circle', exact: true }).click()
     await page.assertNotExists(page.getByRole('button', { name: 'Edit', exact: true }))
     await page.assertNotExists(page.getByRole('button', { name: 'Forward', exact: true }))
+    await page.assertNotExists(page.getByRole('button', { name: 'Backward', exact: true }))
     await page.getByRole('button', { name: 'Settings', exact: true }).click()
     const dialog = page.getByRole('dialog', { name: 'Settings', exact: true })
     await page.assertVisible(dialog.getByRole('button', { name: 'Forward', exact: true }))

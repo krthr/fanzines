@@ -66,7 +66,7 @@ const sizeLabel = computed(() =>
           v-if="isEditingText"
           type="button"
           class="action"
-          data-text-edit-keep-open
+          data-text-edit-keep-open="finish"
           @click="emit('finish-text')"
         >
           <Icon name="i-lucide-check" aria-hidden="true" />
