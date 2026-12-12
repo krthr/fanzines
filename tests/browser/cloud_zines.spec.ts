@@ -607,7 +607,8 @@ test.group('Cloud drafts and shareable digital zines', (group) => {
     await page.assertInputValue(page.getByTestId('editor-title-input'), 'Secret Private Draft')
 
     await page.goto(route('localized.zines.index', { locale: 'en' }))
-    await page.getByRole('button', { name: 'Log out', exact: true }).click()
+    await page.getByRole('button', { name: 'Account', exact: true }).click()
+    await page.getByRole('menuitem', { name: 'Log out', exact: true }).click()
     await page.assertVisible(page.getByRole('link', { name: 'Log in', exact: true }))
 
     await page.goBack()
@@ -631,7 +632,8 @@ test.group('Cloud drafts and shareable digital zines', (group) => {
     await page.assertTextContains(count, '0 / 200')
     await page.assertTextContains(storage, '0B / 1GB')
 
-    await page.getByRole('button', { name: 'Log out', exact: true }).click()
+    await page.getByRole('button', { name: 'Account', exact: true }).click()
+    await page.getByRole('menuitem', { name: 'Log out', exact: true }).click()
     await page.assertVisible(page.getByRole('link', { name: 'Log in', exact: true }))
 
     await page.goBack()
@@ -1309,11 +1311,12 @@ test.group('Cloud drafts and shareable digital zines', (group) => {
     await page.getByRole('menuitem', { name: 'My fanzines', exact: true }).click()
     await page.assertPath(route('localized.zines.index', { locale: 'en' }))
 
-    await page.getByRole('button', { name: 'Log out', exact: true }).click()
+    await page.getByRole('button', { name: 'Account', exact: true }).click()
+    await page.getByRole('menuitem', { name: 'Log out', exact: true }).click()
     await page.assertPath(route('localized.home', { locale: 'en' }))
     await page.assertVisible(page.getByRole('link', { name: 'Log in', exact: true }))
 
-    await page.getByRole('link', { name: 'Open editor', exact: true }).click()
+    await page.getByRole('link', { name: 'Make my zine', exact: true }).click()
     await page.assertPath(route('localized.editor', { locale: 'en' }))
     await page.assertVisible(page.getByText('0 of 8 pages', { exact: true }))
     await page.assertVisible(page.getByRole('button', { name: 'Use a template', exact: true }))
