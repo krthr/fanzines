@@ -170,6 +170,24 @@ const routes = {
     tokens: [[0,"z"],[1,"publicId"],[0,"og.png"]],
     types: placeholder as Registry['published_zine_og_images']['types'],
   },
+  'billing_checkouts.store': {
+    methods: ["POST"],
+    pattern: '/billing/checkout',
+    tokens: [[0,"billing"],[0,"checkout"]],
+    types: placeholder as Registry['billing_checkouts.store']['types'],
+  },
+  'billing_portal_sessions.store': {
+    methods: ["POST"],
+    pattern: '/billing/portal',
+    tokens: [[0,"billing"],[0,"portal"]],
+    types: placeholder as Registry['billing_portal_sessions.store']['types'],
+  },
+  'receive_polar_webhook': {
+    methods: ["POST"],
+    pattern: '/webhooks/polar',
+    tokens: [[0,"webhooks"],[0,"polar"]],
+    types: placeholder as Registry['receive_polar_webhook']['types'],
+  },
   'admin_zine_publications.index': {
     methods: ["GET","HEAD"],
     pattern: '/admin/zines',
@@ -229,6 +247,18 @@ const routes = {
     pattern: '/:locale/zines/:id/edit',
     tokens: [[1,"locale"],[0,"zines"],[1,"id"],[0,"edit"]],
     types: placeholder as Registry['localized.zines.edit']['types'],
+  },
+  'localized.billing_checkouts.store': {
+    methods: ["POST"],
+    pattern: '/:locale/billing/checkout',
+    tokens: [[1,"locale"],[0,"billing"],[0,"checkout"]],
+    types: placeholder as Registry['localized.billing_checkouts.store']['types'],
+  },
+  'localized.billing_portal_sessions.store': {
+    methods: ["POST"],
+    pattern: '/:locale/billing/portal',
+    tokens: [[1,"locale"],[0,"billing"],[0,"portal"]],
+    types: placeholder as Registry['localized.billing_portal_sessions.store']['types'],
   },
   'localized.sessions.create': {
     methods: ["GET","HEAD"],

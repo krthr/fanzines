@@ -125,13 +125,19 @@ export async function seedAssetsSummingToBytes(user: User, totalBytes: number): 
 
 export function extractInertiaPageFromHtml<TProps = Record<string, unknown>>(
   html: string
-): { component: string; props: TProps; encryptHistory?: boolean } {
+): {
+  component: string
+  props: TProps
+  encryptHistory?: boolean
+  flash?: { success?: string; error?: string }
+} {
   const scriptMatch = html.match(/<script[^>]*data-page="app"[^>]*>([\s\S]*?)<\/script>/)
   if (scriptMatch) {
     return JSON.parse(scriptMatch[1]) as {
       component: string
       props: TProps
       encryptHistory?: boolean
+      flash?: { success?: string; error?: string }
     }
   }
 
@@ -147,5 +153,10 @@ export function extractInertiaPageFromHtml<TProps = Record<string, unknown>>(
     .replaceAll('&lt;', '<')
     .replaceAll('&gt;', '>')
 
-  return JSON.parse(decoded) as { component: string; props: TProps; encryptHistory?: boolean }
+  return JSON.parse(decoded) as {
+    component: string
+    props: TProps
+    encryptHistory?: boolean
+    flash?: { success?: string; error?: string }
+  }
 }

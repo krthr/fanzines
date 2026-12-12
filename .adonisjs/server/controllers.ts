@@ -6,10 +6,13 @@
 export const controllers = {
   Accounts: () => import('#controllers/accounts_controller'),
   AdminZinePublications: () => import('#controllers/admin_zine_publications_controller'),
+  BillingCheckouts: () => import('#controllers/billing_checkouts_controller'),
+  BillingPortalSessions: () => import('#controllers/billing_portal_sessions_controller'),
   PublishedZineAssets: () => import('#controllers/published_zine_assets_controller'),
   PublishedZineCovers: () => import('#controllers/published_zine_covers_controller'),
   PublishedZineOgImages: () => import('#controllers/published_zine_og_images_controller'),
   PublishedZines: () => import('#controllers/published_zines_controller'),
+  ReceivePolarWebhook: () => import('#controllers/receive_polar_webhook_controller'),
   Sessions: () => import('#controllers/sessions_controller'),
   SocialAuth: () => import('#controllers/social_auth_controller'),
   ZineAssets: () => import('#controllers/zine_assets_controller'),

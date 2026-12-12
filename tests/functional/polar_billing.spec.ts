@@ -1,0 +1,1231 @@
+import { DateTime } from 'luxon'
+import { test } from '@japa/runner'
+import testUtils from '@adonisjs/core/services/test_utils'
+import { urlFor } from '@adonisjs/core/services/url_builder'
+import limiter from '@adonisjs/limiter/services/main'
+import billingConfig from '#config/billing'
+import UserEntitlement from '#models/user_entitlement'
+import PolarGatewayService from '#services/polar_gateway_service'
+import { BillingKind } from '#values/billing_kind'
+import { EntitlementStatus } from '#values/entitlement_status'
+import { UserPlan } from '#values/user_plan'
+import {
+  extractInertiaPageFromHtml,
+  grantCanceledAnnualInGracePeriod,
+  grantProAnnual,
+  grantProLifetime,
+} from '#tests/helpers/entitlement_fixtures'
+import { FakePolarGatewayService, signPolarWebhookRequest } from '#tests/helpers/fake_polar_gateway'
+import { useFakePostHog } from '#tests/helpers/fake_posthog'
+import type { ZinesIndexTestProps } from '#tests/helpers/types'
+import { signInTestUser } from '#tests/helpers/zine_fixtures'
+
+const baseOrigin = `http://${process.env.HOST ?? '127.0.0.1'}:${process.env.PORT}`
+
+test.group('Polar.sh checkouts and customer portal', (group) => {
+  group.each.setup(() => testUtils.db().truncate())
+  group.each.setup(() => () => limiter.clear(['memory']))
+  group.each.setup(() => {
+    const originalOnceProduct = billingConfig.products.once
+    const originalAnnualProduct = billingConfig.products.annual
+    return () => {
+      billingConfig.products.once = originalOnceProduct
+      billingConfig.products.annual = originalAnnualProduct
+    }
+  })
+
+  test('redirects guests away from {label}')
+    .with([
+      {
+        label: 'billing checkout',
+        route: 'billing_checkouts.store' as const,
+        body: JSON.stringify({ plan: 'annual' }),
+      },
+      {
+        label: 'billing portal',
+        route: 'billing_portal_sessions.store' as const,
+        body: undefined,
+      },
+    ])
+    .run(async ({ assert }, row) => {
+      const guestRes = await fetch(`${baseOrigin}${urlFor('localized.home', { locale: 'en' })}`)
+      const cookieJar = new Map<string, string>()
+      for (const raw of guestRes.headers.getSetCookie()) {
+        const [pair] = raw.split(';')
+        const eq = pair.indexOf('=')
+        if (eq > 0) {
+          cookieJar.set(pair.slice(0, eq).trim(), pair.slice(eq + 1).trim())
+        }
+      }
+      const xsrf = cookieJar.get('XSRF-TOKEN')
+      const guestHeaders: Record<string, string> = {
+        'Content-Type': 'application/json',
+        'Cookie': [...cookieJar.entries()].map(([k, v]) => `${k}=${v}`).join('; '),
+        ...(xsrf ? { 'X-XSRF-TOKEN': decodeURIComponent(xsrf) } : {}),
+      }
+
+      const res = await fetch(`${baseOrigin}${urlFor.post(row.route).url}`, {
+        method: 'POST',
+        headers: guestHeaders,
+        ...(row.body ? { body: row.body } : {}),
+        redirect: 'manual',
+      })
+
+      assert.equal(res.status, 302)
+      assert.include(res.headers.get('location') ?? '', '/login')
+    })
+
+  test('rejects invalid checkout plan values with 422', async ({ assert, swap }) => {
+    const fakeGateway = new FakePolarGatewayService()
+    // Swap wraps the external Polar HTTP API
+    swap(PolarGatewayService, fakeGateway)
+    const { headers } = await signInTestUser(baseOrigin, 'invalid-plan@example.com')
+
+    const res = await fetch(`${baseOrigin}${urlFor.post('billing_checkouts.store').url}`, {
+      method: 'POST',
+      headers: { ...headers, 'Content-Type': 'application/json' },
+      body: JSON.stringify({ plan: 'monthly' }),
+    })
+
+    assert.equal(res.status, 422)
+    assert.lengthOf(fakeGateway.checkouts, 0)
+  })
+
+  test('creates an annual Polar checkout session and returns an Inertia external location', async ({
+    assert,
+    swap,
+  }) => {
+    const fakeGateway = new FakePolarGatewayService()
+    // Swap wraps the external Polar HTTP API
+    swap(PolarGatewayService, fakeGateway)
+    const fakePostHog = useFakePostHog()
+    const { user, headers } = await signInTestUser(baseOrigin, 'checkout-annual@example.com')
+    fakePostHog.events = []
+
+    const res = await fetch(`${baseOrigin}${urlFor.post('billing_checkouts.store').url}`, {
+      method: 'POST',
+      headers: { ...headers, 'Content-Type': 'application/json', 'X-Inertia': 'true' },
+      body: JSON.stringify({ plan: 'annual' }),
+      redirect: 'manual',
+    })
+
+    assert.equal(res.status, 409)
+    assert.lengthOf(fakeGateway.checkouts, 1)
+    assert.equal(res.headers.get('x-inertia-location'), fakeGateway.checkouts[0].response.url)
+    assert.equal(fakeGateway.checkouts[0].request.userId, user.id)
+    assert.equal(fakeGateway.checkouts[0].request.productId, billingConfig.products.annual)
+    assert.include(fakeGateway.checkouts[0].request.successUrl, '/zines?checkout=success')
+    assert.isTrue(
+      fakePostHog.events.some(
+        (event) => event.event === 'checkout_started' && event.properties?.plan === 'annual'
+      )
+    )
+  })
+
+  test(
+    'forwards BCP 47 locale "{polarLocale}" and localized successUrl for "{routeLocale}" checkout'
+  )
+    .with([
+      { routeLocale: 'es' as const, polarLocale: 'es', expectedPath: '/zines?checkout=success' },
+      { routeLocale: 'en' as const, polarLocale: 'en', expectedPath: '/en/zines?checkout=success' },
+      { routeLocale: 'fr' as const, polarLocale: 'fr', expectedPath: '/fr/zines?checkout=success' },
+      {
+        routeLocale: 'pt-br' as const,
+        polarLocale: 'pt-BR',
+        expectedPath: '/pt-br/zines?checkout=success',
+      },
+    ])
+    .run(async ({ assert, swap }, row) => {
+      const fakeGateway = new FakePolarGatewayService()
+      // Swap wraps the external Polar HTTP API
+      swap(PolarGatewayService, fakeGateway)
+      const { headers } = await signInTestUser(
+        baseOrigin,
+        `checkout-${row.routeLocale}@example.com`
+      )
+      const checkoutPath =
+        row.routeLocale === 'es'
+          ? urlFor.post('billing_checkouts.store').url
+          : urlFor.post('localized.billing_checkouts.store', { locale: row.routeLocale }).url
+
+      const res = await fetch(`${baseOrigin}${checkoutPath}`, {
+        method: 'POST',
+        headers: { ...headers, 'Content-Type': 'application/json', 'X-Inertia': 'true' },
+        body: JSON.stringify({ plan: 'once' }),
+        redirect: 'manual',
+      })
+
+      assert.equal(res.status, 409)
+      assert.lengthOf(fakeGateway.checkouts, 1)
+      assert.equal(fakeGateway.checkouts[0].request.locale, row.polarLocale)
+      assert.isTrue(fakeGateway.checkouts[0].request.successUrl.endsWith(row.expectedPath))
+    })
+
+  test('allows an active Annual subscriber to check out the Lifetime unlock', async ({
+    assert,
+    swap,
+  }) => {
+    const fakeGateway = new FakePolarGatewayService()
+    // Swap wraps the external Polar HTTP API
+    swap(PolarGatewayService, fakeGateway)
+    const { user, headers } = await signInTestUser(baseOrigin, 'annual-to-once@example.com')
+    await grantProAnnual(user)
+
+    const res = await fetch(`${baseOrigin}${urlFor.post('billing_checkouts.store').url}`, {
+      method: 'POST',
+      headers: { ...headers, 'Content-Type': 'application/json', 'X-Inertia': 'true' },
+      body: JSON.stringify({ plan: 'once' }),
+      redirect: 'manual',
+    })
+
+    assert.equal(res.status, 409)
+    assert.lengthOf(fakeGateway.checkouts, 1)
+    assert.equal(fakeGateway.checkouts[0].request.productId, billingConfig.products.once)
+  })
+
+  test('prevents an active Annual subscriber from buying Annual again', async ({
+    assert,
+    swap,
+  }) => {
+    const fakeGateway = new FakePolarGatewayService()
+    // Swap wraps the external Polar HTTP API
+    swap(PolarGatewayService, fakeGateway)
+    const { user, headers } = await signInTestUser(baseOrigin, 'dup-annual@example.com')
+    await grantProAnnual(user)
+
+    const res = await fetch(`${baseOrigin}${urlFor.post('billing_checkouts.store').url}`, {
+      method: 'POST',
+      headers: { ...headers, 'Content-Type': 'application/json' },
+      body: JSON.stringify({ plan: 'annual' }),
+      redirect: 'manual',
+    })
+
+    assert.equal(res.status, 302)
+    assert.lengthOf(fakeGateway.checkouts, 0)
+  })
+
+  test('prevents an active Lifetime holder from buying any plan again', async ({
+    assert,
+    swap,
+  }) => {
+    const fakeGateway = new FakePolarGatewayService()
+    // Swap wraps the external Polar HTTP API
+    swap(PolarGatewayService, fakeGateway)
+    const { user, headers } = await signInTestUser(baseOrigin, 'dup-lifetime@example.com')
+    await grantProLifetime(user)
+
+    const res = await fetch(`${baseOrigin}${urlFor.post('billing_checkouts.store').url}`, {
+      method: 'POST',
+      headers: { ...headers, 'Content-Type': 'application/json' },
+      body: JSON.stringify({ plan: 'once' }),
+      redirect: 'manual',
+    })
+
+    assert.equal(res.status, 302)
+    assert.lengthOf(fakeGateway.checkouts, 0)
+  })
+
+  test('returns 503 JSON with localized message when the Polar checkout API is unavailable', async ({
+    assert,
+    swap,
+  }) => {
+    const fakeGateway = new FakePolarGatewayService()
+    fakeGateway.shouldFail = true
+    // Swap wraps the external Polar HTTP API
+    swap(PolarGatewayService, fakeGateway)
+    const { headers } = await signInTestUser(baseOrigin, 'gateway-down@example.com')
+
+    const res = await fetch(`${baseOrigin}${urlFor.post('billing_checkouts.store').url}`, {
+      method: 'POST',
+      headers: { ...headers, 'Content-Type': 'application/json' },
+      body: JSON.stringify({ plan: 'once' }),
+    })
+
+    assert.equal(res.status, 503)
+    const body = (await res.json()) as { code: string; message: string }
+    assert.equal(body.code, 'E_BILLING_UNAVAILABLE')
+    assert.notInclude(body.message.toLowerCase(), 'polar')
+    assert.notInclude(body.message.toLowerCase(), 'configured')
+  })
+
+  test('does not expose internal configuration details when a Polar product ID is unset', async ({
+    assert,
+  }) => {
+    billingConfig.products.once = undefined
+    const { headers } = await signInTestUser(baseOrigin, 'missing-product@example.com')
+
+    const res = await fetch(
+      `${baseOrigin}${urlFor.post('localized.billing_checkouts.store', { locale: 'en' }).url}`,
+      {
+        method: 'POST',
+        headers: { ...headers, 'Content-Type': 'application/json' },
+        body: JSON.stringify({ plan: 'once' }),
+      }
+    )
+
+    assert.equal(res.status, 503)
+    const body = (await res.json()) as { code: string; message: string }
+    assert.equal(body.code, 'E_BILLING_UNAVAILABLE')
+    assert.notInclude(body.message.toLowerCase(), 'polar')
+    assert.notInclude(body.message.toLowerCase(), 'configured')
+  })
+
+  test('flashes a localized error and redirects back for Inertia checkout outages', async ({
+    assert,
+    swap,
+  }) => {
+    const fakeGateway = new FakePolarGatewayService()
+    fakeGateway.shouldFail = true
+    // Swap wraps the external Polar HTTP API
+    swap(PolarGatewayService, fakeGateway)
+    const { headers } = await signInTestUser(baseOrigin, 'inertia-down@example.com')
+    const referer = `${baseOrigin}${urlFor('localized.zines.index', { locale: 'en' })}`
+
+    const res = await fetch(
+      `${baseOrigin}${urlFor.post('localized.billing_checkouts.store', { locale: 'en' }).url}`,
+      {
+        method: 'POST',
+        headers: {
+          ...headers,
+          'Content-Type': 'application/json',
+          'X-Inertia': 'true',
+          'Referer': referer,
+        },
+        body: JSON.stringify({ plan: 'annual' }),
+        redirect: 'manual',
+      }
+    )
+
+    assert.equal(res.status, 302)
+    assert.equal(res.headers.get('location'), referer)
+
+    const updatedCookies = new Map(
+      headers.Cookie.split('; ').map((pair) => {
+        const eq = pair.indexOf('=')
+        return [pair.slice(0, eq), pair.slice(eq + 1)] as const
+      })
+    )
+    for (const raw of res.headers.getSetCookie()) {
+      const [pair] = raw.split(';')
+      const eq = pair.indexOf('=')
+      if (eq > 0) {
+        updatedCookies.set(pair.slice(0, eq).trim(), pair.slice(eq + 1).trim())
+      }
+    }
+
+    const followRes = await fetch(referer, {
+      headers: {
+        Cookie: [...updatedCookies.entries()].map(([k, v]) => `${k}=${v}`).join('; '),
+        Accept: 'text/html',
+      },
+    })
+    assert.equal(followRes.status, 200)
+    const page = extractInertiaPageFromHtml<ZinesIndexTestProps>(await followRes.text())
+    assert.equal(
+      page.flash?.error,
+      'Billing is temporarily unavailable. Please try again in a moment.'
+    )
+  })
+
+  test('redirects back without calling Polar when a free user opens the billing portal', async ({
+    assert,
+    swap,
+  }) => {
+    const fakeGateway = new FakePolarGatewayService()
+    // Swap wraps the external Polar HTTP API
+    swap(PolarGatewayService, fakeGateway)
+    const { headers } = await signInTestUser(baseOrigin, 'portal-free@example.com')
+
+    const res = await fetch(`${baseOrigin}${urlFor.post('billing_portal_sessions.store').url}`, {
+      method: 'POST',
+      headers,
+      redirect: 'manual',
+    })
+
+    assert.equal(res.status, 302)
+    assert.lengthOf(fakeGateway.portalSessions, 0)
+  })
+
+  test('creates a Polar customer portal session for a Polar subscriber', async ({
+    assert,
+    swap,
+  }) => {
+    const fakeGateway = new FakePolarGatewayService()
+    // Swap wraps the external Polar HTTP API
+    swap(PolarGatewayService, fakeGateway)
+    const { user, headers } = await signInTestUser(baseOrigin, 'portal-pro@example.com')
+    await grantProAnnual(user)
+
+    const res = await fetch(`${baseOrigin}${urlFor.post('billing_portal_sessions.store').url}`, {
+      method: 'POST',
+      headers: { ...headers, 'X-Inertia': 'true' },
+      redirect: 'manual',
+    })
+
+    assert.equal(res.status, 409)
+    assert.lengthOf(fakeGateway.portalSessions, 1)
+    assert.equal(fakeGateway.portalSessions[0].request.externalCustomerId, String(user.id))
+    assert.equal(
+      res.headers.get('x-inertia-location'),
+      fakeGateway.portalSessions[0].response.customerPortalUrl
+    )
+  })
+
+  test('forwards BCP 47 locale "{polarLocale}" and localized returnUrl for "{routeLocale}" portal')
+    .with([
+      { routeLocale: 'es' as const, polarLocale: 'es', expectedPath: '/zines' },
+      { routeLocale: 'en' as const, polarLocale: 'en', expectedPath: '/en/zines' },
+      { routeLocale: 'fr' as const, polarLocale: 'fr', expectedPath: '/fr/zines' },
+      { routeLocale: 'pt-br' as const, polarLocale: 'pt-BR', expectedPath: '/pt-br/zines' },
+    ])
+    .run(async ({ assert, swap }, row) => {
+      const fakeGateway = new FakePolarGatewayService()
+      // Swap wraps the external Polar HTTP API
+      swap(PolarGatewayService, fakeGateway)
+      const { user, headers } = await signInTestUser(
+        baseOrigin,
+        `portal-${row.routeLocale}@example.com`
+      )
+      await grantProAnnual(user)
+      const portalPath =
+        row.routeLocale === 'es'
+          ? urlFor.post('billing_portal_sessions.store').url
+          : urlFor.post('localized.billing_portal_sessions.store', { locale: row.routeLocale }).url
+
+      const res = await fetch(`${baseOrigin}${portalPath}`, {
+        method: 'POST',
+        headers: { ...headers, 'X-Inertia': 'true' },
+        redirect: 'manual',
+      })
+
+      assert.equal(res.status, 409)
+      assert.lengthOf(fakeGateway.portalSessions, 1)
+      assert.equal(fakeGateway.portalSessions[0].request.locale, row.polarLocale)
+      assert.isTrue(fakeGateway.portalSessions[0].request.returnUrl.endsWith(row.expectedPath))
+      assert.equal(
+        new URL(res.headers.get('x-inertia-location') ?? '').searchParams.get('locale'),
+        row.polarLocale
+      )
+    })
+
+  test('returns 503 JSON when the Polar customer portal API is unavailable', async ({
+    assert,
+    swap,
+  }) => {
+    const fakeGateway = new FakePolarGatewayService()
+    fakeGateway.shouldFail = true
+    // Swap wraps the external Polar HTTP API
+    swap(PolarGatewayService, fakeGateway)
+    const { user, headers } = await signInTestUser(baseOrigin, 'portal-down-json@example.com')
+    await grantProAnnual(user)
+
+    const res = await fetch(`${baseOrigin}${urlFor.post('billing_portal_sessions.store').url}`, {
+      method: 'POST',
+      headers,
+    })
+
+    assert.equal(res.status, 503)
+    const body = (await res.json()) as { code: string; message: string }
+    assert.equal(body.code, 'E_BILLING_UNAVAILABLE')
+    assert.notInclude(body.message.toLowerCase(), 'polar')
+  })
+
+  test('redirects back for Inertia callers when the Polar customer portal API is unavailable', async ({
+    assert,
+    swap,
+  }) => {
+    const fakeGateway = new FakePolarGatewayService()
+    fakeGateway.shouldFail = true
+    // Swap wraps the external Polar HTTP API
+    swap(PolarGatewayService, fakeGateway)
+    const { user, headers } = await signInTestUser(baseOrigin, 'portal-down-inertia@example.com')
+    await grantProAnnual(user)
+    const referer = `${baseOrigin}${urlFor('localized.zines.index', { locale: 'en' })}`
+
+    const res = await fetch(
+      `${baseOrigin}${urlFor.post('localized.billing_portal_sessions.store', { locale: 'en' }).url}`,
+      {
+        method: 'POST',
+        headers: { ...headers, 'X-Inertia': 'true', 'Referer': referer },
+        redirect: 'manual',
+      }
+    )
+
+    assert.equal(res.status, 302)
+    assert.equal(res.headers.get('location'), referer)
+  })
+})
+
+test.group('Polar.sh webhooks and entitlement sync', (group) => {
+  group.each.setup(() => testUtils.db().truncate())
+  group.each.setup(() => () => limiter.clear(['memory']))
+  group.each.setup(() => {
+    const originalWebhookSecret = billingConfig.webhookSecret
+    return () => {
+      billingConfig.webhookSecret = originalWebhookSecret
+    }
+  })
+
+  test('rejects unsigned webhook requests with 403 without CSRF blocking', async ({ assert }) => {
+    const res = await fetch(`${baseOrigin}${urlFor.post('receive_polar_webhook').url}`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ type: 'order.paid', data: {} }),
+    })
+
+    assert.equal(res.status, 403)
+    const body = (await res.json()) as { code: string; message: string }
+    assert.equal(body.code, 'E_INVALID_WEBHOOK_SIGNATURE')
+    assert.equal(body.message, 'Invalid webhook signature')
+  })
+
+  test('returns a generic 403 message when POLAR_WEBHOOK_SECRET is not configured', async ({
+    assert,
+  }) => {
+    billingConfig.webhookSecret = undefined
+
+    const res = await fetch(`${baseOrigin}${urlFor.post('receive_polar_webhook').url}`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ type: 'order.paid', data: {} }),
+    })
+
+    assert.equal(res.status, 403)
+    const body = (await res.json()) as { code: string; message: string }
+    assert.equal(body.code, 'E_INVALID_WEBHOOK_SIGNATURE')
+    assert.equal(body.message, 'Invalid webhook signature')
+    assert.notInclude(body.message.toLowerCase(), 'configured')
+  })
+
+  test('rejects tampered webhook payloads with 403', async ({ assert }) => {
+    const originalBody = JSON.stringify({ type: 'order.paid', data: { id: 'ord_1' } })
+    const headers = signPolarWebhookRequest(originalBody)
+
+    const res = await fetch(`${baseOrigin}${urlFor.post('receive_polar_webhook').url}`, {
+      method: 'POST',
+      headers,
+      body: JSON.stringify({ type: 'order.paid', data: { id: 'ord_tampered' } }),
+    })
+
+    assert.equal(res.status, 403)
+  })
+
+  test('rejects webhook signatures older than the 5-minute replay window', async ({ assert }) => {
+    const rawBody = JSON.stringify({ type: 'order.paid', data: { id: 'ord_stale' } })
+    const staleTimestamp = Math.floor(Date.now() / 1000) - 600
+    const headers = signPolarWebhookRequest(rawBody, { timestampSeconds: staleTimestamp })
+
+    const res = await fetch(`${baseOrigin}${urlFor.post('receive_polar_webhook').url}`, {
+      method: 'POST',
+      headers,
+      body: rawBody,
+    })
+
+    assert.equal(res.status, 403)
+  })
+
+  test('rejects signed webhook envelopes whose data field is an array', async ({ assert }) => {
+    const rawBody = JSON.stringify({ type: 'order.paid', data: ['not', 'an', 'object'] })
+
+    const res = await fetch(`${baseOrigin}${urlFor.post('receive_polar_webhook').url}`, {
+      method: 'POST',
+      headers: signPolarWebhookRequest(rawBody),
+      body: rawBody,
+    })
+
+    assert.equal(res.status, 403)
+    const body = (await res.json()) as { code: string; message: string }
+    assert.equal(body.code, 'E_INVALID_WEBHOOK_SIGNATURE')
+    assert.equal(body.message, 'Invalid webhook signature')
+  })
+
+  test('ignores signed webhook payloads with invalid {label} field types without 500 or DB writes')
+    .with([
+      {
+        label: 'order.paid',
+        payload: {
+          type: 'order.paid',
+          data: { id: 12345, product_id: 'prod_once', customer: { external_id: 99 } },
+        },
+      },
+      {
+        label: 'subscription.active',
+        payload: {
+          type: 'subscription.active',
+          data: {
+            id: 'sub_bad_type',
+            product_id: 'prod_annual',
+            cancel_at_period_end: 'not-a-boolean',
+          },
+        },
+      },
+    ])
+    .run(async ({ assert, db }, row) => {
+      const rawBody = JSON.stringify(row.payload)
+
+      const res = await fetch(`${baseOrigin}${urlFor.post('receive_polar_webhook').url}`, {
+        method: 'POST',
+        headers: signPolarWebhookRequest(rawBody),
+        body: rawBody,
+      })
+
+      assert.equal(res.status, 202)
+      assert.deepEqual(await res.json(), { received: true, applied: false })
+      await db.assertCount('billing_webhook_events', 0)
+      await db.assertCount('user_entitlements', 0)
+    })
+
+  test('grants Lifetime Pro on signed order.paid for the one-time product and unlocks Pro quota', async ({
+    assert,
+  }) => {
+    const fakePostHog = useFakePostHog()
+    const { user, headers: userHeaders } = await signInTestUser(
+      baseOrigin,
+      'once-buyer@example.com'
+    )
+    fakePostHog.events = []
+
+    const rawBody = JSON.stringify({
+      type: 'order.paid',
+      data: {
+        id: 'ord_lifetime_1',
+        status: 'paid',
+        billing_reason: 'purchase',
+        customer_id: 'cst_lifetime_1',
+        product_id: billingConfig.products.once,
+        subscription_id: null,
+        customer: {
+          id: 'cst_lifetime_1',
+          email: user.email,
+          external_id: String(user.id),
+        },
+      },
+    })
+
+    const webhookRes = await fetch(`${baseOrigin}${urlFor.post('receive_polar_webhook').url}`, {
+      method: 'POST',
+      headers: signPolarWebhookRequest(rawBody),
+      body: rawBody,
+    })
+
+    assert.equal(webhookRes.status, 202)
+    assert.deepEqual(await webhookRes.json(), { received: true, applied: true })
+
+    const indexRes = await fetch(
+      `${baseOrigin}${urlFor('localized.zines.index', { locale: 'en' })}`,
+      {
+        headers: { Cookie: userHeaders.Cookie, Accept: 'text/html' },
+      }
+    )
+    const page = extractInertiaPageFromHtml<ZinesIndexTestProps>(await indexRes.text())
+    assert.equal(page.props.plan?.plan, 'pro')
+    assert.equal(page.props.plan?.billingKind, 'lifetime')
+    assert.equal(page.props.plan?.maxZines, 200)
+    assert.isTrue(
+      fakePostHog.events.some(
+        (event) => event.event === 'plan_upgraded' && event.properties?.billing_kind === 'lifetime'
+      )
+    )
+  })
+
+  test('accepts legacy UTF-8 Polar webhook signatures', async ({ assert }) => {
+    const { user } = await signInTestUser(baseOrigin, 'legacy-sig@example.com')
+    const rawBody = JSON.stringify({
+      type: 'order.paid',
+      data: {
+        id: 'ord_legacy_1',
+        status: 'paid',
+        product_id: billingConfig.products.once,
+        customer_id: 'cst_legacy_1',
+        customer: { external_id: String(user.id) },
+      },
+    })
+
+    const res = await fetch(`${baseOrigin}${urlFor.post('receive_polar_webhook').url}`, {
+      method: 'POST',
+      headers: signPolarWebhookRequest(rawBody, { mode: 'legacy' }),
+      body: rawBody,
+    })
+
+    assert.equal(res.status, 202)
+    const entitlement = await UserEntitlement.forUser(user.id)
+    assert.equal(entitlement?.billingKind, BillingKind.LIFETIME)
+    assert.isTrue(entitlement?.hasActivePro())
+  })
+
+  test('processes duplicate webhook deliveries idempotently without re-applying', async ({
+    assert,
+    db,
+  }) => {
+    const fakePostHog = useFakePostHog()
+    const { user } = await signInTestUser(baseOrigin, 'idempotent@example.com')
+    fakePostHog.events = []
+
+    const rawBody = JSON.stringify({
+      type: 'order.paid',
+      data: {
+        id: 'ord_dup_1',
+        status: 'paid',
+        product_id: billingConfig.products.once,
+        customer_id: 'cst_dup_1',
+        customer: { external_id: String(user.id) },
+      },
+    })
+    const webhookHeaders = signPolarWebhookRequest(rawBody, { webhookId: 'msg_same_delivery_1' })
+
+    const firstRes = await fetch(`${baseOrigin}${urlFor.post('receive_polar_webhook').url}`, {
+      method: 'POST',
+      headers: webhookHeaders,
+      body: rawBody,
+    })
+    const secondRes = await fetch(`${baseOrigin}${urlFor.post('receive_polar_webhook').url}`, {
+      method: 'POST',
+      headers: webhookHeaders,
+      body: rawBody,
+    })
+
+    assert.equal(firstRes.status, 202)
+    assert.deepEqual(await firstRes.json(), { received: true, applied: true })
+    assert.equal(secondRes.status, 202)
+    assert.deepEqual(await secondRes.json(), { received: true, applied: false })
+    await db.assertCount('billing_webhook_events', 1)
+    assert.lengthOf(
+      fakePostHog.events.filter((event) => event.event === 'plan_upgraded'),
+      1
+    )
+  })
+
+  test('propagates user_entitlements unique constraint conflicts as 500 instead of swallowing them as duplicates', async ({
+    assert,
+    db,
+  }) => {
+    const first = await signInTestUser(baseOrigin, 'owner-order@example.com')
+    const second = await signInTestUser(baseOrigin, 'conflict-order@example.com')
+    const existing = await grantProLifetime(first.user)
+    existing.providerOrderId = 'ord_shared_conflict'
+    await existing.save()
+
+    const rawBody = JSON.stringify({
+      type: 'order.paid',
+      data: {
+        id: 'ord_shared_conflict',
+        status: 'paid',
+        product_id: billingConfig.products.once,
+        customer_id: 'cst_conflict_user',
+        customer: { external_id: String(second.user.id) },
+      },
+    })
+
+    const res = await fetch(`${baseOrigin}${urlFor.post('receive_polar_webhook').url}`, {
+      method: 'POST',
+      headers: signPolarWebhookRequest(rawBody, { webhookId: 'msg_entitlement_conflict_1' }),
+      body: rawBody,
+    })
+
+    assert.equal(res.status, 500)
+    await db.assertCount('billing_webhook_events', 0)
+    assert.isNull(await UserEntitlement.forUser(second.user.id))
+  })
+
+  test('ignores order.paid for {label}')
+    .with([
+      { label: 'unknown products', productKey: 'unknown' as const },
+      { label: 'annual subscription orders', productKey: 'annual' as const },
+    ])
+    .run(async ({ assert }, row) => {
+      const { user } = await signInTestUser(baseOrigin, `ignored-${row.productKey}@example.com`)
+      const productId =
+        row.productKey === 'annual' ? billingConfig.products.annual : 'prod_unrelated'
+      const rawBody = JSON.stringify({
+        type: 'order.paid',
+        data: {
+          id: `ord_ignore_${row.productKey}`,
+          status: 'paid',
+          product_id: productId,
+          customer: { external_id: String(user.id) },
+        },
+      })
+
+      const res = await fetch(`${baseOrigin}${urlFor.post('receive_polar_webhook').url}`, {
+        method: 'POST',
+        headers: signPolarWebhookRequest(rawBody),
+        body: rawBody,
+      })
+
+      assert.equal(res.status, 202)
+      assert.deepEqual(await res.json(), { received: true, applied: false })
+      assert.isNull(await UserEntitlement.forUser(user.id))
+    })
+
+  test('grants Annual Pro on subscription.active and records plan_upgraded', async ({ assert }) => {
+    const fakePostHog = useFakePostHog()
+    const { user } = await signInTestUser(baseOrigin, 'sub-active@example.com')
+    fakePostHog.events = []
+    const periodEndIso = DateTime.now().plus({ days: 365 }).toISO()!
+
+    const rawBody = JSON.stringify({
+      type: 'subscription.active',
+      data: {
+        id: 'sub_annual_active',
+        status: 'active',
+        customer_id: 'cst_sub_active',
+        product_id: billingConfig.products.annual,
+        current_period_end: periodEndIso,
+        cancel_at_period_end: false,
+        customer: { id: 'cst_sub_active', external_id: String(user.id) },
+      },
+    })
+
+    const res = await fetch(`${baseOrigin}${urlFor.post('receive_polar_webhook').url}`, {
+      method: 'POST',
+      headers: signPolarWebhookRequest(rawBody),
+      body: rawBody,
+    })
+
+    assert.equal(res.status, 202)
+    assert.deepEqual(await res.json(), { received: true, applied: true })
+    const entitlement = await UserEntitlement.forUser(user.id)
+    assert.equal(entitlement?.plan, UserPlan.PRO)
+    assert.equal(entitlement?.billingKind, BillingKind.ANNUAL)
+    assert.equal(entitlement?.status, EntitlementStatus.ACTIVE)
+    assert.isFalse(entitlement?.cancelAtPeriodEnd)
+    assert.isTrue(entitlement?.hasActivePro())
+    assert.isTrue(
+      fakePostHog.events.some(
+        (event) => event.event === 'plan_upgraded' && event.properties?.billing_kind === 'annual'
+      )
+    )
+  })
+
+  test('marks Annual Pro canceled on subscription.canceled while keeping Pro active until period end', async ({
+    assert,
+  }) => {
+    const { user } = await signInTestUser(baseOrigin, 'sub-canceled@example.com')
+    const seeded = await grantProAnnual(user)
+    seeded.providerSubscriptionId = 'sub_annual_cancel'
+    await seeded.save()
+    const periodEndIso = DateTime.now().plus({ days: 30 }).toISO()!
+
+    const rawBody = JSON.stringify({
+      type: 'subscription.canceled',
+      data: {
+        id: 'sub_annual_cancel',
+        status: 'canceled',
+        customer_id: 'cst_sub_cancel',
+        product_id: billingConfig.products.annual,
+        current_period_end: periodEndIso,
+        cancel_at_period_end: true,
+        customer: { id: 'cst_sub_cancel', external_id: String(user.id) },
+      },
+    })
+
+    const res = await fetch(`${baseOrigin}${urlFor.post('receive_polar_webhook').url}`, {
+      method: 'POST',
+      headers: signPolarWebhookRequest(rawBody),
+      body: rawBody,
+    })
+
+    assert.equal(res.status, 202)
+    const entitlement = await UserEntitlement.forUser(user.id)
+    assert.equal(entitlement?.status, EntitlementStatus.CANCELED)
+    assert.isTrue(entitlement?.cancelAtPeriodEnd)
+    assert.isTrue(entitlement?.hasActivePro())
+  })
+
+  test('restores active status and clears cancelAtPeriodEnd on subscription.uncanceled', async ({
+    assert,
+  }) => {
+    const { user } = await signInTestUser(baseOrigin, 'sub-uncanceled@example.com')
+    const seeded = await grantCanceledAnnualInGracePeriod(user)
+    seeded.providerSubscriptionId = 'sub_annual_uncancel'
+    await seeded.save()
+    const periodEndIso = DateTime.now().plus({ days: 30 }).toISO()!
+
+    const rawBody = JSON.stringify({
+      type: 'subscription.uncanceled',
+      data: {
+        id: 'sub_annual_uncancel',
+        status: 'active',
+        customer_id: 'cst_sub_uncancel',
+        product_id: billingConfig.products.annual,
+        current_period_end: periodEndIso,
+        cancel_at_period_end: false,
+        customer: { id: 'cst_sub_uncancel', external_id: String(user.id) },
+      },
+    })
+
+    const res = await fetch(`${baseOrigin}${urlFor.post('receive_polar_webhook').url}`, {
+      method: 'POST',
+      headers: signPolarWebhookRequest(rawBody),
+      body: rawBody,
+    })
+
+    assert.equal(res.status, 202)
+    const entitlement = await UserEntitlement.forUser(user.id)
+    assert.equal(entitlement?.status, EntitlementStatus.ACTIVE)
+    assert.isFalse(entitlement?.cancelAtPeriodEnd)
+    assert.isTrue(entitlement?.hasActivePro())
+  })
+
+  test('revokes Annual Pro on subscription.revoked and records plan_revoked', async ({
+    assert,
+  }) => {
+    const fakePostHog = useFakePostHog()
+    const { user } = await signInTestUser(baseOrigin, 'sub-revoked@example.com')
+    const seeded = await grantProAnnual(user)
+    seeded.providerSubscriptionId = 'sub_annual_revoke'
+    await seeded.save()
+    fakePostHog.events = []
+
+    const rawBody = JSON.stringify({
+      type: 'subscription.revoked',
+      data: {
+        id: 'sub_annual_revoke',
+        status: 'revoked',
+        customer_id: 'cst_sub_revoke',
+        product_id: billingConfig.products.annual,
+        current_period_end: DateTime.now().plus({ days: 20 }).toISO()!,
+        cancel_at_period_end: false,
+        customer: { id: 'cst_sub_revoke', external_id: String(user.id) },
+      },
+    })
+
+    const res = await fetch(`${baseOrigin}${urlFor.post('receive_polar_webhook').url}`, {
+      method: 'POST',
+      headers: signPolarWebhookRequest(rawBody),
+      body: rawBody,
+    })
+
+    assert.equal(res.status, 202)
+    const entitlement = await UserEntitlement.forUser(user.id)
+    assert.equal(entitlement?.status, EntitlementStatus.EXPIRED)
+    assert.isFalse(entitlement?.hasActivePro())
+    assert.isTrue(
+      fakePostHog.events.some(
+        (event) => event.event === 'plan_revoked' && event.properties?.billing_kind === 'annual'
+      )
+    )
+  })
+
+  test('advances currentPeriodEnd on subscription.updated renewal', async ({ assert }) => {
+    const { user } = await signInTestUser(baseOrigin, 'sub-renew@example.com')
+    const seeded = await grantProAnnual(user, {
+      currentPeriodEnd: DateTime.now().plus({ days: 5 }),
+    })
+    seeded.providerSubscriptionId = 'sub_annual_renew'
+    await seeded.save()
+    const renewedEnd = DateTime.now().plus({ days: 370 }).startOf('second')
+
+    const rawBody = JSON.stringify({
+      type: 'subscription.updated',
+      data: {
+        id: 'sub_annual_renew',
+        status: 'active',
+        customer_id: 'cst_sub_renew',
+        product_id: billingConfig.products.annual,
+        current_period_end: renewedEnd.toISO(),
+        cancel_at_period_end: false,
+        customer: { id: 'cst_sub_renew', external_id: String(user.id) },
+      },
+    })
+
+    const res = await fetch(`${baseOrigin}${urlFor.post('receive_polar_webhook').url}`, {
+      method: 'POST',
+      headers: signPolarWebhookRequest(rawBody),
+      body: rawBody,
+    })
+
+    assert.equal(res.status, 202)
+    const entitlement = await UserEntitlement.forUser(user.id)
+    assert.equal(entitlement?.status, EntitlementStatus.ACTIVE)
+    assert.equal(entitlement?.currentPeriodEnd?.toSeconds(), renewedEnd.toSeconds())
+    assert.isTrue(entitlement?.hasActivePro())
+  })
+
+  test('maps subscription.updated remoteStatus "{remoteStatus}" to status "{expectedStatus}"')
+    .with([
+      { remoteStatus: 'active', expectedStatus: EntitlementStatus.ACTIVE, expectedPro: true },
+      { remoteStatus: 'trialing', expectedStatus: EntitlementStatus.ACTIVE, expectedPro: true },
+      { remoteStatus: 'canceled', expectedStatus: EntitlementStatus.CANCELED, expectedPro: true },
+      { remoteStatus: 'revoked', expectedStatus: EntitlementStatus.EXPIRED, expectedPro: false },
+      { remoteStatus: 'unpaid', expectedStatus: EntitlementStatus.EXPIRED, expectedPro: false },
+      {
+        remoteStatus: 'incomplete_expired',
+        expectedStatus: EntitlementStatus.EXPIRED,
+        expectedPro: false,
+      },
+    ])
+    .run(async ({ assert }, row) => {
+      const { user } = await signInTestUser(baseOrigin, `sub-upd-${row.remoteStatus}@example.com`)
+      const seeded = await grantProAnnual(user)
+      seeded.providerSubscriptionId = `sub_upd_${row.remoteStatus}`
+      await seeded.save()
+
+      const rawBody = JSON.stringify({
+        type: 'subscription.updated',
+        data: {
+          id: `sub_upd_${row.remoteStatus}`,
+          status: row.remoteStatus,
+          customer_id: `cst_${row.remoteStatus}`,
+          product_id: billingConfig.products.annual,
+          current_period_end: DateTime.now().plus({ days: 60 }).toISO(),
+          cancel_at_period_end: row.remoteStatus === 'canceled',
+          customer: { id: `cst_${row.remoteStatus}`, external_id: String(user.id) },
+        },
+      })
+
+      const res = await fetch(`${baseOrigin}${urlFor.post('receive_polar_webhook').url}`, {
+        method: 'POST',
+        headers: signPolarWebhookRequest(rawBody),
+        body: rawBody,
+      })
+
+      assert.equal(res.status, 202)
+      const entitlement = await UserEntitlement.forUser(user.id)
+      assert.equal(entitlement?.status, row.expectedStatus)
+      assert.equal(entitlement?.hasActivePro(), row.expectedPro)
+    })
+
+  test('resolves user by providerSubscriptionId when customer.external_id is omitted', async ({
+    assert,
+  }) => {
+    const { user } = await signInTestUser(baseOrigin, 'fallback-sub@example.com')
+    const seeded = await grantProAnnual(user)
+    seeded.providerSubscriptionId = 'sub_fallback_lookup'
+    await seeded.save()
+
+    const rawBody = JSON.stringify({
+      type: 'subscription.canceled',
+      data: {
+        id: 'sub_fallback_lookup',
+        status: 'canceled',
+        product_id: billingConfig.products.annual,
+        current_period_end: DateTime.now().plus({ days: 20 }).toISO(),
+        cancel_at_period_end: true,
+      },
+    })
+
+    const res = await fetch(`${baseOrigin}${urlFor.post('receive_polar_webhook').url}`, {
+      method: 'POST',
+      headers: signPolarWebhookRequest(rawBody),
+      body: rawBody,
+    })
+
+    assert.equal(res.status, 202)
+    assert.deepEqual(await res.json(), { received: true, applied: true })
+    const entitlement = await UserEntitlement.forUser(user.id)
+    assert.equal(entitlement?.status, EntitlementStatus.CANCELED)
+    assert.isTrue(entitlement?.cancelAtPeriodEnd)
+  })
+
+  test('resolves user by providerOrderId when customer.external_id is omitted', async ({
+    assert,
+  }) => {
+    const { user } = await signInTestUser(baseOrigin, 'fallback-order@example.com')
+    const seeded = await grantProLifetime(user)
+    seeded.providerOrderId = 'ord_fallback_lookup'
+    await seeded.save()
+
+    const rawBody = JSON.stringify({
+      type: 'order.refunded',
+      data: {
+        id: 'ord_fallback_lookup',
+        status: 'refunded',
+        product_id: billingConfig.products.once,
+      },
+    })
+
+    const res = await fetch(`${baseOrigin}${urlFor.post('receive_polar_webhook').url}`, {
+      method: 'POST',
+      headers: signPolarWebhookRequest(rawBody),
+      body: rawBody,
+    })
+
+    assert.equal(res.status, 202)
+    assert.deepEqual(await res.json(), { received: true, applied: true })
+    const entitlement = await UserEntitlement.forUser(user.id)
+    assert.isFalse(entitlement?.hasActivePro())
+  })
+
+  test('resolves user by providerCustomerId when external_id and subscription match are absent', async ({
+    assert,
+  }) => {
+    const { user } = await signInTestUser(baseOrigin, 'fallback-customer@example.com')
+    const seeded = await grantProAnnual(user)
+    seeded.providerCustomerId = 'cst_fallback_lookup'
+    await seeded.save()
+
+    const rawBody = JSON.stringify({
+      type: 'subscription.active',
+      data: {
+        id: 'sub_new_after_customer_lookup',
+        status: 'active',
+        customer_id: 'cst_fallback_lookup',
+        product_id: billingConfig.products.annual,
+        current_period_end: DateTime.now().plus({ days: 365 }).toISO(),
+        cancel_at_period_end: false,
+      },
+    })
+
+    const res = await fetch(`${baseOrigin}${urlFor.post('receive_polar_webhook').url}`, {
+      method: 'POST',
+      headers: signPolarWebhookRequest(rawBody),
+      body: rawBody,
+    })
+
+    assert.equal(res.status, 202)
+    assert.deepEqual(await res.json(), { received: true, applied: true })
+    const entitlement = await UserEntitlement.forUser(user.id)
+    assert.equal(entitlement?.providerSubscriptionId, 'sub_new_after_customer_lookup')
+    assert.isTrue(entitlement?.hasActivePro())
+  })
+
+  test('protects active Lifetime Pro when an older annual subscription is revoked', async ({
+    assert,
+  }) => {
+    const { user } = await signInTestUser(baseOrigin, 'protect-lifetime@example.com')
+    await grantProLifetime(user)
+
+    const revokedBody = JSON.stringify({
+      type: 'subscription.revoked',
+      data: {
+        id: 'sub_old_annual',
+        status: 'revoked',
+        customer_id: 'cst_old',
+        product_id: billingConfig.products.annual,
+        current_period_end: DateTime.now().plus({ days: 5 }).toISO(),
+        cancel_at_period_end: false,
+        customer: { external_id: String(user.id) },
+      },
+    })
+
+    const res = await fetch(`${baseOrigin}${urlFor.post('receive_polar_webhook').url}`, {
+      method: 'POST',
+      headers: signPolarWebhookRequest(revokedBody),
+      body: revokedBody,
+    })
+
+    assert.equal(res.status, 202)
+    assert.deepEqual(await res.json(), { received: true, applied: false })
+
+    const entitlement = await UserEntitlement.forUser(user.id)
+    assert.equal(entitlement?.billingKind, BillingKind.LIFETIME)
+    assert.isTrue(entitlement?.hasActivePro())
+  })
+
+  test('ignores revocation from a previous subscription when a newer annual subscription is active', async ({
+    assert,
+  }) => {
+    const { user } = await signInTestUser(baseOrigin, 'stale-sub@example.com')
+    const entitlement = await grantProAnnual(user)
+    entitlement.providerSubscriptionId = 'sub_newer_active'
+    await entitlement.save()
+
+    const oldRevokedBody = JSON.stringify({
+      type: 'subscription.revoked',
+      data: {
+        id: 'sub_older_replaced',
+        status: 'revoked',
+        customer_id: 'cst_stale',
+        product_id: billingConfig.products.annual,
+        current_period_end: DateTime.now().plus({ days: 5 }).toISO(),
+        cancel_at_period_end: false,
+        customer: { external_id: String(user.id) },
+      },
+    })
+
+    const res = await fetch(`${baseOrigin}${urlFor.post('receive_polar_webhook').url}`, {
+      method: 'POST',
+      headers: signPolarWebhookRequest(oldRevokedBody),
+      body: oldRevokedBody,
+    })
+
+    assert.equal(res.status, 202)
+    assert.deepEqual(await res.json(), { received: true, applied: false })
+
+    const refreshed = await UserEntitlement.forUser(user.id)
+    assert.equal(refreshed?.providerSubscriptionId, 'sub_newer_active')
+    assert.isTrue(refreshed?.hasActivePro())
+  })
+
+  test('preserves Lifetime Pro on partial order.refunded', async ({ assert }) => {
+    const { user } = await signInTestUser(baseOrigin, 'partial-refund@example.com')
+    const entitlement = await grantProLifetime(user)
+    entitlement.providerOrderId = 'ord_partial_refund_1'
+    await entitlement.save()
+
+    const partialBody = JSON.stringify({
+      type: 'order.refunded',
+      data: {
+        id: 'ord_partial_refund_1',
+        status: 'partially_refunded',
+        product_id: billingConfig.products.once,
+        customer: { external_id: String(user.id) },
+      },
+    })
+
+    const res = await fetch(`${baseOrigin}${urlFor.post('receive_polar_webhook').url}`, {
+      method: 'POST',
+      headers: signPolarWebhookRequest(partialBody),
+      body: partialBody,
+    })
+
+    assert.equal(res.status, 202)
+    assert.deepEqual(await res.json(), { received: true, applied: false })
+    const afterPartial = await UserEntitlement.forUser(user.id)
+    assert.isTrue(afterPartial?.hasActivePro())
+  })
+
+  test('revokes Lifetime Pro on full order.refunded', async ({ assert }) => {
+    const { user } = await signInTestUser(baseOrigin, 'full-refund@example.com')
+    const entitlement = await grantProLifetime(user)
+    entitlement.providerOrderId = 'ord_full_refund_1'
+    await entitlement.save()
+
+    const fullBody = JSON.stringify({
+      type: 'order.refunded',
+      data: {
+        id: 'ord_full_refund_1',
+        status: 'refunded',
+        product_id: billingConfig.products.once,
+        customer: { external_id: String(user.id) },
+      },
+    })
+
+    const res = await fetch(`${baseOrigin}${urlFor.post('receive_polar_webhook').url}`, {
+      method: 'POST',
+      headers: signPolarWebhookRequest(fullBody),
+      body: fullBody,
+    })
+
+    assert.equal(res.status, 202)
+    assert.deepEqual(await res.json(), { received: true, applied: true })
+    const afterFull = await UserEntitlement.forUser(user.id)
+    assert.isFalse(afterFull?.hasActivePro())
+  })
+
+  test('acknowledges webhooks for unknown users without creating orphan entitlements', async ({
+    assert,
+    db,
+  }) => {
+    const rawBody = JSON.stringify({
+      type: 'order.paid',
+      data: {
+        id: 'ord_ghost_user',
+        status: 'paid',
+        product_id: billingConfig.products.once,
+        customer: { external_id: '999999' },
+      },
+    })
+
+    const res = await fetch(`${baseOrigin}${urlFor.post('receive_polar_webhook').url}`, {
+      method: 'POST',
+      headers: signPolarWebhookRequest(rawBody),
+      body: rawBody,
+    })
+
+    assert.equal(res.status, 202)
+    assert.deepEqual(await res.json(), { received: true, applied: false })
+    await db.assertCount('user_entitlements', 0)
+  })
+})

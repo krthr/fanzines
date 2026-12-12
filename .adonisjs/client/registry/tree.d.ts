@@ -53,6 +53,13 @@ export interface ApiDefinition {
     show: typeof routes['published_zine_covers.show']
   }
   publishedZineOgImages: typeof routes['published_zine_og_images']
+  billingCheckouts: {
+    store: typeof routes['billing_checkouts.store']
+  }
+  billingPortalSessions: {
+    store: typeof routes['billing_portal_sessions.store']
+  }
+  receivePolarWebhook: typeof routes['receive_polar_webhook']
   adminZinePublications: {
     index: typeof routes['admin_zine_publications.index']
   }
@@ -69,6 +76,12 @@ export interface ApiDefinition {
     zines: {
       index: typeof routes['localized.zines.index']
       edit: typeof routes['localized.zines.edit']
+    }
+    billingCheckouts: {
+      store: typeof routes['localized.billing_checkouts.store']
+    }
+    billingPortalSessions: {
+      store: typeof routes['localized.billing_portal_sessions.store']
     }
     sessions: {
       create: typeof routes['localized.sessions.create']

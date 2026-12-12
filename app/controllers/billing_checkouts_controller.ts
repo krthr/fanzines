@@ -1,0 +1,77 @@
+import { inject } from '@adonisjs/core'
+import type { HttpContext } from '@adonisjs/core/http'
+import app from '@adonisjs/core/services/app'
+import logger from '@adonisjs/core/services/logger'
+import { urlFor } from '@adonisjs/core/services/url_builder'
+import billingConfig from '#config/billing'
+import BillingUnavailableException from '#exceptions/billing_unavailable_exception'
+import UserEntitlement from '#models/user_entitlement'
+import PolarGatewayService from '#services/polar_gateway_service'
+import env from '#start/env'
+import { createBillingCheckoutValidator } from '#validators/billing'
+import { BillingKind } from '#values/billing_kind'
+import { DEFAULT_LOCALE, LOCALE_BY_CODE, type AppLocale } from '#values/locales'
+
+export default class BillingCheckoutsController {
+  @inject()
+  async store(
+    { auth, i18n, inertia, request, response, session }: HttpContext,
+    polarGateway: PolarGatewayService
+  ) {
+    const user = auth.getUserOrFail()
+    const { plan } = await request.validateUsing(createBillingCheckoutValidator)
+
+    const entitlement = await UserEntitlement.forUser(user.id)
+    if (entitlement?.billingKind === BillingKind.LIFETIME && entitlement.hasActivePro()) {
+      session.flash('error', i18n.t('billing.errors.alreadyLifetime'))
+      return response.redirect().back()
+    }
+
+    if (
+      plan === 'annual' &&
+      entitlement?.billingKind === BillingKind.ANNUAL &&
+      entitlement.hasActivePro()
+    ) {
+      session.flash('error', i18n.t('billing.errors.alreadyAnnual'))
+      return response.redirect().back()
+    }
+
+    const productId = billingConfig.products[plan]
+    if (!productId) {
+      logger.error({ plan }, 'Polar product ID is not configured')
+      throw new BillingUnavailableException()
+    }
+
+    const locale: AppLocale =
+      i18n.locale in LOCALE_BY_CODE ? (i18n.locale as AppLocale) : DEFAULT_LOCALE
+    const zinesPath =
+      locale === DEFAULT_LOCALE
+        ? urlFor('zines.index')
+        : urlFor('localized.zines.index', { locale })
+    const successUrl = new URL(`${zinesPath}?checkout=success`, env.get('APP_URL')).toString()
+
+    const checkout = await polarGateway.createCheckout({
+      userId: user.id,
+      email: user.email,
+      name: user.fullName,
+      productId,
+      successUrl,
+      locale: LOCALE_BY_CODE[locale].language,
+    })
+
+    const posthog = await app.container.make('posthog')
+    if (posthog) {
+      posthog.capture({
+        distinctId: String(user.id),
+        event: 'checkout_started',
+        properties: {
+          app: 'fanzines',
+          surface: 'server',
+          plan,
+        },
+      })
+    }
+
+    return inertia.location(checkout.url)
+  }
+}

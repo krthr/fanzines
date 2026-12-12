@@ -1,0 +1,8 @@
+{
+  "errors": {
+    "unavailable": "Los pagos no están disponibles en este momento. Inténtalo de nuevo en unos minutos.",
+    "alreadyLifetime": "Tu cuenta ya tiene acceso Pro de por vida.",
+    "alreadyAnnual": "Ya tienes un plan Pro anual activo. Usa el portal de facturación para gestionarlo.",
+    "noBillingAccount": "Todavía no hay una cuenta de facturación asociada a tu perfil."
+  }
+}

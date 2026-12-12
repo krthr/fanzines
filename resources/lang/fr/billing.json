@@ -1,0 +1,8 @@
+{
+  "errors": {
+    "unavailable": "La facturation est temporairement indisponible. Réessayez dans un instant.",
+    "alreadyLifetime": "Votre compte dispose déjà d’un accès Pro à vie.",
+    "alreadyAnnual": "Vous avez déjà un abonnement Pro annuel actif. Utilisez le portail de facturation pour le gérer.",
+    "noBillingAccount": "Aucun compte de facturation n’est encore associé à votre profil."
+  }
+}

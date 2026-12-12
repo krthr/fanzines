@@ -1,0 +1,8 @@
+{
+  "errors": {
+    "unavailable": "O faturamento está temporariamente indisponível. Tente novamente em instantes.",
+    "alreadyLifetime": "Sua conta já possui acesso Pro vitalício.",
+    "alreadyAnnual": "Você já tem um plano Pro anual ativo. Use o portal de faturamento para gerenciá-lo.",
+    "noBillingAccount": "Ainda não há uma conta de faturamento associada ao seu perfil."
+  }
+}
