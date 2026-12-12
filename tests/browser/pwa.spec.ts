@@ -227,14 +227,15 @@ test.group('Fanzines PWA and offline support', (group) => {
     await waitForAppServiceWorker(page)
 
     await page.reload()
-    await page.assertVisible(page.getByRole('button', { name: 'Log out', exact: true }))
+    await page.assertVisible(page.getByRole('button', { name: 'Account', exact: true }))
 
-    await page.getByRole('button', { name: 'Log out', exact: true }).click()
+    await page.getByRole('button', { name: 'Account', exact: true }).click()
+    await page.getByRole('menuitem', { name: 'Log out', exact: true }).click()
     await page.assertVisible(page.getByRole('link', { name: 'Log in', exact: true }))
 
     await browserContext.setOffline(true)
     await page.reload({ waitUntil: 'domcontentloaded' })
-    await page.assertNotVisible(page.getByRole('button', { name: 'Log out', exact: true }))
+    await page.assertNotVisible(page.getByRole('button', { name: 'Account', exact: true }))
     await page.assertVisible(page.getByRole('heading', { name: "You're offline", exact: true }))
   })
 
@@ -249,7 +250,8 @@ test.group('Fanzines PWA and offline support', (group) => {
     const page = await visit(route('localized.home', { locale: 'en' }))
     await waitForAppServiceWorker(page)
 
-    await page.getByRole('button', { name: 'Log out', exact: true }).click()
+    await page.getByRole('button', { name: 'Account', exact: true }).click()
+    await page.getByRole('menuitem', { name: 'Log out', exact: true }).click()
     await page.assertVisible(page.getByText('You have been logged out.', { exact: true }))
 
     await page.reload()

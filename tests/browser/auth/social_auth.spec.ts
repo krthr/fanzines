@@ -114,7 +114,7 @@ test.group('Google social authentication', (group) => {
     await page.getByRole('button', { name: 'Continue with Google', exact: true }).click()
 
     await page.assertPath(route('localized.home', { locale: 'en' }))
-    await page.assertVisible(page.getByRole('button', { name: 'Log out', exact: true }))
+    await page.assertVisible(page.getByRole('button', { name: 'Account', exact: true }))
   })
 
   test('logs in a returning Google user without creating a duplicate account', async ({
@@ -142,7 +142,7 @@ test.group('Google social authentication', (group) => {
     await page.getByRole('button', { name: 'Continue with Google', exact: true }).click()
 
     await page.assertPath(route('localized.home', { locale: 'en' }))
-    await page.assertVisible(page.getByRole('button', { name: 'Log out', exact: true }))
+    await page.assertVisible(page.getByRole('button', { name: 'Account', exact: true }))
     await db.assertCount('users', 1)
   })
 
@@ -277,7 +277,8 @@ test.group('Google social authentication', (group) => {
     await browserContext.loginAs(user)
 
     const page = await visit(route('localized.home', { locale: 'en' }))
-    await page.getByRole('button', { name: 'Log out', exact: true }).click()
+    await page.getByRole('button', { name: 'Account', exact: true }).click()
+    await page.getByRole('menuitem', { name: 'Log out', exact: true }).click()
 
     await page.assertVisible(page.getByRole('link', { name: 'Log in', exact: true }))
     await page.assertVisible(page.getByText('You have been logged out.', { exact: true }))

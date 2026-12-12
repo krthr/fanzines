@@ -71,7 +71,8 @@ test.group('PostHog auth lifecycle tracking', (group) => {
     await browserContext.loginAs(user)
 
     const page = await visit(route('localized.home', { locale: 'en' }))
-    await page.getByRole('button', { name: 'Log out', exact: true }).click()
+    await page.getByRole('button', { name: 'Account', exact: true }).click()
+    await page.getByRole('menuitem', { name: 'Log out', exact: true }).click()
     await page.assertVisible(page.getByText('You have been logged out.', { exact: true }))
 
     const event = fakePostHog.events.find((entry) => entry.event === 'user_logged_out')

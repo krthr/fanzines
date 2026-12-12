@@ -1,6 +1,48 @@
 import vine from '@vinejs/vine'
+import { CountryCodes } from 'validator/lib/isISO31661Alpha2.js'
+import billingConfig from '#config/billing'
+
+export const proCatalogValidator = vine.create({
+  default: vine.object({
+    currency: vine.enum(Intl.supportedValuesOf('currency')),
+    annual: vine.number({ strict: true }).withoutDecimals().range([1, 99999999]),
+    once: vine.number({ strict: true }).withoutDecimals().range([1, 99999999]),
+  }),
+  markets: vine.array(
+    vine.object({
+      countries: vine
+        .array(vine.enum([...CountryCodes]))
+        .notEmpty()
+        .distinct(),
+      currency: vine.enum(Intl.supportedValuesOf('currency')),
+      annual: vine.number({ strict: true }).withoutDecimals().range([1, 99999999]),
+      once: vine.number({ strict: true }).withoutDecimals().range([1, 99999999]),
+    })
+  ),
+})
+
+export const showProValidator = vine.create({
+  headers: vine.object({
+    'cf-ipcountry': vine.string().optional(),
+  }),
+})
 
 export const createBillingCheckoutValidator = vine.create({
+  headers: vine.object({
+    'cf-ipcountry': vine.string().optional(),
+    'cf-connecting-ip': vine
+      .union([
+        vine.union.if(() => billingConfig.trustCloudflareHeaders, vine.string().ipAddress()),
+        vine.union.else(vine.string()),
+      ])
+      .optional(),
+  }),
+  expectedPrice: vine
+    .object({
+      currency: vine.string().fixedLength(3),
+      amount: vine.number().positive().withoutDecimals(),
+    })
+    .optional(),
   plan: vine.enum(['annual', 'once'] as const),
 })
 

@@ -21,7 +21,7 @@
     "summaryTitle": "Em resumo",
     "summary": {
       "local": "A edição e a exportação acontecem no navegador. Ao salvar na nuvem, você envia o rascunho e as imagens.",
-      "account": "Rascunhos na nuvem são privados. Se você publicar uma cópia, qualquer pessoa com o link poderá ler e imprimir.",
+      "account": "Administradores autorizados podem ver os rascunhos na nuvem. Qualquer pessoa com o link pode ler e imprimir a cópia publicada.",
       "noSelling": "Não vendemos seus dados. Usamos o Google para login e o Polar para pagamentos do Pro."
     },
     "sections": {
@@ -33,12 +33,12 @@
       "editor": {
         "title": "Rascunhos locais e na nuvem",
         "p1": "Você pode editar e exportar arquivos PDF, PNG e .fanzine no dispositivo sem enviar o projeto. Fechar ou recarregar a aba pode apagar alterações não salvas.",
-        "p2": "Ao salvar na nuvem, guardamos o título, o texto, o layout, as imagens e a capa na sua conta para você reabrir o fanzine. As alterações podem ser salvas automaticamente. Salvar não publica o fanzine."
+        "p2": "Ao salvar na nuvem, guardamos o título, o texto, o layout, as imagens e a capa na sua conta para você reabrir o fanzine. As alterações podem ser salvas automaticamente. Salvar não publica o fanzine. Para investigar problemas com os fanzines salvos, administradores autorizados podem consultar os dados da sua conta e a última versão salva do seu fanzine, incluindo textos e imagens ainda não publicados."
       },
       "publishing": {
         "title": "Quem pode ver um fanzine compartilhado",
         "p1": "A publicação cria um link não listado para uma cópia do fanzine. Qualquer pessoa com o link pode abrir e repassar sem fazer login. Pedimos aos buscadores que não o indexem. Redes sociais e aplicativos de mensagens podem mostrar título, descrição, autoria e imagem de prévia.",
-        "p2": "As alterações ficam privadas até você atualizar a publicação. Retirar a publicação desativa o link e mantém a cópia salva. Publicar novamente pode reativar o mesmo link. Não podemos apagar cópias ou prévias salvas por terceiros."
+        "p2": "Os leitores só verão as alterações posteriores quando você atualizar a publicação. Retirar a publicação desativa o link e mantém a cópia salva. Publicar novamente pode reativar o mesmo link. Não podemos apagar cópias ou prévias salvas por terceiros."
       },
       "account": {
         "title": "Dados da conta (login opcional com o Google)",
@@ -66,7 +66,7 @@
           "posthog": "Quando ativado, o PostHog recebe visualizações de páginas, dados do dispositivo e navegador e eventos como exportações, salvamentos na nuvem, publicações, logins e início de compras. Erros, logs e rastros ajudam a corrigir falhas. Usamos um ID interno quando você está conectado. A análise no navegador usa apenas a memória, sem gravação de sessões nem captura automática de cliques.",
           "google": "O Google verifica sua identidade quando você escolhe “Continuar com o Google”.",
           "fonts": "Seu navegador pode solicitar fontes ao Google Fonts ao exibir modelos ou fanzines.",
-          "polar": "Na compra do Pro, enviamos ao Polar o ID da conta, e-mail, nome se disponível, idioma e plano. O Polar gerencia pagamentos e faturas. Para administrar o acesso, guardamos IDs de cliente, pedido ou assinatura, eventos de cobrança, status do plano e datas de renovação ou término."
+          "polar": "Na compra do Pro, enviamos ao Polar o ID da conta, e-mail, nome se disponível, idioma, plano, preço e moeda. Quando os preços regionais estão ativos, usamos o país estimado pela Cloudflare para definir o preço e enviamos seu endereço IP ao Polar, se disponível, para preencher o país de cobrança. O Polar gerencia pagamentos e faturas. Para administrar o acesso, guardamos IDs de cliente, pedido ou assinatura, eventos de cobrança, status do plano e datas de renovação ou término."
         },
         "p2": "Nunca vendemos, alugamos nem compartilhamos seus dados pessoais com anunciantes ou corretores de dados."
       },

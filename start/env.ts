@@ -71,6 +71,7 @@ export default await Env.create(new URL('../', import.meta.url), {
   | Variables for configuring Polar.sh billing
   |----------------------------------------------------------
   */
+  TRUST_CLOUDFLARE_HEADERS: Env.schema.boolean.optional(),
   POLAR_ENVIRONMENT: Env.schema.enum.optional(['sandbox', 'production'] as const),
   POLAR_ACCESS_TOKEN: Env.schema.string.optional(),
   POLAR_WEBHOOK_SECRET: Env.schema.string.optional(),

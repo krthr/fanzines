@@ -2,7 +2,20 @@ export type PolarEnvironment = 'sandbox' | 'production'
 
 export type CheckoutPlanChoice = 'annual' | 'once'
 
+export type ProMarket = {
+  currency: string
+  annual: number
+  once: number
+}
+
+export type ProPrice = {
+  currency: string
+  amount: number
+}
+
 export type PolarCheckoutRequest = {
+  prices: [ProPrice, ...ProPrice[]]
+  customerIpAddress?: string
   userId: number
   email: string
   name: string | null

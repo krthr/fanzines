@@ -129,6 +129,10 @@ export default defineConfig({
   */
   metaFiles: [
     {
+      pattern: 'resources/pricing/*.json',
+      reloadServer: false,
+    },
+    {
       pattern: 'resources/views/**/*.edge',
       reloadServer: false,
     },

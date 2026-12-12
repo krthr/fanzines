@@ -21,7 +21,7 @@
     "summaryTitle": "En resumen",
     "summary": {
       "local": "Editas y exportas en tu navegador. Al guardar en la nube, subes el borrador y las imágenes.",
-      "account": "Tus borradores en la nube son privados. Si publicas una copia, cualquiera con el enlace puede leerla e imprimirla.",
+      "account": "Los administradores autorizados pueden ver los borradores en la nube. Cualquiera con el enlace puede leer e imprimir la copia publicada.",
       "noSelling": "No vendemos tus datos. Usamos Google para iniciar sesión y Polar para los pagos de Pro."
     },
     "sections": {
@@ -33,12 +33,12 @@
       "editor": {
         "title": "Borradores locales y en la nube",
         "p1": "Puedes editar y exportar archivos PDF, PNG y .fanzine en tu dispositivo sin subir el proyecto. Al cerrar o recargar la pestaña puedes perder los cambios sin guardar.",
-        "p2": "Al guardar en la nube, almacenamos el título, los textos, el diseño, las imágenes y la portada en tu cuenta para que puedas volver a abrir el fanzine. Los cambios pueden guardarse automáticamente. Guardar no publica el fanzine."
+        "p2": "Al guardar en la nube, almacenamos el título, los textos, el diseño, las imágenes y la portada en tu cuenta para que puedas volver a abrir el fanzine. Los cambios pueden guardarse automáticamente. Guardar no publica el fanzine. Para investigar problemas con los fanzines guardados, los administradores autorizados pueden consultar los datos de tu cuenta y la última versión guardada de tu fanzine, incluidos los textos y las imágenes sin publicar."
       },
       "publishing": {
         "title": "Quién puede ver un fanzine compartido",
         "p1": "Al publicar creas un enlace no listado a una copia del fanzine. Cualquiera puede abrirlo y reenviarlo sin iniciar sesión. Pedimos a los buscadores que no lo indexen. Las redes sociales y las aplicaciones de mensajería pueden mostrar el título, la descripción, la autoría y la imagen de vista previa.",
-        "p2": "Los cambios posteriores son privados hasta que actualices la publicación. Al retirarla se desactiva el enlace y se conserva la copia guardada. Si vuelves a publicar, el mismo enlace puede volver a funcionar. No podemos retirar las copias ni las vistas previas que otros hayan guardado."
+        "p2": "Tus lectores solo verán los cambios posteriores cuando actualices la publicación. Al retirarla se desactiva el enlace y se conserva la copia guardada. Si vuelves a publicar, el mismo enlace puede volver a funcionar. No podemos retirar las copias ni las vistas previas que otros hayan guardado."
       },
       "account": {
         "title": "Datos de cuenta (acceso opcional con Google)",
@@ -66,7 +66,7 @@
           "posthog": "Cuando está activo, PostHog recibe visitas, datos del dispositivo y navegador y eventos como exportaciones, guardados en la nube, publicaciones, accesos e inicios de compra. Los errores, registros y trazas nos ayudan a corregir fallos. Usamos un identificador interno si inicias sesión. La analítica del navegador solo usa memoria, sin grabar sesiones ni capturar clics automáticamente.",
           "google": "Google verifica tu identidad cuando eliges «Continuar con Google».",
           "fonts": "Tu navegador puede solicitar fuentes a Google Fonts al mostrar plantillas o fanzines.",
-          "polar": "Para contratar Pro enviamos a Polar tu identificador de cuenta, correo, nombre si está disponible, idioma y plan. Polar gestiona pagos y facturas. Para gestionar el acceso guardamos identificadores de cliente, pedido o suscripción, eventos de facturación, estado del plan y fechas de renovación o vencimiento."
+          "polar": "Para contratar Pro enviamos a Polar tu identificador de cuenta, correo, nombre si está disponible, idioma, plan, precio y moneda. Cuando los precios regionales están activos, usamos el país que estima Cloudflare para fijar el precio. Si disponemos de tu dirección IP, la enviamos a Polar para que complete el país de facturación. Polar gestiona pagos y facturas. Para gestionar el acceso guardamos identificadores de cliente, pedido o suscripción, eventos de facturación, estado del plan y fechas de renovación o vencimiento."
         },
         "p2": "No vendemos, alquilamos ni compartimos tus datos personales con terceros con fines publicitarios ni de perfilado comercial."
       },

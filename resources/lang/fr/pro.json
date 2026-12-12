@@ -23,15 +23,14 @@
   "tiers": {
     "free": {
       "name": "Gratuit",
-      "price": "0 $",
       "period": "pour toujours",
       "ctaGuest": "Ouvrir l'éditeur",
       "ctaCurrent": "Votre offre actuelle",
       "ctaActive": "Inclus dans votre compte"
     },
     "annual": {
+      "billingDetails": "Consultez le tarif de votre abonnement dans « Gérer la facturation ».",
       "name": "Pro Annuel",
-      "price": "9,99 $",
       "period": "par an",
       "ctaStart": "Choisir Pro Annuel",
       "ctaGuest": "Créer un compte pour Pro Annuel",

@@ -48,3 +48,10 @@ export const updateZineValidator = vine.create({
     })
     .optional(),
 })
+
+export const listAdminZinesValidator = vine.create({
+  q: vine.string().trim().maxLength(254).optional(),
+  status: vine.enum(['all', 'draft', 'active', 'unpublished', 'taken_down'] as const).optional(),
+  userId: vine.number().positive().withoutDecimals().optional(),
+  page: vine.number().positive().withoutDecimals().optional(),
+})

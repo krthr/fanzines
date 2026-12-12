@@ -35,6 +35,10 @@ export type ScannedRoutes = {
     'billing_checkouts.store': { paramsTuple?: []; params?: {} }
     'billing_portal_sessions.store': { paramsTuple?: []; params?: {} }
     'receive_polar_webhook': { paramsTuple?: []; params?: {} }
+    'admin_users.index': { paramsTuple?: []; params?: {} }
+    'admin_zines.index': { paramsTuple?: []; params?: {} }
+    'admin_zines.show': { paramsTuple: [ParamValue]; params: {'id': ParamValue} }
+    'admin_zine_assets.show': { paramsTuple: [ParamValue,ParamValue]; params: {'zine_id': ParamValue,'sha256': ParamValue} }
     'admin_zine_publications.index': { paramsTuple?: []; params?: {} }
     'zine_moderations.store': { paramsTuple: [ParamValue]; params: {'id': ParamValue} }
     'localized.home': { paramsTuple: [ParamValue]; params: {'locale': ParamValue} }
@@ -72,6 +76,10 @@ export type ScannedRoutes = {
     'published_zine_assets.show': { paramsTuple: [ParamValue,ParamValue]; params: {'publicId': ParamValue,'sha256': ParamValue} }
     'published_zine_covers.show': { paramsTuple: [ParamValue]; params: {'publicId': ParamValue} }
     'published_zine_og_images': { paramsTuple: [ParamValue]; params: {'publicId': ParamValue} }
+    'admin_users.index': { paramsTuple?: []; params?: {} }
+    'admin_zines.index': { paramsTuple?: []; params?: {} }
+    'admin_zines.show': { paramsTuple: [ParamValue]; params: {'id': ParamValue} }
+    'admin_zine_assets.show': { paramsTuple: [ParamValue,ParamValue]; params: {'zine_id': ParamValue,'sha256': ParamValue} }
     'admin_zine_publications.index': { paramsTuple?: []; params?: {} }
     'localized.home': { paramsTuple: [ParamValue]; params: {'locale': ParamValue} }
     'localized.editor': { paramsTuple: [ParamValue]; params: {'locale': ParamValue} }
@@ -105,6 +113,10 @@ export type ScannedRoutes = {
     'published_zine_assets.show': { paramsTuple: [ParamValue,ParamValue]; params: {'publicId': ParamValue,'sha256': ParamValue} }
     'published_zine_covers.show': { paramsTuple: [ParamValue]; params: {'publicId': ParamValue} }
     'published_zine_og_images': { paramsTuple: [ParamValue]; params: {'publicId': ParamValue} }
+    'admin_users.index': { paramsTuple?: []; params?: {} }
+    'admin_zines.index': { paramsTuple?: []; params?: {} }
+    'admin_zines.show': { paramsTuple: [ParamValue]; params: {'id': ParamValue} }
+    'admin_zine_assets.show': { paramsTuple: [ParamValue,ParamValue]; params: {'zine_id': ParamValue,'sha256': ParamValue} }
     'admin_zine_publications.index': { paramsTuple?: []; params?: {} }
     'localized.home': { paramsTuple: [ParamValue]; params: {'locale': ParamValue} }
     'localized.editor': { paramsTuple: [ParamValue]; params: {'locale': ParamValue} }

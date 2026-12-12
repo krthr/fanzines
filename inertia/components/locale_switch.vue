@@ -11,7 +11,7 @@ const props = withDefaults(
   defineProps<{
     // The short language code ("ES") instead of its full name, for bars that are short of room.
     short?: boolean
-    variant?: 'dropdown' | 'inline'
+    variant?: 'dropdown' | 'inline' | 'menu'
   }>(),
   {
     short: false,
@@ -19,13 +19,24 @@ const props = withDefaults(
   }
 )
 
+const emit = defineEmits<{ select: [] }>()
 const { locale, locales, currentLocale, t } = useI18n()
 const page = usePage()
 const authPlan = useAuthPlan()
 
 const currentTarget = computed<
-  'editor' | 'templates' | 'guide' | 'pro' | 'login' | 'signup' | 'privacy' | 'terms' | 'home'
+  | 'editor'
+  | 'zines'
+  | 'templates'
+  | 'guide'
+  | 'pro'
+  | 'login'
+  | 'signup'
+  | 'privacy'
+  | 'terms'
+  | 'home'
 >(() => {
+  if (page.component === 'zines/index') return 'zines'
   if (page.component === 'editor') return 'editor'
   if (page.component === 'templates') return 'templates'
   if (page.component === 'guide') return 'guide'
@@ -49,7 +60,7 @@ const triggerAriaLabel = computed(() => {
 
 function linkAttrs(item: { code: string; language: string }) {
   return {
-    'role': props.variant === 'dropdown' ? 'menuitem' : undefined,
+    'role': props.variant === 'inline' ? undefined : 'menuitem',
     'hreflang': item.language,
     'lang': item.language,
     'aria-current': item.code === locale.value ? 'page' : undefined,
@@ -58,24 +69,30 @@ function linkAttrs(item: { code: string; language: string }) {
 </script>
 
 <template>
-  <nav
-    v-if="currentLocale && props.variant === 'inline'"
-    class="locale-inline"
+  <component
+    :is="variant === 'inline' ? 'nav' : 'div'"
+    v-if="currentLocale && variant !== 'dropdown'"
+    :role="variant === 'menu' ? 'group' : undefined"
+    :class="{ 'locale-inline': variant === 'inline' }"
     :aria-label="t('app.languageLabel')"
   >
+    <p v-if="variant === 'menu'" class="locale-label">{{ t('app.languageLabel') }}</p>
     <LocalizedLink
       v-for="item in locales"
       :key="item.code"
       :to="currentTarget"
       :qs="authPlan"
       :locale="item.code"
-      class="locale-inline-link"
-      :class="{ 'is-active': item.code === locale }"
+      :class="[
+        variant === 'menu' ? 'ui-dropdown-item' : 'locale-inline-link',
+        { 'is-active': item.code === locale },
+      ]"
       v-bind="linkAttrs(item)"
+      @click="emit('select')"
     >
       {{ props.short ? item.shortName : item.name }}
     </LocalizedLink>
-  </nav>
+  </component>
 
   <DropdownMenu v-else-if="currentLocale">
     <button
@@ -116,6 +133,9 @@ function linkAttrs(item: { code: string; language: string }) {
 .locale-trigger {
   display: inline-flex;
   align-items: center;
+  justify-content: center;
+  min-width: var(--mc-control-target);
+  min-height: var(--mc-control-target);
   gap: 4px;
   padding: 0;
   border: 0;
@@ -140,6 +160,14 @@ function linkAttrs(item: { code: string; language: string }) {
   height: 14px;
 }
 
+.locale-label {
+  margin: 0;
+  padding: 10px 10px 0;
+  border-top: 1px solid var(--mc-line);
+  color: var(--mc-muted);
+  font-size: 13px;
+}
+
 .locale-inline {
   display: inline-flex;
   flex-wrap: wrap;
@@ -148,6 +176,9 @@ function linkAttrs(item: { code: string; language: string }) {
 }
 
 .locale-inline-link {
+  display: inline-flex;
+  min-height: var(--mc-control-target);
+  align-items: center;
   color: inherit;
   transition: color 160ms ease;
 }
@@ -169,20 +200,11 @@ function linkAttrs(item: { code: string; language: string }) {
 
 @media (max-width: 760px) {
   .locale-trigger {
-    min-width: 44px;
-    min-height: 44px;
-    justify-content: center;
     padding-inline: 6px;
   }
 
   .locale-inline {
     gap: 2px 14px;
-  }
-
-  .locale-inline-link {
-    display: inline-flex;
-    min-height: 44px;
-    align-items: center;
   }
 }
 </style>

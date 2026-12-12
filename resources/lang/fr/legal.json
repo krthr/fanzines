@@ -21,7 +21,7 @@
     "summaryTitle": "En bref",
     "summary": {
       "local": "La création et l’export se font dans votre navigateur. La sauvegarde en ligne envoie le brouillon et les images à nos serveurs.",
-      "account": "Vos brouillons en ligne sont privés. Si vous publiez une copie, toute personne ayant le lien peut la lire et l’imprimer.",
+      "account": "Les administrateurs autorisés peuvent consulter vos brouillons en ligne. Toute personne disposant du lien peut lire et imprimer la copie publiée.",
       "noSelling": "Nous ne vendons pas vos données. Google gère la connexion et Polar les paiements Pro."
     },
     "sections": {
@@ -33,12 +33,12 @@
       "editor": {
         "title": "Brouillons locaux et en ligne",
         "p1": "Vous pouvez créer et exporter des fichiers PDF, PNG et .fanzine sur votre appareil sans envoyer votre projet. Fermer ou recharger l’onglet peut effacer les modifications non enregistrées.",
-        "p2": "Quand vous enregistrez en ligne, nous conservons le titre, le texte, la mise en page, les images et la couverture dans votre compte pour vous permettre de rouvrir le fanzine. Les modifications peuvent être enregistrées automatiquement. La sauvegarde ne publie rien."
+        "p2": "Quand vous enregistrez en ligne, nous conservons le titre, le texte, la mise en page, les images et la couverture dans votre compte pour vous permettre de rouvrir le fanzine. Les modifications peuvent être enregistrées automatiquement. La sauvegarde ne publie rien. Pour examiner les problèmes liés aux fanzines enregistrés, les administrateurs autorisés peuvent consulter les informations de votre compte et la dernière version enregistrée de votre fanzine, y compris les textes et images non publiés."
       },
       "publishing": {
         "title": "Qui peut voir un fanzine partagé",
         "p1": "La publication crée un lien non répertorié vers une copie du fanzine. Toute personne disposant du lien peut l’ouvrir et le transmettre sans se connecter. Nous demandons aux moteurs de recherche de ne pas l’indexer. Les messageries et réseaux sociaux peuvent afficher le titre, la description, le nom de l’auteur et un aperçu.",
-        "p2": "Les modifications restent privées jusqu’à la mise à jour de la publication. Retirer la publication désactive le lien et conserve la copie enregistrée. Une nouvelle publication peut réactiver le même lien. Nous ne pouvons pas effacer les copies ou aperçus conservés par des tiers."
+        "p2": "Vos lecteurs ne verront les modifications suivantes que lorsque vous mettrez à jour la publication. Retirer la publication désactive le lien et conserve la copie enregistrée. Une nouvelle publication peut réactiver le même lien. Nous ne pouvons pas effacer les copies ou aperçus conservés par des tiers."
       },
       "account": {
         "title": "Données de compte (connexion Google optionnelle)",
@@ -66,7 +66,7 @@
           "posthog": "Lorsqu’il est activé, PostHog reçoit les pages vues, des informations sur l’appareil et le navigateur et des événements comme les exports, sauvegardes en ligne, publications, connexions et débuts d’achat. Les erreurs, journaux et traces nous aident à corriger les problèmes. Un identifiant interne relie l’activité au compte connecté. L’analyse dans le navigateur utilise uniquement la mémoire, sans enregistrement de session ni collecte automatique des clics.",
           "google": "Google vérifie votre identité lorsque vous choisissez « Continuer avec Google ».",
           "fonts": "Votre navigateur peut demander des polices à Google Fonts pour afficher des modèles ou des fanzines.",
-          "polar": "Pour l’achat de Pro, nous envoyons à Polar votre identifiant de compte, votre e-mail, votre nom si disponible, votre langue et l’offre choisie. Polar gère les paiements et les factures. Pour gérer vos accès, nous conservons les identifiants de client, de commande ou d’abonnement, les événements de facturation, le statut de l’offre et les dates de renouvellement ou de fin."
+          "polar": "Pour l’achat de Pro, nous envoyons à Polar votre identifiant de compte, votre e-mail, votre nom si disponible, votre langue, l’offre choisie, le prix et la devise. Lorsque la tarification régionale est activée, nous utilisons le pays estimé par Cloudflare pour fixer le prix et transmettons votre adresse IP à Polar, si elle est disponible, pour préremplir le pays de facturation. Polar gère les paiements et les factures. Pour gérer vos accès, nous conservons les identifiants de client, de commande ou d’abonnement, les événements de facturation, le statut de l’offre et les dates de renouvellement ou de fin."
         },
         "p2": "Nous ne vendons, ne louons et ne partageons jamais vos données personnelles avec des annonceurs ou des courtiers en données."
       },

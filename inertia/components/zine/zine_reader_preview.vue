@@ -286,7 +286,6 @@ function choosePage(pageId: PageId) {
           <Icon name="i-lucide-plus" aria-hidden="true" />
         </button>
       </div>
-      <p class="reader-hint">{{ t('reader.gestureHint') }}</p>
     </div>
 
     <div v-else class="reader-footer" :class="{ 'is-pages': individualPages }">
@@ -639,20 +638,6 @@ function choosePage(pageId: PageId) {
 .reader-count {
   min-width: 50px;
   text-align: center;
-}
-
-.phone-controls .reader-hint {
-  display: none;
-}
-
-@media (orientation: portrait) and (min-height: 700px) {
-  .phone-controls .reader-hint {
-    display: block;
-    width: 100%;
-    margin-top: 6px;
-    text-align: center;
-    text-wrap: balance;
-  }
 }
 
 @media (orientation: landscape) and (min-width: 540px) {
