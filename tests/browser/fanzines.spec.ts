@@ -926,6 +926,7 @@ test.group('Fanzines editor', () => {
       page.getByRole('button', { name: 'Open .fanzine', exact: true }).click(),
     ])
     await chooser.setFiles([])
+    await page.assertVisible(page.getByRole('button', { name: 'Start blank', exact: true }))
   })
 
   test('starts a title on a landscape phone and keeps it editable after rotation', async ({
@@ -934,7 +935,7 @@ test.group('Fanzines editor', () => {
   }) => {
     const page = await visit(route('localized.editor', { locale: 'en' }))
     await page.setViewportSize({ width: 844, height: 390 })
-    await page.getByRole('button', { name: 'Write a title', exact: true }).click()
+    await page.getByRole('button', { name: '+ Text', exact: true }).click()
     const title = page.getByLabel('Edit the zine text', { exact: true })
     await title.fill('First edition')
     await page.setViewportSize({ width: 390, height: 844 })
@@ -1021,7 +1022,7 @@ test.group('Fanzines editor', () => {
 
     await page.assertNotVisible(textInput)
     await page.assertVisible(page.getByText('0 of 8 pages', { exact: true }))
-    await page.assertVisible(page.getByText('Drop your photos', { exact: true }))
+    await page.assertNotExists(page.getByRole('button', { name: 'Start blank', exact: true }))
   })
 
   test('adds a shape, sets a custom hex color, and deletes it with the keyboard', async ({
@@ -1062,7 +1063,7 @@ test.group('Fanzines editor', () => {
     const fixturePath = app.makePath('tests/fixtures/blue-600x300.png')
 
     const fileChooserPromise = page.waitForEvent('filechooser')
-    await page.getByRole('button', { name: 'Image', exact: true }).click()
+    await page.getByRole('button', { name: 'Choose photos', exact: true }).click()
     const fileChooser = await fileChooserPromise
     await fileChooser.setFiles(fixturePath)
 
@@ -2659,7 +2660,7 @@ test.group('Fanzines editor', () => {
 
     await page.getByRole('button', { name: 'Delete', exact: true }).click()
 
-    await page.getByRole('button', { name: 'Layouts', exact: true }).click()
+    await page.getByRole('button', { name: 'Page layouts', exact: true }).click()
     const layoutsDialog = page.getByRole('dialog', { name: 'Layouts', exact: true })
     await page.assertVisible(layoutsDialog)
     await page.assertVisible(
@@ -2703,7 +2704,7 @@ test.group('Fanzines editor', () => {
     const fixturePath = app.makePath('tests/fixtures/blue-600x300.png')
 
     const fileChooserPromise = page.waitForEvent('filechooser')
-    await page.getByRole('button', { name: 'Image', exact: true }).click()
+    await page.getByRole('button', { name: 'Choose photos', exact: true }).click()
     const fileChooser = await fileChooserPromise
     await fileChooser.setFiles(fixturePath)
 
@@ -2729,7 +2730,7 @@ test.group('Fanzines editor', () => {
     const fixturePath = app.makePath('tests/fixtures/blue-600x300.png')
 
     const fileChooserPromise = page.waitForEvent('filechooser')
-    await page.getByRole('button', { name: 'Image', exact: true }).click()
+    await page.getByRole('button', { name: 'Choose photos', exact: true }).click()
     const fileChooser = await fileChooserPromise
     await fileChooser.setFiles(fixturePath)
 
@@ -2752,7 +2753,7 @@ test.group('Fanzines editor', () => {
     const fixturePath = app.makePath('tests/fixtures/blue-600x300.png')
 
     const fileChooserPromise = page.waitForEvent('filechooser')
-    await page.getByRole('button', { name: 'Image', exact: true }).click()
+    await page.getByRole('button', { name: 'Choose photos', exact: true }).click()
     const fileChooser = await fileChooserPromise
     await fileChooser.setFiles(fixturePath)
 
@@ -2990,6 +2991,7 @@ test.group('Fanzines editor', () => {
     const page = await visit(route('localized.editor', { locale: 'en' }))
     await page.setViewportSize({ width: 1440, height: 900 })
 
+    await page.getByRole('button', { name: 'Start blank', exact: true }).click()
     const promoCard = page.getByTestId('inspector-templates-card')
     await page.assertVisible(promoCard)
     await promoCard.getByRole('button', { name: 'Explore 9 templates', exact: true }).click()
@@ -3038,6 +3040,7 @@ test.group('Fanzines editor', () => {
     const page = await visit(route('localized.editor', { locale: 'en' }))
     await page.setViewportSize({ width: 1440, height: 900 })
 
+    await page.getByRole('button', { name: 'Start blank', exact: true }).click()
     const dock = page.getByTestId('canvas-add-dock')
     await page.assertVisible(dock)
     await page.assertVisible(dock.getByRole('button', { name: 'Text', exact: true }))
@@ -3265,7 +3268,9 @@ test.group('Fanzines editor', () => {
 
     assert.equal(await pageTab.getAttribute('aria-selected'), 'true')
     assert.equal(await pageTab.getAttribute('tabindex'), '0')
-    await page.assertVisible(page.getByTestId('inspector-templates-card'))
+    await page.assertVisible(
+      page.getByRole('radiogroup', { name: 'Page background color', exact: true })
+    )
   })
 
   test('updates mobile drawer accessible name across tabs and opens templates modal cleanly', async ({
@@ -3275,7 +3280,7 @@ test.group('Fanzines editor', () => {
     const page = await visit(route('localized.editor', { locale: 'en' }))
     await page.setViewportSize({ width: 390, height: 844 })
 
-    await page.getByRole('button', { name: 'Layouts', exact: true }).click()
+    await page.getByRole('button', { name: 'Page layouts', exact: true }).click()
     await page.assertVisible(page.getByRole('dialog', { name: 'Layouts', exact: true }))
 
     await page.getByRole('tab', { name: 'Page', exact: true }).click()

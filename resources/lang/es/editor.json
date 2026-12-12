@@ -50,12 +50,13 @@
     "label": "Añadir elementos"
   },
   "empty": {
-    "title": "Suelta tus fotos",
-    "upTo": "Hasta {count} a la vez: va una en cada página",
-    "lastPage": "Aquí va una: es la última página",
+    "title": "Crea tu fanzine",
+    "drop": "También puedes arrastrar fotos aquí.",
+    "upTo": "Hasta 8 fotos, una por página.",
     "choose": "Elegir fotos",
     "useTemplate": "Usar plantilla",
-    "writeTitle": "Escribir título",
+    "templatePages": "8 páginas",
+    "blank": "Empezar en blanco",
     "openFile": "Abrir .fanzine"
   },
   "hints": {
@@ -79,7 +80,7 @@
     "addText": "+ Texto",
     "addPhoto": "+ Foto",
     "addShape": "+ Forma",
-    "layouts": "Diseños"
+    "layouts": "Diseños de página"
   },
   "settings": {
     "title": "Ajustes",

@@ -50,12 +50,13 @@
     "label": "Add elements"
   },
   "empty": {
-    "title": "Drop your photos",
-    "upTo": "Up to {count} at once: one goes on each page",
-    "lastPage": "One goes here: it's the last page",
+    "title": "Start your zine",
+    "drop": "Drag and drop photos here.",
+    "upTo": "Up to 8 photos, one per page.",
     "choose": "Choose photos",
     "useTemplate": "Use a template",
-    "writeTitle": "Write a title",
+    "templatePages": "8 pages",
+    "blank": "Start blank",
     "openFile": "Open .fanzine"
   },
   "hints": {
@@ -79,7 +80,7 @@
     "addText": "+ Text",
     "addPhoto": "+ Photo",
     "addShape": "+ Shape",
-    "layouts": "Layouts"
+    "layouts": "Page layouts"
   },
   "settings": {
     "title": "Settings",

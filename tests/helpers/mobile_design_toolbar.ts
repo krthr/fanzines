@@ -4,7 +4,7 @@ import app from '@adonisjs/core/services/app'
 export async function addPhoto(page: Page) {
   const [chooser] = await Promise.all([
     page.waitForEvent('filechooser'),
-    page.getByRole('button', { name: '+ Photo', exact: true }).click(),
+    page.getByRole('button', { name: 'Choose photos', exact: true }).click(),
   ])
   await chooser.setFiles(app.makePath('tests/fixtures/blue-600x300.png'))
 }

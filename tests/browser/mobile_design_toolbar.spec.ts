@@ -36,7 +36,7 @@ test.group('Mobile design toolbar', (group) => {
     await page.assertVisible(page.getByTestId('sheet-preview'))
     await page.getByRole('button', { name: 'Back to editing', exact: true }).click()
     await undo.click()
-    await page.getByRole('button', { name: 'Write a title', exact: true }).click()
+    await page.getByRole('button', { name: '+ Text', exact: true }).click()
     await page.assertDisabled(redo)
   })
 
@@ -144,7 +144,7 @@ test.group('Mobile design toolbar', (group) => {
   }) => {
     const page = await visit(route('localized.editor', { locale: 'en' }))
     await page.setViewportSize({ width: 320, height: 568 })
-    await page.getByRole('button', { name: 'Write a title', exact: true }).click()
+    await page.getByRole('button', { name: '+ Text', exact: true }).click()
     await page.getByLabel('Edit the zine text', { exact: true }).fill('Cover')
     await page.getByRole('button', { name: 'More options', exact: true }).click()
     await page
@@ -177,7 +177,7 @@ test.group('Mobile design toolbar', (group) => {
     await browserContext.loginAs(await UserFactory.create())
     const page = await visit(route('localized.editor', { locale: 'en' }))
     await page.setViewportSize({ width: 390, height: 844 })
-    await page.getByRole('button', { name: 'Write a title', exact: true }).click()
+    await page.getByRole('button', { name: '+ Text', exact: true }).click()
     await page.getByLabel('Edit the zine text', { exact: true }).fill('Mobile issue')
     await page.getByRole('button', { name: 'Save to cloud', exact: true }).click()
     await page.assertPathMatches(/^\/en\/zines\/\d+\/edit$/)
