@@ -21,17 +21,17 @@
     "pendingWithoutPrice": "Awaiting confirmation of Pro Lifetime",
     "active": "Pro Lifetime is active ({price} once)",
     "activeWithoutPrice": "Pro Lifetime is active",
-    "renewing": "Pro Annual renews separately on {date}. Buying lifetime access does not stop renewal. Cancel it in Polar to avoid another annual charge.",
-    "ending": "Annual renewal is already off. Pro Annual ends on {date}. No further cancellation is needed.",
-    "wasRenewing": "At checkout, Pro Annual was set to renew on {date}. Lifetime access does not stop that renewal. Check Polar and cancel it separately if it’s still on.",
-    "wasEnding": "At checkout, annual renewal was off and Pro Annual was set to end on {date}. No cancellation is needed if renewal is still off.",
-    "checkRenewal": "Buying lifetime access does not cancel Pro Annual. Check renewal in Polar and cancel it separately if it’s still on."
+    "renewing": "Pro Annual renews separately on {date}, even with Lifetime. Cancel renewal in Polar to avoid another charge.",
+    "ending": "Annual renewal is off. Pro Annual ends on {date}. No action needed.",
+    "wasRenewing": "At checkout, Pro Annual was set to renew on {date}. Lifetime doesn’t cancel renewal. Check Polar and cancel if it’s still on.",
+    "wasEnding": "At checkout, renewal was off and Pro Annual was set to end on {date}. No action needed if renewal is still off.",
+    "checkRenewal": "Lifetime doesn’t cancel Pro Annual. Check renewal in Polar and cancel if it’s on."
   },
   "checkout": {
     "activeTitle": "Welcome to Fanzines Pro",
     "activeDescription": "Your Pro limits (200 cloud fanzines, 1 GB image storage) and unbranded public reader are now active.",
-    "pendingTitle": "Payment received — activating Pro…",
-    "pendingDescription": "We are syncing your receipt. Your Pro perks will appear in a few seconds."
+    "pendingTitle": "Waiting for Pro confirmation",
+    "pendingDescription": "We’re checking your plan. Refresh the status if your Pro benefits don’t appear."
   },
   "errors": {
     "unavailable": "Billing is temporarily unavailable. Please try again in a moment.",
