@@ -54,14 +54,10 @@ function updatePosition() {
   const maxLeft = Math.max(VIEWPORT_PAD, window.innerWidth - menuRect.width - VIEWPORT_PAD)
   const left = Math.min(Math.max(VIEWPORT_PAD, triggerRect.left), maxLeft)
 
-  if (props.side === 'top') {
-    const top = Math.max(VIEWPORT_PAD, triggerRect.top - menuRect.height - OFFSET)
-    menuStyle.value = { left: `${Math.round(left)}px`, top: `${Math.round(top)}px` }
-    return
-  }
-
+  const preferredTop =
+    props.side === 'top' ? triggerRect.top - menuRect.height - OFFSET : triggerRect.bottom + OFFSET
   const maxTop = Math.max(VIEWPORT_PAD, window.innerHeight - menuRect.height - VIEWPORT_PAD)
-  const top = Math.min(triggerRect.bottom + OFFSET, maxTop)
+  const top = Math.min(Math.max(VIEWPORT_PAD, preferredTop), maxTop)
   menuStyle.value = { left: `${Math.round(left)}px`, top: `${Math.round(top)}px` }
 }
 

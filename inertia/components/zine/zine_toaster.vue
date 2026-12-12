@@ -69,13 +69,18 @@ function runAction(toastId: number, action: ZineToastAction) {
   z-index: 70;
   display: flex;
   width: min(320px, calc(100vw - 32px));
+  max-height: calc(100dvh - 40px);
   flex-direction: column;
   gap: 10px;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  filter: drop-shadow(0 4px 10px rgb(21 23 22 / 14%));
   font-family: var(--mc-font-ui);
 }
 
 .zine-toast {
   display: flex;
+  flex: none;
   align-items: flex-start;
   justify-content: space-between;
   gap: 12px;
@@ -85,9 +90,6 @@ function runAction(toastId: number, action: ZineToastAction) {
   border-left: 3px solid var(--mc-mat);
   border-radius: 6px;
   background: var(--mc-bg);
-  box-shadow:
-    0 12px 28px rgb(21 23 22 / 14%),
-    0 2px 6px rgb(21 23 22 / 6%);
   color: var(--mc-ink);
 }
 

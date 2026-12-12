@@ -151,6 +151,9 @@ function linkAttrs(item: { code: string; language: string }) {
 }
 
 .locale-inline-link {
+  display: inline-flex;
+  min-height: var(--mc-control-target);
+  align-items: center;
   color: inherit;
   transition: color 160ms ease;
 }
@@ -177,12 +180,6 @@ function linkAttrs(item: { code: string; language: string }) {
 
   .locale-inline {
     gap: 2px 14px;
-  }
-
-  .locale-inline-link {
-    display: inline-flex;
-    min-height: var(--mc-control-target);
-    align-items: center;
   }
 }
 </style>
