@@ -53,6 +53,13 @@ export interface ApiDefinition {
     show: typeof routes['published_zine_covers.show']
   }
   publishedZineOgImages: typeof routes['published_zine_og_images']
+  billingCheckouts: {
+    store: typeof routes['billing_checkouts.store']
+  }
+  billingPortalSessions: {
+    store: typeof routes['billing_portal_sessions.store']
+  }
+  receivePolarWebhook: typeof routes['receive_polar_webhook']
   adminZinePublications: {
     index: typeof routes['admin_zine_publications.index']
   }

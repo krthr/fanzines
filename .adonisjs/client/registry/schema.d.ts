@@ -359,6 +359,45 @@ export interface Registry {
       rawResponse: ExtractRawResponse<Awaited<ReturnType<import('#controllers/published_zine_og_images_controller').default['handle']>>>
     }
   }
+  'billing_checkouts.store': {
+    methods: ["POST"]
+    pattern: '/billing/checkout'
+    types: {
+      body: ExtractBody<InferInput<(typeof import('#validators/billing').createBillingCheckoutValidator)>>
+      paramsTuple: []
+      params: {}
+      query: ExtractQuery<InferInput<(typeof import('#validators/billing').createBillingCheckoutValidator)>>
+      response: ExtractResponse<Awaited<ReturnType<import('#controllers/billing_checkouts_controller').default['store']>>>
+      errorResponse: ExtractErrorResponse<Awaited<ReturnType<import('#controllers/billing_checkouts_controller').default['store']>>> | { status: 422; response: { errors: SimpleError[] } }
+      rawResponse: ExtractRawResponse<Awaited<ReturnType<import('#controllers/billing_checkouts_controller').default['store']>>> | { status: 422; response: { errors: SimpleError[] } }
+    }
+  }
+  'billing_portal_sessions.store': {
+    methods: ["POST"]
+    pattern: '/billing/portal'
+    types: {
+      body: {}
+      paramsTuple: []
+      params: {}
+      query: {}
+      response: ExtractResponse<Awaited<ReturnType<import('#controllers/billing_portal_sessions_controller').default['store']>>>
+      errorResponse: ExtractErrorResponse<Awaited<ReturnType<import('#controllers/billing_portal_sessions_controller').default['store']>>>
+      rawResponse: ExtractRawResponse<Awaited<ReturnType<import('#controllers/billing_portal_sessions_controller').default['store']>>>
+    }
+  }
+  'receive_polar_webhook': {
+    methods: ["POST"]
+    pattern: '/webhooks/polar'
+    types: {
+      body: {}
+      paramsTuple: []
+      params: {}
+      query: {}
+      response: ExtractResponse<Awaited<ReturnType<import('#controllers/receive_polar_webhook_controller').default['handle']>>>
+      errorResponse: ExtractErrorResponse<Awaited<ReturnType<import('#controllers/receive_polar_webhook_controller').default['handle']>>>
+      rawResponse: ExtractRawResponse<Awaited<ReturnType<import('#controllers/receive_polar_webhook_controller').default['handle']>>>
+    }
+  }
   'admin_zine_publications.index': {
     methods: ["GET","HEAD"]
     pattern: '/admin/zines'

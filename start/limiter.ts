@@ -46,3 +46,22 @@ export const publicZineReadThrottle = limiter.define('public_zine_read', (ctx) =
     .every('1 minute')
     .usingKey(`public_zine_read_ip_${ctx.request.ip()}`)
 })
+
+export const billingCheckoutThrottle = limiter.define('billing_checkout', (ctx) => {
+  const user = ctx.auth.user
+  if (user) {
+    return limiter.allowRequests(10).every('1 minute').usingKey(`billing_checkout_user_${user.id}`)
+  }
+
+  return limiter
+    .allowRequests(10)
+    .every('1 minute')
+    .usingKey(`billing_checkout_ip_${ctx.request.ip()}`)
+})
+
+export const polarWebhookThrottle = limiter.define('polar_webhook', (ctx) => {
+  return limiter
+    .allowRequests(120)
+    .every('1 minute')
+    .usingKey(`polar_webhook_ip_${ctx.request.ip()}`)
+})

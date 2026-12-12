@@ -66,6 +66,17 @@ export default await Env.create(new URL('../', import.meta.url), {
 
   /*
   |----------------------------------------------------------
+  | Variables for configuring Polar.sh billing
+  |----------------------------------------------------------
+  */
+  POLAR_ENVIRONMENT: Env.schema.enum.optional(['sandbox', 'production'] as const),
+  POLAR_ACCESS_TOKEN: Env.schema.string.optional(),
+  POLAR_WEBHOOK_SECRET: Env.schema.string.optional(),
+  POLAR_PRODUCT_ANNUAL_ID: Env.schema.string.optional(),
+  POLAR_PRODUCT_ONCE_ID: Env.schema.string.optional(),
+
+  /*
+  |----------------------------------------------------------
   | Variables for configuring the limiter package
   |----------------------------------------------------------
   */

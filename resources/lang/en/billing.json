@@ -1,0 +1,8 @@
+{
+  "errors": {
+    "unavailable": "Billing is temporarily unavailable. Please try again in a moment.",
+    "alreadyLifetime": "Your account already has lifetime Pro access.",
+    "alreadyAnnual": "You already have an active annual Pro plan. Use the billing portal to manage it.",
+    "noBillingAccount": "No billing account was found for your profile yet."
+  }
+}

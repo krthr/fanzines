@@ -11,6 +11,8 @@ import router from '@adonisjs/core/services/router'
 import { controllers } from '#generated/controllers'
 import { middleware } from '#start/kernel'
 import {
+  billingCheckoutThrottle,
+  polarWebhookThrottle,
   publicZineReadThrottle,
   zineAssetUploadThrottle,
   zinePublishThrottle,
@@ -102,6 +104,18 @@ router
   })
   .where('publicId', PUBLIC_ID_MATCHER)
   .use(publicZineReadThrottle)
+
+// Billing checkout & customer portal (authenticated)
+router
+  .group(() => {
+    router.post('/checkout', [controllers.BillingCheckouts, 'store'])
+    router.post('/portal', [controllers.BillingPortalSessions, 'store'])
+  })
+  .prefix('/billing')
+  .use([middleware.auth(), billingCheckoutThrottle])
+
+// External billing webhooks (CSRF-exempt, signature-verified)
+router.post('/webhooks/polar', [controllers.ReceivePolarWebhook]).use(polarWebhookThrottle)
 
 // Admin moderation
 router
