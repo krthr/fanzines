@@ -66,7 +66,7 @@ export default class InertiaMiddleware extends BaseInertiaMiddleware {
       locale: ctx.inertia.always(locale),
       locales: ctx.inertia.once(() => [...LOCALES]),
       posthog: ctx.inertia.once(() =>
-        posthogConfig.projectToken && posthogConfig.host
+        posthogConfig.allowsRequestHost(request?.hostname())
           ? {
               projectToken: posthogConfig.projectToken,
               ...(app.inTest ? { captureTestEvents: true } : {}),

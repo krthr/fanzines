@@ -27,6 +27,10 @@ export default class PostHogProvider {
       return
     }
 
+    if (!posthogConfig.enabled) {
+      return
+    }
+
     if (!posthogConfig.projectToken && !posthogConfig.host) {
       return
     }

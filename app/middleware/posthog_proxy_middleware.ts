@@ -1,3 +1,4 @@
+import { isIP } from 'node:net'
 import type { HttpContext } from '@adonisjs/core/http'
 import type { NextFn } from '@adonisjs/core/types/http'
 import posthogConfig from '#config/posthog'
@@ -35,7 +36,7 @@ export default class PosthogProxyMiddleware {
       return next()
     }
 
-    if (!posthogConfig.projectToken || !posthogConfig.host) {
+    if (!posthogConfig.allowsRequestHost(ctx.request.hostname())) {
       return next()
     }
 
@@ -116,16 +117,24 @@ export default class PosthogProxyMiddleware {
     const headers = new Headers()
     headers.set('host', targetUrl.host)
 
-    const clientIp = ctx.request.ip()
-    const existingForwardedFor = ctx.request.header('x-forwarded-for')
-    if (clientIp) {
-      headers.set(
-        'x-forwarded-for',
-        existingForwardedFor ? `${existingForwardedFor}, ${clientIp}` : clientIp
-      )
-      headers.set('x-real-ip', clientIp)
-    } else if (existingForwardedFor) {
-      headers.set('x-forwarded-for', existingForwardedFor)
+    const cloudflareIp = posthogConfig.trustCloudflareHeaders
+      ? ctx.request.header('cf-connecting-ip')?.trim()
+      : undefined
+    if (cloudflareIp && isIP(cloudflareIp) !== 0) {
+      headers.set('x-forwarded-for', cloudflareIp)
+      headers.set('x-real-ip', cloudflareIp)
+    } else {
+      const clientIp = ctx.request.ip()
+      const existingForwardedFor = ctx.request.header('x-forwarded-for')
+      if (clientIp) {
+        headers.set(
+          'x-forwarded-for',
+          existingForwardedFor ? `${existingForwardedFor}, ${clientIp}` : clientIp
+        )
+        headers.set('x-real-ip', clientIp)
+      } else if (existingForwardedFor) {
+        headers.set('x-forwarded-for', existingForwardedFor)
+      }
     }
 
     for (const [name, value] of Object.entries(ctx.request.headers())) {

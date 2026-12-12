@@ -250,4 +250,60 @@ test.group('zineAnalyticsClient', (group) => {
     assert.lengthOf(fake.calls, 1)
     assert.equal(fake.calls[0].method, 'init')
   })
+
+  test('skips initialization on excluded preview and localhost hostnames')
+    .with([
+      { hostname: 'fanzines-pr-86.fanzines.app', captureTestEvents: false },
+      { hostname: 'fanzines-pr-86.fanzines.app', captureTestEvents: true },
+      { hostname: 'localhost', captureTestEvents: false },
+      { hostname: '127.0.0.1', captureTestEvents: false },
+      { hostname: '0.0.0.0', captureTestEvents: false },
+      { hostname: '[::1]', captureTestEvents: false },
+    ])
+    .run(async ({ assert }, { hostname, captureTestEvents }) => {
+      Object.defineProperty(globalThis, 'window', {
+        value: { location: { hostname, pathname: '/editor' } },
+        configurable: true,
+        writable: true,
+      })
+
+      const fake = createFakeBrowserPostHog()
+      initZineAnalytics({
+        projectToken: 'phc_test_token',
+        host: '/ingest',
+        captureTestEvents,
+        loadClient: async () => fake as unknown as PostHog,
+      })
+      await Promise.resolve()
+      await Promise.resolve()
+
+      syncZineAnalyticsUser('10')
+      captureZineException(new Error('Should not be captured'))
+      await Promise.resolve()
+
+      assert.isEmpty(fake.calls)
+    })
+
+  test('allows localhost when captureTestEvents is enabled for local test interception', async ({
+    assert,
+  }) => {
+    Object.defineProperty(globalThis, 'window', {
+      value: { location: { hostname: '127.0.0.1', pathname: '/editor' } },
+      configurable: true,
+      writable: true,
+    })
+
+    const fake = createFakeBrowserPostHog()
+    initZineAnalytics({
+      projectToken: 'phc_test_token',
+      host: '/ingest',
+      captureTestEvents: true,
+      loadClient: async () => fake as unknown as PostHog,
+    })
+    await Promise.resolve()
+    await Promise.resolve()
+
+    assert.lengthOf(fake.calls, 1)
+    assert.equal(fake.calls[0].method, 'init')
+  })
 })

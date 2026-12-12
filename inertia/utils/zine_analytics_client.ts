@@ -13,6 +13,8 @@ export interface PostHogClientConfig {
 }
 
 const RECENT_ERROR_TTL_MS = 1500
+const PREVIEW_HOST_PATTERN = /^fanzines-pr-\d+\.fanzines\.app$/i
+const LOCAL_HOST_PATTERN = /^(?:localhost|.+\.localhost|127\.0\.0\.1|0\.0\.0\.0|\[?::1\]?)$/i
 const seenErrorObjects = new WeakSet<object>()
 const recentErrorKeys = new Map<string, number>()
 
@@ -83,8 +85,26 @@ export function resetZineAnalyticsClient() {
   recentErrorKeys.clear()
 }
 
+function isExcludedBrowserHost(hostname: string, captureTestEvents?: boolean): boolean {
+  const normalized = hostname.trim().toLowerCase()
+  if (!normalized) {
+    return false
+  }
+
+  if (PREVIEW_HOST_PATTERN.test(normalized)) {
+    return true
+  }
+
+  if (!captureTestEvents && LOCAL_HOST_PATTERN.test(normalized)) {
+    return true
+  }
+
+  return false
+}
+
 export function initZineAnalytics(config?: PostHogClientConfig) {
   if (typeof window === 'undefined') return
+  if (isExcludedBrowserHost(window.location?.hostname ?? '', config?.captureTestEvents)) return
 
   // PostHog copies document.referrer verbatim, even when it masks the current URL.
   if (window.document?.referrer) {

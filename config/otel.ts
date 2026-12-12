@@ -5,7 +5,7 @@ import env from '#start/env'
 
 const posthogToken = posthogConfig.projectToken
 const posthogHost = posthogConfig.host
-const hasPostHog = Boolean(posthogToken && posthogHost)
+const hasPostHog = Boolean(posthogConfig.enabled && posthogToken && posthogHost)
 const hasCustomOtlp = Boolean(env.get('OTEL_EXPORTER_OTLP_ENDPOINT')?.trim())
 const metricsEnabled = Boolean(env.get('OTEL_POSTHOG_METRICS_ENABLED'))
 

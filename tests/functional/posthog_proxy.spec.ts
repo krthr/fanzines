@@ -11,12 +11,18 @@ test.group('PostHog reverse proxy middleware', (group) => {
     const originalHost = posthogConfig.host
     const originalAssetsHost = posthogConfig.assetsHost
     const originalUiHost = posthogConfig.uiHost
+    const originalEnabled = posthogConfig.enabled
+    const originalAllowTestTraffic = posthogConfig.allowTestTraffic
+    const originalTrustCloudflareHeaders = posthogConfig.trustCloudflareHeaders
 
     return () => {
       posthogConfig.projectToken = originalToken
       posthogConfig.host = originalHost
       posthogConfig.assetsHost = originalAssetsHost
       posthogConfig.uiHost = originalUiHost
+      posthogConfig.enabled = originalEnabled
+      posthogConfig.allowTestTraffic = originalAllowTestTraffic
+      posthogConfig.trustCloudflareHeaders = originalTrustCloudflareHeaders
       globalThis.fetch = originalFetch
     }
   })
@@ -308,5 +314,191 @@ test.group('PostHog reverse proxy middleware', (group) => {
       uiHost: 'https://us.posthog.com',
       captureTestEvents: true,
     })
+  })
+
+  test('blocks /ingest/* for preview and local hosts without calling upstream')
+    .with([
+      { host: 'fanzines-pr-86.fanzines.app', enabled: true, allowTestTraffic: true },
+      { host: 'localhost:3333', enabled: true, allowTestTraffic: false },
+      { host: '127.0.0.1:3333', enabled: true, allowTestTraffic: false },
+      { host: 'fanzines.app', enabled: false, allowTestTraffic: false },
+    ])
+    .run(async ({ assert }, { host, enabled, allowTestTraffic }) => {
+      posthogConfig.projectToken = 'phc_test'
+      posthogConfig.host = 'https://us.i.posthog.com'
+      posthogConfig.assetsHost = 'https://us-assets.i.posthog.com'
+      posthogConfig.enabled = enabled
+      posthogConfig.allowTestTraffic = allowTestTraffic
+
+      let upstreamCalled = false
+      globalThis.fetch = async () => {
+        upstreamCalled = true
+        return new Response('ok', { status: 200 })
+      }
+
+      const res = await originalFetch(`${baseUrl}/ingest/e/`, {
+        method: 'POST',
+        headers: { 'x-forwarded-host': host },
+        body: '{}',
+      })
+
+      assert.equal(res.status, 404)
+      assert.isFalse(upstreamCalled)
+    })
+
+  test('proxies /ingest/* for production hosts when enabled outside test traffic')
+    .with([{ host: 'fanzines.app' }, { host: 'zines.example.com' }])
+    .run(async ({ assert }, { host }) => {
+      posthogConfig.projectToken = 'phc_test'
+      posthogConfig.host = 'https://us.i.posthog.com'
+      posthogConfig.assetsHost = 'https://us-assets.i.posthog.com'
+      posthogConfig.enabled = true
+      posthogConfig.allowTestTraffic = false
+
+      let upstreamCalled = false
+      globalThis.fetch = async () => {
+        upstreamCalled = true
+        return new Response(JSON.stringify({ status: 1 }), { status: 200 })
+      }
+
+      const res = await originalFetch(`${baseUrl}/ingest/e/`, {
+        method: 'POST',
+        headers: { 'x-forwarded-host': host },
+        body: '{}',
+      })
+
+      assert.equal(res.status, 200)
+      assert.isTrue(upstreamCalled)
+    })
+
+  test('omits Inertia posthog props on preview and local hosts when test traffic is disabled')
+    .with([
+      { host: 'fanzines-pr-86.fanzines.app', enabled: true, allowTestTraffic: true },
+      { host: 'localhost:3333', enabled: true, allowTestTraffic: false },
+      { host: 'fanzines.app', enabled: false, allowTestTraffic: false },
+    ])
+    .run(async ({ assert }, { host, enabled, allowTestTraffic }) => {
+      posthogConfig.projectToken = 'phc_test'
+      posthogConfig.host = 'https://us.i.posthog.com'
+      posthogConfig.assetsHost = 'https://us-assets.i.posthog.com'
+      posthogConfig.uiHost = 'https://us.posthog.com'
+      posthogConfig.enabled = enabled
+      posthogConfig.allowTestTraffic = allowTestTraffic
+
+      const res = await originalFetch(`${baseUrl}/`, {
+        headers: { 'x-forwarded-host': host },
+      })
+      assert.equal(res.status, 200)
+
+      const html = await res.text()
+      const match = html.match(/<script[^>]*data-page="app"[^>]*>([\s\S]*?)<\/script>/)
+      assert.exists(match)
+      const page = JSON.parse(match![1]) as { props: { posthog?: unknown } }
+      assert.isUndefined(page.props.posthog)
+    })
+
+  test('shares Inertia posthog props on production host when enabled', async ({ assert }) => {
+    posthogConfig.projectToken = 'phc_test'
+    posthogConfig.host = 'https://us.i.posthog.com'
+    posthogConfig.assetsHost = 'https://us-assets.i.posthog.com'
+    posthogConfig.uiHost = 'https://us.posthog.com'
+    posthogConfig.enabled = true
+    posthogConfig.allowTestTraffic = false
+
+    const res = await originalFetch(`${baseUrl}/`, {
+      headers: { 'x-forwarded-host': 'fanzines.app' },
+    })
+    assert.equal(res.status, 200)
+
+    const html = await res.text()
+    const match = html.match(/<script[^>]*data-page="app"[^>]*>([\s\S]*?)<\/script>/)
+    assert.exists(match)
+    const page = JSON.parse(match![1]) as {
+      props: { posthog?: { projectToken: string; host: string; uiHost: string } }
+    }
+    assert.include(page.props.posthog, {
+      projectToken: 'phc_test',
+      host: '/ingest',
+      uiHost: 'https://us.posthog.com',
+    })
+  })
+
+  test('forwards CF-Connecting-IP as the visitor IP when Cloudflare headers are trusted', async ({
+    assert,
+  }) => {
+    posthogConfig.projectToken = 'phc_test'
+    posthogConfig.host = 'https://us.i.posthog.com'
+    posthogConfig.assetsHost = 'https://us-assets.i.posthog.com'
+    posthogConfig.trustCloudflareHeaders = true
+
+    let capturedHeaders: Headers | null = null
+    globalThis.fetch = async (_input, init) => {
+      capturedHeaders = new Headers(init?.headers)
+      return new Response(JSON.stringify({ status: 1 }), { status: 200 })
+    }
+
+    const res = await originalFetch(`${baseUrl}/ingest/e/`, {
+      method: 'POST',
+      headers: {
+        'cf-connecting-ip': '79.116.175.84',
+        'x-forwarded-for': '79.116.175.84, 188.114.111.95',
+      },
+      body: '{}',
+    })
+
+    assert.equal(res.status, 200)
+    assert.equal(capturedHeaders!.get('x-real-ip'), '79.116.175.84')
+    assert.equal(capturedHeaders!.get('x-forwarded-for'), '79.116.175.84')
+  })
+
+  test('ignores CF-Connecting-IP when Cloudflare headers are not trusted', async ({ assert }) => {
+    posthogConfig.projectToken = 'phc_test'
+    posthogConfig.host = 'https://us.i.posthog.com'
+    posthogConfig.assetsHost = 'https://us-assets.i.posthog.com'
+    posthogConfig.trustCloudflareHeaders = false
+
+    let capturedHeaders: Headers | null = null
+    globalThis.fetch = async (_input, init) => {
+      capturedHeaders = new Headers(init?.headers)
+      return new Response(JSON.stringify({ status: 1 }), { status: 200 })
+    }
+
+    const res = await originalFetch(`${baseUrl}/ingest/e/`, {
+      method: 'POST',
+      headers: {
+        'cf-connecting-ip': '79.116.175.84',
+      },
+      body: '{}',
+    })
+
+    assert.equal(res.status, 200)
+    assert.notEqual(capturedHeaders!.get('x-real-ip'), '79.116.175.84')
+  })
+
+  test('ignores malformed CF-Connecting-IP even when Cloudflare headers are trusted', async ({
+    assert,
+  }) => {
+    posthogConfig.projectToken = 'phc_test'
+    posthogConfig.host = 'https://us.i.posthog.com'
+    posthogConfig.assetsHost = 'https://us-assets.i.posthog.com'
+    posthogConfig.trustCloudflareHeaders = true
+
+    let capturedHeaders: Headers | null = null
+    globalThis.fetch = async (_input, init) => {
+      capturedHeaders = new Headers(init?.headers)
+      return new Response(JSON.stringify({ status: 1 }), { status: 200 })
+    }
+
+    const res = await originalFetch(`${baseUrl}/ingest/e/`, {
+      method: 'POST',
+      headers: {
+        'cf-connecting-ip': 'not-an-ip',
+      },
+      body: '{}',
+    })
+
+    assert.equal(res.status, 200)
+    assert.notEqual(capturedHeaders!.get('x-real-ip'), 'not-an-ip')
+    assert.notInclude(capturedHeaders!.get('x-forwarded-for') ?? '', 'not-an-ip')
   })
 })
