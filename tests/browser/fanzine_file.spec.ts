@@ -2,6 +2,7 @@ import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { test } from '@japa/runner'
+import { discardLocalDraft } from '#tests/helpers/draft_backup'
 import app from '@adonisjs/core/services/app'
 import {
   createMinimalFanzineArchiveBytes,
@@ -100,8 +101,7 @@ test.group('Fanzines .fanzine export and import', () => {
     const savedPath = join(tempDir, download.suggestedFilename())
     await download.saveAs(savedPath)
 
-    page.once('dialog', (dialog) => dialog.accept())
-    await page.getByRole('button', { name: 'Reset zine', exact: true }).click()
+    await discardLocalDraft(page)
     await page.assertVisible(page.getByText('0 of 8 pages', { exact: true }))
     await page.assertVisible(page.getByRole('button', { name: 'Open .fanzine', exact: true }))
 

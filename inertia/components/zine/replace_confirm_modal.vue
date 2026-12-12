@@ -18,12 +18,16 @@ const props = withDefaults(
     previewAlt?: string
     backup?: () => Promise<boolean>
     busy?: boolean
+    waitingForSave?: boolean
+    destructive?: boolean
   }>(),
   {
     previewUrl: null,
     previewAlt: '',
     backup: undefined,
     busy: false,
+    waitingForSave: false,
+    destructive: false,
   }
 )
 
@@ -119,11 +123,11 @@ function cancel() {
         </button>
         <button
           type="button"
-          :class="props.backup ? 'ed-btn-line is-danger' : 'ed-btn-primary'"
-          :disabled="props.busy"
+          :class="props.destructive ? 'ed-btn-line is-danger' : 'ed-btn-primary'"
+          :disabled="props.busy || props.waitingForSave"
           @click="emit('confirm')"
         >
-          {{ props.confirmLabel }}
+          {{ props.waitingForSave ? t('zines.saveStatus.saving') : props.confirmLabel }}
         </button>
       </div>
 

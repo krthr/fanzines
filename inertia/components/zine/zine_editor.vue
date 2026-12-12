@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue'
+import { computed, nextTick, onBeforeUnmount, onMounted, ref, shallowRef, watch } from 'vue'
 import { usePage } from '@inertiajs/vue3'
 import { useRouter } from '@adonisjs/inertia/vue'
 import type { Data } from '@generated/data'
@@ -40,7 +40,11 @@ import { getSocialSlideSize } from '~/utils/export_social'
 import { PANEL_SIZE_LABEL, READING_SPREADS } from '~/utils/zine_layout'
 import { useDesignHistory } from '~/composables/use_design_history'
 import { useZineToast } from '~/composables/use_zine_toast'
-import { useZineStore } from '~/composables/use_zine_store'
+import {
+  retainSnapshotObjectUrls,
+  useZineStore,
+  type ZineSnapshot,
+} from '~/composables/use_zine_store'
 import { useZineAnalytics, useEditorMilestones } from '~/composables/use_zine_analytics'
 import { useZineImageImport, type ImageInputMethod } from '~/composables/use_zine_image_import'
 import { useZineDragState } from '~/composables/use_zine_drag_state'
@@ -84,6 +88,8 @@ const {
   addTextElement,
   addShapeElement,
   selectElement,
+  captureSnapshot,
+  restoreSnapshot,
   resetZine,
   resetSession,
 } = useZineStore()
@@ -200,7 +206,29 @@ const isDesktopLayout = ref(
 )
 const isRenaming = ref(false)
 const milestones = useEditorMilestones()
-const { canUndo, canRedo, undo, redo, groupSliderDrag } = useDesignHistory(milestones.edit)
+const {
+  canUndo,
+  canRedo,
+  undo: undoEdit,
+  redo,
+  groupSliderDrag,
+} = useDesignHistory(milestones.edit)
+
+// Keep one document outside canvas history, only until the new draft is used.
+const discarded = shallowRef<{ snapshot: ZineSnapshot; release: () => void }>()
+function forgetDiscardedDraft() {
+  discarded.value?.release()
+  discarded.value = undefined
+}
+watch([hasDraft, isSaving, isCloudDraft], ([started, saving, cloud]) => {
+  if (started || saving || cloud) forgetDiscardedDraft()
+})
+onBeforeUnmount(forgetDiscardedDraft)
+
+function undo() {
+  if (!discarded.value) return undoEdit()
+  restoreSnapshot(discarded.value.snapshot)
+}
 
 watch(
   () => ready.value && showIntro.value,
@@ -325,11 +353,12 @@ const fileMenuItems = computed<DropdownItem[]>(() => {
     })
   }
 
-  if (local.active.value && !isCloudDraft.value && hasDraft.value) {
+  if (isCloudDraft.value ? !cloudRecovery.value : local.active.value && hasDraft.value) {
     items.push({
       label: t('zines.actions.newFanzine'),
       icon: 'i-lucide-plus',
       onSelect: () => {
+        pageCanvasRef.value?.commitTextEdit()
         confirmNew.value = true
       },
     })
@@ -689,21 +718,46 @@ function preventDefaultFileDrop(event: DragEvent) {
 }
 
 function downloadDraftBackup() {
-  return exportFanzine('local_recovery', { beforeDiscard: true })
+  return exportFanzine(isCloudDraft.value ? 'cloud_recovery' : 'local_recovery', {
+    beforeDiscard: true,
+  })
 }
 
-function confirmReset() {
-  if (!window.confirm(t('editor.sidebar.resetConfirm'))) return
-  resetDocument()
-}
+// A first cloud save can finish while the local discard dialog is open.
+watch(cloudZineId, () => {
+  confirmNew.value = false
+})
+watch(cloudRecovery, (failed) => {
+  if (failed && isCloudDraft.value) confirmNew.value = false
+})
 
-function resetDocument() {
+function startNewFanzine() {
+  if (!confirmNew.value || isLeaving.value || isExportingFile.value) return
   confirmNew.value = false
 
+  // Never clear a cloud document in place. The editor route also checks
+  // for a separate local draft before offering a blank document.
+  if (isCloudDraft.value) {
+    if (visibleSaveStatus.value !== 'saved') return
+    // Inertia's cached editor props predate autosaves. Back must fetch the saved version.
+    window.history.replaceState({}, '')
+    const qs = { draft: 'new' }
+    if (currentLocale.value?.isDefault) {
+      router.visit({ route: 'editor', qs })
+    } else {
+      router.visit({ route: 'localized.editor', routeParams: { locale: locale.value }, qs })
+    }
+    return
+  }
+
+  if (!local.active.value || !hasDraft.value) return
   const previousElementCount = elementCount.value
+  const snapshot = captureSnapshot()
+  const release = retainSnapshotObjectUrls(snapshot)
   forgetTemplateUndo()
   forgetFileImportUndo()
   resetZine()
+  discarded.value = { snapshot, release }
   introDismissed.value = false
   forgetLayouts()
   trackZineEvent('zine_reset_confirmed', {
@@ -821,6 +875,8 @@ watch(
 watch(
   () => state.value.elements,
   () => {
+    // Even an empty imported file starts a different undo history.
+    forgetDiscardedDraft()
     if (!local.active.value || isCloudDraft.value) return
     resetCloudContext()
     if (!currentUser.value) void clearPendingCloudDraft()
@@ -1026,7 +1082,7 @@ onBeforeUnmount(() => {
             :aria-label="t('editor.topbar.undo')"
             :title="`${t('editor.topbar.undo')} (${modifierKey} Z)`"
             aria-keyshortcuts="Control+Z Meta+Z"
-            :disabled="!canUndo"
+            :disabled="!canUndo && !discarded"
             @click="undo"
           >
             <Icon name="i-lucide-undo-2" aria-hidden="true" />
@@ -1210,7 +1266,7 @@ onBeforeUnmount(() => {
     />
 
     <div class="body">
-      <PagesSidebar v-if="isDesktopLayout" class="pages-col" @reset="confirmReset" />
+      <PagesSidebar v-if="isDesktopLayout" class="pages-col" />
 
       <!-- Design -->
       <section v-if="mode === 'design'" class="canvas-area" :aria-label="t('editor.canvas.label')">
@@ -1522,15 +1578,17 @@ onBeforeUnmount(() => {
 
     <ReplaceConfirmModal
       :open="confirmNew"
-      :badge="t('editor.starters.confirmBadge')"
+      :badge="t(isCloudDraft ? 'zines.saveStatus.cloud' : 'editor.starters.confirmBadge')"
       :title="t('zines.actions.newFanzine')"
-      :body="t('zines.local.discard')"
+      :body="t(isCloudDraft ? 'zines.local.keepCloud' : 'zines.local.discard')"
       :cancel-label="t('editor.file.confirmCancel')"
-      :confirm-label="t('zines.local.start')"
+      :confirm-label="t(isCloudDraft ? 'zines.local.startSeparate' : 'zines.local.start')"
+      :waiting-for-save="isCloudDraft && hasUnsavedCloudChanges"
+      :destructive="!isCloudDraft"
       :backup="downloadDraftBackup"
       :busy="isExportingFile"
       @cancel="confirmNew = false"
-      @confirm="resetDocument"
+      @confirm="startNewFanzine"
     />
 
     <ReplaceConfirmModal

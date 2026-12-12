@@ -1,3 +1,4 @@
+import type { Page } from 'playwright'
 import type { TestContext } from '@japa/runner/core'
 
 export async function openPhotoBackup({ browserContext, visit, route }: TestContext) {
@@ -15,4 +16,10 @@ export async function openPhotoBackup({ browserContext, visit, route }: TestCont
     backup: dialog.getByRole('button', { name: 'Download .fanzine backup', exact: true }),
     photo: '**/images/templates/photo-sunlit.webp',
   }
+}
+
+export async function discardLocalDraft(page: Page) {
+  await page.getByTestId('editor-file-menu').click()
+  await page.getByRole('menuitem', { name: 'New fanzine', exact: true }).click()
+  await page.getByRole('button', { name: 'Discard and start over', exact: true }).click()
 }

@@ -1,4 +1,5 @@
 import { test } from '@japa/runner'
+import { discardLocalDraft } from '#tests/helpers/draft_backup'
 import testUtils from '@adonisjs/core/services/test_utils'
 import { captureBrowserAnalytics } from '#tests/helpers/browser_analytics'
 import { setupPublishedZine } from '#tests/helpers/zine_fixtures'
@@ -84,8 +85,7 @@ test.group('Creator analytics', (group) => {
     await add.click()
     await received('zine_second_page_edited')
 
-    page.once('dialog', (dialog) => dialog.accept())
-    await page.getByRole('button', { name: 'Reset zine', exact: true }).click()
+    await discardLocalDraft(page)
     await received('zine_reset_confirmed')
     await add.click()
     await page.getByTestId('page-tile-p2').click()

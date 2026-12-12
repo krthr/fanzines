@@ -22,8 +22,6 @@ const SHEET_POSITION_KEYS = [
   ['bottomLeft', 'bottomCenterLeft', 'bottomCenterRight', 'bottomRight'],
 ] as const
 
-const emit = defineEmits<{ reset: [] }>()
-
 const { t } = useI18n()
 const { state } = useZineStore()
 const { pageLabel, spreadLabels } = useZinePageLabels()
@@ -88,20 +86,9 @@ function leaveReview() {
 
 <template>
   <aside class="sidebar ed-scroll" :aria-label="t('editor.sidebar.label')">
-    <div class="head">
-      <h2 class="ed-display">
-        {{ t('editor.sidebar.title') }}
-      </h2>
-      <button
-        type="button"
-        class="reset"
-        :aria-label="t('editor.sidebar.reset')"
-        :title="t('editor.sidebar.reset')"
-        @click="emit('reset')"
-      >
-        <Icon name="i-lucide-refresh-cw" aria-hidden="true" />
-      </button>
-    </div>
+    <h2 class="head ed-display">
+      {{ t('editor.sidebar.title') }}
+    </h2>
 
     <div class="ed-segment" role="group" :aria-label="t('editor.sidebar.orderLabel')">
       <button
@@ -208,35 +195,8 @@ function leaveReview() {
 }
 
 .head {
-  display: flex;
   flex: none;
-  align-items: center;
-  justify-content: space-between;
   color: var(--mc-ink);
-}
-
-.reset {
-  display: grid;
-  width: 28px;
-  height: 28px;
-  place-items: center;
-  border: 0;
-  border-radius: 4px;
-  background: transparent;
-  color: var(--mc-muted);
-  transition:
-    background 160ms ease,
-    color 160ms ease;
-}
-
-.reset:hover {
-  background: var(--mc-surface);
-  color: var(--mc-ink);
-}
-
-.reset .iconify {
-  width: 15px;
-  height: 15px;
 }
 
 .ed-segment {
