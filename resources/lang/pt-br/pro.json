@@ -25,8 +25,7 @@
       "name": "Grátis",
       "period": "para sempre",
       "ctaGuest": "Abrir editor",
-      "ctaCurrent": "Seu plano atual",
-      "ctaActive": "Incluído na sua conta"
+      "ctaCurrent": "Seu plano atual"
     },
     "annual": {
       "billingDetails": "Consulte o preço da sua assinatura em “Gerenciar faturamento”.",
@@ -34,7 +33,6 @@
       "period": "por ano",
       "ctaStart": "Escolher Pro Anual",
       "ctaGuest": "Criar conta para o Pro Anual",
-      "ctaCurrent": "Plano ativo",
       "ctaProcessing": "Abrindo checkout…"
     },
     "once": {
@@ -42,7 +40,6 @@
       "period": "pagamento único",
       "ctaStart": "Escolher Pro Vitalício",
       "ctaGuest": "Criar conta para o Pro Vitalício",
-      "ctaCurrent": "Acesso vitalício ativo",
       "ctaProcessing": "Abrindo checkout…"
     }
   },
@@ -98,7 +95,7 @@
       },
       "upgradeLifetime": {
         "question": "Posso migrar do Pro Anual para o Vitalício?",
-        "answer": "Sim. Você pode comprar o Pro Vitalício diretamente nesta página a qualquer momento. Lembre-se de cancelar a renovação anual no portal de faturamento se não precisar mais dela."
+        "answer": "Sim. A compra do Pro Vitalício não cancela a renovação do Pro Anual. Se ela ainda estiver ativa, use “Gerenciar faturamento” para cancelá-la antes da próxima cobrança."
       },
       "unbrandedReader": {
         "question": "O que muda no leitor público sem marca?",

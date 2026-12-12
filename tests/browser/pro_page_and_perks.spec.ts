@@ -9,6 +9,7 @@ import {
   grantLapsedProAnnual,
   grantManualCompPro,
   grantProAnnual,
+  grantProLifetime,
   seedDraftZinesForUser,
   useTestProPricing,
 } from '#tests/helpers/entitlement_fixtures'
@@ -17,6 +18,10 @@ import { setupPublishedZine } from '#tests/helpers/zine_fixtures'
 test.group('Pro page, checkout return, and unbranded reader UI', (group) => {
   group.setup(useTestProPricing)
   group.each.setup(() => testUtils.db().truncate())
+  // WebKit rejects the default test cookie domain when it includes the HTTP port.
+  group.each.setup(({ context }) =>
+    context.browserContext.initiateSession({ domain: process.env.HOST })
+  )
   group.each.setup(() => () => limiter.clear(['memory']))
 
   test('renders guest pricing tiers on /en/pro without billing status or Manage billing', async ({
@@ -40,7 +45,6 @@ test.group('Pro page, checkout return, and unbranded reader UI', (group) => {
   }) => {
     // Replace the external Polar checkout API.
     swap(PolarGatewayService, new FakePolarGatewayService())
-    await browserContext.initiateSession({ domain: process.env.HOST })
     await browserContext.loginAs(await UserFactory.create())
     await browserContext.setExtraHTTPHeaders({ 'CF-IPCountry': 'ES' })
     const page = await visit(route('localized.pro_pages.show', { locale: 'en' }))
@@ -64,16 +68,67 @@ test.group('Pro page, checkout return, and unbranded reader UI', (group) => {
   }) => {
     const user = await UserFactory.create()
     await grantProAnnual(user)
-    await browserContext.initiateSession({ domain: process.env.HOST })
     await browserContext.loginAs(user)
     await browserContext.setExtraHTTPHeaders({ 'CF-IPCountry': 'CO' })
     const page = await visit(route('localized.pro_pages.show', { locale: 'en' }))
-    const annual = page.getByTestId('plan-card-annual')
-    await page.assertNotExists(annual.getByText('COP 19,900', { exact: true }))
+    const status = page.getByTestId('pro-status-banner')
+    await page.assertNotExists(page.getByText('COP 19,900', { exact: true }))
     await page.assertVisible(
-      annual.getByText('Open “Manage billing” to see your subscription price.', { exact: true })
+      status.getByText('Open “Manage billing” to see your subscription price.', { exact: true })
     )
     await page.assertVisible(page.getByText('COP 59,900', { exact: true }))
+  })
+
+  test('opens billing from the annual plan with the keyboard at {width}px')
+    .with([{ width: 760 }, { width: 761 }, { width: 1024 }, { width: 1025 }])
+    .run(async ({ visit, route, browserContext, swap }, { width }) => {
+      // Keep Polar API calls and the hosted billing portal local.
+      swap(PolarGatewayService, new FakePolarGatewayService())
+      const user = await UserFactory.create()
+      await grantProAnnual(user)
+      await browserContext.loginAs(user)
+      const page = await visit(route('pro_pages.show'))
+      await page.setViewportSize({ width, height: 844 })
+      await page.route('https://sandbox.polar.sh/**', (request) =>
+        request.fulfill({ contentType: 'text/html', body: 'Mock Polar' })
+      )
+
+      const main = page.getByRole('main')
+      await page.assertVisible(
+        main.getByRole('heading', { name: 'Tienes Fanzines Pro Anual activo', exact: true })
+      )
+      await page.assertElementsCount(main.getByRole('button'), 2)
+      const billing = main.getByRole('button', { name: 'Gestionar facturación', exact: true })
+      await page.assertVisible(billing)
+      await page.assertVisible(
+        main.getByRole('button', {
+          name: 'Pasar a Pro de por vida (pago único de 29,99 US$)',
+          exact: true,
+        })
+      )
+      await billing.press('Enter')
+      await page.waitForURL('https://sandbox.polar.sh/portal/**')
+    })
+
+  test('keeps billing and comparison available without a purchase for Lifetime', async ({
+    visit,
+    route,
+    browserContext,
+  }) => {
+    const user = await UserFactory.create()
+    await grantProLifetime(user)
+    await browserContext.loginAs(user)
+    const page = await visit(route('localized.pro_pages.show', { locale: 'en' }))
+    const main = page.getByRole('main')
+    await page.assertVisible(
+      main.getByRole('heading', { name: 'You have Fanzines Pro Lifetime', exact: true })
+    )
+    await page.assertElementsCount(main.getByRole('button'), 1)
+    await page.assertVisible(main.getByRole('button', { name: 'Manage billing', exact: true }))
+    await page.assertVisible(main.getByRole('table', { name: 'Features', exact: true }))
+    await page.assertVisible(
+      main.getByRole('heading', { name: 'Frequently asked questions', exact: true })
+    )
   })
 
   test('guests can compare both Pro prices without scrolling on a phone', async ({
@@ -96,8 +151,6 @@ test.group('Pro page, checkout return, and unbranded reader UI', (group) => {
     route,
     browserContext,
   }) => {
-    // WebKit rejects the port in the default Japa session cookie domain.
-    await browserContext.initiateSession({ domain: process.env.HOST })
     await browserContext.loginAs(await UserFactory.create())
     const page = await visit(route('pro_pages.show'))
 

@@ -33,7 +33,9 @@ test.group('Annual to lifetime upgrade', (group) => {
         width: 390,
         upgrade: 'Upgrade to Lifetime ($29.99 once)',
         billing: 'Manage billing',
-        terms: 'Pro Annual renews separately on Jan 15, 2099, even with Lifetime.',
+        status: 'Renews on Jan 15, 2099',
+        terms:
+          'Pro Annual renews separately on Jan 15, 2099, even with Lifetime. Cancel renewal in Polar to avoid another charge.',
         confirmed: 'Pro Lifetime is active ($29.99 once)',
         historical: 'At checkout, Pro Annual was set to renew on Jan 15, 2099.',
       },
@@ -44,7 +46,9 @@ test.group('Annual to lifetime upgrade', (group) => {
         width: 1280,
         upgrade: 'Passer à Pro à vie (paiement unique de 29,99 $US)',
         billing: 'Gérer la facturation',
-        terms: 'Le renouvellement est désactivé. Pro Annuel prend fin le 15 janv. 2099.',
+        status: 'Se termine le 15 janv. 2099',
+        terms:
+          'Le renouvellement est désactivé. Pro Annuel prend fin le 15 janv. 2099. Aucune démarche nécessaire.',
         confirmed: 'Pro à vie est actif (paiement unique de 29,99 $US)',
         historical:
           'Au début du paiement, le renouvellement était désactivé et Pro Annuel devait prendre fin le 15 janv. 2099.',
@@ -56,8 +60,9 @@ test.group('Annual to lifetime upgrade', (group) => {
         width: 320,
         upgrade: 'Mudar para Pro Vitalício (pagamento único de R$ 74,90)',
         billing: 'Gerenciar faturamento',
+        status: 'Renova em 15 de jan. de 2099',
         terms:
-          'O Pro Anual será renovado separadamente em 15 de jan. de 2099, mesmo com o Pro Vitalício.',
+          'O Pro Anual será renovado separadamente em 15 de jan. de 2099, mesmo com o Pro Vitalício. Cancele a renovação no Polar para evitar outra cobrança.',
         confirmed: 'Pro Vitalício ativo (pagamento único de R$ 74,90)',
         historical: 'a renovação do Pro Anual estava prevista para 15 de jan. de 2099.',
       },
@@ -85,17 +90,21 @@ test.group('Annual to lifetime upgrade', (group) => {
 
       const banner = page.getByTestId('pro-status-banner')
       const card = page.getByTestId('plan-card-once')
-      const upgrade = { name: row.upgrade, exact: true }
-      await page.assertTextContains(banner, row.terms)
-      await page.assertTextContains(card, row.terms)
-      await page.assertVisible(banner.getByRole('button', upgrade))
-      await page.assertVisible(card.getByRole('button', { name: row.billing, exact: true }))
-      await card.getByRole('button', upgrade).click()
+      const billing = page.getByRole('button', { name: row.billing, exact: true })
+      const upgrade = page.getByRole('button', { name: row.upgrade, exact: true })
+      await page.assertVisible(banner.getByText(row.status, { exact: true }))
+      await page.assertElementsCount(billing, 1)
+      await page.assertVisible(banner.getByRole('button', { name: row.billing, exact: true }))
+      await page.assertElementsCount(upgrade, 1)
+      await page.assertElementsCount(page.getByText(row.terms, { exact: true }), 1)
+      await page.assertVisible(card.getByText(row.terms, { exact: true }))
+      await card
+        .getByRole('button', { name: row.upgrade, description: row.terms, exact: true })
+        .click()
       const returnLink = page.getByRole('link', { name: 'Return to Fanzines', exact: true })
       await returnLink.waitFor()
 
       const returned = page.getByTestId('checkout-return-banner')
-      const billing = page.getByRole('button', { name: row.billing, exact: true })
       const body = JSON.stringify({
         type: 'order.paid',
         data: {
@@ -124,7 +133,6 @@ test.group('Annual to lifetime upgrade', (group) => {
         )
         await page.assertTextContains(returned, row.terms)
         await page.assertElementsCount(billing, 1)
-        await page.assertTextContains(returned, 'Cancel renewal in Polar to avoid another charge.')
         await page.assertVisible(
           returned.getByRole('button', { name: 'Refresh status', exact: true })
         )

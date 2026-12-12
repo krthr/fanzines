@@ -25,8 +25,7 @@
       "name": "Free",
       "period": "forever",
       "ctaGuest": "Open the editor",
-      "ctaCurrent": "Your current plan",
-      "ctaActive": "Included in your account"
+      "ctaCurrent": "Your current plan"
     },
     "annual": {
       "billingDetails": "Open “Manage billing” to see your subscription price.",
@@ -34,7 +33,6 @@
       "period": "per year",
       "ctaStart": "Choose Pro Annual",
       "ctaGuest": "Sign up for Pro Annual",
-      "ctaCurrent": "Current plan",
       "ctaProcessing": "Opening checkout…"
     },
     "once": {
@@ -42,7 +40,6 @@
       "period": "one-time payment",
       "ctaStart": "Choose Pro Lifetime",
       "ctaGuest": "Sign up for Pro Lifetime",
-      "ctaCurrent": "Lifetime access active",
       "ctaProcessing": "Opening checkout…"
     }
   },
@@ -98,7 +95,7 @@
       },
       "upgradeLifetime": {
         "question": "Can I switch from Pro Annual to Lifetime?",
-        "answer": "Yes. You can buy Pro Lifetime right from this page at any time. Remember to cancel your annual renewal in the billing portal if you no longer need it."
+        "answer": "Yes. Buying Pro Lifetime doesn’t stop Pro Annual from renewing. If renewal is still on, use “Manage billing” to cancel it before the next charge."
       },
       "unbrandedReader": {
         "question": "What changes on the unbranded public reader?",
