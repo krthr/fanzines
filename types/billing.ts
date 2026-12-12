@@ -56,17 +56,26 @@ export type PolarSubscriptionPayload = {
   customer?: PolarCustomerPayload | null
 }
 
-export type PolarWebhookEvent =
-  | { type: 'order.paid'; timestamp?: string; data: PolarOrderPayload }
-  | { type: 'order.refunded'; timestamp?: string; data: PolarOrderPayload }
-  | { type: 'subscription.active'; timestamp?: string; data: PolarSubscriptionPayload }
-  | { type: 'subscription.updated'; timestamp?: string; data: PolarSubscriptionPayload }
-  | { type: 'subscription.canceled'; timestamp?: string; data: PolarSubscriptionPayload }
-  | { type: 'subscription.uncanceled'; timestamp?: string; data: PolarSubscriptionPayload }
-  | { type: 'subscription.revoked'; timestamp?: string; data: PolarSubscriptionPayload }
-  | { type: string; timestamp?: string; data: Record<string, unknown> }
+export type PolarSubscriptionEventType =
+  | 'subscription.active'
+  | 'subscription.updated'
+  | 'subscription.canceled'
+  | 'subscription.uncanceled'
+  | 'subscription.revoked'
+
+export type PolarWebhookEvent = {
+  type: string
+  timestamp?: string
+  data: Record<string, unknown>
+}
 
 export type PolarWebhookProcessResult = {
   applied: boolean
-  reason?: 'duplicate' | 'ignored_event' | 'ignored_product' | 'unknown_user' | 'protected_lifetime'
+  reason?:
+    | 'duplicate'
+    | 'ignored_event'
+    | 'ignored_product'
+    | 'unknown_user'
+    | 'protected_lifetime'
+    | 'invalid_payload'
 }

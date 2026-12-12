@@ -6,7 +6,7 @@ export default class ReceivePolarWebhookController {
   @inject()
   async handle({ request, response }: HttpContext, billingSync: BillingEntitlementSyncService) {
     const rawBody = request.raw() ?? ''
-    const { webhookId, event } = billingSync.verifyWebhook(rawBody, {
+    const { webhookId, event } = await billingSync.verifyWebhook(rawBody, {
       webhookId: request.header('webhook-id'),
       webhookTimestamp: request.header('webhook-timestamp'),
       webhookSignature: request.header('webhook-signature'),

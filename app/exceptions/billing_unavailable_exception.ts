@@ -10,15 +10,16 @@ export default class BillingUnavailableException extends Exception {
   }
 
   async handle(_error: this, ctx: HttpContext) {
+    const localizedMessage = ctx.i18n.t('billing.errors.unavailable')
     if (!ctx.request.header('x-inertia') && ctx.request.accepts(['html', 'json']) === 'json') {
       // flow-allow exception-handling.md: JSON API callers expect a structured error payload
       return ctx.response.status(BillingUnavailableException.status).send({
         code: BillingUnavailableException.code,
-        message: this.message,
+        message: localizedMessage,
       })
     }
 
-    ctx.session.flash('error', ctx.i18n.t('billing.errors.unavailable'))
+    ctx.session.flash('error', localizedMessage)
     return ctx.response.redirect().back()
   }
 }

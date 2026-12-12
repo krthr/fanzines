@@ -13,7 +13,7 @@ export default class InvalidWebhookSignatureException extends Exception {
     // flow-allow exception-handling.md: external webhook delivery requires a 403 JSON rejection, not a session redirect
     return ctx.response.status(InvalidWebhookSignatureException.status).send({
       code: InvalidWebhookSignatureException.code,
-      message: this.message,
+      message: 'Invalid webhook signature',
     })
   }
 }

@@ -1,6 +1,7 @@
 import { inject } from '@adonisjs/core'
 import type { HttpContext } from '@adonisjs/core/http'
 import app from '@adonisjs/core/services/app'
+import logger from '@adonisjs/core/services/logger'
 import { urlFor } from '@adonisjs/core/services/url_builder'
 import billingConfig from '#config/billing'
 import BillingUnavailableException from '#exceptions/billing_unavailable_exception'
@@ -37,7 +38,8 @@ export default class BillingCheckoutsController {
 
     const productId = billingConfig.products[plan]
     if (!productId) {
-      throw new BillingUnavailableException('Polar product ID is not configured')
+      logger.error({ plan }, 'Polar product ID is not configured')
+      throw new BillingUnavailableException()
     }
 
     const locale: AppLocale =

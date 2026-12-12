@@ -528,6 +528,32 @@ export interface Registry {
       rawResponse: ExtractRawResponse<Awaited<ReturnType<import('#controllers/zines_controller').default['edit']>>>
     }
   }
+  'localized.billing_checkouts.store': {
+    methods: ["POST"]
+    pattern: '/:locale/billing/checkout'
+    types: {
+      body: ExtractBody<InferInput<(typeof import('#validators/billing').createBillingCheckoutValidator)>>
+      paramsTuple: [ParamValue]
+      params: { locale: ParamValue }
+      query: ExtractQuery<InferInput<(typeof import('#validators/billing').createBillingCheckoutValidator)>>
+      response: ExtractResponse<Awaited<ReturnType<import('#controllers/billing_checkouts_controller').default['store']>>>
+      errorResponse: ExtractErrorResponse<Awaited<ReturnType<import('#controllers/billing_checkouts_controller').default['store']>>> | { status: 422; response: { errors: SimpleError[] } }
+      rawResponse: ExtractRawResponse<Awaited<ReturnType<import('#controllers/billing_checkouts_controller').default['store']>>> | { status: 422; response: { errors: SimpleError[] } }
+    }
+  }
+  'localized.billing_portal_sessions.store': {
+    methods: ["POST"]
+    pattern: '/:locale/billing/portal'
+    types: {
+      body: {}
+      paramsTuple: [ParamValue]
+      params: { locale: ParamValue }
+      query: {}
+      response: ExtractResponse<Awaited<ReturnType<import('#controllers/billing_portal_sessions_controller').default['store']>>>
+      errorResponse: ExtractErrorResponse<Awaited<ReturnType<import('#controllers/billing_portal_sessions_controller').default['store']>>>
+      rawResponse: ExtractRawResponse<Awaited<ReturnType<import('#controllers/billing_portal_sessions_controller').default['store']>>>
+    }
+  }
   'localized.sessions.create': {
     methods: ["GET","HEAD"]
     pattern: '/:locale/login'

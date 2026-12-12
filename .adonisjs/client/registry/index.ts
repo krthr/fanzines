@@ -248,6 +248,18 @@ const routes = {
     tokens: [[1,"locale"],[0,"zines"],[1,"id"],[0,"edit"]],
     types: placeholder as Registry['localized.zines.edit']['types'],
   },
+  'localized.billing_checkouts.store': {
+    methods: ["POST"],
+    pattern: '/:locale/billing/checkout',
+    tokens: [[1,"locale"],[0,"billing"],[0,"checkout"]],
+    types: placeholder as Registry['localized.billing_checkouts.store']['types'],
+  },
+  'localized.billing_portal_sessions.store': {
+    methods: ["POST"],
+    pattern: '/:locale/billing/portal',
+    tokens: [[1,"locale"],[0,"billing"],[0,"portal"]],
+    types: placeholder as Registry['localized.billing_portal_sessions.store']['types'],
+  },
   'localized.sessions.create': {
     methods: ["GET","HEAD"],
     pattern: '/:locale/login',

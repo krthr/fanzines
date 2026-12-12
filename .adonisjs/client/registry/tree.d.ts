@@ -77,6 +77,12 @@ export interface ApiDefinition {
       index: typeof routes['localized.zines.index']
       edit: typeof routes['localized.zines.edit']
     }
+    billingCheckouts: {
+      store: typeof routes['localized.billing_checkouts.store']
+    }
+    billingPortalSessions: {
+      store: typeof routes['localized.billing_portal_sessions.store']
+    }
     sessions: {
       create: typeof routes['localized.sessions.create']
       destroy: typeof routes['localized.sessions.destroy']

@@ -11,11 +11,17 @@ import InvalidWebhookSignatureException from '#exceptions/invalid_webhook_signat
 import BillingWebhookEvent from '#models/billing_webhook_event'
 import User from '#models/user'
 import UserEntitlement from '#models/user_entitlement'
+import {
+  polarOrderWebhookDataValidator,
+  polarSubscriptionWebhookDataValidator,
+  polarWebhookEnvelopeValidator,
+} from '#validators/billing'
 import { BillingKind, BillingKindSlug } from '#values/billing_kind'
 import { EntitlementStatus } from '#values/entitlement_status'
 import { UserPlan } from '#values/user_plan'
 import type {
   PolarOrderPayload,
+  PolarSubscriptionEventType,
   PolarSubscriptionPayload,
   PolarWebhookEvent,
   PolarWebhookHeaders,
@@ -25,16 +31,24 @@ import type {
 const WEBHOOK_TIMESTAMP_TOLERANCE_SECONDS = 300
 const POSITIVE_INTEGER_PATTERN = /^[1-9]\d*$/
 const INTEGER_TIMESTAMP_PATTERN = /^\d+$/
+const SUBSCRIPTION_EVENT_TYPES = new Set<string>([
+  'subscription.active',
+  'subscription.updated',
+  'subscription.canceled',
+  'subscription.uncanceled',
+  'subscription.revoked',
+])
 
 export default class BillingEntitlementSyncService {
-  verifyWebhook(
+  async verifyWebhook(
     rawBody: string,
     headers: PolarWebhookHeaders,
     nowSeconds: number = Math.floor(Date.now() / 1000)
-  ): { webhookId: string; event: PolarWebhookEvent } {
+  ): Promise<{ webhookId: string; event: PolarWebhookEvent }> {
     const secret = billingConfig.webhookSecret
     if (!secret) {
-      throw new InvalidWebhookSignatureException('Polar webhook secret is not configured')
+      logger.error('Polar webhook secret is not configured')
+      throw new InvalidWebhookSignatureException()
     }
 
     const webhookId = headers.webhookId?.trim()
@@ -79,29 +93,51 @@ export default class BillingEntitlementSyncService {
     try {
       parsed = JSON.parse(rawBody)
     } catch {
-      throw new InvalidWebhookSignatureException('Malformed webhook payload')
+      logger.warn({ webhookId }, 'Rejected malformed Polar webhook JSON')
+      throw new InvalidWebhookSignatureException()
     }
 
-    if (
-      !parsed ||
-      typeof parsed !== 'object' ||
-      typeof (parsed as { type?: unknown }).type !== 'string' ||
-      !(parsed as { data?: unknown }).data ||
-      typeof (parsed as { data?: unknown }).data !== 'object'
-    ) {
-      throw new InvalidWebhookSignatureException('Malformed webhook payload')
+    let event: PolarWebhookEvent
+    try {
+      event = await polarWebhookEnvelopeValidator.validate(parsed)
+    } catch (error) {
+      logger.warn({ webhookId, err: error }, 'Rejected malformed Polar webhook envelope')
+      throw new InvalidWebhookSignatureException()
     }
 
-    return {
-      webhookId,
-      event: parsed as PolarWebhookEvent,
-    }
+    return { webhookId, event }
   }
 
   async applyPolarWebhookEvent(
     webhookId: string,
     event: PolarWebhookEvent
   ): Promise<PolarWebhookProcessResult> {
+    let orderPayload: PolarOrderPayload | null = null
+    let subscriptionPayload: PolarSubscriptionPayload | null = null
+
+    if (event.type === 'order.paid' || event.type === 'order.refunded') {
+      try {
+        orderPayload = await polarOrderWebhookDataValidator.validate(event.data)
+      } catch (error) {
+        logger.warn(
+          { webhookId, eventType: event.type, err: error },
+          'Ignoring Polar order webhook with invalid payload shape'
+        )
+        return { applied: false, reason: 'invalid_payload' }
+      }
+    } else if (SUBSCRIPTION_EVENT_TYPES.has(event.type)) {
+      try {
+        subscriptionPayload = await polarSubscriptionWebhookDataValidator.validate(event.data)
+      } catch (error) {
+        logger.warn(
+          { webhookId, eventType: event.type, err: error },
+          'Ignoring Polar subscription webhook with invalid payload shape'
+        )
+        return { applied: false, reason: 'invalid_payload' }
+      }
+    }
+
+    let recordedWebhookEvent = false
     try {
       return await db.transaction(async (trx) => {
         const existingEvent = await BillingWebhookEvent.query({ client: trx })
@@ -121,25 +157,20 @@ export default class BillingEntitlementSyncService {
           },
           { client: trx }
         )
+        recordedWebhookEvent = true
 
-        if (event.type === 'order.paid') {
-          return this.#applyOrderPaid(event.data as PolarOrderPayload, trx)
+        if (event.type === 'order.paid' && orderPayload) {
+          return this.#applyOrderPaid(orderPayload, trx)
         }
 
-        if (event.type === 'order.refunded') {
-          return this.#applyOrderRefunded(event.data as PolarOrderPayload, trx)
+        if (event.type === 'order.refunded' && orderPayload) {
+          return this.#applyOrderRefunded(orderPayload, trx)
         }
 
-        if (
-          event.type === 'subscription.active' ||
-          event.type === 'subscription.updated' ||
-          event.type === 'subscription.canceled' ||
-          event.type === 'subscription.uncanceled' ||
-          event.type === 'subscription.revoked'
-        ) {
+        if (SUBSCRIPTION_EVENT_TYPES.has(event.type) && subscriptionPayload) {
           return this.#applySubscriptionEvent(
-            event.type,
-            event.data as PolarSubscriptionPayload,
+            event.type as PolarSubscriptionEventType,
+            subscriptionPayload,
             trx
           )
         }
@@ -147,7 +178,7 @@ export default class BillingEntitlementSyncService {
         return { applied: false, reason: 'ignored_event' }
       })
     } catch (error) {
-      if (this.#isDuplicateWebhookConstraintError(error)) {
+      if (!recordedWebhookEvent && this.#isDuplicateWebhookConstraintError(error)) {
         return { applied: false, reason: 'duplicate' }
       }
 
@@ -182,11 +213,16 @@ export default class BillingEntitlementSyncService {
     }
 
     const code = (error as { code?: unknown }).code
+    const isUniqueCode = code === 'SQLITE_CONSTRAINT_UNIQUE' || code === '23505'
+    if (!isUniqueCode) {
+      return false
+    }
+
+    const constraint = (error as { constraint?: unknown }).constraint
     const message = String((error as { message?: unknown }).message ?? '')
     return (
-      code === 'SQLITE_CONSTRAINT_UNIQUE' ||
-      code === '23505' ||
-      message.includes('billing_webhook_events_provider_event_unique')
+      constraint === 'billing_webhook_events_provider_event_unique' ||
+      message.includes('billing_webhook_events')
     )
   }
 

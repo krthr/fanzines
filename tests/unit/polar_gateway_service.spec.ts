@@ -1,0 +1,214 @@
+import { test } from '@japa/runner'
+import billingConfig from '#config/billing'
+import BillingUnavailableException from '#exceptions/billing_unavailable_exception'
+import PolarGatewayService from '#services/polar_gateway_service'
+
+test.group('PolarGatewayService', (group) => {
+  group.each.setup(() => {
+    const originalFetch = globalThis.fetch
+    const originalToken = billingConfig.accessToken
+    return () => {
+      globalThis.fetch = originalFetch
+      billingConfig.accessToken = originalToken
+    }
+  })
+
+  test('posts expected checkout payload and returns id and url', async ({ assert }) => {
+    const calls: Array<{ url: string; init?: RequestInit }> = []
+    billingConfig.accessToken = 'polar_oat_unit_test'
+    globalThis.fetch = (async (input, init) => {
+      calls.push({ url: String(input), init })
+      return new Response(
+        JSON.stringify({ id: 'chk_123', url: 'https://sandbox.polar.sh/checkout/chk_123' }),
+        { status: 201, headers: { 'Content-Type': 'application/json' } }
+      )
+    }) as typeof fetch
+
+    const gateway = new PolarGatewayService()
+    const result = await gateway.createCheckout({
+      userId: 42,
+      email: 'maker@example.com',
+      name: 'Ada Zine',
+      productId: 'prod_annual_1',
+      successUrl: 'https://fanzines.app/en/zines?checkout=success',
+    })
+
+    assert.deepEqual(result, {
+      id: 'chk_123',
+      url: 'https://sandbox.polar.sh/checkout/chk_123',
+    })
+    assert.lengthOf(calls, 1)
+    assert.equal(calls[0].url, `${billingConfig.apiBaseUrl}/v1/checkouts/`)
+    assert.equal(calls[0].init?.method, 'POST')
+    assert.deepEqual(calls[0].init?.headers, {
+      'Authorization': 'Bearer polar_oat_unit_test',
+      'Content-Type': 'application/json',
+      'Accept': 'application/json',
+    })
+    assert.deepEqual(JSON.parse(String(calls[0].init?.body)), {
+      products: ['prod_annual_1'],
+      external_customer_id: '42',
+      customer_email: 'maker@example.com',
+      customer_name: 'Ada Zine',
+      success_url: 'https://fanzines.app/en/zines?checkout=success',
+      metadata: { user_id: '42' },
+    })
+  })
+
+  test('omits customer_name when user name is null', async ({ assert }) => {
+    const bodies: Array<Record<string, unknown>> = []
+    billingConfig.accessToken = 'polar_oat_unit_test'
+    globalThis.fetch = (async (_input, init) => {
+      bodies.push(JSON.parse(String(init?.body)) as Record<string, unknown>)
+      return new Response(
+        JSON.stringify({ id: 'chk_noname', url: 'https://sandbox.polar.sh/checkout/chk_noname' }),
+        { status: 201 }
+      )
+    }) as typeof fetch
+
+    const gateway = new PolarGatewayService()
+    await gateway.createCheckout({
+      userId: 7,
+      email: 'noname@example.com',
+      name: null,
+      productId: 'prod_once_1',
+      successUrl: 'https://fanzines.app/zines?checkout=success',
+    })
+
+    assert.notProperty(bodies[0], 'customer_name')
+  })
+
+  test('posts expected customer portal payload and returns portal url', async ({ assert }) => {
+    const calls: Array<{ url: string; init?: RequestInit }> = []
+    billingConfig.accessToken = 'polar_oat_portal_test'
+    globalThis.fetch = (async (input, init) => {
+      calls.push({ url: String(input), init })
+      return new Response(
+        JSON.stringify({ customer_portal_url: 'https://sandbox.polar.sh/portal/tok_1' }),
+        { status: 201 }
+      )
+    }) as typeof fetch
+
+    const gateway = new PolarGatewayService()
+    const result = await gateway.createCustomerPortalSession({
+      externalCustomerId: '42',
+      returnUrl: 'https://fanzines.app/en/zines',
+    })
+
+    assert.deepEqual(result, {
+      customerPortalUrl: 'https://sandbox.polar.sh/portal/tok_1',
+    })
+    assert.lengthOf(calls, 1)
+    assert.equal(calls[0].url, `${billingConfig.apiBaseUrl}/v1/customer-sessions/`)
+    assert.deepEqual(JSON.parse(String(calls[0].init?.body)), {
+      external_customer_id: '42',
+      return_url: 'https://fanzines.app/en/zines',
+    })
+  })
+
+  test('throws BillingUnavailableException without calling fetch when access token is missing', async ({
+    assert,
+  }) => {
+    const calls: string[] = []
+    billingConfig.accessToken = undefined
+    globalThis.fetch = (async (input) => {
+      calls.push(String(input))
+      return new Response('{}', { status: 200 })
+    }) as typeof fetch
+
+    const gateway = new PolarGatewayService()
+    await assert.rejects(
+      () =>
+        gateway.createCheckout({
+          userId: 1,
+          email: 'a@example.com',
+          name: null,
+          productId: 'prod_once_1',
+          successUrl: 'https://fanzines.app/zines',
+        }),
+      BillingUnavailableException
+    )
+    assert.lengthOf(calls, 0)
+  })
+
+  test('throws BillingUnavailableException when Polar returns a non-2xx response', async ({
+    assert,
+  }) => {
+    billingConfig.accessToken = 'polar_oat_unit_test'
+    globalThis.fetch = (async () => new Response('upstream error', { status: 502 })) as typeof fetch
+
+    const gateway = new PolarGatewayService()
+    await assert.rejects(
+      () =>
+        gateway.createCustomerPortalSession({
+          externalCustomerId: '1',
+          returnUrl: 'https://fanzines.app/zines',
+        }),
+      BillingUnavailableException
+    )
+  })
+
+  test('throws BillingUnavailableException when fetch rejects with a network error', async ({
+    assert,
+  }) => {
+    billingConfig.accessToken = 'polar_oat_unit_test'
+    globalThis.fetch = (async () => {
+      throw new Error('network down')
+    }) as typeof fetch
+
+    const gateway = new PolarGatewayService()
+    await assert.rejects(
+      () =>
+        gateway.createCheckout({
+          userId: 1,
+          email: 'a@example.com',
+          name: null,
+          productId: 'prod_once_1',
+          successUrl: 'https://fanzines.app/zines',
+        }),
+      BillingUnavailableException
+    )
+  })
+
+  test('throws BillingUnavailableException when checkout response is {label}')
+    .with([
+      { label: 'not valid JSON', body: 'not-json' },
+      { label: 'missing url', body: JSON.stringify({ id: 'chk_missing_url' }) },
+      { label: 'a JSON array', body: JSON.stringify([{ id: 'chk_1', url: 'https://polar.sh' }]) },
+    ])
+    .run(async ({ assert }, row) => {
+      billingConfig.accessToken = 'polar_oat_unit_test'
+      globalThis.fetch = (async () => new Response(row.body, { status: 200 })) as typeof fetch
+
+      const gateway = new PolarGatewayService()
+      await assert.rejects(
+        () =>
+          gateway.createCheckout({
+            userId: 1,
+            email: 'a@example.com',
+            name: null,
+            productId: 'prod_once_1',
+            successUrl: 'https://fanzines.app/zines',
+          }),
+        BillingUnavailableException
+      )
+    })
+
+  test('throws BillingUnavailableException when portal response omits customer_portal_url', async ({
+    assert,
+  }) => {
+    billingConfig.accessToken = 'polar_oat_unit_test'
+    globalThis.fetch = (async () =>
+      new Response(JSON.stringify({ token: 'polar_mst_only' }), { status: 200 })) as typeof fetch
+
+    const gateway = new PolarGatewayService()
+    await assert.rejects(
+      () =>
+        gateway.createCustomerPortalSession({
+          externalCustomerId: '1',
+          returnUrl: 'https://fanzines.app/zines',
+        }),
+      BillingUnavailableException
+    )
+  })
+})

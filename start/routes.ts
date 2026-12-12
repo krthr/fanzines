@@ -176,6 +176,14 @@ router
 
     router
       .group(() => {
+        router.post('/checkout', [controllers.BillingCheckouts, 'store'])
+        router.post('/portal', [controllers.BillingPortalSessions, 'store'])
+      })
+      .prefix('/billing')
+      .use([middleware.auth(), billingCheckoutThrottle])
+
+    router
+      .group(() => {
         router.get('/login', [controllers.Sessions, 'create'])
         router.get('/signup', [controllers.Accounts, 'create'])
       })

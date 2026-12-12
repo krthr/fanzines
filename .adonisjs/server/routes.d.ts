@@ -44,6 +44,8 @@ export type ScannedRoutes = {
     'localized.terms': { paramsTuple: [ParamValue]; params: {'locale': ParamValue} }
     'localized.zines.index': { paramsTuple: [ParamValue]; params: {'locale': ParamValue} }
     'localized.zines.edit': { paramsTuple: [ParamValue,ParamValue]; params: {'locale': ParamValue,'id': ParamValue} }
+    'localized.billing_checkouts.store': { paramsTuple: [ParamValue]; params: {'locale': ParamValue} }
+    'localized.billing_portal_sessions.store': { paramsTuple: [ParamValue]; params: {'locale': ParamValue} }
     'localized.sessions.create': { paramsTuple: [ParamValue]; params: {'locale': ParamValue} }
     'localized.accounts.create': { paramsTuple: [ParamValue]; params: {'locale': ParamValue} }
     'localized.sessions.destroy': { paramsTuple: [ParamValue]; params: {'locale': ParamValue} }
@@ -126,6 +128,8 @@ export type ScannedRoutes = {
     'billing_portal_sessions.store': { paramsTuple?: []; params?: {} }
     'receive_polar_webhook': { paramsTuple?: []; params?: {} }
     'zine_moderations.store': { paramsTuple: [ParamValue]; params: {'id': ParamValue} }
+    'localized.billing_checkouts.store': { paramsTuple: [ParamValue]; params: {'locale': ParamValue} }
+    'localized.billing_portal_sessions.store': { paramsTuple: [ParamValue]; params: {'locale': ParamValue} }
   }
   PUT: {
     'zines.update': { paramsTuple: [ParamValue]; params: {'id': ParamValue} }

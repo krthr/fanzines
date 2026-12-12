@@ -35,7 +35,7 @@ const PRO_BYTES_LIMIT = 1024 * 1024 * 1024
 
 test.group('User entitlements and per-user zine quotas', (group) => {
   group.each.setup(() => testUtils.db().truncate())
-  group.each.teardown(() => limiter.clear(['memory']))
+  group.each.setup(() => () => limiter.clear(['memory']))
 
   test('blocks a free user from creating an 11th cloud zine and leaves count unchanged', async ({
     assert,
