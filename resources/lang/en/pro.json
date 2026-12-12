@@ -12,8 +12,6 @@
   },
   "statusBanner": {
     "activeAnnual": "You are on Fanzines Pro Annual",
-    "activeAnnualCanceling": "Your Pro Annual pass stays active until {date}.",
-    "activeAnnualRenewing": "Your Pro Annual pass renews on {date}.",
     "activeLifetime": "You have Fanzines Pro Lifetime",
     "activeLifetimeBody": "Thank you for supporting open-source Fanzines. Your 200 cloud fanzines, 1 GB image storage, and unbranded public reader never expire.",
     "activeManualBody": "Your Pro perks are active on this account.",
@@ -42,7 +40,6 @@
     },
     "once": {
       "name": "Pro Lifetime",
-      "price": "$29.99",
       "period": "one-time payment",
       "ctaStart": "Choose Pro Lifetime",
       "ctaGuest": "Sign up for Pro Lifetime",

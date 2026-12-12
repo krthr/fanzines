@@ -12,9 +12,19 @@
   "actions": {
     "upgradeToPro": "Passer à Pro",
     "manageBilling": "Gérer la facturation",
-    "upgradeToLifetime": "Passer à vie (29,99 $ une fois)",
+    "upgradeToLifetime": "Passer à Pro à vie (paiement unique de {price})",
     "lifetimeShort": "Passer à vie",
     "refreshStatus": "Actualiser le statut"
+  },
+  "upgrade": {
+    "price": "29,99 $",
+    "pending": "Pro à vie en attente de confirmation (paiement unique de {price})",
+    "active": "Pro à vie est actif (paiement unique de {price})",
+    "renewing": "Pro Annuel se renouvelle séparément le {date}. L’achat de l’accès à vie ne désactive pas le renouvellement. Annulez-le dans Polar pour éviter un nouveau prélèvement annuel.",
+    "ending": "Le renouvellement annuel est déjà désactivé. Pro Annuel prend fin le {date}. Aucune autre annulation n’est nécessaire.",
+    "wasRenewing": "Au début du paiement, le renouvellement de Pro Annuel était prévu le {date}. L’accès à vie ne le désactive pas. Vérifiez dans Polar et annulez-le séparément s’il est encore actif.",
+    "wasEnding": "Au début du paiement, le renouvellement annuel était désactivé et la fin de Pro Annuel était prévue le {date}. S’il reste désactivé, aucune annulation n’est nécessaire.",
+    "checkRenewal": "L’achat de l’accès à vie ne résilie pas Pro Annuel. Vérifiez le renouvellement dans Polar et annulez-le séparément s’il est encore actif."
   },
   "checkout": {
     "activeTitle": "Bienvenue sur Fanzines Pro",

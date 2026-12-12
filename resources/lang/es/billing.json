@@ -12,9 +12,19 @@
   "actions": {
     "upgradeToPro": "Pasar a Pro",
     "manageBilling": "Gestionar facturación",
-    "upgradeToLifetime": "Pasar a Pro de por vida ($29.99)",
+    "upgradeToLifetime": "Pasar a Pro de por vida (pago único de {price})",
     "lifetimeShort": "Pasar a Pro de por vida",
     "refreshStatus": "Actualizar estado"
+  },
+  "upgrade": {
+    "price": "$29.99",
+    "pending": "Pro de por vida pendiente de confirmación (pago único de {price})",
+    "active": "Pro de por vida activo (pago único de {price})",
+    "renewing": "Pro Anual se renueva por separado el {date}. Comprar el acceso de por vida no detiene la renovación. Cancélala en Polar para evitar otro cobro anual.",
+    "ending": "La renovación anual ya está desactivada. Pro Anual termina el {date}. No tienes que cancelar nada más.",
+    "wasRenewing": "Al iniciar la compra, Pro Anual se iba a renovar el {date}. El acceso de por vida no detiene la renovación. Revísala en Polar y cancélala por separado si sigue activa.",
+    "wasEnding": "Al iniciar la compra, la renovación anual estaba desactivada y Pro Anual finalizaba el {date}. Si sigue desactivada, no tienes que cancelar nada más.",
+    "checkRenewal": "Comprar el acceso de por vida no cancela Pro Anual. Revisa la renovación en Polar y cancélala por separado si sigue activa."
   },
   "checkout": {
     "activeTitle": "Te damos la bienvenida a Fanzines Pro",
