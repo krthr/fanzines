@@ -271,7 +271,7 @@ test.group('Pro page, checkout return, and unbranded reader UI', (group) => {
     await page.setViewportSize({ width: 1280, height: 800 })
     await page.getByTestId('editor-cloud-save-btn').click()
 
-    await page.assertText(page.getByTestId('cloud-save-status'), 'Save failed')
+    await page.assertTextContains(page.getByTestId('cloud-save-status'), 'Draft limit reached')
     const [library] = await Promise.all([
       page.waitForEvent('popup'),
       page.getByRole('link', { name: 'Manage storage', exact: true }).click(),
@@ -290,7 +290,7 @@ test.group('Pro page, checkout return, and unbranded reader UI', (group) => {
     await pro.getByTestId('plan-card-once').waitFor()
     await pro.close()
     await page.assertPath(route('localized.editor', { locale: 'en' }))
-    await page.assertVisible(page.getByRole('button', { name: 'Retry save', exact: true }))
+    await page.assertVisible(page.getByRole('button', { name: 'Retry cloud save', exact: true }))
     fakeDisk.assertMissing('nonexistent')
   })
 })

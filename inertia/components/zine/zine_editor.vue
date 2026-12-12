@@ -200,11 +200,10 @@ const isDesktopLayout = ref(
 )
 const isRenaming = ref(false)
 const { canUndo, canRedo, undo, redo, groupSliderDrag } = useDesignHistory()
-const mobileSaveLabel = computed(() => {
-  if (!currentUser.value) return t('editor.file.save')
-  if (saveStatus.value === 'error') return t('zines.actions.retrySave')
-  return isCloudDraft.value ? t('zines.actions.saveNow') : t('zines.actions.saveToCloud')
-})
+const cloudRecovery = computed(() => Boolean(failedSave.value || conflictInfo.value))
+const mobileSaveLabel = computed(() =>
+  t(currentUser.value ? 'zines.actions.saveToCloud' : 'reader.actions.downloadFanzine')
+)
 const mobileSaveBusy = computed(
   () => isSaving.value || isStartingHandoff.value || isExportingFile.value
 )
@@ -233,14 +232,19 @@ const fileMenuItems = computed<DropdownItem[]>(() => {
         }
       },
     })
-    if (isDesktopLayout.value) {
+    const canSaveOriginal = isCloudDraft.value && failedSave.value?.asCopy && !conflictInfo.value
+    if ((isDesktopLayout.value && !cloudRecovery.value) || canSaveOriginal) {
       items.push({
-        label: isCloudDraft.value ? t('zines.actions.saveNow') : t('zines.actions.saveToCloud'),
+        label: canSaveOriginal
+          ? t('zines.actions.saveOriginal')
+          : isCloudDraft.value
+            ? t('zines.actions.saveNow')
+            : t('zines.actions.saveToCloud'),
         icon: 'i-lucide-cloud-upload',
         onSelect: handleCloudSaveButton,
       })
     }
-    if (isCloudDraft.value) {
+    if (isCloudDraft.value && !failedSave.value?.asCopy) {
       items.push({
         label: t('zines.actions.saveCopy'),
         icon: 'i-lucide-copy',
@@ -330,6 +334,8 @@ const cloudStatusLabel = computed(() => {
     case 'dirty':
       return t('zines.saveStatus.unsaved')
     case 'error':
+      if (failedSave.value?.quota === 'drafts') return t('zines.recovery.draftLimit')
+      if (failedSave.value?.quota === 'images') return t('zines.recovery.imageLimit')
       return t('zines.saveStatus.error')
     case 'conflict':
       return t('zines.saveStatus.conflict')
@@ -992,6 +998,7 @@ onBeforeUnmount(() => {
           </button>
           <template v-if="!isDesktopLayout">
             <button
+              v-if="!cloudRecovery"
               type="button"
               class="ed-btn-outline mobile-save"
               :aria-label="mobileSaveLabel"
@@ -1006,12 +1013,15 @@ onBeforeUnmount(() => {
                     ? 'i-lucide-loader-circle'
                     : currentUser
                       ? 'i-lucide-cloud-upload'
-                      : 'i-lucide-save'
+                      : 'i-lucide-file-down'
                 "
                 :class="{ 'ed-spinning': mobileSaveBusy }"
                 aria-hidden="true"
               />
-              <span>{{ t('editor.topbar.save') }}</span>
+              <span class="short-label">{{
+                currentUser ? t('zines.saveStatus.cloud') : '.fanzine'
+              }}</span>
+              <span class="full-label">{{ mobileSaveLabel }}</span>
             </button>
             <MobileDesignMenu
               v-model:title="zineTitle"
@@ -1066,7 +1076,7 @@ onBeforeUnmount(() => {
           </ZineToggle>
 
           <button
-            v-if="isDesktopLayout && !isCloudDraft && saveStatus !== 'error'"
+            v-if="isDesktopLayout && !isCloudDraft && !cloudRecovery"
             type="button"
             class="ed-btn-outline"
             :disabled="isSaving || isStartingHandoff"
@@ -1138,17 +1148,12 @@ onBeforeUnmount(() => {
     </header>
 
     <CloudSaveStatus
-      v-if="cloudStatusLabel"
-      :label="cloudStatusLabel"
+      :cloud="cloudStatusLabel"
+      :local="local.active.value && localStatus !== 'idle' ? localStatus : undefined"
+      :has-toolbar-download="!isDesktopLayout && !currentUser && mode === 'design'"
       @retry="retryCloudSave"
+      @retry-local="local.save"
       @resolve="isConflictModalOpen = true"
-    />
-
-    <CloudSaveStatus
-      v-if="local.active.value && localStatus !== 'idle'"
-      :local="localStatus"
-      :label="t(`zines.local.${localStatus}`)"
-      @retry="local.save"
     />
 
     <div class="body">
@@ -1672,8 +1677,11 @@ onBeforeUnmount(() => {
 }
 
 @media (max-width: 389.98px) {
-  .mobile-save span {
-    display: none;
+  .mobile-save {
+    flex-direction: column;
+    gap: 2px;
+    width: 52px;
+    font-size: 11px;
   }
 }
 
@@ -1687,6 +1695,18 @@ onBeforeUnmount(() => {
   .mobile-save {
     width: auto;
     padding-inline: 6px;
+  }
+}
+
+@media (max-width: 639.98px) {
+  .mobile-save .full-label {
+    display: none;
+  }
+}
+
+@media (min-width: 640px) {
+  .mobile-save .short-label {
+    display: none;
   }
 }
 

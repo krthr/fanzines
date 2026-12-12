@@ -4,11 +4,13 @@ import testUtils from '@adonisjs/core/services/test_utils'
 import drive from '@adonisjs/drive/services/main'
 import limiter from '@adonisjs/limiter/services/main'
 import { useFakeGoogleOAuth } from '#tests/helpers/fake_google_oauth'
+import { seedDraftZinesForUser } from '#tests/helpers/entitlement_fixtures'
 import { UserFactory } from '#database/factories/user_factory'
 import {
   createMinimalFanzineArchiveBytes,
   inspectFanzineArchive,
 } from '#tests/helpers/fanzine_inspect'
+import { abortLocalWrites } from '#tests/helpers/local_drafts'
 import { addPhoto, saveFile } from '#tests/helpers/mobile_design_toolbar'
 import { createDraftZineForUser } from '#tests/helpers/zine_fixtures'
 
@@ -287,25 +289,62 @@ test.group('Local draft recovery', (group) => {
     route,
     browserContext,
   }) => {
-    // Abort the first write like a browser rejecting a transaction at quota.
-    await browserContext.addInitScript(`
-      const put = IDBObjectStore.prototype.put
-      IDBObjectStore.prototype.put = function (...args) {
-        const request = put.apply(this, args)
-        IDBObjectStore.prototype.put = put
-        request.addEventListener('success', () => this.transaction.abort())
-        return request
-      }
-    `)
+    await abortLocalWrites(browserContext, 'first')
     const page = await visit(route('localized.editor', { locale: 'en' }))
     const title = page.getByLabel('Fanzine title', { exact: true })
     await title.fill('Retry this issue')
     await page.assertText(page.getByTestId('local-save-status'), 'Couldn’t save in this browser.')
-    await page.getByRole('button', { name: 'Retry save', exact: true }).click()
+    await page.getByRole('button', { name: 'Retry in browser', exact: true }).click()
     await page.assertText(page.getByTestId('local-save-status'), 'Saved in this browser')
     await page.reload()
     await page.assertInputValue(title, 'Retry this issue')
   })
+
+  test('downloads the latest guest text in one tap after a browser write fails', async ({
+    visit,
+    route,
+    browserContext,
+    assert,
+  }) => {
+    await abortLocalWrites(browserContext, 'all')
+    const page = await visit(route('localized.editor', { locale: 'en' }))
+    await page.setViewportSize({ width: 390, height: 844 })
+    await page.getByRole('button', { name: '+ Text', exact: true }).click()
+    await page.getByLabel('Edit the zine text', { exact: true }).fill('My only copy')
+    await page.assertText(page.getByTestId('local-save-status'), 'Couldn’t save in this browser.')
+    const download = await saveFile(page)
+    const archive = inspectFanzineArchive(await download.path())
+    assert.include(JSON.stringify(archive.document.pages), 'My only copy')
+  })
+
+  test('keeps browser and cloud retries separate when both saves fail', async ({
+    visit,
+    route,
+    browserContext,
+  }) => {
+    const user = await UserFactory.create()
+    await seedDraftZinesForUser(user, 10)
+    await browserContext.loginAs(user)
+    await abortLocalWrites(browserContext, 'first')
+    const page = await visit(route('localized.editor', { locale: 'en' }))
+    await page.setViewportSize({ width: 1024, height: 768 })
+    await page.getByLabel('Fanzine title', { exact: true }).fill('Only in memory')
+    await page.assertText(page.getByTestId('local-save-status'), 'Couldn’t save in this browser.')
+    await page.getByTestId('editor-cloud-save-btn').click()
+    const status = page.getByRole('status').filter({ hasText: 'Cloud · Draft limit reached' })
+    await page.assertTextContains(status, 'Couldn’t save in this browser.')
+    await page.setViewportSize({ width: 320, height: 568 })
+    await page.assertNotExists(
+      page.getByText('Changes saved only in this browser.', { exact: true })
+    )
+    await page.assertVisible(
+      page.getByRole('button', { name: 'Download .fanzine backup', exact: true })
+    )
+    await page.getByRole('button', { name: 'Retry in browser', exact: true }).click()
+    await page.assertTextContains(status, 'Changes saved only in this browser.')
+    await page.assertVisible(page.getByRole('button', { name: 'Retry cloud save', exact: true }))
+  })
+
   test('offers an editable backup when the browser blocks opening storage', async ({
     visit,
     route,

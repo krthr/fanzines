@@ -15,7 +15,6 @@
   "topbar": {
     "undo": "Undo",
     "redo": "Redo",
-    "save": "Save",
     "addText": "Text",
     "addImage": "Image",
     "addShape": "Shape",
@@ -676,8 +675,8 @@
     "open": "Open .fanzine…",
     "save": "Save .fanzine",
     "saveEditable": "Save editable .fanzine",
-    "exportSuccess": "Fanzine saved",
-    "exportSuccessDescription": "Downloaded {filename}. Open it anytime to keep editing.",
+    "exportSuccess": "Download started",
+    "exportSuccessDescription": "Check your downloads for {filename}. Reopen it to keep editing.",
     "importSuccess": "Opened {name}",
     "importSuccessDescription": "All 8 pages are ready to edit.",
     "importSuccessUndoDescription": "All 8 pages were loaded. Undo to restore what you had.",
