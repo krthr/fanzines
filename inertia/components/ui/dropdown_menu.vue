@@ -11,10 +11,12 @@ export type DropdownItem = {
 const props = withDefaults(
   defineProps<{
     items?: DropdownItem[]
+    menuLabel?: string
     side?: 'top' | 'bottom'
   }>(),
   {
     items: () => [],
+    menuLabel: undefined,
     side: 'bottom',
   }
 )
@@ -173,6 +175,7 @@ onBeforeUnmount(() => {
         class="ui-dropdown-menu"
         :style="menuStyle"
         role="menu"
+        :aria-label="menuLabel"
         @keydown="handleMenuKeydown"
       >
         <slot name="menu" :close="() => close()">

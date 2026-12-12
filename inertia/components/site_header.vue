@@ -95,7 +95,7 @@ const showEditor = computed(() => !['home', 'templates', 'pro', 'zines'].include
             {{ t('zines.nav.myFanzines') }}
           </LocalizedLink>
 
-          <DropdownMenu>
+          <DropdownMenu :menu-label="t('auth.nav.account')">
             <button ref="accountTrigger" type="button" class="mc-nav-link mc-account">
               {{ t('auth.nav.account') }}
               <Icon name="i-lucide-chevron-down" class="mc-caret" aria-hidden="true" />

@@ -48,6 +48,18 @@ test.group('Site header', (group) => {
     await page.assertPath(route('editor'))
   })
 
+  test('keeps moderation out of a regular member’s account menu', async ({
+    browserContext,
+    visit,
+    route,
+  }) => {
+    await browserContext.loginAs(await UserFactory.create())
+    const page = await visit(route('localized.home', { locale: 'en' }))
+    await page.getByRole('button', { name: 'Account', exact: true }).click()
+    await page.assertVisible(page.getByRole('menu', { name: 'Account', exact: true }))
+    await page.assertNotExists(page.getByText('Moderation', { exact: true }))
+  })
+
   test('moves focus through member actions and returns it on Escape', async ({
     browserContext,
     visit,
@@ -58,12 +70,12 @@ test.group('Site header', (group) => {
     const page = await visit(route('localized.home', { locale: 'en' }))
     const account = page.getByRole('button', { name: 'Account', exact: true })
     await account.press('Enter')
+    await page.assertVisible(page.getByRole('menu', { name: 'Account', exact: true }))
     const focused = page.locator(':focus')
     await page.assertVisible(
       page.getByRole('menuitem', { name: 'Plan and billing', exact: true }).and(focused)
     )
     assert.equal(await account.getAttribute('aria-expanded'), 'true')
-    await page.assertNotExists(page.getByRole('menuitem', { name: 'Moderation', exact: true }))
     await page.keyboard.press('ArrowUp')
     await page.assertVisible(
       page.getByRole('menuitem', { name: 'Log out', exact: true }).and(focused)
@@ -105,6 +117,9 @@ test.group('Site header', (group) => {
     await grantProAnnual(user)
     await browserContext.loginAs(user)
     const page = await visit(route('localized.templates', { locale: 'en' }))
+    await page.assertNotExists(
+      page.getByRole('banner').getByRole('link', { name: 'Pro', exact: true })
+    )
     await page.getByRole('button', { name: 'Account', exact: true }).click()
     await page.getByRole('menuitem', { name: 'Plan and billing', exact: true }).click()
     await page.assertPath(route('localized.pro_pages.show', { locale: 'en' }))
@@ -145,26 +160,37 @@ test.group('Site header', (group) => {
       await page.assertNotExists(page.getByRole('menu'))
     })
 
-  test('dismisses the menu on an outside tap and supports touch sign-out', async ({
-    browser,
-    route,
-    test: currentTest,
-  }) => {
-    const context = await browser.newContext({
+  test('dismisses the account menu on an outside tap', async ({ browser, route }) => {
+    await using context = await browser.newContext({
       baseURL: `http://${process.env.HOST}:${process.env.PORT}`,
       hasTouch: true,
       viewport: { width: 320, height: 568 },
     })
-    currentTest.cleanup(() => context.close())
     await context.initiateSession({ domain: process.env.HOST })
     await context.loginAs(await UserFactory.create())
     const page = await context.visit(route('zines.index'))
-    const account = page.getByRole('button', { name: 'Cuenta', exact: true })
-    await account.tap()
-    await page.assertVisible(page.getByRole('menu'))
+    await page.getByRole('button', { name: 'Cuenta', exact: true }).tap()
+    await page.assertVisible(page.getByRole('menu', { name: 'Cuenta', exact: true }))
     await page.getByRole('heading', { name: 'Mis fanzines', exact: true }).tap()
     await page.assertNotExists(page.getByRole('menu'))
-    await account.tap()
+  })
+
+  test('lets an admin tap the last account action on a landscape phone', async ({
+    browser,
+    route,
+  }) => {
+    await testUtils.db().seed()
+    const admin = await UserFactory.create()
+    await admin.assignRole(await Role.findByOrFail('name', Roles.ADMIN))
+    await using context = await browser.newContext({
+      baseURL: `http://${process.env.HOST}:${process.env.PORT}`,
+      hasTouch: true,
+      viewport: { width: 568, height: 320 },
+    })
+    await context.initiateSession({ domain: process.env.HOST })
+    await context.loginAs(admin)
+    const page = await context.visit(route('zines.index'))
+    await page.getByRole('button', { name: 'Cuenta', exact: true }).tap()
     await page.getByRole('menuitem', { name: 'Salir', exact: true }).tap()
     await page.assertPath(route('home'))
     await page.assertVisible(page.getByRole('link', { name: 'Entrar', exact: true }))
