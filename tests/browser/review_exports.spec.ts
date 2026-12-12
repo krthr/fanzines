@@ -47,6 +47,28 @@ test.group('Review exports', () => {
       assert.equal(inspectPdf(path!).pageCount, pages)
     })
 
+  test('reaches format selection before preview controls on a narrow phone', async ({
+    visit,
+    route,
+  }) => {
+    const page = await visit(route('localized.editor', { locale: 'fr' }))
+    await page.setViewportSize({ width: 320, height: 640 })
+    await page.getByRole('button', { name: 'Vérifier', exact: true }).click()
+    await page.getByRole('button', { name: "Retour à l'édition", exact: true }).focus()
+    // WebKit on macOS uses Option-Tab to include non-text controls in keyboard navigation.
+    const needsOption =
+      process.platform === 'darwin' && page.context().browser()?.browserType().name() === 'webkit'
+    await page.keyboard.press(needsOption ? 'Alt+Tab' : 'Tab')
+    await page.keyboard.press('ArrowRight')
+    await page.assertVisible(
+      page.getByRole('button', { name: 'Télécharger le PDF numérique', exact: true })
+    )
+    await page.keyboard.press('ArrowRight')
+    await page.assertVisible(
+      page.getByRole('button', { name: 'Télécharger le ZIP (5 PNG)', exact: true })
+    )
+  })
+
   test('shows only the options for the selected download on a phone', async ({ visit, route }) => {
     const page = await visit(route('localized.editor', { locale: 'en' }))
     await page.setViewportSize({ width: 360, height: 740 })
@@ -76,6 +98,7 @@ test.group('Review exports', () => {
   }) => {
     const page = await visit(`${route('localized.editor', { locale: 'en' })}?template=collage-punk`)
     await page.setViewportSize({ width: 360, height: 740 })
+    await page.assertVisible(page.getByText('Starter applied: Collage punk', { exact: true }))
     await page.getByRole('button', { name: 'Review', exact: true }).click()
     await page.getByRole('radio', { name: 'Digital PDF', exact: true }).check()
     const [download] = await Promise.all([
@@ -87,6 +110,10 @@ test.group('Review exports', () => {
     assert.isTrue(archive.allHashesValid)
     assert.isTrue(archive.allCrcsValid)
     assert.lengthOf(archive.document.pages, 8)
+    const cover = archive.document.pages.find((item) => item.id === 'front-cover')
+    assert.isTrue(
+      cover?.elements.some((element) => element.type === 'text' && element.text === 'CUT &\nPASTE')
+    )
   })
 
   test('omits link sharing for an empty guest zine', async ({ visit, route }) => {
@@ -103,7 +130,7 @@ test.group('Review exports', () => {
     const page = await visit(route('localized.editor', { locale: 'en' }))
     await page.setViewportSize({ width: 1280, height: 800 })
     await page.getByRole('button', { name: 'Text', exact: true }).first().click()
-    await page.locator('textarea').fill('Review link')
+    await page.getByLabel('Edit the zine text', { exact: true }).fill('Review link')
     await page.getByRole('button', { name: 'Review', exact: true }).click()
     await page.getByRole('button', { name: 'Sign in to share a link', exact: true }).click()
     await page.assertVisible(
@@ -113,25 +140,28 @@ test.group('Review exports', () => {
     )
   }).setup(() => testUtils.db().truncate())
 
-  test('opens the existing link for the author from mobile review', async ({
-    visit,
-    route,
-    browserContext,
-  }) => {
-    const { author, zine } = await setupPublishedZine()
-    // Start with a server-issued session cookie so WebKit retains the login.
-    await browserContext.request.get(route('localized.sessions.create', { locale: 'en' }))
-    await browserContext.loginAs(author)
-    const editor = route('localized.zines.edit', { locale: 'en', id: zine.id })
-    const page = await visit(editor)
-    await page.assertPath(editor)
-    await page.setViewportSize({ width: 360, height: 740 })
-    await page.getByRole('button', { name: 'Review', exact: true }).click()
-    await page.getByRole('button', { name: 'Share a link', exact: true }).click()
-    await page.assertVisible(
-      page
-        .getByRole('dialog', { name: 'Share digital fanzine', exact: true })
-        .getByTestId('share-link-box')
-    )
-  }).setup(() => testUtils.db().truncate())
+  test('offers {action} for a published zine in mobile review')
+    .with([
+      { edited: false, action: 'Share a link', status: 'Unlisted link' },
+      { edited: true, action: 'Update link', status: 'Unpublished changes' },
+    ])
+    .setup(() => testUtils.db().truncate())
+    .run(async ({ visit, route, browserContext }, { edited, action, status }) => {
+      const { author, zine } = await setupPublishedZine()
+      // Start with a server-issued session cookie so WebKit retains the login.
+      await browserContext.request.get(route('localized.sessions.create', { locale: 'en' }))
+      await browserContext.loginAs(author)
+      const editor = route('localized.zines.edit', { locale: 'en', id: zine.id })
+      const page = await visit(editor)
+      await page.assertPath(editor)
+      await page.setViewportSize({ width: 360, height: 740 })
+      await page.getByRole('button', { name: 'Review', exact: true }).click()
+      if (edited) {
+        await page.getByRole('switch', { name: 'Cut and fold guides', exact: true }).click()
+      }
+
+      await page.getByRole('button', { name: action, exact: true }).click()
+      const dialog = page.getByRole('dialog', { name: 'Share digital fanzine', exact: true })
+      await page.assertVisible(dialog.getByText(status, { exact: true }))
+    })
 })
