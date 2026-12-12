@@ -561,12 +561,17 @@ onUnmounted(() => phone?.removeEventListener('change', syncLayout))
 .pub-btn-primary {
   border: 1px solid var(--mc-accent);
   background: var(--mc-accent);
-  color: #ffffff;
+  color: var(--mc-ink);
 }
 
 .pub-btn-primary:hover:not(:disabled) {
-  background: var(--mc-accent-hover);
-  border-color: var(--mc-accent-hover);
+  background: var(--mc-accent-on-mat);
+  border-color: var(--mc-accent-on-mat);
+}
+
+.pub-btn-primary:focus-visible {
+  outline: 2px solid var(--mc-mat-text);
+  outline-offset: 2px;
 }
 
 .pub-btn-outline .iconify,

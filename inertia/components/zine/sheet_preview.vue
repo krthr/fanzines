@@ -325,8 +325,8 @@ watch(renderKey, schedulePreviewRender, { flush: 'post' })
 }
 
 .slot.is-active .slot-num {
-  background: rgb(255 246 242 / 94%);
-  color: var(--mc-accent);
+  background: #fff6f2;
+  color: var(--ed-accent-text);
 }
 
 .guide {

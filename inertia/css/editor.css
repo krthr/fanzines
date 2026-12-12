@@ -2,6 +2,7 @@
 
 :root {
   --ed-focus: var(--mc-ink);
+  --ed-accent-text: #b54708;
 }
 
 .ed-shell {
@@ -184,8 +185,7 @@
 }
 
 .ed-btn-primary:hover:not(:disabled) {
-  background: var(--mc-accent-hover);
-  color: #ffffff;
+  background: var(--mc-accent-on-mat);
 }
 
 .ed-btn-primary:disabled {
@@ -193,13 +193,8 @@
 }
 
 /* Still works, just not asking for attention yet. */
-.ed-btn-primary.is-quiet {
-  opacity: 0.45;
-}
-
-.ed-btn-primary.is-quiet:hover,
-.ed-btn-primary.is-quiet:focus-visible {
-  opacity: 1;
+.ed-btn-primary.is-quiet:not(:hover, :focus-visible) {
+  background: color-mix(in srgb, var(--mc-accent) 45%, var(--mc-bg));
 }
 
 .ed-btn-primary .iconify {
