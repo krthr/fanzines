@@ -1,5 +1,6 @@
 import { readFile } from 'node:fs/promises'
 import { test } from '@japa/runner'
+import { discardLocalDraft } from '#tests/helpers/draft_backup'
 import app from '@adonisjs/core/services/app'
 
 test.group('Editor first use', () => {
@@ -63,8 +64,11 @@ test.group('Editor first use', () => {
     await page.assertNotExists(blank)
     await paper.getByText('Clean', { exact: true }).click()
     await page.assertNotExists(blank)
-    page.once('dialog', (dialog) => dialog.accept())
-    await page.getByRole('button', { name: 'Reset zine', exact: true }).click()
+    await page.getByTestId('editor-file-menu').click()
+    await page.assertNotExists(page.getByRole('menuitem', { name: 'New fanzine', exact: true }))
+    await page.keyboard.press('Escape')
+    await paper.getByText('Kraft', { exact: true }).click()
+    await discardLocalDraft(page)
     await page.assertVisible(blank)
   })
 

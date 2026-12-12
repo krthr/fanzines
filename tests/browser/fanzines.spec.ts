@@ -1,5 +1,6 @@
 import { readFileSync, statSync } from 'node:fs'
 import { test } from '@japa/runner'
+import { discardLocalDraft } from '#tests/helpers/draft_backup'
 import app from '@adonisjs/core/services/app'
 import {
   applyDistinctPageColors,
@@ -1016,8 +1017,7 @@ test.group('Fanzines editor', () => {
     )
     await page.assertVisible(page.getByText('1 of 8 pages', { exact: true }))
 
-    page.once('dialog', (dialog) => dialog.accept())
-    await page.getByRole('button', { name: 'Reset zine', exact: true }).click()
+    await discardLocalDraft(page)
 
     await page.assertVisible(page.getByText('0 of 8 pages', { exact: true }))
   })
@@ -2565,8 +2565,7 @@ test.group('Fanzines editor', () => {
       .getByRole('radio', { name: 'Kraft', exact: true })
       .click({ force: true })
 
-    page.once('dialog', (dialog) => dialog.accept())
-    await page.getByRole('button', { name: 'Reset zine', exact: true }).click()
+    await discardLocalDraft(page)
 
     const whitePaperSwatch = page
       .getByRole('radiogroup', { name: 'Page background color', exact: true })

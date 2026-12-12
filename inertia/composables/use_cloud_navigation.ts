@@ -50,6 +50,7 @@ export function useCloudNavigation(hasUnsavedChanges: Ref<boolean>, localChanges
   const isLeaving = ref(false)
   let isReloadingConflict = false
   let restoringHistory = false
+  let refreshDistance = 0
 
   function confirmLeave() {
     return window.confirm(t(localChanges.value ? 'zines.local.leave' : 'zines.recovery.leave'))
@@ -63,6 +64,9 @@ export function useCloudNavigation(hasUnsavedChanges: Ref<boolean>, localChanges
 
   function handleBeforeVisit(event: DocumentEventMap['inertia:before']) {
     if (event.detail.visit.prefetch) return
+    // A marked history entry triggers a replacement visit after the popstate guard.
+    const { replace, url } = event.detail.visit
+    if (refreshDistance && replace && url.href === window.location.href) return
     if (isReloadingConflict) {
       isReloadingConflict = false
       return
@@ -84,7 +88,19 @@ export function useCloudNavigation(hasUnsavedChanges: Ref<boolean>, localChanges
   }
 
   function handleVisitFinish(event: DocumentEventMap['inertia:finish']) {
-    if (!event.detail.visit.prefetch) isLeaving.value = false
+    if (event.detail.visit.prefetch) return
+    isLeaving.value = false
+    // A successful visit replaces the marker. On failure return to the draft
+    // whose editor is still mounted, keeping the failed Back available to retry.
+    if (refreshDistance && window.history.state?.refreshCloudDraft) {
+      restorePosition(refreshDistance)
+    }
+    refreshDistance = 0
+  }
+
+  function restorePosition(distance: number) {
+    restoringHistory = true
+    window.history.go(distance)
   }
 
   // Inertia restores Back/Forward entries without firing its cancelable before event.
@@ -94,10 +110,13 @@ export function useCloudNavigation(hasUnsavedChanges: Ref<boolean>, localChanges
       event.stopImmediatePropagation()
       return
     }
-    if (!distance || !hasUnsavedChanges.value || confirmLeave()) return
-    event.stopImmediatePropagation()
-    restoringHistory = true
-    window.history.go(distance)
+    if (!distance) return
+    if (hasUnsavedChanges.value && !confirmLeave()) {
+      event.stopImmediatePropagation()
+      restorePosition(distance)
+      return
+    }
+    refreshDistance = event.state?.refreshCloudDraft ? distance : 0
   }
 
   onMounted(() => {
@@ -119,6 +138,10 @@ export function useCloudNavigation(hasUnsavedChanges: Ref<boolean>, localChanges
 
   return {
     isLeaving,
+    refreshCloudOnBack() {
+      // The cached Inertia props predate autosaves. Back must fetch the saved version.
+      window.history.replaceState({ refreshCloudDraft: true }, '')
+    },
     allowConflictReload() {
       isReloadingConflict = true
     },

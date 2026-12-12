@@ -1,4 +1,5 @@
 import { test } from '@japa/runner'
+import { discardLocalDraft } from '#tests/helpers/draft_backup'
 import testUtils from '@adonisjs/core/services/test_utils'
 import drive from '@adonisjs/drive/services/main'
 import { useFakeGoogleOAuth } from '#tests/helpers/fake_google_oauth'
@@ -180,9 +181,10 @@ test.group('Review exports', () => {
       page.waitForRequest('**/jspdf.js*'),
       page.getByRole('button', { name: 'Download digital PDF', exact: true }).click(),
     ])
-    page.once('dialog', (dialog) => dialog.accept())
-    await page.getByRole('button', { name: 'Reset zine', exact: true }).click()
-    await page.assertVisible(page.getByText('0 of 8 pages have content', { exact: true }))
+    await page.assertNotExists(page.getByRole('button', { name: 'Reset zine', exact: true }))
+    await page.getByRole('button', { name: 'Back to editing', exact: true }).click()
+    await discardLocalDraft(page)
+    await page.assertVisible(page.getByText('0 of 8 pages', { exact: true }))
     const downloaded = page.waitForEvent('download')
     resume.resolve()
     const download = await downloaded

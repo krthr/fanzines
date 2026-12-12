@@ -90,8 +90,6 @@
   "sidebar": {
     "label": "Zine pages",
     "title": "Pages",
-    "reset": "Reset zine",
-    "resetConfirm": "Reset the zine and delete every element?",
     "orderLabel": "Page order",
     "reading": "Reading",
     "sheet": "Sheet",

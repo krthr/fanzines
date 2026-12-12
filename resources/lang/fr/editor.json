@@ -90,8 +90,6 @@
   "sidebar": {
     "label": "Pages du fanzine",
     "title": "Pages",
-    "reset": "Réinitialiser le fanzine",
-    "resetConfirm": "Réinitialiser le fanzine et supprimer tous les éléments ?",
     "orderLabel": "Ordre des pages",
     "reading": "Lecture",
     "sheet": "Planche",
