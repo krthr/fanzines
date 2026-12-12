@@ -108,6 +108,16 @@ watch(
       <button v-if="conflictInfo" class="ed-btn-primary" type="button" @click="$emit('resolve')">
         {{ t('zines.recovery.resolve') }}
       </button>
+      <LocalizedLink
+        v-if="failedSave || local === 'error'"
+        to="support"
+        :qs="{ topic: 'save', from: 'editor' }"
+        target="_blank"
+        rel="noopener noreferrer"
+      >
+        {{ t('zines.recovery.help') }}
+        <Icon name="i-lucide-external-link" aria-hidden="true" />
+      </LocalizedLink>
     </div>
   </div>
 </template>

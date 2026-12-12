@@ -84,6 +84,8 @@
   },
   "faq": {
     "title": "Questions fréquentes",
+    "supportPrompt": "Des questions avant de passer à Pro ?",
+    "supportLink": "Contacter le support",
     "items": {
       "freeEnough": {
         "question": "L'éditeur ou l'export PDF nécessitent-ils Pro ?",

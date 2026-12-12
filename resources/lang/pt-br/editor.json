@@ -627,7 +627,8 @@
     "retry": "Tentar baixar de novo",
     "loadFailed": "Não foi possível carregar as ferramentas de exportação. Confira sua conexão e tente novamente.",
     "failed": "Não foi possível criar o PDF. Tente novamente ou escolha outro formato.",
-    "socialFailed": "Não foi possível criar o ZIP do carrossel. Tente novamente ou escolha outro formato."
+    "socialFailed": "Não foi possível criar o ZIP do carrossel. Tente novamente ou escolha outro formato.",
+    "needHelp": "Continua com erro? Pedir ajuda"
   },
   "ready": {
     "title": "Seu fanzine\nestá pronto.",
@@ -677,6 +678,7 @@
     "open": "Abrir .fanzine…",
     "save": "Salvar .fanzine",
     "saveEditable": "Salvar .fanzine editável",
+    "help": "Ajuda e feedback",
     "exportSuccess": "Download iniciado",
     "exportSuccessDescription": "Procure {filename} nos downloads. Abra o arquivo para continuar editando.",
     "importSuccess": "{name} aberto",

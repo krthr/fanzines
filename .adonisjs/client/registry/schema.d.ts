@@ -112,6 +112,32 @@ export interface Registry {
       rawResponse: ExtractRawResponse<Awaited<ReturnType<import('#controllers/pro_pages_controller').default['show']>>> | { status: 422; response: { errors: SimpleError[] } }
     }
   }
+  'support_messages.create': {
+    methods: ["GET","HEAD"]
+    pattern: '/support'
+    types: {
+      body: {}
+      paramsTuple: []
+      params: {}
+      query: {}
+      response: ExtractResponse<Awaited<ReturnType<import('#controllers/support_messages_controller').default['create']>>>
+      errorResponse: ExtractErrorResponse<Awaited<ReturnType<import('#controllers/support_messages_controller').default['create']>>>
+      rawResponse: ExtractRawResponse<Awaited<ReturnType<import('#controllers/support_messages_controller').default['create']>>>
+    }
+  }
+  'support_messages.store': {
+    methods: ["POST"]
+    pattern: '/support'
+    types: {
+      body: ExtractBody<InferInput<(typeof import('#validators/support_message').createSupportMessageValidator)>>
+      paramsTuple: []
+      params: {}
+      query: ExtractQuery<InferInput<(typeof import('#validators/support_message').createSupportMessageValidator)>>
+      response: ExtractResponse<Awaited<ReturnType<import('#controllers/support_messages_controller').default['store']>>>
+      errorResponse: ExtractErrorResponse<Awaited<ReturnType<import('#controllers/support_messages_controller').default['store']>>> | { status: 422; response: { errors: SimpleError[] } }
+      rawResponse: ExtractRawResponse<Awaited<ReturnType<import('#controllers/support_messages_controller').default['store']>>> | { status: 422; response: { errors: SimpleError[] } }
+    }
+  }
   'sessions.create': {
     methods: ["GET","HEAD"]
     pattern: '/login'
@@ -578,6 +604,32 @@ export interface Registry {
       response: ExtractResponse<Awaited<ReturnType<import('#controllers/pro_pages_controller').default['show']>>>
       errorResponse: ExtractErrorResponse<Awaited<ReturnType<import('#controllers/pro_pages_controller').default['show']>>> | { status: 422; response: { errors: SimpleError[] } }
       rawResponse: ExtractRawResponse<Awaited<ReturnType<import('#controllers/pro_pages_controller').default['show']>>> | { status: 422; response: { errors: SimpleError[] } }
+    }
+  }
+  'localized.support_messages.create': {
+    methods: ["GET","HEAD"]
+    pattern: '/:locale/support'
+    types: {
+      body: {}
+      paramsTuple: [ParamValue]
+      params: { locale: ParamValue }
+      query: {}
+      response: ExtractResponse<Awaited<ReturnType<import('#controllers/support_messages_controller').default['create']>>>
+      errorResponse: ExtractErrorResponse<Awaited<ReturnType<import('#controllers/support_messages_controller').default['create']>>>
+      rawResponse: ExtractRawResponse<Awaited<ReturnType<import('#controllers/support_messages_controller').default['create']>>>
+    }
+  }
+  'localized.support_messages.store': {
+    methods: ["POST"]
+    pattern: '/:locale/support'
+    types: {
+      body: ExtractBody<InferInput<(typeof import('#validators/support_message').createSupportMessageValidator)>>
+      paramsTuple: [ParamValue]
+      params: { locale: ParamValue }
+      query: ExtractQuery<InferInput<(typeof import('#validators/support_message').createSupportMessageValidator)>>
+      response: ExtractResponse<Awaited<ReturnType<import('#controllers/support_messages_controller').default['store']>>>
+      errorResponse: ExtractErrorResponse<Awaited<ReturnType<import('#controllers/support_messages_controller').default['store']>>> | { status: 422; response: { errors: SimpleError[] } }
+      rawResponse: ExtractRawResponse<Awaited<ReturnType<import('#controllers/support_messages_controller').default['store']>>> | { status: 422; response: { errors: SimpleError[] } }
     }
   }
   'localized.zines.index': {

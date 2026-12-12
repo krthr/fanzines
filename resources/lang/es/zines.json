@@ -74,7 +74,8 @@
     "resolve": "Resolver conflicto",
     "navigationFailed": "No se pudo abrir la página. Tu borrador sigue abierto.",
     "leave": "Tus cambios no se han guardado en la nube. ¿Quieres salir y perderlos?",
-    "backup": "Descarga una copia antes de salir."
+    "backup": "Descarga una copia antes de salir.",
+    "help": "Pedir ayuda"
   },
   "actions": {
     "newFanzine": "Nuevo fanzine",

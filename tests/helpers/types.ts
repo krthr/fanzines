@@ -139,6 +139,29 @@ export type ProPageTestProps = {
   plan: UserPlanTestProp | null
 }
 
+export type SupportPageTestProps = {
+  locale: string
+  translations: Record<string, string>
+  initialTopic: string | null
+  source: string | null
+  supportAvailable: boolean
+}
+
+export type CapturedSupportTicketRequest = {
+  url: string
+  conversationsToken: string | null
+  body: Record<string, unknown>
+}
+
+export type InterceptPosthogSupportOptions = {
+  conversationsEnabled?: boolean
+  conversationsToken?: string
+  explicitEnvToken?: string
+  messageStatus?: number
+  failNetwork?: boolean
+  configStatus?: number
+}
+
 export type PublishedZineReaderTestProps = {
   publication: Record<string, unknown> & {
     publicId: string

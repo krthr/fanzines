@@ -13,6 +13,7 @@ const LEGAL_ROUTES = new Set(['privacy', 'terms', 'localized.privacy', 'localize
 const TEMPLATES_ROUTES = new Set(['templates', 'localized.templates'])
 const GUIDE_ROUTES = new Set(['guide', 'localized.guide'])
 const PRO_ROUTES = new Set(['pro_pages.show', 'localized.pro_pages.show'])
+const SUPPORT_ROUTES = new Set(['support_messages.create', 'localized.support_messages.create'])
 const ADMIN_ROUTES = new Set([
   'admin_zine_publications.index',
   'admin_users.index',
@@ -39,6 +40,7 @@ export default class InertiaMiddleware extends BaseInertiaMiddleware {
     const includeTemplates = typeof route?.name === 'string' && TEMPLATES_ROUTES.has(route.name)
     const includeGuide = typeof route?.name === 'string' && GUIDE_ROUTES.has(route.name)
     const includePro = typeof route?.name === 'string' && PRO_ROUTES.has(route.name)
+    const includeSupport = typeof route?.name === 'string' && SUPPORT_ROUTES.has(route.name)
     const includeAdmin = typeof route?.name === 'string' && ADMIN_ROUTES.has(route.name)
     const rawTranslations: Record<string, string> = {
       ...activeI18n.fallbackTranslations,
@@ -50,6 +52,7 @@ export default class InertiaMiddleware extends BaseInertiaMiddleware {
         if (!includeTemplates && key.startsWith('templates.')) return false
         if (!includeGuide && key.startsWith('guide.')) return false
         if (!includePro && key.startsWith('pro.')) return false
+        if (!includeSupport && key.startsWith('support.')) return false
         if (!includeAdmin && key.startsWith('admin.')) return false
         return true
       })
@@ -106,7 +109,16 @@ export default class InertiaMiddleware extends BaseInertiaMiddleware {
       session?.flashMessages.get('selectedProPlan')
 
     const editorSignIn = session?.flashMessages.get('editorSignIn') as true | undefined
-    return { success, error, selectedProPlan, editorSignIn }
+    const supportSubmitted = session?.flashMessages.get('supportSubmitted') as true | undefined
+    const supportUnavailable = session?.flashMessages.get('supportUnavailable') as true | undefined
+    return {
+      success,
+      error,
+      selectedProPlan,
+      editorSignIn,
+      supportSubmitted,
+      supportUnavailable,
+    }
   }
 
   async handle(ctx: HttpContext, next: NextFn) {
