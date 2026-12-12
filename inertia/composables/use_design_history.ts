@@ -8,7 +8,7 @@ import {
 const MAX_EDITS = 30
 
 export function useDesignHistory() {
-  const { state, captureSnapshot, restoreSnapshot } = useZineStore()
+  const { state, selectedElement, captureSnapshot, restoreSnapshot } = useZineStore()
   const history = shallowReactive<{ snapshot: ZineSnapshot; release: () => void }[]>([])
   const index = ref(-1)
   let restoredElements: ZineSnapshot['elements'] | undefined
@@ -41,11 +41,14 @@ export function useDesignHistory() {
       discardFrom(index.value + 1)
 
       const snapshot = captureSnapshot()
+      // A batch import selects each image before navigating to the final page.
+      if (selectedElement.value) snapshot.selectedPageId = selectedElement.value.pageId
       history.push({ snapshot, release: retainSnapshotObjectUrls(snapshot) })
       if (history.length > MAX_EDITS + 1) history.shift()?.release()
       index.value = history.length - 1
     },
-    { immediate: true }
+    // Include the canvas's automatic text fitting in the edit that triggered it.
+    { immediate: true, flush: 'post' }
   )
 
   // Ranges emit many input events during a drag. Keep rendering those
