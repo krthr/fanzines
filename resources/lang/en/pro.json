@@ -20,6 +20,8 @@
     "lapsedTitle": "Your previous Pro pass has ended",
     "lapsedBody": "All of your existing fanzines and published links stay online and editable. Reactivate Pro anytime for higher cloud limits and an unbranded reader."
   },
+  "selected": "Selected",
+  "checkout": "Continue to checkout",
   "tiers": {
     "free": {
       "name": "Free",
@@ -34,7 +36,7 @@
       "price": "$9.99",
       "period": "per year",
       "ctaStart": "Choose Pro Annual",
-      "ctaGuest": "Sign up to go Pro",
+      "ctaGuest": "Sign up for Pro Annual",
       "ctaCurrent": "Current plan",
       "ctaProcessing": "Opening checkout…"
     },
@@ -43,7 +45,7 @@
       "price": "$29.99",
       "period": "one-time payment",
       "ctaStart": "Choose Pro Lifetime",
-      "ctaGuest": "Sign up to buy Lifetime",
+      "ctaGuest": "Sign up for Pro Lifetime",
       "ctaCurrent": "Lifetime access active",
       "ctaProcessing": "Opening checkout…"
     }

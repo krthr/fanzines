@@ -3,6 +3,7 @@ import { computed } from 'vue'
 import { Head, usePage } from '@inertiajs/vue3'
 import { Form } from '@adonisjs/inertia/vue'
 import { useI18n } from '~/composables/use_i18n'
+import { useAuthPlan } from '~/composables/use_auth_plan'
 import SiteHeader from '~/components/site_header.vue'
 import LocalizedLink from '~/components/localized_link.vue'
 import { toLines } from '~/utils/text_lines'
@@ -11,7 +12,8 @@ defineProps<{
   mode: 'login' | 'signup'
 }>()
 
-const { t } = useI18n()
+const { t, locale } = useI18n()
+const authPlan = useAuthPlan()
 const page = usePage()
 const lastLoginMethod = computed(() => page.props.lastLoginMethod)
 
@@ -42,7 +44,16 @@ const legalNoticeParts = computed(() =>
           <span v-for="line in toLines(t(`auth.${mode}.title`))" :key="line">{{ line }}</span>
         </h1>
 
-        <p class="auth-subtitle">{{ t(`auth.${mode}.subtitle`) }}</p>
+        <p v-if="authPlan" class="auth-subtitle">
+          {{
+            t('auth.reviewPlan', {
+              plan: t(
+                authPlan.plan === 'annual' ? 'billing.plans.proAnnual' : 'billing.plans.proLifetime'
+              ),
+            })
+          }}
+        </p>
+        <p v-else class="auth-subtitle">{{ t(`auth.${mode}.subtitle`) }}</p>
 
         <Form
           v-slot="{ processing }"
@@ -50,6 +61,10 @@ const legalNoticeParts = computed(() =>
           :params="{ provider: 'google' }"
           class="auth-form"
         >
+          <template v-if="authPlan">
+            <input type="hidden" name="locale" :value="locale" />
+            <input type="hidden" name="plan" :value="authPlan.plan" />
+          </template>
           <div class="provider-wrap">
             <button type="submit" class="google-button" :disabled="processing">
               <svg class="google-mark" viewBox="0 0 24 24" aria-hidden="true">
@@ -97,7 +112,11 @@ const legalNoticeParts = computed(() =>
 
         <p class="auth-switch">
           <span>{{ t(`auth.${mode}.switchPrompt`) }}</span>
-          <LocalizedLink :to="mode === 'login' ? 'signup' : 'login'" class="auth-switch-link">
+          <LocalizedLink
+            :to="mode === 'login' ? 'signup' : 'login'"
+            :qs="authPlan"
+            class="auth-switch-link"
+          >
             {{ t(`auth.${mode}.switchAction`) }}
           </LocalizedLink>
         </p>

@@ -2,6 +2,7 @@
 import { computed } from 'vue'
 import { usePage } from '@inertiajs/vue3'
 import { useI18n } from '~/composables/use_i18n'
+import { useAuthPlan } from '~/composables/use_auth_plan'
 import DropdownMenu from '~/components/ui/dropdown_menu.vue'
 import LocalizedLink from '~/components/localized_link.vue'
 import Icon from '~/components/ui/icon.vue'
@@ -20,6 +21,7 @@ const props = withDefaults(
 
 const { locale, locales, currentLocale, t } = useI18n()
 const page = usePage()
+const authPlan = useAuthPlan()
 
 const currentTarget = computed<
   'editor' | 'templates' | 'guide' | 'pro' | 'login' | 'signup' | 'privacy' | 'terms' | 'home'
@@ -65,6 +67,7 @@ function linkAttrs(item: { code: string; language: string }) {
       v-for="item in locales"
       :key="item.code"
       :to="currentTarget"
+      :qs="authPlan"
       :locale="item.code"
       class="locale-inline-link"
       :class="{ 'is-active': item.code === locale }"
@@ -90,6 +93,7 @@ function linkAttrs(item: { code: string; language: string }) {
         v-for="item in locales"
         :key="item.code"
         :to="currentTarget"
+        :qs="authPlan"
         :locale="item.code"
         class="ui-dropdown-item"
         :class="{ 'is-active': item.code === locale }"

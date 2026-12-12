@@ -6,10 +6,13 @@ import User from '#models/user'
 import { redirectSocialAuthValidator } from '#validators/social_auth'
 import { DEFAULT_LOCALE, LOCALE_BY_CODE, type AppLocale } from '#values/locales'
 import type { SocialProvider } from '#values/social_providers'
+import type { CheckoutPlanChoice } from '../../types/billing.js'
 
 // flow-allow flow-cruddy-controllers: social-identity.md prescribes redirect and callback actions on SocialAuthController for the OAuth round-trip
 export default class SocialAuthController {
   async redirect({ ally, auth, i18n, params, request, response, session }: HttpContext) {
+    // A new sign-in replaces any abandoned Google round-trip.
+    session.forget('auth_pro_intent')
     const locale: AppLocale =
       i18n.locale in LOCALE_BY_CODE ? (i18n.locale as AppLocale) : DEFAULT_LOCALE
 
@@ -43,6 +46,9 @@ export default class SocialAuthController {
           ? urlFor('zines.index')
           : urlFor('localized.zines.index', { locale: targetLocale })
       )
+    } else if (payload.plan) {
+      session.clearIntendedUrl()
+      session.put('auth_pro_intent', { plan: payload.plan, locale: targetLocale })
     }
 
     const provider = params.provider as SocialProvider
@@ -52,7 +58,11 @@ export default class SocialAuthController {
 
   async callback({ ally, auth, params, response, session }: HttpContext) {
     const provider = params.provider as SocialProvider
-    const storedLocale = session.pull('auth_locale')
+    const proIntent: { plan: CheckoutPlanChoice; locale: AppLocale } | undefined =
+      session.pull('auth_pro_intent')
+    // Login and signup pages in other tabs can change the default auth locale.
+    const fallbackLocale = session.pull('auth_locale')
+    const storedLocale = proIntent?.locale ?? fallbackLocale
     const authLocale: AppLocale =
       typeof storedLocale === 'string' && storedLocale in LOCALE_BY_CODE
         ? (storedLocale as AppLocale)
@@ -142,6 +152,17 @@ export default class SocialAuthController {
             },
           })
         }
+        if (proIntent) {
+          session.flash('selectedProPlan', proIntent.plan)
+          if (authLocale === DEFAULT_LOCALE) {
+            return response.redirect().withQs(false).toRoute('pro_pages.show')
+          }
+          return response
+            .redirect()
+            .withQs(false)
+            .toRoute('localized.pro_pages.show', { locale: authLocale })
+        }
+
         const homeUrl =
           authLocale === DEFAULT_LOCALE
             ? urlFor('home')
