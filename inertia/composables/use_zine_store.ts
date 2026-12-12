@@ -335,6 +335,15 @@ export function useZineStore() {
       PAGE_IDS.some((pageId) => !isDefaultPageStyle(state.value.pageStyles[pageId]))
   )
 
+  // An imported text box can be editable without leaving a mark on the page.
+  function pageHasContent(pageId: PageId) {
+    if (!isDefaultPageStyle(state.value.pageStyles[pageId])) return true
+    return state.value.pageElementIds[pageId].some((id) => {
+      const element = state.value.elements[id]
+      return element && !isEmptyTextElement(element)
+    })
+  }
+
   function deleteSelectedEmptyTextElement() {
     const selectedId = state.value.selectedElementId
     const element = selectedId ? state.value.elements[selectedId] : undefined
@@ -853,6 +862,7 @@ export function useZineStore() {
     currentPageStyle,
     elementCount,
     hasContent,
+    pageHasContent,
     selectPage,
     selectElement,
     setPageStyle,

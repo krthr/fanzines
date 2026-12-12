@@ -24,7 +24,7 @@ function chooseFormat(mode: ExportMode) {
 
 <template>
   <div class="formats">
-    <h2 class="ed-display">{{ t('editor.review.formatTitle') }}</h2>
+    <h2 class="ed-display">{{ t('editor.review.formatLabel') }}</h2>
     <div class="ed-choice" role="radiogroup" :aria-label="t('editor.review.formatLabel')">
       <label
         v-for="format in formats"

@@ -37,6 +37,7 @@ import { PAGE_IDS, isFillableShapeElement, type ShapeKind } from '~/types/zine'
 import { getSocialSlideSize } from '~/utils/export_social'
 import { PANEL_SIZE_LABEL, READING_SPREADS } from '~/utils/zine_layout'
 import { useDesignHistory } from '~/composables/use_design_history'
+import { useZineToast } from '~/composables/use_zine_toast'
 import { useZineStore } from '~/composables/use_zine_store'
 import { useZineAnalytics } from '~/composables/use_zine_analytics'
 import { useZineImageImport, type ImageInputMethod } from '~/composables/use_zine_image_import'
@@ -104,6 +105,8 @@ const {
   prepareGuestSignInHandoff,
   consumePendingHandoff,
 } = useCloudZine()
+const toast = useZineToast()
+const isBlankExportOpen = ref(false)
 const isShareModalOpen = ref(false)
 const isConflictModalOpen = ref(false)
 watch(conflictInfo, (conflict) => {
@@ -146,7 +149,7 @@ const {
 const {
   mode,
   inspectorTab,
-  reviewView,
+  showFolded,
   exportMode,
   digitalLayout,
   socialAspect,
@@ -383,9 +386,12 @@ const mobileDrawerDescription = computed(() => {
     : t('editor.settings.pageDescription')
 })
 const isSocialPreview = computed(() => exportMode.value === 'social')
-const reviewHeading = computed(() =>
-  isSocialPreview.value ? t('editor.review.social.previewHeading') : t('editor.review.heading')
-)
+const isSheetPreview = computed(() => exportMode.value === 'print' && !showFolded.value)
+const reviewHeading = computed(() => {
+  if (isSocialPreview.value) return t('editor.review.social.previewHeading')
+  if (exportMode.value === 'digital') return t('editor.review.digital.previewHeading')
+  return t('editor.review.heading')
+})
 const socialSlideDimensions = computed(() => getSocialSlideSize(socialAspect.value))
 const reviewFormat = computed(() => {
   if (isSocialPreview.value) {
@@ -399,11 +405,12 @@ const reviewFormat = computed(() => {
     })
   }
 
-  return reviewView.value === 'reader' ? t('editor.review.readerFormat') : t('editor.review.format')
+  if (exportMode.value === 'digital') return t(`editor.review.digital.${digitalLayout.value}`)
+  return showFolded.value ? t('editor.review.readerFormat') : t('editor.review.format')
 })
 const reviewStageClass = computed(() => {
   if (isSocialPreview.value) return 'is-social'
-  return reviewView.value === 'sheet' ? 'is-sheet' : 'is-reader'
+  return isSheetPreview.value ? 'is-sheet' : 'is-reader'
 })
 
 const pageMeta = computed(() => {
@@ -417,7 +424,7 @@ const pageMeta = computed(() => {
   return `${pairing} · ${PANEL_SIZE_LABEL}`
 })
 
-// Eight ticks in reading order; a tick fills when its page holds an element.
+// Eight ticks in reading order; a tick fills when its page has content.
 const pageTicks = computed(() => PAGE_IDS.map((pageId) => filledPageIds.value.includes(pageId)))
 
 const hasFillableShapeOnPage = computed(() =>
@@ -545,10 +552,20 @@ function backToDesign() {
   mode.value = 'design'
 }
 
-async function downloadPdf(
-  inputMethod: ExportInputMethod,
-  format: PdfExportFormat = activeReviewExportFormat.value
-) {
+function requestDownload(inputMethod: ExportInputMethod) {
+  if (filledPageIds.value.length === 0) {
+    isPdfReadyOpen.value = false
+    isBlankExportOpen.value = true
+    return
+  }
+  void downloadPdf(inputMethod)
+}
+
+async function downloadPdf(inputMethod: ExportInputMethod) {
+  const draft = state.value
+  const blank = isBlankExportOpen.value
+  isBlankExportOpen.value = false
+  const format = inputMethod === 'review' ? activeReviewExportFormat.value : lastExportFormat.value
   const options =
     format === 'social_carousel' && inputMethod === 'review'
       ? {
@@ -561,9 +578,13 @@ async function downloadPdf(
   // The export takes a moment. If the person left review meanwhile, the file still
   // downloads but the dialog stays out of their way; a download started from the
   // dialog leaves it as it is, open or closed.
-  if (exported && inputMethod === 'review' && mode.value === 'review') {
-    isPdfReadyOpen.value = true
+  if (!exported || inputMethod !== 'review' || mode.value !== 'review' || draft !== state.value)
+    return
+  if (blank) {
+    toast.add({ title: t('editor.review.blank.downloaded') })
+    return
   }
+  isPdfReadyOpen.value = true
 }
 
 function handleShellDragEnter(event: DragEvent) {
@@ -634,6 +655,7 @@ function handleKeydown(event: KeyboardEvent) {
     isRenaming.value ||
     isTemplatesModalOpen.value ||
     isPdfReadyOpen.value ||
+    isBlankExportOpen.value ||
     isShareModalOpen.value ||
     isConflictModalOpen.value ||
     pendingTemplateId.value !== null ||
@@ -1022,7 +1044,7 @@ onBeforeUnmount(() => {
             type="button"
             class="ed-btn-primary review-download"
             :disabled="isExporting"
-            @click="downloadPdf('review')"
+            @click="requestDownload('review')"
           >
             {{ reviewDownloadLabel }}
             <Icon
@@ -1205,7 +1227,7 @@ onBeforeUnmount(() => {
         <div class="canvas-head">
           <div class="page-title">
             <h2>{{ reviewHeading }}</h2>
-            <p :aria-live="isSocialPreview ? 'polite' : undefined">{{ reviewFormat }}</p>
+            <p aria-live="polite">{{ reviewFormat }}</p>
           </div>
 
           <div v-if="isSocialPreview" class="review-sync-pill" data-testid="social-export-pill">
@@ -1214,7 +1236,7 @@ onBeforeUnmount(() => {
           </div>
 
           <div
-            v-else
+            v-else-if="exportMode === 'print'"
             class="ed-segment is-fit review-switch"
             role="group"
             :aria-label="t('editor.review.viewLabel')"
@@ -1222,10 +1244,10 @@ onBeforeUnmount(() => {
             <button
               type="button"
               class="ed-segment-item"
-              :class="{ 'is-active': reviewView === 'sheet' }"
-              :aria-pressed="reviewView === 'sheet'"
+              :class="{ 'is-active': isSheetPreview }"
+              :aria-pressed="isSheetPreview"
               :title="t('editor.review.viewSheet')"
-              @click="reviewView = 'sheet'"
+              @click="showFolded = false"
             >
               <Icon name="i-lucide-layout-grid" aria-hidden="true" />
               <span class="view-label">{{ t('editor.review.viewSheet') }}</span>
@@ -1233,10 +1255,10 @@ onBeforeUnmount(() => {
             <button
               type="button"
               class="ed-segment-item"
-              :class="{ 'is-active': reviewView === 'reader' }"
-              :aria-pressed="reviewView === 'reader'"
+              :class="{ 'is-active': showFolded }"
+              :aria-pressed="showFolded"
               :title="t('editor.review.viewReader')"
-              @click="reviewView = 'reader'"
+              @click="showFolded = true"
             >
               <Icon name="i-lucide-book-open" aria-hidden="true" />
               <span class="view-label">{{ t('editor.review.viewReader') }}</span>
@@ -1250,10 +1272,15 @@ onBeforeUnmount(() => {
             :compact="!isDesktopLayout"
             @select="backToDesign"
           />
-          <div v-else-if="reviewView === 'sheet'" class="sheet-wrap">
+          <div v-else-if="isSheetPreview" class="sheet-wrap">
             <SheetPreview review @select="backToDesign" />
           </div>
-          <ZineReaderPreview v-else :compact="!isDesktopLayout" @select="backToDesign" />
+          <ZineReaderPreview
+            v-else
+            :compact="!isDesktopLayout"
+            :digital-layout="exportMode === 'digital' ? digitalLayout : undefined"
+            @select="backToDesign"
+          />
           <DropOverlay v-if="isDragActive" />
         </div>
 
@@ -1274,7 +1301,7 @@ onBeforeUnmount(() => {
           :download-label="reviewDownloadLabel"
           :share="reviewShare"
           @share="handleShareButton"
-          @download="downloadPdf('review')"
+          @download="requestDownload('review')"
         />
       </aside>
 
@@ -1287,7 +1314,7 @@ onBeforeUnmount(() => {
           @open-settings="openMobileTools('page')"
           @open-layouts="openMobileTools('layouts')"
         />
-        <PageStrip />
+        <PageStrip v-if="mode === 'design' || isSheetPreview" />
       </template>
     </div>
 
@@ -1303,9 +1330,20 @@ onBeforeUnmount(() => {
       </div>
     </Drawer>
 
+    <ReplaceConfirmModal
+      :open="isBlankExportOpen"
+      :badge="t('editor.review.blank.badge')"
+      :title="t('editor.review.blank.title')"
+      :body="t(`editor.review.blank.${exportMode}`)"
+      :cancel-label="t('editor.review.blank.cancel')"
+      :confirm-label="reviewDownloadLabel"
+      @cancel="isBlankExportOpen = false"
+      @confirm="downloadPdf('review')"
+    />
+
     <PdfReadyDialog
       v-model:open="isPdfReadyOpen"
-      @download-again="downloadPdf('pdf_ready_dialog', lastExportFormat)"
+      @download-again="requestDownload('pdf_ready_dialog')"
       @back-to-editor="backToDesign"
     />
 
@@ -1725,7 +1763,13 @@ onBeforeUnmount(() => {
 }
 
 .is-review .canvas-head {
-  height: 62px;
+  min-height: 62px;
+  height: auto;
+  padding-block: 10px;
+}
+
+.is-review .page-title :is(h2, p) {
+  white-space: normal;
 }
 
 .page-nav {
@@ -1808,7 +1852,7 @@ onBeforeUnmount(() => {
 
 /* Small laptops: the view switch keeps its icons and drops the words. */
 @container (max-width: 620px) {
-  .view-label {
+  .view-controls .view-label {
     position: absolute;
     width: 1px;
     height: 1px;
@@ -1944,6 +1988,10 @@ onBeforeUnmount(() => {
   padding: 8px 24px 18px;
 }
 
+.review-switch {
+  flex: none;
+}
+
 .review-sync-pill {
   display: inline-flex;
   flex: none;
@@ -2046,10 +2094,6 @@ onBeforeUnmount(() => {
   padding: 12px;
 }
 
-.is-mobile .canvas-area.is-review .page-title :is(h2, p) {
-  white-space: normal;
-}
-
 .is-mobile .canvas-area.is-review .review-switch {
   width: 100%;
 }
@@ -2060,14 +2104,6 @@ onBeforeUnmount(() => {
 
 .is-mobile .canvas-area.is-review .review-switch .ed-segment-item {
   flex: 1 1 0;
-}
-
-.is-mobile .canvas-area.is-review .review-switch .view-label {
-  position: static;
-  width: auto;
-  height: auto;
-  overflow: visible;
-  clip-path: none;
 }
 
 .is-mobile .stage.is-sheet {

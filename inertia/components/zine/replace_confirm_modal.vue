@@ -3,8 +3,7 @@ import { useI18n } from '~/composables/use_i18n'
 import Icon from '~/components/ui/icon.vue'
 import Modal from '~/components/ui/modal.vue'
 
-// Shared confirmation dialog shown before replacing all 8 pages of an active draft
-// (either with a whole-zine starter template or an imported .fanzine file).
+// Confirm a replacement or a blank export before proceeding.
 const open = defineModel<boolean>('open', { required: true })
 
 const props = withDefaults(
@@ -176,6 +175,7 @@ function handleUpdateOpen(value: boolean) {
 
 .badge {
   display: inline-flex;
+  max-width: calc(100% - 20px);
   align-items: center;
   gap: 6px;
   margin: 0;
@@ -222,6 +222,14 @@ function handleUpdateOpen(value: boolean) {
   margin-top: 8px;
 }
 
+.actions .ed-btn-primary {
+  max-width: 100%;
+  height: auto;
+  min-height: 36px;
+  white-space: normal;
+  text-wrap: balance;
+}
+
 .actions .ed-btn-line {
   height: 36px;
   padding: 0 14px;
@@ -266,6 +274,8 @@ function handleUpdateOpen(value: boolean) {
 .replace-confirm-content {
   width: min(460px, 100vw - 32px);
   max-width: none;
+  max-height: calc(100dvh - 32px);
+  overflow: auto;
   border: 1px solid var(--mc-line);
   border-radius: 8px;
   background: var(--mc-bg);

@@ -546,15 +546,14 @@
     "label": "Review and export",
     "heading": "Review before you download",
     "format": "A4 landscape · 297 × 210 mm",
-    "readerFormat": "Folded zine · 8 pages · 74 × 105 mm",
-    "viewLabel": "Review view",
+    "readerFormat": "Folded preview · Download is one A4 sheet",
+    "viewLabel": "Print preview",
     "viewSheet": "A4 sheet",
-    "viewReader": "Reader",
+    "viewReader": "After folding",
     "title": "Review",
     "filled": "{filled} of {total} pages have content",
     "order": "Print order is correct",
     "readingOrder": "Reading order is correct",
-    "formatTitle": "Export format",
     "formatLabel": "Export format",
     "downloadPrint": "Download A4 PDF",
     "shareLink": "Share a link",
@@ -568,6 +567,7 @@
     "safeMargin": "5 mm safe margin",
     "safeMarginHelp": "Keeps the printer from cropping your content.",
     "digital": {
+      "previewHeading": "Preview · Digital PDF",
       "title": "Digital PDF",
       "help": "Read on screen in page order, as single pages or spreads.",
       "layoutLabel": "Digital PDF layout",
@@ -612,6 +612,15 @@
       "editBadge": "Edit",
       "turnHint": "turn pages",
       "clickHint": "Click any page to edit"
+    },
+    "blank": {
+      "badge": "All 8 pages are empty",
+      "title": "Download a blank file?",
+      "print": "You can print the blank A4 template and fill it in by hand.",
+      "digital": "The digital PDF will contain only blank pages.",
+      "social": "All 5 images in the ZIP will show empty pages.",
+      "cancel": "Cancel",
+      "downloaded": "Blank file downloaded"
     }
   },
   "export": {
