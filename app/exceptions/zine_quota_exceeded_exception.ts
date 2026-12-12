@@ -5,7 +5,10 @@ export default class ZineQuotaExceededException extends Exception {
   static status = 422
   static code = 'E_ZINE_QUOTA_EXCEEDED'
 
-  constructor(message = 'You have reached your cloud storage quota') {
+  constructor(
+    message: string,
+    readonly canUpgrade?: boolean
+  ) {
     super(message)
   }
 
@@ -15,6 +18,7 @@ export default class ZineQuotaExceededException extends Exception {
       return ctx.response.status(ZineQuotaExceededException.status).send({
         code: ZineQuotaExceededException.code,
         message: this.message,
+        canUpgrade: this.canUpgrade,
       })
     }
 

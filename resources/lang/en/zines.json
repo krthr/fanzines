@@ -38,6 +38,15 @@
     "error": "Save failed",
     "conflict": "Conflict"
   },
+  "recovery": {
+    "paused": "Autosave paused. Retry or save an editable copy here.",
+    "imageLimit": "Image storage is full. Remove new images or free up space, then retry.",
+    "draftLimit": "Cloud draft limit reached. Delete another draft, then retry.",
+    "manage": "Manage storage",
+    "resolve": "Resolve conflict",
+    "navigationFailed": "Could not open the page. Your draft is still open.",
+    "leave": "Your changes haven’t been saved to the cloud. Leave and lose these changes?"
+  },
   "actions": {
     "newFanzine": "New fanzine",
     "browseTemplates": "Browse templates",

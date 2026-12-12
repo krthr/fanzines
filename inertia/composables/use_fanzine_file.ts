@@ -23,7 +23,8 @@ import {
 import { FanzineFileError, isFanzineFile } from '~/utils/fanzine_format'
 import { ensureZineFontsLoaded } from '~/utils/zine_fonts'
 
-export type FanzineExportInputMethod = 'topbar_menu' | 'review_panel' | 'ready_dialog' | 'keyboard'
+export type FanzineExportInputMethod =
+  'topbar_menu' | 'review_panel' | 'ready_dialog' | 'keyboard' | 'cloud_recovery'
 export type FanzineImportInputMethod =
   'topbar_menu' | 'empty_state' | 'drag_drop' | 'keyboard' | 'pwa_launch'
 

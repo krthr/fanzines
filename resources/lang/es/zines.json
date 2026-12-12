@@ -38,6 +38,15 @@
     "error": "Error al guardar",
     "conflict": "Conflicto"
   },
+  "recovery": {
+    "paused": "Guardado automático en pausa. Reintenta o guarda una copia editable aquí.",
+    "imageLimit": "No queda espacio para imágenes. Quita las imágenes nuevas o libera espacio y vuelve a intentarlo.",
+    "draftLimit": "Has alcanzado el límite de borradores. Elimina otro borrador y vuelve a intentarlo.",
+    "manage": "Gestionar espacio",
+    "resolve": "Resolver conflicto",
+    "navigationFailed": "No se pudo abrir la página. Tu borrador sigue abierto.",
+    "leave": "Tus cambios no se han guardado en la nube. ¿Quieres salir y perderlos?"
+  },
   "actions": {
     "newFanzine": "Nuevo fanzine",
     "browseTemplates": "Ver plantillas",

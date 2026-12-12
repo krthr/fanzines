@@ -42,7 +42,10 @@ export default class ZineAssetsController {
       user.limits(),
     ])
     if (usedBytes + image.byteLength() > limits.maxAssetBytes) {
-      throw new ZineQuotaExceededException(i18n.t('zines.errors.storageQuotaExceeded'))
+      throw new ZineQuotaExceededException(
+        i18n.t('zines.errors.storageQuotaExceeded'),
+        !limits.isPro
+      )
     }
 
     const storageKey = `zine-assets/${user.id}/${sha256}.${image.extension()}`
@@ -77,7 +80,10 @@ export default class ZineAssetsController {
         user.limits(trx),
       ])
       if (currentBytes + image.byteLength() > trxLimits.maxAssetBytes) {
-        throw new ZineQuotaExceededException(i18n.t('zines.errors.storageQuotaExceeded'))
+        throw new ZineQuotaExceededException(
+          i18n.t('zines.errors.storageQuotaExceeded'),
+          !trxLimits.isPro
+        )
       }
 
       const createdAsset = await ZineAsset.create(
