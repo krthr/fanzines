@@ -20,6 +20,7 @@ export default class PolarGatewayService {
         customer_email: params.email,
         ...(params.name ? { customer_name: params.name } : {}),
         success_url: params.successUrl,
+        locale: params.locale,
         metadata: {
           user_id: String(params.userId),
         },
@@ -55,8 +56,18 @@ export default class PolarGatewayService {
       throw new BillingUnavailableException()
     }
 
+    let portalUrl: URL
+    try {
+      portalUrl = new URL(body.customer_portal_url)
+    } catch {
+      logger.error('Polar customer portal response returned an invalid customer_portal_url')
+      throw new BillingUnavailableException()
+    }
+
+    portalUrl.searchParams.set('locale', params.locale)
+
     return {
-      customerPortalUrl: body.customer_portal_url,
+      customerPortalUrl: portalUrl.toString(),
     }
   }
 

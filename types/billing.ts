@@ -8,6 +8,7 @@ export type PolarCheckoutRequest = {
   name: string | null
   productId: string
   successUrl: string
+  locale: string
 }
 
 export type PolarCheckoutSession = {
@@ -18,6 +19,7 @@ export type PolarCheckoutSession = {
 export type PolarCustomerPortalRequest = {
   externalCustomerId: string
   returnUrl: string
+  locale: string
 }
 
 export type PolarCustomerPortalSession = {

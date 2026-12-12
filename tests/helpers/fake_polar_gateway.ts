@@ -41,8 +41,10 @@ export class FakePolarGatewayService extends PolarGatewayService {
     }
 
     const token = `polar_mst_${string.random(12)}`
+    const portalUrl = new URL(`https://sandbox.polar.sh/portal/${token}`)
+    portalUrl.searchParams.set('locale', params.locale)
     const response: PolarCustomerPortalSession = {
-      customerPortalUrl: `https://sandbox.polar.sh/portal/${token}`,
+      customerPortalUrl: portalUrl.toString(),
     }
     this.portalSessions.push({ request: params, response })
     return response

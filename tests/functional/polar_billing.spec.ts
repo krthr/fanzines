@@ -122,29 +122,44 @@ test.group('Polar.sh checkouts and customer portal', (group) => {
     )
   })
 
-  test('preserves the active locale in successUrl on localized checkout routes', async ({
-    assert,
-    swap,
-  }) => {
-    const fakeGateway = new FakePolarGatewayService()
-    // Swap wraps the external Polar HTTP API
-    swap(PolarGatewayService, fakeGateway)
-    const { headers } = await signInTestUser(baseOrigin, 'checkout-en@example.com')
-
-    const res = await fetch(
-      `${baseOrigin}${urlFor.post('localized.billing_checkouts.store', { locale: 'en' }).url}`,
+  test(
+    'forwards BCP 47 locale "{polarLocale}" and localized successUrl for "{routeLocale}" checkout'
+  )
+    .with([
+      { routeLocale: 'es' as const, polarLocale: 'es', expectedPath: '/zines?checkout=success' },
+      { routeLocale: 'en' as const, polarLocale: 'en', expectedPath: '/en/zines?checkout=success' },
+      { routeLocale: 'fr' as const, polarLocale: 'fr', expectedPath: '/fr/zines?checkout=success' },
       {
+        routeLocale: 'pt-br' as const,
+        polarLocale: 'pt-BR',
+        expectedPath: '/pt-br/zines?checkout=success',
+      },
+    ])
+    .run(async ({ assert, swap }, row) => {
+      const fakeGateway = new FakePolarGatewayService()
+      // Swap wraps the external Polar HTTP API
+      swap(PolarGatewayService, fakeGateway)
+      const { headers } = await signInTestUser(
+        baseOrigin,
+        `checkout-${row.routeLocale}@example.com`
+      )
+      const checkoutPath =
+        row.routeLocale === 'es'
+          ? urlFor.post('billing_checkouts.store').url
+          : urlFor.post('localized.billing_checkouts.store', { locale: row.routeLocale }).url
+
+      const res = await fetch(`${baseOrigin}${checkoutPath}`, {
         method: 'POST',
         headers: { ...headers, 'Content-Type': 'application/json', 'X-Inertia': 'true' },
         body: JSON.stringify({ plan: 'once' }),
         redirect: 'manual',
-      }
-    )
+      })
 
-    assert.equal(res.status, 409)
-    assert.lengthOf(fakeGateway.checkouts, 1)
-    assert.include(fakeGateway.checkouts[0].request.successUrl, '/en/zines?checkout=success')
-  })
+      assert.equal(res.status, 409)
+      assert.lengthOf(fakeGateway.checkouts, 1)
+      assert.equal(fakeGateway.checkouts[0].request.locale, row.polarLocale)
+      assert.isTrue(fakeGateway.checkouts[0].request.successUrl.endsWith(row.expectedPath))
+    })
 
   test('allows an active Annual subscriber to check out the Lifetime unlock', async ({
     assert,
@@ -356,29 +371,42 @@ test.group('Polar.sh checkouts and customer portal', (group) => {
     )
   })
 
-  test('preserves the active locale in returnUrl on localized portal routes', async ({
-    assert,
-    swap,
-  }) => {
-    const fakeGateway = new FakePolarGatewayService()
-    // Swap wraps the external Polar HTTP API
-    swap(PolarGatewayService, fakeGateway)
-    const { user, headers } = await signInTestUser(baseOrigin, 'portal-en@example.com')
-    await grantProAnnual(user)
+  test('forwards BCP 47 locale "{polarLocale}" and localized returnUrl for "{routeLocale}" portal')
+    .with([
+      { routeLocale: 'es' as const, polarLocale: 'es', expectedPath: '/zines' },
+      { routeLocale: 'en' as const, polarLocale: 'en', expectedPath: '/en/zines' },
+      { routeLocale: 'fr' as const, polarLocale: 'fr', expectedPath: '/fr/zines' },
+      { routeLocale: 'pt-br' as const, polarLocale: 'pt-BR', expectedPath: '/pt-br/zines' },
+    ])
+    .run(async ({ assert, swap }, row) => {
+      const fakeGateway = new FakePolarGatewayService()
+      // Swap wraps the external Polar HTTP API
+      swap(PolarGatewayService, fakeGateway)
+      const { user, headers } = await signInTestUser(
+        baseOrigin,
+        `portal-${row.routeLocale}@example.com`
+      )
+      await grantProAnnual(user)
+      const portalPath =
+        row.routeLocale === 'es'
+          ? urlFor.post('billing_portal_sessions.store').url
+          : urlFor.post('localized.billing_portal_sessions.store', { locale: row.routeLocale }).url
 
-    const res = await fetch(
-      `${baseOrigin}${urlFor.post('localized.billing_portal_sessions.store', { locale: 'en' }).url}`,
-      {
+      const res = await fetch(`${baseOrigin}${portalPath}`, {
         method: 'POST',
         headers: { ...headers, 'X-Inertia': 'true' },
         redirect: 'manual',
-      }
-    )
+      })
 
-    assert.equal(res.status, 409)
-    assert.lengthOf(fakeGateway.portalSessions, 1)
-    assert.isTrue(fakeGateway.portalSessions[0].request.returnUrl.endsWith('/en/zines'))
-  })
+      assert.equal(res.status, 409)
+      assert.lengthOf(fakeGateway.portalSessions, 1)
+      assert.equal(fakeGateway.portalSessions[0].request.locale, row.polarLocale)
+      assert.isTrue(fakeGateway.portalSessions[0].request.returnUrl.endsWith(row.expectedPath))
+      assert.equal(
+        new URL(res.headers.get('x-inertia-location') ?? '').searchParams.get('locale'),
+        row.polarLocale
+      )
+    })
 
   test('returns 503 JSON when the Polar customer portal API is unavailable', async ({
     assert,

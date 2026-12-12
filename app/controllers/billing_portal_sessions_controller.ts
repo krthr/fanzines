@@ -32,6 +32,7 @@ export default class BillingPortalSessionsController {
     const portalSession = await polarGateway.createCustomerPortalSession({
       externalCustomerId: String(user.id),
       returnUrl,
+      locale: LOCALE_BY_CODE[locale].language,
     })
 
     return inertia.location(portalSession.customerPortalUrl)

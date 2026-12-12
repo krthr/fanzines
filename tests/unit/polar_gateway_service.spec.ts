@@ -31,6 +31,7 @@ test.group('PolarGatewayService', (group) => {
       name: 'Ada Zine',
       productId: 'prod_annual_1',
       successUrl: 'https://fanzines.app/en/zines?checkout=success',
+      locale: 'en',
     })
 
     assert.deepEqual(result, {
@@ -51,6 +52,7 @@ test.group('PolarGatewayService', (group) => {
       customer_email: 'maker@example.com',
       customer_name: 'Ada Zine',
       success_url: 'https://fanzines.app/en/zines?checkout=success',
+      locale: 'en',
       metadata: { user_id: '42' },
     })
   })
@@ -73,18 +75,25 @@ test.group('PolarGatewayService', (group) => {
       name: null,
       productId: 'prod_once_1',
       successUrl: 'https://fanzines.app/zines?checkout=success',
+      locale: 'es',
     })
 
     assert.notProperty(bodies[0], 'customer_name')
+    assert.equal(bodies[0].locale, 'es')
   })
 
-  test('posts expected customer portal payload and returns portal url', async ({ assert }) => {
+  test('posts expected customer portal payload and appends locale to portal url', async ({
+    assert,
+  }) => {
     const calls: Array<{ url: string; init?: RequestInit }> = []
     billingConfig.accessToken = 'polar_oat_portal_test'
     globalThis.fetch = (async (input, init) => {
       calls.push({ url: String(input), init })
       return new Response(
-        JSON.stringify({ customer_portal_url: 'https://sandbox.polar.sh/portal/tok_1' }),
+        JSON.stringify({
+          customer_portal_url:
+            'https://sandbox.polar.sh/fanzines/portal?customer_session_token=polar_cst_1',
+        }),
         { status: 201 }
       )
     }) as typeof fetch
@@ -92,17 +101,19 @@ test.group('PolarGatewayService', (group) => {
     const gateway = new PolarGatewayService()
     const result = await gateway.createCustomerPortalSession({
       externalCustomerId: '42',
-      returnUrl: 'https://fanzines.app/en/zines',
+      returnUrl: 'https://fanzines.app/pt-br/zines',
+      locale: 'pt-BR',
     })
 
     assert.deepEqual(result, {
-      customerPortalUrl: 'https://sandbox.polar.sh/portal/tok_1',
+      customerPortalUrl:
+        'https://sandbox.polar.sh/fanzines/portal?customer_session_token=polar_cst_1&locale=pt-BR',
     })
     assert.lengthOf(calls, 1)
     assert.equal(calls[0].url, `${billingConfig.apiBaseUrl}/v1/customer-sessions/`)
     assert.deepEqual(JSON.parse(String(calls[0].init?.body)), {
       external_customer_id: '42',
-      return_url: 'https://fanzines.app/en/zines',
+      return_url: 'https://fanzines.app/pt-br/zines',
     })
   })
 
@@ -125,6 +136,7 @@ test.group('PolarGatewayService', (group) => {
           name: null,
           productId: 'prod_once_1',
           successUrl: 'https://fanzines.app/zines',
+          locale: 'es',
         }),
       BillingUnavailableException
     )
@@ -143,6 +155,7 @@ test.group('PolarGatewayService', (group) => {
         gateway.createCustomerPortalSession({
           externalCustomerId: '1',
           returnUrl: 'https://fanzines.app/zines',
+          locale: 'es',
         }),
       BillingUnavailableException
     )
@@ -165,6 +178,7 @@ test.group('PolarGatewayService', (group) => {
           name: null,
           productId: 'prod_once_1',
           successUrl: 'https://fanzines.app/zines',
+          locale: 'es',
         }),
       BillingUnavailableException
     )
@@ -189,26 +203,36 @@ test.group('PolarGatewayService', (group) => {
             name: null,
             productId: 'prod_once_1',
             successUrl: 'https://fanzines.app/zines',
+            locale: 'es',
           }),
         BillingUnavailableException
       )
     })
 
-  test('throws BillingUnavailableException when portal response omits customer_portal_url', async ({
-    assert,
-  }) => {
-    billingConfig.accessToken = 'polar_oat_unit_test'
-    globalThis.fetch = (async () =>
-      new Response(JSON.stringify({ token: 'polar_mst_only' }), { status: 200 })) as typeof fetch
+  test('throws BillingUnavailableException when portal response {label}')
+    .with([
+      {
+        label: 'omits customer_portal_url',
+        body: JSON.stringify({ token: 'polar_mst_only' }),
+      },
+      {
+        label: 'returns an invalid customer_portal_url',
+        body: JSON.stringify({ customer_portal_url: 'not a valid url' }),
+      },
+    ])
+    .run(async ({ assert }, row) => {
+      billingConfig.accessToken = 'polar_oat_unit_test'
+      globalThis.fetch = (async () => new Response(row.body, { status: 200 })) as typeof fetch
 
-    const gateway = new PolarGatewayService()
-    await assert.rejects(
-      () =>
-        gateway.createCustomerPortalSession({
-          externalCustomerId: '1',
-          returnUrl: 'https://fanzines.app/zines',
-        }),
-      BillingUnavailableException
-    )
-  })
+      const gateway = new PolarGatewayService()
+      await assert.rejects(
+        () =>
+          gateway.createCustomerPortalSession({
+            externalCustomerId: '1',
+            returnUrl: 'https://fanzines.app/zines',
+            locale: 'es',
+          }),
+        BillingUnavailableException
+      )
+    })
 })

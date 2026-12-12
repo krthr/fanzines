@@ -56,6 +56,7 @@ export default class BillingCheckoutsController {
       name: user.fullName,
       productId,
       successUrl,
+      locale: LOCALE_BY_CODE[locale].language,
     })
 
     const posthog = await app.container.make('posthog')
