@@ -21,6 +21,8 @@
     "lapsedTitle": "Tu pase Pro anterior finalizó",
     "lapsedBody": "Todos tus fanzines guardados y enlaces publicados siguen en línea y editables. Puedes reactivar Pro cuando quieras para ampliar tus límites y ocultar la marca en el lector."
   },
+  "selected": "Elegido",
+  "checkout": "Continuar al pago",
   "tiers": {
     "free": {
       "name": "Gratis",
@@ -51,7 +53,7 @@
         "support": "Apoya directamente el proyecto open source Fanzines"
       },
       "ctaStart": "Elegir Pro Anual",
-      "ctaGuest": "Crear cuenta para pasar a Pro",
+      "ctaGuest": "Crear cuenta para Pro Anual",
       "ctaCurrent": "Plan activo",
       "ctaProcessing": "Abriendo pago…"
     },
@@ -69,7 +71,7 @@
       },
       "ctaStart": "Elegir Pro de por vida",
       "ctaUpgrade": "Pasar a de por vida ($29.99)",
-      "ctaGuest": "Crear cuenta para comprar",
+      "ctaGuest": "Crear cuenta para Pro de por vida",
       "ctaCurrent": "Acceso de por vida activo",
       "ctaProcessing": "Abriendo pago…"
     }

@@ -94,8 +94,10 @@ export default class InertiaMiddleware extends BaseInertiaMiddleware {
 
     const success: string | undefined = session?.flashMessages.get('success')
     const error: string | undefined = session?.flashMessages.get('error')
+    const selectedProPlan: 'annual' | 'once' | undefined =
+      session?.flashMessages.get('selectedProPlan')
 
-    return { success, error }
+    return { success, error, selectedProPlan }
   }
 
   async handle(ctx: HttpContext, next: NextFn) {
