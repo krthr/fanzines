@@ -8,6 +8,7 @@ import { UserFactory } from '#database/factories/user_factory'
 import PolarGatewayService from '#services/polar_gateway_service'
 import {
   grantCanceledAnnualInGracePeriod,
+  grantLapsedProAnnual,
   grantProAnnual,
   grantProLifetime,
   useTestProPricing,
@@ -32,7 +33,7 @@ test.group('Annual to lifetime upgrade', (group) => {
         width: 390,
         upgrade: 'Upgrade to Lifetime ($29.99 once)',
         billing: 'Manage billing',
-        terms: 'Pro Annual renews separately on Jan 15, 2099.',
+        terms: 'Pro Annual renews separately on Jan 15, 2099, even with Lifetime.',
         confirmed: 'Pro Lifetime is active ($29.99 once)',
         historical: 'At checkout, Pro Annual was set to renew on Jan 15, 2099.',
       },
@@ -43,11 +44,10 @@ test.group('Annual to lifetime upgrade', (group) => {
         width: 1280,
         upgrade: 'Passer à Pro à vie (paiement unique de 29,99 $US)',
         billing: 'Gérer la facturation',
-        terms:
-          'Le renouvellement annuel est déjà désactivé. Pro Annuel prend fin le 15 janv. 2099.',
+        terms: 'Le renouvellement est désactivé. Pro Annuel prend fin le 15 janv. 2099.',
         confirmed: 'Pro à vie est actif (paiement unique de 29,99 $US)',
         historical:
-          'le renouvellement annuel était désactivé et la fin de Pro Annuel était prévue le 15 janv. 2099.',
+          'Au début du paiement, le renouvellement était désactivé et Pro Annuel devait prendre fin le 15 janv. 2099.',
       },
       {
         locale: 'pt-br',
@@ -56,7 +56,8 @@ test.group('Annual to lifetime upgrade', (group) => {
         width: 320,
         upgrade: 'Mudar para Pro Vitalício (pagamento único de R$ 74,90)',
         billing: 'Gerenciar faturamento',
-        terms: 'O Pro Anual será renovado separadamente em 15 de jan. de 2099.',
+        terms:
+          'O Pro Anual será renovado separadamente em 15 de jan. de 2099, mesmo com o Pro Vitalício.',
         confirmed: 'Pro Vitalício ativo (pagamento único de R$ 74,90)',
         historical: 'a renovação do Pro Anual estava prevista para 15 de jan. de 2099.',
       },
@@ -94,6 +95,7 @@ test.group('Annual to lifetime upgrade', (group) => {
       await returnLink.waitFor()
 
       const returned = page.getByTestId('checkout-return-banner')
+      const billing = page.getByRole('button', { name: row.billing, exact: true })
       const body = JSON.stringify({
         type: 'order.paid',
         data: {
@@ -121,10 +123,8 @@ test.group('Annual to lifetime upgrade', (group) => {
           'Awaiting confirmation of Pro Lifetime ($29.99 once)'
         )
         await page.assertTextContains(returned, row.terms)
-        await page.assertTextContains(
-          returned,
-          'Cancel it in Polar to avoid another annual charge.'
-        )
+        await page.assertElementsCount(billing, 1)
+        await page.assertTextContains(returned, 'Cancel renewal in Polar to avoid another charge.')
         await page.assertVisible(
           returned.getByRole('button', { name: 'Refresh status', exact: true })
         )
@@ -134,6 +134,7 @@ test.group('Annual to lifetime upgrade', (group) => {
 
       await returned.getByText(row.confirmed, { exact: true }).waitFor({ timeout: 10_000 })
       await page.assertTextContains(returned, row.historical)
+      await page.assertElementsCount(billing, 1)
       await page.assertVisible(returned.getByRole('button', { name: row.billing, exact: true }))
     })
 
@@ -156,10 +157,7 @@ test.group('Annual to lifetime upgrade', (group) => {
       `${route('localized.zines.index', { locale: 'en' })}?checkout=lifetime-upgrade`
     )
     const banner = page.getByTestId('checkout-return-banner')
-    await page.assertTextContains(
-      banner,
-      'Annual renewal is already off. Pro Annual ends on Jan 15, 2099.'
-    )
+    await page.assertTextContains(banner, 'Annual renewal is off. Pro Annual ends on Jan 15, 2099.')
 
     await page.assertVisible(
       banner.getByText('Awaiting confirmation of Pro Lifetime', { exact: true })
@@ -194,6 +192,54 @@ test.group('Annual to lifetime upgrade', (group) => {
     await page.assertNotExists(refresh)
   })
 
+  test('keeps billing available after dismissing a {state} Lifetime notice')
+    .with([
+      { state: 'confirmed', grant: grantProLifetime },
+      { state: 'pending after annual access expired', grant: grantLapsedProAnnual },
+    ])
+    .run(async ({ visit, route, browserContext }, { grant }) => {
+      const user = await UserFactory.create()
+      await grant(user)
+      await browserContext.loginAs(user)
+      const page = await visit(
+        `${route('localized.zines.index', { locale: 'en' })}?checkout=lifetime-upgrade`
+      )
+      const banner = page.getByTestId('checkout-return-banner')
+      const account = page.getByRole('complementary', { name: 'Plan and billing', exact: true })
+      const billing = { name: 'Manage billing', exact: true }
+      await page.assertVisible(banner.getByRole('button', billing))
+      await page.assertNotExists(account.getByRole('button', billing))
+      await banner.getByRole('button', { name: 'Close', exact: true }).click()
+      await page.assertNotExists(banner)
+      await page.assertVisible(account.getByRole('button', billing))
+    })
+
+  test('tabs to Close and returns focus to the account after keyboard dismissal', async ({
+    visit,
+    route,
+    browserContext,
+  }) => {
+    const user = await UserFactory.create()
+    await grantProLifetime(user)
+    await browserContext.loginAs(user)
+    const page = await visit(
+      `${route('localized.zines.index', { locale: 'en' })}?checkout=lifetime-upgrade`
+    )
+    await page.setViewportSize({ width: 390, height: 240 })
+    await page.getByRole('link', { name: 'New fanzine', exact: true }).focus()
+    // WebKit on macOS uses Option-Tab to include non-text controls.
+    const needsOption =
+      process.platform === 'darwin' && page.context().browser()?.browserType().name() === 'webkit'
+    await page.keyboard.press(needsOption ? 'Alt+Tab' : 'Tab')
+    const close = page
+      .getByTestId('checkout-return-banner')
+      .getByRole('button', { name: 'Close', exact: true })
+    await page.assertVisible(close.and(page.locator(':focus')))
+    await page.keyboard.press('Enter')
+    const account = page.getByRole('complementary', { name: 'Plan and billing', exact: true })
+    await page.assertVisible(account.and(page.locator(':focus')))
+  })
+
   test('offers the billing portal when lifetime is already confirmed on return', async ({
     visit,
     route,
@@ -212,7 +258,10 @@ test.group('Annual to lifetime upgrade', (group) => {
     )
     const banner = page.getByTestId('checkout-return-banner')
     await page.assertVisible(banner.getByText('Pro de por vida activo', { exact: true }))
-    await page.assertTextContains(banner, 'Revisa la renovación en Polar')
+    await page.assertTextContains(
+      banner,
+      'Pro de por vida no cancela Pro Anual. Revisa la renovación en Polar y cancélala si está activa.'
+    )
     await banner.getByRole('button', { name: 'Gestionar facturación', exact: true }).click()
     await page.waitForURL('https://sandbox.polar.sh/portal/**')
   })

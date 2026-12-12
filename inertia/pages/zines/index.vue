@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, onMounted, onUnmounted, ref } from 'vue'
+import { computed, onMounted, onUnmounted, ref, useTemplateRef } from 'vue'
 import { Head, router as inertiaRouter, usePage } from '@inertiajs/vue3'
 import { Form, Link, useRouter } from '@adonisjs/inertia/vue'
 import type { Data } from '@generated/data'
@@ -55,6 +55,8 @@ const checkoutTitle = computed(() => {
     checkoutConfirmed.value ? 'billing.checkout.activeTitle' : 'billing.checkout.pendingTitle'
   )
 })
+const showCheckoutBilling = computed(() => isLifetimeUpgrade.value && props.plan.canManageBilling)
+const planAccount = useTemplateRef('planAccount')
 const isRefreshingPlan = ref(false)
 const isOpeningPortal = ref(false)
 const checkoutRetryTimers: Array<ReturnType<typeof setTimeout>> = []
@@ -113,6 +115,7 @@ function scheduleCheckoutPlanSync() {
 function dismissCheckoutBanner() {
   checkoutReturn.value = null
   clearCheckoutRetryTimers()
+  planAccount.value?.focus()
 }
 
 function openBillingPortal() {
@@ -367,7 +370,12 @@ function publicationBadge(zine: Data.Zine): { label: string; kind: string } {
           </div>
         </div>
 
-        <aside class="plan-account" :aria-label="t('zines.quota.account')">
+        <aside
+          ref="planAccount"
+          tabindex="-1"
+          class="plan-account"
+          :aria-label="t('zines.quota.account')"
+        >
           <div class="plan-info">
             <span
               class="plan-badge"
@@ -388,26 +396,24 @@ function publicationBadge(zine: Data.Zine): { label: string; kind: string } {
           >
             {{ t('billing.actions.upgradeToPro') }}
           </LocalizedLink>
-          <template v-if="plan.isPro">
-            <button
-              v-if="plan.canManageBilling"
-              type="button"
-              class="plan-link"
-              :disabled="isOpeningPortal"
-              data-testid="zines-manage-billing-btn"
-              @click="openBillingPortal"
-            >
-              {{ t('billing.actions.manageBilling') }}
-            </button>
-            <LocalizedLink
-              v-if="plan.billingKind === 'annual' && !isLifetimeUpgrade"
-              to="pro"
-              class="plan-link"
-              data-testid="zines-lifetime-link"
-            >
-              {{ t('billing.actions.lifetimeShort') }}
-            </LocalizedLink>
-          </template>
+          <button
+            v-if="plan.canManageBilling && !isLifetimeUpgrade"
+            type="button"
+            class="plan-link"
+            :disabled="isOpeningPortal"
+            data-testid="zines-manage-billing-btn"
+            @click="openBillingPortal"
+          >
+            {{ t('billing.actions.manageBilling') }}
+          </button>
+          <LocalizedLink
+            v-if="plan.isPro && plan.billingKind === 'annual' && !isLifetimeUpgrade"
+            to="pro"
+            class="plan-link"
+            data-testid="zines-lifetime-link"
+          >
+            {{ t('billing.actions.lifetimeShort') }}
+          </LocalizedLink>
         </aside>
       </div>
 
@@ -415,10 +421,9 @@ function publicationBadge(zine: Data.Zine): { label: string; kind: string } {
         v-if="checkoutReturn"
         class="checkout-banner"
         :class="{ 'is-active': checkoutConfirmed }"
-        role="status"
         data-testid="checkout-return-banner"
       >
-        <div class="checkout-banner-content">
+        <div class="checkout-banner-content" role="status">
           <Icon
             :name="checkoutConfirmed ? 'i-lucide-circle-check' : 'i-lucide-loader-circle'"
             class="checkout-banner-icon"
@@ -426,22 +431,13 @@ function publicationBadge(zine: Data.Zine): { label: string; kind: string } {
             aria-hidden="true"
           />
           <div>
-            <p class="checkout-banner-title">{{ checkoutTitle }}</p>
+            <p id="checkout-title" class="checkout-banner-title">{{ checkoutTitle }}</p>
             <LifetimeUpgradeTerms
               v-if="isLifetimeUpgrade"
               :plan="plan"
               :annual-at-checkout="lifetimeUpgrade?.notice"
               class="checkout-banner-desc"
-            >
-              <button
-                type="button"
-                class="plan-link"
-                :disabled="isOpeningPortal"
-                @click="openBillingPortal"
-              >
-                {{ t('billing.actions.manageBilling') }}
-              </button>
-            </LifetimeUpgradeTerms>
+            />
             <p v-else class="checkout-banner-desc">
               {{
                 checkoutConfirmed
@@ -451,11 +447,20 @@ function publicationBadge(zine: Data.Zine): { label: string; kind: string } {
             </p>
           </div>
         </div>
-        <div class="checkout-banner-actions">
+        <button
+          type="button"
+          class="checkout-dismiss-btn"
+          :aria-label="t('zines.actions.close')"
+          aria-describedby="checkout-title"
+          @click="dismissCheckoutBanner"
+        >
+          <Icon name="i-lucide-x" aria-hidden="true" />
+        </button>
+        <div v-if="!checkoutConfirmed || showCheckoutBilling" class="checkout-banner-actions">
           <button
             v-if="!checkoutConfirmed"
             type="button"
-            class="zines-secondary checkout-refresh-btn"
+            class="zines-secondary"
             :disabled="isRefreshingPlan"
             @click="refreshCheckoutPlan"
           >
@@ -463,12 +468,13 @@ function publicationBadge(zine: Data.Zine): { label: string; kind: string } {
             <span>{{ t('billing.actions.refreshStatus') }}</span>
           </button>
           <button
+            v-if="showCheckoutBilling"
             type="button"
-            class="checkout-dismiss-btn"
-            :aria-label="t('zines.actions.close')"
-            @click="dismissCheckoutBanner"
+            class="plan-link"
+            :disabled="isOpeningPortal"
+            @click="openBillingPortal"
           >
-            <Icon name="i-lucide-x" aria-hidden="true" />
+            {{ t('billing.actions.manageBilling') }}
           </button>
         </div>
       </section>
@@ -837,11 +843,10 @@ function publicationBadge(zine: Data.Zine): { label: string; kind: string } {
 }
 
 .checkout-banner {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  justify-content: space-between;
-  gap: 14px 20px;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: start;
+  gap: 8px 12px;
   margin-top: 20px;
   padding: 14px 16px;
   border: 1px solid var(--mc-line);
@@ -881,33 +886,40 @@ function publicationBadge(zine: Data.Zine): { label: string; kind: string } {
 
 .checkout-banner-title {
   margin: 0;
+  text-wrap: balance;
   color: var(--mc-ink);
   font-size: 14px;
   font-weight: 600;
 }
 
 .checkout-banner-desc {
-  margin: 2px 0 0;
-  color: var(--mc-muted);
+  max-width: 72ch;
+  text-wrap: pretty;
+  margin: 6px 0 0;
+  color: var(--mc-mat);
   font-size: 13px;
   line-height: 1.45;
 }
 
 .checkout-banner-actions {
+  grid-column: 1 / -1;
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
-  gap: 8px;
+  gap: 4px 16px;
+  padding-left: 28px;
 }
 
-.checkout-refresh-btn {
-  padding: 6px 12px;
-  font-size: 12.5px;
+.checkout-banner-actions button {
+  min-height: 44px;
+  font-size: 13px;
 }
 
 .checkout-dismiss-btn {
   display: grid;
-  width: 28px;
-  height: 28px;
+  width: 44px;
+  height: 44px;
+  margin: -10px -12px 0 0;
   place-items: center;
   border: 0;
   border-radius: 4px;

@@ -213,7 +213,7 @@ test.group('Pro page, checkout return, and unbranded reader UI', (group) => {
     await page.assertVisible(page.getByTestId('checkout-return-banner'))
     await page.assertTextContains(
       page.getByTestId('checkout-return-banner'),
-      'Payment received — activating Pro'
+      'Waiting for Pro confirmation'
     )
 
     // Simulate the Polar webhook completing shortly after the browser returned to /zines
