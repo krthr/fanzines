@@ -61,6 +61,41 @@ const printExportGuides = ref(true)
 const printExportSafeMargins = ref(true)
 
 const displayTitle = computed(() => props.publication.title.trim() || t('zines.untitled'))
+const byline = computed(() =>
+  props.publication.authorName ? t('reader.byAuthor', { author: props.publication.authorName }) : ''
+)
+const titleGroup = ref<HTMLElement | null>(null)
+const showDetails = ref(false)
+
+watch(
+  [singlePage, displayTitle, byline],
+  (_, __, onCleanup) => {
+    if (!singlePage.value || !titleGroup.value) return
+
+    const lines = Array.from(titleGroup.value.children)
+    // scrollWidth and clientWidth round away fractional overflow near the ellipsis.
+    const text = document.createRange()
+    const measure = () => {
+      showDetails.value = lines.some((line) => {
+        const width = line.getBoundingClientRect().width
+        text.selectNodeContents(line)
+        return !width || text.getBoundingClientRect().width > width
+      })
+    }
+
+    const observer = new ResizeObserver(measure)
+    for (const line of lines) observer.observe(line)
+    // A font swap can change the text width without resizing its container.
+    document.fonts.addEventListener('loadingdone', measure)
+    measure()
+    onCleanup(() => {
+      observer.disconnect()
+      document.fonts.removeEventListener('loadingdone', measure)
+    })
+  },
+  { flush: 'post' }
+)
+
 const seoTitle = computed(() =>
   props.hideBranding ? displayTitle.value : `${displayTitle.value} | Fanzines`
 )
@@ -200,11 +235,9 @@ onUnmounted(() => phone?.removeEventListener('change', syncLayout))
           </LocalizedLink>
           <span class="pub-divider" aria-hidden="true">/</span>
         </template>
-        <div class="pub-title-group">
+        <div ref="titleGroup" class="pub-title-group">
           <h1 class="pub-title" :title="displayTitle">{{ displayTitle }}</h1>
-          <p v-if="publication.authorName" class="pub-author">
-            {{ t('reader.byAuthor', { author: publication.authorName }) }}
-          </p>
+          <p v-if="byline" class="pub-author">{{ byline }}</p>
         </div>
       </div>
 
@@ -229,11 +262,9 @@ onUnmounted(() => phone?.removeEventListener('change', syncLayout))
         :aria-label="singlePage ? t('reader.actions.menu') : undefined"
         @click="closeOnAction"
       >
-        <div v-if="singlePage" class="pub-details">
+        <div v-if="singlePage && showDetails" class="pub-details">
           <strong>{{ displayTitle }}</strong>
-          <p v-if="publication.authorName" class="pub-author">
-            {{ t('reader.byAuthor', { author: publication.authorName }) }}
-          </p>
+          <p v-if="byline" class="pub-author">{{ byline }}</p>
         </div>
         <button
           type="button"

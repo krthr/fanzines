@@ -205,6 +205,100 @@ test.group('Public reader', (group) => {
     await page.assertVisible(menu)
   })
 
+  test('only repeats reader details while the header is clipped', async ({ visit, route }) => {
+    const title = 'A field guide to the neighbourhood garden'
+    const { publication } = await setupPublishedZine({ title })
+    const page = await visit(route('published_zines.show', { publicId: publication.publicId }))
+    await page.setViewportSize({ width: 700, height: 844 })
+    const menu = page.getByRole('button', { name: 'Print & more', exact: true })
+    const actions = page.getByRole('group', { name: 'Print & more', exact: true })
+    const fullTitle = actions.getByText(title, { exact: true })
+    const byline = actions.getByText('by Ada Ink', { exact: true })
+    const heading = page.getByRole('heading', { name: title, exact: true })
+    const headerByline = page.getByText('by Ada Ink', { exact: true })
+    await page.assertVisible(heading)
+    await page.assertVisible(headerByline)
+    await menu.press('Enter')
+    await page.assertVisible(actions)
+    await page.assertNotExists(fullTitle)
+    await page.assertNotExists(byline)
+
+    await page.setViewportSize({ width: 320, height: 568 })
+    await page.assertVisible(fullTitle)
+    await page.assertVisible(byline)
+    await page.setViewportSize({ width: 960, height: 520 })
+    await page.assertVisible(actions)
+    await page.assertNotExists(fullTitle)
+    await page.assertNotExists(byline)
+    await page.assertVisible(heading)
+    await page.assertVisible(headerByline)
+
+    await page.setViewportSize({ width: 961, height: 520 })
+    await page.assertNotExists(menu)
+    await page.assertVisible(page.getByRole('button', { name: 'Print PDF', exact: true }))
+    await page.assertVisible(page.getByText(title, { exact: true }))
+  })
+
+  test('removes the duplicate title when the display font finishes loading', async ({
+    browserContext,
+    visit,
+    route,
+  }) => {
+    // The display font has narrower ones than the system fallback.
+    const title = '1'.repeat(40)
+    const { publication } = await setupPublishedZine({ title })
+    const font = Promise.withResolvers<void>()
+    await browserContext.route('**/*bricolage*woff2*', async (request) => {
+      await font.promise
+      await request.continue()
+    })
+    const page = await visit(route('published_zines.show', { publicId: publication.publicId }), {
+      waitUntil: 'domcontentloaded',
+    })
+    await page.setViewportSize({ width: 390, height: 844 })
+    await page.getByRole('button', { name: 'Print & more', exact: true }).press('Enter')
+    const actions = page.getByRole('group', { name: 'Print & more', exact: true })
+    const fullTitle = actions.getByText(title, { exact: true })
+    await page.assertVisible(fullTitle)
+    font.resolve()
+    await page.assertNotExists(fullTitle)
+    await page.assertVisible(actions)
+    await page.assertVisible(page.getByRole('heading', { name: title, exact: true }))
+  })
+
+  test('a tap recovers a clipped translated byline even when the title fits', async ({
+    browser,
+    route,
+  }) => {
+    const { publication } = await setupPublishedZine({ title: 'Jardin', locale: 'fr' })
+    const authorName = 'É'.repeat(120)
+    await publication.merge({ authorName }).save()
+    await using context = await browser.newContext({
+      baseURL: `http://${process.env.HOST}:${process.env.PORT}`,
+      hasTouch: true,
+      viewport: { width: 320, height: 568 },
+    })
+    const page = await context.visit(
+      route('published_zines.show', { publicId: publication.publicId })
+    )
+    await page.getByRole('button', { name: 'Imprimer et plus', exact: true }).tap()
+    const actions = page.getByRole('group', { name: 'Imprimer et plus', exact: true })
+    await page.assertVisible(actions.getByText('Jardin', { exact: true }))
+    await page.assertVisible(actions.getByText(`par ${authorName}`, { exact: true }))
+  })
+
+  test('recovers a clipped title without an author', async ({ visit, route }) => {
+    const title = 'A field guide to the neighbourhood garden'
+    const { publication } = await setupPublishedZine({ title })
+    await publication.merge({ authorName: null }).save()
+    const page = await visit(route('published_zines.show', { publicId: publication.publicId }))
+    await page.setViewportSize({ width: 320, height: 568 })
+    await page.getByRole('button', { name: 'Print & more', exact: true }).press('Enter')
+    const actions = page.getByRole('group', { name: 'Print & more', exact: true })
+    await page.assertVisible(actions.getByText(title, { exact: true }))
+    await page.assertNotExists(actions.getByText(/^by /, { exact: false }))
+  })
+
   test('can reach the end of an unbroken title in the phone overflow', async ({
     visit,
     route,
