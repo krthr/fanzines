@@ -4,7 +4,7 @@ test('exposes the full title after a keyboard rename and reload', async ({ visit
   const page = await visit(route('editor'))
   await page.setViewportSize({ width: 1440, height: 900 })
   const title = page.getByRole('textbox', { name: 'Título del fanzine', exact: true })
-  await page.assertVisible(title)
+  await page.assertVisible(title.and(page.getByTitle('Fanzine sin título', { exact: true })))
   await page.getByRole('link', { name: 'Fanzines inicio', exact: true }).press('Tab')
   const name = 'Un fanzine sobre hacer fanzines '.repeat(6).trim()
   await page.keyboard.insertText(name)
