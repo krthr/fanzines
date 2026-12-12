@@ -1,11 +1,21 @@
 import { computed, onScopeDispose, ref, shallowReactive, watch } from 'vue'
 import {
+  registerImageSrcRewrite,
   retainSnapshotObjectUrls,
   useZineStore,
   type ZineSnapshot,
 } from '~/composables/use_zine_store'
+import { rewriteElementsImageSrcs } from '~/utils/cloud_asset_urls'
 
 const MAX_EDITS = 30
+
+function serializeHistoryState({
+  elements,
+  pageElementIds,
+  pageStyles,
+}: Pick<ZineSnapshot, 'elements' | 'pageElementIds' | 'pageStyles'>) {
+  return JSON.stringify([elements, pageElementIds, pageStyles])
+}
 
 export function useDesignHistory(
   onEdit: (before: ZineSnapshot | undefined, after: ZineSnapshot) => void
@@ -19,19 +29,22 @@ export function useDesignHistory(
     for (const entry of history.splice(start)) entry.release()
   }
 
-  onScopeDispose(() => discardFrom(0))
+  const unregisterImageSrcRewrite = registerImageSrcRewrite((transform) => {
+    for (const entry of history) {
+      rewriteElementsImageSrcs(entry.snapshot.elements, transform)
+    }
+  })
+
+  onScopeDispose(() => {
+    unregisterImageSrcRewrite()
+    discardFrom(0)
+  })
 
   // Vue batches one edit's mutations. Selection, title and export preferences
   // are independent of the canvas and must neither create nor rewind edits.
   const edits = watch(
-    [
-      () => state.value.elements,
-      () => {
-        const { elements, pageElementIds, pageStyles } = state.value
-        return JSON.stringify([elements, pageElementIds, pageStyles])
-      },
-    ],
-    ([elements], [previousElements]) => {
+    [() => state.value.elements, () => serializeHistoryState(state.value)],
+    ([elements, serialized], [previousElements]) => {
       if (elements === restoredElements) {
         restoredElements = undefined
         return
@@ -40,6 +53,12 @@ export function useDesignHistory(
       // Opening another document, applying a starter or resetting the editor
       // replaces the entire element collection. Never cross that boundary.
       if (elements !== previousElements) index.value = -1
+
+      // Rewriting an asset URL in place (e.g., saving a cloud copy) updates
+      // existing history snapshots first and must not create a bogus undo step.
+      const current = history[index.value]?.snapshot
+      if (current && serialized === serializeHistoryState(current)) return
+
       discardFrom(index.value + 1)
 
       const snapshot = captureSnapshot()

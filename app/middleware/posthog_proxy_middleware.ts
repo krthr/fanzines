@@ -117,15 +117,9 @@ export default class PosthogProxyMiddleware {
     headers.set('host', targetUrl.host)
 
     const clientIp = ctx.request.ip()
-    const existingForwardedFor = ctx.request.header('x-forwarded-for')
     if (clientIp) {
-      headers.set(
-        'x-forwarded-for',
-        existingForwardedFor ? `${existingForwardedFor}, ${clientIp}` : clientIp
-      )
+      headers.set('x-forwarded-for', clientIp)
       headers.set('x-real-ip', clientIp)
-    } else if (existingForwardedFor) {
-      headers.set('x-forwarded-for', existingForwardedFor)
     }
 
     for (const [name, value] of Object.entries(ctx.request.headers())) {

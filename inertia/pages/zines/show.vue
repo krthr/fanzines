@@ -20,6 +20,7 @@ import { useReaderDocument } from '~/composables/use_reader_document'
 import { savePendingCloudDraft } from '~/utils/cloud_handoff_idb'
 import { exportZinePdf } from '~/utils/export_pdf'
 import { exportZineToFanzineFile, packZineStateToBytes } from '~/utils/fanzine_browser'
+import { buildZineFilename } from '~/utils/fanzine_format'
 import {
   EDITOR_FONTS_STYLESHEET_HREF,
   ensureFontStylesheet,
@@ -167,7 +168,7 @@ async function handlePrintPdf() {
         exportSafeMargins: printExportSafeMargins.value,
       }),
       {
-        filename: `${displayTitle.value.toLowerCase().replace(/[^a-z0-9]+/g, '-') || 'fanzine'}.pdf`,
+        filename: buildZineFilename(displayTitle.value, '.pdf'),
       }
     )
     trackReaderEvent('zine_reader_pdf_downloaded')

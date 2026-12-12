@@ -1,5 +1,7 @@
+import { isIP } from 'node:net'
 import app from '@adonisjs/core/services/app'
 import { defineConfig } from '@adonisjs/core/http'
+import billingConfig from '#config/billing'
 
 /**
  * The configuration settings used by the HTTP server
@@ -46,6 +48,23 @@ export const http = defineConfig({
    * local and private Docker networks (e.g., Coolify's Traefik proxy).
    */
   trustProxy: ['loopback', 'linklocal', 'uniquelocal'],
+
+  /**
+   * Extract the real visitor IP from Cloudflare's CF-Connecting-IP header when
+   * deployed behind Cloudflare + Traefik and TRUST_CLOUDFLARE_HEADERS is enabled.
+   */
+  getIp(request, originalFn) {
+    if (!billingConfig.trustCloudflareHeaders) {
+      return originalFn()
+    }
+
+    const cfConnectingIp = request.header('cf-connecting-ip')?.trim()
+    if (!cfConnectingIp || isIP(cfConnectingIp) === 0) {
+      return originalFn()
+    }
+
+    return cfConnectingIp
+  },
 
   /**
    * Manage cookies configuration. The settings for the session id cookie are
