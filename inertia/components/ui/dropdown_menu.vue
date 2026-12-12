@@ -25,7 +25,6 @@ const OFFSET = 8
 const open = ref(false)
 const triggerRef = ref<HTMLElement | null>(null)
 const menuRef = ref<HTMLElement | null>(null)
-const activeIndex = ref(0)
 const menuStyle = ref<CSSProperties>({})
 
 function getTriggerElement(): HTMLElement | null {
@@ -33,7 +32,9 @@ function getTriggerElement(): HTMLElement | null {
 }
 
 function getMenuItems(): HTMLElement[] {
-  return Array.from(menuRef.value?.querySelectorAll<HTMLElement>('[role="menuitem"]') ?? [])
+  return Array.from(
+    menuRef.value?.querySelectorAll<HTMLElement>('[role="menuitem"]:not(:disabled)') ?? []
+  )
 }
 
 function syncTriggerAria() {
@@ -76,7 +77,7 @@ function close(restoreFocus = false) {
 }
 
 function selectItem(item: DropdownItem) {
-  open.value = false
+  close(true)
   item.onSelect()
 }
 
@@ -96,30 +97,21 @@ function handleWindowKeydown(event: KeyboardEvent) {
 
 function handleMenuKeydown(event: KeyboardEvent) {
   if (!open.value) return
-  const menuItems = getMenuItems()
-  if (menuItems.length === 0) return
-
-  if (event.key === 'ArrowDown') {
-    event.preventDefault()
-    activeIndex.value = (activeIndex.value + 1) % menuItems.length
-    menuItems[activeIndex.value]?.focus()
-    return
-  }
-
-  if (event.key === 'ArrowUp') {
-    event.preventDefault()
-    activeIndex.value = (activeIndex.value - 1 + menuItems.length) % menuItems.length
-    menuItems[activeIndex.value]?.focus()
-    return
-  }
-
   if (event.key === 'Tab') {
-    close()
+    // Let native Tab traversal continue from the trigger, not the teleport at the end of body.
+    close(true)
+    return
   }
-}
 
-function focusActiveItem() {
-  getMenuItems()[activeIndex.value]?.focus()
+  if (!['ArrowDown', 'ArrowUp', 'Home', 'End'].includes(event.key)) return
+  event.preventDefault()
+  const items = getMenuItems()
+  const index = items.indexOf(document.activeElement as HTMLElement)
+  if (event.key === 'Home') return items[0]?.focus()
+  if (event.key === 'End') return items.at(-1)?.focus()
+  if (event.key === 'ArrowUp') return items.at(index - 1)?.focus()
+  const next = items[index + 1] ?? items[0]
+  next?.focus()
 }
 
 function handleViewportChange() {
@@ -138,13 +130,12 @@ watch(open, async (isOpen) => {
     return
   }
 
-  activeIndex.value = 0
   window.addEventListener('keydown', handleWindowKeydown, true)
   window.addEventListener('resize', handleViewportChange)
   window.addEventListener('scroll', handleViewportChange, true)
   await nextTick()
   updatePosition()
-  focusActiveItem()
+  getMenuItems()[0]?.focus()
 })
 
 onMounted(() => {
@@ -175,15 +166,14 @@ onBeforeUnmount(() => {
         role="menu"
         @keydown="handleMenuKeydown"
       >
-        <slot name="menu" :close="() => close()">
+        <slot name="menu" :close="() => close(true)">
           <button
-            v-for="(item, index) in items"
+            v-for="item in items"
             :key="item.label"
             type="button"
             role="menuitem"
             class="ui-dropdown-item"
-            :tabindex="index === activeIndex ? 0 : -1"
-            @mouseenter="activeIndex = index"
+            tabindex="-1"
             @click="selectItem(item)"
           >
             <Icon v-if="item.icon" :name="item.icon" class="ui-dropdown-icon" aria-hidden="true" />
@@ -211,7 +201,12 @@ onBeforeUnmount(() => {
   position: fixed;
   z-index: 50;
   display: flex;
+  width: max-content;
   min-width: 184px;
+  max-width: calc(100vw - 16px);
+  max-height: calc(100dvh - 16px);
+  overflow: auto;
+  overscroll-behavior: contain;
   flex-direction: column;
   gap: 2px;
   padding: 6px;
@@ -226,7 +221,10 @@ onBeforeUnmount(() => {
 
 .ui-dropdown-item {
   display: flex;
+  flex: none;
   width: 100%;
+  min-height: var(--mc-control-target);
+  overflow-wrap: anywhere;
   align-items: center;
   gap: 10px;
   padding: 8px 10px;
@@ -242,10 +240,14 @@ onBeforeUnmount(() => {
   transition: background 140ms ease;
 }
 
-.ui-dropdown-item:hover,
+.ui-dropdown-item:hover:not(:disabled),
 .ui-dropdown-item:focus-visible {
   background: var(--mc-surface);
-  outline: none;
+}
+
+.ui-dropdown-item:focus-visible {
+  outline: 2px solid var(--mc-mat);
+  outline-offset: -2px;
 }
 
 .ui-dropdown-item.is-active {
@@ -265,11 +267,5 @@ onBeforeUnmount(() => {
   height: 15px;
   margin-left: auto;
   color: var(--mc-accent);
-}
-
-@media (max-width: 760px) {
-  .ui-dropdown-item {
-    min-height: 44px;
-  }
 }
 </style>

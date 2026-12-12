@@ -116,6 +116,9 @@ function linkAttrs(item: { code: string; language: string }) {
 .locale-trigger {
   display: inline-flex;
   align-items: center;
+  justify-content: center;
+  min-width: var(--mc-control-target);
+  min-height: var(--mc-control-target);
   gap: 4px;
   padding: 0;
   border: 0;
@@ -169,9 +172,6 @@ function linkAttrs(item: { code: string; language: string }) {
 
 @media (max-width: 760px) {
   .locale-trigger {
-    min-width: 44px;
-    min-height: 44px;
-    justify-content: center;
     padding-inline: 6px;
   }
 
@@ -181,7 +181,7 @@ function linkAttrs(item: { code: string; language: string }) {
 
   .locale-inline-link {
     display: inline-flex;
-    min-height: 44px;
+    min-height: var(--mc-control-target);
     align-items: center;
   }
 }

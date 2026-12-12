@@ -87,6 +87,7 @@ function close() {
   align-items: center;
   gap: 6px;
   margin: 0;
+  max-width: calc(100% - 32px);
   padding: 5px 10px;
   border-radius: 4px;
   background: var(--mc-mat);
@@ -104,7 +105,6 @@ function close() {
 
 .title {
   margin: 0;
-  padding-right: 32px;
   font-family: var(--mc-font-display);
   font-size: 26px;
   font-weight: 700;
@@ -117,6 +117,7 @@ function close() {
   color: var(--mc-muted);
   font-size: 14px;
   line-height: 1.5;
+  text-wrap: pretty;
 }
 
 .steps {
@@ -163,6 +164,7 @@ function close() {
 }
 
 .pwa-done-btn {
+  min-height: var(--mc-control-target);
   padding: 11px 18px;
   border: 0;
   border-radius: 4px;
@@ -175,16 +177,16 @@ function close() {
 }
 
 .pwa-done-btn:hover {
-  background: var(--mc-accent-hover);
+  background: var(--mc-accent-on-mat);
 }
 
 .close {
   position: absolute;
-  top: 12px;
-  right: 12px;
+  top: 8px;
+  right: 8px;
   display: grid;
-  width: 34px;
-  height: 34px;
+  width: var(--mc-control-target);
+  height: var(--mc-control-target);
   place-items: center;
   border: 0;
   border-radius: 4px;
@@ -213,7 +215,8 @@ function close() {
 
 .pwa-install-content {
   width: min(440px, 100vw - 32px);
-  max-width: none;
+  max-height: calc(100dvh - 32px);
+  overflow-y: auto;
   border: 1px solid var(--mc-line);
   border-radius: 8px;
   background: var(--mc-bg);
