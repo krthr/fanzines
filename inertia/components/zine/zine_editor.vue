@@ -172,7 +172,7 @@ const isDesktopLayout = ref(
   typeof window !== 'undefined' ? window.matchMedia('(min-width: 1024px)').matches : false
 )
 const isRenaming = ref(false)
-const { canUndo, canRedo, undo, redo } = useMobileDesignHistory(isDesktopLayout)
+const { canUndo, canRedo, undo, redo, groupSliderDrag } = useMobileDesignHistory(isDesktopLayout)
 const mobileSaveLabel = computed(() => {
   if (!currentUser.value) return t('editor.file.save')
   if (saveStatus.value === 'error') return t('zines.actions.retrySave')
@@ -1263,7 +1263,7 @@ onBeforeUnmount(() => {
       overlay-class="ed-drawer-overlay"
       content-class="ed-drawer ed-light"
     >
-      <div data-text-edit-keep-open>
+      <div data-text-edit-keep-open @pointerdown.capture="groupSliderDrag">
         <ElementInspector @layout-applied="mobileToolsOpen = false" />
       </div>
     </Drawer>

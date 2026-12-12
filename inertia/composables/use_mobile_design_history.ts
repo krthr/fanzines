@@ -21,7 +21,7 @@ export function useMobileDesignHistory(isDesktopLayout: Ref<boolean>) {
 
   // Vue batches one edit's mutations. Selection, title and export preferences
   // are independent of the canvas and must neither create nor rewind edits.
-  watch(
+  const edits = watch(
     [
       () => (isDesktopLayout.value ? null : state.value.elements),
       () => {
@@ -50,6 +50,28 @@ export function useMobileDesignHistory(isDesktopLayout: Ref<boolean>) {
     { immediate: true }
   )
 
+  // Ranges emit many input events during a drag. Keep rendering those
+  // changes, but snapshot just the final value when the pointer is released.
+  let drag: AbortController | undefined
+  onScopeDispose(() => drag?.abort())
+
+  function groupSliderDrag(event: PointerEvent) {
+    if (!(event.target instanceof HTMLInputElement) || event.target.type !== 'range') return
+    if (!event.isPrimary || event.button !== 0 || drag) return
+
+    drag = new AbortController()
+    edits.pause()
+    const finish = () => {
+      drag?.abort()
+      drag = undefined
+      edits.resume()
+    }
+    const options = { capture: true, signal: drag.signal }
+    window.addEventListener('pointerup', finish, options)
+    window.addEventListener('pointercancel', finish, options)
+    window.addEventListener('blur', finish, { signal: drag.signal })
+  }
+
   function move(step: -1 | 1) {
     const target = index.value + step
     const entry = history[target]
@@ -68,6 +90,7 @@ export function useMobileDesignHistory(isDesktopLayout: Ref<boolean>) {
   }
 
   return {
+    groupSliderDrag,
     canUndo: computed(() => index.value > 0),
     canRedo: computed(() => index.value < history.length - 1),
     undo: () => move(-1),
