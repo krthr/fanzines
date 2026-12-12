@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, onBeforeUnmount, onMounted, ref } from 'vue'
+import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import { usePage } from '@inertiajs/vue3'
 import { draftOwner } from '~/utils/draft_session'
 import { hasLocalDraft } from '~/utils/local_draft_idb'
@@ -97,6 +97,15 @@ async function checkDraft() {
   const exists = await hasLocalDraft(owner).catch(() => false)
   if (owner === draftOwner(page.props.user?.id)) canResume.value = exists
 }
+
+// Logging out on Home preserves the Inertia page instance.
+watch(
+  () => page.props.user?.id,
+  () => {
+    canResume.value = false
+    void checkDraft()
+  }
+)
 
 const activeStage = ref<StageId>('pliego')
 // Default to pages 2-3 when entering Leer so the upside-down top row is immediately legible.

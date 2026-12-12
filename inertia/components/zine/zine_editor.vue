@@ -185,6 +185,7 @@ const isRenaming = ref(false)
 const { canUndo, canRedo, undo, redo, groupSliderDrag } = useMobileDesignHistory(isDesktopLayout)
 const mobileSaveLabel = computed(() => {
   if (!currentUser.value) return t('editor.file.save')
+  if (saveStatus.value === 'error') return t('zines.actions.retrySave')
   return isCloudDraft.value ? t('zines.actions.saveNow') : t('zines.actions.saveToCloud')
 })
 const mobileSaveBusy = computed(
