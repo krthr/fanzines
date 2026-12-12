@@ -1,4 +1,5 @@
 import { inject } from '@adonisjs/core'
+import string from '@adonisjs/core/helpers/string'
 import type { HttpContext } from '@adonisjs/core/http'
 import app from '@adonisjs/core/services/app'
 import logger from '@adonisjs/core/services/logger'
@@ -10,6 +11,7 @@ import PolarGatewayService from '#services/polar_gateway_service'
 import env from '#start/env'
 import { createBillingCheckoutValidator } from '#validators/billing'
 import { BillingKind } from '#values/billing_kind'
+import { EntitlementStatus } from '#values/entitlement_status'
 import { DEFAULT_LOCALE, LOCALE_BY_CODE, type AppLocale } from '#values/locales'
 
 export default class BillingCheckoutsController {
@@ -41,7 +43,8 @@ export default class BillingCheckoutsController {
 
     const locale: AppLocale =
       i18n.locale in LOCALE_BY_CODE ? (i18n.locale as AppLocale) : DEFAULT_LOCALE
-    const qs = { checkout: hasAnnual ? 'lifetime-upgrade' : 'success' }
+    const upgradeId = hasAnnual ? string.uuid() : null
+    const qs = upgradeId ? { checkout: 'lifetime-upgrade', upgradeId } : { checkout: 'success' }
     const zinesPath =
       locale === DEFAULT_LOCALE
         ? urlFor('zines.index', [], { qs })
@@ -56,6 +59,20 @@ export default class BillingCheckoutsController {
       successUrl,
       locale: LOCALE_BY_CODE[locale].language,
     })
+
+    // The paid webhook replaces the annual entitlement. Keep only the latest
+    // checkout notice in this session, without sending billing details to Polar.
+    if (upgradeId && entitlement?.currentPeriodEnd) {
+      const ending =
+        entitlement.cancelAtPeriodEnd || entitlement.status === EntitlementStatus.CANCELED
+      session.put('lifetimeUpgrade', {
+        userId: user.id,
+        upgradeId,
+        notice: i18n.t(ending ? 'billing.upgrade.wasEnding' : 'billing.upgrade.wasRenewing', {
+          date: i18n.formatDate(entitlement.currentPeriodEnd, { dateStyle: 'medium' }),
+        }),
+      })
+    }
 
     const posthog = await app.container.make('posthog')
     if (posthog) {

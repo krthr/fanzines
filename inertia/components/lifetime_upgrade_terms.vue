@@ -2,7 +2,7 @@
 import type { Data } from '@generated/data'
 import { useI18n } from '~/composables/use_i18n'
 
-defineProps<{ plan: Data.UserPlan }>()
+defineProps<{ plan: Data.UserPlan; annualAtCheckout?: string | null }>()
 
 const { t } = useI18n()
 </script>
@@ -18,6 +18,9 @@ const { t } = useI18n()
           { date: plan.currentPeriodEnd.formatted }
         )
       }}
+    </template>
+    <template v-else-if="annualAtCheckout">
+      {{ annualAtCheckout }}
     </template>
     <template v-else>
       {{ t('billing.upgrade.checkRenewal') }}

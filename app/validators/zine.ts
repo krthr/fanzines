@@ -12,6 +12,7 @@ const fanzineDocumentRule = vine.createRule((value, _options, field) => {
 })
 
 export const listZinesValidator = vine.create({
+  upgradeId: vine.string().uuid().optional(),
   page: vine.number().positive().withoutDecimals().optional(),
   perPage: vine.number().range([1, 50]).withoutDecimals().optional(),
 })

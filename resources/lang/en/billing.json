@@ -22,6 +22,8 @@
     "active": "Pro Lifetime is active ({price} once)",
     "renewing": "Pro Annual renews separately on {date}. Buying lifetime access does not stop renewal. Cancel it in Polar to avoid another annual charge.",
     "ending": "Annual renewal is already off. Pro Annual ends on {date}. No further cancellation is needed.",
+    "wasRenewing": "At checkout, Pro Annual was set to renew on {date}. Lifetime access does not stop that renewal. Check Polar and cancel it separately if it’s still on.",
+    "wasEnding": "At checkout, annual renewal was off and Pro Annual was set to end on {date}. No cancellation is needed if renewal is still off.",
     "checkRenewal": "Buying lifetime access does not cancel Pro Annual. Check renewal in Polar and cancel it separately if it’s still on."
   },
   "checkout": {

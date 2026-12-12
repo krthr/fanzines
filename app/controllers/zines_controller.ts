@@ -21,7 +21,7 @@ import { DEFAULT_LOCALE, LOCALE_BY_CODE, type AppLocale } from '#values/locales'
 import { ALLOWED_COVER_MIME_TYPES, MAX_COVER_BYTES, MAX_COVER_EDGE_PX } from '#values/zine_limits'
 
 export default class ZinesController {
-  async index({ auth, inertia, request, response }: HttpContext) {
+  async index({ auth, inertia, request, response, session }: HttpContext) {
     const user = auth.getUserOrFail()
     const filters = await request.validateUsing(listZinesValidator)
     const page = filters.page ?? 1
@@ -31,6 +31,15 @@ export default class ZinesController {
     inertia.encryptHistory()
 
     return inertia.render('zines/index', {
+      annualAtCheckout: (): string | null => {
+        if (!filters.upgradeId) return null
+
+        const upgrade = session.get('lifetimeUpgrade')
+        if (upgrade?.userId !== user.id || upgrade.upgradeId !== filters.upgradeId) return null
+
+        session.forget('lifetimeUpgrade')
+        return upgrade.notice
+      },
       zines: async () => {
         const paginator = await user
           .related('zines')

@@ -22,6 +22,7 @@ defineOptions({ layout: FanzinesLayout })
 const props = defineProps<{
   zines: Paginated<Data.Zine>
   plan: Data.UserPlan
+  annualAtCheckout: string | null
   quota: {
     usedZines: number
     usedBytes: { raw: number; formatted: string }
@@ -142,6 +143,7 @@ onMounted(() => {
 
   checkoutReturn.value = checkout
   url.searchParams.delete('checkout')
+  if (isLifetimeUpgrade.value) url.searchParams.delete('upgradeId')
   const cleanUrl = `${url.pathname}${url.search}${url.hash}`
   // After external checkout, Inertia restores encrypted history asynchronously.
   // Wait for that navigation to finish so it cannot overwrite the clean URL.
@@ -404,6 +406,7 @@ function publicationBadge(zine: Data.Zine): { label: string; kind: string } {
             <LifetimeUpgradeTerms
               v-if="isLifetimeUpgrade"
               :plan="plan"
+              :annual-at-checkout="annualAtCheckout"
               class="checkout-banner-desc"
             >
               <button
