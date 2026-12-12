@@ -8,6 +8,7 @@ import { UserFactory } from '#database/factories/user_factory'
 import PolarGatewayService from '#services/polar_gateway_service'
 import {
   grantCanceledAnnualInGracePeriod,
+  grantLapsedProAnnual,
   grantProAnnual,
   grantProLifetime,
   useTestProPricing,
@@ -191,7 +192,29 @@ test.group('Annual to lifetime upgrade', (group) => {
     await page.assertNotExists(refresh)
   })
 
-  test('returns billing access and keyboard focus to the account after dismissal', async ({
+  test('keeps billing available after dismissing a {state} Lifetime notice')
+    .with([
+      { state: 'confirmed', grant: grantProLifetime },
+      { state: 'pending after annual access expired', grant: grantLapsedProAnnual },
+    ])
+    .run(async ({ visit, route, browserContext }, { grant }) => {
+      const user = await UserFactory.create()
+      await grant(user)
+      await browserContext.loginAs(user)
+      const page = await visit(
+        `${route('localized.zines.index', { locale: 'en' })}?checkout=lifetime-upgrade`
+      )
+      const banner = page.getByTestId('checkout-return-banner')
+      const account = page.getByRole('complementary', { name: 'Plan and billing', exact: true })
+      const billing = { name: 'Manage billing', exact: true }
+      await page.assertVisible(banner.getByRole('button', billing))
+      await page.assertNotExists(account.getByRole('button', billing))
+      await banner.getByRole('button', { name: 'Close', exact: true }).click()
+      await page.assertNotExists(banner)
+      await page.assertVisible(account.getByRole('button', billing))
+    })
+
+  test('tabs to Close and returns focus to the account after keyboard dismissal', async ({
     visit,
     route,
     browserContext,
@@ -202,14 +225,18 @@ test.group('Annual to lifetime upgrade', (group) => {
     const page = await visit(
       `${route('localized.zines.index', { locale: 'en' })}?checkout=lifetime-upgrade`
     )
-    await page.setViewportSize({ width: 390, height: 844 })
-    const banner = page.getByTestId('checkout-return-banner')
+    await page.setViewportSize({ width: 390, height: 240 })
+    await page.getByRole('link', { name: 'New fanzine', exact: true }).focus()
+    // WebKit on macOS uses Option-Tab to include non-text controls.
+    const needsOption =
+      process.platform === 'darwin' && page.context().browser()?.browserType().name() === 'webkit'
+    await page.keyboard.press(needsOption ? 'Alt+Tab' : 'Tab')
+    const close = page
+      .getByTestId('checkout-return-banner')
+      .getByRole('button', { name: 'Close', exact: true })
+    await page.assertVisible(close.and(page.locator(':focus')))
+    await page.keyboard.press('Enter')
     const account = page.getByRole('complementary', { name: 'Plan and billing', exact: true })
-    const billing = { name: 'Manage billing', exact: true }
-    await page.assertNotExists(account.getByRole('button', billing))
-    await banner.getByRole('button', { name: 'Close', exact: true }).press('Enter')
-    await page.assertNotExists(banner)
-    await page.assertVisible(account.getByRole('button', billing))
     await page.assertVisible(account.and(page.locator(':focus')))
   })
 

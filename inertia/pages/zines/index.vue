@@ -115,7 +115,7 @@ function scheduleCheckoutPlanSync() {
 function dismissCheckoutBanner() {
   checkoutReturn.value = null
   clearCheckoutRetryTimers()
-  planAccount.value?.focus({ preventScroll: true })
+  planAccount.value?.focus()
 }
 
 function openBillingPortal() {
@@ -396,26 +396,24 @@ function publicationBadge(zine: Data.Zine): { label: string; kind: string } {
           >
             {{ t('billing.actions.upgradeToPro') }}
           </LocalizedLink>
-          <template v-if="plan.isPro">
-            <button
-              v-if="plan.canManageBilling && !isLifetimeUpgrade"
-              type="button"
-              class="plan-link"
-              :disabled="isOpeningPortal"
-              data-testid="zines-manage-billing-btn"
-              @click="openBillingPortal"
-            >
-              {{ t('billing.actions.manageBilling') }}
-            </button>
-            <LocalizedLink
-              v-if="plan.billingKind === 'annual' && !isLifetimeUpgrade"
-              to="pro"
-              class="plan-link"
-              data-testid="zines-lifetime-link"
-            >
-              {{ t('billing.actions.lifetimeShort') }}
-            </LocalizedLink>
-          </template>
+          <button
+            v-if="plan.canManageBilling && !isLifetimeUpgrade"
+            type="button"
+            class="plan-link"
+            :disabled="isOpeningPortal"
+            data-testid="zines-manage-billing-btn"
+            @click="openBillingPortal"
+          >
+            {{ t('billing.actions.manageBilling') }}
+          </button>
+          <LocalizedLink
+            v-if="plan.isPro && plan.billingKind === 'annual' && !isLifetimeUpgrade"
+            to="pro"
+            class="plan-link"
+            data-testid="zines-lifetime-link"
+          >
+            {{ t('billing.actions.lifetimeShort') }}
+          </LocalizedLink>
         </aside>
       </div>
 
