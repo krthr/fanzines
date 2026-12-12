@@ -136,7 +136,10 @@ test.group('Pro page, checkout return, and unbranded reader UI', (group) => {
       .getByTestId('checkout-return-banner')
       .getByText('Welcome to Fanzines Pro', { exact: true })
       .waitFor({ state: 'visible', timeout: 10_000 })
-    await page.assertTextContains(page.getByTestId('zines-plan-badge'), 'Pro Annual')
+    await page.assertVisible(
+      page.getByTestId('zines-plan-badge').getByText('Pro Annual', { exact: true })
+    )
+    await page.assertVisible(page.getByTestId('zines-manage-billing-btn'))
   })
 
   test('renders Fanzines header/footer branding and suffixed title for a Free public reader', async ({
