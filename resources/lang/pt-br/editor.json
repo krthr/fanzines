@@ -13,6 +13,9 @@
     "social": "Publicar carrossel"
   },
   "topbar": {
+    "undo": "Desfazer",
+    "redo": "Refazer",
+    "save": "Salvar",
     "addText": "Texto",
     "addImage": "Imagem",
     "addShape": "Forma",
