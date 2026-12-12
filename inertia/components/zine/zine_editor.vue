@@ -128,7 +128,14 @@ const { processImageFiles } = useZineImageImport()
 const { isDragActive, isShapeImageDrag, markDragEnter, markDragLeave, resetDrag } =
   useZineDragState()
 const { removeSelected } = useZineElementActions()
-const { isExporting, lastExportFormat, exportError, clearExportError, exportPdf } = useZineExport()
+const {
+  isExporting,
+  lastExportFormat,
+  exportError,
+  exportContext,
+  resetExportFeedback,
+  exportPdf,
+} = useZineExport()
 const { selectTrackedPage } = useTrackedZinePageSelection()
 const { forgetLayouts } = usePageLayouts()
 const {
@@ -445,7 +452,7 @@ watch(
     () => state.value.exportGuides,
     () => state.value.exportSafeMargins,
   ],
-  clearExportError
+  resetExportFeedback
 )
 const reviewShare = computed(() => {
   if (!isCloudDraft.value && !hasContent.value) return
@@ -639,7 +646,7 @@ function requestDownload(inputMethod: ExportInputMethod) {
   if (isExporting.value) return
   if (filledPageIds.value.length === 0) {
     isPdfReadyOpen.value = false
-    clearExportError()
+    resetExportFeedback()
     isBlankExportOpen.value = true
     return
   }
@@ -647,7 +654,7 @@ function requestDownload(inputMethod: ExportInputMethod) {
 }
 
 async function downloadPdf(inputMethod: ExportInputMethod) {
-  const draft = state.value
+  const context = exportContext.value
   const blank = isBlankExportOpen.value
   isBlankExportOpen.value = false
   const format = inputMethod === 'review' ? activeReviewExportFormat.value : lastExportFormat.value
@@ -660,11 +667,8 @@ async function downloadPdf(inputMethod: ExportInputMethod) {
       : undefined
   const exported = await exportPdf(inputMethod, format, options)
 
-  // The export takes a moment. If the person left review meanwhile, the file still
-  // downloads but the dialog stays out of their way; a download started from the
-  // dialog leaves it as it is, open or closed.
-  if (!exported || inputMethod !== 'review' || mode.value !== 'review' || draft !== state.value)
-    return
+  // The editor can return to review with new edits before an older snapshot downloads.
+  if (!exported || inputMethod !== 'review' || context !== exportContext.value) return
   if (blank) {
     toast.add({ title: t('editor.review.blank.downloaded') })
     return
@@ -953,7 +957,7 @@ onMounted(async () => {
 
 onBeforeUnmount(() => {
   disposed = true
-  clearExportError()
+  resetExportFeedback()
   removeDesktopMediaQueryListener?.()
   unsubscribeLaunchFiles?.()
   unsubscribeLaunchFiles = null

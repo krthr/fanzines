@@ -37,7 +37,7 @@ const lastExportFormat = ref<PdfExportFormat>('print_sheet')
 const lastSocialAspect = ref<SocialCarouselAspect>('4:5')
 const lastSocialBackdrop = ref<SocialCarouselBackdrop>('studio')
 const failureKey = ref('')
-let exportContext = 0
+const exportContext = ref(0)
 
 export async function loadPdfExporter() {
   // WebKit can cache a failed static dependency of export_pdf. Load jsPDF directly
@@ -46,9 +46,9 @@ export async function loadPdfExporter() {
   return import('~/utils/export_pdf')
 }
 
-function clearExportError() {
-  // A failure from a dismissed dialog or a replaced draft is no longer relevant.
-  exportContext++
+function resetExportFeedback() {
+  // The download can finish, but its result belongs to the previous review.
+  exportContext.value++
   failureKey.value = ''
 }
 
@@ -106,7 +106,7 @@ export function useZineExport() {
       backdrop: options.socialBackdrop ?? lastSocialBackdrop.value,
     }
 
-    const context = exportContext
+    const context = exportContext.value
     failureKey.value = ''
     isExporting.value = true
     const startedAt = performance.now()
@@ -150,7 +150,7 @@ export function useZineExport() {
 
       return true
     } catch (error) {
-      if (context === exportContext) failureKey.value = errorKey
+      if (context === exportContext.value) failureKey.value = errorKey
       trackZineEvent('zine_pdf_export_failed', {
         ...eventProperties,
         duration_ms: Math.round(performance.now() - startedAt),
@@ -175,7 +175,8 @@ export function useZineExport() {
     lastSocialAspect,
     lastSocialBackdrop,
     exportError,
-    clearExportError,
+    exportContext,
+    resetExportFeedback,
     exportPdf,
   }
 }
