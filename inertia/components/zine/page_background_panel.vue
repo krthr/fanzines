@@ -123,7 +123,6 @@ function applyToAllPages() {
 
 .switch-item {
   padding: 0 3px;
-  font-size: 11.5px;
 }
 
 .apply-all {

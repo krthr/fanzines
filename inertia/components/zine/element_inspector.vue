@@ -44,7 +44,7 @@ import {
 
 type MeasureKey = 'x' | 'y' | 'width' | 'height'
 
-defineProps<{ hideTemplates?: boolean }>()
+defineProps<{ showTemplatePromo: boolean }>()
 
 // A layout added from the catalog; the mobile drawer closes to show it.
 const emit = defineEmits<{ 'layout-applied': [] }>()
@@ -470,7 +470,7 @@ function strokeLabel(element: ZineElement) {
         <PageBackgroundPanel />
 
         <section
-          v-if="!hideTemplates"
+          v-if="showTemplatePromo"
           class="templates-promo"
           data-testid="inspector-templates-card"
         >
@@ -1190,7 +1190,7 @@ function strokeLabel(element: ZineElement) {
   border-radius: 3px;
   color: var(--mc-muted);
   font-family: var(--mc-font-mono);
-  font-size: 11px;
+  font-size: 12px;
   font-weight: 500;
   line-height: 14px;
 }
@@ -1532,7 +1532,7 @@ function strokeLabel(element: ZineElement) {
 .measures-summary {
   color: var(--mc-muted);
   font-family: var(--mc-font-mono);
-  font-size: 11.5px;
+  font-size: 12px;
   line-height: 14px;
 }
 

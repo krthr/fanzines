@@ -84,7 +84,7 @@
   "settings": {
     "title": "Ajustes",
     "description": "Opciones del elemento seleccionado",
-    "pageDescription": "Color de papel, textura y plantillas para la página abierta",
+    "pageDescription": "Color y textura del papel de la página abierta",
     "layoutsDescription": "Diseños de página para añadir a la página abierta"
   },
   "sidebar": {
