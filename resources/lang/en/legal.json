@@ -12,32 +12,37 @@
   "privacy": {
     "seo": {
       "title": "Privacy Policy",
-      "description": "How Fanzines handles your data, why your zines stay in your browser, what optional Google sign-in stores, and how to exercise your rights.",
+      "description": "How Fanzines handles local drafts, cloud saves, published links, Google sign-in, analytics and Pro billing.",
       "imageAlt": "Fanzines Privacy Policy"
     },
-    "tag": "Updated · December 11, 2026",
+    "tag": "Updated · December 12, 2026",
     "title": "Privacy\npolicy.",
-    "lede": "You can use Fanzines without an account, and your zines are assembled right in your browser. Here is a plain-language look at the little data we handle and why.",
+    "lede": "You can make and export a zine without an account. Here’s what stays on your device, what we store when you save online and what readers can see.",
     "summaryTitle": "At a glance",
     "summary": {
-      "local": "Your photos, text, and exported PDFs are processed on your device and never uploaded to our servers.",
-      "account": "Google sign-in is optional and only stores your name, verified email, and Google account ID.",
-      "noSelling": "We don't sell data, run ads, or record your screen or clicks."
+      "local": "Editing and exports run in your browser. Cloud saving uploads your draft and images.",
+      "account": "Cloud drafts are private until you publish a copy. Anyone with the link can read and print it.",
+      "noSelling": "We don’t sell your data. We use Google for sign-in and Polar for Pro payments."
     },
     "sections": {
       "controller": {
         "title": "Who is responsible",
         "p1": "Fanzines (fanzines.app) is an independent project operated by {author} from Colombia. For any privacy question or personal-data request, email {email}.",
-        "p2": "This policy covers the website, the zine editor, and optional Google sign-in, alongside our {terms}."
+        "p2": "This policy covers the editor, accounts, cloud storage, publishing and Pro billing. See also our {terms}."
       },
       "editor": {
-        "title": "Your zines stay in your browser",
-        "p1": "You don't need an account to design or export a zine. When you add photos, write text, arrange pages, or export an A4 PDF, all processing happens locally inside your browser.",
-        "p2": "Your images and exported PDFs are not uploaded to or stored on Fanzines servers. Refreshing or closing the tab clears the in-memory draft unless you have downloaded your PDF."
+        "title": "Local and cloud drafts",
+        "p1": "You can edit and export PDF, PNG and .fanzine files on your device without uploading your project. Closing or reloading the tab can erase unsaved work.",
+        "p2": "When you save to the cloud, we store the title, text, layout, images and cover under your account so you can reopen the zine. Cloud drafts can autosave as you edit. Saving alone does not publish your work."
+      },
+      "publishing": {
+        "title": "Who can see a shared zine",
+        "p1": "Publishing creates an unlisted link to a copy of your zine. Anyone with the link can open and forward it without signing in. We ask search engines not to index it. Messaging and social apps may show the title, description, author name and preview image.",
+        "p2": "Later edits stay private until you update the publication. Unpublishing disables the link but keeps the saved copy. Republishing can reactivate the same link. We cannot recall copies or previews others have saved."
       },
       "account": {
         "title": "Account data (optional Google sign-in)",
-        "p1": "If you choose to create an account or sign in with Google (OAuth 2.0), we receive and store only the basic profile details Google provides to identify your account:",
+        "p1": "We use your Google profile to create and recognize your account.",
         "items": {
           "identity": "Your verified email address, name or nickname, profile picture URL, and unique Google account identifier.",
           "noPassword": "We never ask for or store passwords on Fanzines.",
@@ -45,27 +50,29 @@
         }
       },
       "cookies": {
-        "title": "Cookies and sessions",
-        "p1": "We use only essential technical cookies needed for sign-in and request security:",
+        "title": "Cookies and browser storage",
+        "p1": "We use these cookies for sign-in, security and preferences.",
         "items": {
           "session": "adonis-session: an HTTP-only session cookie (expires after 2 hours of inactivity) to keep you signed in.",
           "xsrf": "XSRF-TOKEN: a technical cookie used to protect forms and requests against CSRF.",
           "lastLogin": "last_login_method: a 90-day cookie that remembers you signed in with Google so we can highlight that option on your next visit."
-        }
+        },
+        "p2": "Your browser may cache pages, fonts and app files for offline use. To resume a save, publication or remix, we may store a project in IndexedDB. We discard it if it’s over two hours old when retrieved. You can clear site data in your browser."
       },
       "services": {
         "title": "Analytics, errors, and third-party services",
-        "p1": "To understand how the tool is used and fix crashes, Fanzines relies on a small set of third-party services:",
+        "p1": "We use these services to run Fanzines, manage payments and diagnose problems.",
         "items": {
-          "posthog": "PostHog (when enabled): records page views, basic editor events (such as adding elements or exporting a PDF), cloud zine lifecycle and publishing actions (using only non-personal metadata), account sign-up/sign-in/sign-out events, and client and server errors so we can fix bugs. Browser requests are proxied through this site's own /ingest path and run in memory only (no analytics cookies or localStorage persistence), with session recording, autocapture, heatmaps, dead clicks, and surveys explicitly disabled. Server-side traces and operational logs may also be sent to PostHog for reliability and debugging. When you are signed in, events, traces, and logs are linked only to an internal numeric account ID (never sending your email or name to PostHog), and same-origin tracing headers correlate browser and server activity.",
-          "google": "Google OAuth: involved only when you click \"Continue with Google\" to sign in.",
-          "fonts": "Google Fonts: serves the curated web fonts used in the editor and in zine template previews (such as Anton, Outfit, Special Elite, Syne, Playfair Display, EB Garamond, Newsreader, Space Grotesk, and other editor fonts), while the core interface fonts are self-hosted; visiting those views causes your browser to make standard requests to Google's font servers."
+          "posthog": "When enabled, PostHog receives page views, device and browser details, and events such as exports, cloud saves, publishing, sign-ins and checkout. Errors, logs and traces help us fix problems. We use an internal account ID for signed-in activity. Browser analytics use memory only, with session recording and automatic click capture disabled.",
+          "google": "Google verifies your identity when you choose “Continue with Google”.",
+          "fonts": "Your browser may request fonts from Google Fonts when displaying templates or zines.",
+          "polar": "For Pro checkout, we send Polar your account ID, email, name if available, language and plan. Polar handles payments and invoices. We store customer, order or subscription IDs, billing events, plan status and renewal or end dates to manage access."
         },
         "p2": "We never sell, rent, or share your personal data with advertisers or data brokers."
       },
       "retention": {
         "title": "Data retention and security",
-        "p1": "We keep your account data only for as long as your account remains active or until you ask us to delete it.",
+        "p1": "We keep your profile while your account is active. You can delete a cloud zine and its link from your library. Images used in other drafts or publications stay in storage. Unused images may remain until a separate cleanup runs. We may keep a record of moderation decisions and retain billing records where required by law. Authorized moderators can review publications and associated account details.",
         "p2": "We apply reasonable technical safeguards to protect account records, including HTTPS encryption in transit, HTTP-only session cookies, OAuth state validation, and requiring verified email addresses."
       },
       "rights": {
@@ -73,10 +80,10 @@
         "p1": "Under Colombian personal data protection law (Law 1581 of 2012 / Habeas Data) and applicable international privacy standards, you may exercise these rights at any time:",
         "items": {
           "access": "Access, update, or correct the personal information associated with your account.",
-          "deletion": "Request permanent deletion of your account and personal data by emailing {email}.",
-          "revoke": "Revoke Fanzines' access directly from your Google Account security settings."
+          "deletion": "Email {email} to request account or data deletion or to withdraw consent where applicable.",
+          "revoke": "Disconnect Fanzines in your Google security settings. This does not delete your Fanzines account or cloud drafts."
         },
-        "p2": "We will respond within a reasonable timeframe and confirm by email once your data has been deleted."
+        "p2": "You can also ask how we use your data or request proof of authorization. If your request remains unresolved, you can file a complaint with Colombia’s Superintendencia de Industria y Comercio."
       },
       "children": {
         "title": "Children's privacy",
@@ -84,7 +91,7 @@
       },
       "changes": {
         "title": "Changes and contact",
-        "p1": "We may update this policy as Fanzines evolves (for example, if cloud-saved zines are introduced in the future). Whenever we make meaningful changes, we will update the date at the top of this page.",
+        "p1": "When we make material changes to this policy, we update the date above.",
         "p2": "Questions or deletion requests? Write to {email}."
       }
     }
@@ -92,17 +99,17 @@
   "terms": {
     "seo": {
       "title": "Terms of Use",
-      "description": "Clear rules for using Fanzines, ownership of your zines, open-source code, service availability, and governing law.",
+      "description": "Terms for creating, saving and sharing zines, reader permissions, Pro billing and cancellation.",
       "imageAlt": "Fanzines Terms of Use"
     },
-    "tag": "Updated · December 8, 2026",
+    "tag": "Updated · December 12, 2026",
     "title": "Terms\nof use.",
-    "lede": "Fanzines is a free tool for laying out and printing single-sheet A4 zines. These conditions explain what you can expect from the service and what we ask in return.",
+    "lede": "Use Fanzines to design, print and share zines. These terms explain your rights, what publishing allows readers to do and how the optional Pro plans work.",
     "summaryTitle": "At a glance",
     "summary": {
-      "yours": "Everything you design and export with Fanzines is 100% yours.",
-      "free": "The service is free and provided as is; always download and back up your PDFs.",
-      "open": "The source code is open on GitHub, and the project operates under Colombian law."
+      "yours": "You keep the rights to your original work.",
+      "free": "The editor and exports are free. Pro adds cloud storage and removes reader branding.",
+      "sharing": "Anyone with a published link can read and print the zine."
     },
     "sections": {
       "about": {
@@ -112,26 +119,40 @@
       },
       "service": {
         "title": "Using the service and accounts",
-        "p1": "You can use the A4 editor for free with no account required. If you choose to create an account or sign in, authentication is handled through Google using a verified email address.",
+        "p1": "You can use templates, edit and export without an account. To save online, publish or buy Pro, sign in with Google using a verified email address.",
         "p2": "You are responsible for keeping your Google account secure and for any activity carried out under your Fanzines session."
+      },
+      "plans": {
+        "title": "Plans, payments and cancellation",
+        "p1": "Free accounts include 10 cloud zines and 50 MB of images. Pro includes 200 zines, 1 GB of images and an unbranded reader. Polar handles payment at the price shown at checkout.",
+        "items": {
+          "annual": "Pro Annual renews automatically each year. Open “Manage billing” to view invoices or cancel renewal in Polar before the next charge. Access continues through the paid period.",
+          "lifetime": "Pro Lifetime is a one-time purchase. If Pro Annual is set to renew, buying Lifetime won’t stop it. Cancel renewal separately in Polar to avoid another charge."
+        },
+        "p2": "If Pro ends, existing zines stay editable and published links stay online. Reader branding returns. You can only create new cloud drafts or upload more images within the free limits."
       },
       "content": {
         "title": "Your content and ownership",
-        "p1": "Fanzines exists to help you make publications, never to claim them:",
+        "p1": "You decide what to save and share.",
         "items": {
-          "ownership": "You retain 100% of the copyright and all rights to the text, photos, artwork, and zines you create or export.",
-          "local": "Today, your images and layouts are processed locally in your browser and are not uploaded to our servers.",
+          "ownership": "You keep your copyright. Third-party materials, including fonts, remain subject to their own licenses.",
+          "hosting": "When you save or publish, you allow Fanzines to store, copy and display your work as needed to provide those features, including link previews.",
           "responsibility": "You are solely responsible for ensuring you have the rights or permissions to use any images, text, or third-party material included in your zines."
         }
+      },
+      "publishing": {
+        "title": "Publishing and remixing",
+        "p1": "Anyone with the unlisted link can read, print, save a PDF and forward the link. If you enable download and remix, you also allow readers to download the editable .fanzine file and adapt it in the editor.",
+        "p2": "Check permissions before sharing or republishing someone else’s work. Unpublishing stops access through the link, but readers may keep copies they already made."
       },
       "conduct": {
         "title": "Acceptable use",
         "p1": "Please use Fanzines lawfully and in good faith. In particular, you agree not to:",
         "items": {
           "lawful": "Use the service for unlawful purposes or to infringe the copyright, privacy, or other rights of third parties.",
-          "security": "Attempt unauthorized access to servers, databases, or other accounts, or overload, scrape maliciously, or disrupt the site.",
-          "enforcement": "We may suspend or terminate accounts that break these rules or threaten the stability of the service."
-        }
+          "security": "Attempt unauthorized access to servers, databases, or other accounts, or overload, scrape maliciously, or disrupt the site."
+        },
+        "p2": "Use the report link in the reader to flag abuse or rights violations. We may review publications, disable links, block republication or suspend accounts that violate these terms."
       },
       "ip": {
         "title": "Open source and site property",
@@ -139,9 +160,9 @@
         "p2": "The Fanzines name, visual identity, editorial photography, and site copy belong to {author}, except where expressly licensed otherwise."
       },
       "availability": {
-        "title": "Free service and availability",
-        "p1": "Fanzines is provided free of charge, \"as is\" and \"as available.\" While we work to keep the editor accurate and reliable, we cannot guarantee uninterrupted availability or error-free operation.",
-        "p2": "The editor keeps your draft in browser memory: refreshing or closing the tab clears unsaved work. Always download and back up your PDFs before leaving."
+        "title": "Availability and backups",
+        "p1": "We cannot guarantee uninterrupted or error-free access to the editor, cloud storage or published links.",
+        "p2": "Check that cloud saves have finished before closing the tab. Keep a .fanzine backup for editing and a PDF for printing."
       },
       "liability": {
         "title": "Limitation of liability",

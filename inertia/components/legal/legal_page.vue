@@ -24,16 +24,17 @@ const { t } = useI18n()
 
 const SUMMARY_KEYS: Record<LegalDoc, readonly string[]> = {
   privacy: ['local', 'account', 'noSelling'],
-  terms: ['yours', 'free', 'open'],
+  terms: ['yours', 'free', 'sharing'],
 }
 
 const SECTION_SPECS: Record<LegalDoc, readonly SectionSpec[]> = {
   privacy: [
     { key: 'controller', hasP2: true },
     { key: 'editor', hasP2: true },
+    { key: 'publishing', hasP2: true },
     { key: 'account', items: ['identity', 'noPassword', 'scopes'] },
-    { key: 'cookies', items: ['session', 'xsrf', 'lastLogin'] },
-    { key: 'services', items: ['posthog', 'google', 'fonts'], hasP2: true },
+    { key: 'cookies', items: ['session', 'xsrf', 'lastLogin'], hasP2: true },
+    { key: 'services', items: ['google', 'fonts', 'polar', 'posthog'], hasP2: true },
     { key: 'retention', hasP2: true },
     { key: 'rights', items: ['access', 'deletion', 'revoke'], hasP2: true },
     { key: 'children' },
@@ -42,8 +43,10 @@ const SECTION_SPECS: Record<LegalDoc, readonly SectionSpec[]> = {
   terms: [
     { key: 'about', hasP2: true },
     { key: 'service', hasP2: true },
-    { key: 'content', items: ['ownership', 'local', 'responsibility'] },
-    { key: 'conduct', items: ['lawful', 'security', 'enforcement'] },
+    { key: 'plans', items: ['annual', 'lifetime'], hasP2: true },
+    { key: 'content', items: ['ownership', 'hosting', 'responsibility'] },
+    { key: 'publishing', hasP2: true },
+    { key: 'conduct', items: ['lawful', 'security'], hasP2: true },
     { key: 'ip', hasP2: true },
     { key: 'availability', hasP2: true },
     { key: 'liability' },
