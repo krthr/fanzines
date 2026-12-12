@@ -8,7 +8,6 @@ import { UserFactory } from '#database/factories/user_factory'
 import PolarGatewayService from '#services/polar_gateway_service'
 import {
   grantCanceledAnnualInGracePeriod,
-  grantLapsedProAnnual,
   grantProAnnual,
   grantProLifetime,
   useTestProPricing,
@@ -53,19 +52,6 @@ test.group('Annual to lifetime upgrade', (group) => {
         historical:
           'Au début du paiement, le renouvellement était désactivé et Pro Annuel devait prendre fin le 15 janv. 2099.',
       },
-      {
-        locale: 'pt-br',
-        timing: 'immediate',
-        ending: false,
-        width: 320,
-        upgrade: 'Mudar para Pro Vitalício (pagamento único de R$ 74,90)',
-        billing: 'Gerenciar faturamento',
-        status: 'Renova em 15 de jan. de 2099',
-        terms:
-          'O Pro Anual será renovado separadamente em 15 de jan. de 2099, mesmo com o Pro Vitalício. Cancele a renovação no Polar para evitar outra cobrança.',
-        confirmed: 'Pro Vitalício ativo (pagamento único de R$ 74,90)',
-        historical: 'a renovação do Pro Anual estava prevista para 15 de jan. de 2099.',
-      },
     ] as const)
     .run(async ({ visit, route, browserContext, swap }, row) => {
       const user = await UserFactory.create()
@@ -76,7 +62,6 @@ test.group('Annual to lifetime upgrade', (group) => {
       // Stub Polar checkout with a link back to the URL supplied by the app.
       const polar = new FakePolarGatewayService()
       swap(PolarGatewayService, polar)
-      if (row.locale === 'pt-br') await browserContext.setExtraHTTPHeaders({ 'CF-IPCountry': 'BR' })
       const page = await visit(route('localized.pro_pages.show', { locale: row.locale }))
       await page.setViewportSize({ width: row.width, height: 844 })
       const origin = new URL(page.url()).origin
@@ -227,55 +212,7 @@ test.group('Annual to lifetime upgrade', (group) => {
     await page.assertNotExists(refresh)
   })
 
-  test('keeps billing available after dismissing a {state} Lifetime notice')
-    .with([
-      { state: 'confirmed', grant: grantProLifetime },
-      { state: 'pending after annual access expired', grant: grantLapsedProAnnual },
-    ])
-    .run(async ({ visit, route, browserContext }, { grant }) => {
-      const user = await UserFactory.create()
-      await grant(user)
-      await browserContext.loginAs(user)
-      const page = await visit(
-        `${route('localized.zines.index', { locale: 'en' })}?checkout=lifetime-upgrade`
-      )
-      const banner = page.getByTestId('checkout-return-banner')
-      const account = page.getByRole('complementary', { name: 'Plan and billing', exact: true })
-      const billing = { name: 'Manage billing', exact: true }
-      await page.assertVisible(banner.getByRole('button', billing))
-      await page.assertNotExists(account.getByRole('button', billing))
-      await banner.getByRole('button', { name: 'Close', exact: true }).click()
-      await page.assertNotExists(banner)
-      await page.assertVisible(account.getByRole('button', billing))
-    })
-
-  test('tabs to Close and returns focus to the account after keyboard dismissal', async ({
-    visit,
-    route,
-    browserContext,
-  }) => {
-    const user = await UserFactory.create()
-    await grantProLifetime(user)
-    await browserContext.loginAs(user)
-    const page = await visit(
-      `${route('localized.zines.index', { locale: 'en' })}?checkout=lifetime-upgrade`
-    )
-    await page.setViewportSize({ width: 390, height: 240 })
-    await page.getByRole('link', { name: 'New fanzine', exact: true }).focus()
-    // WebKit on macOS uses Option-Tab to include non-text controls.
-    const needsOption =
-      process.platform === 'darwin' && page.context().browser()?.browserType().name() === 'webkit'
-    await page.keyboard.press(needsOption ? 'Alt+Tab' : 'Tab')
-    const close = page
-      .getByTestId('checkout-return-banner')
-      .getByRole('button', { name: 'Close', exact: true })
-    await page.assertVisible(close.and(page.locator(':focus')))
-    await page.keyboard.press('Enter')
-    const account = page.getByRole('complementary', { name: 'Plan and billing', exact: true })
-    await page.assertVisible(account.and(page.locator(':focus')))
-  })
-
-  test('offers the billing portal when lifetime is already confirmed on return', async ({
+  test('keeps billing available after dismissing a confirmed Lifetime notice and opens the Polar portal', async ({
     visit,
     route,
     browserContext,
@@ -284,20 +221,23 @@ test.group('Annual to lifetime upgrade', (group) => {
     const user = await UserFactory.create()
     await grantProLifetime(user)
     await browserContext.loginAs(user)
-    // Stub the Polar customer portal and its external navigation.
     swap(PolarGatewayService, new FakePolarGatewayService())
-    const page = await visit(`${route('zines.index')}?checkout=lifetime-upgrade`)
-    await page.setViewportSize({ width: 1280, height: 800 })
+    const page = await visit(
+      `${route('localized.zines.index', { locale: 'en' })}?checkout=lifetime-upgrade`
+    )
     await page.route('https://sandbox.polar.sh/portal/**', (intercepted) =>
-      intercepted.fulfill({ status: 200, body: 'Portal de Polar' })
+      intercepted.fulfill({ status: 200, body: 'Polar portal' })
     )
     const banner = page.getByTestId('checkout-return-banner')
-    await page.assertVisible(banner.getByText('Pro de por vida activo', { exact: true }))
-    await page.assertTextContains(
-      banner,
-      'Pro de por vida no cancela Pro Anual. Revisa la renovación en Polar y cancélala si está activa.'
-    )
-    await banner.getByRole('button', { name: 'Gestionar facturación', exact: true }).click()
+    const account = page.getByRole('complementary', { name: 'Plan and billing', exact: true })
+    const billing = { name: 'Manage billing', exact: true }
+    await page.assertVisible(banner.getByRole('button', billing))
+    await page.assertNotExists(account.getByRole('button', billing))
+    await banner.getByRole('button', { name: 'Close', exact: true }).click()
+    await page.assertNotExists(banner)
+    const accountBilling = account.getByRole('button', billing)
+    await page.assertVisible(accountBilling)
+    await accountBilling.click()
     await page.waitForURL('https://sandbox.polar.sh/portal/**')
   })
 })

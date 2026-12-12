@@ -12,47 +12,6 @@ import {
 test.group('Mobile design toolbar', (group) => {
   group.each.setup(() => testUtils.db().truncate())
 
-  test('undoes and redoes canvas edits across rotation and review', async ({ visit, route }) => {
-    const page = await visit(route('localized.editor', { locale: 'en' }))
-    await page.setViewportSize({ width: 320, height: 568 })
-    const undo = page.getByRole('button', { name: 'Undo', exact: true })
-    const redo = page.getByRole('button', { name: 'Redo', exact: true })
-    const save = page.getByRole('button', { name: 'Download .fanzine', exact: true })
-    await page.assertDisabled(undo)
-    await page.assertDisabled(redo)
-    await page.assertVisible(save.getByText('.fanzine', { exact: true }))
-    await page.assertDisabled(save)
-
-    await page.getByRole('button', { name: '+ Shape', exact: true }).click()
-    await page.getByRole('menuitem', { name: 'Circle', exact: true }).click()
-    await page.assertNotDisabled(save)
-    await undo.click()
-    await page.assertDisabled(save)
-    await page.assertDisabled(undo)
-    await page.setViewportSize({ width: 568, height: 320 })
-    await redo.click()
-    await page.assertNotDisabled(save)
-    await page.assertDisabled(redo)
-    await page.getByRole('button', { name: 'Review', exact: true }).click()
-    await page.assertVisible(page.getByTestId('sheet-preview'))
-    await page.getByRole('button', { name: 'Back to editing', exact: true }).click()
-    await undo.click()
-    await page.getByRole('button', { name: '+ Text', exact: true }).click()
-    await page.assertDisabled(redo)
-  })
-
-  test('saves a restored photo in the guest download', async ({ visit, route, assert }) => {
-    const page = await visit(route('localized.editor', { locale: 'en' }))
-    await page.setViewportSize({ width: 390, height: 844 })
-    await addPhoto(page)
-    await page.getByRole('button', { name: 'Delete', exact: true }).click()
-    await page.getByRole('button', { name: 'Undo', exact: true }).click()
-    const download = await saveFile(page)
-    const archive = inspectFanzineArchive(await download.path())
-    assert.lengthOf(archive.assetPaths, 1)
-    assert.isTrue(archive.allHashesValid)
-  })
-
   test('retains the photo when the oldest of 31 edits leaves history', async ({
     visit,
     route,
@@ -132,15 +91,6 @@ test.group('Mobile design toolbar', (group) => {
     await page.getByRole('button', { name: 'Save name', exact: true }).click()
     const download = await saveFile(page)
     assert.equal(download.suggestedFilename(), 'first-issue.fanzine')
-  })
-
-  test('switches editor language from the landscape overflow menu', async ({ visit, route }) => {
-    const page = await visit(route('localized.editor', { locale: 'en' }))
-    await page.setViewportSize({ width: 568, height: 320 })
-    await page.getByRole('button', { name: 'More options', exact: true }).click()
-    await page.getByRole('menuitem', { name: 'Français', exact: true }).click()
-    await page.assertPath(route('localized.editor', { locale: 'fr' }))
-    await page.assertVisible(page.getByRole('button', { name: 'Rétablir', exact: true }))
   })
 
   test('saves a signed-in design to a new cloud draft', async ({

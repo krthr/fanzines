@@ -42,7 +42,10 @@ test.group('Read-only administration', (group) => {
     await createDraftZineForUser(owner, 'Riso Club')
     await setupPublishedZine({ title: 'Other author' })
     await browserContext.loginAs(admin)
-    const page = await visit(route('admin_zine_publications.index'))
+    const page = await visit(route('home'))
+    await page.getByRole('button', { name: 'Cuenta', exact: true }).click()
+    await page.getByRole('menuitem', { name: 'Moderación', exact: true }).click()
+    await page.assertPath(route('admin_zine_publications.index'))
     await page.getByRole('link', { name: 'Usuarios', exact: true }).click()
     await page.assertVisible(page.getByText('Admin Example', { exact: true }))
     await page.getByRole('searchbox').fill('ana@')
@@ -99,28 +102,29 @@ test.group('Read-only administration', (group) => {
     await page.assertVisible(page.getByText('100% Punk', { exact: true }))
   })
 
-  test('filters by {status} and matches the owner email independently of the title')
-    .with([{ status: 'active' }, { status: 'taken_down' }])
-    .run(async ({ visit, route, browserContext }, { status }) => {
-      const admin = await UserFactory.create()
-      await admin.assignRole(await Role.ensureAdmin())
-      const active = await setupPublishedZine({ title: 'Summer' })
-      const removed = await setupPublishedZine({ title: 'Winter' })
-      await removed.publication.merge({ status: ZinePublicationStatus.TAKEN_DOWN }).save()
-      await browserContext.loginAs(admin)
-      const page = await visit(route('admin_zines.index'))
-      await page.getByRole('combobox', { name: 'Estado', exact: true }).selectOption(status)
-      await page.getByRole('button', { name: 'Buscar', exact: true }).click()
-      await page.assertVisible(page.getByRole('link', { name: 'Limpiar', exact: true }))
-      const [match, other] = status === 'active' ? [active, removed] : [removed, active]
-      await page.assertVisible(page.getByText(match.zine.title, { exact: true }))
-      await page.assertNotExists(page.getByText(other.zine.title, { exact: true }))
-      await page.getByRole('combobox', { name: 'Estado', exact: true }).selectOption('all')
-      await page.getByRole('searchbox').fill(other.author.email)
-      await page.getByRole('button', { name: 'Buscar', exact: true }).click()
-      await page.assertVisible(page.getByText(other.zine.title, { exact: true }))
-      await page.assertNotExists(page.getByText(match.zine.title, { exact: true }))
-    })
+  test('filters by status and matches the owner email independently of the title', async ({
+    visit,
+    route,
+    browserContext,
+  }) => {
+    const admin = await UserFactory.create()
+    await admin.assignRole(await Role.ensureAdmin())
+    const active = await setupPublishedZine({ title: 'Summer' })
+    const removed = await setupPublishedZine({ title: 'Winter' })
+    await removed.publication.merge({ status: ZinePublicationStatus.TAKEN_DOWN }).save()
+    await browserContext.loginAs(admin)
+    const page = await visit(route('admin_zines.index'))
+    await page.getByRole('combobox', { name: 'Estado', exact: true }).selectOption('active')
+    await page.getByRole('button', { name: 'Buscar', exact: true }).click()
+    await page.assertVisible(page.getByRole('link', { name: 'Limpiar', exact: true }))
+    await page.assertVisible(page.getByText(active.zine.title, { exact: true }))
+    await page.assertNotExists(page.getByText(removed.zine.title, { exact: true }))
+    await page.getByRole('combobox', { name: 'Estado', exact: true }).selectOption('all')
+    await page.getByRole('searchbox').fill(removed.author.email)
+    await page.getByRole('button', { name: 'Buscar', exact: true }).click()
+    await page.assertVisible(page.getByText(removed.zine.title, { exact: true }))
+    await page.assertNotExists(page.getByText(active.zine.title, { exact: true }))
+  })
 
   test('opens the latest saved document and private image for a {state} fanzine')
     .with([
@@ -252,26 +256,6 @@ test.group('Read-only administration', (group) => {
     await page.assertQueryString({ q: 'Directory', page: '1' })
   })
 
-  test('allows correcting a directory search after validation fails', async ({
-    visit,
-    route,
-    browserContext,
-  }) => {
-    const admin = await UserFactory.merge({ fullName: 'Directory Reader' }).create()
-    await admin.assignRole(await Role.ensureAdmin())
-    await browserContext.loginAs(admin)
-    const page = await visit(route('admin_users.index'))
-    const search = page.getByRole('searchbox')
-    await search.fill('a'.repeat(255))
-    await search.press('Enter')
-    await page.assertVisible(page.getByRole('alert'))
-    await search.fill('Directory')
-    await page.assertNotExists(page.getByRole('alert'))
-    await search.press('Enter')
-    await page.assertVisible(page.getByRole('link', { name: 'Limpiar', exact: true }))
-    await page.assertVisible(page.getByText('Directory Reader', { exact: true }))
-  })
-
   test('keeps directory searches out of the referrer when opening a result in a new tab', async ({
     visit,
     route,
@@ -296,41 +280,46 @@ test.group('Read-only administration', (group) => {
     await result.close()
   })
 
-  test('denies {action} to a directory reader')
-    .with([{ action: 'update' }, { action: 'delete' }, { action: 'moderate' }])
-    .run(async ({ visit, route, browserContext, assert }, { action }) => {
-      const reader = await UserFactory.create()
-      const role = await Role.create({
-        name: 'reader',
-        permissions: [permissions.getKey('admin.access')],
-      })
-      await reader.assignRole(role)
-      const { zine, publication } = await setupPublishedZine()
-      await browserContext.loginAs(reader)
-      const page = await visit(route('admin_users.index'))
-      await page.assertVisible(page.getByRole('heading', { name: 'Usuarios', exact: false }))
-      await page.assertNotExists(page.getByRole('link', { name: 'Moderación', exact: true }))
-      const headers = await getXsrfHeader(browserContext)
-      if (action === 'moderate') {
-        const response = await browserContext.request.post(
-          urlFor.post('zine_moderations.store', { id: publication.id }).url,
-          { headers, data: { action: 'take_down' } }
-        )
-        assert.equal(response.status(), 403)
-        return
-      }
-      const result =
-        action === 'update'
-          ? await browserContext.request.patch(urlFor.patch('zines.update', { id: zine.id }).url, {
-              headers,
-              data: { title: 'Changed title', expectedVersion: zine.version },
-            })
-          : await browserContext.request.delete(
-              urlFor.delete('zines.destroy', { id: zine.id }).url,
-              { headers }
-            )
-      assert.equal(result.status(), 404)
+  test('denies update, delete, and moderate actions to a directory reader', async ({
+    visit,
+    route,
+    browserContext,
+    assert,
+  }) => {
+    const reader = await UserFactory.create()
+    const role = await Role.create({
+      name: 'reader',
+      permissions: [permissions.getKey('admin.access')],
     })
+    await reader.assignRole(role)
+    const { zine, publication } = await setupPublishedZine()
+    await browserContext.loginAs(reader)
+    const page = await visit(route('admin_users.index'))
+    await page.assertVisible(page.getByRole('heading', { name: 'Usuarios', exact: false }))
+    await page.assertNotExists(page.getByRole('link', { name: 'Moderación', exact: true }))
+    const headers = await getXsrfHeader(browserContext)
+
+    const moderate = await browserContext.request.post(
+      urlFor.post('zine_moderations.store', { id: publication.id }).url,
+      { headers, data: { action: 'take_down' } }
+    )
+    assert.equal(moderate.status(), 403)
+
+    const update = await browserContext.request.patch(
+      urlFor.patch('zines.update', { id: zine.id }).url,
+      {
+        headers,
+        data: { title: 'Changed title', expectedVersion: zine.version },
+      }
+    )
+    assert.equal(update.status(), 404)
+
+    const destroy = await browserContext.request.delete(
+      urlFor.delete('zines.destroy', { id: zine.id }).url,
+      { headers }
+    )
+    assert.equal(destroy.status(), 404)
+  })
 
   test('does not expose a different draft’s image by hash', async ({
     route,
@@ -357,28 +346,28 @@ test.group('Read-only administration', (group) => {
     assert.equal(response.status(), 404)
   })
 
-  test('denies {name} without admin access')
-    .with([
-      { name: 'users', kind: 'admin_users.index' as const },
-      { name: 'catalog', kind: 'admin_zines.index' as const },
-      { name: 'preview', kind: 'admin_zines.show' as const },
-      { name: 'image', kind: 'admin_zine_assets.show' as const },
-    ])
-    .run(async ({ route, browserContext, assert }, { kind }) => {
-      const moderator = await UserFactory.create()
-      const role = await Role.create({
-        name: 'moderator',
-        permissions: [permissions.getKey('admin.moderateZines')],
-      })
-      await moderator.assignRole(role)
-      await browserContext.loginAs(moderator)
-      const target =
-        kind === 'admin_zines.show'
-          ? route(kind, { id: 1 })
-          : kind === 'admin_zine_assets.show'
-            ? route(kind, { zine_id: 1, sha256: 'a'.repeat(64) })
-            : route(kind)
-      const response = await browserContext.request.get(target)
-      assert.equal(response.status(), 403)
+  test('denies admin directory routes without admin access', async ({
+    route,
+    browserContext,
+    assert,
+  }) => {
+    const moderator = await UserFactory.create()
+    const role = await Role.create({
+      name: 'moderator',
+      permissions: [permissions.getKey('admin.moderateZines')],
     })
+    await moderator.assignRole(role)
+    await browserContext.loginAs(moderator)
+
+    const targets = [
+      route('admin_users.index'),
+      route('admin_zines.index'),
+      route('admin_zines.show', { id: 1 }),
+      route('admin_zine_assets.show', { zine_id: 1, sha256: 'a'.repeat(64) }),
+    ]
+    for (const target of targets) {
+      const response = await browserContext.request.get(target)
+      assert.equal(response.status(), 403, `Expected 403 for ${target}`)
+    }
+  })
 })

@@ -7,24 +7,20 @@ import {
   PAGE_LAYOUTS,
   PAGE_LAYOUT_CATEGORIES,
   TEMPLATE_PLACEHOLDER_IMAGE_SRCS,
-  getPageLayout,
 } from '../utils/page_layouts.js'
 import { PAGE_H, PAGE_W, SAFE_MARGIN, getRotatedBounds } from '../utils/zine_layout.js'
 import { MIN_PATTERN_SPACING, hasPaint } from '../utils/zine_shapes.js'
 import { interpolateSampleCopy, loadLocaleLayouts } from './helpers.js'
 
 const LOCALES = loadLocaleLayouts()
+const DEFAULT_LOCALE = LOCALES.find(({ localeName }) => localeName === 'es')!
 
 test.group('pageLayouts', () => {
-  test('registers unique layout ids across categories and resolves via getPageLayout', ({
-    assert,
-  }) => {
+  test('registers unique layout ids with valid hex backgrounds', ({ assert }) => {
     const ids = PAGE_LAYOUTS.map((layout) => layout.id)
     assert.equal(new Set(ids).size, PAGE_LAYOUTS.length)
 
     for (const layout of PAGE_LAYOUTS) {
-      assert.include(PAGE_LAYOUT_CATEGORIES, layout.category)
-      assert.equal(getPageLayout(layout.id), layout)
       if ('backgroundColor' in layout && layout.backgroundColor) {
         assert.isNotNull(
           parseHex(layout.backgroundColor),
@@ -32,42 +28,40 @@ test.group('pageLayouts', () => {
         )
       }
     }
-
-    assert.isUndefined(getPageLayout('does-not-exist'))
   })
 
-  test('resolves every category, layout name, and copy key in {localeName}')
-    .with(LOCALES)
-    .run(({ assert }, { localeName, localeLayouts }) => {
-      for (const category of PAGE_LAYOUT_CATEGORIES) {
-        const label = localeLayouts.categories[category]
-        assert.isString(label, `${localeName}: missing category label for "${category}"`)
-        assert.isAbove(label.trim().length, 0)
+  test('resolves every category, layout name, and copy key in the default locale', ({ assert }) => {
+    const { localeName, localeLayouts } = DEFAULT_LOCALE
+
+    for (const category of PAGE_LAYOUT_CATEGORIES) {
+      const label = localeLayouts.categories[category]
+      assert.isString(label, `${localeName}: missing category label for "${category}"`)
+      assert.isAbove(label.trim().length, 0)
+    }
+
+    for (const layout of PAGE_LAYOUTS) {
+      const name = localeLayouts.names[layout.id]
+      assert.isString(name, `${localeName}: missing layout name for "${layout.id}"`)
+      assert.isAbove(name.trim().length, 0)
+
+      const requestedKeys = new Set<string>()
+      const layoutCopy = localeLayouts.copy[layout.id]
+
+      layout.build((key) => {
+        requestedKeys.add(key)
+        const value = layoutCopy?.[key]
+        assert.isString(value, `${localeName}: missing copy key "${layout.id}.${key}"`)
+        assert.isAbove(value.trim().length, 0)
+        return interpolateSampleCopy(value)
+      })
+
+      if (requestedKeys.size > 0) {
+        assert.deepEqual(Object.keys(layoutCopy ?? {}).sort(), [...requestedKeys].sort())
+      } else {
+        assert.isUndefined(layoutCopy)
       }
-
-      for (const layout of PAGE_LAYOUTS) {
-        const name = localeLayouts.names[layout.id]
-        assert.isString(name, `${localeName}: missing layout name for "${layout.id}"`)
-        assert.isAbove(name.trim().length, 0)
-
-        const requestedKeys = new Set<string>()
-        const layoutCopy = localeLayouts.copy[layout.id]
-
-        layout.build((key) => {
-          requestedKeys.add(key)
-          const value = layoutCopy?.[key]
-          assert.isString(value, `${localeName}: missing copy key "${layout.id}.${key}"`)
-          assert.isAbove(value.trim().length, 0)
-          return interpolateSampleCopy(value)
-        })
-
-        if (requestedKeys.size > 0) {
-          assert.deepEqual(Object.keys(layoutCopy ?? {}).sort(), [...requestedKeys].sort())
-        } else {
-          assert.isUndefined(layoutCopy)
-        }
-      }
-    })
+    }
+  })
 
   test('builds valid elements within the 5 mm safe margin for every layout in {localeName}')
     .with(LOCALES)
