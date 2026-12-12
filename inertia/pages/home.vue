@@ -1,7 +1,8 @@
 <script setup lang="ts">
 import { computed, onBeforeUnmount, onMounted, ref } from 'vue'
 import { usePage } from '@inertiajs/vue3'
-import { draftOwner, hasLocalDraft } from '~/utils/local_draft_idb'
+import { draftOwner } from '~/utils/draft_session'
+import { hasLocalDraft } from '~/utils/local_draft_idb'
 import { useI18n } from '~/composables/use_i18n'
 import { usePwa } from '~/composables/use_pwa'
 import { useZineAnalytics } from '~/composables/use_zine_analytics'

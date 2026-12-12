@@ -57,7 +57,7 @@
           "xsrf": "XSRF-TOKEN: a technical cookie used to protect forms and requests against CSRF.",
           "lastLogin": "last_login_method: a 90-day cookie that remembers you signed in with Google so we can highlight that option on your next visit."
         },
-        "p2": "Local drafts have no fixed expiry. Starting over, replacing a draft or saving it to the cloud can remove the local copy. You can clear site data in your browser. We also cache pages, fonts and files for offline use. A separate IndexedDB copy linked to the tab via session storage lets you resume a save, publication or remix. We discard it if it’s over two hours old when retrieved."
+        "p2": "Local storage records the active account ID or guest status to detect account changes across tabs. Local drafts have no fixed expiry. Starting over, replacing a draft or saving it to the cloud can remove the local copy. You can clear site data in your browser. We also cache pages, fonts and files for offline use. A separate IndexedDB copy linked to the tab via session storage lets you resume a save, publication or remix. We discard it if it’s over two hours old when retrieved."
       },
       "services": {
         "title": "Analytics, errors, and third-party services",

@@ -10,6 +10,7 @@ export type PendingCloudDraft = {
   intent: PendingDraftIntent
   savedAt: number
   guestRevision?: number
+  legacy?: boolean
 }
 
 export async function savePendingCloudDraft(
@@ -35,8 +36,7 @@ export async function savePendingCloudDraft(
 }
 
 export async function loadPendingCloudDraft(): Promise<PendingCloudDraft | null> {
-  const key = sessionStorage.getItem(DB_NAME)
-  if (!key) return null
+  const key = sessionStorage.getItem(DB_NAME) ?? 'pending'
   return draftTransaction(DB_NAME, 'readwrite', (store) => {
     let pending: PendingCloudDraft | null = null
     const request = store.get(key)
@@ -51,17 +51,17 @@ export async function loadPendingCloudDraft(): Promise<PendingCloudDraft | null>
         sessionStorage.removeItem(DB_NAME)
         return
       }
-      pending = value
+      pending = { ...value, legacy: key === 'pending' }
     }
     return () => pending
   })
 }
 
-export async function clearPendingCloudDraft(): Promise<void> {
+export async function clearPendingCloudDraft(legacy = false): Promise<void> {
   try {
-    const key = sessionStorage.getItem(DB_NAME)
+    const key = legacy ? 'pending' : sessionStorage.getItem(DB_NAME)
     if (!key) return
-    sessionStorage.removeItem(DB_NAME)
+    if (!legacy) sessionStorage.removeItem(DB_NAME)
     await draftTransaction(DB_NAME, 'readwrite', (store) => {
       const request = store.delete(key)
       return () => request.result

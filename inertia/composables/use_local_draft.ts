@@ -1,10 +1,11 @@
 import { computed, onBeforeUnmount, ref } from 'vue'
 import { usePage } from '@inertiajs/vue3'
 import { retainSnapshotObjectUrls, useZineStore } from '~/composables/use_zine_store'
+import { draftOwner, canAccessDraft } from '~/utils/draft_session'
 import { ensureZineFontsLoaded } from '~/utils/zine_fonts'
 import {
+  type DraftImages,
   collectImages,
-  draftOwner,
   LocalDraftConflict,
   readLocalDraft,
   restoreImages,
@@ -23,7 +24,7 @@ export function useLocalDraft(pendingText: () => TextEdit | undefined) {
   const active = ref(false)
   const hasUnsavedLocalChanges = computed(() => active.value && dirty.value)
   let revision = 0
-  let images = new Map<string, Blob>()
+  let images: DraftImages = new Map()
   let queued = false
   let writing: Promise<void> | undefined
   let disposed = false
@@ -37,9 +38,10 @@ export function useLocalDraft(pendingText: () => TextEdit | undefined) {
     try {
       const record = await readLocalDraft(owner)
       if (disposed || owner !== draftOwner(page.props.user?.id)) return
+      if (!canAccessDraft(owner)) throw new Error('Draft account changed')
       revision = record.revision
       if (!record.snapshot) return
-      restoreImages(record.snapshot, record.images)
+      images = restoreImages(record.snapshot, record.images)
       restoreSnapshot(record.snapshot)
       void ensureZineFontsLoaded(Object.values(state.value.elements))
       status.value = 'saved'
@@ -58,7 +60,7 @@ export function useLocalDraft(pendingText: () => TextEdit | undefined) {
       if (edit && element?.type === 'text') Object.assign(element, edit)
       const release = snapshot && retainSnapshotObjectUrls(snapshot)
       try {
-        const next = snapshot ? await collectImages(snapshot, images) : new Map<string, Blob>()
+        const next = snapshot ? await collectImages(snapshot, images) : new Map()
         if (queued || !active.value) continue
         revision = await writeLocalDraft(
           owner,

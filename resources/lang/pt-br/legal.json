@@ -57,7 +57,7 @@
           "xsrf": "XSRF-TOKEN: cookie técnico usado para proteger formulários e requisições contra ataques CSRF.",
           "lastLogin": "last_login_method: cookie com validade de 90 dias que lembra que você entrou com o Google para destacar essa opção na sua próxima visita."
         },
-        "p2": "Os rascunhos locais não têm prazo de validade. Recomeçar, substituir um rascunho ou salvá-lo na nuvem pode remover a cópia local. Você pode limpar os dados do site no navegador. Também guardamos páginas, fontes e arquivos para uso offline. Uma cópia separada no IndexedDB, vinculada à aba pelo armazenamento de sessão, permite retomar um salvamento, uma publicação ou um remix. Ao recuperá-la, descartamos cópias com mais de duas horas."
+        "p2": "O armazenamento local registra o identificador da conta ativa ou o modo visitante para detectar mudanças de conta entre abas. Os rascunhos locais não têm prazo de validade. Recomeçar, substituir um rascunho ou salvá-lo na nuvem pode remover a cópia local. Você pode limpar os dados do site no navegador. Também guardamos páginas, fontes e arquivos para uso offline. Uma cópia separada no IndexedDB, vinculada à aba pelo armazenamento de sessão, permite retomar um salvamento, uma publicação ou um remix. Ao recuperá-la, descartamos cópias com mais de duas horas."
       },
       "services": {
         "title": "Métricas, erros e serviços de terceiros",

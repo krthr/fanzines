@@ -35,6 +35,7 @@ import { useLocalDraft } from '~/composables/use_local_draft'
 import { useCloudNavigation } from '~/composables/use_cloud_navigation'
 import { useCloudZine } from '~/composables/use_cloud_zine'
 import { PAGE_IDS, isFillableShapeElement, type ShapeKind } from '~/types/zine'
+import { clearPendingCloudDraft } from '~/utils/cloud_handoff_idb'
 import { getSocialSlideSize } from '~/utils/export_social'
 import { PANEL_SIZE_LABEL, READING_SPREADS } from '~/utils/zine_layout'
 import { useMobileDesignHistory } from '~/composables/use_mobile_design_history'
@@ -99,6 +100,7 @@ const {
   isSaving,
   isStartingHandoff,
   hydrateCloudZine,
+  resetCloudContext,
   setTitle,
   markDirtyAndScheduleAutosave,
   saveToCloud,
@@ -278,7 +280,7 @@ const fileMenuItems = computed<DropdownItem[]>(() => {
     })
   }
 
-  if (local.active.value && hasDraft.value) {
+  if (local.active.value && !isCloudDraft.value && hasDraft.value) {
     items.push({
       label: t('zines.actions.newFanzine'),
       icon: 'i-lucide-plus',
@@ -722,7 +724,7 @@ watch(
   ],
   () => {
     if (local.active.value) local.save()
-    else markDirtyAndScheduleAutosave()
+    markDirtyAndScheduleAutosave()
   },
   { deep: true }
 )
@@ -732,13 +734,22 @@ watch(
   () => local.save()
 )
 
+// A confirmed replacement must detach any in-flight cloud creation for the old document.
 watch(
-  isCloudDraft,
-  (cloud) => {
-    if (cloud) void local.promoteToCloud()
+  () => state.value.elements,
+  () => {
+    if (!local.active.value || isCloudDraft.value) return
+    resetCloudContext()
+    if (!currentUser.value) void clearPendingCloudDraft()
   },
   { flush: 'sync' }
 )
+
+// An initial create can acknowledge an older snapshot. Keep the local copy
+// until the follow-up save, including any text still being typed, succeeds.
+watch(visibleSaveStatus, (status) => {
+  if (isCloudDraft.value && status === 'saved') void local.promoteToCloud()
+})
 
 const { allowConflictReload, isLeaving } = useCloudNavigation(
   hasUnsavedChanges,
@@ -766,7 +777,7 @@ onMounted(async () => {
     const intent =
       action || requestedTemplate || query.get('source') === 'pwa-file'
         ? null
-        : await consumePendingHandoff(Boolean(currentUser.value))
+        : await consumePendingHandoff(Boolean(currentUser.value && page.flash?.editorSignIn))
     if (disposed) return
     if (intent === 'publish') isShareModalOpen.value = true
     // Finish hydration before observing edits. A sign-in handoff, even one
@@ -776,6 +787,8 @@ onMounted(async () => {
     local.active.value = !isCloudDraft.value && !failedSave.value
     if (intent === 'remix') local.save()
     if (action === 'new' && hasDraft.value) confirmNew.value = true
+    if (action === 'new' && !hasDraft.value && !currentUser.value && localStatus.value === 'idle')
+      void clearPendingCloudDraft()
     if (action) window.history.replaceState(window.history.state, '', window.location.pathname)
     if (requestedTemplate) requestTemplate(requestedTemplate, 'url_param')
   }

@@ -57,7 +57,7 @@
           "xsrf": "XSRF-TOKEN : cookie technique utilisé pour protéger les formulaires et requêtes contre les attaques CSRF.",
           "lastLogin": "last_login_method : cookie valable 90 jours qui mémorise que vous vous êtes connecté avec Google afin de mettre cette option en évidence lors de votre prochaine visite."
         },
-        "p2": "Les brouillons locaux n’expirent pas. Recommencer, remplacer un brouillon ou l’enregistrer dans le cloud peut supprimer la copie locale. Vous pouvez effacer les données du site dans votre navigateur. Nous mettons aussi en cache des pages, polices et fichiers hors ligne. Une copie distincte dans IndexedDB, liée à l’onglet par le stockage de session, permet de reprendre une sauvegarde, une publication ou un remix. Nous l’écartons si elle a plus de deux heures à la lecture."
+        "p2": "Le stockage local conserve l’identifiant du compte actif ou le statut invité pour détecter les changements de compte entre les onglets. Les brouillons locaux n’expirent pas. Recommencer, remplacer un brouillon ou l’enregistrer dans le cloud peut supprimer la copie locale. Vous pouvez effacer les données du site dans votre navigateur. Nous mettons aussi en cache des pages, polices et fichiers hors ligne. Une copie distincte dans IndexedDB, liée à l’onglet par le stockage de session, permet de reprendre une sauvegarde, une publication ou un remix. Nous l’écartons si elle a plus de deux heures à la lecture."
       },
       "services": {
         "title": "Statistiques, erreurs et services tiers",

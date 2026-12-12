@@ -5,14 +5,19 @@ import drive from '@adonisjs/drive/services/main'
 import limiter from '@adonisjs/limiter/services/main'
 import { useFakeGoogleOAuth } from '#tests/helpers/fake_google_oauth'
 import { UserFactory } from '#database/factories/user_factory'
-import { inspectFanzineArchive } from '#tests/helpers/fanzine_inspect'
-import { saveFile } from '#tests/helpers/mobile_design_toolbar'
+import {
+  createMinimalFanzineArchiveBytes,
+  inspectFanzineArchive,
+} from '#tests/helpers/fanzine_inspect'
+import { addPhoto, saveFile } from '#tests/helpers/mobile_design_toolbar'
 import { createDraftZineForUser } from '#tests/helpers/zine_fixtures'
 
 test.group('Local draft recovery', (group) => {
   group.each.setup(() => testUtils.db().truncate())
   group.each.teardown(() => limiter.clear(['memory']))
   group.each.setup(async ({ context }) => {
+    // Keep requests in the browser so delayed cloud writes can be intercepted.
+    await context.browserContext.route('**/sw.js*', (request) => request.abort())
     await context.browserContext.initiateSession({ domain: process.env.HOST })
   })
 
@@ -66,19 +71,46 @@ test.group('Local draft recovery', (group) => {
     await page.setViewportSize({ width: 390, height: 844 })
     await page.getByRole('link', { name: 'Continue draft', exact: true }).click()
     await page.assertText(page.getByTestId('local-save-status'), 'Saved in this browser')
+    await page.setViewportSize({ width: 1280, height: 800 })
+    await page.getByLabel('Fanzine title', { exact: true }).fill('Updated press run')
+    await page.assertText(page.getByTestId('local-save-status'), 'Saved in this browser')
+    await page.reload()
+    await page.setViewportSize({ width: 390, height: 844 })
+    await page.assertText(page.getByTestId('local-save-status'), 'Saved in this browser')
     const download = await saveFile(page)
     const archive = inspectFanzineArchive(await download.path())
-    assert.equal(archive.manifest.title, 'Press run')
+    assert.equal(archive.manifest.title, 'Updated press run')
     assert.isTrue(archive.allHashesValid)
     assert.lengthOf(archive.assetPaths, 1)
     assert.include(JSON.stringify(archive.document.pages[0]), 'asset:')
     assert.include(JSON.stringify(archive.document.pages[1]), 'fillImage')
   })
 
-  test('asks before starting blank and removes a discarded title-only draft', async ({
+  test('removes the last recovered photo while keeping the title', async ({
     visit,
     route,
+    assert,
   }) => {
+    const page = await visit(route('localized.editor', { locale: 'en' }))
+    await page.getByLabel('Fanzine title', { exact: true }).fill('Photo issue')
+    await page.setViewportSize({ width: 390, height: 844 })
+    await addPhoto(page)
+    await page.assertVisible(page.getByRole('button', { name: 'Delete', exact: true }))
+    const status = page.getByTestId('local-save-status')
+    await page.assertText(status, 'Saved in this browser')
+    await page.reload()
+    await page.getByTestId('active-page').click()
+    await page.getByRole('button', { name: 'Delete', exact: true }).click()
+    await page.assertText(status, 'Saved in this browser')
+    await page.reload()
+    await page.assertText(status, 'Saved in this browser')
+    const download = await saveFile(page)
+    const archive = inspectFanzineArchive(await download.path())
+    assert.equal(archive.manifest.title, 'Photo issue')
+    assert.lengthOf(archive.assetPaths, 0)
+  })
+
+  test('keeps a title-only draft when canceling New fanzine on Home', async ({ visit, route }) => {
     const page = await visit(route('localized.editor', { locale: 'en' }))
     await page.setViewportSize({ width: 1024, height: 768 })
     const title = page.getByLabel('Fanzine title', { exact: true })
@@ -89,6 +121,14 @@ test.group('Local draft recovery', (group) => {
     await page.getByRole('link', { name: 'New fanzine', exact: true }).click()
     await page.getByRole('button', { name: 'Keep my zine', exact: true }).click()
     await page.assertInputValue(title, 'First edition')
+  })
+
+  test('removes a discarded title-only draft from the phone menu', async ({ visit, route }) => {
+    const page = await visit(route('localized.editor', { locale: 'en' }))
+    const title = page.getByLabel('Fanzine title', { exact: true })
+    await title.fill('First edition')
+    await page.assertText(page.getByTestId('local-save-status'), 'Saved in this browser')
+    const home = page.getByRole('link', { name: 'Fanzines home', exact: true })
     await page.setViewportSize({ width: 1023, height: 768 })
     await page.getByRole('button', { name: 'More options', exact: true }).click()
     await page.getByRole('menuitem', { name: 'New fanzine', exact: true }).click()
@@ -220,6 +260,18 @@ test.group('Local draft recovery', (group) => {
     const dialog = await warning
     assert.include(dialog.message(), 'saved in this browser')
     await page.assertInputValue(page.getByTestId('editor-title-input'), 'Still here')
+  })
+
+  test('keeps the editor open when a sign-in handoff cannot be stored', async ({
+    visit,
+    route,
+    browserContext,
+  }) => {
+    await browserContext.addInitScript(() => {
+      Object.defineProperty(globalThis, 'indexedDB', { value: undefined })
+    })
+    const page = await visit(route('localized.editor', { locale: 'en' }))
+    await page.getByLabel('Fanzine title', { exact: true }).fill('Preserve this')
     await page.getByTestId('editor-cloud-save-btn').click()
     await page.assertVisible(
       page.getByText('Could not prepare your draft before signing in.', { exact: true })
@@ -249,5 +301,224 @@ test.group('Local draft recovery', (group) => {
     await page.assertText(page.getByTestId('local-save-status'), 'Saved in this browser')
     await page.reload()
     await page.assertInputValue(title, 'Retry this issue')
+  })
+  test('offers an editable backup when the browser blocks opening storage', async ({
+    visit,
+    route,
+    browserContext,
+  }) => {
+    // Simulate an upgrade blocked by another open database connection.
+    await browserContext.addInitScript(`
+      Object.defineProperty(globalThis, 'indexedDB', {value: {
+        open() {
+          const request = {}
+          queueMicrotask(() => request.onblocked())
+          return request
+        }
+      }})
+    `)
+    const page = await visit(route('localized.editor', { locale: 'en' }))
+    await page.assertTextContains(
+      page.getByTestId('local-save-status'),
+      'Local storage unavailable'
+    )
+    await page.assertVisible(
+      page.getByRole('button', { name: 'Download .fanzine backup', exact: true })
+    )
+  })
+
+  test('warns during a pending write and persists the next edit after it completes', async ({
+    visit,
+    route,
+    browserContext,
+    assert,
+  }) => {
+    // Delay the browser's first commit notification without changing the saved data.
+    const release = Promise.withResolvers<void>()
+    await browserContext.exposeFunction('allowCommit', () => release.promise)
+    await browserContext.addInitScript(`
+      const put = IDBObjectStore.prototype.put
+      IDBObjectStore.prototype.put = function (...args) {
+        IDBObjectStore.prototype.put = put
+        const complete = this.transaction.oncomplete
+        this.transaction.oncomplete = async event => {
+          await globalThis.allowCommit()
+          complete.call(this.transaction, event)
+        }
+        return put.apply(this, args)
+      }
+    `)
+    const page = await visit(route('localized.editor', { locale: 'en' }))
+    const title = page.getByLabel('Fanzine title', { exact: true })
+    await title.fill('Initial edit')
+    const status = page.getByTestId('local-save-status')
+    await page.assertText(status, 'Saving in this browser…')
+    await title.fill('Latest edit')
+    const warning = page.waitForEvent('dialog')
+    page.once('dialog', (dialog) => dialog.dismiss())
+    await page.getByRole('link', { name: 'Fanzines home', exact: true }).click()
+    const dialog = await warning
+    assert.include(dialog.message(), 'saved in this browser')
+    release.resolve()
+    await page.assertText(status, 'Saved in this browser')
+    await page.reload()
+    await page.assertInputValue(title, 'Latest edit')
+  })
+
+  test('rejects signed-in draft history after logout in another tab', async ({
+    visit,
+    route,
+    browserContext,
+  }) => {
+    await browserContext.loginAs(await UserFactory.create())
+    const page = await visit(route('localized.editor', { locale: 'en' }))
+    const title = page.getByLabel('Fanzine title', { exact: true })
+    await title.fill('For my eyes only')
+    await page.assertText(page.getByTestId('local-save-status'), 'Saved in this browser')
+    await page.getByRole('link', { name: 'Fanzines home', exact: true }).click()
+    await page.assertVisible(page.getByRole('link', { name: 'Continue draft', exact: true }))
+    const second = await visit(route('localized.home', { locale: 'en' }))
+    await second.getByRole('button', { name: 'Log out', exact: true }).click()
+    await page.assertVisible(page.getByRole('link', { name: 'Log in', exact: true }))
+    await page.goBack()
+    // WebKit can stay on Home when the old encrypted history entry expires.
+    if (new URL(page.url()).pathname === route('localized.home', { locale: 'en' })) {
+      await page.getByRole('link', { name: 'Open editor', exact: true }).click()
+    }
+    await page.assertInputValue(title, '')
+  })
+
+  test('starts a new local document while the old cloud creation is in flight', async ({
+    visit,
+    route,
+    browserContext,
+  }) => {
+    await browserContext.loginAs(await UserFactory.create())
+    const editor = route('localized.editor', { locale: 'en' })
+    const page = await visit(editor)
+    const title = page.getByLabel('Fanzine title', { exact: true })
+    await title.fill('Old cloud project')
+    const started = page.waitForRequest(
+      (request) => request.method() === 'POST' && request.url().endsWith('/zines')
+    )
+    const release = Promise.withResolvers<void>()
+    await page.route(
+      '**/zines',
+      async (request) => {
+        await release.promise
+        await request.continue()
+      },
+      { times: 1 }
+    )
+    await page.getByTestId('editor-cloud-save-btn').click()
+    await started
+    await page.getByTestId('editor-file-menu').click()
+    await page.getByRole('menuitem', { name: 'New fanzine', exact: true }).click()
+    await page.getByRole('button', { name: 'Discard and start over', exact: true }).click()
+    await title.fill('New local project')
+    const created = page.waitForResponse(
+      (response) => response.request().method() === 'POST' && response.url().endsWith('/zines')
+    )
+    release.resolve()
+    const response = await created
+    await response.finished()
+    await page.assertText(page.getByTestId('local-save-status'), 'Saved in this browser')
+    await page.assertPath(editor)
+    await page.assertNotExists(page.getByTestId('cloud-save-status'))
+    await page.reload()
+    await page.assertInputValue(title, 'New local project')
+  })
+
+  test('retains the newer local edit when the cloud update after creation fails', async ({
+    visit,
+    route,
+    browserContext,
+  }) => {
+    await browserContext.loginAs(await UserFactory.create())
+    const editor = route('localized.editor', { locale: 'en' })
+    const page = await visit(editor)
+    const title = page.getByLabel('Fanzine title', { exact: true })
+    await title.fill('First version')
+    const started = page.waitForRequest(
+      (request) => request.method() === 'POST' && request.url().endsWith('/zines')
+    )
+    const release = Promise.withResolvers<void>()
+    await page.route(
+      '**/zines',
+      async (request) => {
+        await release.promise
+        await request.continue()
+      },
+      { times: 1 }
+    )
+    await page.route('**/zines/*', (request) => request.abort('connectionfailed'), { times: 1 })
+    await page.getByTestId('editor-cloud-save-btn').click()
+    await started
+    await title.fill('Keep this revision')
+    await page.assertText(page.getByTestId('local-save-status'), 'Saved in this browser')
+    release.resolve()
+    await page.assertText(page.getByTestId('cloud-save-status'), 'Save failed')
+    const fresh = await visit(editor)
+    await fresh.assertInputValue(fresh.getByTestId('editor-title-input'), 'Keep this revision')
+  })
+
+  test('does not upload a discarded draft after canceled sign-in and a later login', async ({
+    visit,
+    route,
+    db,
+  }) => {
+    const options = { accessDenied: true }
+    useFakeGoogleOAuth(options)
+    const page = await visit(route('localized.editor', { locale: 'en' }))
+    await page.getByLabel('Fanzine title', { exact: true }).fill('Abandoned issue')
+    await page.getByTestId('editor-cloud-save-btn').click()
+    await page.assertVisible(page.getByText('You cancelled the Google sign-in.', { exact: true }))
+    await page.goBack()
+    await page.assertInputValue(page.getByTestId('editor-title-input'), 'Abandoned issue')
+    await page.getByTestId('editor-file-menu').click()
+    await page.getByRole('menuitem', { name: 'New fanzine', exact: true }).click()
+    await page.getByRole('button', { name: 'Discard and start over', exact: true }).click()
+    await page.assertNotExists(page.getByTestId('local-save-status'))
+    await page.getByRole('link', { name: 'Fanzines home', exact: true }).click()
+    options.accessDenied = false
+    await page.getByRole('link', { name: 'Log in', exact: true }).click()
+    await page.getByRole('button', { name: 'Continue with Google', exact: true }).click()
+    await page.waitForURL((url) => url.pathname === '/en' || url.pathname === '/en/editor')
+    if (new URL(page.url()).pathname === '/en')
+      await page.getByRole('link', { name: 'Open editor', exact: true }).click()
+    await page.assertInputValue(page.getByTestId('editor-title-input'), '')
+    await db.assertEmpty('zines')
+  })
+
+  test('offers the previous version’s handoff for download without uploading it', async ({
+    visit,
+    route,
+    browserContext,
+    assert,
+    db,
+  }) => {
+    await browserContext.loginAs(await UserFactory.create())
+    const bytes = createMinimalFanzineArchiveBytes({
+      title: 'Before update',
+      coverText: 'Old edition',
+    })
+    // A previous release wrote the fixed pending key before leaving for Google.
+    await browserContext.addInitScript(`
+      const open = indexedDB.open('fanzines-cloud-handoff', 1)
+      open.onupgradeneeded = () => {
+        open.result.createObjectStore('drafts').put({
+          intent:'save', savedAt:Date.now(), bytes:new Uint8Array(${JSON.stringify([...bytes])})
+        }, 'pending')
+      }
+      open.onsuccess = () => open.result.close()
+    `)
+    const page = await visit(route('localized.home', { locale: 'en' }))
+    page.once('dialog', (dialog) => dialog.accept())
+    const downloaded = page.waitForEvent('download')
+    await page.getByRole('link', { name: 'Open editor', exact: true }).click()
+    const file = await downloaded
+    assert.equal(inspectFanzineArchive(await file.path()).manifest.title, 'Before update')
+    await page.assertInputValue(page.getByTestId('editor-title-input'), '')
+    await db.assertEmpty('zines')
   })
 })

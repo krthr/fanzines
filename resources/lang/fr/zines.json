@@ -33,6 +33,7 @@
     "takenDown": "Retiré"
   },
   "local": {
+    "legacy": "Ce navigateur contient un brouillon temporaire d’une ancienne version de Fanzines. Le télécharger au format .fanzine ? Il restera hors du cloud.",
     "download": "Télécharger une copie .fanzine",
     "continue": "Reprendre le brouillon",
     "saving": "Enregistrement dans ce navigateur…",

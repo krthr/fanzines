@@ -33,6 +33,7 @@
     "takenDown": "Taken down"
   },
   "local": {
+    "legacy": "This browser has a temporary draft from an earlier version of Fanzines. Download it as a .fanzine file? It will stay off the cloud.",
     "download": "Download .fanzine backup",
     "continue": "Continue draft",
     "saving": "Saving in this browser…",

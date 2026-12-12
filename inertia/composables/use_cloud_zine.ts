@@ -34,6 +34,7 @@ import {
   sanitizeBasename,
   unpackFanzineArchive,
 } from '~/utils/fanzine_format'
+import { triggerBlobDownload } from '~/utils/download'
 import { writeLocalDraft } from '~/utils/local_draft_idb'
 import { ensureZineFontsLoaded } from '~/utils/zine_fonts'
 import { PAGE_H, PAGE_W } from '~/utils/zine_layout'
@@ -581,6 +582,9 @@ export function useCloudZine() {
           onFinish: () => {
             isStartingHandoff.value = false
           },
+          onCancel: () => {
+            isStartingHandoff.value = false
+          },
         }
       )
     } catch {
@@ -592,15 +596,23 @@ export function useCloudZine() {
     }
   }
 
-  async function consumePendingHandoff(
-    isAuthenticated: boolean
-  ): Promise<PendingDraftIntent | null> {
+  async function consumePendingHandoff(editorSignIn: boolean): Promise<PendingDraftIntent | null> {
     const contextVersion = cloudContextVersion
     const pending = await loadPendingCloudDraft().catch(() => null)
     if (!pending || contextVersion !== cloudContextVersion) return null
 
-    // Only auto-consume save/publish handoff once authenticated; remix works for anyone.
-    if (pending.intent !== 'remix' && !isAuthenticated) {
+    // The old fixed key has no originating tab or account. Never auto-upload it.
+    if (pending.legacy) {
+      if (window.confirm(t('zines.local.legacy'))) {
+        triggerBlobDownload(
+          new Blob([pending.bytes], { type: 'application/vnd.fanzines+zip' }),
+          'recovery.fanzine'
+        )
+        await clearPendingCloudDraft(true)
+      }
+      return null
+    }
+    if (pending.intent !== 'remix' && !editorSignIn) {
       return null
     }
 

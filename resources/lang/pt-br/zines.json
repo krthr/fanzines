@@ -33,6 +33,7 @@
     "takenDown": "Removido"
   },
   "local": {
+    "legacy": "Este navegador tem um rascunho temporário de uma versão anterior do Fanzines. Baixar como arquivo .fanzine? Ele não será enviado para a nuvem.",
     "download": "Baixar cópia .fanzine",
     "continue": "Continuar rascunho",
     "saving": "Salvando neste navegador…",
