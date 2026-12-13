@@ -9,6 +9,7 @@ import SiteHeader from '~/components/site_header.vue'
 import SiteFooter from '~/components/site_footer.vue'
 import LocalizedLink from '~/components/localized_link.vue'
 import DropdownMenu, { type DropdownItem } from '~/components/ui/dropdown_menu.vue'
+import QuotaMeter from '~/components/zine/quota_meter.vue'
 import LifetimeUpgradeTerms from '~/components/lifetime_upgrade_terms.vue'
 import Icon from '~/components/ui/icon.vue'
 import Modal from '~/components/ui/modal.vue'
@@ -182,37 +183,6 @@ const isDeleteOpen = computed({
   },
 })
 
-const quotaIndicators = computed(() => {
-  const { quota, plan } = props
-  return [
-    {
-      key: 'fanzines',
-      used: quota.usedZines,
-      max: plan.maxZines,
-      value: t('zines.quota.usage', { used: quota.usedZines, max: plan.maxZines }),
-    },
-    {
-      key: 'storage',
-      used: quota.usedBytes.raw,
-      max: plan.maxBytes.raw,
-      value: t('zines.quota.usage', {
-        used: quota.usedBytes.formatted,
-        max: plan.maxBytes.formatted,
-      }),
-    },
-  ].map(({ key, used, max, value }) => {
-    const percent = max > 0 ? Math.min(100, (used / max) * 100) : 0
-    return {
-      key,
-      value,
-      percent,
-      label: t(`zines.quota.${key}`),
-      warning:
-        percent >= 100 ? t('zines.quota.full') : percent >= 80 ? t('zines.quota.nearLimit') : null,
-    }
-  })
-})
-
 const planBadgeLabel = computed(() => {
   if (props.plan.isPro && props.plan.billingKind === 'lifetime') {
     return t('billing.plans.proLifetime')
@@ -343,31 +313,8 @@ function publicationBadge(zine: Data.Zine): { label: string; kind: string } {
 
       <div class="zines-summary" data-testid="zines-plan-summary">
         <div class="quota-indicators">
-          <div
-            v-for="indicator in quotaIndicators"
-            :key="indicator.key"
-            class="quota-item"
-            :class="{ 'is-warning': indicator.warning }"
-            role="meter"
-            :aria-label="indicator.label"
-            aria-valuemin="0"
-            aria-valuemax="100"
-            :aria-valuenow="indicator.percent"
-            :aria-valuetext="indicator.value"
-            :aria-describedby="indicator.warning ? `warning-${indicator.key}` : undefined"
-          >
-            <div class="quota-text">
-              <span>{{ indicator.label }}</span>
-              <span class="quota-value">{{ indicator.value }}</span>
-            </div>
-            <div class="quota-bar">
-              <span class="quota-fill" :style="{ width: `${indicator.percent}%` }" />
-            </div>
-            <p v-if="indicator.warning" :id="`warning-${indicator.key}`" class="quota-warning">
-              <Icon name="i-lucide-triangle-alert" aria-hidden="true" />
-              {{ indicator.warning }}
-            </p>
-          </div>
+          <QuotaMeter resource="fanzines" :used="quota.usedZines" :max="plan.maxZines" />
+          <QuotaMeter resource="storage" :used="quota.usedBytes" :max="plan.maxBytes" />
         </div>
 
         <aside
@@ -744,22 +691,6 @@ function publicationBadge(zine: Data.Zine): { label: string; kind: string } {
   width: min(100%, 440px);
 }
 
-.quota-item {
-  display: grid;
-  align-content: start;
-  gap: 6px;
-}
-
-.quota-text {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: baseline;
-  justify-content: space-between;
-  gap: 2px 6px;
-  font-size: 13px;
-  font-weight: 600;
-}
-
 .storage-guide {
   margin-top: 12px;
   color: var(--mc-muted);
@@ -777,45 +708,6 @@ function publicationBadge(zine: Data.Zine): { label: string; kind: string } {
   line-height: 1.4;
   color: var(--mc-mat);
   font-weight: 600;
-}
-
-.quota-value {
-  color: var(--mc-muted);
-  font-family: var(--mc-font-mono);
-  font-size: 12px;
-  font-weight: 500;
-}
-
-.quota-bar {
-  height: 4px;
-  overflow: hidden;
-  border-radius: 999px;
-  background: var(--mc-line);
-}
-
-.quota-fill {
-  display: block;
-  height: 100%;
-  background: var(--mc-mat);
-}
-
-.quota-item.is-warning .quota-fill {
-  background: var(--mc-accent);
-}
-
-.quota-warning {
-  display: flex;
-  align-items: center;
-  gap: 4px;
-  color: #b54708;
-  font-size: 12px;
-  font-weight: 600;
-}
-
-.quota-warning .iconify {
-  flex: none;
-  width: 14px;
-  height: 14px;
 }
 
 .plan-account,
@@ -1374,10 +1266,6 @@ function publicationBadge(zine: Data.Zine): { label: string; kind: string } {
     gap: 6px;
     padding-inline: 10px;
     font-size: 13px;
-  }
-
-  .quota-text {
-    flex-direction: column;
   }
 
   .zine-card {
