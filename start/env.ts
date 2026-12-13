@@ -46,7 +46,7 @@ export default await Env.create(new URL('../', import.meta.url), {
   | Variables for configuring the drive package
   |----------------------------------------------------------
   */
-  DRIVE_DISK: Env.schema.enum.optional(['fs', 'r2'] as const),
+  DRIVE_DISK: Env.schema.enum(['fs', 'r2'] as const),
   DRIVE_LOCATION: Env.schema.string.optional(),
   R2_ENDPOINT: Env.schema.string.optional({ format: 'url', tld: false }),
   R2_BUCKET: Env.schema.string.optional(),

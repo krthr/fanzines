@@ -85,7 +85,7 @@ All server-side variables are validated at startup in [`start/env.ts`](start/env
 | `APP_URL` | Yes | `http://localhost:3333` | Public base URL (used for OAuth callback URLs) |
 | `SESSION_DRIVER` | Yes | `cookie` | `cookie`, `memory`, or `database` |
 | `DB_DATABASE` | Yes | `./tmp/db.sqlite3` | Path to the SQLite database file |
-| `DRIVE_DISK` | No | `r2` in production, `fs` otherwise | Override the storage backend for zine images |
+| `DRIVE_DISK` | Yes | `fs` | Select `fs` for local storage or `r2` for Cloudflare R2 |
 | `DRIVE_LOCATION` | No | `./storage` | Filesystem uploads directory (`/storage` in Docker Compose) |
 | `R2_ENDPOINT` | For R2 | `https://<account-id>.r2.cloudflarestorage.com` | S3 endpoint for the bucket's jurisdiction, without the bucket name |
 | `R2_BUCKET` | For R2 | `fanzines-assets` | Private bucket dedicated to this environment |
@@ -280,9 +280,9 @@ All UI strings live in `resources/lang/<locale>/*.json`. The unit test in [`iner
 
 ## Zine image storage
 
-With `NODE_ENV=production`, Fanzines uses a private Cloudflare R2 bucket for uploads, covers and social previews. Set all four `R2_*` variables at runtime. Startup fails if any are missing or the endpoint does not use HTTPS. Scope [R2 S3 credentials](https://developers.cloudflare.com/r2/api/tokens/) to **Object Read & Write** on this bucket. Leave public access and custom domains disabled so Fanzines can enforce ownership and publication checks.
+Set `DRIVE_DISK=fs` for local uploads, tests and previews.
 
-Development and tests use the filesystem by default. For a self-hosted installation with local uploads or a preview running the production image, set `DRIVE_DISK=fs` explicitly. Keep production credentials out of previews.
+For production, set `DRIVE_DISK=r2` and all four `R2_*` variables. Use an HTTPS endpoint and a private bucket with [R2 credentials](https://developers.cloudflare.com/r2/api/tokens/) scoped to **Object Read & Write** on that bucket. Fanzines serves images through its own access checks.
 
 Changing disks does not copy files. Keep the original upload volume for rollback. Once R2 has accepted writes, pause writes and pruning and reconcile the volume with the current database and R2 before switching back to `fs`.
 
