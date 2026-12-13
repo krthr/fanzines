@@ -11,6 +11,8 @@
 
 import { Env } from '@adonisjs/core/env'
 
+const r2String = Env.schema.string.optionalWhen(() => process.env.DRIVE_DISK !== 'r2')
+
 export default await Env.create(new URL('../', import.meta.url), {
   // Node
   NODE_ENV: Env.schema.enum(['development', 'production', 'test'] as const),
@@ -48,10 +50,13 @@ export default await Env.create(new URL('../', import.meta.url), {
   */
   DRIVE_DISK: Env.schema.enum(['fs', 'r2'] as const),
   DRIVE_LOCATION: Env.schema.string.optional(),
-  R2_ENDPOINT: Env.schema.string.optional({ format: 'url', tld: false }),
-  R2_BUCKET: Env.schema.string.optional(),
-  R2_ACCESS_KEY_ID: Env.schema.string.optional(),
-  R2_SECRET_ACCESS_KEY: Env.schema.secret.optional(),
+  R2_ENDPOINT: Env.schema.string.optionalWhen(() => process.env.DRIVE_DISK !== 'r2', {
+    format: 'url',
+    tld: false,
+  }),
+  R2_BUCKET: (key, value) => r2String(key, value?.trim()),
+  R2_ACCESS_KEY_ID: (key, value) => r2String(key, value?.trim()),
+  R2_SECRET_ACCESS_KEY: Env.schema.secret.optionalWhen(() => process.env.DRIVE_DISK !== 'r2'),
 
   /*
   |----------------------------------------------------------
