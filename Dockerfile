@@ -46,6 +46,7 @@ RUN --mount=type=secret,id=POSTHOG_API_KEY,env=POSTHOG_API_KEY \
 # Minimal production runtime image
 FROM base AS runner
 ENV NODE_ENV=production \
+    APP_ENV=production \
     HOST=0.0.0.0 \
     PORT=3333 \
     TZ=UTC \
