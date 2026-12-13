@@ -3,6 +3,8 @@
 FROM node:26-alpine AS base
 WORKDIR /app
 
+RUN apk apk add --no-cache wget
+
 # Install all dependencies for building assets and TypeScript
 FROM base AS deps
 COPY package.json package-lock.json .npmrc ./
