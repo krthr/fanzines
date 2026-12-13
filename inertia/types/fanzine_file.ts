@@ -1,15 +1,15 @@
 import type { PageId, PageStyle, ZineDocumentMeta, ZineElement } from './zine.js'
-import {
-  ALLOWED_ASSET_MIME_TYPES,
-  type AllowedAssetMimeType,
-} from '../../shared/fanzine/image_mime.js'
+import type {
+  AllowedAssetMimeType,
+  ZineAssetRecord,
+  ZineFormat,
+  ZinePaperSize,
+} from '../../types/fanzine.js'
+import { ALLOWED_ASSET_MIME_TYPES } from '../../shared/fanzine/image_mime.js'
 import {
   FANZINE_SCHEMA_VERSION,
   ZINE_FORMATS,
   ZINE_PAPER_SIZES,
-  type ZineAssetRecord,
-  type ZineFormat,
-  type ZinePaperSize,
 } from '../../shared/fanzine/document.js'
 
 export {

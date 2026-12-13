@@ -6,10 +6,7 @@ import {
   MAX_ZINE_JSON_BYTES,
   type AllowedAssetMimeType,
 } from '#values/zine_limits'
-import {
-  ZineDocumentParseError,
-  parseZineDocumentV1,
-} from '../../shared/fanzine/document.js'
+import { ZineDocumentParseError, ZineDocumentParser } from '../../shared/fanzine/document.js'
 import { ASSET_MIME_TO_EXT } from '../../shared/fanzine/image_mime.js'
 import type { ZineAssetRecord, ZineDocumentV1 } from '../../types/fanzine.js'
 
@@ -52,7 +49,7 @@ export default class FanzineDocument {
     }
 
     try {
-      const parsed = parseZineDocumentV1(raw, {
+      const parsed = ZineDocumentParser.parse(raw, {
         maxElementCount: MAX_ZINE_ELEMENT_COUNT,
       })
 

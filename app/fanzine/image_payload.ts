@@ -8,7 +8,7 @@ import {
   MAX_SINGLE_ASSET_BYTES,
   type AllowedAssetMimeType,
 } from '#values/zine_limits'
-import { ASSET_MIME_TO_EXT, detectImageMime } from '../../shared/fanzine/image_mime.js'
+import { ASSET_MIME_TO_EXT, ImageMimeSniffer } from '../../shared/fanzine/image_mime.js'
 
 const PNG_METADATA_CHUNKS = new Set(['eXIf', 'tEXt', 'zTXt', 'iTXt'])
 const WEBP_METADATA_CHUNKS = new Set(['EXIF', 'XMP '])
@@ -48,7 +48,7 @@ export default class ImagePayload {
       throw new InvalidZinePayloadException('Image exceeds the allowed size limit or is empty')
     }
 
-    const mimeType = detectImageMime(rawBytes)
+    const mimeType = ImageMimeSniffer.detect(rawBytes)
     if (!mimeType || !allowedMimeTypes.includes(mimeType)) {
       throw new InvalidZinePayloadException('Unsupported or invalid raster image format')
     }

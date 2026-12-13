@@ -3,12 +3,9 @@ import {
   MAX_ZINE_TITLE_LENGTH,
   ZINE_ASSET_PATH_PATTERN,
   ZineDocumentParseError,
-  formatAssetRef,
-  parseAssetRef,
-  parseZineDocumentV1,
-  sanitizeBasename,
+  ZineDocumentParser,
 } from '../../shared/fanzine/document.js'
-import { ASSET_MIME_TO_EXT, detectImageMime } from '../../shared/fanzine/image_mime.js'
+import { ASSET_MIME_TO_EXT, ImageMimeSniffer } from '../../shared/fanzine/image_mime.js'
 import {
   DEFAULT_PAGE_STYLE,
   FONT_OPTIONS,
@@ -65,7 +62,21 @@ import {
   type ZipWriteEntry,
 } from './zip.js'
 
-export { detectImageMime, formatAssetRef, parseAssetRef, sanitizeBasename }
+export function detectImageMime(bytes: Uint8Array): AllowedAssetMimeType | null {
+  return ImageMimeSniffer.detect(bytes)
+}
+
+export function formatAssetRef(assetId: string): string {
+  return ZineDocumentParser.formatAssetRef(assetId)
+}
+
+export function parseAssetRef(src: string): string | null {
+  return ZineDocumentParser.parseAssetRef(src)
+}
+
+export function sanitizeBasename(rawName?: unknown): string | undefined {
+  return ZineDocumentParser.sanitizeBasename(rawName)
+}
 
 const textEncoder = new TextEncoder()
 const textDecoder = new TextDecoder('utf-8', { fatal: true })
@@ -574,7 +585,7 @@ export function migrateZineDocument(
   seenWarnings: Set<string> = new Set()
 ): { document: ZineDocumentV1; referencedAssetIds: Set<string> } {
   try {
-    const parsed = parseZineDocumentV1<FontOption>(raw, {
+    const parsed = ZineDocumentParser.parse<FontOption>(raw, {
       maxElementCount: MAX_FANZINE_ELEMENT_COUNT,
       resolveFontFamily: (fontFamily) => {
         if (FONT_SET.has(fontFamily)) {

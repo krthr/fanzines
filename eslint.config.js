@@ -16,6 +16,16 @@ export default configApp(
     },
   },
   {
+    name: 'shared fanzine imports in frontend',
+    files: ['inertia/**/*.{ts,vue}'],
+    rules: {
+      '@adonisjs/no-backend-import-in-frontend': [
+        'error',
+        { allowed: ['../shared/fanzine/*', '../../shared/fanzine/*', '../../../shared/fanzine/*'] },
+      ],
+    },
+  },
+  {
     name: 'service worker globals',
     files: ['public/sw.js'],
     languageOptions: {

@@ -272,13 +272,13 @@ export interface Registry {
     methods: ["POST"]
     pattern: '/zines/:id/duplicates'
     types: {
-      body: {}
+      body: ExtractBody<InferInput<(typeof import('#validators/zine').duplicateZineValidator)>>
       paramsTuple: [ParamValue]
       params: { id: ParamValue }
-      query: {}
+      query: ExtractQuery<InferInput<(typeof import('#validators/zine').duplicateZineValidator)>>
       response: ExtractResponse<Awaited<ReturnType<import('#controllers/zine_duplicates_controller').default['store']>>>
-      errorResponse: ExtractErrorResponse<Awaited<ReturnType<import('#controllers/zine_duplicates_controller').default['store']>>>
-      rawResponse: ExtractRawResponse<Awaited<ReturnType<import('#controllers/zine_duplicates_controller').default['store']>>>
+      errorResponse: ExtractErrorResponse<Awaited<ReturnType<import('#controllers/zine_duplicates_controller').default['store']>>> | { status: 422; response: { errors: SimpleError[] } }
+      rawResponse: ExtractRawResponse<Awaited<ReturnType<import('#controllers/zine_duplicates_controller').default['store']>>> | { status: 422; response: { errors: SimpleError[] } }
     }
   }
   'zine_covers.show': {
