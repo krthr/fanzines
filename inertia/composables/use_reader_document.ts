@@ -1,4 +1,4 @@
-import { computed, onBeforeMount, onBeforeUnmount, watch } from 'vue'
+import { computed, onBeforeMount, watchEffect } from 'vue'
 import type { Data } from '@generated/data'
 import type { ZineDocumentV1 } from '~/types/fanzine_file'
 import { PAGE_IDS, type PageId, type PageStyle, type ZineElement } from '~/types/zine'
@@ -12,16 +12,11 @@ export function useReaderDocument(
   >
 ) {
   onBeforeMount(() => {
-    watch(
-      source,
-      (document) => {
-        clearCachedHtmlImages()
-        setSignedImageUrls(document)
-      },
-      { immediate: true }
-    )
+    watchEffect((onCleanup) => {
+      setSignedImageUrls(source())
+      onCleanup(clearCachedHtmlImages)
+    })
   })
-  onBeforeUnmount(clearCachedHtmlImages)
 
   const hydrated = computed(() => {
     const doc = source().document as ZineDocumentV1

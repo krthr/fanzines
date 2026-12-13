@@ -3,16 +3,17 @@ import { Shape } from 'konva/lib/Shape'
 import { Image as KonvaImage } from 'konva/lib/shapes/Image'
 import { Rect } from 'konva/lib/shapes/Rect'
 import { Text as KonvaText } from 'konva/lib/shapes/Text'
-import type {
-  FillableShapeElement,
-  ImageElement,
-  PageStyle,
-  TextElement,
-  ZineElement,
+import {
+  getElementImageSrc,
+  type FillableShapeElement,
+  type ImageElement,
+  type PageStyle,
+  type TextElement,
+  type ZineElement,
 } from '~/types/zine'
 import { loadCachedHtmlImage } from '~/utils/zine_image_cache'
 import { getFilteredImageSource } from '~/utils/image_filters'
-import { getFontCssStack } from '~/utils/zine_fonts'
+import { ensureZineFontsLoaded, getFontCssStack } from '~/utils/zine_fonts'
 import { pageBackgroundRectConfig, pageTextureRectConfig } from '~/utils/page_background'
 import {
   circleNodeConfig,
@@ -128,6 +129,12 @@ export function renderPageBackgroundIntoGroup(group: Group, style?: PageStyle) {
   if (!textureConfig) return
 
   group.add(new Rect(textureConfig))
+}
+
+// Start all downloads before drawing so slow images do not block later layers or pages.
+export async function loadRenderAssets(elements: ZineElement[]) {
+  const sources = new Set(elements.map(getElementImageSrc).filter((src) => src !== null))
+  await Promise.all([ensureZineFontsLoaded(elements), ...Array.from(sources, loadCachedHtmlImage)])
 }
 
 export async function renderElementsIntoGroup(group: Group, elements: ZineElement[]) {

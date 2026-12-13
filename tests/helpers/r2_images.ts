@@ -1,9 +1,26 @@
 import { once } from 'node:events'
 import { createServer } from 'node:http'
 import type { Disk } from '@adonisjs/drive'
+import type drive from '@adonisjs/drive/services/main'
+import { library } from '#tests/helpers/image_quota'
 import { getActiveTest } from '@japa/runner'
-import { useR2ImageSigning } from '#tests/helpers/image_quota'
+import env from '#start/env'
 import { TINY_PNG_BYTES } from '#tests/helpers/zine_fixtures'
+
+// Drive's default disk stays on the test filesystem. Enable only the offline R2 signer.
+export function useR2ImageSigning() {
+  const previous = env.get('DRIVE_DISK')
+  getActiveTest()!.cleanup(() => env.set('DRIVE_DISK', previous))
+  env.set('DRIVE_DISK', 'r2')
+}
+
+export async function setupImageDraft(disk: ReturnType<typeof drive.fake>) {
+  const owner = await library()
+  const { id, hash } = await owner.createImageDraft()
+  const image = await owner.user.related('zineAssets').query().where('sha256', hash).firstOrFail()
+  disk.assertExists(image.storageKey)
+  return { owner, id, hash, storageKey: image.storageKey }
+}
 
 // A separate origin exercises browser CORS, including redirects after expiration.
 export async function serveTestImage(disk: Disk, key: string, expireFirst = false) {

@@ -282,9 +282,9 @@ All UI strings live in `resources/lang/<locale>/*.json`. The unit test in [`iner
 
 Set `DRIVE_DISK=fs` for local uploads, tests and previews.
 
-For production, set `DRIVE_DISK=r2` and all four `R2_*` variables. Use an HTTPS endpoint and a private bucket with [R2 credentials](https://developers.cloudflare.com/r2/api/tokens/) scoped to **Object Read & Write** on that bucket. Adonis checks access to the draft or published snapshot and issues [Drive signed URLs](https://docs.adonisjs.com/guides/digging-deeper/drive#signed-urls). The editor, library, reader and admin preview load images directly from R2. Anyone holding a link can read that image for up to 15 minutes, even after unpublishing or moderation. Keep signed URLs out of logs, analytics and saved documents.
+For production, set `DRIVE_DISK=r2` and all four `R2_*` variables. Use an HTTPS endpoint and a private bucket with [R2 credentials](https://developers.cloudflare.com/r2/api/tokens/) scoped to **Object Read & Write** on that bucket. Adonis checks access to the draft or published snapshot and issues [Drive signed URLs](https://docs.adonisjs.com/guides/digging-deeper/drive#signed-urls). The editor, library, reader and admin preview load images directly from R2. Page links use the same signature within each five-minute window, so repeat visits can reuse the browser’s private cache. They expire 10–15 minutes after issue. Anyone holding a link can read the image until expiry, even after unpublishing or moderation. Keep signed URLs out of logs, analytics and saved documents.
 
-Stable image paths remain available for social cards, older clients and retries after a link expires. Adonis checks access again and redirects to a fresh R2 URL. Keep these redirects and pages containing signed URLs out of shared caches. Only the local filesystem disk streams images through Adonis.
+Stable image paths remain available for social cards, older clients and retries after a link expires. Adonis checks access again and redirects to an R2 URL valid for one minute. Keep these redirects and pages containing signed URLs out of shared caches. Only the local filesystem disk streams images through Adonis.
 
 Before rollout, allow browser reads from the exact production origin in the [R2 bucket CORS policy](https://developers.cloudflare.com/r2/buckets/cors/). Merge this rule with any existing rules in the dashboard.
 
@@ -297,7 +297,7 @@ Before rollout, allow browser reads from the exact production origin in the [R2 
 ]
 ```
 
-With a cold browser cache, open a saved draft and a published zine. Verify that image downloads come from the R2 S3 endpoint and that the exported PDF and editable backup include the images. Canvas rendering and export require working CORS even when a link is refreshed.
+With a cold browser cache, open a saved draft and a published zine. Verify that image downloads come from the R2 S3 endpoint and that the exported PDF and editable backup include the images. Check for `Cache-Control: private, max-age=300` on direct image responses and confirm a repeat visit within the same five-minute window reuses cached images. Canvas rendering and export require working CORS even when a link is refreshed.
 
 Changing disks does not copy files. Keep the original upload volume for rollback. Once R2 has accepted writes, pause writes and pruning and reconcile the volume with the current database and R2 before switching back to `fs`.
 

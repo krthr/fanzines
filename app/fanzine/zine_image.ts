@@ -5,6 +5,10 @@ import drive from '@adonisjs/drive/services/main'
 import env from '#start/env'
 
 export default class ZineImage {
+  static get usesR2() {
+    return env.get('DRIVE_DISK') === 'r2'
+  }
+
   constructor(
     readonly key: string,
     private readonly mimeType?: string
@@ -33,17 +37,23 @@ export default class ZineImage {
     return 'image/png'
   }
 
-  async signedUrl() {
-    if (env.get('DRIVE_DISK') !== 'r2') return null
+  async signedUrl(
+    options = { expiresIn: '15 mins', ResponseCacheControl: 'private, max-age=300' }
+  ) {
+    if (!ZineImage.usesR2) return null
 
     return await drive.use('r2').getSignedUrl(this.key, {
-      expiresIn: '15 mins',
+      ...options,
       contentType: this.contentType(),
     })
   }
 
   async serve(response: HttpContext['response'], localCacheControl: string) {
-    const signed = await this.signedUrl()
+    // A redirect is followed immediately, even for an old share link.
+    const signed = await this.signedUrl({
+      expiresIn: '1 min',
+      ResponseCacheControl: 'private, no-store',
+    })
     if (signed) {
       response.header('Cache-Control', 'private, no-store')
       // flow-allow response.md: image clients and crawlers need a plain HTTP redirect with the exact signed query.

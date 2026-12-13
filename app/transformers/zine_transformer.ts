@@ -19,8 +19,8 @@ export default class ZineTransformer extends BaseTransformer<Zine> {
 
   #coverUrl() {
     if (!this.resource.coverKey) return null
-    const cover = new ZineImage(this.resource.coverKey)
-    return urlFor('zine_covers.show', { id: this.resource.id }, { qs: { v: cover.cacheToken() } })
+    const { id, version } = this.resource
+    return urlFor('zine_covers.show', { id }, { qs: { v: version } })
   }
 
   @inject()

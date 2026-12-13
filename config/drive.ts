@@ -1,4 +1,7 @@
 import { resolve } from 'node:path'
+import string from '@adonisjs/core/helpers/string'
+import { GetObjectCommand } from '@aws-sdk/client-s3'
+import { getSignedUrl } from '@aws-sdk/s3-request-presigner'
 import env from '#start/env'
 import app from '@adonisjs/core/services/app'
 import { defineConfig, services } from '@adonisjs/drive'
@@ -23,6 +26,17 @@ const driveConfig = defineConfig({
       supportsACL: false,
       visibility: 'private',
       requestChecksumCalculation: 'WHEN_REQUIRED',
+      urlBuilder: {
+        generateSignedURL(_key, input, client, ttl = '30 mins') {
+          const expiresIn = string.seconds.parse(ttl)
+          const signingDate = new Date()
+          // Reuse the same browser cache key for five minutes. Short redirects always sign now.
+          if (expiresIn >= 15 * 60) {
+            signingDate.setUTCMinutes(Math.floor(signingDate.getUTCMinutes() / 5) * 5, 0, 0)
+          }
+          return getSignedUrl(client, new GetObjectCommand(input), { expiresIn, signingDate })
+        },
+      },
     }),
   },
 })

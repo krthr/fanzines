@@ -1,5 +1,3 @@
-import { getActiveTest } from '@japa/runner'
-import env from '#start/env'
 import { urlFor } from '@adonisjs/core/services/url_builder'
 import { extractInertiaPageFromHtml } from '#tests/helpers/entitlement_fixtures'
 import {
@@ -12,13 +10,6 @@ import type { Data } from '../../.adonisjs/client/data.js'
 
 const origin = `http://${process.env.HOST}:${process.env.PORT}`
 
-// Drive's default disk stays on the test filesystem. Enable only the offline R2 signer.
-export function useR2ImageSigning() {
-  const previous = env.get('DRIVE_DISK')
-  getActiveTest()!.cleanup(() => env.set('DRIVE_DISK', previous))
-  env.set('DRIVE_DISK', 'r2')
-}
-
 export async function status(request: Promise<Response>) {
   const response = await request
   return response.status
@@ -28,6 +19,12 @@ export async function library(email = 'quota@example.com') {
   const { headers, user } = await signInTestUser(origin, email)
   const request = (path: string, method: string, body?: FormData) =>
     fetch(origin + path, { method, headers, body, redirect: 'manual' })
+
+  const readPage = (path: string) =>
+    fetch(origin + path, {
+      headers: { Cookie: headers.Cookie, Accept: 'text/html' },
+      redirect: 'manual',
+    })
 
   function upload(format: 'png' | 'jpeg' = 'png', editor?: string) {
     const form = new FormData()
@@ -55,9 +52,7 @@ export async function library(email = 'quota@example.com') {
   }
 
   async function quota() {
-    const page = await fetch(origin + urlFor('zines.index'), {
-      headers: { Cookie: headers.Cookie, Accept: 'text/html' },
-    })
+    const page = await readPage(urlFor('zines.index'))
     return extractInertiaPageFromHtml<{ quota: Data.LibraryQuota }>(await page.text()).props.quota
   }
 
@@ -79,16 +74,7 @@ export async function library(email = 'quota@example.com') {
     save,
     quota,
     createImageDraft,
-    readLibrary: () =>
-      fetch(origin + urlFor('zines.index'), {
-        headers: { Cookie: headers.Cookie, Accept: 'text/html' },
-        redirect: 'manual',
-      }),
-    readEditor: (id: number) =>
-      fetch(origin + urlFor('zines.edit', { id }), {
-        headers: { Cookie: headers.Cookie, Accept: 'text/html' },
-        redirect: 'manual',
-      }),
+    readPage,
     readImage: (id: number, sha256: string) =>
       request(urlFor('zine_draft_assets.show', { zine_id: id, sha256 }), 'GET'),
     destroy: (id: number) => request(urlFor.delete('zines.destroy', { id }).url, 'DELETE'),

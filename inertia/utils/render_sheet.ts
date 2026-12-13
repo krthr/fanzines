@@ -14,8 +14,11 @@ import {
   PANEL_W_MM,
   getImposedGroupTransform,
 } from '~/utils/zine_layout'
-import { renderElementsIntoGroup, renderPageBackgroundIntoGroup } from '~/utils/render_zine'
-import { ensureZineFontsLoaded } from '~/utils/zine_fonts'
+import {
+  loadRenderAssets,
+  renderElementsIntoGroup,
+  renderPageBackgroundIntoGroup,
+} from '~/utils/render_zine'
 
 type RenderSheetOptions = {
   pxPerMm: number
@@ -79,7 +82,7 @@ export async function renderSheetCanvas(state: ZineState, options: RenderSheetOp
   if (typeof window === 'undefined') return null
 
   const sheetElements = IMPOSED_PAGE_IDS.flatMap((pageId) => getPageElements(state, pageId))
-  await ensureZineFontsLoaded(sheetElements)
+  await loadRenderAssets(sheetElements)
 
   const width = A4_W_MM * options.pxPerMm
   const height = A4_H_MM * options.pxPerMm

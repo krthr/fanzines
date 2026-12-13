@@ -8,7 +8,6 @@ import User from '#models/user'
 import type Zine from '#models/zine'
 import type ZinePublication from '#models/zine_publication'
 import ZineImage from '#fanzine/zine_image'
-import env from '#start/env'
 import type { ZineDocumentV1 } from '../../types/fanzine.js'
 import type FanzineDocument from '#fanzine/fanzine_document'
 import ZineQuotaExceededException from '#exceptions/zine_quota_exceeded_exception'
@@ -33,7 +32,7 @@ export default class ZineAsset extends ZineAssetSchema {
   // The caller has authorized this draft or published snapshot. Only sign its owner's images.
   static async signedUrlsFor(source: Zine | ZinePublication) {
     const urls: Record<string, string> = {}
-    if (env.get('DRIVE_DISK') !== 'r2') return urls
+    if (!ZineImage.usesR2) return urls
 
     const hashes = Object.keys(source.document?.assets ?? {})
     if (!hashes.length) return urls

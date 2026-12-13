@@ -26,6 +26,8 @@ export default class PublishedZinesController {
       return inertia.render('errors/not_found', {})
     }
 
+    if (!publication.isPubliclyReadable()) inertia.encryptHistory()
+
     const pubLocaleMeta =
       publication.locale && publication.locale in LOCALE_BY_CODE
         ? LOCALE_BY_CODE[publication.locale as AppLocale]
