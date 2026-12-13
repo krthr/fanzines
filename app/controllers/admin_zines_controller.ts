@@ -1,6 +1,7 @@
 import type { HttpContext } from '@adonisjs/core/http'
 import User from '#models/user'
 import Zine from '#models/zine'
+import ZineAsset from '#models/zine_asset'
 import UserTransformer from '#transformers/user_transformer'
 import ZineTransformer from '#transformers/zine_transformer'
 import { listAdminZinesValidator } from '#validators/zine'
@@ -68,7 +69,8 @@ export default class AdminZinesController {
       zine: async () => {
         // Global read of the latest saved version, restricted to admin.access.
         const zine = await Zine.findOrFail(params.id)
-        return ZineTransformer.transform(zine).useVariant('forAdminReader')
+        const urls = await ZineAsset.signedUrlsFor(zine)
+        return ZineTransformer.transform(zine, urls).useVariant('forAdminReader')
       },
     })
   }

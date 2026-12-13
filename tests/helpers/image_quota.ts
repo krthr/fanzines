@@ -20,6 +20,12 @@ export async function library(email = 'quota@example.com') {
   const request = (path: string, method: string, body?: FormData) =>
     fetch(origin + path, { method, headers, body, redirect: 'manual' })
 
+  const readPage = (path: string) =>
+    fetch(origin + path, {
+      headers: { Cookie: headers.Cookie, Accept: 'text/html' },
+      redirect: 'manual',
+    })
+
   function upload(format: 'png' | 'jpeg' = 'png', editor?: string) {
     const form = new FormData()
     if (editor) form.append('uploadSession', editor)
@@ -46,9 +52,7 @@ export async function library(email = 'quota@example.com') {
   }
 
   async function quota() {
-    const page = await fetch(origin + urlFor('zines.index'), {
-      headers: { Cookie: headers.Cookie, Accept: 'text/html' },
-    })
+    const page = await readPage(urlFor('zines.index'))
     return extractInertiaPageFromHtml<{ quota: Data.LibraryQuota }>(await page.text()).props.quota
   }
 
@@ -70,6 +74,7 @@ export async function library(email = 'quota@example.com') {
     save,
     quota,
     createImageDraft,
+    readPage,
     readImage: (id: number, sha256: string) =>
       request(urlFor('zine_draft_assets.show', { zine_id: id, sha256 }), 'GET'),
     destroy: (id: number) => request(urlFor.delete('zines.destroy', { id }).url, 'DELETE'),

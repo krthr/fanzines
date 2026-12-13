@@ -1,5 +1,5 @@
 import type { HttpContext } from '@adonisjs/core/http'
-import drive from '@adonisjs/drive/services/main'
+import ZineImage from '#fanzine/zine_image'
 import Zine from '#models/zine'
 import ZineAsset from '#models/zine_asset'
 
@@ -16,13 +16,11 @@ export default class AdminZineAssetsController {
       .where('sha256', params.sha256)
       .firstOrFail()
 
-    const stream = await drive.use().getStream(asset.storageKey)
-    response.header('Content-Type', asset.mimeType)
-    response.header('Cache-Control', 'private, no-store')
+    const image = new ZineImage(asset.storageKey, asset.mimeType)
     response.header('X-Robots-Tag', 'noindex, nofollow')
     response.header('X-Content-Type-Options', 'nosniff')
     response.header('Content-Security-Policy', "default-src 'none'; sandbox")
     response.header('Cross-Origin-Resource-Policy', 'same-origin')
-    return response.stream(stream)
+    return image.serve(response, 'private, no-store')
   }
 }

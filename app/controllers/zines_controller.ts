@@ -35,6 +35,7 @@ export default class ZinesController {
     const perPage = filters.perPage ?? 18
 
     response.header('X-Robots-Tag', 'noindex, nofollow')
+    response.header('Cache-Control', 'private, no-store')
     inertia.encryptHistory()
 
     return inertia.render('zines/index', {
@@ -56,7 +57,9 @@ export default class ZinesController {
           .orderBy('id', 'desc')
           .paginate(page, perPage)
 
-        return ZineTransformer.paginate(paginator.all(), paginator.getMeta())
+        return ZineTransformer.paginate(paginator.all(), paginator.getMeta()).useVariant(
+          'forLibrary'
+        )
       },
       plan: async () => {
         const entitlement =
@@ -86,10 +89,14 @@ export default class ZinesController {
     await bouncer.with(ZinePolicy).authorize('view', zine)
 
     response.header('X-Robots-Tag', 'noindex, nofollow')
+    response.header('Cache-Control', 'private, no-store')
     inertia.encryptHistory()
 
     return inertia.render('editor', {
-      zine: () => ZineTransformer.transform(zine).useVariant('forEditor'),
+      zine: async () => {
+        const urls = await ZineAsset.signedUrlsFor(zine)
+        return ZineTransformer.transform(zine, urls).useVariant('forEditor')
+      },
     })
   }
 

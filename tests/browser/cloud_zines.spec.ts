@@ -551,6 +551,64 @@ test.group('Cloud drafts and shareable digital zines', (group) => {
     await page.assertNotVisible(page.getByText('Secret Private Draft', { exact: true }))
   })
 
+  test('starts the next image before the first finishes when rendering the {$self}')
+    .with(['reader cover', 'print sheet'] as const)
+    .run(async ({ visit, route, browserContext, assert }, surface) => {
+      using disk = drive.fake('fs')
+      const { publication, author } = await setupPublishedZine()
+      const first = 'a'.repeat(64)
+      const second = 'b'.repeat(64)
+      const document = createSampleZineDocument({ assetSha256: first })
+      const other = createSampleZineDocument({ assetSha256: second })
+      document.assets[second] = other.assets[second]
+      const secondImage = { ...other.pages[0].elements[1], id: 'img-2', x: 300 }
+      if (surface === 'print sheet') {
+        // Neither page is visible on first load. The sheet draws page 6 before page 5.
+        document.pages[6].elements.push(document.pages[0].elements.pop()!)
+        document.pages[5].elements.push(secondImage)
+      } else {
+        document.pages[0].elements.push(secondImage)
+      }
+      await publication.merge({ document }).save()
+      for (const sha256 of [first, second]) {
+        const asset = await author.related('zineAssets').create({
+          sha256,
+          storageKey: `images/${sha256}.png`,
+          mimeType: 'image/png',
+          bytes: TINY_PNG_BYTES.length,
+          naturalWidth: 1,
+          naturalHeight: 1,
+        })
+        await disk.put(asset.storageKey, TINY_PNG_BYTES)
+      }
+
+      const { publicId } = publication
+      const release = Promise.withResolvers<void>()
+      const firstPath = urlFor('published_zine_assets.show', { publicId, sha256: first })
+      const secondPath = urlFor('published_zine_assets.show', { publicId, sha256: second })
+      await browserContext.route(`**${firstPath}`, async (request) => {
+        await release.promise
+        await request.continue()
+      })
+
+      const secondResponse = browserContext
+        .waitForEvent('response', {
+          predicate: (response) => new URL(response.url()).pathname === secondPath,
+          timeout: 10000,
+        })
+        .finally(release.resolve)
+      const page = await visit(route('published_zines.show', { publicId }))
+      if (surface === 'print sheet') {
+        await page.getByTestId('reader-print-pdf-btn').click()
+        await page
+          .getByRole('dialog')
+          .getByRole('button', { name: 'Download PDF', exact: true })
+          .click()
+      }
+      const image = await secondResponse
+      assert.equal(image.status(), 200)
+    })
+
   test('serves only snapshot assets and cover publicly and returns 410 after takedown', async ({
     visit,
     route,

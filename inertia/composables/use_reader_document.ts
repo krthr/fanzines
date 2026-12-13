@@ -1,12 +1,23 @@
-import { computed } from 'vue'
+import { computed, onBeforeMount, watchEffect } from 'vue'
 import type { Data } from '@generated/data'
 import type { ZineDocumentV1 } from '~/types/fanzine_file'
 import { PAGE_IDS, type PageId, type PageStyle, type ZineElement } from '~/types/zine'
+import { clearCachedHtmlImages, setSignedImageUrls } from '~/utils/zine_image_cache'
 import { hydrateZineDocumentToState } from '~/utils/fanzine_format'
 
 export function useReaderDocument(
-  source: () => Pick<Data.ZinePublication.Variants['forReader'], 'document' | 'assetUrls'>
+  source: () => Pick<
+    Data.ZinePublication.Variants['forReader'],
+    'document' | 'assetUrls' | 'signedAssetUrls'
+  >
 ) {
+  onBeforeMount(() => {
+    watchEffect((onCleanup) => {
+      setSignedImageUrls(source())
+      onCleanup(clearCachedHtmlImages)
+    })
+  })
+
   const hydrated = computed(() => {
     const doc = source().document as ZineDocumentV1
     const assetUrls = source().assetUrls ?? {}

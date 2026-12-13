@@ -18,6 +18,7 @@ import { useZineToast } from '~/composables/use_zine_toast'
 import type { ZineState } from '~/types/zine'
 import { useReaderDocument } from '~/composables/use_reader_document'
 import { savePendingCloudDraft } from '~/utils/cloud_handoff_idb'
+import { firstCoverImageUrl } from '~/utils/cloud_asset_urls'
 import { exportZinePdf } from '~/utils/export_pdf'
 import { exportZineToFanzineFile, packZineStateToBytes } from '~/utils/fanzine_browser'
 import { buildZineFilename } from '~/utils/fanzine_format'
@@ -132,6 +133,7 @@ const robotsContent = computed(() =>
 )
 
 const { hydrated, elementsByPage, pageStyles } = useReaderDocument(() => props.publication)
+const coverImage = computed(() => firstCoverImageUrl(props.publication))
 
 watch(
   () => props.publication.publicId,
@@ -230,6 +232,7 @@ onUnmounted(() => phone?.removeEventListener('change', syncLayout))
 
 <template>
   <Head :title="displayTitle">
+    <link v-if="coverImage" rel="preload" as="image" crossorigin="anonymous" :href="coverImage" />
     <meta name="description" :content="seoDescription" />
     <meta name="robots" :content="robotsContent" />
     <meta property="og:title" :content="seoTitle" />
@@ -386,7 +389,7 @@ onUnmounted(() => phone?.removeEventListener('change', syncLayout))
           <div class="pub-fallback">
             <img
               v-if="publication.coverUrl"
-              :src="publication.coverUrl"
+              :src="publication.signedCoverUrl ?? publication.coverUrl"
               :alt="displayTitle"
               class="pub-fallback-cover"
             />

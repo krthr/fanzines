@@ -1,7 +1,9 @@
 import type { HttpContext } from '@adonisjs/core/http'
 import i18nManager from '@adonisjs/i18n/services/main'
+import ZineImage from '#fanzine/zine_image'
 import UserEntitlement from '#models/user_entitlement'
 import ZinePublication from '#models/zine_publication'
+import ZineAsset from '#models/zine_asset'
 import ZinePolicy from '#policies/zine_policy'
 import env from '#start/env'
 import ZinePublicationTransformer from '#transformers/zine_publication_transformer'
@@ -16,12 +18,15 @@ export default class PublishedZinesController {
       .where('publicId', params.publicId)
       .firstOrFail()
 
+    response.header('Cache-Control', 'private, no-store')
     const canView = await bouncer.with(ZinePolicy).allows('viewPublished', publication)
     if (!canView) {
       response.header('X-Robots-Tag', 'noindex, nofollow')
       response.status(publication.isTakenDown() ? 410 : 404)
       return inertia.render('errors/not_found', {})
     }
+
+    if (!publication.isPubliclyReadable()) inertia.encryptHistory()
 
     const pubLocaleMeta =
       publication.locale && publication.locale in LOCALE_BY_CODE
@@ -53,25 +58,21 @@ export default class PublishedZinesController {
       (hideBranding
         ? displayTitle
         : ctx.i18n.t('reader.seo.defaultDescription', { title: displayTitle }))
-    const ogToken = publication.ogImageKey
-      ? publication.ogImageKey
-          .split('/')
-          .pop()!
-          .replace(/\.[^.]+$/, '')
-      : null
     const fallbackOgImage =
       !pubLocaleMeta || pubLocaleMeta.isDefault
         ? `${baseUrl}/images/og-fanzines.png`
         : `${baseUrl}/images/og-fanzines-${pubLocaleMeta.code}.png`
-    const ogImage = ogToken
-      ? `${baseUrl}/z/${publication.publicId}/og.png?v=${ogToken}`
+    const ogImage = publication.ogImageKey
+      ? new ZineImage(publication.ogImageKey).socialCardUrl(publication.publicId, baseUrl)
       : fallbackOgImage
 
     return inertia.render(
       'zines/show',
       {
-        publication: () =>
-          ZinePublicationTransformer.transform(publication).useVariant('forReader'),
+        publication: async () => {
+          const urls = await ZineAsset.signedUrlsFor(publication)
+          return ZinePublicationTransformer.transform(publication, urls).useVariant('forReader')
+        },
         hideBranding,
       },
       {

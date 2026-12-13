@@ -20,7 +20,7 @@ import { useZineToast } from '~/composables/use_zine_toast'
 defineOptions({ layout: FanzinesLayout })
 
 const props = defineProps<{
-  zines: Paginated<Data.Zine>
+  zines: Paginated<Data.Zine.Variants['forLibrary']>
   plan: Data.UserPlan
   lifetimeUpgrade: { notice: string | null; price: string } | null
   quota: Data.LibraryQuota
@@ -30,6 +30,13 @@ const { t, locale, currentLocale } = useI18n()
 const router = useRouter()
 const { trackZineEvent } = useZineAnalytics('zines')
 const toast = useZineToast()
+
+// A server-rendered image can fail before Vue attaches its error listener.
+function retryCover(image: unknown, fallback: string | null) {
+  if (!fallback || !(image instanceof HTMLImageElement) || !image.complete || image.naturalWidth)
+    return
+  if (image.getAttribute('src') !== fallback) image.src = fallback
+}
 
 const isDefaultLocale = computed(() => currentLocale.value?.isDefault ?? true)
 const checkout = new URL(usePage().url, import.meta.url).searchParams.get('checkout')
@@ -458,10 +465,12 @@ function publicationBadge(zine: Data.Zine): { label: string; kind: string } {
           <LocalizedLink to="zineEdit" :zine-id="zine.id" class="zine-cover-link">
             <img
               v-if="zine.coverUrl"
-              :src="zine.coverUrl"
+              :ref="(image) => retryCover(image, zine.coverUrl)"
+              :src="zine.signedCoverUrl ?? zine.coverUrl"
               :alt="zine.title || t('zines.untitled')"
               class="zine-cover-img"
               loading="lazy"
+              @error="retryCover($event.currentTarget, zine.coverUrl)"
             />
             <div v-else class="zine-cover-placeholder">
               <Icon name="i-lucide-file-text" aria-hidden="true" />

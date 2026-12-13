@@ -4,8 +4,11 @@ import { Stage } from 'konva/lib/Stage'
 import type { PageStyle, ZineElement } from '~/types/zine'
 import { PAGE_H, PAGE_W } from '~/utils/zine_layout'
 import { createOffscreenContainer } from '~/utils/render_sheet'
-import { renderElementsIntoGroup, renderPageBackgroundIntoGroup } from '~/utils/render_zine'
-import { ensureZineFontsLoaded } from '~/utils/zine_fonts'
+import {
+  loadRenderAssets,
+  renderElementsIntoGroup,
+  renderPageBackgroundIntoGroup,
+} from '~/utils/render_zine'
 
 type RenderPageOptions = {
   // Width of the page in CSS pixels; the height follows the panel ratio.
@@ -19,7 +22,7 @@ type RenderPageOptions = {
 export async function renderPageCanvas(elements: ZineElement[], options: RenderPageOptions) {
   if (typeof window === 'undefined') return null
 
-  await ensureZineFontsLoaded(elements)
+  await loadRenderAssets(elements)
 
   const scale = options.width / PAGE_W
   const width = options.width
