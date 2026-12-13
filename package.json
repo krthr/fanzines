@@ -90,6 +90,8 @@
     "@adonisjs/vite": "^6.0.4",
     "@adonisplus/permissions": "^0.0.5",
     "@adonisplus/persona": "^0.6.0",
+    "@aws-sdk/client-s3": "^3.1189.0",
+    "@aws-sdk/s3-request-presigner": "^3.1189.0",
     "@inertiajs/core": "^3.11.0",
     "@inertiajs/vue3": "^3.11.0",
     "@lucide/vue": "^1.79.0",
