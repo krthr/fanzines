@@ -14,6 +14,12 @@ const routes = {
     tokens: [[0,"health"]],
     types: placeholder as Registry['health']['types'],
   },
+  'show_agent_card': {
+    methods: ["GET","HEAD"],
+    pattern: '/.well-known/agent-card.json',
+    tokens: [[0,".well-known"],[0,"agent-card.json"]],
+    types: placeholder as Registry['show_agent_card']['types'],
+  },
   'home': {
     methods: ["GET","HEAD"],
     pattern: '/',
