@@ -14,7 +14,7 @@ const ids = {
 }
 type Opportunity = keyof typeof ids
 
-// In-memory only, across Inertia visits. Never identify a browser across reloads.
+// These survey guards last across Inertia visits and reset on reload.
 let shown = false
 let exported = false
 
@@ -117,7 +117,7 @@ export function useCreatorSurveys(blocked: () => boolean, atLimit: () => boolean
     withPostHog((posthog) => {
       if (lifetime.signal.aborted || posthog.has_opted_out_capturing()) return
       client = posthog
-      // The SDK renderer persists seenSurvey_* even with persistence: 'memory'.
+      // The SDK renderer persists seenSurvey_* in local storage.
       // Use the headless endpoint and require the survey's actual targeting flags.
       unsubscribe = posthog.onFeatureFlags((enabled, _, context) => {
         flags.value = context?.errorsLoading ? [] : enabled
@@ -160,7 +160,7 @@ export function useCreatorSurveys(blocked: () => boolean, atLimit: () => boolean
         ? { $survey_last_seen_date: new Date().toISOString() }
         : { [`$survey_${kind}/${survey.id}${suffix}`]: true }
     // Even with disable_surveys, SDK capture of these names writes to localStorage.
-    // Send only the survey contract and the existing in-memory identity.
+    // Send only the survey contract and the current PostHog identity.
     const propertiesForEvent = {
       $host: location.hostname,
       $survey_id: survey.id,

@@ -15,7 +15,7 @@
       "description": "Como o Fanzines trata rascunhos locais, arquivos na nuvem, links publicados, login com o Google, dados de uso e pagamentos do Pro.",
       "imageAlt": "Política de privacidade do Fanzines"
     },
-    "tag": "Atualizada · 12 de dezembro de 2026",
+    "tag": "Atualizada · 13 de dezembro de 2026",
     "title": "Política de\nprivacidade.",
     "lede": "Você pode criar e exportar um fanzine sem conta. Veja o que fica no seu dispositivo, o que guardamos na nuvem e o que os leitores podem ver.",
     "summaryTitle": "Em resumo",
@@ -51,19 +51,20 @@
       },
       "cookies": {
         "title": "Cookies e armazenamento do navegador",
-        "p1": "Usamos estes cookies para login, segurança e preferências.",
+        "p1": "Usamos cookies para login, segurança, preferências e análise de uso.",
         "items": {
           "session": "adonis-session: cookie de sessão HTTP-only (expira após 2 horas de inatividade) para manter sua sessão ativa.",
           "xsrf": "XSRF-TOKEN: cookie técnico usado para proteger formulários e requisições contra ataques CSRF.",
-          "lastLogin": "last_login_method: cookie com validade de 90 dias que lembra que você entrou com o Google para destacar essa opção na sua próxima visita."
+          "lastLogin": "last_login_method: cookie com validade de 90 dias que lembra que você entrou com o Google para destacar essa opção na sua próxima visita.",
+          "posthog": "Quando a análise de uso está ativa, o PostHog salva um cookie cujo nome segue o padrão ph_*_posthog para reconhecer este navegador em visitas futuras. O cookie expira 365 dias após a última atualização."
         },
-        "p2": "O armazenamento local registra o identificador da conta ativa ou o modo visitante para detectar mudanças de conta entre abas. Os rascunhos locais não têm prazo de validade. Recomeçar, substituir um rascunho ou salvá-lo na nuvem pode remover a cópia local. Você pode limpar os dados do site no navegador. Também guardamos páginas, fontes e arquivos para uso offline. Uma cópia separada no IndexedDB, vinculada à aba pelo armazenamento de sessão, permite retomar um salvamento, uma publicação ou um remix. Ao recuperá-la, descartamos cópias com mais de duas horas."
+        "p2": "O armazenamento local registra o identificador da conta ativa ou o modo visitante para detectar mudanças de conta entre abas. Quando ativo, o PostHog também salva identificadores de análise de uso no armazenamento local. Os rascunhos locais não têm prazo de validade. Recomeçar, substituir um rascunho ou salvá-lo na nuvem pode remover a cópia local. Você pode limpar os dados do site no navegador. Também guardamos páginas, fontes e arquivos para uso offline. Uma cópia separada no IndexedDB, vinculada à aba pelo armazenamento de sessão, permite retomar um salvamento, uma publicação ou um remix. Ao recuperá-la, descartamos cópias com mais de duas horas."
       },
       "services": {
         "title": "Métricas, erros e serviços de terceiros",
         "p1": "Usamos estes serviços para manter o Fanzines, gerenciar pagamentos e detectar problemas.",
         "items": {
-          "posthog": "Quando ativado, o PostHog recebe visualizações de páginas, dados do dispositivo e navegador e eventos como exportações, salvamentos na nuvem, publicações, logins e início de compras. Erros, logs e rastros ajudam a corrigir falhas. Usamos um ID interno quando você está conectado. A análise no navegador usa apenas a memória, sem gravação de sessões nem captura automática de cliques. Se você enviar uma mensagem pelo formulário em /support, também enviamos ao PostHog Support sua mensagem, o assunto escolhido, o idioma, seu e-mail, seu nome se informado e seu ID interno de conta caso esteja conectado, para acompanhar o atendimento e responder por e-mail.",
+          "posthog": "Quando ativado, o PostHog recebe visualizações de páginas, dados do dispositivo e navegador e eventos como exportações, salvamentos na nuvem, publicações, logins e início de compras. Erros, logs e rastros ajudam a corrigir falhas. Usamos um ID interno quando você está conectado. O PostHog salva identificadores em um cookie e no armazenamento local para reconhecer este navegador em visitas futuras. A gravação de sessões e a captura automática de cliques estão desativadas. Se você enviar uma mensagem pelo formulário em /support, também enviamos ao PostHog Support sua mensagem, o assunto escolhido, o idioma, seu e-mail, seu nome se informado e seu ID interno de conta caso esteja conectado, para acompanhar o atendimento e responder por e-mail.",
           "google": "O Google verifica sua identidade quando você escolhe “Continuar com o Google”.",
           "fonts": "Seu navegador pode solicitar fontes ao Google Fonts ao exibir modelos ou fanzines.",
           "polar": "Na compra do Pro, enviamos ao Polar o ID da conta, e-mail, nome se disponível, idioma, plano, preço e moeda. Quando os preços regionais estão ativos, usamos o país estimado pela Cloudflare para definir o preço e enviamos seu endereço IP ao Polar, se disponível, para preencher o país de cobrança. O Polar gerencia pagamentos e faturas. Para administrar o acesso, guardamos IDs de cliente, pedido ou assinatura, eventos de cobrança, status do plano e datas de renovação ou término."

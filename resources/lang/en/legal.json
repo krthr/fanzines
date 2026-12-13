@@ -15,7 +15,7 @@
       "description": "How Fanzines handles local drafts, cloud saves, published links, Google sign-in, analytics and Pro billing.",
       "imageAlt": "Fanzines Privacy Policy"
     },
-    "tag": "Updated · December 12, 2026",
+    "tag": "Updated · December 13, 2026",
     "title": "Privacy\npolicy.",
     "lede": "You can make and export a zine without an account. Here’s what stays on your device, what we store when you save online and what readers can see.",
     "summaryTitle": "At a glance",
@@ -51,19 +51,20 @@
       },
       "cookies": {
         "title": "Cookies and browser storage",
-        "p1": "We use these cookies for sign-in, security and preferences.",
+        "p1": "We use cookies for sign-in, security, preferences and analytics.",
         "items": {
           "session": "adonis-session: an HTTP-only session cookie (expires after 2 hours of inactivity) to keep you signed in.",
           "xsrf": "XSRF-TOKEN: a technical cookie used to protect forms and requests against CSRF.",
-          "lastLogin": "last_login_method: a 90-day cookie that remembers you signed in with Google so we can highlight that option on your next visit."
+          "lastLogin": "last_login_method: a 90-day cookie that remembers you signed in with Google so we can highlight that option on your next visit.",
+          "posthog": "When analytics are enabled, PostHog sets a cookie whose name follows the pattern ph_*_posthog to recognize this browser across visits. The cookie expires 365 days after it was last set."
         },
-        "p2": "Local storage records the active account ID or guest status to detect account changes across tabs. Local drafts have no fixed expiry. Starting over, replacing a draft or saving it to the cloud can remove the local copy. You can clear site data in your browser. We also cache pages, fonts and files for offline use. A separate IndexedDB copy linked to the tab via session storage lets you resume a save, publication or remix. We discard it if it’s over two hours old when retrieved."
+        "p2": "Local storage records the active account ID or guest status to detect account changes across tabs. PostHog also saves analytics identifiers in local storage when enabled. Local drafts have no fixed expiry. Starting over, replacing a draft or saving it to the cloud can remove the local copy. You can clear site data in your browser. We also cache pages, fonts and files for offline use. A separate IndexedDB copy linked to the tab via session storage lets you resume a save, publication or remix. We discard it if it’s over two hours old when retrieved."
       },
       "services": {
         "title": "Analytics, errors, and third-party services",
         "p1": "We use these services to run Fanzines, manage payments and diagnose problems.",
         "items": {
-          "posthog": "When enabled, PostHog receives page views, device and browser details, and events such as exports, cloud saves, publishing, sign-ins and checkout. Errors, logs and traces help us fix problems. We use an internal account ID for signed-in activity. Browser analytics use memory only, with session recording and automatic click capture disabled. If you submit the support form on /support, we also send PostHog Support your message, chosen topic, language, email address, optional name, and your internal account ID if signed in so we can track and reply by email.",
+          "posthog": "When enabled, PostHog receives page views, device and browser details, and events such as exports, cloud saves, publishing, sign-ins and checkout. Errors, logs and traces help us fix problems. We use an internal account ID for signed-in activity. PostHog stores identifiers in a cookie and local storage to recognize this browser across visits. Session recording and automatic click capture are disabled. If you submit the support form on /support, we also send PostHog Support your message, chosen topic, language, email address, optional name, and your internal account ID if signed in so we can track and reply by email.",
           "google": "Google verifies your identity when you choose “Continue with Google”.",
           "fonts": "Your browser may request fonts from Google Fonts when displaying templates or zines.",
           "polar": "For Pro checkout, we send Polar your account ID, email, name if available, language, plan, price and currency. When regional pricing is enabled, we use Cloudflare’s estimate of your country to set the price and send your IP address to Polar when available to prefill the billing country. Polar handles payments and invoices. We store customer, order or subscription IDs, billing events, plan status and renewal or end dates to manage access."

@@ -15,7 +15,7 @@
       "description": "Comment Fanzines traite vos brouillons locaux, sauvegardes en ligne, liens publiés, données de connexion Google, statistiques et paiements Pro.",
       "imageAlt": "Politique de confidentialité de Fanzines"
     },
-    "tag": "Mise à jour · 12 décembre 2026",
+    "tag": "Mise à jour · 13 décembre 2026",
     "title": "Politique de\nconfidentialité.",
     "lede": "Vous pouvez créer et exporter un fanzine sans compte. Voici ce qui reste sur votre appareil, ce que nous enregistrons en ligne et ce que vos lecteurs peuvent voir.",
     "summaryTitle": "En bref",
@@ -51,19 +51,20 @@
       },
       "cookies": {
         "title": "Cookies et stockage dans le navigateur",
-        "p1": "Ces cookies servent à la connexion, à la sécurité et à vos préférences.",
+        "p1": "Nous utilisons des cookies pour la connexion, la sécurité, vos préférences et la mesure d’audience.",
         "items": {
           "session": "adonis-session : cookie de session HTTP-only (expire après 2 heures d'inactivité) pour maintenir votre session active.",
           "xsrf": "XSRF-TOKEN : cookie technique utilisé pour protéger les formulaires et requêtes contre les attaques CSRF.",
-          "lastLogin": "last_login_method : cookie valable 90 jours qui mémorise que vous vous êtes connecté avec Google afin de mettre cette option en évidence lors de votre prochaine visite."
+          "lastLogin": "last_login_method : cookie valable 90 jours qui mémorise que vous vous êtes connecté avec Google afin de mettre cette option en évidence lors de votre prochaine visite.",
+          "posthog": "Lorsque la mesure d’audience est activée, PostHog dépose un cookie dont le nom suit le modèle ph_*_posthog pour reconnaître ce navigateur lors de vos prochaines visites. Ce cookie expire 365 jours après sa dernière mise à jour."
         },
-        "p2": "Le stockage local conserve l’identifiant du compte actif ou le statut invité pour détecter les changements de compte entre les onglets. Les brouillons locaux n’expirent pas. Recommencer, remplacer un brouillon ou l’enregistrer dans le cloud peut supprimer la copie locale. Vous pouvez effacer les données du site dans votre navigateur. Nous mettons aussi en cache des pages, polices et fichiers hors ligne. Une copie distincte dans IndexedDB, liée à l’onglet par le stockage de session, permet de reprendre une sauvegarde, une publication ou un remix. Nous l’écartons si elle a plus de deux heures à la lecture."
+        "p2": "Le stockage local conserve l’identifiant du compte actif ou le statut invité pour détecter les changements de compte entre les onglets. Lorsqu’il est activé, PostHog enregistre aussi des identifiants de mesure d’audience dans le stockage local. Les brouillons locaux n’expirent pas. Recommencer, remplacer un brouillon ou l’enregistrer dans le cloud peut supprimer la copie locale. Vous pouvez effacer les données du site dans votre navigateur. Nous mettons aussi en cache des pages, polices et fichiers hors ligne. Une copie distincte dans IndexedDB, liée à l’onglet par le stockage de session, permet de reprendre une sauvegarde, une publication ou un remix. Nous l’écartons si elle a plus de deux heures à la lecture."
       },
       "services": {
         "title": "Statistiques, erreurs et services tiers",
         "p1": "Ces services nous aident à faire fonctionner Fanzines, à gérer les paiements et à détecter les problèmes.",
         "items": {
-          "posthog": "Lorsqu’il est activé, PostHog reçoit les pages vues, des informations sur l’appareil et le navigateur et des événements comme les exports, sauvegardes en ligne, publications, connexions et débuts d’achat. Les erreurs, journaux et traces nous aident à corriger les problèmes. Un identifiant interne relie l’activité au compte connecté. L’analyse dans le navigateur utilise uniquement la mémoire, sans enregistrement de session ni collecte automatique des clics. Si vous envoyez un message depuis le formulaire /support, nous transmettons également à PostHog Support votre message, le sujet choisi, la langue, votre adresse e-mail, votre nom s’il est indiqué et votre identifiant de compte interne si vous êtes connecté afin de suivre la demande et vous répondre par e-mail.",
+          "posthog": "Lorsqu’il est activé, PostHog reçoit les pages vues, des informations sur l’appareil et le navigateur et des événements comme les exports, sauvegardes en ligne, publications, connexions et débuts d’achat. Les erreurs, journaux et traces nous aident à corriger les problèmes. Un identifiant interne relie l’activité au compte connecté. PostHog conserve des identifiants dans un cookie et dans le stockage local pour reconnaître ce navigateur lors de vos prochaines visites. L’enregistrement des sessions et la collecte automatique des clics sont désactivés. Si vous envoyez un message depuis le formulaire /support, nous transmettons également à PostHog Support votre message, le sujet choisi, la langue, votre adresse e-mail, votre nom s’il est indiqué et votre identifiant de compte interne si vous êtes connecté afin de suivre la demande et vous répondre par e-mail.",
           "google": "Google vérifie votre identité lorsque vous choisissez « Continuer avec Google ».",
           "fonts": "Votre navigateur peut demander des polices à Google Fonts pour afficher des modèles ou des fanzines.",
           "polar": "Pour l’achat de Pro, nous envoyons à Polar votre identifiant de compte, votre e-mail, votre nom si disponible, votre langue, l’offre choisie, le prix et la devise. Lorsque la tarification régionale est activée, nous utilisons le pays estimé par Cloudflare pour fixer le prix et transmettons votre adresse IP à Polar, si elle est disponible, pour préremplir le pays de facturation. Polar gère les paiements et les factures. Pour gérer vos accès, nous conservons les identifiants de client, de commande ou d’abonnement, les événements de facturation, le statut de l’offre et les dates de renouvellement ou de fin."

@@ -15,7 +15,7 @@
       "description": "Cómo trata Fanzines tus borradores locales, archivos en la nube, enlaces publicados, acceso con Google, datos de uso y pagos de Pro.",
       "imageAlt": "Política de privacidad de Fanzines"
     },
-    "tag": "Actualizada · 12 de diciembre de 2026",
+    "tag": "Actualizada · 13 de diciembre de 2026",
     "title": "Política de\nprivacidad.",
     "lede": "Puedes crear y exportar un fanzine sin cuenta. Aquí te contamos qué se queda en tu dispositivo, qué guardamos en la nube y qué pueden ver tus lectores.",
     "summaryTitle": "En resumen",
@@ -51,19 +51,20 @@
       },
       "cookies": {
         "title": "Cookies y almacenamiento del navegador",
-        "p1": "Usamos estas cookies para el acceso, la seguridad y tus preferencias.",
+        "p1": "Usamos cookies para el acceso, la seguridad, tus preferencias y la analítica.",
         "items": {
           "session": "adonis-session: cookie de sesión HTTP-only (expira tras 2 horas de inactividad) para mantener tu sesión iniciada.",
           "xsrf": "XSRF-TOKEN: cookie técnica usada para proteger los formularios y peticiones frente a ataques CSRF.",
-          "lastLogin": "last_login_method: cookie con una vigencia de 90 días que recuerda que entraste con Google para mostrarte ese método destacado en tu próxima visita."
+          "lastLogin": "last_login_method: cookie con una vigencia de 90 días que recuerda que entraste con Google para mostrarte ese método destacado en tu próxima visita.",
+          "posthog": "Cuando la analítica está activa, PostHog guarda una cookie cuyo nombre sigue el formato ph_*_posthog para reconocer este navegador en futuras visitas. La cookie caduca 365 días después de su última actualización."
         },
-        "p2": "El almacenamiento local registra el identificador de la cuenta activa o el estado de invitado para detectar cambios de cuenta entre pestañas. Los borradores locales no tienen fecha de caducidad. Empezar de nuevo, reemplazar un borrador o guardarlo en la nube puede eliminar la copia local. Puedes borrar los datos del sitio en el navegador. También guardamos páginas, fuentes y archivos para usarlos sin conexión. Una copia aparte en IndexedDB, vinculada a la pestaña mediante el almacenamiento de sesión, permite retomar un guardado, una publicación o una remezcla. Al recuperarla, la descartamos si han pasado más de dos horas."
+        "p2": "El almacenamiento local registra el identificador de la cuenta activa o el estado de invitado para detectar cambios de cuenta entre pestañas. Cuando está activo, PostHog también guarda identificadores de analítica en el almacenamiento local. Los borradores locales no tienen fecha de caducidad. Empezar de nuevo, reemplazar un borrador o guardarlo en la nube puede eliminar la copia local. Puedes borrar los datos del sitio en el navegador. También guardamos páginas, fuentes y archivos para usarlos sin conexión. Una copia aparte en IndexedDB, vinculada a la pestaña mediante el almacenamiento de sesión, permite retomar un guardado, una publicación o una remezcla. Al recuperarla, la descartamos si han pasado más de dos horas."
       },
       "services": {
         "title": "Analítica, errores y servicios de terceros",
         "p1": "Usamos estos servicios para operar Fanzines, gestionar pagos y detectar problemas.",
         "items": {
-          "posthog": "Cuando está activo, PostHog recibe visitas, datos del dispositivo y navegador y eventos como exportaciones, guardados en la nube, publicaciones, accesos e inicios de compra. Los errores, registros y trazas nos ayudan a corregir fallos. Usamos un identificador interno si inicias sesión. La analítica del navegador solo usa memoria, sin grabar sesiones ni capturar clics automáticamente. Si envías el formulario de /support, también enviamos a PostHog Support tu mensaje, el tema elegido, el idioma, tu correo, tu nombre si lo indicas y tu identificador interno de cuenta si iniciaste sesión para hacer seguimiento y responderte por correo.",
+          "posthog": "Cuando está activo, PostHog recibe visitas, datos del dispositivo y navegador y eventos como exportaciones, guardados en la nube, publicaciones, accesos e inicios de compra. Los errores, registros y trazas nos ayudan a corregir fallos. Usamos un identificador interno si inicias sesión. PostHog guarda identificadores en una cookie y en el almacenamiento local para reconocer este navegador en futuras visitas. La grabación de sesiones y la captura automática de clics están desactivadas. Si envías el formulario de /support, también enviamos a PostHog Support tu mensaje, el tema elegido, el idioma, tu correo, tu nombre si lo indicas y tu identificador interno de cuenta si iniciaste sesión para hacer seguimiento y responderte por correo.",
           "google": "Google verifica tu identidad cuando eliges «Continuar con Google».",
           "fonts": "Tu navegador puede solicitar fuentes a Google Fonts al mostrar plantillas o fanzines.",
           "polar": "Para contratar Pro enviamos a Polar tu identificador de cuenta, correo, nombre si está disponible, idioma, plan, precio y moneda. Cuando los precios regionales están activos, usamos el país que estima Cloudflare para fijar el precio. Si disponemos de tu dirección IP, la enviamos a Polar para que complete el país de facturación. Polar gestiona pagos y facturas. Para gestionar el acceso guardamos identificadores de cliente, pedido o suscripción, eventos de facturación, estado del plan y fechas de renovación o vencimiento."
