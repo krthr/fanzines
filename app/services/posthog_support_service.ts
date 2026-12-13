@@ -1,99 +1,86 @@
-import string from '@adonisjs/core/helpers/string'
+import encryption from '@adonisjs/core/services/encryption'
 import logger from '@adonisjs/core/services/logger'
 import posthogConfig from '#config/posthog'
 import { SUPPORT_TOPIC_LABELS } from '#values/support'
-import type {
-  CachedConversationsToken,
-  SupportMessageSubmission,
-  SupportTicketResult,
-} from '../../types/support.js'
+import type { SupportMessageSubmission } from '../../types/support.js'
 
 const REQUEST_TIMEOUT_MS = 10_000
-const REMOTE_CONFIG_CACHE_TTL_MS = 5 * 60 * 1000
 
 export default class PosthogSupportService {
-  static #cachedToken: CachedConversationsToken | null = null
-
-  static clearTokenCache() {
-    PosthogSupportService.#cachedToken = null
-  }
-
   isConfigured(): boolean {
-    if (!posthogConfig.host) {
-      return false
-    }
-
-    return Boolean(posthogConfig.conversationsToken || posthogConfig.projectToken)
+    const { uiHost, projectId, supportApiKey, supportEmailConfigId } = posthogConfig
+    return Boolean(
+      uiHost.startsWith('https://') &&
+      /^[1-9]\d*$/.test(projectId) &&
+      supportApiKey?.release().trim() &&
+      supportEmailConfigId
+    )
   }
 
-  async submitMessage(input: SupportMessageSubmission): Promise<SupportTicketResult | null> {
+  async submitMessage(input: SupportMessageSubmission): Promise<string | null> {
     if (!this.isConfigured()) {
       return null
     }
 
-    const token = await this.#resolveConversationsToken()
-    if (!token) {
+    // Compose emails the recipient immediately. Keep free text in a private note only.
+    // Distinguish different requests while allowing PostHog to deduplicate identical retries.
+    const reference = encryption.blindIndex(JSON.stringify(input), 'support-ticket').slice(0, 12)
+    const ticket = await this.#post('compose/', {
+      recipient_email: input.email,
+      recipient_distinct_id: input.userId?.toString() ?? `support_${reference}`,
+      email_config_id: posthogConfig.supportEmailConfigId,
+      email_subject: `${input.subject} [${reference}]`,
+      message: input.acknowledgement,
+      tags: ['support-form', input.topic],
+    })
+    if (!ticket) {
       return null
     }
 
-    const endpoint = `${posthogConfig.host.replace(/\/+$/, '')}/api/conversations/v1/widget/message`
-    const payload = {
-      widget_session_id: string.uuid(),
-      distinct_id: input.userId !== undefined ? String(input.userId) : `support_${string.uuid()}`,
+    const note = await this.#post(`${ticket.id}/notes/`, {
       message: this.#formatMessage(input),
-      traits: {
-        name: input.name || null,
-        email: input.email,
-      },
-      ticket_id: null,
-      session_context: {
-        current_url: input.pageUrl,
-      },
+    })
+    if (note?.is_private !== true) {
+      logger.warn({ ticketId: ticket.id }, 'PostHog Support could not confirm the private note')
+      return null
     }
 
-    let response: Response
+    return ticket.id
+  }
+
+  async #post(path: string, payload: Record<string, unknown>) {
+    const { uiHost, projectId, supportApiKey } = posthogConfig
+    const endpoint = `${uiHost}/api/projects/${projectId}/conversations/tickets/${path}`
     try {
-      response = await fetch(endpoint, {
+      const response = await fetch(endpoint, {
         method: 'POST',
         headers: {
           'Content-Type': 'application/json',
           'Accept': 'application/json',
-          'X-Conversations-Token': token,
+          'Authorization': `Bearer ${supportApiKey!.release().trim()}`,
         },
         body: JSON.stringify(payload),
+        redirect: 'error',
         signal: AbortSignal.timeout(REQUEST_TIMEOUT_MS),
       })
-    } catch (error) {
-      logger.warn({ err: error }, 'PostHog Support message request failed')
-      return null
-    }
-
-    if (response.status !== 200 && response.status !== 201) {
-      logger.warn(
-        { status: response.status, topic: input.topic },
-        'PostHog Support rejected support message'
-      )
-      if (response.status === 401 || response.status === 403) {
-        PosthogSupportService.clearTokenCache()
+      if (response.status !== 200 && response.status !== 201) {
+        logger.warn({ status: response.status, path }, 'PostHog Support rejected the request')
+        return null
       }
-      return null
-    }
 
-    const rawBody = await response.json().catch(() => null)
-    if (!rawBody || typeof rawBody !== 'object' || Array.isArray(rawBody)) {
-      logger.warn('PostHog Support returned an unexpected response payload')
-      return null
-    }
+      const body = (await response.json()) as { id?: unknown; is_private?: unknown } | null
+      if (
+        typeof body?.id !== 'string' ||
+        !/^[a-f\d]{8}(-[a-f\d]{4}){3}-[a-f\d]{12}$/i.test(body.id)
+      ) {
+        logger.warn({ path }, 'PostHog Support returned an invalid ID')
+        return null
+      }
 
-    const body = rawBody as Record<string, unknown>
-    if (typeof body.ticket_id !== 'string') {
-      logger.warn('PostHog Support returned an unexpected response payload')
+      return { id: body.id, is_private: body.is_private }
+    } catch {
+      logger.warn({ path }, 'PostHog Support request failed')
       return null
-    }
-
-    return {
-      ticketId: body.ticket_id,
-      messageId: typeof body.message_id === 'string' ? body.message_id : null,
     }
   }
 
@@ -103,69 +90,10 @@ export default class PosthogSupportService {
       metadata.push(`From: ${input.source}`)
     }
     metadata.push(input.userId !== undefined ? 'Account: signed-in' : 'Account: guest')
+    if (input.name) {
+      metadata.push(`Name: ${input.name}`)
+    }
 
     return `[${metadata.join(' | ')}]\n\n${input.message}`
-  }
-
-  async #resolveConversationsToken(): Promise<string | null> {
-    if (posthogConfig.conversationsToken) {
-      return posthogConfig.conversationsToken
-    }
-
-    const projectToken = posthogConfig.projectToken
-    const assetsBase = (posthogConfig.assetsHost || posthogConfig.host).replace(/\/+$/, '')
-    if (!projectToken || !assetsBase) {
-      return null
-    }
-
-    const cacheKey = `${projectToken}|${assetsBase}`
-    const cached = PosthogSupportService.#cachedToken
-    if (cached && cached.cacheKey === cacheKey && cached.expiresAt > Date.now()) {
-      return cached.token
-    }
-
-    let response: Response
-    try {
-      response = await fetch(`${assetsBase}/array/${encodeURIComponent(projectToken)}/config`, {
-        method: 'GET',
-        headers: {
-          Accept: 'application/json',
-        },
-        signal: AbortSignal.timeout(REQUEST_TIMEOUT_MS),
-      })
-    } catch (error) {
-      logger.warn({ err: error }, 'PostHog Support remote config fetch failed')
-      return null
-    }
-
-    if (!response.ok) {
-      logger.warn({ status: response.status }, 'PostHog Support remote config returned an error')
-      return null
-    }
-
-    const body = await response.json().catch(() => null)
-    const conversations =
-      body && typeof body === 'object' ? (body as Record<string, unknown>).conversations : null
-    if (
-      !conversations ||
-      typeof conversations !== 'object' ||
-      (conversations as Record<string, unknown>).enabled !== true ||
-      typeof (conversations as Record<string, unknown>).token !== 'string'
-    ) {
-      return null
-    }
-
-    const token = ((conversations as Record<string, unknown>).token as string).trim()
-    if (!token) {
-      return null
-    }
-
-    PosthogSupportService.#cachedToken = {
-      cacheKey,
-      token,
-      expiresAt: Date.now() + REMOTE_CONFIG_CACHE_TTL_MS,
-    }
-
-    return token
   }
 }

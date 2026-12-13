@@ -93,9 +93,10 @@ All server-side variables are validated at startup in [`start/env.ts`](start/env
 | `GOOGLE_CLIENT_SECRET` | Yes | `placeholder` | Google OAuth client secret |
 | `POSTHOG_PROJECT_TOKEN` | No | *(empty)* | Optional PostHog project token (`phc_...`); enables client/server analytics, error tracking, and PostHog OTLP export |
 | `POSTHOG_HOST` | No | *(empty)* | Optional PostHog ingestion host (e.g. `https://us.i.posthog.com` or `https://eu.i.posthog.com`) |
-| `POSTHOG_CONVERSATIONS_TOKEN` | No | *(empty)* | Optional PostHog Support widget token for `/support`; when omitted, discovered from PostHog remote config when Support is enabled |
+| `POSTHOG_SUPPORT_API_KEY` | No | *(empty)* | Server-only personal API key scoped to `ticket:write` for the support project |
+| `POSTHOG_SUPPORT_EMAIL_CONFIG_ID` | No | *(empty)* | ID of the verified sender in PostHog Support → Settings → Email channel |
 | `POSTHOG_API_KEY` | No | *(empty)* | Build-time PostHog personal API key (`error_tracking:write`) for uploading Vite source maps |
-| `POSTHOG_PROJECT_ID` | No | *(empty)* | Build-time PostHog project ID paired with `POSTHOG_API_KEY` for Vite source map uploads |
+| `POSTHOG_PROJECT_ID` | No | *(empty)* | Numeric project ID for the support form at runtime and Vite source map uploads at build time |
 | `OTEL_SAMPLING_RATIO` | No | `1` | OpenTelemetry trace sampling ratio (`0` to `1`) |
 | `OTEL_POSTHOG_METRICS_ENABLED` | No | `false` | Set to `true` to also export OpenTelemetry metrics to PostHog |
 | `OTEL_EXPORTER_OTLP_ENDPOINT` | No | *(empty)* | Optional custom OTLP collector endpoint (overrides PostHog OTLP export) |
@@ -119,7 +120,7 @@ Edit [the Pro catalog](resources/pricing/pro.json) to set both the Pro page and 
 ### Observability & PostHog
 
 - **Analytics & error tracking**: When `POSTHOG_PROJECT_TOKEN` and `POSTHOG_HOST` are set, the browser SDK uses `localStorage+cookie` persistence and sends requests through `/ingest`. The server also sends analytics and exceptions to PostHog.
-- **Support page (`/support`)**: Localized troubleshooting FAQs and a native inline support form submit tickets server-side to PostHog Support (`/api/conversations/v1/widget/message`), keeping the floating chat widget disabled across the entire app (`disable_conversations: true`) and avoiding ad-blocker or browser-storage issues. When `POSTHOG_CONVERSATIONS_TOKEN` is not explicitly set, the server reads the Support widget token from PostHog's public remote config. Only the user's explicit message, chosen topic, language, email address, optional name, safe entry-point source (`editor`, `pro`, `footer`), and internal account ID (if signed in) are sent — never draft content, titles, or private URLs. A direct `info@fanzines.app` fallback is always available if PostHog Support is disabled or unreachable.
+- The [support form](#support-email) opens PostHog email tickets. The floating chat widget stays disabled.
 - **OpenTelemetry (`@adonisjs/otel`)**: Server-side traces and Pino logs are exported via OTLP to PostHog (`/i/v1/traces` and `/i/v1/logs`) when `POSTHOG_PROJECT_TOKEN` is configured. Set `OTEL_POSTHOG_METRICS_ENABLED=true` to also export metrics, or set `OTEL_EXPORTER_OTLP_ENDPOINT` to send telemetry to a custom OTLP collector instead.
 - **Production Vite source maps (optional)**. In Coolify or Docker Compose, set `POSTHOG_PROJECT_ID` and `POSTHOG_API_KEY` (a personal key with `error_tracking:write`) in the build environment. Compose passes the key as a BuildKit secret and forwards the project ID and optional `POSTHOG_HOST` as build arguments. If either the key or project ID is missing, Vite skips source maps.
 
@@ -134,6 +135,16 @@ Edit [the Pro catalog](resources/pricing/pro.json) to set both the Pro page and 
     --build-arg APP_VERSION=1.0.0 \
     .
   ```
+
+### Support email
+
+1. In the [PostHog Support email channel](https://posthog.com/docs/support/email), connect the sending address, verify the domain and configure inbound forwarding so replies reach the same ticket.
+2. Set `POSTHOG_HOST` (for example `https://us.i.posthog.com`), `POSTHOG_PROJECT_ID`, `POSTHOG_SUPPORT_EMAIL_CONFIG_ID` and `POSTHOG_SUPPORT_API_KEY` in the server runtime. Use a dedicated project-scoped personal key with `ticket:write`. Keep it out of the browser and the image build. The previous widget token can be removed.
+3. After deployment, submit a test request to a mailbox you control. Check that the ticket is in the email channel, the original text is a private note, a public panel reply arrives by email and replying to that email updates the same ticket. Existing widget tickets keep their original channel.
+
+The [Compose API](https://posthog.com/docs/api/conversations-3) immediately sends a localized acknowledgment to the entered address. Only the selected topic and an opaque request reference appear in the subject. The server attaches the message, optional name, topic, locale, entry point and sign-in status as a [private note](https://posthog.com/docs/api/conversations-2). Signed-in requests use the account ID for the PostHog identity. Guests use a pseudonymous reference. The form never attaches draft data or private URLs.
+
+The form shows success only after both requests succeed. If the note fails, the acknowledgment may already have arrived. The form preserves the message and offers direct email to `info@fanzines.app`. Missing settings also show the direct email option. Requests are limited to five per 15 minutes per account or guest IP and independently per recipient address.
 
 ### Creator analytics
 

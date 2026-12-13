@@ -1,8 +1,8 @@
 import { inject } from '@adonisjs/core'
 import type { HttpContext } from '@adonisjs/core/http'
-import { urlFor } from '@adonisjs/core/services/url_builder'
+import encryption from '@adonisjs/core/services/encryption'
+import limiter from '@adonisjs/limiter/services/main'
 import PosthogSupportService from '#services/posthog_support_service'
-import env from '#start/env'
 import { createSupportMessageValidator } from '#validators/support_message'
 import { DEFAULT_LOCALE, LOCALE_BY_CODE, type AppLocale } from '#values/locales'
 import {
@@ -11,6 +11,8 @@ import {
   type SupportSource,
   type SupportTopic,
 } from '#values/support'
+
+const recipientLimiter = limiter.use({ requests: 5, duration: '15 minutes' })
 
 @inject()
 export default class SupportMessagesController {
@@ -57,15 +59,8 @@ export default class SupportMessagesController {
       return response.redirect().toRoute('localized.support_messages.create', { locale })
     }
 
-    const qs = {
-      topic: payload.topic,
-      ...(payload.from ? { from: payload.from } : {}),
-    }
-    const supportPath =
-      locale === DEFAULT_LOCALE
-        ? urlFor('support_messages.create', [], { qs })
-        : urlFor('localized.support_messages.create', { locale }, { qs })
-    const pageUrl = new URL(supportPath, env.get('APP_URL')).toString()
+    const recipient = encryption.blindIndex(payload.email.toLowerCase(), 'support-recipient')
+    await recipientLimiter.consume(`support_recipient_${recipient}`)
 
     const ticket = await this.#support.submitMessage({
       topic: payload.topic,
@@ -75,7 +70,10 @@ export default class SupportMessagesController {
       locale,
       source: payload.from,
       userId: auth.user?.id,
-      pageUrl,
+      subject: i18n.t('support.mailto.subject', {
+        topic: i18n.t(`support.form.fields.topic.options.${payload.topic}`),
+      }),
+      acknowledgement: i18n.t('support.acknowledgement'),
     })
 
     if (!ticket) {

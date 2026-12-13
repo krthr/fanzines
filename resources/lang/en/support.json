@@ -105,6 +105,7 @@
       "privacy": "Avoid pasting private draft content or unlisted links you prefer to keep private."
     }
   },
+  "acknowledgement": "A Fanzines support request was opened with this email address. You can reply to this email to add details. If you didn’t submit a request, you can ignore this email.",
   "mailto": {
     "subject": "Fanzines Support · {topic}"
   }

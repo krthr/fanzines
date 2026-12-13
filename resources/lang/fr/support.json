@@ -105,6 +105,7 @@
       "privacy": "Évitez de coller des brouillons privés ou des liens non répertoriés que vous souhaitez garder discrets."
     }
   },
+  "acknowledgement": "Une demande d’assistance Fanzines a été ouverte avec cette adresse e-mail. Vous pouvez répondre à cet e-mail pour ajouter des précisions. Si vous n’êtes pas à l’origine de la demande, vous pouvez ignorer ce message.",
   "mailto": {
     "subject": "Support Fanzines · {topic}"
   }

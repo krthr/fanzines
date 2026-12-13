@@ -10,7 +10,7 @@ const hasCustomOtlp = Boolean(env.get('OTEL_EXPORTER_OTLP_ENDPOINT')?.trim())
 const metricsEnabled = Boolean(env.get('OTEL_POSTHOG_METRICS_ENABLED'))
 
 const ignoredPosthogOrigins = new Set<string>()
-for (const candidate of [posthogConfig.host, posthogConfig.assetsHost]) {
+for (const candidate of [posthogConfig.host, posthogConfig.assetsHost, posthogConfig.uiHost]) {
   if (!candidate) {
     continue
   }

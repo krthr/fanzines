@@ -9,16 +9,6 @@ export interface SupportMessageSubmission {
   locale: AppLocale
   source?: SupportSource
   userId?: number
-  pageUrl: string
-}
-
-export interface SupportTicketResult {
-  ticketId: string
-  messageId: string | null
-}
-
-export interface CachedConversationsToken {
-  cacheKey: string
-  token: string
-  expiresAt: number
+  subject: string
+  acknowledgement: string
 }
