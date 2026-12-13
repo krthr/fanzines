@@ -54,8 +54,8 @@ export default await Env.create(new URL('../', import.meta.url), {
     format: 'url',
     tld: false,
   }),
-  R2_BUCKET: (key, value) => r2String(key, value?.trim()),
-  R2_ACCESS_KEY_ID: (key, value) => r2String(key, value?.trim()),
+  R2_BUCKET: r2String,
+  R2_ACCESS_KEY_ID: r2String,
   R2_SECRET_ACCESS_KEY: Env.schema.secret.optionalWhen(() => process.env.DRIVE_DISK !== 'r2'),
 
   /*
