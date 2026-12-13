@@ -85,8 +85,12 @@ All server-side variables are validated at startup in [`start/env.ts`](start/env
 | `APP_URL` | Yes | `http://localhost:3333` | Public base URL (used for OAuth callback URLs) |
 | `SESSION_DRIVER` | Yes | `cookie` | `cookie`, `memory`, or `database` |
 | `DB_DATABASE` | Yes | `./tmp/db.sqlite3` | Path to the SQLite database file |
-| `DRIVE_DISK` | Yes | `fs` | AdonisJS Drive disk |
-| `DRIVE_LOCATION` | No | `./storage` | Local directory for stored uploads |
+| `DRIVE_DISK` | Yes | `fs` | Use `fs` for local storage or `r2` for a private Cloudflare R2 bucket |
+| `DRIVE_LOCATION` | No | `./storage` | Local uploads and source directory for the R2 migration |
+| `R2_ENDPOINT` | For R2 | `https://<account-id>.r2.cloudflarestorage.com` | S3 endpoint for the bucket's jurisdiction, without the bucket name |
+| `R2_BUCKET` | For R2 | `fanzines-assets` | Private bucket dedicated to this environment |
+| `R2_ACCESS_KEY_ID` | For R2 | *(empty)* | Bucket-scoped S3 access key ID |
+| `R2_SECRET_ACCESS_KEY` | For R2 | *(empty)* | Corresponding server-only S3 secret |
 | `TRUST_CLOUDFLARE_HEADERS` | No | `false` | Use Cloudflare country and visitor IP headers for Pro pricing and checkout. Enable only behind a trusted Cloudflare ingress. |
 | `LIMITER_STORE` | No | `database` | Rate-limiter backing store (`database` or `memory`) |
 | `GOOGLE_CLIENT_ID` | Yes | `placeholder` | Google OAuth client ID (placeholder works if not testing OAuth) |
@@ -196,6 +200,7 @@ The SDK keeps replay, autocapture and automatic surveys disabled. Capturing surv
 | `npm run format` | Format files with Prettier |
 | `npm run typecheck` | Type-check backend (`tsc`) and frontend (`vue-tsc`) |
 | `node ace migration:run` | Run pending Lucid database migrations |
+| `node ace zines:migrate-assets-to-r2` | Compare local zine files with R2. Add `--copy` to upload missing objects. |
 | `node ace db:seed` | Seed default roles and permissions |
 | `node ace users:make-admin <email>` | Grant the `admin` role to an existing user by email |
 
@@ -273,6 +278,21 @@ Supported locales are declared in [`app/values/locales.ts`](app/values/locales.t
 - `pt-br` (Brazilian Portuguese — served at `/pt-br/*`)
 
 All UI strings live in `resources/lang/<locale>/*.json`. The unit test in [`inertia/tests/i18n.spec.ts`](inertia/tests/i18n.spec.ts) enforces that every locale has the exact same set of translation keys as `es`.
+
+## Moving existing zines to Cloudflare R2
+
+Fanzines streams images through its existing routes so draft ownership, moderation and publication checks still apply. Keep the bucket private, with public access and custom domains disabled. Create [R2 S3 credentials](https://developers.cloudflare.com/r2/api/tokens/) with **Object Read & Write** scoped to this bucket. Use the jurisdiction-specific endpoint when applicable.
+
+For a new installation, set the four `R2_*` variables and `DRIVE_DISK=r2`. For an existing installation, use the following sequence.
+
+1. Configure the four `R2_*` variables and keep `DRIVE_DISK=fs`. Run the commands where the app's SQLite database and original uploads are mounted. In Docker, check `DB_DATABASE` and `DRIVE_LOCATION` against the mounted paths (`/data/db.sqlite3` and `/storage` by default).
+2. Run `node ace zines:migrate-assets-to-r2` for a read-only comparison. Pending files are expected before the first copy. Check that the counts match the intended database.
+3. Pause writes, including pruning, and wait for in-flight saves to finish. Back up SQLite and the upload volume together. Keep writes paused through verification and cutover.
+4. Run `node ace zines:migrate-assets-to-r2 --copy`. It copies missing uploads, draft covers, publication covers and social previews under their original keys. Only files recorded in the database are included. Each copy is read back and compared byte for byte. Existing objects are never overwritten. You can rerun after an interruption.
+5. Run the read-only command again. Require exit code 0, the expected verified count, and zero pending or failed files. Investigate missing or corrupt originals and conflicting objects before switching.
+6. Set `DRIVE_DISK=r2` on all app and maintenance processes and restart them. Check a private draft and a published zine before resuming writes. Keep the original volume intact.
+
+The command never changes database records or deletes files. Before writes resume, you can roll back by switching all processes back to `fs`. After writes resume, R2 receives new files and deletions exclusively. Reconcile local storage with the current database and R2 before switching back.
 
 ## Running with Docker
 
