@@ -36,11 +36,17 @@ createInertiaApp({
     let currentLocale = props.initialPage.props.locale
     let currentComponent = props.initialPage.component
 
+    // Sync before PostHog observes history changes, including same-URL logouts
+    // that skip navigate. History entries can contain stale account data.
+    router.on('beforeUpdate', ({ detail }) => {
+      const { user } = detail.page.props
+      syncZineAnalyticsUser(user ? String(user.id) : null)
+    })
+
     router.on('navigate', (event) => {
       const pageProps = event.detail.page.props
       currentLocale = pageProps.locale
       currentComponent = event.detail.page.component
-      syncZineAnalyticsUser(pageProps.user ? String(pageProps.user.id) : null)
       const active = pageProps.locales?.find((item) => item.code === currentLocale)
       if (!active) {
         return

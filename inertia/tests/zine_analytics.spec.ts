@@ -1,5 +1,5 @@
 import { test } from '@japa/runner'
-import type { PostHog } from 'posthog-js'
+import type { PostHog, PostHogConfig } from 'posthog-js'
 import {
   captureZineException,
   initZineAnalytics,
@@ -9,7 +9,9 @@ import {
 
 interface FakeBrowserPostHog {
   calls: Array<{ method: string; args: unknown[] }>
-  init: (token: string, config?: Record<string, unknown>) => unknown
+  init: (token: string, config?: Partial<PostHogConfig>) => unknown
+  get_property: (name: string) => string | undefined
+  get_distinct_id: () => string
   identify: (id: string) => void
   reset: () => void
   capture: (event: string, properties?: Record<string, unknown>) => void
@@ -18,16 +20,27 @@ interface FakeBrowserPostHog {
 
 function createFakeBrowserPostHog(): FakeBrowserPostHog {
   const calls: Array<{ method: string; args: unknown[] }> = []
+  let distinctId = 'anonymous'
   const client: FakeBrowserPostHog = {
     calls,
     init(token, config) {
       calls.push({ method: 'init', args: [token, config] })
+      config?.loaded?.(client as unknown as PostHog)
       return client
     },
+    get_property(name) {
+      if (name !== '$user_state') return undefined
+      return distinctId === 'anonymous' ? 'anonymous' : 'identified'
+    },
+    get_distinct_id() {
+      return distinctId
+    },
     identify(id) {
+      distinctId = id
       calls.push({ method: 'identify', args: [id] })
     },
     reset() {
+      distinctId = 'anonymous'
       calls.push({ method: 'reset', args: [] })
     },
     capture(event, properties) {
@@ -61,7 +74,7 @@ test.group('zineAnalyticsClient', (group) => {
     }
   })
 
-  test('does not bootstrap or reset an initially anonymous visitor', async ({ assert }) => {
+  test('keeps an initially anonymous visitor anonymous', async ({ assert }) => {
     const fake = createFakeBrowserPostHog()
 
     initZineAnalytics({
@@ -78,10 +91,9 @@ test.group('zineAnalyticsClient', (group) => {
     assert.lengthOf(fake.calls, 1)
     assert.equal(fake.calls[0].method, 'init')
     const initConfig = fake.calls[0].args[1] as Record<string, unknown>
-    assert.isUndefined(initConfig.bootstrap)
+    assert.equal(fake.get_distinct_id(), 'anonymous')
     assert.isTrue(initConfig.mask_personal_data_properties)
     assert.include(initConfig.custom_personal_data_properties as string[], 'q')
-    assert.equal(initConfig.persistence, 'memory')
     assert.deepEqual(initConfig.tracing_headers, ['fanzines.app'])
   })
 
@@ -128,9 +140,7 @@ test.group('zineAnalyticsClient', (group) => {
     )
   })
 
-  test('avoids bootstrapping a logged-out user when logout occurs before posthog-js loads', async ({
-    assert,
-  }) => {
+  test('stays anonymous when logout occurs before posthog-js loads', async ({ assert }) => {
     const fake = createFakeBrowserPostHog()
     let resolveLoad!: (client: PostHog) => void
     const deferredLoad = new Promise<PostHog>((resolve) => {
@@ -152,12 +162,12 @@ test.group('zineAnalyticsClient', (group) => {
     assert.lengthOf(fake.calls, 1)
     assert.equal(fake.calls[0].method, 'init')
     const initConfig = fake.calls[0].args[1] as Record<string, unknown>
-    assert.isUndefined(initConfig.bootstrap)
+    assert.equal(fake.get_distinct_id(), 'anonymous')
     assert.isTrue(initConfig.mask_personal_data_properties)
     assert.include(initConfig.custom_personal_data_properties as string[], 'q')
   })
 
-  test('bootstraps the new user when login occurs before posthog-js loads', async ({ assert }) => {
+  test('uses the new account when login occurs before posthog-js loads', async ({ assert }) => {
     const fake = createFakeBrowserPostHog()
     let resolveLoad!: (client: PostHog) => void
     const deferredLoad = new Promise<PostHog>((resolve) => {
@@ -176,13 +186,7 @@ test.group('zineAnalyticsClient', (group) => {
     await Promise.resolve()
     await Promise.resolve()
 
-    assert.lengthOf(fake.calls, 1)
-    assert.equal(fake.calls[0].method, 'init')
-    const initConfig = fake.calls[0].args[1] as Record<string, unknown>
-    assert.deepEqual(initConfig.bootstrap, {
-      distinctID: '99',
-      isIdentifiedID: true,
-    })
+    assert.equal(fake.get_distinct_id(), '99')
   })
 
   test('captureZineException defaults surface to client and respects overrides', async ({

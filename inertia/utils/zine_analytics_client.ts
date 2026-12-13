@@ -21,7 +21,7 @@ let initPromise: Promise<PostHog | null> | null = null
 let runtimeToken = ''
 let runtimeHost = ''
 let runtimeUiHost = ''
-let identifiedUserId: string | null = null
+let pendingUserId: string | null = null
 
 export function hasPostHogConfig(): boolean {
   return Boolean(runtimeToken && runtimeHost)
@@ -79,7 +79,7 @@ export function resetZineAnalyticsClient() {
   runtimeToken = ''
   runtimeHost = ''
   runtimeUiHost = ''
-  identifiedUserId = null
+  pendingUserId = null
   recentErrorKeys.clear()
 }
 
@@ -104,9 +104,8 @@ export function initZineAnalytics(config?: PostHogClientConfig) {
 
   if (!hasPostHogConfig() || initPromise) return
 
-  const initialUserId = config?.initialUserId?.trim() || null
-  if (initialUserId) {
-    identifiedUserId = initialUserId
+  if (config?.initialUserId !== undefined) {
+    pendingUserId = config.initialUserId
   }
 
   const token = runtimeToken
@@ -116,7 +115,6 @@ export function initZineAnalytics(config?: PostHogClientConfig) {
 
   initPromise = loadClient()
     .then((posthog) => {
-      const currentUserId = identifiedUserId
       posthog.init(token, {
         api_host: host,
         ...(uiHost ? { ui_host: uiHost } : {}),
@@ -130,15 +128,12 @@ export function initZineAnalytics(config?: PostHogClientConfig) {
         // Directory searches may contain email addresses or private draft titles.
         mask_personal_data_properties: true,
         custom_personal_data_properties: ['q'],
-        persistence: 'memory',
-        ...(currentUserId
-          ? {
-              bootstrap: {
-                distinctID: currentUserId,
-                isIdentifiedID: true,
-              },
-            }
-          : {}),
+        persistence: 'localStorage+cookie',
+        loaded() {
+          // Reconcile the stored identity before PostHog sends its first pageview.
+          posthogClient = posthog
+          syncZineAnalyticsUser(pendingUserId)
+        },
         disable_session_recording: true,
         disable_surveys: true,
         disable_product_tours: true,
@@ -152,7 +147,6 @@ export function initZineAnalytics(config?: PostHogClientConfig) {
           capture_console_errors: false,
         },
       })
-      posthogClient = posthog
       return posthog
     })
     .catch(() => {
@@ -183,28 +177,17 @@ export function syncZineAnalyticsUser(userId: string | null) {
 
   const normalizedUserId = userId?.trim() || null
 
-  if (!normalizedUserId) {
-    if (identifiedUserId === null) return
-    identifiedUserId = null
-    if (posthogClient) {
-      posthogClient.reset()
-    }
-    return
-  }
-
-  if (identifiedUserId === normalizedUserId) return
-
-  const switchingAccount = identifiedUserId !== null
-  identifiedUserId = normalizedUserId
-
   if (!posthogClient) {
+    pendingUserId = normalizedUserId
     return
   }
 
-  if (switchingAccount) {
+  if (posthogClient.get_property('$user_state') === 'identified') {
+    if (posthogClient.get_distinct_id() === normalizedUserId) return
     posthogClient.reset()
   }
-  posthogClient.identify(normalizedUserId)
+
+  if (normalizedUserId) posthogClient.identify(normalizedUserId)
 }
 
 export function captureZineException(error: unknown, properties: ZineAnalyticsProperties = {}) {
