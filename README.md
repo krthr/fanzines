@@ -286,20 +286,9 @@ For production, set `DRIVE_DISK=r2` and all four `R2_*` variables. Use an HTTPS 
 
 Changing disks does not copy files. Keep the original upload volume for rollback. Once R2 has accepted writes, pause writes and pruning and reconcile the volume with the current database and R2 before switching back to `fs`.
 
-## Running with Docker
+## Coolify deployments
 
-The [Docker Compose setup](docker-compose.yaml) defaults to R2 and retains persistent volumes for SQLite (`/data`) and local uploads (`/storage`). Supply the R2 settings above for production. For a local Docker run without R2 credentials, use the filesystem override and mounted paths.
-
-```bash
-ADONISJS_PLUS_TOKEN=your-token \
-APP_KEY=your-generated-app-key \
-DB_DATABASE=/data/db.sqlite3 \
-DRIVE_DISK=fs \
-DRIVE_LOCATION=/storage \
-GOOGLE_CLIENT_ID=placeholder \
-GOOGLE_CLIENT_SECRET=placeholder \
-docker compose up --build
-```
+Coolify uses [Docker Compose](docker-compose.yaml) for production and PR previews. Each deployment has its own SQLite volume at `/data`. Previews store images at `/storage` and do not need R2 credentials. Production retains its original `/storage` volume for rollback.
 
 The container automatically runs `node ace.js migration:run --force` on startup and exposes a health check at `/health`.
 

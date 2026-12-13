@@ -49,7 +49,7 @@ services:
       POLAR_PRODUCT_ONCE_ID: ${POLAR_PRODUCT_ONCE_ID:-}
     volumes:
       - sqlite_data:/data
-      # Retain local uploads for rollback and explicit filesystem deployments.
+      # PR previews use this mount. Production retains its original volume for rollback.
       - storage_data:/storage
     healthcheck:
       test:
