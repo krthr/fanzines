@@ -1,4 +1,5 @@
 import { test } from '@japa/runner'
+import { DateTime } from 'luxon'
 import testUtils from '@adonisjs/core/services/test_utils'
 import { urlFor } from '@adonisjs/core/services/url_builder'
 import drive from '@adonisjs/drive/services/main'
@@ -6,7 +7,12 @@ import { UserFactory } from '#database/factories/user_factory'
 import Role from '#models/role'
 import Zine from '#models/zine'
 import ZineAsset from '#models/zine_asset'
-import { grantProAnnual, seedDraftZinesForUser } from '#tests/helpers/entitlement_fixtures'
+import {
+  grantLapsedProAnnual,
+  grantProAnnual,
+  seedAssetsSummingToBytes,
+  seedDraftZinesForUser,
+} from '#tests/helpers/entitlement_fixtures'
 import { permissions } from '#start/permissions'
 import { ZinePublicationStatus } from '#values/zine_publication_status'
 import {
@@ -40,6 +46,7 @@ test.group('Read-only administration', (group) => {
     }).create()
     await grantProAnnual(owner)
     await createDraftZineForUser(owner, 'Riso Club')
+    await seedAssetsSummingToBytes(owner, 13 * 1024 * 1024)
     await setupPublishedZine({ title: 'Other author' })
     await browserContext.loginAs(admin)
     const page = await visit(route('home'))
@@ -53,10 +60,53 @@ test.group('Read-only administration', (group) => {
     await page.assertNotExists(page.getByText('Admin Example', { exact: true }))
     const row = page.getByRole('row').filter({ hasText: 'Ana Martínez' })
     await page.assertVisible(row.getByRole('cell', { name: 'Pro', exact: true }))
-    await page.assertVisible(row.getByRole('cell', { name: '1', exact: true }))
+    await page.assertTextContains(
+      row.getByRole('meter', { name: 'Fanzines', exact: true }),
+      '1 / 200'
+    )
+    await page.assertTextContains(
+      row.getByRole('meter', { name: 'Espacio', exact: true }),
+      '13MB / 1GB'
+    )
     await row.getByRole('link', { name: 'Ver fanzines de ana@example.org', exact: true }).click()
     await page.assertVisible(page.getByText('Riso Club', { exact: true }))
     await page.assertNotExists(page.getByText('Other author', { exact: true }))
+  })
+
+  test('shows each account’s current limits and excludes released images from storage', async ({
+    visit,
+    route,
+    browserContext,
+  }) => {
+    const admin = await UserFactory.create()
+    await admin.assignRole(await Role.ensureAdmin())
+    const owner = await UserFactory.create()
+    await grantLapsedProAnnual(owner)
+    await seedDraftZinesForUser(owner, 12)
+    await seedAssetsSummingToBytes(owner, 55 * 1024 * 1024)
+    const released = await owner.related('zineAssets').query().orderBy('id').firstOrFail()
+    await released.merge({ releasedAt: DateTime.now() }).save()
+
+    await browserContext.loginAs(admin)
+    const page = await visit(route('admin_users.index'))
+    await page.setViewportSize({ width: 375, height: 812 })
+    const empty = page.getByRole('row').filter({ hasText: admin.email })
+    await page.assertTextContains(
+      empty.getByRole('meter', { name: 'Fanzines', exact: true }),
+      '0 / 10'
+    )
+    await page.assertTextContains(
+      empty.getByRole('meter', { name: 'Espacio', exact: true }),
+      '0B / 50MB'
+    )
+
+    const row = page.getByRole('row').filter({ hasText: owner.email })
+    const zines = row.getByRole('meter', { name: 'Fanzines', exact: true })
+    const storage = row.getByRole('meter', { name: 'Espacio', exact: true })
+    await page.assertTextContains(zines, '12 / 10')
+    await page.assertTextContains(zines, 'Límite alcanzado')
+    await page.assertTextContains(storage, '45MB / 50MB')
+    await page.assertTextContains(storage, 'Casi al límite')
   })
 
   test('filters saved versions independently of their public snapshots', async ({
