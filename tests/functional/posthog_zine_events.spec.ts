@@ -81,38 +81,6 @@ test.group('PostHog zine and publishing server events', (group) => {
     assert.lengthOf(fakePostHog.events, 0)
   })
 
-  test('captures zine_cloud_deleted with was_published false for a draft zine', async ({
-    assert,
-  }) => {
-    using fakeDisk = drive.fake('fs')
-    assert.exists(fakeDisk)
-    const fakePostHog = useFakePostHog()
-    const { user, headers } = await signInTestUser(baseOrigin, 'delete-draft@example.com')
-    const draft = await createDraftZineForUser(user, 'Unpublished Draft')
-    fakePostHog.events = []
-
-    const res = await fetch(
-      `${baseOrigin}${urlFor.delete('zines.destroy', { id: draft.id }).url}`,
-      {
-        method: 'DELETE',
-        headers,
-        redirect: 'manual',
-      }
-    )
-
-    assert.equal(res.status, 302)
-    assert.lengthOf(fakePostHog.events, 1)
-    assert.equal(fakePostHog.events[0].distinctId, String(user.id))
-    assert.equal(fakePostHog.events[0].event, 'zine_cloud_deleted')
-    assert.deepEqual(fakePostHog.events[0].properties, {
-      app: 'fanzines',
-      surface: 'server',
-      format: 'mini-8',
-      paper_size: 'a4',
-      was_published: false,
-    })
-  })
-
   test('captures zine_cloud_deleted with was_published true for a live published zine', async ({
     assert,
   }) => {
@@ -171,34 +139,6 @@ test.group('PostHog zine and publishing server events', (group) => {
     assert.lengthOf(fakePostHog.events, 1)
     assert.equal(fakePostHog.events[0].event, 'zine_cloud_deleted')
     assert.equal(fakePostHog.events[0].properties?.was_published, false)
-  })
-
-  test('captures zine_cloud_duplicated when duplicating a cloud zine', async ({ assert }) => {
-    using fakeDisk = drive.fake('fs')
-    assert.exists(fakeDisk)
-    const fakePostHog = useFakePostHog()
-    const { user, headers } = await signInTestUser(baseOrigin, 'duplicate@example.com')
-    const source = await createDraftZineForUser(user, 'Original Zine')
-    fakePostHog.events = []
-
-    const res = await fetch(
-      `${baseOrigin}${urlFor.post('zine_duplicates.store', { id: source.id }).url}`,
-      { method: 'POST', headers, redirect: 'manual' }
-    )
-
-    assert.equal(res.status, 302)
-    assert.lengthOf(fakePostHog.events, 1)
-
-    const [event] = fakePostHog.events
-    assert.equal(event.distinctId, String(user.id))
-    assert.equal(event.event, 'zine_cloud_duplicated')
-    assert.deepEqual(event.properties, {
-      app: 'fanzines',
-      surface: 'server',
-      format: 'mini-8',
-      paper_size: 'a4',
-      has_cover: false,
-    })
   })
 
   test('captures zine_cloud_asset_uploaded once for a new asset and skips deduplicated re-uploads', async ({

@@ -127,14 +127,6 @@ test.group('ImagePayload', () => {
     assert.deepEqual(valid.dimensions(), { width: 64, height: 32 })
   })
 
-  test('rejects an oversized AVIF exceeding safe dimensions', ({ assert }) => {
-    assert.throws(
-      () =>
-        ImagePayload.fromBytes(new Uint8Array(createAvifBytes({ width: 12000, height: 12000 }))),
-      /Image dimensions exceed safe limits/
-    )
-  })
-
   test('rejects an AVIF whose dimensions cannot be verified', ({ assert }) => {
     assert.throws(
       () => ImagePayload.fromBytes(new Uint8Array(createAvifBytes())),

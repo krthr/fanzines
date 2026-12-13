@@ -5,7 +5,7 @@ import { useI18n } from '~/composables/use_i18n'
 
 const props = withDefaults(
   defineProps<{
-    path: '/' | '/editor' | '/templates' | '/guide' | '/pro' | '/privacy' | '/terms'
+    path: '/' | '/editor' | '/templates' | '/guide' | '/pro' | '/support' | '/privacy' | '/terms'
     title: string
     socialTitle: string
     description: string

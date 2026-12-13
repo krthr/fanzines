@@ -4,6 +4,7 @@ import type { Data } from '@generated/data'
 import type { Paginated } from '~/types'
 import FanzinesLayout from '~/layouts/fanzines.vue'
 import AdminDirectory from '~/components/admin/admin_directory.vue'
+import QuotaMeter from '~/components/zine/quota_meter.vue'
 import Icon from '~/components/ui/icon.vue'
 import { useI18n } from '~/composables/use_i18n'
 
@@ -53,6 +54,7 @@ const { t } = useI18n()
           <th scope="col">{{ t('admin.users.plan') }}</th>
           <th scope="col">{{ t('admin.users.joined') }}</th>
           <th scope="col">{{ t('zines.quota.fanzines') }}</th>
+          <th scope="col">{{ t('zines.quota.storage') }}</th>
           <th scope="col">
             <span class="sr-only">{{ t('admin.users.viewZines') }}</span>
           </th>
@@ -73,7 +75,12 @@ const { t } = useI18n()
           <td :data-label="t('admin.users.joined')">
             <time :datetime="user.joined.raw ?? undefined">{{ user.joined.formatted }}</time>
           </td>
-          <td :data-label="t('zines.quota.fanzines')">{{ user.zineCount }}</td>
+          <td class="user-quota">
+            <QuotaMeter resource="fanzines" :used="user.zineCount" :max="user.maxZines" in-table />
+          </td>
+          <td class="user-quota">
+            <QuotaMeter resource="storage" :used="user.usedBytes" :max="user.maxBytes" in-table />
+          </td>
           <td>
             <Link
               route="admin_zines.index"

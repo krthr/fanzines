@@ -627,7 +627,8 @@
     "retry": "Retry download",
     "loadFailed": "The export tools couldn’t load. Check your connection and try again.",
     "failed": "Couldn’t create the PDF. Try again or choose another format.",
-    "socialFailed": "Couldn’t create the carousel ZIP. Try again or choose another format."
+    "socialFailed": "Couldn’t create the carousel ZIP. Try again or choose another format.",
+    "needHelp": "Still stuck? Get help"
   },
   "ready": {
     "title": "Your zine\nis ready.",
@@ -677,6 +678,7 @@
     "open": "Open .fanzine…",
     "save": "Save .fanzine",
     "saveEditable": "Save editable .fanzine",
+    "help": "Help & feedback",
     "exportSuccess": "Download started",
     "exportSuccessDescription": "Check your downloads for {filename}. Reopen it to keep editing.",
     "importSuccess": "Opened {name}",

@@ -6,6 +6,7 @@ import type { Data } from '@generated/data'
 import { useI18n } from '~/composables/use_i18n'
 import { useLocalizedImage } from '~/composables/use_localized_image'
 import LocaleSwitch from '~/components/locale_switch.vue'
+import LocalizedLink from '~/components/localized_link.vue'
 import CreatorSurvey from '~/components/zine/creator_survey.vue'
 import { useCreatorSurveys } from '~/composables/use_creator_surveys'
 import CloudSaveStatus from '~/components/zine/cloud_save_status.vue'
@@ -1220,12 +1221,54 @@ onBeforeUnmount(() => {
             :zine-id="cloudZineId ?? undefined"
             :disabled="hasUnsavedCloudChanges"
           />
-          <DropdownMenu v-if="isDesktopLayout" :items="fileMenuItems" side="bottom">
+          <DropdownMenu v-if="isDesktopLayout" side="bottom">
             <button type="button" class="ed-btn-outline" data-testid="editor-file-menu">
               <Icon name="i-lucide-folder-open" aria-hidden="true" />
               <span>{{ t('editor.file.menu') }}</span>
               <Icon name="i-lucide-chevron-down" class="menu-caret" aria-hidden="true" />
             </button>
+            <template #menu="{ close }">
+              <button
+                v-for="item in fileMenuItems"
+                :key="item.label"
+                type="button"
+                role="menuitem"
+                class="ui-dropdown-item"
+                tabindex="-1"
+                @click="
+                  () => {
+                    close()
+                    item.onSelect()
+                  }
+                "
+              >
+                <Icon
+                  v-if="item.icon"
+                  :name="item.icon"
+                  class="ui-dropdown-icon"
+                  aria-hidden="true"
+                />
+                <span>{{ item.label }}</span>
+              </button>
+              <LocalizedLink
+                to="support"
+                :qs="{ from: 'editor' }"
+                target="_blank"
+                rel="noopener noreferrer"
+                role="menuitem"
+                class="ui-dropdown-item"
+                tabindex="-1"
+                @click="close"
+              >
+                <Icon name="i-lucide-life-buoy" class="ui-dropdown-icon" aria-hidden="true" />
+                <span>{{ t('editor.file.help') }}</span>
+                <Icon
+                  name="i-lucide-external-link"
+                  class="ui-dropdown-external"
+                  aria-hidden="true"
+                />
+              </LocalizedLink>
+            </template>
           </DropdownMenu>
           <button
             v-if="isDesktopLayout"

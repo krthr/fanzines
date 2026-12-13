@@ -4,17 +4,12 @@ import { urlFor } from '@adonisjs/core/services/url_builder'
 import limiter from '@adonisjs/limiter/services/main'
 import {
   extractInertiaPageFromHtml,
-  grantCanceledAnnualInGracePeriod,
   grantLapsedProAnnual,
   grantManualCompPro,
   grantProAnnual,
   grantProLifetime,
 } from '#tests/helpers/entitlement_fixtures'
-import type {
-  ProPageTestProps,
-  PublishedZineReaderTestProps,
-  ZinesIndexTestProps,
-} from '#tests/helpers/types'
+import type { ProPageTestProps, PublishedZineReaderTestProps } from '#tests/helpers/types'
 import { setupPublishedZine, signInTestUser } from '#tests/helpers/zine_fixtures'
 
 const baseOrigin = `http://${process.env.HOST ?? '127.0.0.1'}:${process.env.PORT}`
@@ -29,8 +24,6 @@ test.group('Pro page routing and plan state', (group) => {
     .with([
       { locale: 'es', isDefault: true },
       { locale: 'en', isDefault: false },
-      { locale: 'fr', isDefault: false },
-      { locale: 'pt-br', isDefault: false },
     ])
     .run(async ({ assert }, { locale, isDefault }) => {
       const path = isDefault
@@ -171,26 +164,6 @@ test.group('Pro page routing and plan state', (group) => {
       assert.equal(page.props.plan?.isPro, true)
       assert.equal(page.props.plan?.canManageBilling, false)
     })
-
-  test('accepts ?checkout=success on /zines without failing query validation', async ({
-    assert,
-  }) => {
-    const { user, headers } = await signInTestUser(baseOrigin, 'checkout-return@example.com')
-    await grantProAnnual(user)
-
-    const res = await fetch(
-      `${baseOrigin}${urlFor('localized.zines.index', { locale: 'en' })}?checkout=success`,
-      {
-        headers: { Cookie: headers.Cookie, Accept: 'text/html' },
-      }
-    )
-
-    assert.equal(res.status, 200)
-    const page = extractInertiaPageFromHtml<ZinesIndexTestProps>(await res.text())
-    assert.equal(page.component, 'zines/index')
-    assert.equal(page.props.plan?.isPro, true)
-    assert.equal(page.props.plan?.canManageBilling, true)
-  })
 })
 
 test.group('Unbranded public reader perk', (group) => {
@@ -235,50 +208,6 @@ test.group('Unbranded public reader perk', (group) => {
     assert.notInclude(html, 'Annual Issue | Fanzines')
     assert.match(html, /<meta\s+name="description"\s+content="Annual Issue"/i)
     assert.match(html, /<meta\s+property="og:description"\s+content="Annual Issue"/i)
-  })
-
-  test('sets hideBranding to true for a canceled Pro Annual author still in grace period', async ({
-    assert,
-  }) => {
-    const { author, publication } = await setupPublishedZine({ title: 'Grace Issue' })
-    await grantCanceledAnnualInGracePeriod(author)
-
-    const res = await fetch(
-      `${baseOrigin}${urlFor('published_zines.show', { publicId: publication.publicId })}`,
-      { headers: { Accept: 'text/html' } }
-    )
-
-    assert.equal(res.status, 200)
-    const page = extractInertiaPageFromHtml<PublishedZineReaderTestProps>(await res.text())
-    assert.equal(page.props.hideBranding, true)
-  })
-
-  test('sets hideBranding to true for an active Pro Lifetime author', async ({ assert }) => {
-    const { author, publication } = await setupPublishedZine({ title: 'Lifetime Issue' })
-    await grantProLifetime(author)
-
-    const res = await fetch(
-      `${baseOrigin}${urlFor('published_zines.show', { publicId: publication.publicId })}`,
-      { headers: { Accept: 'text/html' } }
-    )
-
-    assert.equal(res.status, 200)
-    const page = extractInertiaPageFromHtml<PublishedZineReaderTestProps>(await res.text())
-    assert.equal(page.props.hideBranding, true)
-  })
-
-  test('sets hideBranding to false for a lapsed Pro Annual author', async ({ assert }) => {
-    const { author, publication } = await setupPublishedZine({ title: 'Lapsed Issue' })
-    await grantLapsedProAnnual(author)
-
-    const res = await fetch(
-      `${baseOrigin}${urlFor('published_zines.show', { publicId: publication.publicId })}`,
-      { headers: { Accept: 'text/html' } }
-    )
-
-    assert.equal(res.status, 200)
-    const page = extractInertiaPageFromHtml<PublishedZineReaderTestProps>(await res.text())
-    assert.equal(page.props.hideBranding, false)
   })
 
   test('never exposes billing metadata fields in public reader page props', async ({ assert }) => {

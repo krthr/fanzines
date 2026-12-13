@@ -93,6 +93,7 @@ All server-side variables are validated at startup in [`start/env.ts`](start/env
 | `GOOGLE_CLIENT_SECRET` | Yes | `placeholder` | Google OAuth client secret |
 | `POSTHOG_PROJECT_TOKEN` | No | *(empty)* | Optional PostHog project token (`phc_...`); enables client/server analytics, error tracking, and PostHog OTLP export |
 | `POSTHOG_HOST` | No | *(empty)* | Optional PostHog ingestion host (e.g. `https://us.i.posthog.com` or `https://eu.i.posthog.com`) |
+| `POSTHOG_CONVERSATIONS_TOKEN` | No | *(empty)* | Optional PostHog Support widget token for `/support`; when omitted, discovered from PostHog remote config when Support is enabled |
 | `POSTHOG_API_KEY` | No | *(empty)* | Build-time PostHog personal API key (`error_tracking:write`) for uploading Vite source maps |
 | `POSTHOG_PROJECT_ID` | No | *(empty)* | Build-time PostHog project ID paired with `POSTHOG_API_KEY` for Vite source map uploads |
 | `OTEL_SAMPLING_RATIO` | No | `1` | OpenTelemetry trace sampling ratio (`0` to `1`) |
@@ -118,8 +119,11 @@ Edit [the Pro catalog](resources/pricing/pro.json) to set both the Pro page and 
 ### Observability & PostHog
 
 - **Analytics & error tracking**: When `POSTHOG_PROJECT_TOKEN` is set, browser PostHog requests are proxied through this app's own `/ingest` path (memory-only, without analytics cookies or `localStorage`), and server-side analytics and exception tracking are sent to PostHog.
+- **Support page (`/support`)**: Localized troubleshooting FAQs and a native inline support form submit tickets server-side to PostHog Support (`/api/conversations/v1/widget/message`), keeping the floating chat widget disabled across the entire app (`disable_conversations: true`) and avoiding ad-blocker or browser-storage issues. When `POSTHOG_CONVERSATIONS_TOKEN` is not explicitly set, the server reads the Support widget token from PostHog's public remote config. Only the user's explicit message, chosen topic, language, email address, optional name, safe entry-point source (`editor`, `pro`, `footer`), and internal account ID (if signed in) are sent — never draft content, titles, or private URLs. A direct `info@fanzines.app` fallback is always available if PostHog Support is disabled or unreachable.
 - **OpenTelemetry (`@adonisjs/otel`)**: Server-side traces and Pino logs are exported via OTLP to PostHog (`/i/v1/traces` and `/i/v1/logs`) when `POSTHOG_PROJECT_TOKEN` is configured. Set `OTEL_POSTHOG_METRICS_ENABLED=true` to also export metrics, or set `OTEL_EXPORTER_OTLP_ENDPOINT` to send telemetry to a custom OTLP collector instead.
-- **Production Vite source maps (optional)**: Set both `POSTHOG_API_KEY` (personal API key with `error_tracking:write`) and `POSTHOG_PROJECT_ID` at build time so `vite.config.ts` generates hidden client source maps, uploads them to PostHog via `@posthog/rollup-plugin` (tagged with `APP_VERSION` or `GIT_SHA`), and deletes the `.map` files before serving. Builds without those variables skip source map generation cleanly. With Docker BuildKit:
+- **Production Vite source maps (optional)**. In Coolify or Docker Compose, set `POSTHOG_PROJECT_ID` and `POSTHOG_API_KEY` (a personal key with `error_tracking:write`) in the build environment. Compose passes the key as a BuildKit secret and forwards the project ID and optional `POSTHOG_HOST` as build arguments. If either the key or project ID is missing, Vite skips source maps.
+
+  The PostHog plugin uploads hidden client and SSR maps and deletes them before serving. The release version comes from `APP_VERSION`, `SOURCE_COMMIT`, or `GIT_SHA`, in that order. To build directly with Docker, run
 
   ```bash
   DOCKER_BUILDKIT=1 docker build \

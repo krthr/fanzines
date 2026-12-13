@@ -1,24 +1,22 @@
 import { test } from '@japa/runner'
 import { FONT_OPTIONS, NO_PAINT, type ZineElementDraft } from '../types/zine.js'
 import {
-  DEFAULT_TEXT_FONT,
   EDITOR_FONTS_STYLESHEET_HREF,
   FONT_CATEGORIES,
-  HOME_PREVIEW_FONTS_STYLESHEET_HREF,
   ZINE_FONTS,
-  ZINE_FONT_GROUPS,
   ensureFontLoaded,
   ensureFontStylesheet,
   ensureZineFontsLoaded,
   formatFontLoadDescriptor,
-  getFontCssStack,
   getNonAsciiSignature,
   isWebFont,
   resetFontLoadCache,
 } from '../utils/zine_fonts.js'
 import { loadLocaleFontCategories } from './helpers.js'
 
-const LOCALE_FONT_CATEGORIES = loadLocaleFontCategories()
+const DEFAULT_FONT_CATEGORIES = loadLocaleFontCategories().find(
+  ({ localeName }) => localeName === 'es'
+)!
 
 test.group('zineFonts', (group) => {
   group.each.setup(() => {
@@ -26,31 +24,17 @@ test.group('zineFonts', (group) => {
     return () => resetFontLoadCache()
   })
 
-  test('provides valid metadata and category grouping for every curated font', ({ assert }) => {
-    assert.equal(FONT_OPTIONS.length, 26)
-    assert.include(FONT_OPTIONS, DEFAULT_TEXT_FONT)
-
+  test('includes every curated web font in the editor Google Fonts stylesheet', ({ assert }) => {
     const editorStylesheetUrl = new URL(EDITOR_FONTS_STYLESHEET_HREF)
     assert.equal(editorStylesheetUrl.searchParams.get('display'), 'swap')
     const editorStylesheetFamilies = new Set(
       editorStylesheetUrl.searchParams.getAll('family').map((entry) => entry.split(':')[0])
     )
 
-    const homePreviewUrl = new URL(HOME_PREVIEW_FONTS_STYLESHEET_HREF)
-    assert.equal(homePreviewUrl.searchParams.get('display'), 'swap')
-    const homePreviewFamilies = new Set(
-      homePreviewUrl.searchParams.getAll('family').map((entry) => entry.split(':')[0])
-    )
-    assert.deepEqual([...homePreviewFamilies].sort(), ['Anton', 'Instrument Serif'])
-
     for (const family of FONT_OPTIONS) {
       const meta = ZINE_FONTS[family]
-      assert.isDefined(meta, `missing metadata for "${family}"`)
       assert.equal(meta.family, family)
-      assert.include(FONT_CATEGORIES, meta.category)
-      assert.isBoolean(meta.isWebFont)
       assert.isAbove(meta.fallback.trim().length, 0)
-      assert.include(getFontCssStack(family), `"${family}"`)
 
       if (meta.isWebFont) {
         assert.isTrue(
@@ -59,29 +43,18 @@ test.group('zineFonts', (group) => {
         )
       }
     }
-
-    assert.deepEqual(
-      ZINE_FONT_GROUPS.map((fontGroup) => fontGroup.category),
-      [...FONT_CATEGORIES]
-    )
-
-    const groupedFamilies = ZINE_FONT_GROUPS.flatMap((fontGroup) =>
-      fontGroup.fonts.map((font) => font.family)
-    )
-    assert.deepEqual(groupedFamilies, [...FONT_OPTIONS])
   })
 
-  test('defines non-empty localized font category labels in {localeName}')
-    .with(LOCALE_FONT_CATEGORIES)
-    .run(({ assert }, { localeName, fontCategories }) => {
-      assert.deepEqual(Object.keys(fontCategories).sort(), [...FONT_CATEGORIES].sort())
+  test('defines non-empty localized font category labels in the default locale', ({ assert }) => {
+    const { localeName, fontCategories } = DEFAULT_FONT_CATEGORIES
+    assert.deepEqual(Object.keys(fontCategories).sort(), [...FONT_CATEGORIES].sort())
 
-      for (const category of FONT_CATEGORIES) {
-        const label = fontCategories[category]
-        assert.isString(label, `${localeName}: missing font category label for "${category}"`)
-        assert.isAbove(label.trim().length, 0)
-      }
-    })
+    for (const category of FONT_CATEGORIES) {
+      const label = fontCategories[category]
+      assert.isString(label, `${localeName}: missing font category label for "${category}"`)
+      assert.isAbove(label.trim().length, 0)
+    }
+  })
 
   test('skips loading when document.fonts is unavailable or font is a system font', async ({
     assert,

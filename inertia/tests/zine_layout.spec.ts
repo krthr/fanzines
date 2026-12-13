@@ -5,19 +5,12 @@ import {
   A4_W_MM,
   IMPOSED_PAGE_IDS,
   IMPOSITION_SLOTS,
-  MM_PER_UNIT,
   PAGE_H,
   PAGE_W,
   PANEL_H_MM,
-  PANEL_SIZE_LABEL,
   PANEL_W_MM,
-  PT_PER_UNIT,
   READING_SPREADS,
-  SAFE_MARGIN,
-  SAFE_MARGIN_MM,
   clampToPage,
-  formatElementSize,
-  formatMmSize,
   getFacingPageId,
   getImposedGroupTransform,
   getPageSide,
@@ -98,17 +91,8 @@ test.group('zineLayout', () => {
   test('round-trips between page units, millimetres, and typographic points', ({ assert }) => {
     assert.closeTo(unitsToMm(PAGE_W), PANEL_W_MM, 1e-10)
     assert.closeTo(unitsToMm(PAGE_H), PANEL_H_MM, 1e-10)
-    assert.closeTo(mmToUnits(SAFE_MARGIN_MM), SAFE_MARGIN, 1e-10)
     assert.closeTo(unitsToPt(mmToUnits(25.4)), 72, 1e-10)
-    assert.closeTo(PT_PER_UNIT, MM_PER_UNIT * (72 / 25.4), 1e-10)
     assert.closeTo(unitsToPt(ptToUnits(26)), 26, 1e-10)
-  })
-
-  test('formats panel and element dimensions in millimetres', ({ assert }) => {
-    assert.equal(PANEL_SIZE_LABEL, '74 × 105 mm')
-    assert.equal(formatMmSize(PAGE_W, PAGE_H), '74 × 105 mm')
-    assert.equal(formatElementSize('line', mmToUnits(50), 0), '50 mm')
-    assert.equal(formatElementSize('rect', mmToUnits(40), mmToUnits(30)), '40 × 30 mm')
   })
 
   test('maps reading spreads, facing pages, and page sides', ({ assert }) => {

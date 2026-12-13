@@ -17,6 +17,7 @@ const props = withDefaults(
       | 'templates'
       | 'guide'
       | 'pro'
+      | 'support'
       | 'legal'
       | 'auth'
       | 'error'

@@ -34,6 +34,7 @@ const currentTarget = computed(() => {
   if (page.component === 'templates') return 'templates'
   if (page.component === 'guide') return 'guide'
   if (page.component === 'pro') return 'pro'
+  if (page.component === 'support') return 'support'
   if (page.component === 'auth/login') return 'login'
   if (page.component === 'auth/signup') return 'signup'
   if (page.component === 'legal/privacy') return 'privacy'
@@ -43,6 +44,18 @@ const currentTarget = computed(() => {
 })
 
 const currentQuery = computed(() => {
+  if (currentTarget.value === 'support') {
+    const { searchParams } = new URL(page.url, import.meta.url)
+    return Object.fromEntries(
+      [...searchParams].filter(
+        ([key, value]) =>
+          (key === 'topic' &&
+            ['export', 'save', 'billing', 'bug', 'idea', 'other'].includes(value)) ||
+          (key === 'from' && ['editor', 'pro', 'footer'].includes(value))
+      )
+    )
+  }
+
   if (currentTarget.value !== 'zines') return authPlan.value
 
   // Keep the library view without replaying a checkout return.

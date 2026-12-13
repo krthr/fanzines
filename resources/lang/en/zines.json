@@ -74,7 +74,8 @@
     "resolve": "Resolve conflict",
     "navigationFailed": "Could not open the page. Your draft is still open.",
     "leave": "Your changes haven’t been saved to the cloud. Leave and lose these changes?",
-    "backup": "Download a backup before leaving."
+    "backup": "Download a backup before leaving.",
+    "help": "Get help"
   },
   "actions": {
     "newFanzine": "New fanzine",

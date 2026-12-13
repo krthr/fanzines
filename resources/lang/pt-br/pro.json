@@ -84,6 +84,8 @@
   },
   "faq": {
     "title": "Perguntas frequentes",
+    "supportPrompt": "Dúvidas antes de assinar o Pro?",
+    "supportLink": "Fale com o suporte",
     "items": {
       "freeEnough": {
         "question": "O editor ou as exportações em PDF exigem Pro?",

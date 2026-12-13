@@ -62,6 +62,19 @@ function saveName() {
           <Icon v-if="item.icon" :name="item.icon" class="ui-dropdown-icon" aria-hidden="true" />
           {{ item.label }}
         </button>
+        <LocalizedLink
+          to="support"
+          :qs="{ from: 'editor' }"
+          target="_blank"
+          rel="noopener noreferrer"
+          class="ui-dropdown-item"
+          role="menuitem"
+          @click="close"
+        >
+          <Icon name="i-lucide-life-buoy" class="ui-dropdown-icon" aria-hidden="true" />
+          <span>{{ t('editor.file.help') }}</span>
+          <Icon name="i-lucide-external-link" class="ui-dropdown-external" aria-hidden="true" />
+        </LocalizedLink>
         <div role="group" :aria-label="t('app.languageLabel')">
           <p class="language">{{ t('app.languageLabel') }}</p>
           <template v-for="item in locales" :key="item.code">

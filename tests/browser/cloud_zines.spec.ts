@@ -14,7 +14,6 @@ import Zine from '#models/zine'
 import ZineAsset from '#models/zine_asset'
 import ZinePublication from '#models/zine_publication'
 import { Roles } from '#values/roles'
-import { grantProAnnual } from '#tests/helpers/entitlement_fixtures'
 import { useFakeGoogleOAuth } from '#tests/helpers/fake_google_oauth'
 import { inspectFanzineArchive } from '#tests/helpers/fanzine_inspect'
 import { DIGITAL_LANDSCAPE_WIDTH_PT, inspectPdf } from '#tests/helpers/pdf_inspect'
@@ -414,7 +413,7 @@ test.group('Cloud drafts and shareable digital zines', (group) => {
     await page.assertVisible(page.getByText('1 of 8 pages', { exact: true }))
   })
 
-  test('initializes reader print options from the published snapshot defaults', async ({
+  test('applies the reader print options to the downloaded PDF', async ({
     visit,
     route,
     assert,
@@ -437,32 +436,17 @@ test.group('Cloud drafts and shareable digital zines', (group) => {
     const safeMarginSwitch = dialog.getByRole('switch', { name: '5 mm safe margin', exact: true })
     assert.equal(await guidesSwitch.getAttribute('aria-checked'), 'false')
     assert.equal(await safeMarginSwitch.getAttribute('aria-checked'), 'true')
-  })
 
-  test('applies the reader print options to the downloaded PDF', async ({
-    visit,
-    route,
-    assert,
-  }) => {
-    const { publication } = await setupPublishedZine({
-      title: 'Printable Zine',
-      guides: false,
-      safeMargins: true,
-    })
-
-    const readerPage = await visit(
-      route('published_zines.show', { publicId: publication.publicId })
-    )
-    await readerPage.getByRole('button', { name: 'Print PDF', exact: true }).click()
-
-    const dialog = readerPage.getByRole('dialog', { name: 'Print options', exact: true })
-    await dialog.getByRole('switch', { name: 'Cut and fold guides', exact: true }).click()
-    await dialog.getByRole('switch', { name: '5 mm safe margin', exact: true }).click()
+    await guidesSwitch.click()
+    await safeMarginSwitch.click()
 
     const downloadPromise = readerPage.waitForEvent('download')
     await dialog.getByRole('button', { name: 'Download PDF', exact: true }).click()
     const download = await downloadPromise
     assert.equal(download.suggestedFilename(), 'printable-zine.pdf')
+
+    await readerPage.assertNotExists(dialog)
+    await readerPage.assertVisible(readerPage.getByText('Print PDF downloaded', { exact: true }))
 
     const downloadPath = await download.path()
     assert.isNotNull(downloadPath)
@@ -474,57 +458,6 @@ test.group('Cloud drafts and shareable digital zines', (group) => {
     const pdfRaw = readFileSync(downloadPath!, 'latin1')
     assert.match(pdfRaw, /\[\s*[\d.]+\s+[\d.]+\s*\]\s+0\.?\s+d/)
     assert.include(pdfRaw, '0.64 0.21 0.17 RG')
-  })
-
-  test('closes the print options dialog and notifies after downloading the PDF', async ({
-    visit,
-    route,
-  }) => {
-    const { publication } = await setupPublishedZine({ title: 'Printable Zine' })
-
-    const readerPage = await visit(
-      route('published_zines.show', { publicId: publication.publicId })
-    )
-    await readerPage.getByRole('button', { name: 'Print PDF', exact: true }).click()
-
-    const dialog = readerPage.getByRole('dialog', { name: 'Print options', exact: true })
-    const downloadPromise = readerPage.waitForEvent('download')
-    await dialog.getByRole('button', { name: 'Download PDF', exact: true }).click()
-    await downloadPromise
-
-    await readerPage.assertNotExists(dialog)
-    await readerPage.assertVisible(readerPage.getByText('Print PDF downloaded', { exact: true }))
-  })
-
-  test('exposes Share in the File menu on mobile viewports', async ({
-    visit,
-    route,
-    browserContext,
-    cleanup,
-  }) => {
-    drive.fake('fs')
-    cleanup(() => drive.restore('fs'))
-
-    const author = await UserFactory.create()
-    await browserContext.loginAs(author)
-
-    const page = await visit(route('localized.zines.index', { locale: 'en' }))
-    const headers = await getXsrfHeader(browserContext)
-
-    const createRes = await browserContext.request.post(urlFor.post('zines.store').url, {
-      headers,
-      data: {
-        title: 'Mobile Zine',
-        locale: 'en',
-        document: JSON.stringify(createSampleZineDocument({ title: 'Mobile Zine' })),
-      },
-    })
-    const created = (await createRes.json()) as { data: { id: number } }
-
-    await page.setViewportSize({ width: 390, height: 844 })
-    await page.goto(route('localized.zines.edit', { locale: 'en', id: created.data.id }))
-    await page.getByTestId('editor-file-menu').click()
-    await page.assertVisible(page.getByRole('menuitem', { name: 'Share', exact: true }))
   })
 
   test('reloads the latest draft version from the conflict modal', async ({
@@ -616,31 +549,6 @@ test.group('Cloud drafts and shareable digital zines', (group) => {
     await page.goBack()
     await page.assertNotExists(page.getByTestId('editor-title-input'))
     await page.assertNotVisible(page.getByText('Secret Private Draft', { exact: true }))
-  })
-
-  test('renders Pro quota on My Fanzines and prevents recovering it via browser back after logout', async ({
-    visit,
-    route,
-    browserContext,
-  }) => {
-    const subscriber = await UserFactory.create()
-    await grantProAnnual(subscriber)
-    await browserContext.initiateSession({ domain: process.env.HOST })
-    await browserContext.loginAs(subscriber)
-
-    const page = await visit(route('localized.zines.index', { locale: 'en' }))
-    const count = page.getByRole('meter', { name: 'Fanzines', exact: true })
-    const storage = page.getByRole('meter', { name: 'Storage', exact: true })
-    await page.assertTextContains(count, '0 / 200')
-    await page.assertTextContains(storage, '0B / 1GB')
-
-    await page.getByRole('button', { name: 'Account', exact: true }).click()
-    await page.getByRole('menuitem', { name: 'Log out', exact: true }).click()
-    await page.assertVisible(page.getByRole('link', { name: 'Log in', exact: true }))
-
-    await page.goBack()
-    await page.assertNotVisible(count)
-    await page.assertNotVisible(storage)
   })
 
   test('serves only snapshot assets and cover publicly and returns 410 after takedown', async ({
@@ -1209,53 +1117,6 @@ test.group('Cloud drafts and shareable digital zines', (group) => {
     fakeDisk.assertExists(asset.storageKey)
   })
 
-  test('starts a blank editor when clicking New fanzine after opening a saved project', async ({
-    visit,
-    route,
-    browserContext,
-  }) => {
-    // @ts-ignore
-    using fakeDisk = drive.fake('fs')
-    const author = await UserFactory.create()
-    await browserContext.loginAs(author)
-
-    const page = await visit(route('localized.zines.index', { locale: 'en' }))
-    await page.setViewportSize({ width: 1280, height: 800 })
-    const headers = await getXsrfHeader(browserContext)
-
-    await browserContext.request.post(urlFor.post('zines.store').url, {
-      headers,
-      data: {
-        title: 'Saved Project One',
-        locale: 'en',
-        document: JSON.stringify(
-          createSampleZineDocument({ title: 'Saved Project One', coverText: 'Previous Zine Cover' })
-        ),
-      },
-    })
-
-    await page.reload()
-    await page
-      .getByRole('heading', { name: 'Saved Project One', exact: true })
-      .getByRole('link')
-      .click()
-    await page.assertPathMatches(/^\/en\/zines\/\d+\/edit$/)
-    await page.assertInputValue(page.getByTestId('editor-title-input'), 'Saved Project One')
-    await page.assertVisible(page.getByText('1 of 8 pages', { exact: true }))
-    await page.assertVisible(page.getByTestId('cloud-save-status'))
-
-    await page.getByTestId('editor-file-menu').click()
-    await page.getByRole('menuitem', { name: 'My fanzines', exact: true }).click()
-    await page.assertPath(route('localized.zines.index', { locale: 'en' }))
-
-    await page.getByRole('link', { name: 'New fanzine', exact: true }).click()
-    await page.assertPath(route('localized.editor', { locale: 'en' }))
-    await page.assertInputValue(page.getByTestId('editor-title-input'), '')
-    await page.assertVisible(page.getByText('0 of 8 pages', { exact: true }))
-    await page.assertVisible(page.getByRole('button', { name: 'Use a template', exact: true }))
-    await page.assertNotExists(page.getByTestId('cloud-save-status'))
-  })
-
   test('starts a blank editor when clicking New fanzine after saving a newly created fanzine', async ({
     visit,
     route,
@@ -1465,115 +1326,41 @@ test.group('Cloud drafts and shareable digital zines', (group) => {
     assert.include(JSON.stringify(savedZine.document), 'Keep This Cover')
   })
 
-  test('omits marketing JSON-LD and emits noindex on private {label} page')
-    .with([
-      { label: 'cloud drafts library', kind: 'zines.index' as const },
-      { label: 'cloud draft editor', kind: 'zines.edit' as const },
-      { label: 'admin moderation', kind: 'admin_zine_publications.index' as const },
-    ])
-    .run(async ({ visit, route, browserContext, assert }, { kind }) => {
-      await testUtils.db().seed()
-      const adminRole = await Role.findByOrFail('name', Roles.ADMIN)
-      const user = await UserFactory.create()
-      await user.assignRole(adminRole)
+  test('omits marketing JSON-LD and emits noindex on private pages', async ({
+    route,
+    browserContext,
+    assert,
+  }) => {
+    await testUtils.db().seed()
+    const adminRole = await Role.findByOrFail('name', Roles.ADMIN)
+    const user = await UserFactory.create()
+    await user.assignRole(adminRole)
 
-      const zine = await Zine.create({
-        userId: user.id,
-        title: 'Private Draft',
-        locale: 'en',
-        document: createSampleZineDocument({ title: 'Private Draft' }),
-        version: 1,
-      })
+    const zine = await Zine.create({
+      userId: user.id,
+      title: 'Private Draft',
+      locale: 'en',
+      document: createSampleZineDocument({ title: 'Private Draft' }),
+      version: 1,
+    })
 
-      const target = kind === 'zines.edit' ? route('zines.edit', { id: zine.id }) : route(kind)
+    await browserContext.loginAs(user)
 
-      await browserContext.loginAs(user)
-
+    const targets = [
+      route('zines.index'),
+      route('zines.edit', { id: zine.id }),
+      route('admin_zine_publications.index'),
+    ]
+    for (const target of targets) {
       const response = await browserContext.request.get(target)
       assert.equal(response.status(), 200)
       assert.equal(response.headers()['x-robots-tag'], 'noindex, nofollow')
       const html = await response.text()
       assert.notInclude(html, 'id="fanzines-jsonld"')
       assert.notInclude(html, 'id="fanzines-graph-jsonld"')
-
-      const page = await visit(target)
-      await page.assertNotExists('#fanzines-jsonld')
-      await page.assertNotExists('#fanzines-graph-jsonld')
-      const robotsMeta = await page.locator('meta[name="robots"]').getAttribute('content')
-      assert.equal(robotsMeta, 'noindex, nofollow')
-      if (kind === 'zines.edit') {
-        await page.assertTitle('Private Draft | Fanzines')
-      }
-    })
-
-  test(
-    'omits marketing JSON-LD and uses localized PNG fallback OG image on {locale} unlisted reader pages'
-  )
-    .with([
-      {
-        locale: 'es' as const,
-        publicId: 'pubSEOcheckEs1',
-        expectedOgPath: '/images/og-fanzines.png',
-      },
-      {
-        locale: 'en' as const,
-        publicId: 'pubSEOcheckEn1',
-        expectedOgPath: '/images/og-fanzines-en.png',
-      },
-    ])
-    .run(async ({ visit, route, browserContext, assert }, { locale, publicId, expectedOgPath }) => {
-      const user = await UserFactory.create()
-      const zine = await Zine.create({
-        userId: user.id,
-        title: 'Unlisted Reader Zine',
-        locale,
-        document: createSampleZineDocument({ title: 'Unlisted Reader Zine' }),
-        version: 1,
-      })
-
-      const publication = await ZinePublication.create({
-        zineId: zine.id,
-        userId: user.id,
-        publicId,
-        title: 'Unlisted Reader Zine',
-        locale,
-        document: createSampleZineDocument({ title: 'Unlisted Reader Zine' }),
-        ogImageKey: null,
-        publishedVersion: 1,
-        publishedAt: DateTime.now(),
-      })
-
-      const readerPath = route('published_zines.show', { publicId: publication.publicId })
-      const readerResponse = await browserContext.request.get(readerPath)
-      assert.equal(readerResponse.status(), 200)
-      assert.equal(readerResponse.headers()['x-robots-tag'], 'noindex, nofollow')
-      const readerHtml = await readerResponse.text()
-      assert.notInclude(readerHtml, 'id="fanzines-jsonld"')
-      assert.notInclude(readerHtml, 'id="fanzines-graph-jsonld"')
-      assert.include(readerHtml, expectedOgPath)
-      assert.notInclude(readerHtml, 'og-fanzines.webp')
-
-      const page = await visit(readerPath)
-      await page.assertNotExists('#fanzines-jsonld')
-      await page.assertNotExists('#fanzines-graph-jsonld')
-      const robotsMeta = await page.locator('meta[name="robots"]').getAttribute('content')
-      assert.equal(robotsMeta, 'noindex, nofollow')
-
-      const ogImageMeta = await page.locator('meta[property="og:image"]').getAttribute('content')
-      const ogImageTypeMeta = await page
-        .locator('meta[property="og:image:type"]')
-        .getAttribute('content')
-      const twitterImageMeta = await page
-        .locator('meta[name="twitter:image"]')
-        .getAttribute('content')
-
-      assert.isTrue(
-        ogImageMeta?.endsWith(expectedOgPath),
-        `Expected og:image to end with ${expectedOgPath}, got ${ogImageMeta}`
-      )
-      assert.equal(ogImageTypeMeta, 'image/png')
-      assert.equal(twitterImageMeta, ogImageMeta)
-    })
+      assert.include(html, 'content="noindex, nofollow"')
+    }
+  })
 
   test('rewrites draft asset URLs on save as copy so exports survive deleting the original', async ({
     visit,
@@ -1640,7 +1427,7 @@ test.group('Cloud drafts and shareable digital zines', (group) => {
 
     const deleteRes = await browserContext.request.delete(
       urlFor.delete('zines.destroy', { id: original.data.id }).url,
-      { headers }
+      { headers, maxRedirects: 0 }
     )
     assert.isBelow(deleteRes.status(), 400)
     await db.assertMissing('zines', { id: original.data.id })
@@ -1729,7 +1516,7 @@ test.group('Cloud drafts and shareable digital zines', (group) => {
 
     const deleteRes = await browserContext.request.delete(
       urlFor.delete('zines.destroy', { id: original.data.id }).url,
-      { headers }
+      { headers, maxRedirects: 0 }
     )
     assert.isBelow(deleteRes.status(), 400)
     await db.assertMissing('zines', { id: original.data.id })

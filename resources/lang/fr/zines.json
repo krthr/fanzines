@@ -74,7 +74,8 @@
     "resolve": "Résoudre le conflit",
     "navigationFailed": "Impossible d’ouvrir la page. Votre brouillon reste ouvert.",
     "leave": "Vos modifications ne sont pas enregistrées dans le cloud. Quitter et perdre ces modifications ?",
-    "backup": "Téléchargez une copie avant de quitter."
+    "backup": "Téléchargez une copie avant de quitter.",
+    "help": "Demander de l’aide"
   },
   "actions": {
     "newFanzine": "Nouveau fanzine",

@@ -185,7 +185,13 @@ const { t } = useI18n()
   width: 12%;
 }
 .directory .user-directory th:first-child {
-  width: 36%;
+  width: 29%;
+}
+.directory .user-directory th:nth-child(2) {
+  width: 9%;
+}
+.directory .user-directory th:nth-child(5) {
+  width: 18%;
 }
 .directory .user-directory th:last-child {
   width: 20%;
@@ -271,11 +277,12 @@ const { t } = useI18n()
     grid-column: 2;
     grid-row: 1;
   }
-  .directory .user-directory td:first-child {
+  .directory .user-directory td:first-child,
+  .directory .user-directory .user-quota {
     grid-column: 1 / -1;
   }
   .directory .user-directory td:last-child {
-    grid-row: 2 / 5;
+    grid-row: 2 / 4;
   }
   .directory td[data-label]::before {
     content: attr(data-label);

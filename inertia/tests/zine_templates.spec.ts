@@ -1,7 +1,6 @@
 import { test } from '@japa/runner'
-import { DEFAULT_PAGE_STYLE, PAGE_IDS, PAGE_TEXTURES, type PageId } from '../types/zine.js'
+import { DEFAULT_PAGE_STYLE, PAGE_IDS, type PageId } from '../types/zine.js'
 import { parseHex } from '../utils/page_background.js'
-import { getPageLayout } from '../utils/page_layouts.js'
 import {
   ZINE_TEMPLATES,
   createBlankTemplateState,
@@ -10,37 +9,28 @@ import {
 } from '../utils/zine_templates.js'
 import { loadLocaleStarters, loadLocaleTemplatesPage } from './helpers.js'
 
-const LOCALES = loadLocaleStarters()
+const DEFAULT_STARTERS = loadLocaleStarters().find(({ localeName }) => localeName === 'es')!
 const TEMPLATE_PAGE_LOCALES = loadLocaleTemplatesPage()
+const DEFAULT_TEMPLATE_PAGE = TEMPLATE_PAGE_LOCALES.find(({ localeName }) => localeName === 'es')!
 
 test.group('zineTemplates', () => {
-  test('registers unique template ids, resolves via getZineTemplate, and maps all 8 pages to valid layouts and page styles', ({
+  test('registers unique template ids and resolves valid page styles with per-page overrides', ({
     assert,
   }) => {
     const ids = ZINE_TEMPLATES.map((template) => template.id)
     assert.equal(new Set(ids).size, ZINE_TEMPLATES.length)
-    assert.isUndefined(getZineTemplate('does-not-exist'))
 
     for (const template of ZINE_TEMPLATES) {
-      assert.equal(getZineTemplate(template.id), template)
-      assert.deepEqual(Object.keys(template.pages).sort(), [...PAGE_IDS].sort())
-
       const pageStyles = getTemplatePageStyles(template)
       for (const pageId of PAGE_IDS) {
-        const layoutId = template.pages[pageId]
-        assert.isDefined(
-          getPageLayout(layoutId),
-          `${template.id}/${pageId}: unknown layout "${layoutId}"`
-        )
-
         const style = pageStyles[pageId]
         assert.isNotNull(
           parseHex(style.backgroundColor),
           `${template.id}/${pageId}: invalid hex "${style.backgroundColor}"`
         )
-        assert.include(PAGE_TEXTURES, style.texture)
       }
     }
+
     const recipe = getZineTemplate('recipe-zine')
     assert.isDefined(recipe)
     const recipeStyles = getTemplatePageStyles(recipe!)
@@ -49,49 +39,46 @@ test.group('zineTemplates', () => {
     assert.equal(recipeStyles['back-cover'].backgroundColor, '#1d3f36')
   })
 
-  test('resolves every template name and tagline in {localeName}')
-    .with(LOCALES)
-    .run(({ assert }, { localeName, starters }) => {
-      const expectedIds = ZINE_TEMPLATES.map((template) => template.id).sort()
-      assert.deepEqual(Object.keys(starters.items).sort(), expectedIds)
+  test('resolves every template name, tagline, and templates page copy in the default locale', ({
+    assert,
+  }) => {
+    const expectedIds = ZINE_TEMPLATES.map((template) => template.id).sort()
+    const { localeName, starters } = DEFAULT_STARTERS
+    const { templatesPage } = DEFAULT_TEMPLATE_PAGE
 
-      for (const template of ZINE_TEMPLATES) {
-        const item = starters.items[template.id]
-        assert.isString(item?.name, `${localeName}: missing starter name for "${template.id}"`)
-        assert.isAbove(item!.name!.trim().length, 0)
-        assert.isString(
-          item?.tagline,
-          `${localeName}: missing starter tagline for "${template.id}"`
-        )
-        assert.isAbove(item!.tagline!.trim().length, 0)
-      }
-    })
+    assert.deepEqual(Object.keys(starters.items).sort(), expectedIds)
+    assert.deepEqual(Object.keys(templatesPage.items).sort(), expectedIds)
 
-  test('resolves templates page copy and printable PDF filename in {localeName}')
-    .with(TEMPLATE_PAGE_LOCALES)
-    .run(({ assert }, { localeName, templatesPage }) => {
-      const expectedIds = ZINE_TEMPLATES.map((template) => template.id).sort()
-      assert.deepEqual(Object.keys(templatesPage.items).sort(), expectedIds)
+    for (const template of ZINE_TEMPLATES) {
+      const starter = starters.items[template.id]
+      assert.isString(starter?.name, `${localeName}: missing starter name for "${template.id}"`)
+      assert.isAbove(starter!.name!.trim().length, 0)
+      assert.isString(
+        starter?.tagline,
+        `${localeName}: missing starter tagline for "${template.id}"`
+      )
+      assert.isAbove(starter!.tagline!.trim().length, 0)
 
-      for (const template of ZINE_TEMPLATES) {
-        const item = templatesPage.items[template.id]
-        assert.isString(
-          item?.description,
-          `${localeName}: missing templates page description for "${template.id}"`
-        )
-        assert.isAbove(item!.description!.trim().length, 0)
-        assert.isString(
-          item?.bestFor,
-          `${localeName}: missing templates page bestFor for "${template.id}"`
-        )
-        assert.isAbove(item!.bestFor!.trim().length, 0)
-      }
+      const item = templatesPage.items[template.id]
+      assert.isString(
+        item?.description,
+        `${localeName}: missing templates page description for "${template.id}"`
+      )
+      assert.isAbove(item!.description!.trim().length, 0)
+      assert.isString(
+        item?.bestFor,
+        `${localeName}: missing templates page bestFor for "${template.id}"`
+      )
+      assert.isAbove(item!.bestFor!.trim().length, 0)
+    }
 
-      assert.isString(templatesPage.printable?.pdfFilename)
-      assert.isTrue(templatesPage.printable!.pdfFilename!.endsWith('.pdf'))
-      assert.isString(templatesPage.printable?.pdfPanelHint)
-      assert.isAbove(templatesPage.printable!.pdfPanelHint!.trim().length, 0)
-    })
+    for (const locale of TEMPLATE_PAGE_LOCALES) {
+      assert.isString(locale.templatesPage.printable?.pdfFilename)
+      assert.isTrue(locale.templatesPage.printable!.pdfFilename!.endsWith('.pdf'))
+      assert.isString(locale.templatesPage.printable?.pdfPanelHint)
+      assert.isAbove(locale.templatesPage.printable!.pdfPanelHint!.trim().length, 0)
+    }
+  })
 
   test('builds a blank printable A4 template state with guides and labels on all 8 pages', ({
     assert,

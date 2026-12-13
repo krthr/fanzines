@@ -84,6 +84,8 @@
   },
   "faq": {
     "title": "Frequently asked questions",
+    "supportPrompt": "Questions before upgrading?",
+    "supportLink": "Contact support",
     "items": {
       "freeEnough": {
         "question": "Does the editor or PDF export require Pro?",

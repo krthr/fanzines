@@ -14,6 +14,7 @@ import {
   billingCheckoutThrottle,
   polarWebhookThrottle,
   publicZineReadThrottle,
+  supportMessageThrottle,
   zineAssetUploadThrottle,
   zinePublishThrottle,
   zineWriteThrottle,
@@ -36,6 +37,9 @@ router.on('/como-hacer-un-fanzine').redirect('guide', {}, { status: 301 })
 router.on('/privacy').renderInertia('legal/privacy', {}).as('privacy')
 router.on('/terms').renderInertia('legal/terms', {}).as('terms')
 router.get('/pro', [controllers.ProPages, 'show'])
+router.get('/support', [controllers.SupportMessages, 'create'])
+router.post('/support', [controllers.SupportMessages, 'store']).use(supportMessageThrottle)
+router.on('/soporte').redirect('support_messages.create', {}, { status: 301 })
 
 router
   .group(() => {
@@ -159,6 +163,8 @@ router
     router.on('/privacy').redirect('privacy', {}, { status: 301 })
     router.on('/terms').redirect('terms', {}, { status: 301 })
     router.on('/pro').redirect('pro_pages.show', {}, { status: 301 })
+    router.on('/support').redirect('support_messages.create', {}, { status: 301 })
+    router.on('/soporte').redirect('support_messages.create', {}, { status: 301 })
     router.on('/login').redirect('sessions.create', {}, { status: 301 })
     router.on('/signup').redirect('accounts.create', {}, { status: 301 })
   })
@@ -174,6 +180,12 @@ router.on('/pt-br/guia').redirect('localized.guide', { locale: 'pt-br' }, { stat
 router
   .on('/pt-br/como-fazer-um-fanzine')
   .redirect('localized.guide', { locale: 'pt-br' }, { status: 301 })
+router
+  .on('/fr/aide')
+  .redirect('localized.support_messages.create', { locale: 'fr' }, { status: 301 })
+router
+  .on('/pt-br/suporte')
+  .redirect('localized.support_messages.create', { locale: 'pt-br' }, { status: 301 })
 
 router
   .group(() => {
@@ -184,6 +196,8 @@ router
     router.on('/privacy').renderInertia('legal/privacy', {}).as('privacy')
     router.on('/terms').renderInertia('legal/terms', {}).as('terms')
     router.get('/pro', [controllers.ProPages, 'show'])
+    router.get('/support', [controllers.SupportMessages, 'create'])
+    router.post('/support', [controllers.SupportMessages, 'store']).use(supportMessageThrottle)
 
     router
       .group(() => {

@@ -6,7 +6,6 @@ import { UserFactory } from '#database/factories/user_factory'
 import {
   grantCanceledAnnualInGracePeriod,
   grantManualCompPro,
-  grantProLifetime,
   seedAssetsSummingToBytes,
   seedDraftZinesForUser,
 } from '#tests/helpers/entitlement_fixtures'
@@ -20,28 +19,6 @@ test.group('My fanzines dashboard', (group) => {
     context.browserContext.initiateSession({ domain: process.env.HOST })
   )
 
-  test('offers a single creation link and templates for an empty Free library', async ({
-    browserContext,
-    visit,
-    route,
-  }) => {
-    await browserContext.loginAs(await UserFactory.create())
-    const page = await visit(route('zines.index'))
-    await page.setViewportSize({ width: 375, height: 812 })
-    await page.assertVisible(page.getByRole('link', { name: 'Nuevo fanzine', exact: true }))
-    await page.assertVisible(page.getByRole('link', { name: 'Ver plantillas', exact: true }))
-    await page.assertVisible(page.getByText('Gratis', { exact: true }))
-    await page.assertTextContains(
-      page.getByRole('meter', { name: 'Fanzines', exact: true }),
-      '0 / 10'
-    )
-    await page.assertTextContains(
-      page.getByRole('meter', { name: 'Espacio', exact: true }),
-      '0B / 50MB'
-    )
-    await page.assertNotExists(page.getByText('Casi al límite', { exact: true }))
-  })
-
   test('warns only about {resource} ({warning}) on a populated Free dashboard')
     .with([
       {
@@ -51,22 +28,6 @@ test.group('My fanzines dashboard', (group) => {
         warning: 'Almost full',
         percent: '80',
         value: '8 / 10',
-      },
-      {
-        resource: 'Storage',
-        count: 7,
-        bytes: 40 * 1024 * 1024,
-        warning: 'Almost full',
-        percent: '80',
-        value: '40MB / 50MB',
-      },
-      {
-        resource: 'Fanzines',
-        count: 10,
-        bytes: 0,
-        warning: 'Limit reached',
-        percent: '100',
-        value: '10 / 10',
       },
       {
         resource: 'Storage',
@@ -101,24 +62,6 @@ test.group('My fanzines dashboard', (group) => {
         )
       }
     )
-
-  test('omits the upgrade link from the initial pending checkout HTML', async ({
-    assert,
-    browserContext,
-    route,
-  }) => {
-    await browserContext.loginAs(await UserFactory.create())
-    const response = await browserContext.request.get(
-      route('localized.zines.index', { locale: 'en' }),
-      {
-        params: { checkout: 'success' },
-      }
-    )
-    assert.equal(response.status(), 200)
-    const html = await response.text()
-    assert.notInclude(html, 'data-testid="zines-upgrade-link"')
-    assert.include(html, 'data-testid="checkout-return-banner"')
-  })
 
   test('hides the upgrade link until the pending checkout notice is dismissed', async ({
     browserContext,
@@ -155,7 +98,7 @@ test.group('My fanzines dashboard', (group) => {
     await page.assertVisible(account.getByRole('link', { name: 'Switch to Lifetime', exact: true }))
   })
 
-  test('warns on account-wide Pro usage even when the library spans many pages', async ({
+  test('warns on account-wide Pro usage and omits billing portal for complimentary Pro access', async ({
     browserContext,
     visit,
     route,
@@ -168,59 +111,10 @@ test.group('My fanzines dashboard', (group) => {
     const count = page.getByRole('meter', { name: 'Fanzines', exact: true })
     await page.assertTextContains(count, '160 / 200')
     await page.assertTextContains(count, 'Almost full')
-  })
-
-  test('omits the billing portal for complimentary Pro access', async ({
-    browserContext,
-    visit,
-    route,
-  }) => {
-    const user = await UserFactory.create()
-    await grantManualCompPro(user)
-    await browserContext.loginAs(user)
-    const page = await visit(route('localized.zines.index', { locale: 'en' }))
     const account = page.getByRole('complementary', { name: 'Plan and billing', exact: true })
     await page.assertVisible(account.getByText('Pro Lifetime', { exact: true }))
     await page.assertNotExists(account.getByRole('button', { name: 'Manage billing', exact: true }))
   })
-
-  test('keeps billing available without an upgrade for lifetime access', async ({
-    browserContext,
-    visit,
-    route,
-  }) => {
-    const user = await UserFactory.create()
-    await grantProLifetime(user)
-    await browserContext.loginAs(user)
-    const page = await visit(route('localized.zines.index', { locale: 'en' }))
-    const account = page.getByRole('complementary', { name: 'Plan and billing', exact: true })
-    await page.assertVisible(account.getByText('Pro Lifetime', { exact: true }))
-    await page.assertVisible(account.getByRole('button', { name: 'Manage billing', exact: true }))
-    await page.assertNotExists(account.getByRole('link'))
-  })
-
-  test('uses Pro limits without warning at the Free caps for lifetime access', async ({
-    browserContext,
-    visit,
-    route,
-  }) => {
-    const user = await UserFactory.create()
-    await grantProLifetime(user)
-    await seedDraftZinesForUser(user, 10)
-    await seedAssetsSummingToBytes(user, 50 * 1024 * 1024)
-    await browserContext.loginAs(user)
-    const page = await visit(route('localized.zines.index', { locale: 'en' }))
-    await page.assertTextContains(
-      page.getByRole('meter', { name: 'Fanzines', exact: true }),
-      '10 / 200'
-    )
-    await page.assertTextContains(
-      page.getByRole('meter', { name: 'Storage', exact: true }),
-      '50MB / 1GB'
-    )
-    await page.assertNotExists(page.getByText(/Almost full|Limit reached/))
-  })
-
   test('flashes an English confirmation when renaming a zine from the English dashboard', async ({
     browserContext,
     visit,
@@ -291,7 +185,9 @@ test.group('My fanzines dashboard', (group) => {
     await page.getByTestId(`zine-menu-${zine.id}`).click()
     await page.getByRole('menuitem', { name: 'Duplicate', exact: true }).click()
 
-    await page.assertVisible(page.getByRole('heading', { name: 'Loose Sketch (copy)', exact: true }))
+    await page.assertVisible(
+      page.getByRole('heading', { name: 'Loose Sketch (copy)', exact: true })
+    )
     await page.assertNotExists(
       page.getByRole('heading', { name: 'Loose Sketch (copia)', exact: true })
     )

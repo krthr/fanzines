@@ -56,6 +56,18 @@ const routes = {
     tokens: [[0,"pro"]],
     types: placeholder as Registry['pro_pages.show']['types'],
   },
+  'support_messages.create': {
+    methods: ["GET","HEAD"],
+    pattern: '/support',
+    tokens: [[0,"support"]],
+    types: placeholder as Registry['support_messages.create']['types'],
+  },
+  'support_messages.store': {
+    methods: ["POST"],
+    pattern: '/support',
+    tokens: [[0,"support"]],
+    types: placeholder as Registry['support_messages.store']['types'],
+  },
   'sessions.create': {
     methods: ["GET","HEAD"],
     pattern: '/login',
@@ -271,6 +283,18 @@ const routes = {
     pattern: '/:locale/pro',
     tokens: [[1,"locale"],[0,"pro"]],
     types: placeholder as Registry['localized.pro_pages.show']['types'],
+  },
+  'localized.support_messages.create': {
+    methods: ["GET","HEAD"],
+    pattern: '/:locale/support',
+    tokens: [[1,"locale"],[0,"support"]],
+    types: placeholder as Registry['localized.support_messages.create']['types'],
+  },
+  'localized.support_messages.store': {
+    methods: ["POST"],
+    pattern: '/:locale/support',
+    tokens: [[1,"locale"],[0,"support"]],
+    types: placeholder as Registry['localized.support_messages.store']['types'],
   },
   'localized.zines.index': {
     methods: ["GET","HEAD"],

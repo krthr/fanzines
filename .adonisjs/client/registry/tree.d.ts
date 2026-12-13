@@ -12,6 +12,10 @@ export interface ApiDefinition {
   proPages: {
     show: typeof routes['pro_pages.show']
   }
+  supportMessages: {
+    create: typeof routes['support_messages.create']
+    store: typeof routes['support_messages.store']
+  }
   sessions: {
     create: typeof routes['sessions.create']
     destroy: typeof routes['sessions.destroy']
@@ -88,6 +92,10 @@ export interface ApiDefinition {
     terms: typeof routes['localized.terms']
     proPages: {
       show: typeof routes['localized.pro_pages.show']
+    }
+    supportMessages: {
+      create: typeof routes['localized.support_messages.create']
+      store: typeof routes['localized.support_messages.store']
     }
     zines: {
       index: typeof routes['localized.zines.index']

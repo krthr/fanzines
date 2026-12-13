@@ -368,8 +368,19 @@ const upgradeLabel = computed(() =>
       <!-- FAQ -->
       <section class="pro-faq-band" aria-labelledby="pro-faq-title">
         <div class="band-inner faq-grid">
-          <div>
+          <div class="faq-intro">
             <h2 id="pro-faq-title" class="section-title">{{ t('pro.faq.title') }}</h2>
+            <p class="faq-support">
+              <span>{{ t('pro.faq.supportPrompt') }}</span>
+              <LocalizedLink
+                to="support"
+                :qs="{ topic: 'billing', from: 'pro' }"
+                class="faq-support-link"
+              >
+                {{ t('pro.faq.supportLink') }}
+                <Icon class="btn-icon" name="i-lucide-arrow-right" aria-hidden="true" />
+              </LocalizedLink>
+            </p>
           </div>
 
           <dl class="faq-list">
@@ -821,6 +832,38 @@ const upgradeLabel = computed(() =>
   grid-template-columns: minmax(0, 280px) minmax(0, 1fr);
   gap: 48px;
   align-items: start;
+}
+
+.faq-intro {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+}
+
+.faq-support {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 6px;
+  margin: 0;
+  color: var(--mc-muted);
+  font-size: 14.5px;
+  line-height: 1.5;
+}
+
+.faq-support-link {
+  display: inline-flex;
+  min-height: 36px;
+  align-items: center;
+  gap: 6px;
+  color: var(--mc-mat);
+  font-weight: 600;
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+
+.faq-support-link:hover {
+  color: var(--mc-accent);
 }
 
 .faq-list {

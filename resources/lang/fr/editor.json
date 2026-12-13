@@ -627,7 +627,8 @@
     "retry": "Réessayer",
     "loadFailed": "Impossible de charger les outils d’export. Vérifiez votre connexion et réessayez.",
     "failed": "Impossible de créer le PDF. Réessayez ou choisissez un autre format.",
-    "socialFailed": "Impossible de créer le ZIP du carrousel. Réessayez ou choisissez un autre format."
+    "socialFailed": "Impossible de créer le ZIP du carrousel. Réessayez ou choisissez un autre format.",
+    "needHelp": "Toujours bloqué ? Demander de l’aide"
   },
   "ready": {
     "title": "Votre fanzine\nest prêt.",
@@ -677,6 +678,7 @@
     "open": "Ouvrir .fanzine…",
     "save": "Enregistrer .fanzine",
     "saveEditable": "Enregistrer .fanzine modifiable",
+    "help": "Aide et retours",
     "exportSuccess": "Téléchargement lancé",
     "exportSuccessDescription": "Cherchez {filename} dans vos téléchargements. Rouvrez ce fichier pour continuer à le modifier.",
     "importSuccess": "{name} ouvert",

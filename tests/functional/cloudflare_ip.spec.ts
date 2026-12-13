@@ -11,7 +11,7 @@ const baseUrl = `http://${env.get('HOST')}:${env.get('PORT')}`
 
 test.group('Cloudflare visitor IP in PostHog proxy', (group) => {
   const originalFetch = globalThis.fetch
-  let capturedHeaders: Headers[] = []
+  const capturedHeaders: Headers[] = []
 
   group.each.setup(() => {
     const originalTrust = billingConfig.trustCloudflareHeaders
@@ -19,7 +19,7 @@ test.group('Cloudflare visitor IP in PostHog proxy', (group) => {
     const originalHost = posthogConfig.host
     const originalAssetsHost = posthogConfig.assetsHost
 
-    capturedHeaders = []
+    capturedHeaders.length = 0
     posthogConfig.projectToken = 'phc_test'
     posthogConfig.host = 'https://us.i.posthog.com'
     posthogConfig.assetsHost = 'https://us-assets.i.posthog.com'
@@ -40,7 +40,9 @@ test.group('Cloudflare visitor IP in PostHog proxy', (group) => {
     }
   })
 
-  test('forwards validated CF-Connecting-IP ({label}) instead of the proxy IP when Cloudflare headers are trusted')
+  test(
+    'forwards validated CF-Connecting-IP ({label}) instead of the proxy IP when Cloudflare headers are trusted'
+  )
     .with([
       { label: 'IPv4', cfConnectingIp: '203.0.113.42', expectedIp: '203.0.113.42' },
       { label: 'trimmed IPv4', cfConnectingIp: '  203.0.113.42  ', expectedIp: '203.0.113.42' },

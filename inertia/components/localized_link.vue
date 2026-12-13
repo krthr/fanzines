@@ -12,6 +12,7 @@ const props = defineProps<{
     | 'templates'
     | 'guide'
     | 'pro'
+    | 'support'
     | 'login'
     | 'signup'
     | 'privacy'
@@ -108,6 +109,21 @@ const isDefaultLocale = computed(() => resolvedLocale.value?.isDefault ?? false)
   <Link
     v-else-if="to === 'pro'"
     route="localized.pro_pages.show"
+    :params="{ locale: targetCode }"
+    :qs="props.qs"
+  >
+    <slot />
+  </Link>
+  <Link
+    v-else-if="to === 'support' && isDefaultLocale"
+    route="support_messages.create"
+    :qs="props.qs"
+  >
+    <slot />
+  </Link>
+  <Link
+    v-else-if="to === 'support'"
+    route="localized.support_messages.create"
     :params="{ locale: targetCode }"
     :qs="props.qs"
   >

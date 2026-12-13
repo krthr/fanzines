@@ -144,4 +144,40 @@
     <xhtml:link rel="alternate" hreflang="pt" href="https://fanzines.app/pt-br/guide" />
     <xhtml:link rel="alternate" hreflang="pt-BR" href="https://fanzines.app/pt-br/guide" />
   </url>
+  <url>
+    <loc>https://fanzines.app/support</loc>
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://fanzines.app/support" />
+    <xhtml:link rel="alternate" hreflang="es" href="https://fanzines.app/support" />
+    <xhtml:link rel="alternate" hreflang="en" href="https://fanzines.app/en/support" />
+    <xhtml:link rel="alternate" hreflang="fr" href="https://fanzines.app/fr/support" />
+    <xhtml:link rel="alternate" hreflang="pt" href="https://fanzines.app/pt-br/support" />
+    <xhtml:link rel="alternate" hreflang="pt-BR" href="https://fanzines.app/pt-br/support" />
+  </url>
+  <url>
+    <loc>https://fanzines.app/en/support</loc>
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://fanzines.app/support" />
+    <xhtml:link rel="alternate" hreflang="es" href="https://fanzines.app/support" />
+    <xhtml:link rel="alternate" hreflang="en" href="https://fanzines.app/en/support" />
+    <xhtml:link rel="alternate" hreflang="fr" href="https://fanzines.app/fr/support" />
+    <xhtml:link rel="alternate" hreflang="pt" href="https://fanzines.app/pt-br/support" />
+    <xhtml:link rel="alternate" hreflang="pt-BR" href="https://fanzines.app/pt-br/support" />
+  </url>
+  <url>
+    <loc>https://fanzines.app/fr/support</loc>
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://fanzines.app/support" />
+    <xhtml:link rel="alternate" hreflang="es" href="https://fanzines.app/support" />
+    <xhtml:link rel="alternate" hreflang="en" href="https://fanzines.app/en/support" />
+    <xhtml:link rel="alternate" hreflang="fr" href="https://fanzines.app/fr/support" />
+    <xhtml:link rel="alternate" hreflang="pt" href="https://fanzines.app/pt-br/support" />
+    <xhtml:link rel="alternate" hreflang="pt-BR" href="https://fanzines.app/pt-br/support" />
+  </url>
+  <url>
+    <loc>https://fanzines.app/pt-br/support</loc>
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://fanzines.app/support" />
+    <xhtml:link rel="alternate" hreflang="es" href="https://fanzines.app/support" />
+    <xhtml:link rel="alternate" hreflang="en" href="https://fanzines.app/en/support" />
+    <xhtml:link rel="alternate" hreflang="fr" href="https://fanzines.app/fr/support" />
+    <xhtml:link rel="alternate" hreflang="pt" href="https://fanzines.app/pt-br/support" />
+    <xhtml:link rel="alternate" hreflang="pt-BR" href="https://fanzines.app/pt-br/support" />
+  </url>
 </urlset>

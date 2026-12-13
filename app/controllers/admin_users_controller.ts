@@ -23,6 +23,9 @@ export default class AdminUsersController {
             ])
           })
           .withCount('zines')
+          .withAggregate('zineAssets', (assets) => {
+            assets.whereNull('releasedAt').sum('bytes').as('usedBytes')
+          })
           .preload('entitlement')
           .orderBy('createdAt', 'desc')
           .orderBy('id', 'desc')
