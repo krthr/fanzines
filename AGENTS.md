@@ -18,7 +18,7 @@ Paths in this file are relative to the folder of this file.
 
 ## Development and deployment
 
-Fanzines has no local Docker Compose users. Use npm and Node.js for local development and tests. Docker Compose is used only for Coolify production and PR previews. Production uses `DRIVE_DISK=r2`. Previews, local development and tests use `DRIVE_DISK=fs`.
+Use npm and Node.js for local development and tests. Coolify builds production and PR previews from the root Dockerfile. Production uses `DRIVE_DISK=r2` and `REQUIRE_EXISTING_DB=true`. Previews use separate PR-suffixed volumes and can initialize a fresh SQLite database. Previews, local development and tests use `DRIVE_DISK=fs`.
 
 <!-- posthog:setup:start -->
 ## PostHog
