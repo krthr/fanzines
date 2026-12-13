@@ -105,6 +105,7 @@
       "privacy": "Evite colar conteúdo privado do rascunho ou links não listados que prefira manter reservados."
     }
   },
+  "acknowledgement": "Uma solicitação de suporte do Fanzines foi aberta com este endereço de e-mail. Você pode responder a este e-mail para adicionar detalhes. Se não fez a solicitação, ignore esta mensagem.",
   "mailto": {
     "subject": "Suporte Fanzines · {topic}"
   }

@@ -3,7 +3,6 @@ import testUtils from '@adonisjs/core/services/test_utils'
 import limiter from '@adonisjs/limiter/services/main'
 import posthogConfig from '#config/posthog'
 import { UserFactory } from '#database/factories/user_factory'
-import env from '#start/env'
 import { openFailedDraft } from '#tests/helpers/cloud_editor'
 import { openFailedBlankDownload } from '#tests/helpers/export_failures'
 import { interceptPosthogSupport } from '#tests/helpers/posthog_support'
@@ -121,17 +120,17 @@ test.group('Support page', (group) => {
     await page.assertVisible(page.getByTestId('support-success'))
     await page.assertVisible(page.getByText('Message sent', { exact: true }))
     assert.lengthOf(captured.tickets, 1)
-    assert.deepEqual(captured.tickets[0].body.traits, {
-      name: 'Alex Maker',
-      email: 'reader@example.com',
-    })
+    const { email, notes } = captured.tickets[0]
+    assert.equal(email.recipient_email, 'reader@example.com')
+    assert.match(String(email.email_subject), /^Fanzines Support · Something isn’t working/)
+    assert.include(String(email.message), 'You can reply to this email')
+    assert.notInclude(JSON.stringify(email), 'Alex Maker')
+    assert.notInclude(JSON.stringify(email), 'Fold marks')
     assert.include(
-      String(captured.tickets[0].body.message),
-      'Fold marks look slightly shifted when exporting from Safari.'
+      notes[0],
+      'Topic: Bug report | Locale: en | From: footer | Account: guest | Name: Alex Maker'
     )
-    assert.deepEqual(captured.tickets[0].body.session_context, {
-      current_url: new URL('/en/support?topic=bug&from=footer', env.get('APP_URL')).toString(),
-    })
+    assert.include(notes[0], 'Fold marks look slightly shifted when exporting from Safari.')
   })
 
   test('prefills signed-in user details and links the ticket to their account ID', async ({
@@ -153,12 +152,14 @@ test.group('Support page', (group) => {
 
     assert.equal(await page.getByLabel(/Your email/).inputValue(), 'creator@example.com')
     assert.equal(await page.getByLabel(/Your name/).inputValue(), 'Sam Creator')
+    await page.getByLabel(/Your email/).fill('preferred@example.com')
     await page.getByLabel(/Message/).fill('Can I get a PDF receipt for my Fanzines Pro order?')
     await page.getByRole('button', { name: 'Send message', exact: true }).click()
 
     await page.assertVisible(page.getByTestId('support-success'))
     assert.lengthOf(captured.tickets, 1)
-    assert.equal(captured.tickets[0].body.distinct_id, String(user.id))
+    assert.equal(captured.tickets[0].email.recipient_distinct_id, String(user.id))
+    assert.equal(captured.tickets[0].email.recipient_email, 'preferred@example.com')
   })
 
   test('shows direct email fallback when PostHog Support is unconfigured', async ({
@@ -171,9 +172,11 @@ test.group('Support page', (group) => {
     cleanup(() => {
       Object.assign(posthogConfig, original)
     })
-    posthogConfig.projectToken = ''
-    posthogConfig.conversationsToken = ''
-    posthogConfig.host = ''
+    posthogConfig.projectToken = 'phc_analytics_only'
+    posthogConfig.uiHost = 'https://posthog.invalid'
+    posthogConfig.projectId = '12345'
+    posthogConfig.supportEmailConfigId = 'sender-id'
+    posthogConfig.supportApiKey = undefined
 
     const page = await visit(route('localized.support_messages.create', { locale: 'en' }))
     const fallback = page.getByTestId('support-unavailable')
@@ -184,12 +187,12 @@ test.group('Support page', (group) => {
     assert.isTrue(mailHref?.startsWith('mailto:info@fanzines.app'))
   })
 
-  test('preserves the message and shows mailto fallback when PostHog Support fails upstream', async ({
+  test('preserves the message and shows mailto fallback when the private note fails after the email was sent', async ({
     visit,
     route,
     assert,
   }) => {
-    interceptPosthogSupport({ conversationsEnabled: false })
+    interceptPosthogSupport({ noteStatus: 503 })
 
     const page = await visit(
       `${route('localized.support_messages.create', { locale: 'en' })}?topic=save`

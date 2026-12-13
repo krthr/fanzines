@@ -105,6 +105,7 @@
       "privacy": "Evita pegar borradores privados o enlaces que prefieras mantener reservados."
     }
   },
+  "acknowledgement": "Se abrió una solicitud de soporte de Fanzines con esta dirección de correo. Puedes responder a este mensaje para añadir detalles. Si no enviaste la solicitud, puedes ignorar este correo.",
   "mailto": {
     "subject": "Soporte Fanzines · {topic}"
   }

@@ -147,19 +147,18 @@ export type SupportPageTestProps = {
   supportAvailable: boolean
 }
 
-export type CapturedSupportTicketRequest = {
-  url: string
-  conversationsToken: string | null
-  body: Record<string, unknown>
+export type CapturedSupportTicket = {
+  id: string
+  email: Record<string, unknown>
+  notes: string[]
 }
 
 export type InterceptPosthogSupportOptions = {
-  conversationsEnabled?: boolean
-  conversationsToken?: string
-  explicitEnvToken?: string
-  messageStatus?: number
+  composeStatus?: number
+  noteStatus?: number
+  invalidTicket?: boolean
+  invalidNote?: boolean
   failNetwork?: boolean
-  configStatus?: number
 }
 
 export type PublishedZineReaderTestProps = {

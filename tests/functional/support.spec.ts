@@ -137,46 +137,38 @@ test.group('Support page and submission routes', (group) => {
     assert.lengthOf(captured.tickets, 0)
   })
 
-  test('rate limits repeated support submissions after 5 requests', async ({ assert }) => {
-    interceptPosthogSupport()
-    const initialRes = await fetch(`${baseOrigin}/en/support`)
-    const { cookieHeader, xsrfToken } = extractSessionCookies(initialRes)
+  test('limits support email to five requests per {scope}')
+    .with([{ scope: 'recipient' }, { scope: 'IP' }])
+    .run(async ({ assert }, { scope }) => {
+      const { tickets } = interceptPosthogSupport()
+      const initialRes = await fetch(`${baseOrigin}/en/support`)
+      const { cookieHeader, xsrfToken } = extractSessionCookies(initialRes)
 
-    for (let attempt = 1; attempt <= 5; attempt++) {
-      const res = await fetch(`${baseOrigin}/en/support`, {
-        method: 'POST',
-        redirect: 'manual',
-        headers: {
-          'Content-Type': 'application/json',
-          'Accept': 'application/json',
-          'Cookie': cookieHeader,
-          'X-XSRF-TOKEN': xsrfToken,
-        },
-        body: JSON.stringify({
-          topic: 'idea',
-          email: 'maker@example.com',
-          message: `Support test message number ${attempt} with enough detail.`,
-        }),
-      })
-      assert.equal(res.status, 302)
-    }
+      for (let attempt = 1; attempt <= 6; attempt++) {
+        const res = await fetch(`${baseOrigin}/en/support`, {
+          method: 'POST',
+          redirect: 'manual',
+          headers: {
+            'Content-Type': 'application/json',
+            'Accept': 'application/json',
+            'Cookie': cookieHeader,
+            'X-XSRF-TOKEN': xsrfToken,
+            'X-Forwarded-For': scope === 'recipient' ? `203.0.113.${attempt}` : '203.0.113.1',
+          },
+          body: JSON.stringify({
+            topic: 'idea',
+            email:
+              scope === 'IP'
+                ? `maker${attempt}@example.com`
+                : attempt === 6
+                  ? 'Maker@example.com'
+                  : 'maker@example.com',
+            message: `Support test message number ${attempt} with enough detail.`,
+          }),
+        })
+        assert.equal(res.status, attempt <= 5 ? 302 : 429)
+      }
 
-    const throttled = await fetch(`${baseOrigin}/en/support`, {
-      method: 'POST',
-      redirect: 'manual',
-      headers: {
-        'Content-Type': 'application/json',
-        'Accept': 'application/json',
-        'Cookie': cookieHeader,
-        'X-XSRF-TOKEN': xsrfToken,
-      },
-      body: JSON.stringify({
-        topic: 'idea',
-        email: 'maker@example.com',
-        message: 'Sixth support test message should be throttled.',
-      }),
+      assert.lengthOf(tickets, 5)
     })
-
-    assert.equal(throttled.status, 429)
-  })
 })

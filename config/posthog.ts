@@ -32,7 +32,9 @@ const uiHost = !rawHost
 
 const posthogConfig = {
   projectToken: env.get('POSTHOG_PROJECT_TOKEN')?.trim() ?? '',
-  conversationsToken: env.get('POSTHOG_CONVERSATIONS_TOKEN')?.trim() ?? '',
+  projectId: env.get('POSTHOG_PROJECT_ID')?.trim() ?? '',
+  supportApiKey: env.get('POSTHOG_SUPPORT_API_KEY'),
+  supportEmailConfigId: env.get('POSTHOG_SUPPORT_EMAIL_CONFIG_ID')?.trim() ?? '',
   host: rawHost,
   proxyPath: '/ingest',
   creatorSurveys:
