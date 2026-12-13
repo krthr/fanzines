@@ -16,6 +16,10 @@ Paths in this file are relative to the folder of this file.
 <!-- FLOW-SKILLS-END -->
 <!-- FLOW-PROJECT-FACTS-START -->[Project Facts]|stack: AdonisJS 7, Lucid 22, Inertia 5, Bouncer 4, Permissions 0, Inertia Vue 3, Edge 6, SQLite 13|packageManager: npm|node: >=24.0.0<!-- FLOW-PROJECT-FACTS-END -->
 
+## Development and deployment
+
+Fanzines has no local Docker Compose users. Use npm and Node.js for local development and tests. Docker Compose is used only for Coolify production and PR previews. Production uses `DRIVE_DISK=r2`. Previews, local development and tests use `DRIVE_DISK=fs`.
+
 <!-- posthog:setup:start -->
 ## PostHog
 

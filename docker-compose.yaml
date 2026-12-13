@@ -24,7 +24,7 @@ services:
       APP_URL: ${SERVICE_URL_APP:-http://localhost:3333}
       SESSION_DRIVER: ${SESSION_DRIVER:-cookie}
       DB_DATABASE: ${DB_DATABASE:-/data/db.sqlite3}
-      DRIVE_DISK: ${DRIVE_DISK:-fs}
+      DRIVE_DISK: ${DRIVE_DISK:-r2}
       DRIVE_LOCATION: ${DRIVE_LOCATION:-/storage}
       R2_ENDPOINT: ${R2_ENDPOINT:-}
       R2_BUCKET: ${R2_BUCKET:-}
@@ -49,6 +49,7 @@ services:
       POLAR_PRODUCT_ONCE_ID: ${POLAR_PRODUCT_ONCE_ID:-}
     volumes:
       - sqlite_data:/data
+      # PR previews use this mount. Production retains its original volume for rollback.
       - storage_data:/storage
     healthcheck:
       test:
