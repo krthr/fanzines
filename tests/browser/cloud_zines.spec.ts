@@ -551,6 +551,55 @@ test.group('Cloud drafts and shareable digital zines', (group) => {
     await page.assertNotVisible(page.getByText('Secret Private Draft', { exact: true }))
   })
 
+  test('loads the next image on a shared page while its first image is still pending', async ({
+    visit,
+    route,
+    browserContext,
+    assert,
+  }) => {
+    using disk = drive.fake('fs')
+    const { publication, author } = await setupPublishedZine()
+    const first = 'a'.repeat(64)
+    const second = 'b'.repeat(64)
+    const document = createSampleZineDocument({ assetSha256: first })
+    const other = createSampleZineDocument({ assetSha256: second })
+    document.assets[second] = other.assets[second]
+    document.pages[0].elements.push({ ...other.pages[0].elements[1], id: 'img-2', x: 300 })
+    await publication.merge({ document }).save()
+    for (const sha256 of [first, second]) {
+      const asset = await author.related('zineAssets').create({
+        sha256,
+        storageKey: `images/${sha256}.png`,
+        mimeType: 'image/png',
+        bytes: TINY_PNG_BYTES.length,
+        naturalWidth: 1,
+        naturalHeight: 1,
+      })
+      await disk.put(asset.storageKey, TINY_PNG_BYTES)
+    }
+
+    const { publicId } = publication
+    const release = Promise.withResolvers<void>()
+    const firstPath = urlFor('published_zine_assets.show', { publicId, sha256: first })
+    const secondPath = urlFor('published_zine_assets.show', { publicId, sha256: second })
+    await browserContext.route(`**${firstPath}`, async (request) => {
+      await release.promise
+      await request.continue()
+    })
+
+    const nextImage = browserContext
+      .waitForEvent('response', {
+        predicate: (response) => new URL(response.url()).pathname === secondPath,
+        timeout: 10000,
+      })
+      .finally(release.resolve)
+    const [image] = await Promise.all([
+      nextImage,
+      visit(route('published_zines.show', { publicId })),
+    ])
+    assert.equal(image.status(), 200)
+  })
+
   test('serves only snapshot assets and cover publicly and returns 410 after takedown', async ({
     visit,
     route,

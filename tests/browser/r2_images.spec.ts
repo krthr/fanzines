@@ -1,0 +1,179 @@
+import { serveTestImage } from '#tests/helpers/r2_images'
+import { UserFactory } from '#database/factories/user_factory'
+import Role from '#models/role'
+import { test } from '@japa/runner'
+import testUtils from '@adonisjs/core/services/test_utils'
+import drive from '@adonisjs/drive/services/main'
+import limiter from '@adonisjs/limiter/services/main'
+import { library } from '#tests/helpers/image_quota'
+import { TINY_PNG_BYTES } from '#tests/helpers/zine_fixtures'
+import { inspectPdf } from '#tests/helpers/pdf_inspect'
+import { inspectFanzineArchive } from '#tests/helpers/fanzine_inspect'
+
+test.group('R2 images', (group) => {
+  group.each.setup(() => testUtils.db().truncate())
+  group.each.teardown(() => limiter.clear(['memory']))
+
+  test('renews access through the owner route when a signed library cover expires', async ({
+    browserContext,
+    visit,
+    route,
+    assert,
+  }) => {
+    using disk = drive.fake('fs')
+    const owner = await library()
+    const cover = new Blob([TINY_PNG_BYTES], { type: 'image/png' })
+    const saved = await owner.save(undefined, undefined, 1, undefined, cover)
+    const {
+      data: { id, coverUrl },
+    } = (await saved.json()) as { data: { id: number; coverUrl: string } }
+    const record = await owner.user.related('zines').query().where('id', id).firstOrFail()
+    disk.assertExists(record.coverKey!)
+    using r2 = drive.fake('r2')
+    const bucket = await serveTestImage(r2, record.coverKey!, true)
+    await browserContext.initiateSession({ domain: process.env.HOST })
+    await browserContext.loginAs(owner.user)
+    const [direct, fallback, renewed] = await Promise.all([
+      browserContext.waitForEvent('response', {
+        predicate: (res) => new URL(res.url()).origin === bucket.origin && res.status() === 403,
+        timeout: 10000,
+      }),
+      browserContext.waitForEvent('response', {
+        predicate: (res) => res.url().endsWith(coverUrl),
+        timeout: 10000,
+      }),
+      browserContext.waitForEvent('response', {
+        predicate: (res) => new URL(res.url()).origin === bucket.origin && res.status() === 200,
+        timeout: 10000,
+      }),
+      visit(route('localized.zines.index', { locale: 'en' })),
+    ])
+    assert.equal(direct.status(), 403)
+    assert.equal(fallback.status(), 302)
+    assert.equal(renewed.status(), 200)
+  })
+
+  test('exports an editable zine when the R2 link {$self}')
+    .with(['works', 'expires before export', 'fails during image loading'] as const)
+    .run(async ({ browserContext, visit, route, assert }, scenario) => {
+      using disk = drive.fake('fs')
+      const owner = await library()
+      const { id, hash } = await owner.createImageDraft()
+      const image = await owner.user
+        .related('zineAssets')
+        .query()
+        .where('sha256', hash)
+        .firstOrFail()
+      disk.assertExists(image.storageKey)
+      using r2 = drive.fake('r2')
+      const bucket = await serveTestImage(
+        r2,
+        image.storageKey,
+        scenario === 'fails during image loading'
+      )
+      await browserContext.initiateSession({ domain: process.env.HOST })
+      await browserContext.loginAs(owner.user)
+      const path = route('zine_draft_assets.show', { zine_id: id, sha256: hash })
+      if (scenario === 'works') {
+        await browserContext.route(path, (request) => request.abort())
+      }
+      const direct = browserContext.waitForEvent('request', {
+        predicate: (request) => new URL(request.url()).origin === bucket.origin,
+        timeout: 15000,
+      })
+      const [request, page] = await Promise.all([
+        direct,
+        visit(route('localized.zines.edit', { locale: 'en', id })),
+      ])
+      assert.equal(new URL(request.url()).pathname, '/test-images/' + image.storageKey)
+      await page.setViewportSize({ width: 1280, height: 800 })
+      await page.assertText(page.getByTestId('cloud-save-status'), 'Saved')
+      if (scenario === 'expires before export') bucket.expire()
+      await page.getByTestId('editor-file-menu').click()
+      const [download] = await Promise.all([
+        page.waitForEvent('download', { timeout: 15000 }),
+        page.getByRole('menuitem', { name: 'Save .fanzine', exact: true }).click(),
+      ])
+      const archive = inspectFanzineArchive(await download.path())
+      assert.lengthOf(archive.assetPaths, 1)
+      assert.isTrue(archive.allHashesValid)
+      assert.isNotNull(archive.previewPath)
+      assert.notInclude(JSON.stringify(archive.document), bucket.origin)
+    })
+
+  test('downloads a published zine directly from R2 as a guest', async ({
+    visit,
+    browserContext,
+    route,
+    assert,
+  }) => {
+    using disk = drive.fake('fs')
+    const owner = await library()
+    const { id, hash } = await owner.createImageDraft()
+    const form = new FormData()
+    form.append('allowDownloadFanzine', 'true')
+    const published = await owner.publish(id, form)
+    const {
+      data: { publicId },
+    } = (await published.json()) as { data: { publicId: string } }
+    const image = await owner.user.related('zineAssets').query().where('sha256', hash).firstOrFail()
+    disk.assertExists(image.storageKey)
+    using r2 = drive.fake('r2')
+    const bucket = await serveTestImage(r2, image.storageKey)
+    const path = route('published_zine_assets.show', { publicId, sha256: hash })
+    await browserContext.route(path, (request) => request.abort())
+    const page = await visit(route('published_zines.show', { publicId }))
+    await page.setViewportSize({ width: 1280, height: 800 })
+    const [download] = await Promise.all([
+      page.waitForEvent('download', { timeout: 15000 }),
+      page.getByTestId('reader-download-fanzine-btn').click(),
+    ])
+    const archive = inspectFanzineArchive(await download.path())
+    assert.lengthOf(archive.assetPaths, 1)
+    assert.isTrue(archive.allHashesValid)
+    assert.isNotNull(archive.previewPath)
+    assert.notInclude(JSON.stringify(archive.document), bucket.origin)
+
+    await page.getByTestId('reader-print-pdf-btn').click()
+    const [print] = await Promise.all([
+      page.waitForEvent('download', { timeout: 15000 }),
+      page.getByRole('dialog').getByRole('button', { name: 'Download PDF', exact: true }).click(),
+    ])
+    const pdf = inspectPdf(await print.path())
+    assert.isAbove(pdf.pageCount, 0)
+    assert.isNotEmpty(pdf.pages[0].images)
+  })
+
+  test('loads the authorized admin preview directly and redirects its stable image route', async ({
+    visit,
+    browserContext,
+    route,
+    assert,
+  }) => {
+    using disk = drive.fake('fs')
+    const owner = await library()
+    const { id, hash } = await owner.createImageDraft()
+    const image = await owner.user.related('zineAssets').query().where('sha256', hash).firstOrFail()
+    disk.assertExists(image.storageKey)
+    const admin = await UserFactory.create()
+    await admin.assignRole(await Role.ensureAdmin())
+    await browserContext.initiateSession({ domain: process.env.HOST })
+    await browserContext.loginAs(admin)
+    using r2 = drive.fake('r2')
+    const bucket = await serveTestImage(r2, image.storageKey)
+    const path = route('admin_zine_assets.show', { zine_id: id, sha256: hash })
+    await browserContext.route(path, (request) => request.abort())
+    const [direct] = await Promise.all([
+      browserContext.waitForEvent('response', {
+        predicate: (res) => new URL(res.url()).origin === bucket.origin,
+        timeout: 10000,
+      }),
+      visit(route('admin_zines.show', { id })),
+    ])
+    assert.equal(direct.status(), 200)
+    const refresh = await browserContext.request.get(path, { maxRedirects: 0 })
+    assert.equal(refresh.status(), 302)
+    assert.include(refresh.headers()['cache-control'], 'no-store')
+    assert.equal(new URL(refresh.headers().location).origin, bucket.origin)
+  })
+})

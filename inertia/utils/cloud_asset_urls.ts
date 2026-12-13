@@ -1,6 +1,27 @@
 import { isFillableShapeElement, type ZineElement } from '../types/zine.js'
+import { ZINE_ASSET_REF_PATTERN } from '../../shared/fanzine/document.js'
+import type { Data } from '@generated/data'
 
 const DRAFT_ASSET_URL_RE = /^\/zines\/(\d+)\/assets\/([^/?#]+)$/
+
+// Give the browser a head start on the opening page without preloading the whole zine.
+export function firstCoverImageUrl(
+  zine: Pick<Data.Zine.Variants['forEditor'], 'document' | 'assetUrls' | 'signedAssetUrls'>
+) {
+  const cover = zine.document.pages.find((page) => page.id === 'front-cover')
+  for (const element of cover?.elements ?? []) {
+    const src =
+      element.type === 'image'
+        ? element.src
+        : 'fillImage' in element
+          ? element.fillImage?.src
+          : null
+    if (!src) continue
+    const id = ZINE_ASSET_REF_PATTERN.exec(src)?.[1]
+    if (id && zine.assetUrls[id]) return zine.signedAssetUrls?.[id] ?? zine.assetUrls[id]
+  }
+  return null
+}
 
 export function rewriteCloudAssetUrl(
   src: string,

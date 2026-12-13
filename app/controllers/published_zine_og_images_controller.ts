@@ -1,5 +1,5 @@
 import type { HttpContext } from '@adonisjs/core/http'
-import drive from '@adonisjs/drive/services/main'
+import ZineImage from '#fanzine/zine_image'
 import ZinePublication from '#models/zine_publication'
 
 export default class PublishedZineOgImagesController {
@@ -18,28 +18,15 @@ export default class PublishedZineOgImagesController {
       return response.status(404)
     }
 
-    const disk = drive.use()
-    if (!(await disk.exists(publication.ogImageKey))) {
-      return response.status(404)
-    }
-
-    const cacheToken = publication.ogImageKey
-      .split('/')
-      .pop()!
-      .replace(/\.[^.]+$/, '')
-    const versionMatch = String(request.input('v', '')) === cacheToken
-    const contentType = publication.ogImageKey.endsWith('.jpg') ? 'image/jpeg' : 'image/png'
-    const stream = await disk.getStream(publication.ogImageKey)
-
-    response.header('Content-Type', contentType)
-    response.header(
-      'Cache-Control',
+    const image = new ZineImage(publication.ogImageKey)
+    const versionMatch = String(request.input('v', '')) === image.cacheToken()
+    response.header('X-Content-Type-Options', 'nosniff')
+    response.header('Cross-Origin-Resource-Policy', 'cross-origin')
+    return image.serve(
+      response,
       versionMatch
         ? 'public, max-age=31536000, immutable'
         : 'public, max-age=300, stale-while-revalidate=86400'
     )
-    response.header('X-Content-Type-Options', 'nosniff')
-    response.header('Cross-Origin-Resource-Policy', 'cross-origin')
-    return response.stream(stream)
   }
 }

@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import '~/css/editor.css'
-import { defineAsyncComponent, onMounted } from 'vue'
+import { computed, defineAsyncComponent, onMounted } from 'vue'
 import { Head, usePage } from '@inertiajs/vue3'
 import type { Data } from '@generated/data'
 import { useI18n } from '~/composables/use_i18n'
@@ -9,6 +9,7 @@ import SeoHead from '~/components/seo_head.vue'
 import LocalizedLink from '~/components/localized_link.vue'
 import ClientOnly from '~/components/ui/client_only.vue'
 import EditorBrand from '~/components/zine/editor_brand.vue'
+import { firstCoverImageUrl } from '~/utils/cloud_asset_urls'
 import { EDITOR_FONTS_STYLESHEET_HREF, ensureFontStylesheet } from '~/utils/zine_fonts'
 
 defineOptions({ layout: FanzinesLayout })
@@ -18,6 +19,7 @@ const props = defineProps<{
 }>()
 
 const ZineEditor = defineAsyncComponent(() => import('~/components/zine/zine_editor.vue'))
+const coverImage = computed(() => props.zine && firstCoverImageUrl(props.zine))
 
 const { t } = useI18n()
 const page = usePage()
@@ -29,6 +31,7 @@ onMounted(() => {
 
 <template>
   <Head v-if="props.zine" :title="props.zine.displayTitle">
+    <link v-if="coverImage" rel="preload" as="image" crossorigin="anonymous" :href="coverImage" />
     <meta name="robots" content="noindex, nofollow" />
   </Head>
   <SeoHead

@@ -5,6 +5,10 @@ import type { TransactionClientContract } from '@adonisjs/lucid/types/database'
 import type { BelongsTo } from '@adonisjs/lucid/types/relations'
 import { ZineAssetSchema } from '#database/schema'
 import User from '#models/user'
+import type Zine from '#models/zine'
+import type ZinePublication from '#models/zine_publication'
+import ZineImage from '#fanzine/zine_image'
+import env from '#start/env'
 import type { ZineDocumentV1 } from '../../types/fanzine.js'
 import type FanzineDocument from '#fanzine/fanzine_document'
 import ZineQuotaExceededException from '#exceptions/zine_quota_exceeded_exception'
@@ -25,6 +29,27 @@ export default class ZineAsset extends ZineAssetSchema {
   static forUser = scope((query, userId: number) => {
     query.where('userId', userId)
   })
+
+  // The caller has authorized this draft or published snapshot. Only sign its owner's images.
+  static async signedUrlsFor(source: Zine | ZinePublication) {
+    const urls: Record<string, string> = {}
+    if (env.get('DRIVE_DISK') !== 'r2') return urls
+
+    const hashes = Object.keys(source.document?.assets ?? {})
+    if (!hashes.length) return urls
+
+    const assets = await ZineAsset.query()
+      .select('sha256', 'storageKey', 'mimeType')
+      .where('userId', source.userId)
+      .whereIn('sha256', hashes)
+    await Promise.all(
+      assets.map(async (asset) => {
+        const url = await new ZineImage(asset.storageKey, asset.mimeType).signedUrl()
+        if (url) urls[asset.sha256] = url
+      })
+    )
+    return urls
+  }
 
   static async storageForUser(userId: number) {
     // One row per project plus a null bucket for charged uploads awaiting a save or cleanup.

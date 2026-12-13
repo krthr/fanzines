@@ -37,6 +37,7 @@ import {
 } from '~/utils/fanzine_format'
 import { triggerBlobDownload } from '~/utils/download'
 import { writeLocalDraft } from '~/utils/local_draft_idb'
+import { setSignedImageUrls } from '~/utils/zine_image_cache'
 import { ensureZineFontsLoaded } from '~/utils/zine_fonts'
 
 export type CloudSaveStatus = 'idle' | 'dirty' | 'saving' | 'saved' | 'error' | 'conflict'
@@ -262,6 +263,7 @@ export function useCloudZine() {
     })
 
     loadDocument(hydrated)
+    setSignedImageUrls(zine)
     void ensureZineFontsLoaded(Object.values(state.value.elements))
 
     cloudZineId.value = zine.id

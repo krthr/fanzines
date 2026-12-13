@@ -5,10 +5,24 @@ import { inject } from '@adonisjs/core'
 import { HttpContext } from '@adonisjs/core/http'
 import { BaseTransformer } from '@adonisjs/core/transformers'
 import type Zine from '#models/zine'
+import ZineImage from '#fanzine/zine_image'
 import ZinePolicy from '#policies/zine_policy'
 import ZinePublicationTransformer from '#transformers/zine_publication_transformer'
 
 export default class ZineTransformer extends BaseTransformer<Zine> {
+  constructor(
+    resource: Zine,
+    private readonly signedAssetUrls: Record<string, string> = {}
+  ) {
+    super(resource)
+  }
+
+  #coverUrl() {
+    if (!this.resource.coverKey) return null
+    const cover = new ZineImage(this.resource.coverKey)
+    return urlFor('zine_covers.show', { id: this.resource.id }, { qs: { v: cover.cacheToken() } })
+  }
+
   @inject()
   async toObject({ i18n, bouncer }: HttpContext) {
     const policy = bouncer.with(ZinePolicy)
@@ -25,9 +39,7 @@ export default class ZineTransformer extends BaseTransformer<Zine> {
         'elementCount',
         'filledPageCount',
       ]),
-      coverUrl: this.resource.coverKey
-        ? `/zines/${this.resource.id}/cover?v=${this.resource.version}`
-        : null,
+      coverUrl: this.#coverUrl(),
       hasUnpublishedChanges: this.resource.hasUnpublishedChanges(),
       createdAt: {
         raw: this.resource.createdAt.toISO(),
@@ -50,12 +62,20 @@ export default class ZineTransformer extends BaseTransformer<Zine> {
   }
 
   @inject()
+  async forLibrary(ctx: HttpContext) {
+    const base = await this.toObject(ctx)
+    const key = this.resource.coverKey
+    const signedCoverUrl = key ? await new ZineImage(key).signedUrl() : null
+    return { ...base, signedCoverUrl }
+  }
+
+  @inject()
   async forEditor(ctx: HttpContext) {
     const base = await this.toObject(ctx)
     const assetUrls: Record<string, string> = {}
 
     for (const sha256 of Object.keys(this.resource.document?.assets ?? {})) {
-      assetUrls[sha256] = `/zines/${this.resource.id}/assets/${sha256}`
+      assetUrls[sha256] = urlFor('zine_draft_assets.show', { zine_id: this.resource.id, sha256 })
     }
 
     return {
@@ -63,6 +83,7 @@ export default class ZineTransformer extends BaseTransformer<Zine> {
       displayTitle: this.resource.title.trim() || ctx.i18n.t('zines.untitled'),
       document: this.resource.document,
       assetUrls,
+      signedAssetUrls: this.signedAssetUrls,
     }
   }
 
@@ -70,9 +91,7 @@ export default class ZineTransformer extends BaseTransformer<Zine> {
   async forSaveResult({ i18n }: HttpContext) {
     return {
       ...this.pick(this.resource, ['id', 'title', 'version', 'elementCount', 'filledPageCount']),
-      coverUrl: this.resource.coverKey
-        ? `/zines/${this.resource.id}/cover?v=${this.resource.version}`
-        : null,
+      coverUrl: this.#coverUrl(),
       hasUnpublishedChanges: this.resource.hasUnpublishedChanges(),
       updatedAt: {
         raw: this.resource.updatedAt.toISO(),
@@ -116,6 +135,7 @@ export default class ZineTransformer extends BaseTransformer<Zine> {
       title: this.resource.title.trim() || i18n.t('zines.untitled'),
       document: this.resource.document,
       assetUrls,
+      signedAssetUrls: this.signedAssetUrls,
     }
   }
 }
