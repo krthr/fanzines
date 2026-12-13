@@ -1,13 +1,22 @@
-import type { AllowedAssetMimeType } from '#values/zine_limits'
+export type AllowedAssetMimeType =
+  'image/png' | 'image/jpeg' | 'image/webp' | 'image/gif' | 'image/avif'
+
+export type ZineFormat = 'mini-8'
+
+export type ZinePaperSize = 'a4'
 
 export type ZinePageId = 'front-cover' | 'p1' | 'p2' | 'p3' | 'p4' | 'p5' | 'p6' | 'back-cover'
 
-export type ZinePageStyle = {
-  backgroundColor: string
-  texture: 'none' | 'paper-grain' | 'newsprint' | 'kraft'
-}
+export type ZinePageTexture = 'none' | 'paper-grain' | 'newsprint' | 'kraft'
 
 export type ZineImageFilter = 'none' | 'bw' | 'high-contrast' | 'halftone' | 'risograph'
+
+export type ZinePatternKind = 'lined' | 'dot-grid' | 'square-grid'
+
+export type ZinePageStyle = {
+  backgroundColor: string
+  texture: ZinePageTexture
+}
 
 export type ZineShapeImageFill = {
   src: string
@@ -28,10 +37,10 @@ export type ZineBaseDocumentElement = {
   opacity: number
 }
 
-export type ZineDocumentTextElement = ZineBaseDocumentElement & {
+export type ZineDocumentTextElement<TFont extends string = string> = ZineBaseDocumentElement & {
   type: 'text'
   text: string
-  fontFamily: string
+  fontFamily: TFont
   fontSize: number
   fontStyle: 'normal' | 'bold' | 'italic'
   fill: string
@@ -49,13 +58,23 @@ export type ZineDocumentImageElement = ZineBaseDocumentElement & {
   risographColor?: string
 }
 
-export type ZineDocumentShapeElement = ZineBaseDocumentElement & {
-  type: 'rect' | 'circle'
+export type ZineDocumentRectElement = ZineBaseDocumentElement & {
+  type: 'rect'
   fill: string
   fillImage?: ZineShapeImageFill
   stroke: string
   strokeWidth: number
 }
+
+export type ZineDocumentCircleElement = ZineBaseDocumentElement & {
+  type: 'circle'
+  fill: string
+  fillImage?: ZineShapeImageFill
+  stroke: string
+  strokeWidth: number
+}
+
+export type ZineDocumentShapeElement = ZineDocumentRectElement | ZineDocumentCircleElement
 
 export type ZineDocumentLineElement = ZineBaseDocumentElement & {
   type: 'line'
@@ -66,23 +85,23 @@ export type ZineDocumentLineElement = ZineBaseDocumentElement & {
 
 export type ZineDocumentPatternElement = ZineBaseDocumentElement & {
   type: 'pattern'
-  pattern: 'lined' | 'dot-grid' | 'square-grid'
+  pattern: ZinePatternKind
   spacing: number
   stroke: string
   strokeWidth: number
 }
 
-export type ZineDocumentElement =
-  | ZineDocumentTextElement
+export type ZineDocumentElement<TFont extends string = string> =
+  | ZineDocumentTextElement<TFont>
   | ZineDocumentImageElement
   | ZineDocumentShapeElement
   | ZineDocumentLineElement
   | ZineDocumentPatternElement
 
-export type ZineDocumentPage = {
+export type ZineDocumentPage<TFont extends string = string> = {
   id: ZinePageId
   style: ZinePageStyle
-  elements: ZineDocumentElement[]
+  elements: ZineDocumentElement<TFont>[]
 }
 
 export type ZineAssetRecord = {
@@ -95,10 +114,10 @@ export type ZineAssetRecord = {
   fileName?: string
 }
 
-export type ZineDocumentV1 = {
+export type ZineDocumentV1<TFont extends string = string> = {
   schemaVersion: 1
-  format: 'mini-8'
-  paperSize: 'a4'
+  format: ZineFormat
+  paperSize: ZinePaperSize
   pageUnits: {
     width: number
     height: number
@@ -113,6 +132,29 @@ export type ZineDocumentV1 = {
     guides: boolean
     safeMargins: boolean
   }
-  pages: ZineDocumentPage[]
+  pages: ZineDocumentPage<TFont>[]
   assets: Record<string, ZineAssetRecord>
+}
+
+export type ZineDocumentErrorCode =
+  'UNSUPPORTED_VERSION' | 'UNSUPPORTED_FORMAT' | 'INVALID_DOCUMENT' | 'INVALID_ASSET'
+
+export type ZineDocumentWarningCode = 'UNKNOWN_TEXTURE' | 'UNKNOWN_FILTER' | 'UNKNOWN_LINE_DASH'
+
+export type ZineDocumentWarning = {
+  code: ZineDocumentWarningCode
+  value: string
+}
+
+export type ParseZineDocumentOptions<TFont extends string = string> = {
+  maxElementCount?: number
+  resolveFontFamily?: (trimmedFontFamily: string) => TFont
+  onWarning?: (warning: ZineDocumentWarning) => void
+}
+
+export type ParsedZineDocument<TFont extends string = string> = {
+  document: ZineDocumentV1<TFont>
+  referencedAssetIds: Set<string>
+  elementCount: number
+  filledPageCount: number
 }

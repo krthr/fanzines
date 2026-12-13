@@ -92,5 +92,6 @@ export type PolarWebhookProcessResult = {
     | 'ignored_product'
     | 'unknown_user'
     | 'protected_lifetime'
+    | 'stale_event'
     | 'invalid_payload'
 }

@@ -16,15 +16,8 @@ export const MAX_AUTHOR_NAME_LENGTH = 120
 export const MAX_MODERATION_REASON_LENGTH = 500
 export const DEFAULT_ORPHAN_GRACE_HOURS = 24
 
-export const ALLOWED_ASSET_MIME_TYPES = [
-  'image/png',
-  'image/jpeg',
-  'image/webp',
-  'image/gif',
-  'image/avif',
-] as const
-
-export type AllowedAssetMimeType = (typeof ALLOWED_ASSET_MIME_TYPES)[number]
+export { ALLOWED_ASSET_MIME_TYPES } from '../../shared/fanzine/image_mime.js'
+export type { AllowedAssetMimeType } from '../../types/fanzine.js'
 
 export const ALLOWED_COVER_MIME_TYPES = ['image/webp', 'image/png'] as const
 export type AllowedCoverMimeType = (typeof ALLOWED_COVER_MIME_TYPES)[number]

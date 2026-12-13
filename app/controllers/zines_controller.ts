@@ -230,6 +230,7 @@ export default class ZinesController {
     await bouncer.with(ZinePolicy).authorize('update', zine)
 
     const payload = await request.validateUsing(updateZineValidator)
+    const activeI18n = payload.uiLocale ? i18nManager.locale(payload.uiLocale) : i18n
 
     if (payload.expectedVersion !== undefined && payload.expectedVersion !== zine.version) {
       throw new ZineConflictException(zine.version, zine.updatedAt.toISO()!)
@@ -318,7 +319,7 @@ export default class ZinesController {
       await ZineAsset.releaseUnused(user.id, removed, trx)
       // An undo can replace an exclusive image at the cap. Charge only the final document.
       if (reactivated) {
-        await ZineAsset.checkSpace(user, 0, i18n.t('zines.errors.storageQuotaExceeded'), trx)
+        await ZineAsset.checkSpace(user, 0, activeI18n.t('zines.errors.storageQuotaExceeded'), trx)
       }
 
       if (uploadedNewCoverKey && previousCoverKey && previousCoverKey !== uploadedNewCoverKey) {
@@ -343,7 +344,7 @@ export default class ZinesController {
       return serialize(ZineTransformer.transform(zine).useVariant('forSaveResult'))
     }
 
-    session.flash('success', i18n.t('zines.flash.renamed'))
+    session.flash('success', activeI18n.t('zines.flash.renamed'))
     return response.redirect().back()
   }
 

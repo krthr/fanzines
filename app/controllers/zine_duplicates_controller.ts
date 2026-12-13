@@ -9,30 +9,34 @@ import FanzineDocument from '#fanzine/fanzine_document'
 import ZineQuotaExceededException from '#exceptions/zine_quota_exceeded_exception'
 import Zine from '#models/zine'
 import ZinePolicy from '#policies/zine_policy'
+import { duplicateZineValidator } from '#validators/zine'
 import { LOCALE_BY_CODE, type AppLocale } from '#values/locales'
 import { MAX_TITLE_LENGTH } from '#values/zine_limits'
 
 export default class ZineDuplicatesController {
-  async store({ auth, bouncer, i18n, params, response, session }: HttpContext) {
+  async store({ auth, bouncer, i18n, params, request, response, session }: HttpContext) {
     const user = auth.getUserOrFail()
     const source = await user.related('zines').query().where('id', params.id).firstOrFail()
 
     await bouncer.with(ZinePolicy).authorize('view', source)
     await bouncer.with(ZinePolicy).authorize('create')
 
+    const { locale } = await request.validateUsing(duplicateZineValidator)
+    const uiI18n = locale ? i18nManager.locale(locale) : i18n
+
     const [currentCount, limits] = await Promise.all([Zine.countForUser(user.id), user.limits()])
     if (currentCount >= limits.maxZines) {
       throw new ZineQuotaExceededException(
-        i18n.t('zines.errors.maxZinesReached', { max: limits.maxZines })
+        uiI18n.t('zines.errors.maxZinesReached', { max: limits.maxZines })
       )
     }
 
-    const activeI18n =
+    const copyI18n =
       source.locale && source.locale in LOCALE_BY_CODE
         ? i18nManager.locale(source.locale as AppLocale)
-        : i18n
-    const baseTitle = source.title.trim() || activeI18n.t('zines.untitled')
-    const copyTitle = activeI18n
+        : uiI18n
+    const baseTitle = source.title.trim() || copyI18n.t('zines.untitled')
+    const copyTitle = copyI18n
       .t('zines.copyTitle', { title: baseTitle })
       .trim()
       .slice(0, MAX_TITLE_LENGTH)
@@ -65,7 +69,7 @@ export default class ZineDuplicatesController {
       const trxLimits = await user.limits(trx)
       if ((await Zine.countForUser(user.id, trx)) >= trxLimits.maxZines) {
         throw new ZineQuotaExceededException(
-          i18n.t('zines.errors.maxZinesReached', { max: trxLimits.maxZines })
+          uiI18n.t('zines.errors.maxZinesReached', { max: trxLimits.maxZines })
         )
       }
 
@@ -102,7 +106,7 @@ export default class ZineDuplicatesController {
       })
     }
 
-    session.flash('success', i18n.t('zines.flash.duplicated'))
+    session.flash('success', uiI18n.t('zines.flash.duplicated'))
     return response.redirect().back()
   }
 }

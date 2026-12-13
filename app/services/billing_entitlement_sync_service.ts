@@ -137,6 +137,8 @@ export default class BillingEntitlementSyncService {
       }
     }
 
+    const eventTimestamp = this.#parseEventTimestamp(event.timestamp)
+
     let recordedWebhookEvent = false
     try {
       return await db.transaction(async (trx) => {
@@ -160,17 +162,18 @@ export default class BillingEntitlementSyncService {
         recordedWebhookEvent = true
 
         if (event.type === 'order.paid' && orderPayload) {
-          return this.#applyOrderPaid(orderPayload, trx)
+          return this.#applyOrderPaid(orderPayload, eventTimestamp, trx)
         }
 
         if (event.type === 'order.refunded' && orderPayload) {
-          return this.#applyOrderRefunded(orderPayload, trx)
+          return this.#applyOrderRefunded(orderPayload, eventTimestamp, trx)
         }
 
         if (SUBSCRIPTION_EVENT_TYPES.has(event.type) && subscriptionPayload) {
           return this.#applySubscriptionEvent(
             event.type as PolarSubscriptionEventType,
             subscriptionPayload,
+            eventTimestamp,
             trx
           )
         }
@@ -277,8 +280,30 @@ export default class BillingEntitlementSyncService {
     return null
   }
 
+  #parseEventTimestamp(raw: string | undefined): DateTime | null {
+    if (!raw) {
+      return null
+    }
+
+    const parsed = DateTime.fromISO(raw, { zone: 'utc' })
+    return parsed.isValid ? parsed : null
+  }
+
+  #advanceLastWebhookEventAt(entitlement: UserEntitlement, eventTimestamp: DateTime | null) {
+    if (!eventTimestamp) {
+      return
+    }
+
+    if (entitlement.lastWebhookEventAt && eventTimestamp <= entitlement.lastWebhookEventAt) {
+      return
+    }
+
+    entitlement.lastWebhookEventAt = eventTimestamp
+  }
+
   async #applyOrderPaid(
     order: PolarOrderPayload,
+    eventTimestamp: DateTime | null,
     trx: TransactionClientContract
   ): Promise<PolarWebhookProcessResult> {
     const onceProductId = billingConfig.products.once
@@ -307,6 +332,7 @@ export default class BillingEntitlementSyncService {
     entitlement.providerOrderId = order.id
     entitlement.currentPeriodEnd = null
     entitlement.cancelAtPeriodEnd = false
+    this.#advanceLastWebhookEventAt(entitlement, eventTimestamp)
     await entitlement.save()
 
     if (!wasPro) {
@@ -321,6 +347,7 @@ export default class BillingEntitlementSyncService {
 
   async #applyOrderRefunded(
     order: PolarOrderPayload,
+    eventTimestamp: DateTime | null,
     trx: TransactionClientContract
   ): Promise<PolarWebhookProcessResult> {
     if (order.status !== 'refunded') {
@@ -345,6 +372,7 @@ export default class BillingEntitlementSyncService {
     const wasPro = entitlement.hasActivePro()
     entitlement.useTransaction(trx)
     entitlement.status = EntitlementStatus.EXPIRED
+    this.#advanceLastWebhookEventAt(entitlement, eventTimestamp)
     await entitlement.save()
 
     if (wasPro) {
@@ -365,6 +393,7 @@ export default class BillingEntitlementSyncService {
       | 'subscription.uncanceled'
       | 'subscription.revoked',
     subscription: PolarSubscriptionPayload,
+    eventTimestamp: DateTime | null,
     trx: TransactionClientContract
   ): Promise<PolarWebhookProcessResult> {
     const annualProductId = billingConfig.products.annual
@@ -396,6 +425,24 @@ export default class BillingEntitlementSyncService {
       existing.hasActivePro()
     ) {
       return { applied: false, reason: 'ignored_event' }
+    }
+
+    if (
+      eventTimestamp &&
+      existing?.lastWebhookEventAt &&
+      eventTimestamp < existing.lastWebhookEventAt
+    ) {
+      logger.info(
+        {
+          userId,
+          subscriptionId: subscription.id,
+          eventType,
+          eventTimestamp: eventTimestamp.toISO(),
+          lastWebhookEventAt: existing.lastWebhookEventAt.toISO(),
+        },
+        'Ignoring stale Polar subscription webhook older than last applied event'
+      )
+      return { applied: false, reason: 'stale_event' }
     }
 
     const wasPro = existing?.hasActivePro() ?? false
@@ -431,6 +478,7 @@ export default class BillingEntitlementSyncService {
     entitlement.providerSubscriptionId = subscription.id
     entitlement.currentPeriodEnd = nextPeriodEnd
     entitlement.cancelAtPeriodEnd = nextCancelAtPeriodEnd
+    this.#advanceLastWebhookEventAt(entitlement, eventTimestamp)
     await entitlement.save()
 
     const isNowPro = entitlement.hasActivePro()

@@ -12,6 +12,7 @@
   "include": [
     "./**/*.ts",
     "./**/*.vue",
+    "../shared/**/*.ts",
     "../.adonisjs/client/**/*.ts",
     "../.adonisjs/server/**/*.ts"
   ]
