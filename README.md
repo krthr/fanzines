@@ -86,7 +86,7 @@ All server-side variables are validated at startup in [`start/env.ts`](start/env
 | `SESSION_DRIVER` | Yes | `cookie` | `cookie`, `memory`, or `database` |
 | `DB_DATABASE` | Yes | `./tmp/db.sqlite3` | Path to the SQLite database file |
 | `DRIVE_DISK` | Yes | `fs` | Select `fs` for local storage or `r2` for Cloudflare R2 |
-| `DRIVE_LOCATION` | No | `./storage` | Filesystem uploads directory (`/storage` in Docker Compose) |
+| `DRIVE_LOCATION` | No | `./storage` | Filesystem uploads directory (`/storage` in the Docker image) |
 | `R2_ENDPOINT` | For R2 | `https://<account-id>.r2.cloudflarestorage.com` | S3 endpoint for the bucket's jurisdiction, without the bucket name |
 | `R2_BUCKET` | For R2 | `fanzines-assets` | Private bucket dedicated to this environment |
 | `R2_ACCESS_KEY_ID` | For R2 | *(empty)* | Bucket-scoped S3 access key ID |
@@ -126,7 +126,7 @@ Edit [the Pro catalog](resources/pricing/pro.json) to set both the Pro page and 
 - **Analytics & error tracking**: When `POSTHOG_PROJECT_TOKEN` and `POSTHOG_HOST` are set, the browser SDK uses `localStorage+cookie` persistence and sends requests through `/ingest`. The server also sends analytics and exceptions to PostHog.
 - The [support form](#support-email) opens PostHog email tickets. The floating chat widget stays disabled.
 - **OpenTelemetry (`@adonisjs/otel`)**: Server-side traces and Pino logs are exported via OTLP to PostHog (`/i/v1/traces` and `/i/v1/logs`) when `POSTHOG_PROJECT_TOKEN` is configured. Set `OTEL_POSTHOG_METRICS_ENABLED=true` to also export metrics, or set `OTEL_EXPORTER_OTLP_ENDPOINT` to send telemetry to a custom OTLP collector instead.
-- **Production Vite source maps (optional)**. In Coolify or Docker Compose, set `POSTHOG_PROJECT_ID` and `POSTHOG_API_KEY` (a personal key with `error_tracking:write`) in the build environment. Compose passes the key as a BuildKit secret and forwards the project ID and optional `POSTHOG_HOST` as build arguments. If either the key or project ID is missing, Vite skips source maps.
+- **Production Vite source maps (optional)**. Coolify passes `POSTHOG_PROJECT_ID`, `POSTHOG_HOST`, `SOURCE_COMMIT` and the build-only `POSTHOG_API_KEY` (a personal key with `error_tracking:write`) as BuildKit secrets. If either the key or project ID is missing, Vite skips source maps.
 
   The PostHog plugin uploads hidden client and SSR maps and deletes them before serving. The release version comes from `APP_VERSION`, `SOURCE_COMMIT`, or `GIT_SHA`, in that order. To build directly with Docker, run
 
@@ -248,8 +248,8 @@ The SDK keeps replay, autocapture and automatic surveys disabled. Capturing surv
 │   ├── browser/            # Playwright browser tests
 │   ├── functional/         # Functional backend tests
 │   └── helpers/            # Test helpers (e.g. fake Google OAuth)
-├── Dockerfile              # Multi-stage production container build
-└── docker-compose.yaml     # Docker Compose setup with persistent SQLite & storage volumes
+├── scripts/docker-start.sh # Database check, migrations and HTTP startup
+└── Dockerfile              # Coolify production and PR preview image
 ```
 
 ## How the Editor & Imposition Work
@@ -303,9 +303,15 @@ Changing disks does not copy files. Keep the original upload volume for rollback
 
 ## Coolify deployments
 
-Coolify uses [Docker Compose](docker-compose.yaml) for production and PR previews. Each deployment has its own SQLite volume at `/data`. Previews store images at `/storage` and do not need R2 credentials. Production retains its original `/storage` volume for rollback.
+Use the **Dockerfile** build pack with base directory `/`, file `/Dockerfile` and internal port `3333`. Leave host port mappings and fixed container names empty. Route both HTTPS domains to the app and redirect www to `https://fanzines.app`.
 
-The container automatically runs `node ace.js migration:run --force` on startup and exposes a health check at `/health`.
+- Enable Docker BuildKit secrets and make the source commit available during build. Let Coolify supply `SOURCE_COMMIT` automatically. Set `ADONISJS_PLUS_TOKEN` for builds only, including previews. See the source map settings above. Keep application credentials runtime-only.
+- Set `APP_KEY` to the existing signing key for each environment. Configure Google OAuth in both environments. Production uses `APP_ENV=production` and `APP_URL=https://fanzines.app`.
+- Use the preview URL template `fanzines-pr-{{pr_id}}.fanzines.app` and `APP_URL=$COOLIFY_URL` with interpolation enabled. Each preview needs a single URL.
+- Reuse the exact existing volume names from Coolify. They end in `_sqlite-data` at `/data` and `_storage-data` at `/storage`. Enable the PR suffix on both. Only register the two base volumes. Coolify appends `-pr-<number>` for each preview.
+- Production uses `DRIVE_DISK=r2`, the R2 credentials and `REQUIRE_EXISTING_DB=true`. By default startup stops if `/data/db.sqlite3` is missing or empty. Only `false` or `0` allows a fresh database. Previews use `DRIVE_DISK=fs` and `REQUIRE_EXISTING_DB=false` so they can initialize their own databases. The production storage volume remains available for rollback.
+
+The [startup script](scripts/docker-start.sh) runs migrations before listening and passes termination signals directly to Node. The image probes `/health` every five seconds. Leave the dashboard health check disabled to use the image check. Keep one replica on the same host and make migrations compatible with the previous release during rolling updates. Check the deployment log for a healthy replacement before the old container stops. If startup fails, check the volume names and database path before retrying.
 
 ## Contributing
 
