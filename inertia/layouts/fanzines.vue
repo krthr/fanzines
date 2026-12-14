@@ -5,13 +5,14 @@ import PwaInstallModal from '~/components/pwa_install_modal.vue'
 import ZineToaster from '~/components/zine/zine_toaster.vue'
 import { useI18n } from '~/composables/use_i18n'
 import { usePwa } from '~/composables/use_pwa'
+import { useZineRuntime } from '~/composables/use_zine_session'
 import { useZineStore } from '~/composables/use_zine_store'
 import { useZineToast } from '~/composables/use_zine_toast'
-import { clearPendingCloudDraft } from '~/utils/cloud_handoff_idb'
 
 const page = usePage()
 const { t } = useI18n()
 const { add, remove } = useZineToast()
+const zineRuntime = useZineRuntime()
 const { hasContent, resetSession } = useZineStore()
 const { isOffline, hasUpdate, applyUpdate } = usePwa()
 
@@ -106,7 +107,7 @@ onMounted(() => {
       }
 
       resetSession()
-      void clearPendingCloudDraft()
+      void zineRuntime.syncAccount(nextUserId, previousUserId)
     }
   )
 

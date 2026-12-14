@@ -1,5 +1,4 @@
-import type { ZineSnapshot } from '~/composables/use_zine_store'
-import { isFillableShapeElement } from '~/types/zine'
+import { isFillableShapeElement, type ZineSnapshot } from '~/types/zine'
 import { canAccessDraft } from '~/utils/draft_session'
 import { draftTransaction } from '~/utils/draft_transaction'
 

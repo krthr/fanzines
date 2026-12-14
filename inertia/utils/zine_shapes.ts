@@ -2,6 +2,7 @@ import type { Context } from 'konva/lib/Context'
 import type { Shape } from 'konva/lib/Shape'
 import {
   NO_PAINT,
+  hasPaint,
   isFillableShapeElement,
   type CircleElement,
   type FillableShapeElement,
@@ -31,9 +32,7 @@ export const DEFAULT_STROKE_WIDTH = mmToUnits(0.5)
 
 export type ShapeImageSource = HTMLImageElement | HTMLCanvasElement
 
-export function hasPaint(paint: string | undefined): paint is string {
-  return Boolean(paint) && paint !== NO_PAINT
-}
+export { hasPaint }
 
 export function hasShapeFill(element: Pick<FillableShapeElement, 'fill' | 'fillImage'>): boolean {
   return hasPaint(element.fill) || Boolean(element.fillImage?.src)

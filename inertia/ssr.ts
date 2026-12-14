@@ -4,6 +4,7 @@ import { TuyauProvider } from '@adonisjs/inertia/vue'
 import { renderToString } from '@vue/server-renderer'
 import { createSSRApp, h, type DefineComponent } from 'vue'
 import { resolvePageComponent } from '@adonisjs/inertia/helpers'
+import { installZineRuntime } from '~/composables/use_zine_session'
 
 const appName = import.meta.env.VITE_APP_NAME || 'Fanzines'
 
@@ -24,9 +25,11 @@ export default function render(page: any) {
       )
     },
     setup: ({ App, props, plugin }) => {
-      return createSSRApp({
+      const ssrApp = createSSRApp({
         render: () => h(TuyauProvider, { client }, { default: () => h(App, props) }),
-      }).use(plugin)
+      })
+      installZineRuntime(ssrApp)
+      return ssrApp.use(plugin)
     },
   })
 }

@@ -17,10 +17,10 @@ import { useI18n } from '~/composables/use_i18n'
 import { useZineToast } from '~/composables/use_zine_toast'
 import type { ZineState } from '~/types/zine'
 import { useReaderDocument } from '~/composables/use_reader_document'
-import { savePendingCloudDraft } from '~/utils/cloud_handoff_idb'
+import { useZineRuntime } from '~/composables/use_zine_session'
 import { firstCoverImageUrl } from '~/utils/cloud_asset_urls'
 import { exportZinePdf } from '~/utils/export_pdf'
-import { exportZineToFanzineFile, packZineStateToBytes } from '~/utils/fanzine_browser'
+import { exportZineToFanzineFile } from '~/utils/fanzine_browser'
 import { buildZineFilename } from '~/utils/fanzine_format'
 import {
   EDITOR_FONTS_STYLESHEET_HREF,
@@ -37,6 +37,7 @@ const props = defineProps<{
 
 const { t, locale, currentLocale } = useI18n()
 const router = useRouter()
+const zineRuntime = useZineRuntime()
 const { trackZineEvent } = useZineAnalytics('reader')
 const toast = useZineToast()
 
@@ -203,10 +204,10 @@ async function handleRemix() {
   isRemixing.value = true
   trackReaderEvent('zine_remix_started')
   try {
-    const packed = await packZineStateToBytes(buildExportState(), {
+    await zineRuntime.stageRemixHandoff(buildExportState(), {
+      isOwner: Boolean(props.publication.canManage),
       locale: props.publication.locale ?? locale.value,
     })
-    await savePendingCloudDraft(packed.bytes, props.publication.canManage ? 'owner_remix' : 'remix')
     if (currentLocale.value?.isDefault) {
       router.visit({ route: 'editor' })
     } else {

@@ -1,21 +1,22 @@
 import { computed, onBeforeUnmount, ref } from 'vue'
 import { usePage } from '@inertiajs/vue3'
 import { retainSnapshotObjectUrls, useZineStore } from '~/composables/use_zine_store'
-import { draftOwner, canAccessDraft } from '~/utils/draft_session'
-import { ensureZineFontsLoaded } from '~/utils/zine_fonts'
+import { defaultBrowserDraftStorageAdapter } from '~/session/adapters/browser_draft_storage_adapter'
 import {
-  type DraftImages,
-  collectImages,
   LocalDraftConflict,
-  readLocalDraft,
-  restoreImages,
-  writeLocalDraft,
-} from '~/utils/local_draft_idb'
+  draftOwner,
+  type DraftImages,
+  type DraftStoragePort,
+} from '~/session/ports/draft_storage_port'
+import { ensureZineFontsLoaded } from '~/utils/zine_fonts'
 
 type LocalStatus = 'idle' | 'saving' | 'saved' | 'unavailable' | 'error' | 'conflict'
 type TextEdit = { id: string; text: string; height: number }
 
-export function useLocalDraft(pendingText: () => TextEdit | undefined) {
+export function useLocalDraft(
+  pendingText: () => TextEdit | undefined,
+  storage: DraftStoragePort = defaultBrowserDraftStorageAdapter
+) {
   const page = usePage()
   const owner = draftOwner(page.props.user?.id)
   const { state, hasDraft, captureSnapshot, restoreSnapshot } = useZineStore()
@@ -36,12 +37,12 @@ export function useLocalDraft(pendingText: () => TextEdit | undefined) {
 
   async function recover() {
     try {
-      const record = await readLocalDraft(owner)
+      const record = await storage.readLocal(owner)
       if (disposed || owner !== draftOwner(page.props.user?.id)) return
-      if (!canAccessDraft(owner)) throw new Error('Draft account changed')
+      if (!storage.canAccess(owner)) throw new Error('Draft account changed')
       revision = record.revision
       if (!record.snapshot) return
-      images = restoreImages(record.snapshot, record.images)
+      images = storage.restoreImages(record.snapshot, record.images)
       restoreSnapshot(record.snapshot)
       void ensureZineFontsLoaded(Object.values(state.value.elements))
       status.value = 'saved'
@@ -60,9 +61,9 @@ export function useLocalDraft(pendingText: () => TextEdit | undefined) {
       if (edit && element?.type === 'text') Object.assign(element, edit)
       const release = snapshot && retainSnapshotObjectUrls(snapshot)
       try {
-        const next = snapshot ? await collectImages(snapshot, images) : new Map()
+        const next = snapshot ? await storage.collectImages(snapshot, images) : new Map()
         if (queued || !active.value) continue
-        revision = await writeLocalDraft(
+        revision = await storage.writeLocal(
           owner,
           revision,
           snapshot,
@@ -101,7 +102,7 @@ export function useLocalDraft(pendingText: () => TextEdit | undefined) {
     await writing
     if (!revision || status.value === 'unavailable') return
     // Only retire this editor's revision. A newer copy belongs to another tab.
-    await writeLocalDraft(owner, revision).catch(() => {})
+    await storage.writeLocal(owner, revision).catch(() => {})
   }
 
   async function savedRevision() {

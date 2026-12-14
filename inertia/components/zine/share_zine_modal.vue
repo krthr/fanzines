@@ -1,31 +1,21 @@
 <script setup lang="ts">
 import { computed, ref, watch } from 'vue'
 import { usePage } from '@inertiajs/vue3'
-import type { Data } from '@generated/data'
 import Icon from '~/components/ui/icon.vue'
 import Modal from '~/components/ui/modal.vue'
 import ZineToggle from '~/components/zine/zine_toggle.vue'
-import { buildJsonHeaders, useCloudZine } from '~/composables/use_cloud_zine'
+import { useCloudZine } from '~/composables/use_cloud_zine'
 import { useZineAnalytics } from '~/composables/use_zine_analytics'
 import { useI18n } from '~/composables/use_i18n'
 import { useZineStore } from '~/composables/use_zine_store'
 import { useZineToast } from '~/composables/use_zine_toast'
-import { renderCoverPreview } from '~/utils/fanzine_browser'
-import { renderOgCardPng } from '~/utils/render_og_card'
 
 const emit = defineEmits<{ published: [] }>()
 const open = defineModel<boolean>('open', { required: true })
 
 const { state } = useZineStore()
-const {
-  cloudZineId,
-  cloudPublication,
-  isCloudDraft,
-  hasUnpublishedChanges,
-  saveStatus,
-  saveToCloud,
-  setPublication,
-} = useCloudZine()
+const { cloudZineId, cloudPublication, hasUnpublishedChanges, publishToCloud, unpublishFromCloud } =
+  useCloudZine()
 const { t } = useI18n()
 const toast = useZineToast()
 const page = usePage()
@@ -60,59 +50,27 @@ async function handlePublish() {
   errorMessage.value = null
 
   try {
-    // Ensure latest edits are saved to the cloud draft before snapshotting.
-    if (!isCloudDraft.value || saveStatus.value !== 'saved') {
-      const saved = await saveToCloud({ silent: true })
-      if (!saved || !cloudZineId.value || saveStatus.value !== 'saved') {
-        errorMessage.value = t('zines.errors.saveFailed')
-        return
-      }
-    }
-
-    const [cover, ogPng] = await Promise.all([
-      renderCoverPreview(state.value),
-      renderOgCardPng(state.value, {
-        title: titleInput.value.trim() || state.value.documentMeta?.title || t('zines.untitled'),
-        authorName: authorInput.value.trim() || null,
-        badgeText: t('reader.ogBadge'),
-      }),
-    ])
-
-    const form = new FormData()
-    form.append('title', titleInput.value.trim())
-    form.append('description', descriptionInput.value.trim())
-    form.append('authorName', authorInput.value.trim())
-    form.append('allowDownloadFanzine', allowDownload.value ? 'true' : 'false')
-    if (cover) {
-      const ext = cover.mimeType === 'image/png' ? 'png' : 'webp'
-      form.append('cover', new Blob([cover.bytes], { type: cover.mimeType }), `cover.${ext}`)
-    }
-    if (ogPng) {
-      form.append('ogImage', new Blob([ogPng], { type: 'image/png' }), 'og.png')
-    }
-
-    const response = await fetch(`/zines/${cloudZineId.value}/publication`, {
-      method: 'POST',
-      credentials: 'same-origin',
-      headers: buildJsonHeaders(),
-      body: form,
+    const result = await publishToCloud({
+      title: titleInput.value.trim(),
+      description: descriptionInput.value.trim(),
+      authorName: authorInput.value.trim(),
+      allowDownloadFanzine: allowDownload.value,
+      fallbackTitle: t('zines.untitled'),
+      ogBadgeText: t('reader.ogBadge'),
     })
 
-    if (!response.ok) {
-      const body = (await response.json().catch(() => null)) as { message?: string } | null
-      errorMessage.value = body?.message || t('zines.share.publishFailed')
+    if (!result.ok) {
+      errorMessage.value =
+        result.reason === 'save_failed'
+          ? t('zines.errors.saveFailed')
+          : result.message || t('zines.share.publishFailed')
       return
     }
 
-    const wasLive = isLive.value
-    const json = (await response.json()) as { data: Data.ZinePublication }
-    setPublication(json.data)
-    if (!wasLive && json.data.isPubliclyReadable) emit('published')
+    if (!result.wasLive && result.publication.isPubliclyReadable) emit('published')
     toast.add({
-      title: wasLive ? t('zines.share.updatedToast') : t('zines.share.publishedToast'),
+      title: result.wasLive ? t('zines.share.updatedToast') : t('zines.share.publishedToast'),
     })
-  } catch {
-    errorMessage.value = t('zines.share.publishFailed')
   } finally {
     isPublishing.value = false
   }
@@ -124,22 +82,13 @@ async function handleUnpublish() {
   errorMessage.value = null
 
   try {
-    const response = await fetch(`/zines/${cloudZineId.value}/publication`, {
-      method: 'DELETE',
-      credentials: 'same-origin',
-      headers: buildJsonHeaders(),
-    })
-
-    if (!response.ok) {
+    const result = await unpublishFromCloud()
+    if (!result.ok) {
       errorMessage.value = t('zines.share.unpublishFailed')
       return
     }
 
-    const json = (await response.json()) as { data: Data.ZinePublication }
-    setPublication(json.data)
     toast.add({ title: t('zines.share.unpublishedToast') })
-  } catch {
-    errorMessage.value = t('zines.share.unpublishFailed')
   } finally {
     isUnpublishing.value = false
   }

@@ -1,5 +1,14 @@
 import { test } from '@japa/runner'
-import { PAGE_IDS, type PageId } from '../types/zine.js'
+import {
+  NO_PAINT,
+  PAGE_IDS,
+  type ImageElement,
+  type LineElement,
+  type PageId,
+  type PatternElement,
+  type RectElement,
+  type TextElement,
+} from '../types/zine.js'
 import {
   A4_H_MM,
   A4_W_MM,
@@ -10,11 +19,21 @@ import {
   PANEL_H_MM,
   PANEL_W_MM,
   READING_SPREADS,
+  SAFE_MARGIN,
+  canAlignElementHorizontally,
+  canAlignElementVertically,
+  canFitToPage,
   clampToPage,
+  getAlignedElementX,
+  getAlignedElementY,
   getFacingPageId,
   getImposedGroupTransform,
+  getPageFitBounds,
   getPageSide,
+  getPaintedBounds,
   getRotatedBounds,
+  isElementHorizontallyAligned,
+  isElementVerticallyAligned,
   mmToUnits,
   ptToUnits,
   unitsToMm,
@@ -106,5 +125,190 @@ test.group('zineLayout', () => {
     assert.equal(getPageSide('front-cover'), 'right')
     assert.equal(getPageSide('p1'), 'left')
     assert.equal(getPageSide('back-cover'), 'left')
+  })
+
+  test('expands painted bounds by half stroke for shapes and lines including rotation', ({
+    assert,
+  }) => {
+    const strokedRect: RectElement = {
+      id: 'r1',
+      pageId: 'p1',
+      type: 'rect',
+      x: 100,
+      y: 200,
+      width: 300,
+      height: 150,
+      rotation: 0,
+      opacity: 1,
+      fill: NO_PAINT,
+      stroke: '#0b0a09',
+      strokeWidth: 20,
+    }
+    assert.deepEqual(getPaintedBounds(strokedRect), {
+      left: 90,
+      right: 410,
+      top: 190,
+      bottom: 360,
+    })
+
+    const unstrokedRect: RectElement = { ...strokedRect, stroke: NO_PAINT }
+    assert.deepEqual(getPaintedBounds(unstrokedRect), {
+      left: 100,
+      right: 400,
+      top: 200,
+      bottom: 350,
+    })
+
+    const thickLine: LineElement = {
+      id: 'l1',
+      pageId: 'p1',
+      type: 'line',
+      x: 50,
+      y: 80,
+      width: 200,
+      height: 0,
+      rotation: 0,
+      opacity: 1,
+      stroke: '#0b0a09',
+      strokeWidth: 16,
+    }
+    assert.deepEqual(getPaintedBounds(thickLine), {
+      left: 50,
+      right: 250,
+      top: 72,
+      bottom: 88,
+    })
+
+    const verticalLine: LineElement = { ...thickLine, rotation: 90 }
+    const vBounds = getPaintedBounds(verticalLine)
+    assert.closeTo(vBounds.left, 42, 1e-8)
+    assert.closeTo(vBounds.right, 58, 1e-8)
+    assert.closeTo(vBounds.top, 80, 1e-8)
+    assert.closeTo(vBounds.bottom, 280, 1e-8)
+  })
+
+  test('aligns stroked and rotated elements by painted edges and detects immovability', ({
+    assert,
+  }) => {
+    const strokedRect: RectElement = {
+      id: 'r2',
+      pageId: 'p1',
+      type: 'rect',
+      x: 200,
+      y: 200,
+      width: 200,
+      height: 100,
+      rotation: 0,
+      opacity: 1,
+      fill: '#ffffff',
+      stroke: '#0b0a09',
+      strokeWidth: 20,
+    }
+
+    assert.equal(getAlignedElementX(strokedRect, 'left'), 10)
+    assert.equal(getAlignedElementX(strokedRect, 'center'), (PAGE_W - 220) / 2 + 10)
+    assert.equal(getAlignedElementX(strokedRect, 'right'), PAGE_W - 210)
+    assert.equal(getAlignedElementY(strokedRect, 'top'), 10)
+    assert.closeTo(getAlignedElementY(strokedRect, 'middle'), (PAGE_H - 120) / 2 + 10, 1e-8)
+    assert.closeTo(getAlignedElementY(strokedRect, 'bottom'), PAGE_H - 110, 1e-8)
+
+    const leftAligned: RectElement = { ...strokedRect, x: 10.4 }
+    assert.isTrue(isElementHorizontallyAligned(leftAligned, 'left'))
+    assert.isFalse(isElementHorizontallyAligned(leftAligned, 'center'))
+
+    const fullPage: RectElement = {
+      ...strokedRect,
+      x: 0,
+      y: 0,
+      width: PAGE_W,
+      height: PAGE_H,
+      stroke: NO_PAINT,
+    }
+    assert.isFalse(canAlignElementHorizontally(fullPage))
+    assert.isFalse(canAlignElementVertically(fullPage))
+    assert.isFalse(isElementHorizontallyAligned(fullPage, 'left'))
+    assert.isFalse(isElementVerticallyAligned(fullPage, 'top'))
+  })
+
+  test('computes cover and contain page-fit bounds for images and paper patterns only', ({
+    assert,
+  }) => {
+    const landscapePhoto: ImageElement = {
+      id: 'img1',
+      pageId: 'p1',
+      type: 'image',
+      src: 'blob:photo',
+      x: 10,
+      y: 20,
+      width: 400,
+      height: 200,
+      rotation: 15,
+      opacity: 1,
+      naturalWidth: 2000,
+      naturalHeight: 1000,
+    }
+
+    assert.isTrue(canFitToPage(landscapePhoto))
+    const contain = getPageFitBounds(landscapePhoto, 'contain')!
+    assert.closeTo(contain.width, PAGE_W, 1e-8)
+    assert.closeTo(contain.height, PAGE_W / 2, 1e-8)
+    assert.closeTo(contain.x, 0, 1e-8)
+    assert.closeTo(contain.y, (PAGE_H - PAGE_W / 2) / 2, 1e-8)
+
+    const cover = getPageFitBounds(landscapePhoto, 'cover')!
+    assert.closeTo(cover.height, PAGE_H, 1e-8)
+    assert.closeTo(cover.width, PAGE_H * 2, 1e-8)
+    assert.closeTo(cover.x, (PAGE_W - PAGE_H * 2) / 2, 1e-8)
+    assert.closeTo(cover.y, 0, 1e-8)
+
+    const pattern: PatternElement = {
+      id: 'pat1',
+      pageId: 'p1',
+      type: 'pattern',
+      pattern: 'lined',
+      spacing: 40,
+      stroke: '#b8b3aa',
+      strokeWidth: 4,
+      x: 0,
+      y: 0,
+      width: 500,
+      height: 500,
+      rotation: 0,
+      opacity: 1,
+    }
+    assert.isTrue(canFitToPage(pattern))
+    assert.deepEqual(getPageFitBounds(pattern, 'cover'), {
+      x: 0,
+      y: 0,
+      width: PAGE_W,
+      height: PAGE_H,
+    })
+    assert.deepEqual(getPageFitBounds(pattern, 'contain'), {
+      x: SAFE_MARGIN,
+      y: SAFE_MARGIN,
+      width: PAGE_W - SAFE_MARGIN * 2,
+      height: PAGE_H - SAFE_MARGIN * 2,
+    })
+
+    const text: TextElement = {
+      id: 't1',
+      pageId: 'p1',
+      type: 'text',
+      text: 'Zine',
+      fontFamily: 'Anton',
+      fontSize: 48,
+      fontStyle: 'normal',
+      fill: '#0b0a09',
+      align: 'left',
+      lineHeight: 1.2,
+      x: 50,
+      y: 50,
+      width: 300,
+      height: 80,
+      rotation: 0,
+      opacity: 1,
+    }
+    assert.isFalse(canFitToPage(text))
+    assert.isNull(getPageFitBounds(text, 'cover'))
   })
 })

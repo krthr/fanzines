@@ -9,7 +9,7 @@ import {
   useZineStore,
 } from '~/composables/use_zine_store'
 import { useZineToast } from '~/composables/use_zine_toast'
-import type { ZineAssetRecord, ZineDocumentV1 } from '~/types/fanzine_file'
+import type { ZineDocumentV1 } from '~/types/fanzine_file'
 import type { ZineState } from '~/types/zine'
 import {
   rewriteCloudAssetUrl,
@@ -39,21 +39,33 @@ import { triggerBlobDownload } from '~/utils/download'
 import { writeLocalDraft } from '~/utils/local_draft_idb'
 import { setSignedImageUrls } from '~/utils/zine_image_cache'
 import { ensureZineFontsLoaded } from '~/utils/zine_fonts'
+import { renderOgCardPng } from '~/utils/render_og_card'
+import {
+  CloudRequestError,
+  type CloudConflictInfo,
+  type UploadedCloudAsset,
+} from '~/session/ports/cloud_zine_port'
+import { defaultHttpCloudZineAdapter } from '~/session/adapters/http_cloud_zine_adapter'
 
 export type CloudSaveStatus = 'idle' | 'dirty' | 'saving' | 'saved' | 'error' | 'conflict'
+export type { CloudConflictInfo }
 
-export type CloudConflictInfo = {
-  currentVersion: number
-  updatedAt: string
+export type PublishToCloudInput = {
+  title: string
+  description: string
+  authorName: string
+  allowDownloadFanzine: boolean
+  fallbackTitle: string
+  ogBadgeText: string
 }
 
-type UploadedAssetInfo = {
-  sha256: string
-  mimeType: ZineAssetRecord['mimeType']
-  bytes: number
-  naturalWidth?: number
-  naturalHeight?: number
-}
+export type PublishToCloudResult =
+  | { ok: true; publication: Data.ZinePublication; wasLive: boolean }
+  | { ok: false; reason: 'taken_down' | 'save_failed' | 'publish_failed'; message?: string }
+
+export type UnpublishFromCloudResult =
+  | { ok: true; publication: Data.ZinePublication }
+  | { ok: false; reason: 'not_cloud' | 'unpublish_failed' }
 
 const AUTOSAVE_DELAY_MS = 2500
 
@@ -70,7 +82,7 @@ const conflictInfo = ref<CloudConflictInfo | null>(null)
 const isSaving = ref(false)
 const isStartingHandoff = ref(false)
 
-const syncedSrcToAsset = new Map<string, UploadedAssetInfo>()
+const syncedSrcToAsset = new Map<string, UploadedCloudAsset>()
 let uploadSession: string | undefined
 let lastSavedSignature = ''
 let lastSavedCoverSignature = ''
@@ -78,23 +90,6 @@ let autosaveTimer: number | null = null
 let activeSavePromise: Promise<boolean> | null = null
 let cloudContextVersion = 0
 let savingHandoff: { guestRevision?: number } | null = null
-
-function readXsrfToken(): string | null {
-  if (typeof document === 'undefined') return null
-  const match = document.cookie.match(/(?:^|;\s*)XSRF-TOKEN=([^;]+)/)
-  return match ? decodeURIComponent(match[1]) : null
-}
-
-export function buildJsonHeaders(): Record<string, string> {
-  const headers: Record<string, string> = {
-    Accept: 'application/json',
-  }
-  const token = readXsrfToken()
-  if (token) {
-    headers['X-XSRF-TOKEN'] = token
-  }
-  return headers
-}
 
 function computeCoverSignature(
   elements: ReturnType<typeof useZineStore>['state']['value']['elements'],
@@ -122,68 +117,20 @@ function computeDocumentSignature(
   })
 }
 
-class CloudRequestError extends Error {
-  constructor(
-    readonly quota: 'images' | 'drafts' | null,
-    readonly canUpgrade: boolean
-  ) {
-    super('Cloud save failed')
-  }
-
-  static async fromResponse(response: Response, resource: 'images' | 'drafts') {
-    const body = await response.json().catch(() => null)
-    const quota =
-      body?.code === 'E_ZINE_QUOTA_EXCEEDED'
-        ? body.quota === 'images'
-          ? 'images'
-          : resource
-        : null
-    return new CloudRequestError(quota, body?.canUpgrade === true)
-  }
-}
-
-async function uploadLocalAsset(src: string): Promise<UploadedAssetInfo> {
+async function uploadLocalAsset(src: string): Promise<UploadedCloudAsset> {
   const cached = syncedSrcToAsset.get(src)
   if (cached) {
     return cached
   }
 
   const rawBytes = await resolveBrowserAssetBytes(src)
-  const blob = new Blob([rawBytes])
-  const form = new FormData()
-  form.append('file', blob, 'image.png')
   // Each editor can be saving the same image independently in another tab.
   uploadSession ??= globalThis.crypto?.randomUUID?.()
-  if (uploadSession) form.append('uploadSession', uploadSession)
 
-  const response = await fetch('/zine-assets', {
-    method: 'POST',
-    credentials: 'same-origin',
-    headers: buildJsonHeaders(),
-    body: form,
+  const uploaded = await defaultHttpCloudZineAdapter.uploadAsset({
+    bytes: rawBytes,
+    uploadSession,
   })
-
-  if (!response.ok) {
-    throw await CloudRequestError.fromResponse(response, 'images')
-  }
-
-  const json = (await response.json()) as {
-    data: {
-      sha256: string
-      mimeType: ZineAssetRecord['mimeType']
-      bytes: { raw: number }
-      naturalWidth: number | null
-      naturalHeight: number | null
-    }
-  }
-
-  const uploaded: UploadedAssetInfo = {
-    sha256: json.data.sha256,
-    mimeType: json.data.mimeType,
-    bytes: json.data.bytes.raw,
-    ...(json.data.naturalWidth ? { naturalWidth: json.data.naturalWidth } : {}),
-    ...(json.data.naturalHeight ? { naturalHeight: json.data.naturalHeight } : {}),
-  }
   syncedSrcToAsset.set(src, uploaded)
   return uploaded
 }
@@ -387,57 +334,31 @@ export function useCloudZine() {
         const preview = needsCover ? await renderCoverPreview(snapshot) : null
         if (contextVersion !== cloudContextVersion) return false
 
-        const form = new FormData()
-        if (uploadSession) form.append('uploadSession', uploadSession)
-        form.append('title', doc.metadata.title)
-        if (doc.metadata.locale) {
-          form.append('locale', doc.metadata.locale)
-        }
-        form.append('document', JSON.stringify(doc))
-        if (!creatingNew) {
-          form.append('expectedVersion', String(expectedVersion))
-        }
-        if (preview) {
-          const ext = preview.mimeType === 'image/png' ? 'png' : 'webp'
-          form.append(
-            'cover',
-            new Blob([preview.bytes], { type: preview.mimeType }),
-            `cover.${ext}`
-          )
+        const savePayload = {
+          document: doc,
+          title: doc.metadata.title,
+          locale: doc.metadata.locale,
+          uploadSession,
+          cover: preview,
         }
 
-        const url = creatingNew ? '/zines' : `/zines/${targetZineId}`
-        const method = creatingNew ? 'POST' : 'PATCH'
-
-        const response = await fetch(url, {
-          method,
-          credentials: 'same-origin',
-          headers: buildJsonHeaders(),
-          body: form,
-        })
-        if (contextVersion !== cloudContextVersion) return false
-
-        if (response.status === 409) {
-          const conflictBody = (await response.json().catch(() => null)) as {
-            currentVersion?: number
-            updatedAt?: string
-          } | null
+        let savedZine: Data.Zine.Variants['forSaveResult']
+        if (creatingNew) {
+          savedZine = await defaultHttpCloudZineAdapter.createZine(savePayload)
+        } else {
+          const updateResult = await defaultHttpCloudZineAdapter.updateZine({
+            ...savePayload,
+            zineId: targetZineId!,
+            expectedVersion,
+          })
           if (contextVersion !== cloudContextVersion) return false
-          conflictInfo.value = {
-            currentVersion: conflictBody?.currentVersion ?? expectedVersion + 1,
-            updatedAt: conflictBody?.updatedAt ?? new Date().toISOString(),
+          if (updateResult.kind === 'conflict') {
+            conflictInfo.value = updateResult.conflict
+            trackZineEvent('zine_cloud_save_failed', { mode, reason: 'conflict' })
+            saveStatus.value = 'conflict'
+            return false
           }
-          trackZineEvent('zine_cloud_save_failed', { mode, reason: 'conflict' })
-          saveStatus.value = 'conflict'
-          return false
-        }
-
-        if (!response.ok) {
-          throw await CloudRequestError.fromResponse(response, 'drafts')
-        }
-
-        const json = (await response.json()) as {
-          data: Data.Zine.Variants['forSaveResult']
+          savedZine = updateResult.data
         }
         if (contextVersion !== cloudContextVersion) return false
 
@@ -449,16 +370,16 @@ export function useCloudZine() {
           })
         }
         const wasNew = creatingNew
-        cloudZineId.value = json.data.id
-        cloudVersion.value = json.data.version
+        cloudZineId.value = savedZine.id
+        cloudVersion.value = savedZine.version
         if (wasNew) {
           cloudPublication.value = null
-          updateBrowserUrlToDraft(json.data.id)
+          updateBrowserUrlToDraft(savedZine.id)
         }
         let rewroteSnapshotAssets = false
         const savedAssetIds = new Set(Object.keys(doc.assets))
         if (savedAssetIds.size > 0) {
-          const rewriteUrl = (src: string) => rewriteCloudAssetUrl(src, json.data.id, savedAssetIds)
+          const rewriteUrl = (src: string) => rewriteCloudAssetUrl(src, savedZine.id, savedAssetIds)
           rewriteImageSrcs(rewriteUrl)
           const replacedInSnapshot = rewriteElementsImageSrcs(snapshot.elements, rewriteUrl)
           rewriteSyncedAssetUrls(syncedSrcToAsset, rewriteUrl)
@@ -625,6 +546,71 @@ export function useCloudZine() {
     cloudPublication.value = pub
   }
 
+  async function publishToCloud(input: PublishToCloudInput): Promise<PublishToCloudResult> {
+    if (cloudPublication.value?.isTakenDown) {
+      return { ok: false, reason: 'taken_down' }
+    }
+
+    if (!isCloudDraft.value || saveStatus.value !== 'saved') {
+      const saved = await saveToCloud({ silent: true })
+      if (!saved || !cloudZineId.value || saveStatus.value !== 'saved') {
+        return { ok: false, reason: 'save_failed' }
+      }
+    }
+
+    const zineId = cloudZineId.value
+    if (!zineId) return { ok: false, reason: 'save_failed' }
+
+    const snapshot = { ...state.value, ...captureSnapshot() }
+    const releaseImages = retainSnapshotObjectUrls(snapshot)
+    try {
+      const [cover, ogImage] = await Promise.all([
+        renderCoverPreview(snapshot),
+        renderOgCardPng(snapshot, {
+          title: input.title || state.value.documentMeta?.title || input.fallbackTitle,
+          authorName: input.authorName || null,
+          badgeText: input.ogBadgeText,
+        }),
+      ])
+
+      const result = await defaultHttpCloudZineAdapter.publishZine({
+        zineId,
+        title: input.title,
+        description: input.description,
+        authorName: input.authorName,
+        allowDownloadFanzine: input.allowDownloadFanzine,
+        cover,
+        ogImage,
+      })
+
+      if (!result.ok) {
+        return { ok: false, reason: 'publish_failed', message: result.message }
+      }
+
+      const wasLive = Boolean(cloudPublication.value?.isPubliclyReadable)
+      cloudPublication.value = result.data
+      return { ok: true, publication: result.data, wasLive }
+    } catch {
+      return { ok: false, reason: 'publish_failed' }
+    } finally {
+      releaseImages()
+    }
+  }
+
+  async function unpublishFromCloud(): Promise<UnpublishFromCloudResult> {
+    const zineId = cloudZineId.value
+    if (!zineId) return { ok: false, reason: 'not_cloud' }
+
+    try {
+      const result = await defaultHttpCloudZineAdapter.unpublishZine(zineId)
+      if (!result.ok) return { ok: false, reason: 'unpublish_failed' }
+      cloudPublication.value = result.data
+      return { ok: true, publication: result.data }
+    } catch {
+      return { ok: false, reason: 'unpublish_failed' }
+    }
+  }
+
   return {
     cloudZineId,
     cloudVersion,
@@ -644,5 +630,7 @@ export function useCloudZine() {
     prepareGuestSignInHandoff,
     consumePendingHandoff,
     setPublication,
+    publishToCloud,
+    unpublishFromCloud,
   }
 }

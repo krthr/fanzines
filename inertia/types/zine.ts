@@ -117,6 +117,10 @@ export type ShapePaint = string
 
 export const NO_PAINT = 'transparent'
 
+export function hasPaint(paint: string | undefined): paint is string {
+  return Boolean(paint) && paint !== NO_PAINT
+}
+
 export type ShapeImageFill = {
   src: string
   fileName?: string
@@ -216,6 +220,16 @@ export type ZineState = {
   exportGuides: boolean
   exportSafeMargins: boolean
   documentMeta?: ZineDocumentMeta
+}
+
+export type ZineSnapshot = {
+  elements: Record<string, ZineElement>
+  pageElementIds: Record<PageId, string[]>
+  pageStyles: Record<PageId, PageStyle>
+  selectedPageId: PageId
+  exportGuides: boolean
+  exportSafeMargins: boolean
+  documentMeta: ZineDocumentMeta
 }
 
 export type ImageBatchSkippedFile = {

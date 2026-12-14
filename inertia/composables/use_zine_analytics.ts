@@ -1,7 +1,6 @@
 import { usePage } from '@inertiajs/vue3'
 import { useI18n } from '~/composables/use_i18n'
-import { PAGE_IDS, type PageId } from '~/types/zine'
-import type { ZineSnapshot } from '~/composables/use_zine_store'
+import { PAGE_IDS, type PageId, type ZineSnapshot } from '~/types/zine'
 import {
   captureZineException,
   cleanAnalyticsProperties,

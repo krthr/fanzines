@@ -17,6 +17,7 @@ import {
   type ZineDocumentMeta,
   type ZineElement,
   type ZineElementDraft,
+  type ZineSnapshot,
   type ZineState,
 } from '~/types/zine'
 import type { HydratedZineDocument } from '~/types/fanzine_file'
@@ -34,15 +35,7 @@ export type ShapeImageFillResult =
   | { ok: true; largeFile: boolean }
   | { ok: false; reason: 'browser-only' | 'not-image' | 'load-error' | 'not-found' | 'superseded' }
 
-export type ZineSnapshot = {
-  elements: Record<string, ZineElement>
-  pageElementIds: Record<PageId, string[]>
-  pageStyles: Record<PageId, PageStyle>
-  selectedPageId: PageId
-  exportGuides: boolean
-  exportSafeMargins: boolean
-  documentMeta: ZineDocumentMeta
-}
+export type { ZineSnapshot }
 
 function cloneElement(element: ZineElement): ZineElement {
   if (isFillableShapeElement(element) && element.fillImage) {

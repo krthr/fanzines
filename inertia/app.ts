@@ -10,6 +10,7 @@ import {
   syncZineAnalyticsUser,
 } from '~/composables/use_zine_analytics'
 import { installEditorHistoryGuard } from '~/composables/use_cloud_navigation'
+import { installZineRuntime } from '~/composables/use_zine_session'
 import { installDraftSession } from '~/utils/draft_session'
 import { initPwa } from '~/composables/use_pwa'
 
@@ -84,6 +85,7 @@ createInertiaApp({
       }
     }
 
+    installZineRuntime(vueApp)
     vueApp.use(plugin).mount(el)
   },
   progress: {
