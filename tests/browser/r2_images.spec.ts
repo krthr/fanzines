@@ -2,6 +2,7 @@ import { setupImageDraft, serveTestImage } from '#tests/helpers/r2_images'
 import { UserFactory } from '#database/factories/user_factory'
 import Role from '#models/role'
 import { test } from '@japa/runner'
+import app from '@adonisjs/core/services/app'
 import testUtils from '@adonisjs/core/services/test_utils'
 import drive from '@adonisjs/drive/services/main'
 import limiter from '@adonisjs/limiter/services/main'
@@ -9,6 +10,7 @@ import { library } from '#tests/helpers/image_quota'
 import { TINY_PNG_BYTES } from '#tests/helpers/zine_fixtures'
 import { inspectPdf } from '#tests/helpers/pdf_inspect'
 import { inspectFanzineArchive } from '#tests/helpers/fanzine_inspect'
+import { captureBrowserAnalytics } from '#tests/helpers/browser_analytics'
 
 test.group('R2 images', (group) => {
   group.each.setup(() => testUtils.db().truncate())
@@ -101,6 +103,46 @@ test.group('R2 images', (group) => {
       assert.isNotNull(archive.previewPath)
       assert.notInclude(JSON.stringify(archive.document), bucket.origin)
     })
+
+  test('renews an expired R2 photo and exports it with PostHog tracing enabled', async ({
+    browserContext,
+    visit,
+    route,
+    assert,
+  }) => {
+    using disk = drive.fake('fs')
+    const { owner, id, hash, storageKey } = await setupImageDraft(disk)
+    await browserContext.initiateSession({ domain: process.env.HOST })
+    await browserContext.loginAs(owner.user)
+    const { received } = await captureBrowserAnalytics(browserContext)
+    // The test proxy captures events locally. Serve the SDK's real tracing extension too.
+    await browserContext.route('**/tracing-headers.js*', (script) =>
+      script.fulfill({ path: app.makePath('node_modules/posthog-js/dist/tracing-headers.js') })
+    )
+    // Open the editor through Inertia so tracing is active before the first image request.
+    const page = await visit(route('localized.zines.index', { locale: 'en' }))
+    await page.setViewportSize({ width: 1280, height: 800 })
+    await received('$pageview')
+    using r2 = drive.fake('r2')
+    await serveTestImage(r2, storageKey, true)
+    const path = route('zine_draft_assets.show', { zine_id: id, sha256: hash })
+    const [navigation, renewal] = await Promise.all([
+      page.waitForRequest(route('localized.zines.edit', { locale: 'en', id }), { timeout: 10000 }),
+      page.waitForResponse(path, { timeout: 10000 }),
+      page.getByTestId(`zine-card-${id}`).getByRole('heading').getByRole('link').click(),
+    ])
+    assert.isNotEmpty(navigation.headers()['x-posthog-session-id'])
+    assert.equal(renewal.status(), 302)
+    assert.notExists(renewal.request().headers()['x-posthog-session-id'])
+    await page.getByTestId('editor-file-menu').click()
+    const [download] = await Promise.all([
+      page.waitForEvent('download', { timeout: 10000 }),
+      page.getByRole('menuitem', { name: 'Save .fanzine', exact: true }).click(),
+    ])
+    const archive = inspectFanzineArchive(await download.path())
+    assert.deepEqual(archive.assetPaths, [`assets/${hash}.png`])
+    assert.isTrue(archive.allHashesValid)
+  })
 
   test('exports the original cloud photo when storage goes offline after review', async ({
     browserContext,
