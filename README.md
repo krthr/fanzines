@@ -41,6 +41,8 @@ A browser-based editor for designing, previewing, and exporting foldable 8-page 
    npm install
    ```
 
+   If you use an AI coding agent, run `npm run skills:sync` to install the project skills and AdonisJS Flow docs. T3 runs this step automatically when it creates a worktree.
+
 2. **Create your `.env` file and generate an `APP_KEY`**
 
    ```bash
