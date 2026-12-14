@@ -9,6 +9,7 @@ import {
   seedAssetsSummingToBytes,
   seedDraftZinesForUser,
 } from '#tests/helpers/entitlement_fixtures'
+import { captureBrowserAnalytics } from '#tests/helpers/browser_analytics'
 import { openSavedDraft, openFailedDraft } from '#tests/helpers/cloud_editor'
 import { useFakeGoogleOAuth } from '#tests/helpers/fake_google_oauth'
 import { inspectFanzineArchive } from '#tests/helpers/fanzine_inspect'
@@ -23,6 +24,79 @@ test.group('Cloud autosave recovery', (group) => {
     await context.browserContext.initiateSession({ domain: process.env.HOST })
   })
   group.each.teardown(() => limiter.clear(['memory']))
+
+  test('keeps edits after session expiry and waits for an explicit retry', async (ctx) => {
+    const { received } = await captureBrowserAnalytics(ctx.browserContext)
+    const { page, title, status, editorPath } = await openSavedDraft(ctx)
+    let attempts = 0
+    await page.route('**/zines/*', (route) => {
+      attempts++
+      if (attempts === 1) return route.fulfill({ status: 401 })
+      return route.continue()
+    })
+    await title.fill('Unsaved edit')
+    await page.assertText(status, 'Save failed')
+    const failure = await received('zine_cloud_save_failed')
+    ctx.assert.equal(failure.reason, 'auth')
+    ctx.assert.equal(failure.http_status, 401)
+    const login = page.getByRole('link', { name: 'Log in', exact: true })
+    ctx.assert.equal(await login.getAttribute('target'), '_blank')
+    ctx.assert.equal(
+      await login.getAttribute('href'),
+      ctx.route('localized.sessions.create', { locale: 'en' })
+    )
+    await page.assertPath(editorPath)
+    await title.fill('Edited after expiry')
+    await page.getByTestId('editor-share-btn').click()
+    await page.getByTestId('publish-zine-btn').click()
+    await page.assertVisible(page.getByRole('alert').filter({ hasText: 'Keep this tab open' }))
+    ctx.assert.equal(attempts, 1)
+    await page.getByRole('button', { name: 'Close', exact: true }).click()
+    await page.getByRole('button', { name: 'Retry cloud save', exact: true }).click()
+    await page.assertText(status, 'Saved')
+    ctx.assert.equal(attempts, 2)
+    await page.reload()
+    await page.assertInputValue(title, 'Edited after expiry')
+  })
+
+  test('rejects a malformed save acknowledgement and retries the latest edits', async (ctx) => {
+    const { events, received } = await captureBrowserAnalytics(ctx.browserContext)
+    const { page, title, status } = await openSavedDraft(ctx)
+    await page.route('**/zines/*', (route) => route.fulfill({ json: { data: {} } }), { times: 1 })
+    await title.fill('Unsaved edit')
+    await title.press('Control+s')
+    await page.assertText(status, 'Save failed')
+    const failure = await received('zine_cloud_save_failed')
+    ctx.assert.equal(failure.stage, 'draft_save')
+    ctx.assert.equal(failure.reason, 'invalid_response')
+    ctx.assert.equal(failure.http_status, 200)
+    ctx.assert.isFalse(events.some((item) => item.event === 'zine_cloud_save_succeeded'))
+
+    await title.fill('Retried edit')
+    await page.getByRole('button', { name: 'Retry cloud save', exact: true }).click()
+    await page.assertText(status, 'Saved')
+    await page.reload()
+    await page.assertInputValue(title, 'Retried edit')
+  })
+
+  test('reports upload failures without forwarding the response body', async (ctx) => {
+    const { received } = await captureBrowserAnalytics(ctx.browserContext)
+    const { page, status } = await openSavedDraft(ctx)
+    await page.route('**/zine-assets', (route) =>
+      route.fulfill({ status: 422, json: { message: 'private-file-name' } })
+    )
+    const [picker] = await Promise.all([
+      page.waitForEvent('filechooser'),
+      page.getByRole('button', { name: 'Image', exact: true }).click(),
+    ])
+    await picker.setFiles(app.makePath('tests/fixtures/blue-600x300.png'))
+    await page.assertText(status, 'Save failed')
+    const failure = await received('zine_cloud_save_failed')
+    ctx.assert.equal(failure.stage, 'asset_upload')
+    ctx.assert.equal(failure.reason, 'http')
+    ctx.assert.equal(failure.http_status, 422)
+    ctx.assert.notInclude(JSON.stringify(failure), 'private-file-name')
+  })
 
   test('downloads an editable copy after a failed phone autosave', async (ctx) => {
     const { page, status, title } = await openSavedDraft(ctx)

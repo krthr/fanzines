@@ -53,10 +53,13 @@ watch(
               · {{ t('zines.recovery.paused') }}</span
             >
           </strong>
+          <span v-if="failedSave?.needsSignIn">{{ t('zines.recovery.signInAgain') }}</span>
           <span v-if="local" data-testid="local-save-status" :class="{ warning: localRecovery }">
             {{ t(failedSave && local === 'saved' ? 'zines.local.only' : `zines.local.${local}`) }}
           </span>
-          <span v-else-if="needsAttention">{{ t('zines.recovery.backup') }}</span>
+          <span v-else-if="needsAttention && !failedSave?.needsSignIn">{{
+            t('zines.recovery.backup')
+          }}</span>
         </span>
       </template>
     </div>
@@ -73,6 +76,10 @@ watch(
         <span v-if="failedSave?.quota" class="short-label">.fanzine</span>
         <span>{{ t('zines.local.download') }}</span>
       </button>
+      <LocalizedLink v-if="failedSave?.needsSignIn" to="login" target="_blank" rel="noopener">
+        {{ t('auth.nav.login') }}
+        <Icon name="i-lucide-external-link" aria-hidden="true" />
+      </LocalizedLink>
       <template v-if="failedSave?.quota">
         <LocalizedLink to="zines" target="_blank" rel="noopener">
           {{ t('zines.recovery.manage') }}

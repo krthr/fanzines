@@ -68,6 +68,7 @@
   },
   "recovery": {
     "paused": "Salvamento automático em pausa",
+    "signInAgain": "Mantenha esta aba aberta. Entre de novo na mesma conta em outra aba e tente salvar aqui novamente.",
     "imageLimit": "Sem espaço para imagens. Remova as novas imagens ou libere espaço e tente de novo.",
     "draftLimit": "Limite de rascunhos atingido. Libere espaço e tente de novo.",
     "manage": "Gerenciar espaço",

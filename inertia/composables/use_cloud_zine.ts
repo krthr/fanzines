@@ -65,6 +65,7 @@ const failedSave = ref<{
   quota: 'images' | 'drafts' | null
   canUpgrade: boolean
   asCopy: boolean
+  needsSignIn: boolean
 } | null>(null)
 const conflictInfo = ref<CloudConflictInfo | null>(null)
 const isSaving = ref(false)
@@ -122,24 +123,45 @@ function computeDocumentSignature(
   })
 }
 
+type CloudRequestStage = 'asset_upload' | 'draft_save'
+
 class CloudRequestError extends Error {
   constructor(
-    readonly quota: 'images' | 'drafts' | null,
-    readonly canUpgrade: boolean
+    readonly stage: CloudRequestStage | 'asset_read',
+    readonly reason: 'auth' | 'quota' | 'http' | 'network' | 'invalid_response' | 'asset_read',
+    readonly status?: number,
+    readonly quota: 'images' | 'drafts' | null = null,
+    readonly canUpgrade = false
   ) {
     super('Cloud save failed')
   }
+}
 
-  static async fromResponse(response: Response, resource: 'images' | 'drafts') {
-    const body = await response.json().catch(() => null)
-    const quota =
-      body?.code === 'E_ZINE_QUOTA_EXCEEDED'
-        ? body.quota === 'images'
-          ? 'images'
-          : resource
-        : null
-    return new CloudRequestError(quota, body?.canUpgrade === true)
+async function sendCloudRequest(
+  stage: CloudRequestStage,
+  url: string,
+  method: 'POST' | 'PATCH',
+  body: FormData
+) {
+  const response = await fetch(url, {
+    method,
+    credentials: 'same-origin',
+    headers: buildJsonHeaders(),
+    body,
+  }).catch(() => {
+    throw new CloudRequestError(stage, 'network')
+  })
+
+  if (response.ok || (stage === 'draft_save' && response.status === 409)) return response
+
+  if (response.status === 401) throw new CloudRequestError(stage, 'auth', response.status)
+
+  const result = await response.json().catch(() => null)
+  if (result?.code === 'E_ZINE_QUOTA_EXCEEDED') {
+    const quota = result.quota === 'images' || stage === 'asset_upload' ? 'images' : 'drafts'
+    throw new CloudRequestError(stage, 'quota', response.status, quota, result.canUpgrade === true)
   }
+  throw new CloudRequestError(stage, 'http', response.status)
 }
 
 async function uploadLocalAsset(src: string): Promise<UploadedAssetInfo> {
@@ -148,7 +170,9 @@ async function uploadLocalAsset(src: string): Promise<UploadedAssetInfo> {
     return cached
   }
 
-  const rawBytes = await resolveBrowserAssetBytes(src)
+  const rawBytes = await resolveBrowserAssetBytes(src).catch(() => {
+    throw new CloudRequestError('asset_read', 'asset_read')
+  })
   const blob = new Blob([rawBytes])
   const form = new FormData()
   form.append('file', blob, 'image.png')
@@ -156,18 +180,8 @@ async function uploadLocalAsset(src: string): Promise<UploadedAssetInfo> {
   uploadSession ??= globalThis.crypto?.randomUUID?.()
   if (uploadSession) form.append('uploadSession', uploadSession)
 
-  const response = await fetch('/zine-assets', {
-    method: 'POST',
-    credentials: 'same-origin',
-    headers: buildJsonHeaders(),
-    body: form,
-  })
-
-  if (!response.ok) {
-    throw await CloudRequestError.fromResponse(response, 'images')
-  }
-
-  const json = (await response.json()) as {
+  const response = await sendCloudRequest('asset_upload', '/zine-assets', 'POST', form)
+  const json = (await response.json().catch(() => null)) as {
     data: {
       sha256: string
       mimeType: ZineAssetRecord['mimeType']
@@ -175,6 +189,10 @@ async function uploadLocalAsset(src: string): Promise<UploadedAssetInfo> {
       naturalWidth: number | null
       naturalHeight: number | null
     }
+  }
+
+  if (!json?.data?.sha256 || !json.data.mimeType || !json.data.bytes?.raw) {
+    throw new CloudRequestError('asset_upload', 'invalid_response', response.status)
   }
 
   const uploaded: UploadedAssetInfo = {
@@ -354,6 +372,8 @@ export function useCloudZine() {
       }
     }
 
+    // Publishing can also request a silent save while autosave is paused.
+    if (options.silent && failedSave.value?.needsSignIn) return false
     const asCopy = options.forceNew === true
     if (conflictInfo.value && !asCopy) return false
 
@@ -409,12 +429,7 @@ export function useCloudZine() {
         const url = creatingNew ? '/zines' : `/zines/${targetZineId}`
         const method = creatingNew ? 'POST' : 'PATCH'
 
-        const response = await fetch(url, {
-          method,
-          credentials: 'same-origin',
-          headers: buildJsonHeaders(),
-          body: form,
-        })
+        const response = await sendCloudRequest('draft_save', url, method, form)
         if (contextVersion !== cloudContextVersion) return false
 
         if (response.status === 409) {
@@ -427,19 +442,30 @@ export function useCloudZine() {
             currentVersion: conflictBody?.currentVersion ?? expectedVersion + 1,
             updatedAt: conflictBody?.updatedAt ?? new Date().toISOString(),
           }
-          trackZineEvent('zine_cloud_save_failed', { mode, reason: 'conflict' })
+          trackZineEvent('zine_cloud_save_failed', {
+            mode,
+            reason: 'conflict',
+            stage: 'draft_save',
+            http_status: response.status,
+          })
           saveStatus.value = 'conflict'
           return false
         }
 
-        if (!response.ok) {
-          throw await CloudRequestError.fromResponse(response, 'drafts')
-        }
-
-        const json = (await response.json()) as {
+        const json = (await response.json().catch(() => null)) as {
           data: Data.Zine.Variants['forSaveResult']
         }
         if (contextVersion !== cloudContextVersion) return false
+        // A proxy or expired session may return a successful HTTP response without a saved draft.
+        if (
+          !Number.isSafeInteger(json?.data?.id) ||
+          json.data.id <= 0 ||
+          (!creatingNew && json.data.id !== targetZineId) ||
+          !Number.isSafeInteger(json.data.version) ||
+          json.data.version <= (creatingNew ? 0 : expectedVersion)
+        ) {
+          throw new CloudRequestError('draft_save', 'invalid_response', response.status)
+        }
 
         if (creatingNew || !options.silent) {
           trackZineEvent('zine_cloud_save_succeeded', {
@@ -500,13 +526,21 @@ export function useCloudZine() {
         return true
       } catch (error) {
         if (contextVersion !== cloudContextVersion) return false
+        const failure = error instanceof CloudRequestError ? error : null
         failedSave.value = {
-          quota: error instanceof CloudRequestError ? error.quota : null,
-          canUpgrade: error instanceof CloudRequestError && error.canUpgrade,
+          quota: failure?.quota ?? null,
+          canUpgrade: failure?.canUpgrade ?? false,
+          needsSignIn: failure?.reason === 'auth',
           asCopy,
         }
         const { quota, canUpgrade } = failedSave.value
-        trackZineEvent('zine_cloud_save_failed', { mode, reason: quota ? 'quota' : 'other' })
+        // Only bounded categories and an HTTP status. Errors may contain private asset URLs.
+        trackZineEvent('zine_cloud_save_failed', {
+          mode,
+          reason: failure?.reason ?? 'client',
+          stage: failure?.stage ?? 'editor',
+          http_status: failure?.status,
+        })
         if (quota) trackZineEvent('quota_reached', { quota, can_upgrade: canUpgrade })
         saveStatus.value = 'error'
         return false

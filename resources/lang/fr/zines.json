@@ -68,6 +68,7 @@
   },
   "recovery": {
     "paused": "Enregistrement automatique en pause",
+    "signInAgain": "Gardez cet onglet ouvert. Reconnectez-vous au même compte dans un autre onglet, puis réessayez d’enregistrer ici.",
     "imageLimit": "Stockage des images plein. Retirez les nouvelles images ou libérez de la place et réessayez.",
     "draftLimit": "Limite de brouillons atteinte. Libérez de la place et réessayez.",
     "manage": "Gérer le stockage",

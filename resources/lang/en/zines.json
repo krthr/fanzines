@@ -68,6 +68,7 @@
   },
   "recovery": {
     "paused": "Autosave paused",
+    "signInAgain": "Keep this tab open. Log back into the same account in another tab, then retry the save here.",
     "imageLimit": "Image storage full. Remove new images or free up space, then retry.",
     "draftLimit": "Draft limit reached. Free up a slot, then retry.",
     "manage": "Manage storage",

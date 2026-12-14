@@ -68,6 +68,7 @@
   },
   "recovery": {
     "paused": "Guardado automático en pausa",
+    "signInAgain": "Mantén esta pestaña abierta. Vuelve a iniciar sesión con la misma cuenta en otra pestaña y luego intenta guardar aquí de nuevo.",
     "imageLimit": "Sin espacio para imágenes. Quita imágenes nuevas o libera espacio y vuelve a intentarlo.",
     "draftLimit": "Límite de borradores alcanzado. Libera espacio y vuelve a intentarlo.",
     "manage": "Gestionar espacio",

@@ -23,6 +23,7 @@ const {
   isCloudDraft,
   hasUnpublishedChanges,
   saveStatus,
+  failedSave,
   saveToCloud,
   setPublication,
 } = useCloudZine()
@@ -64,7 +65,9 @@ async function handlePublish() {
     if (!isCloudDraft.value || saveStatus.value !== 'saved') {
       const saved = await saveToCloud({ silent: true })
       if (!saved || !cloudZineId.value || saveStatus.value !== 'saved') {
-        errorMessage.value = t('zines.errors.saveFailed')
+        errorMessage.value = t(
+          failedSave.value?.needsSignIn ? 'zines.recovery.signInAgain' : 'zines.errors.saveFailed'
+        )
         return
       }
     }
