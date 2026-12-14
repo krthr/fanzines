@@ -16,7 +16,7 @@
     "format": "prettier --write .",
     "og:generate": "node scripts/generate_og_images.mjs",
     "typecheck": "tsc --noEmit && vue-tsc --noEmit --project inertia/tsconfig.json",
-    "prepare": "skills sync -y"
+    "prepare": "skills sync -y && npx -y @adonisplus/flow install --yes"
   },
   "imports": {
     "#controllers/*": "./app/controllers/*.js",
