@@ -832,7 +832,8 @@ function startNewFanzine() {
 }
 
 function handleKeydown(event: KeyboardEvent) {
-  if (isLeaving.value || event.defaultPrevented || event.isComposing) return
+  if (isLeaving.value || isStartingHandoff.value || event.defaultPrevented || event.isComposing)
+    return
   const target = event.target as HTMLElement | null
   // Radios and sliders are inputs, but nobody types in them.
   const isTyping =

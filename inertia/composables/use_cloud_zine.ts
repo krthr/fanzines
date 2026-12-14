@@ -543,7 +543,11 @@ export function useCloudZine() {
 
     try {
       if (hasDraft.value) {
-        const packed = await packZineStateToBytes(state.value, { locale: locale.value })
+        const snapshot = { ...state.value, ...captureSnapshot() }
+        const releaseImages = retainSnapshotObjectUrls(snapshot)
+        const packed = await packZineStateToBytes(snapshot, { locale: locale.value }).finally(
+          releaseImages
+        )
         const revision = await savedRevision()
         if (contextVersion !== cloudContextVersion) return
         await savePendingCloudDraft(packed.bytes, intent, revision)
