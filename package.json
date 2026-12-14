@@ -15,7 +15,8 @@
     "lint": "eslint .",
     "format": "prettier --write .",
     "og:generate": "node scripts/generate_og_images.mjs",
-    "typecheck": "tsc --noEmit && vue-tsc --noEmit --project inertia/tsconfig.json"
+    "typecheck": "tsc --noEmit && vue-tsc --noEmit --project inertia/tsconfig.json",
+    "prepare": "skills sync -y"
   },
   "imports": {
     "#controllers/*": "./app/controllers/*.js",
@@ -65,6 +66,7 @@
     "hot-hook": "^1.1.0",
     "pino-pretty": "^13.2.0",
     "prettier": "^3.10.1",
+    "skills": "^1.11.0",
     "typescript": "^6.0.3",
     "vite": "^8.4.0",
     "vue-tsc": "^3.3.14",
@@ -122,5 +124,13 @@
     "esbuild": true,
     "fsevents": true
   },
-  "prettier": "@adonisjs/prettier-config"
+  "prettier": "@adonisjs/prettier-config",
+  "skills": [
+    "blader/humanizer",
+    "coreyhaines31/marketingskills",
+    "cloudflare/skills",
+    "mattpocock/skills",
+    "GoogleChrome/modern-web-guidance",
+    "DietrichGebert/ponytail"
+  ]
 }
