@@ -104,6 +104,7 @@
     "edge.js": "^6.5.1",
     "jspdf": "^4.2.1",
     "konva": "^10.13.0",
+    "libheif-js": "^1.23.7",
     "luxon": "^3.7.2",
     "posthog-js": "^1.457.11",
     "posthog-node": "^6.9.0",

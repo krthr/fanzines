@@ -1094,9 +1094,10 @@ onBeforeUnmount(() => {
   >
     <input
       ref="fileInput"
+      data-testid="image-file-input"
       class="hidden"
       type="file"
-      accept="image/*"
+      accept="image/*,.heic,.heif"
       multiple
       @change="handleFileChange"
     />
