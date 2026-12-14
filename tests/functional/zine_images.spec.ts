@@ -45,7 +45,8 @@ test.group('Zine images', (group) => {
       const source = surface === 'editor' ? props.zine : props.publication
       const image = storage === 'r2' ? source.signedAssetUrls[hash] : source.assetUrls[hash]
       const [head] = html.split('</head>')
-      const link = head.match(/<link\b[^>]*as="image"[^>]*>/)?.[0] ?? ''
+      const link = head.match(/<link\b[^>]*as="(?:image|fetch)"[^>]*>/)?.[0] ?? ''
+      assert.include(link, surface === 'editor' ? 'as="fetch"' : 'as="image"')
       assert.include(link, 'rel="preload"')
       assert.include(link, 'crossorigin="anonymous"')
       assert.include(link.replaceAll('&amp;', '&'), `href="${image}"`)

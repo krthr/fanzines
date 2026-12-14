@@ -54,7 +54,12 @@ test.group('R2 images', (group) => {
   })
 
   test('exports an editable zine when the R2 link {$self}')
-    .with(['works', 'expires before export', 'fails during image loading'] as const)
+    .with([
+      'works',
+      'expires before export',
+      'fails during image loading',
+      'is reused after Save as new copy',
+    ] as const)
     .run(async ({ browserContext, visit, route, assert }, scenario) => {
       using disk = drive.fake('fs')
       const { owner, id, hash, storageKey } = await setupImageDraft(disk)
@@ -78,17 +83,52 @@ test.group('R2 images', (group) => {
       await page.setViewportSize({ width: 1280, height: 800 })
       await page.assertText(page.getByTestId('cloud-save-status'), 'Saved')
       if (scenario === 'expires before export') bucket.expire()
+      if (scenario === 'is reused after Save as new copy') {
+        // The copy still owns the same photo. Only the app's redirect is unavailable.
+        await page.route('**/zines/*/assets/*', (asset) => asset.abort())
+        await page.getByTestId('editor-file-menu').click()
+        await page.getByRole('menuitem', { name: 'Save as new copy', exact: true }).click()
+        await page.assertVisible(page.getByText('Cloud version created', { exact: true }))
+      }
       await page.getByTestId('editor-file-menu').click()
       const [download] = await Promise.all([
         page.waitForEvent('download', { timeout: 15000 }),
         page.getByRole('menuitem', { name: 'Save .fanzine', exact: true }).click(),
       ])
       const archive = inspectFanzineArchive(await download.path())
-      assert.lengthOf(archive.assetPaths, 1)
+      assert.deepEqual(archive.assetPaths, [`assets/${hash}.png`])
       assert.isTrue(archive.allHashesValid)
       assert.isNotNull(archive.previewPath)
       assert.notInclude(JSON.stringify(archive.document), bucket.origin)
     })
+
+  test('exports the original cloud photo when storage goes offline after review', async ({
+    browserContext,
+    visit,
+    route,
+    assert,
+  }) => {
+    using disk = drive.fake('fs')
+    const { owner, id, hash, storageKey } = await setupImageDraft(disk)
+    using r2 = drive.fake('r2')
+    const bucket = await serveTestImage(r2, storageKey)
+    await browserContext.initiateSession({ domain: process.env.HOST })
+    await browserContext.loginAs(owner.user)
+    const page = await visit(route('localized.zines.edit', { locale: 'en', id }))
+    await page.setViewportSize({ width: 1280, height: 800 })
+    await page.getByRole('button', { name: 'Review', exact: true }).click()
+    await page.assertVisible(page.getByTestId('sheet-preview').locator('img'))
+    bucket.expire()
+    const path = route('zine_draft_assets.show', { zine_id: id, sha256: hash })
+    await page.route(path, (request) => request.abort())
+    const [download] = await Promise.all([
+      page.waitForEvent('download', { timeout: 10000 }),
+      page.getByRole('button', { name: 'Save editable .fanzine', exact: true }).click(),
+    ])
+    const archive = inspectFanzineArchive(await download.path())
+    assert.isTrue(archive.allHashesValid)
+    assert.deepEqual(archive.assetPaths, [`assets/${hash}.png`])
+  })
 
   test('downloads a published {$self} directly from R2 as a guest')
     .with(['PDF', 'editable zine'] as const)

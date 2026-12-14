@@ -1,5 +1,9 @@
 import type { PostHog } from 'posthog-js'
 
+// Capture this before PostHog patches fetch. An app image route can redirect to
+// R2, where session headers would cross origins and trigger a CORS preflight.
+export const fetchWithoutTracing = globalThis.fetch.bind(globalThis)
+
 export type ZineAnalyticsValue = string | number | boolean | null | undefined
 export type ZineAnalyticsProperties = Record<string, ZineAnalyticsValue>
 

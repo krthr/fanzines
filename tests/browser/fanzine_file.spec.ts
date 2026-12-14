@@ -1,3 +1,4 @@
+import { createHash } from 'node:crypto'
 import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
@@ -11,6 +12,92 @@ import {
 import { inspectPdf } from '#tests/helpers/pdf_inspect'
 
 test.group('Fanzines .fanzine export and import', () => {
+  test('exports the original photo after the selected file disappears', async ({
+    visit,
+    route,
+    assert,
+    cleanup,
+  }) => {
+    const dir = mkdtempSync(join(tmpdir(), 'fanzine-photo-'))
+    cleanup(() => rmSync(dir, { recursive: true, force: true }))
+    const file = join(dir, 'photo.png')
+    const bytes = readFileSync(app.makePath('tests/fixtures/blue-600x300.png'))
+    writeFileSync(file, bytes)
+    const page = await visit(route('localized.editor', { locale: 'en' }))
+    await page.setViewportSize({ width: 1440, height: 900 })
+    const [chooser] = await Promise.all([
+      page.waitForEvent('filechooser'),
+      page.getByRole('button', { name: 'Choose photos', exact: true }).click(),
+    ])
+    await chooser.setFiles(file)
+    await page.assertText(page.getByTestId('local-save-status'), 'Saved in this browser')
+    rmSync(file)
+
+    await page.getByTestId('editor-file-menu').click()
+    const [download] = await Promise.all([
+      page.waitForEvent('download', { timeout: 10000 }),
+      page.getByRole('menuitem', { name: 'Save .fanzine', exact: true }).click(),
+    ])
+    const archive = inspectFanzineArchive(await download.path())
+    assert.isTrue(archive.allHashesValid)
+    assert.deepEqual(archive.assetPaths, [
+      `assets/${createHash('sha256').update(bytes).digest('hex')}.png`,
+    ])
+  })
+
+  test('keeps the photo in an in-flight export when the user undoes its insertion and edits again', async ({
+    browserContext,
+    visit,
+    route,
+    assert,
+  }) => {
+    await browserContext.route('**/sw.js*', (request) => request.abort())
+    const page = await visit(`${route('localized.editor', { locale: 'en' })}?template=photo-zine`)
+    await page.setViewportSize({ width: 1440, height: 900 })
+    await page.assertVisible(page.getByText('8 of 8 pages', { exact: true }))
+    await page.getByTestId('page-tile-p1').click()
+    const photo = app.makePath('tests/fixtures/blue-600x300.png')
+    const [chooser] = await Promise.all([
+      page.waitForEvent('filechooser'),
+      page.getByRole('button', { name: 'Image', exact: true }).click(),
+    ])
+    await chooser.setFiles(photo)
+    await page.assertVisible(page.getByText('blue-600x300.png', { exact: true }))
+    await page.assertText(page.getByTestId('local-save-status'), 'Saved in this browser')
+
+    const cover = '**/images/templates/photo-sunlit.webp'
+    const resume = Promise.withResolvers<void>()
+    await page.route(
+      cover,
+      async (request) => {
+        await resume.promise
+        await request.continue()
+      },
+      { times: 1 }
+    )
+    await page.getByTestId('editor-file-menu').click()
+    await Promise.all([
+      page.waitForRequest(cover, { timeout: 10000 }),
+      page.getByRole('menuitem', { name: 'Save .fanzine', exact: true }).click(),
+    ])
+    let downloaded
+    try {
+      await page.keyboard.press('Control+z')
+      await page.assertNotDisabled(page.getByRole('button', { name: 'Redo', exact: true }))
+      await page.getByRole('button', { name: 'Shape', exact: true }).click()
+      await page.getByRole('menuitem', { name: 'Circle', exact: true }).click()
+      await page.assertDisabled(page.getByRole('button', { name: 'Redo', exact: true }))
+      downloaded = page.waitForEvent('download', { timeout: 15000 })
+    } finally {
+      resume.resolve()
+    }
+    const download = await downloaded
+    const archive = inspectFanzineArchive(await download.path())
+    const hash = createHash('sha256').update(readFileSync(photo)).digest('hex')
+    assert.include(archive.assetPaths, `assets/${hash}.png`)
+    assert.isTrue(archive.allHashesValid)
+  })
+
   test('exports a self-contained .fanzine archive with bundled starter assets, uploaded images, and cover preview', async ({
     visit,
     route,

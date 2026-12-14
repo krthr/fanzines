@@ -31,7 +31,7 @@ onMounted(() => {
 
 <template>
   <Head v-if="props.zine" :title="props.zine.displayTitle">
-    <link v-if="coverImage" rel="preload" as="image" crossorigin="anonymous" :href="coverImage" />
+    <link v-if="coverImage" rel="preload" as="fetch" crossorigin="anonymous" :href="coverImage" />
     <meta name="robots" content="noindex, nofollow" />
   </Head>
   <SeoHead

@@ -22,7 +22,11 @@ import {
 import type { HydratedZineDocument } from '~/types/fanzine_file'
 import { DEFAULT_TEXT_FONT } from '~/utils/zine_fonts'
 import { isDarkBackgroundColor, isDefaultPageStyle } from '~/utils/page_background'
-import { clearCachedHtmlImages, forgetCachedHtmlImage } from '~/utils/zine_image_cache'
+import {
+  clearCachedHtmlImages,
+  forgetCachedHtmlImage,
+  rewriteCachedImageUrls,
+} from '~/utils/zine_image_cache'
 import { rewriteElementsImageSrcs } from '~/utils/cloud_asset_urls'
 import { PAGE_H, PAGE_W } from '~/utils/zine_layout'
 import { DEFAULT_STROKE_WIDTH, createShapeDraft, hasPaint } from '~/utils/zine_shapes'
@@ -282,13 +286,14 @@ async function prepareImageFile(file: File) {
     const downsampledSrc = await createDownsampledImageUrl(originalImage, file)
 
     if (!downsampledSrc) {
+      // A File URL can stop working when the photo is moved or its picker grant expires.
+      // Keep the original encoded bytes independent of the file until the last undo expires.
+      const copy = new Blob([await file.arrayBuffer()], { type: file.type })
       return {
-        src: originalSrc,
+        src: URL.createObjectURL(copy),
         image: originalImage,
       }
     }
-
-    URL.revokeObjectURL(originalSrc)
 
     try {
       return {
@@ -299,9 +304,8 @@ async function prepareImageFile(file: File) {
       URL.revokeObjectURL(downsampledSrc)
       throw new Error('The downsampled image could not be loaded.')
     }
-  } catch (error) {
+  } finally {
     URL.revokeObjectURL(originalSrc)
-    throw error
   }
 }
 
@@ -698,6 +702,7 @@ export function useZineStore() {
 
   function rewriteImageSrcs(transform: (src: string) => string) {
     const replacedSrcs = rewriteElementsImageSrcs(state.value.elements, transform)
+    rewriteCachedImageUrls(transform)
     for (const oldSrc of replacedSrcs) {
       const stillUsed = Object.values(state.value.elements).some(
         (element) => getElementImageSrc(element) === oldSrc

@@ -18,7 +18,7 @@ import {
   unpackFanzineArchive,
   type HydratedAssetInfo,
 } from '~/utils/fanzine_format'
-import { fetchZineImage, loadCachedHtmlImage } from '~/utils/zine_image_cache'
+import { loadCachedHtmlImage, readZineImage } from '~/utils/zine_image_cache'
 
 const COVER_PREVIEW_WIDTH_PX = 480
 const COVER_PREVIEW_WEBP_QUALITY = 0.82
@@ -135,15 +135,15 @@ async function fetchRawBrowserAssetBytes(
     throw new FanzineFileError('INVALID_ASSET', 'External image URLs cannot be bundled')
   }
 
-  const response = await fetchZineImage(src, signal)
-  if (!response.ok) {
+  const blob = await readZineImage(src, signal)
+  if (!blob) {
     throw new FanzineFileError(
       'INVALID_ASSET',
       `Could not fetch bundled image ${resolvedUrl.pathname}`
     )
   }
 
-  return new Uint8Array(await response.arrayBuffer())
+  return new Uint8Array(await blob.arrayBuffer())
 }
 
 export async function resolveBrowserAssetBytes(
