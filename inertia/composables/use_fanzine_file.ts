@@ -16,6 +16,7 @@ import type {
   UnpackedFanzine,
 } from '~/types/fanzine_file'
 import {
+  ImageReadError,
   exportZineToFanzineFile,
   hydrateUnpackedFanzineInBrowser,
   readFanzineFromFile,
@@ -343,14 +344,23 @@ export function useFanzineFile() {
 
       return true
     } catch (error) {
-      trackZineEvent('zine_file_export_failed', {
+      const failure = {
         input_method: inputMethod,
+        error_code: error instanceof FanzineFileError ? error.code : undefined,
+        ...(error instanceof ImageReadError && {
+          image_source: error.source,
+          image_read_stage: error.stage,
+          image_http_status: error.status,
+        }),
+      }
+      trackZineEvent('zine_file_export_failed', {
+        ...failure,
         element_count: elementCount.value,
         duration_ms: Math.round(performance.now() - startedAt),
       })
       trackZineException(error, {
         error_source: 'fanzine_file_export',
-        input_method: inputMethod,
+        ...failure,
       })
 
       if (!options.beforeDiscard) {

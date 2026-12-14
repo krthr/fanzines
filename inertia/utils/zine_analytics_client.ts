@@ -12,6 +12,10 @@ export interface PostHogClientConfig {
   loadClient?: () => Promise<PostHog>
 }
 
+// Capture before PostHog patches fetch. Stable image paths redirect to R2, where
+// forwarding the app's tracing IDs would leak them and trigger a CORS preflight.
+export const fetchUntracedImage = globalThis.fetch.bind(globalThis)
+
 const RECENT_ERROR_TTL_MS = 1500
 const seenErrorObjects = new WeakSet<object>()
 const recentErrorKeys = new Map<string, number>()

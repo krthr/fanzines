@@ -77,7 +77,20 @@ test.group('R2 images', (group) => {
       assert.equal(new URL(request.url()).pathname, '/test-images/' + storageKey)
       await page.setViewportSize({ width: 1280, height: 800 })
       await page.assertText(page.getByTestId('cloud-save-status'), 'Saved')
-      if (scenario === 'expires before export') bucket.expire()
+      if (scenario === 'expires before export') {
+        bucket.expire()
+        // Simulate PostHog tracing app requests. R2 only allows simple GETs.
+        await page.evaluate((appOrigin) => {
+          const original = globalThis.fetch
+          globalThis.fetch = (input, init) => {
+            const tracedRequest = new Request(input, init)
+            if (new URL(tracedRequest.url).origin === appOrigin) {
+              tracedRequest.headers.set('X-POSTHOG-SESSION-ID', 'test')
+            }
+            return original(tracedRequest)
+          }
+        }, new URL(page.url()).origin)
+      }
       await page.getByTestId('editor-file-menu').click()
       const [download] = await Promise.all([
         page.waitForEvent('download', { timeout: 15000 }),

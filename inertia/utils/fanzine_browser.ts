@@ -107,6 +107,16 @@ async function rasterizeImageSrc(
   }
 }
 
+export class ImageReadError extends FanzineFileError {
+  constructor(
+    readonly source: 'blob' | 'bundled' | 'app',
+    readonly stage: 'fetch' | 'http' | 'body',
+    readonly status?: number
+  ) {
+    super('INVALID_ASSET', 'Could not read image bytes')
+  }
+}
+
 async function fetchRawBrowserAssetBytes(
   src: string,
   signal?: AbortSignal
@@ -115,35 +125,31 @@ async function fetchRawBrowserAssetBytes(
     return decodeDataUrl(src)
   }
 
-  if (src.startsWith('blob:')) {
-    const response = await fetch(src, { signal })
-    if (!response.ok) {
-      throw new FanzineFileError('INVALID_ASSET', 'Could not read local image blob')
+  let source: ImageReadError['source'] = 'blob'
+  if (!src.startsWith('blob:')) {
+    let resolvedUrl: URL
+    try {
+      resolvedUrl = new URL(src, window.location.origin)
+    } catch {
+      throw new FanzineFileError('INVALID_ASSET', 'Invalid image URL')
     }
-    return new Uint8Array(await response.arrayBuffer())
+
+    if (resolvedUrl.origin !== window.location.origin) {
+      throw new FanzineFileError('INVALID_ASSET', 'External image URLs cannot be bundled')
+    }
+    source = resolvedUrl.pathname.startsWith('/images/') ? 'bundled' : 'app'
   }
 
-  // Only allow same-origin assets (such as bundled starter /images/... assets).
-  let resolvedUrl: URL
+  let response: Response | undefined
   try {
-    resolvedUrl = new URL(src, window.location.origin)
-  } catch {
-    throw new FanzineFileError('INVALID_ASSET', 'Invalid image URL')
+    response = await fetchZineImage(src, signal)
+    if (!response.ok) throw new ImageReadError(source, 'http', response.status)
+    return new Uint8Array(await response.arrayBuffer())
+  } catch (error) {
+    if (signal?.aborted || error instanceof ImageReadError) throw error
+    // Browser errors can contain private paths or signed links.
+    throw new ImageReadError(source, response ? 'body' : 'fetch', response?.status)
   }
-
-  if (resolvedUrl.origin !== window.location.origin) {
-    throw new FanzineFileError('INVALID_ASSET', 'External image URLs cannot be bundled')
-  }
-
-  const response = await fetchZineImage(src, signal)
-  if (!response.ok) {
-    throw new FanzineFileError(
-      'INVALID_ASSET',
-      `Could not fetch bundled image ${resolvedUrl.pathname}`
-    )
-  }
-
-  return new Uint8Array(await response.arrayBuffer())
 }
 
 export async function resolveBrowserAssetBytes(

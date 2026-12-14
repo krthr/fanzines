@@ -1,5 +1,6 @@
 import type { Data } from '@generated/data'
 import { clearFilteredImages, forgetFilteredImages } from './image_filters.js'
+import { fetchUntracedImage } from './zine_analytics_client.js'
 
 const imageCache = new Map<string, Promise<HTMLImageElement>>()
 
@@ -21,7 +22,7 @@ export async function fetchZineImage(src: string, signal?: AbortSignal) {
   const signed = signedUrls.get(src)
   if (signed) {
     try {
-      const response = await fetch(signed, { credentials: 'omit', signal })
+      const response = await fetchUntracedImage(signed, { credentials: 'omit', signal })
       if (response.ok) return response
     } catch (error) {
       // Expired R2 URLs can fail CORS before the browser exposes the 403.
@@ -29,7 +30,7 @@ export async function fetchZineImage(src: string, signal?: AbortSignal) {
     }
     if (signedUrls.get(src) === signed) signedUrls.delete(src)
   }
-  return fetch(src, { credentials: 'same-origin', signal })
+  return fetchUntracedImage(src, { credentials: 'same-origin', signal })
 }
 
 export function loadCachedHtmlImage(src: string): Promise<HTMLImageElement> {
