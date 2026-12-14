@@ -115,7 +115,7 @@ test.group('Fanzines .fanzine export and import', () => {
     await page.assertVisible(page.getByText('8 of 8 pages', { exact: true }))
 
     await page
-      .locator('input[type="file"][accept="image/*"]')
+      .getByTestId('image-file-input')
       .setInputFiles(app.makePath('tests/fixtures/blue-600x300.png'))
 
     await page.getByTestId('editor-file-menu').click()
@@ -383,7 +383,7 @@ test.group('Fanzines .fanzine export and import', () => {
     await page.setViewportSize({ width: 1440, height: 900 })
 
     await page
-      .locator('input[type="file"][accept="image/*"]')
+      .getByTestId('image-file-input')
       .setInputFiles(app.makePath('tests/fixtures/blue-600x300.png'))
     await page.assertVisible(page.getByText('1 of 8 pages', { exact: true }))
 
@@ -413,7 +413,7 @@ test.group('Fanzines .fanzine export and import', () => {
     const page = await visit(route('localized.editor', { locale: 'en' }))
     await page.setViewportSize({ width: 1440, height: 900 })
 
-    await page.locator('input[type="file"][accept="image/*"]').setInputFiles(svgPath)
+    await page.getByTestId('image-file-input').setInputFiles(svgPath)
     await page.assertVisible(page.getByText('1 of 8 pages', { exact: true }))
 
     await page.getByTestId('editor-file-menu').click()

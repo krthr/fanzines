@@ -196,6 +196,25 @@ test.group('Cloud autosave recovery', (group) => {
     await page.assertInputValue(title, 'Edited during save')
   })
 
+  test('saves a dropped HEIC as a JPEG and restores the photo from the cloud', async (ctx) => {
+    // @ts-ignore -- the fake is scoped to this test.
+    using fakeDisk = drive.fake('fs')
+    const { page, status } = await openSavedDraft(ctx)
+    const uploaded = page.waitForResponse('**/zine-assets')
+    await page
+      .getByTestId('active-page')
+      .drop({ files: app.makePath('tests/fixtures/blue-600x300.heic') })
+    await page.assertVisible(page.getByText('1 of 8 pages', { exact: true }))
+    const response = await uploaded
+    const { data } = await response.json()
+    ctx.assert.equal(data.mimeType, 'image/jpeg')
+    await page.assertText(status, 'Saved')
+    await page.reload()
+    await page.assertVisible(page.getByText('1 of 8 pages', { exact: true }))
+    await page.getByTestId('active-page').click()
+    await page.assertVisible(page.getByText('blue-600x300.heic', { exact: true }))
+  })
+
   test('finishes saving when a queued local image is deleted during upload', async (ctx) => {
     // @ts-ignore
     using fakeDisk = drive.fake('fs')

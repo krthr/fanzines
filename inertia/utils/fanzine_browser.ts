@@ -72,7 +72,7 @@ function canvasToImageBytes(
 }
 
 // Rasterizes editor-accepted images whose raw format isn't in the .fanzine allowlist
-// (e.g., SVG, BMP, or Safari HEIC) or bakes EXIF orientation into upright pixels.
+// (e.g., SVG or BMP) or bakes EXIF orientation into upright pixels.
 async function rasterizeImageSrc(
   src: string,
   mimeType: 'image/png' | 'image/jpeg',

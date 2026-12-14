@@ -20,6 +20,7 @@ import {
   type ZineState,
 } from '~/types/zine'
 import type { HydratedZineDocument } from '~/types/fanzine_file'
+import { decodeHeic, isHeicFile } from '~/utils/heic'
 import { DEFAULT_TEXT_FONT } from '~/utils/zine_fonts'
 import { isDarkBackgroundColor, isDefaultPageStyle } from '~/utils/page_background'
 import {
@@ -256,56 +257,57 @@ function createCanvasBlob(
   })
 }
 
-async function createDownsampledImageUrl(image: HTMLImageElement, file: File) {
-  const longEdge = Math.max(image.naturalWidth, image.naturalHeight)
-  if (longEdge <= MAX_IMAGE_LONG_EDGE) return null
+function isImageFile(file: File) {
+  return file.type.startsWith('image/') || isHeicFile(file)
+}
 
-  const scale = MAX_IMAGE_LONG_EDGE / longEdge
-  const width = Math.max(1, Math.round(image.naturalWidth * scale))
-  const height = Math.max(1, Math.round(image.naturalHeight * scale))
-  const canvas = document.createElement('canvas')
-  const context = canvas.getContext('2d')
-
-  if (!context) return null
-
-  canvas.width = width
-  canvas.height = height
-  context.drawImage(image, 0, 0, width, height)
-
-  const mimeType = file.type === 'image/jpeg' ? 'image/jpeg' : 'image/png'
-  const blob = await createCanvasBlob(canvas, mimeType, mimeType === 'image/jpeg' ? 0.9 : undefined)
-
-  return URL.createObjectURL(blob)
+async function loadLocalImage(blob: Blob) {
+  const src = URL.createObjectURL(blob)
+  try {
+    return { src, image: await loadImageFromObjectUrl(src) }
+  } catch (error) {
+    URL.revokeObjectURL(src)
+    throw error
+  }
 }
 
 async function prepareImageFile(file: File) {
-  const originalSrc = URL.createObjectURL(file)
+  const heic = isHeicFile(file)
+  const original = await loadLocalImage(file).catch((error) => {
+    if (!heic) throw error
+    return null
+  })
+  const image = original?.image ?? (await decodeHeic(file))
+  const width = image instanceof HTMLImageElement ? image.naturalWidth : image.width
+  const height = image instanceof HTMLImageElement ? image.naturalHeight : image.height
+  const scale = Math.min(1, MAX_IMAGE_LONG_EDGE / Math.max(width, height))
 
+  const canvas = document.createElement('canvas')
   try {
-    const originalImage = await loadImageFromObjectUrl(originalSrc)
-    const downsampledSrc = await createDownsampledImageUrl(originalImage, file)
-
-    if (!downsampledSrc) {
-      // A File URL can stop working when the photo is moved or its picker grant expires.
-      // Keep the original encoded bytes independent of the file until the last undo expires.
+    if (original && !heic && scale === 1) {
+      // The selected file may move or the picker's permission may expire before export.
       const copy = new Blob([await file.arrayBuffer()], { type: file.type })
-      return {
-        src: URL.createObjectURL(copy),
-        image: originalImage,
-      }
+      return { src: URL.createObjectURL(copy), image: original.image }
     }
 
-    try {
-      return {
-        src: downsampledSrc,
-        image: await loadImageFromObjectUrl(downsampledSrc),
-      }
-    } catch {
-      URL.revokeObjectURL(downsampledSrc)
-      throw new Error('The downsampled image could not be loaded.')
-    }
+    canvas.width = Math.max(1, Math.round(width * scale))
+    canvas.height = Math.max(1, Math.round(height * scale))
+    const context = canvas.getContext('2d')
+    if (!context) throw new Error('Could not prepare image')
+
+    context.drawImage(image, 0, 0, canvas.width, canvas.height)
+    // Even small, natively decoded HEICs need a portable source for drafts and exports.
+    const jpeg = heic || file.type === 'image/jpeg'
+    const blob = await createCanvasBlob(
+      canvas,
+      jpeg ? 'image/jpeg' : 'image/png',
+      jpeg ? 0.9 : undefined
+    )
+    return loadLocalImage(blob)
   } finally {
-    URL.revokeObjectURL(originalSrc)
+    if (original) URL.revokeObjectURL(original.src)
+    if (image instanceof ImageBitmap) image.close()
+    canvas.width = canvas.height = 0
   }
 }
 
@@ -403,7 +405,7 @@ export function useZineStore() {
       return false
     }
 
-    if (!file.type.startsWith('image/')) {
+    if (!isImageFile(file)) {
       return false
     }
 
@@ -480,7 +482,7 @@ export function useZineStore() {
         const reason: ImageBatchSkippedFile['reason'] =
           typeof window === 'undefined'
             ? 'browser-only'
-            : file.type.startsWith('image/')
+            : isImageFile(file)
               ? 'load-error'
               : 'not-image'
 
@@ -583,7 +585,7 @@ export function useZineStore() {
       return { ok: false, reason: 'browser-only' }
     }
 
-    if (!file.type.startsWith('image/')) {
+    if (!isImageFile(file)) {
       return { ok: false, reason: 'not-image' }
     }
 
