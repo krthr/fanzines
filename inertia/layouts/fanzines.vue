@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { onMounted, onUnmounted, watch } from 'vue'
+import { computed, onMounted, onUnmounted, ref, watch } from 'vue'
 import { router, usePage } from '@inertiajs/vue3'
 import PwaInstallModal from '~/components/pwa_install_modal.vue'
 import ZineToaster from '~/components/zine/zine_toaster.vue'
@@ -13,7 +13,9 @@ const page = usePage()
 const { t } = useI18n()
 const { add, remove } = useZineToast()
 const zineRuntime = useZineRuntime()
-const { hasContent, resetSession } = useZineStore()
+const { hasContent: storeHasContent, resetSession } = useZineStore()
+const runtimeHasContent = ref(zineRuntime.hasActiveContent)
+const hasContent = computed(() => storeHasContent.value || runtimeHasContent.value)
 const { isOffline, hasUpdate, applyUpdate } = usePwa()
 
 let stopFlashWatcher: (() => void) | undefined
@@ -21,10 +23,16 @@ let stopOfflineWatcher: (() => void) | undefined
 let stopUpdateWatcher: (() => void) | undefined
 let stopUserWatcher: (() => void) | undefined
 let stopNetworkErrorListener: (() => void) | undefined
+let stopRuntimeContentListener: (() => void) | undefined
 let offlineToastId: number | null = null
 let updateToastId: number | null = null
 
 onMounted(() => {
+  runtimeHasContent.value = zineRuntime.hasActiveContent
+  stopRuntimeContentListener = zineRuntime.subscribeContent((next) => {
+    runtimeHasContent.value = next
+  })
+
   stopFlashWatcher = watch(
     () => page.flash,
     (flash) => {
@@ -102,11 +110,13 @@ onMounted(() => {
   stopUserWatcher = watch(
     () => page.props.user?.id ?? null,
     (nextUserId, previousUserId) => {
-      if (previousUserId === null || nextUserId === previousUserId) {
+      if (nextUserId === previousUserId) {
         return
       }
 
-      resetSession()
+      if (previousUserId !== null) {
+        resetSession()
+      }
       void zineRuntime.syncAccount(nextUserId, previousUserId)
     }
   )
@@ -130,6 +140,7 @@ onUnmounted(() => {
   stopUpdateWatcher?.()
   stopUserWatcher?.()
   stopNetworkErrorListener?.()
+  stopRuntimeContentListener?.()
 })
 </script>
 

@@ -8,7 +8,7 @@ import {
 } from './zine_session.js'
 
 export interface ZineRuntime {
-  openSession(config: ZineSessionConfig): ZineSession
+  openSession(config: ZineSessionConfig, portOverrides?: Partial<ZineSessionPorts>): ZineSession
   stageRemixHandoff(state: ZineState, options: { isOwner: boolean; locale: string }): Promise<void>
   hasLocalDraft(userId?: number): Promise<boolean>
   syncAccount(nextUserId: number | null, previousUserId: number | null): Promise<void>
@@ -48,13 +48,16 @@ export function createZineRuntime(ports: ZineSessionPorts): ZineRuntime {
       return hasActiveContent
     },
 
-    openSession(config) {
+    openSession(config, portOverrides) {
       if (activeSession && !activeSession.snapshot.disposed) {
         activeSession.dispose()
       }
       detachActiveSession()
 
-      const session = createZineSession(ports, config)
+      const session = createZineSession(
+        portOverrides ? { ...ports, ...portOverrides } : ports,
+        config
+      )
       activeSession = session
       setActiveContent(session.snapshot.document.hasContent)
       unsubscribeSession = session.subscribe((snapshot) => {
@@ -77,13 +80,14 @@ export function createZineRuntime(ports: ZineSessionPorts): ZineRuntime {
     },
 
     async syncAccount(nextUserId, previousUserId) {
-      if (previousUserId === null || nextUserId === previousUserId) {
-        activeSession?.syncUser(nextUserId ?? undefined)
-        return
-      }
+      if (nextUserId === previousUserId) return
+      // Any owner transition is a session boundary so edits can never write into another owner's slot.
       activeSession?.dispose()
       detachActiveSession()
-      await ports.storage.clearHandoff()
+      // Only clear pending handoff when leaving a signed-in account; guest -> signed-in preserves handoff.
+      if (previousUserId !== null) {
+        await ports.storage.clearHandoff()
+      }
     },
 
     subscribeContent(listener) {

@@ -78,26 +78,26 @@ export function provideZineSession(options?: { autosaveDelayMs?: number }): VueZ
     },
   })
 
-  const runtime = createZineRuntime({
-    cloud: defaultHttpCloudZineAdapter,
-    storage: defaultBrowserDraftStorageAdapter,
-    media: defaultBrowserMediaAdapter,
-    host,
-    analytics: {
-      track: (event, properties) =>
-        trackZineEvent(
-          event as ZineAnalyticsEvent,
-          properties as Record<string, string | number | boolean | undefined>
-        ),
-    },
-  })
+  const runtime = useZineRuntime()
 
-  const session = runtime.openSession({
-    userId: page.props.user?.id,
-    locale: locale.value,
-    isDefaultLocale: Boolean(currentLocale.value?.isDefault),
-    autosaveDelayMs: options?.autosaveDelayMs,
-  })
+  const session = runtime.openSession(
+    {
+      userId: page.props.user?.id,
+      locale: locale.value,
+      isDefaultLocale: Boolean(currentLocale.value?.isDefault),
+      autosaveDelayMs: options?.autosaveDelayMs,
+    },
+    {
+      host,
+      analytics: {
+        track: (event, properties) =>
+          trackZineEvent(
+            event as ZineAnalyticsEvent,
+            properties as Record<string, string | number | boolean | undefined>
+          ),
+      },
+    }
+  )
 
   const state = shallowRef<ZineSessionSnapshot>(session.snapshot)
   const unsubscribe = session.subscribe((next) => {
@@ -124,7 +124,6 @@ export function provideZineSession(options?: { autosaveDelayMs?: number }): VueZ
     unsubscribe()
     unsubscribeEvents()
     session.dispose()
-    runtime.dispose()
   })
 
   const handle: VueZineSession = { session, state }

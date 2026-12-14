@@ -26,7 +26,13 @@ type StoredZine = {
 
 type Gate = {
   promise: Promise<void>
+  markReached: () => void
   resolve: () => void
+}
+
+export type PauseGateHandle = {
+  readonly reached: Promise<void>
+  release(): void
 }
 
 export type InMemoryCloudZineOptions = {
@@ -43,6 +49,7 @@ export class InMemoryCloudZineAdapter implements CloudZinePort {
   createCount = 0
   updateCount = 0
   coverUploadCount = 0
+  lastUploadSession: string | undefined
 
   #nextZineId = 1
   #nextPublicationId = 1
@@ -50,7 +57,9 @@ export class InMemoryCloudZineAdapter implements CloudZinePort {
   #maxAssetBytes: number
   #canUpgrade: boolean
   #now: () => string
-  #pendingGate: Gate | null = null
+  #pendingSaveGate: Gate | null = null
+  #pendingPublishGate: Gate | null = null
+  #pendingUnpublishGate: Gate | null = null
   #failNextSaveWith: Error | null = null
 
   constructor(options: InMemoryCloudZineOptions = {}) {
@@ -60,17 +69,51 @@ export class InMemoryCloudZineAdapter implements CloudZinePort {
     this.#now = options.now ?? (() => '2026-12-14T20:00:00.000Z')
   }
 
-  pauseNextSave(): () => void {
-    let release!: () => void
-    const promise = new Promise<void>((resolve) => {
-      release = resolve
+  #createGate(get: () => Gate | null, assign: (gate: Gate | null) => void): PauseGateHandle {
+    let markReached!: () => void
+    const reached = new Promise<void>((resolve) => {
+      markReached = resolve
     })
-    this.#pendingGate = { promise, resolve: release }
-    return () => {
-      const gate = this.#pendingGate
-      this.#pendingGate = null
-      gate?.resolve()
+    let resolveGate!: () => void
+    const promise = new Promise<void>((resolve) => {
+      resolveGate = resolve
+    })
+    const gate: Gate = { promise, markReached, resolve: resolveGate }
+    assign(gate)
+    return {
+      reached,
+      release() {
+        if (get() === gate) assign(null)
+        gate.resolve()
+      },
     }
+  }
+
+  pauseNextSave(): PauseGateHandle {
+    return this.#createGate(
+      () => this.#pendingSaveGate,
+      (gate) => {
+        this.#pendingSaveGate = gate
+      }
+    )
+  }
+
+  pauseNextPublish(): PauseGateHandle {
+    return this.#createGate(
+      () => this.#pendingPublishGate,
+      (gate) => {
+        this.#pendingPublishGate = gate
+      }
+    )
+  }
+
+  pauseNextUnpublish(): PauseGateHandle {
+    return this.#createGate(
+      () => this.#pendingUnpublishGate,
+      (gate) => {
+        this.#pendingUnpublishGate = gate
+      }
+    )
   }
 
   failNextSave(error: Error) {
@@ -112,11 +155,21 @@ export class InMemoryCloudZineAdapter implements CloudZinePort {
     return stored
   }
 
-  async #waitIfPaused() {
-    if (!this.#pendingGate) return
-    const gate = this.#pendingGate
-    this.#pendingGate = null
+  async #waitOnGate(get: () => Gate | null, clear: () => void) {
+    const gate = get()
+    if (!gate) return
+    clear()
+    gate.markReached()
     await gate.promise
+  }
+
+  async #waitIfPaused() {
+    await this.#waitOnGate(
+      () => this.#pendingSaveGate,
+      () => {
+        this.#pendingSaveGate = null
+      }
+    )
   }
 
   #consumeForcedFailure() {
@@ -154,6 +207,7 @@ export class InMemoryCloudZineAdapter implements CloudZinePort {
     uploadSession?: string
   }): Promise<UploadedCloudAsset> {
     this.uploadCount += 1
+    this.lastUploadSession = input.uploadSession
     const sha256 = await sha256Hex(input.bytes)
     const existing = this.assets.get(sha256)
     if (existing) return existing
@@ -181,6 +235,7 @@ export class InMemoryCloudZineAdapter implements CloudZinePort {
     }
 
     this.createCount += 1
+    this.lastUploadSession = input.uploadSession
     if (input.cover) this.coverUploadCount += 1
     const id = this.#nextZineId++
     const stored: StoredZine = {
@@ -225,6 +280,12 @@ export class InMemoryCloudZineAdapter implements CloudZinePort {
   }
 
   async publishZine(input: PublishCloudZineInput): Promise<PublishCloudZineResult> {
+    await this.#waitOnGate(
+      () => this.#pendingPublishGate,
+      () => {
+        this.#pendingPublishGate = null
+      }
+    )
     const existing = this.zines.get(input.zineId)
     if (!existing) return { ok: false, message: 'Zine not found' }
     if (existing.publication?.isTakenDown) {
@@ -262,6 +323,12 @@ export class InMemoryCloudZineAdapter implements CloudZinePort {
   }
 
   async unpublishZine(zineId: number): Promise<UnpublishCloudZineResult> {
+    await this.#waitOnGate(
+      () => this.#pendingUnpublishGate,
+      () => {
+        this.#pendingUnpublishGate = null
+      }
+    )
     const existing = this.zines.get(zineId)
     if (!existing?.publication) return { ok: false }
 

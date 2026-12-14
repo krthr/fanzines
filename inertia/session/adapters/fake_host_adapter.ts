@@ -16,7 +16,9 @@ export class FakeHostAdapter implements HostNavigationPort {
   readonly confirmPrompts: HostConfirmKind[] = []
 
   #nowMs: number
+  #idCounter = 0
   #uuidCounter = 0
+  #uuidEnabled = true
   #timerCounter = 0
   #timers = new Map<number, ScheduledTimer>()
   #confirmAnswers = new Map<HostConfirmKind, boolean>()
@@ -31,6 +33,10 @@ export class FakeHostAdapter implements HostNavigationPort {
 
   get lastReplacedUrl(): string | undefined {
     return this.replacedUrls.at(-1)
+  }
+
+  setUuidEnabled(enabled: boolean) {
+    this.#uuidEnabled = enabled
   }
 
   setConfirmAnswer(kind: HostConfirmKind, answer: boolean) {
@@ -58,7 +64,12 @@ export class FakeHostAdapter implements HostNavigationPort {
     return this.#nowMs
   }
 
-  randomUuid(): string {
+  randomId(): string {
+    return `el-${++this.#idCounter}`
+  }
+
+  randomUuid(): string | undefined {
+    if (!this.#uuidEnabled) return undefined
     return `00000000-0000-4000-8000-${String(++this.#uuidCounter).padStart(12, '0')}`
   }
 

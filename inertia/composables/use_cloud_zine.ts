@@ -80,6 +80,8 @@ const failedSave = ref<{
 } | null>(null)
 const conflictInfo = ref<CloudConflictInfo | null>(null)
 const isSaving = ref(false)
+const isPublishing = ref(false)
+const isUnpublishing = ref(false)
 const isStartingHandoff = ref(false)
 
 const syncedSrcToAsset = new Map<string, UploadedCloudAsset>()
@@ -148,6 +150,8 @@ function resetCloudContext() {
   clearAutosaveTimer()
   activeSavePromise = null
   isSaving.value = false
+  isPublishing.value = false
+  isUnpublishing.value = false
   cloudZineId.value = null
   cloudVersion.value = 1
   cloudPublication.value = null
@@ -542,72 +546,102 @@ export function useCloudZine() {
     }
   }
 
-  function setPublication(pub: Data.ZinePublication | null) {
-    cloudPublication.value = pub
-  }
-
   async function publishToCloud(input: PublishToCloudInput): Promise<PublishToCloudResult> {
     if (cloudPublication.value?.isTakenDown) {
       return { ok: false, reason: 'taken_down' }
     }
-
-    if (!isCloudDraft.value || saveStatus.value !== 'saved') {
-      const saved = await saveToCloud({ silent: true })
-      if (!saved || !cloudZineId.value || saveStatus.value !== 'saved') {
-        return { ok: false, reason: 'save_failed' }
-      }
+    if (isPublishing.value || isUnpublishing.value) {
+      return { ok: false, reason: 'publish_failed' }
     }
 
-    const zineId = cloudZineId.value
-    if (!zineId) return { ok: false, reason: 'save_failed' }
-
-    const snapshot = { ...state.value, ...captureSnapshot() }
-    const releaseImages = retainSnapshotObjectUrls(snapshot)
+    const contextVersion = cloudContextVersion
+    isPublishing.value = true
     try {
-      const [cover, ogImage] = await Promise.all([
-        renderCoverPreview(snapshot),
-        renderOgCardPng(snapshot, {
-          title: input.title || state.value.documentMeta?.title || input.fallbackTitle,
-          authorName: input.authorName || null,
-          badgeText: input.ogBadgeText,
-        }),
-      ])
-
-      const result = await defaultHttpCloudZineAdapter.publishZine({
-        zineId,
-        title: input.title,
-        description: input.description,
-        authorName: input.authorName,
-        allowDownloadFanzine: input.allowDownloadFanzine,
-        cover,
-        ogImage,
-      })
-
-      if (!result.ok) {
-        return { ok: false, reason: 'publish_failed', message: result.message }
+      if (!isCloudDraft.value || saveStatus.value !== 'saved') {
+        const saved = await saveToCloud({ silent: true })
+        if (
+          contextVersion !== cloudContextVersion ||
+          !saved ||
+          !cloudZineId.value ||
+          saveStatus.value !== 'saved'
+        ) {
+          return { ok: false, reason: 'save_failed' }
+        }
       }
 
-      const wasLive = Boolean(cloudPublication.value?.isPubliclyReadable)
-      cloudPublication.value = result.data
-      return { ok: true, publication: result.data, wasLive }
+      const zineId = cloudZineId.value
+      if (!zineId) return { ok: false, reason: 'save_failed' }
+
+      const snapshot = { ...state.value, ...captureSnapshot() }
+      const releaseImages = retainSnapshotObjectUrls(snapshot)
+      try {
+        const [cover, ogImage] = await Promise.all([
+          renderCoverPreview(snapshot),
+          renderOgCardPng(snapshot, {
+            title: input.title || state.value.documentMeta?.title || input.fallbackTitle,
+            authorName: input.authorName || null,
+            badgeText: input.ogBadgeText,
+          }),
+        ])
+        if (contextVersion !== cloudContextVersion || cloudZineId.value !== zineId) {
+          return { ok: false, reason: 'publish_failed' }
+        }
+
+        const result = await defaultHttpCloudZineAdapter.publishZine({
+          zineId,
+          title: input.title,
+          description: input.description,
+          authorName: input.authorName,
+          allowDownloadFanzine: input.allowDownloadFanzine,
+          cover,
+          ogImage,
+        })
+        if (contextVersion !== cloudContextVersion || cloudZineId.value !== zineId) {
+          return { ok: false, reason: 'publish_failed' }
+        }
+
+        if (!result.ok) {
+          return { ok: false, reason: 'publish_failed', message: result.message }
+        }
+
+        const wasLive = Boolean(cloudPublication.value?.isPubliclyReadable)
+        cloudPublication.value = result.data
+        return { ok: true, publication: result.data, wasLive }
+      } finally {
+        releaseImages()
+      }
     } catch {
       return { ok: false, reason: 'publish_failed' }
     } finally {
-      releaseImages()
+      if (contextVersion === cloudContextVersion) {
+        isPublishing.value = false
+      }
     }
   }
 
   async function unpublishFromCloud(): Promise<UnpublishFromCloudResult> {
     const zineId = cloudZineId.value
     if (!zineId) return { ok: false, reason: 'not_cloud' }
+    if (isPublishing.value || isUnpublishing.value) {
+      return { ok: false, reason: 'unpublish_failed' }
+    }
 
+    const contextVersion = cloudContextVersion
+    isUnpublishing.value = true
     try {
       const result = await defaultHttpCloudZineAdapter.unpublishZine(zineId)
+      if (contextVersion !== cloudContextVersion || cloudZineId.value !== zineId) {
+        return { ok: false, reason: 'unpublish_failed' }
+      }
       if (!result.ok) return { ok: false, reason: 'unpublish_failed' }
       cloudPublication.value = result.data
       return { ok: true, publication: result.data }
     } catch {
       return { ok: false, reason: 'unpublish_failed' }
+    } finally {
+      if (contextVersion === cloudContextVersion) {
+        isUnpublishing.value = false
+      }
     }
   }
 
@@ -629,7 +663,6 @@ export function useCloudZine() {
     saveToCloud,
     prepareGuestSignInHandoff,
     consumePendingHandoff,
-    setPublication,
     publishToCloud,
     unpublishFromCloud,
   }

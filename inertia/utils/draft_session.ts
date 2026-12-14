@@ -1,10 +1,9 @@
 import { router } from '@inertiajs/vue3'
+import { draftOwner } from '~/session/ports/draft_storage_port'
 
 const KEY = 'fanzines-draft-owner'
 
-export function draftOwner(userId?: number) {
-  return userId === undefined ? 'guest' : `user:${userId}`
-}
+export { draftOwner }
 
 export function canAccessDraft(owner: string) {
   if (owner === 'guest') return true

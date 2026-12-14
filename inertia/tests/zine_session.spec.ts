@@ -308,11 +308,12 @@ test.group('ZineSession | pending text, local draft safety & cloud sync', () => 
     await session.sync.flushLocalWrites()
     assert.isDefined(storage.peekLocal('user:7')?.snapshot)
 
-    // Hold initial cloud create so a mid-save edit happens while in flight.
-    const releaseCreate = cloud.pauseNextSave()
+    // Hold initial cloud create until createZine actually reaches the gate, then edit mid-save.
+    const createGate = cloud.pauseNextSave()
     const savePromise = session.sync.saveToCloud()
+    await createGate.reached
     session.doc.setMeta({ title: 'Edited mid-save' })
-    releaseCreate()
+    createGate.release()
 
     assert.isTrue(await savePromise)
     assert.equal(cloud.createCount, 1)
@@ -390,16 +391,26 @@ test.group('ZineSession | pending text, local draft safety & cloud sync', () => 
     assert.equal(session.snapshot.cloud.zineId, 2)
     assert.isNull(session.snapshot.cloud.conflictInfo)
 
-    // Document replacement mid-save detaches stale response via cloudContextVersion.
-    const releaseStale = cloud.pauseNextSave()
-    session.doc.setMeta({ title: 'Before replace' })
-    const staleSave = session.sync.saveToCloud()
-    session.doc.discardToBlank()
-    releaseStale()
-    assert.isFalse(await staleSave)
-    assert.isNull(session.snapshot.cloud.zineId)
+    // Cloud drafts refuse in-place discardToBlank so they are never orphaned from persistence.
+    assert.isFalse(session.doc.discardToBlank())
+    assert.equal(session.snapshot.cloud.zineId, 2)
 
     session.dispose()
+    assert.equal(host.activeTimerCount, 0)
+
+    // Local document replacement mid-create truly pauses in flight and detaches stale response.
+    const localSession = runtime.openSession({ userId: 9, locale: 'en', isDefaultLocale: true })
+    await localSession.mount()
+    localSession.doc.addElements([createTextDraft('Before replace')])
+    const createGate = cloud.pauseNextSave()
+    const staleCreate = localSession.sync.saveToCloud()
+    await createGate.reached
+    assert.isTrue(localSession.doc.discardToBlank())
+    createGate.release()
+    assert.isFalse(await staleCreate)
+    assert.isNull(localSession.snapshot.cloud.zineId)
+
+    localSession.dispose()
     assert.equal(host.activeTimerCount, 0)
   })
 
@@ -471,6 +482,9 @@ test.group('ZineSession | pending text, local draft safety & cloud sync', () => 
     await failedReturn.mount({ editorSignIn: true })
     assert.equal(failedReturn.snapshot.cloud.failedSave?.quota, 'drafts')
     assert.isFalse(failedReturn.snapshot.local.active)
+    assert.isTrue(failedReturn.snapshot.hasUnsavedChanges)
+    failedReturn.doc.setMeta({ title: 'Edited after failed handoff' })
+    assert.isTrue(failedReturn.snapshot.hasUnsavedChanges)
     assert.equal(storage.peekLocal('user:12')?.snapshot?.documentMeta.title, 'Keep Me Safe')
     failedReturn.dispose()
 
@@ -492,6 +506,290 @@ test.group('ZineSession | pending text, local draft safety & cloud sync', () => 
     assert.isNotNull(storage.peekHandoff())
     await runtime.syncAccount(null, 12)
     assert.isNull(storage.peekHandoff())
+
+    runtime.dispose()
+  })
+})
+
+test.group('ZineSession | review regression coverage', () => {
+  test('repacks guest handoff edited mid-pack so newer edits are never lost or deleted', async ({
+    assert,
+  }) => {
+    const { runtime, storage, media, cloud } = createHarness()
+    const guest = runtime.openSession({ locale: 'en', isDefaultLocale: true })
+    await guest.mount()
+    guest.doc.addElements([createTextDraft('Draft body')])
+    guest.doc.setMeta({ title: 'older' })
+    await guest.sync.flushLocalWrites()
+
+    const packGate = media.pauseNextPack()
+    const handoffPromise = guest.sync.prepareGuestHandoff('save')
+    await packGate.reached
+    guest.doc.setMeta({ title: 'newer' })
+    await guest.sync.flushLocalWrites()
+    packGate.release()
+
+    assert.isTrue(await handoffPromise)
+    guest.dispose()
+
+    storage.setActiveOwner(draftOwner(5))
+    const signedIn = runtime.openSession({ userId: 5, locale: 'en', isDefaultLocale: true })
+    const boot = await signedIn.mount({ editorSignIn: true })
+    assert.equal(boot.origin, 'handoff')
+    assert.equal(cloud.zines.get(1)?.title, 'newer')
+    assert.isUndefined(storage.peekLocal('guest')?.snapshot)
+
+    runtime.dispose()
+  })
+
+  test('disposes active guest session on guest-to-signed-in transition without overwriting user draft', async ({
+    assert,
+  }) => {
+    const { runtime, storage, media } = createHarness()
+    const blankStyles = {
+      'front-cover': { backgroundColor: '#ffffff', texture: 'none' as const },
+      'p1': { backgroundColor: '#ffffff', texture: 'none' as const },
+      'p2': { backgroundColor: '#ffffff', texture: 'none' as const },
+      'p3': { backgroundColor: '#ffffff', texture: 'none' as const },
+      'p4': { backgroundColor: '#ffffff', texture: 'none' as const },
+      'p5': { backgroundColor: '#ffffff', texture: 'none' as const },
+      'p6': { backgroundColor: '#ffffff', texture: 'none' as const },
+      'back-cover': { backgroundColor: '#ffffff', texture: 'none' as const },
+    }
+    const emptyPages = {
+      'front-cover': [],
+      'p1': [],
+      'p2': [],
+      'p3': [],
+      'p4': [],
+      'p5': [],
+      'p6': [],
+      'back-cover': [],
+    }
+    storage.seedLocal(
+      'user:1',
+      {
+        elements: {},
+        pageElementIds: emptyPages,
+        pageStyles: blankStyles,
+        selectedPageId: 'front-cover',
+        exportGuides: true,
+        exportSafeMargins: true,
+        documentMeta: { title: 'User 1 Draft', createdAt: null },
+      },
+      [],
+      1
+    )
+
+    const guest = runtime.openSession({ locale: 'en', isDefaultLocale: true })
+    await guest.mount()
+    guest.doc.setMeta({ title: 'Guest Draft' })
+    await guest.sync.flushLocalWrites()
+    assert.equal(storage.peekLocal('guest')?.revision, 1)
+
+    const packed = await media.packFanzine({
+      elements: {},
+      pageElementIds: emptyPages,
+      pageStyles: blankStyles,
+      selectedPageId: 'front-cover',
+      selectedElementId: null,
+      previewGuides: true,
+      exportGuides: true,
+      exportSafeMargins: true,
+      documentMeta: { title: 'Guest Draft', createdAt: null },
+    })
+    await storage.saveHandoff(packed.bytes, 'save', 1)
+
+    // Guest -> User 1 transition must dispose guest session and preserve both user:1 draft and handoff.
+    storage.setActiveOwner('user:1')
+    await runtime.syncAccount(1, null)
+    assert.isTrue(guest.snapshot.disposed)
+    assert.isNotNull(storage.peekHandoff())
+
+    guest.doc.setMeta({ title: 'Stale Guest Write' })
+    await guest.sync.flushLocalWrites()
+    assert.equal(storage.peekLocal('user:1')?.snapshot?.documentMeta.title, 'User 1 Draft')
+
+    runtime.dispose()
+  })
+
+  test('preserves cloud persistence when replacing a cloud document', async ({ assert }) => {
+    const { runtime, storage, cloud, host } = createHarness()
+    storage.setActiveOwner(draftOwner(8))
+    const session = runtime.openSession({ userId: 8, locale: 'en', isDefaultLocale: true })
+    await session.mount()
+
+    session.doc.addElements([createTextDraft('Original cloud text')])
+    assert.isTrue(await session.sync.saveToCloud())
+    assert.equal(session.snapshot.cloud.zineId, 1)
+
+    session.doc.replaceDocument(
+      {
+        documentMeta: { title: 'Imported Replacement', createdAt: null },
+        exportGuides: true,
+        exportSafeMargins: true,
+        elements: {},
+        pageElementIds: {
+          'front-cover': [],
+          'p1': [],
+          'p2': [],
+          'p3': [],
+          'p4': [],
+          'p5': [],
+          'p6': [],
+          'back-cover': [],
+        },
+        pageStyles: {
+          'front-cover': { backgroundColor: '#f4f0e8', texture: 'none' },
+          'p1': { backgroundColor: '#ffffff', texture: 'none' },
+          'p2': { backgroundColor: '#ffffff', texture: 'none' },
+          'p3': { backgroundColor: '#ffffff', texture: 'none' },
+          'p4': { backgroundColor: '#ffffff', texture: 'none' },
+          'p5': { backgroundColor: '#ffffff', texture: 'none' },
+          'p6': { backgroundColor: '#ffffff', texture: 'none' },
+          'back-cover': { backgroundColor: '#ffffff', texture: 'none' },
+        },
+      },
+      { undoable: { kind: 'file', label: 'replacement.fanzine' } }
+    )
+
+    assert.equal(session.snapshot.cloud.zineId, 1)
+    assert.isTrue(session.snapshot.hasUnsavedChanges)
+    assert.equal(session.snapshot.cloud.saveStatus, 'dirty')
+
+    host.advanceTime(2500)
+    await new Promise((resolve) => setTimeout(resolve, 0))
+    assert.equal(cloud.zines.get(1)?.title, 'Imported Replacement')
+    assert.equal(session.snapshot.cloud.saveStatus, 'saved')
+
+    runtime.dispose()
+  })
+
+  test('ignores delayed publish/unpublish responses after context detachment and blocks overlap', async ({
+    assert,
+  }) => {
+    const { runtime, storage, cloud } = createHarness()
+    storage.setActiveOwner(draftOwner(15))
+    const session = runtime.openSession({ userId: 15, locale: 'en', isDefaultLocale: true })
+    await session.mount()
+
+    session.doc.addElements([createTextDraft('Draft 1')])
+    assert.isTrue(await session.sync.saveToCloud())
+
+    const pubGate = cloud.pauseNextPublish()
+    const pubPromise = session.sync.publish({
+      title: 'Draft 1',
+      description: '',
+      authorName: 'Ana',
+      allowDownloadFanzine: true,
+      fallbackTitle: 'Untitled',
+      ogBadgeText: 'fanzines.app',
+    })
+    await pubGate.reached
+
+    // Concurrent unpublish while publish is in flight is rejected.
+    const overlapUnpub = await session.sync.unpublish()
+    assert.isFalse(overlapUnpub.ok)
+
+    // Hydrate a second zine while publish for zine 1 is still in flight.
+    session.sync.hydrateCloudZine({
+      id: 2,
+      title: 'Draft 2',
+      displayTitle: 'Draft 2',
+      format: 'mini-8',
+      paperSize: 'a4',
+      locale: 'en',
+      version: 1,
+      elementCount: 0,
+      filledPageCount: 0,
+      coverUrl: null,
+      hasUnpublishedChanges: false,
+      createdAt: { raw: '2026-12-14T20:00:00Z', formatted: 'Dec 14' },
+      updatedAt: { raw: '2026-12-14T20:00:00Z', formatted: 'Dec 14' },
+      publication: null,
+      permissions: { update: true, delete: true, publish: true },
+      document: {
+        schemaVersion: 1,
+        format: 'mini-8',
+        paperSize: 'a4',
+        pageUnits: { width: 1000, height: 1414.14 },
+        metadata: {
+          title: 'Draft 2',
+          locale: 'en',
+          createdAt: '2026-12-14T20:00:00Z',
+          updatedAt: '2026-12-14T20:00:00Z',
+        },
+        print: { guides: true, safeMargins: true },
+        pages: [],
+        assets: {},
+      },
+      assetUrls: {},
+      signedAssetUrls: {},
+    })
+
+    pubGate.release()
+    const pubResult = await pubPromise
+    assert.isFalse(pubResult.ok)
+    assert.equal(session.snapshot.cloud.zineId, 2)
+    assert.isNull(session.snapshot.cloud.publication)
+
+    runtime.dispose()
+  })
+
+  test('keeps blob URLs alive through dispose() until active export leases release', async ({
+    assert,
+  }) => {
+    const { runtime, media } = createHarness()
+    const session = runtime.openSession({ locale: 'en', isDefaultLocale: true })
+    await session.mount()
+
+    const blobUrl = media.createTrackedBlobUrl(new Uint8Array([5, 6, 7]))
+    session.doc.addElements([createImageDraft(blobUrl)])
+
+    let releaseExport!: () => void
+    const exportPromise = session.withRetainedSnapshot(async () => {
+      await new Promise<void>((resolve) => {
+        releaseExport = resolve
+      })
+    })
+
+    session.dispose()
+    assert.isFalse(media.isRevoked(blobUrl))
+
+    releaseExport()
+    await exportPromise
+    assert.isTrue(media.isRevoked(blobUrl))
+
+    runtime.dispose()
+  })
+
+  test('omits uploadSession when UUID generation is unavailable and shares runtime content tracking', async ({
+    assert,
+  }) => {
+    const { runtime, cloud, media, storage, host } = createHarness()
+    storage.setActiveOwner(draftOwner(20))
+    host.setUuidEnabled(false)
+
+    const observedContent: boolean[] = []
+    runtime.subscribeContent((has) => observedContent.push(has))
+
+    const session = runtime.openSession(
+      { userId: 20, locale: 'en', isDefaultLocale: true },
+      { host }
+    )
+    await session.mount()
+    assert.isFalse(runtime.hasActiveContent)
+
+    const blobUrl = media.createTrackedBlobUrl(new Uint8Array([7, 8, 9]))
+    session.doc.addElements([createImageDraft(blobUrl)])
+    assert.isTrue(runtime.hasActiveContent)
+
+    assert.isTrue(await session.sync.saveToCloud())
+    assert.isUndefined(cloud.lastUploadSession)
+
+    session.dispose()
+    assert.isFalse(runtime.hasActiveContent)
+    assert.deepEqual(observedContent, [true, false])
 
     runtime.dispose()
   })

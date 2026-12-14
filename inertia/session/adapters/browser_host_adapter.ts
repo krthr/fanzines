@@ -23,11 +23,15 @@ export class BrowserHostAdapter implements HostNavigationPort {
     return Date.now()
   }
 
-  randomUuid(): string {
+  randomId(): string {
     if (globalThis.crypto?.randomUUID) {
       return globalThis.crypto.randomUUID()
     }
     return `zine-${Date.now()}-${Math.random().toString(16).slice(2)}`
+  }
+
+  randomUuid(): string | undefined {
+    return globalThis.crypto?.randomUUID?.()
   }
 
   setTimeout(callback: () => void, delayMs: number): TimerHandle {

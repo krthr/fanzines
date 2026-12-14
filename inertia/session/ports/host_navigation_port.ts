@@ -4,7 +4,8 @@ export type TimerHandle = unknown
 
 export interface HostNavigationPort {
   now(): number
-  randomUuid(): string
+  randomId(): string
+  randomUuid(): string | undefined
   setTimeout(callback: () => void, delayMs: number): TimerHandle
   clearTimeout(handle: TimerHandle): void
   replaceEditorUrl(zineId: number, locale: string, isDefaultLocale: boolean): void

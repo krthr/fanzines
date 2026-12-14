@@ -3,6 +3,7 @@ export {
   type ActiveTextEdit,
   type CloudFailedSave,
   type CloudSaveStatus,
+  type DeepReadonly,
   type LocalDraftStatus,
   type PublishInput,
   type PublishResult,

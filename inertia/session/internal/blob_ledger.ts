@@ -10,29 +10,11 @@ export class BlobLedger {
   readonly #retained = new Map<string, RetainEntry>()
   readonly #revoke: (url: string) => void
   readonly #isLive: (url: string) => boolean
+  #disposed = false
 
   constructor(revoke: (url: string) => void, isLive: (url: string) => boolean) {
     this.#revoke = revoke
     this.#isLive = isLive
-  }
-
-  retainUrl(url: string | null | undefined): () => void {
-    if (!url?.startsWith('blob:')) return () => {}
-    const entry = this.#retained.get(url) ?? { count: 0, pending: false }
-    entry.count += 1
-    this.#retained.set(url, entry)
-
-    let released = false
-    return () => {
-      if (released) return
-      released = true
-      const current = this.#retained.get(url)
-      if (!current || --current.count > 0) return
-      this.#retained.delete(url)
-      if (current.pending && !this.#isLive(url)) {
-        this.#revoke(url)
-      }
-    }
   }
 
   retainSnapshot(snapshot: Pick<ZineSnapshot, 'elements'>): () => void {
@@ -51,7 +33,7 @@ export class BlobLedger {
         const entry = this.#retained.get(url)
         if (!entry || --entry.count > 0) continue
         this.#retained.delete(url)
-        if (entry.pending && !this.#isLive(url)) {
+        if (entry.pending && (this.#disposed || !this.#isLive(url))) {
           this.#revoke(url)
         }
       }
@@ -65,7 +47,7 @@ export class BlobLedger {
       entry.pending = true
       return
     }
-    if (!this.#isLive(url)) {
+    if (this.#disposed || !this.#isLive(url)) {
       this.#revoke(url)
     }
   }
@@ -87,16 +69,12 @@ export class BlobLedger {
   }
 
   dispose(liveElements: Record<string, ZineElement>) {
-    const toRevoke = new Set<string>()
+    this.#disposed = true
+    for (const entry of this.#retained.values()) {
+      entry.pending = true
+    }
     for (const src of collectImageSrcs(liveElements)) {
-      if (src.startsWith('blob:')) toRevoke.add(src)
-    }
-    for (const url of this.#retained.keys()) {
-      toRevoke.add(url)
-    }
-    this.#retained.clear()
-    for (const url of toRevoke) {
-      this.#revoke(url)
+      this.requestRevoke(src)
     }
   }
 }

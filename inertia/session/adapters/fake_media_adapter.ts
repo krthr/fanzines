@@ -19,6 +19,27 @@ export class FakeMediaAdapter implements MediaPort {
 
   readonly #assetBytes = new Map<string, Uint8Array<ArrayBuffer>>()
   #urlCounter = 0
+  #packGate: { reached: () => void; promise: Promise<void> } | null = null
+
+  pauseNextPack(): { reached: Promise<void>; release: () => void } {
+    let markReached!: () => void
+    const reached = new Promise<void>((resolve) => {
+      markReached = resolve
+    })
+    let release!: () => void
+    const promise = new Promise<void>((resolve) => {
+      release = resolve
+    })
+    const gate = { reached: markReached, promise }
+    this.#packGate = gate
+    return {
+      reached,
+      release: () => {
+        if (this.#packGate === gate) this.#packGate = null
+        release()
+      },
+    }
+  }
 
   registerAsset(src: string, bytes: Uint8Array<ArrayBuffer>) {
     this.#assetBytes.set(src, bytes)
@@ -75,6 +96,12 @@ export class FakeMediaAdapter implements MediaPort {
     state: ZineState,
     options?: { locale?: string }
   ): Promise<{ bytes: Uint8Array<ArrayBuffer> }> {
+    if (this.#packGate) {
+      const gate = this.#packGate
+      this.#packGate = null
+      gate.reached()
+      await gate.promise
+    }
     const pkg = await serializeZineStateToDocument(
       state,
       (src) => this.readAssetBytes(src),

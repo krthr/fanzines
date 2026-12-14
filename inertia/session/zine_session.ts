@@ -4,7 +4,6 @@ import {
   DEFAULT_PAGE_STYLE,
   PAGE_IDS,
   getElementImageSrc,
-  isFillableShapeElement,
   type PageId,
   type PageStyle,
   type ZineDocumentMeta,
@@ -139,27 +138,35 @@ export type ZineSessionEvent =
   | { type: 'remix_loaded' }
   | { type: 'canvas_edited'; before: ZineSnapshot | undefined; after: ZineSnapshot }
 
+export type DeepReadonly<T> = T extends (...args: never[]) => unknown
+  ? T
+  : T extends readonly (infer U)[]
+    ? readonly DeepReadonly<U>[]
+    : T extends object
+      ? { readonly [K in keyof T]: DeepReadonly<T[K]> }
+      : T
+
 export type ZineSessionSnapshot = {
   readonly mounted: boolean
   readonly disposed: boolean
   readonly document: {
-    readonly elements: Readonly<Record<string, ZineElement>>
-    readonly pageElementIds: Readonly<Record<PageId, readonly string[]>>
-    readonly pageStyles: Readonly<Record<PageId, PageStyle>>
+    readonly elements: DeepReadonly<Record<string, ZineElement>>
+    readonly pageElementIds: DeepReadonly<Record<PageId, readonly string[]>>
+    readonly pageStyles: DeepReadonly<Record<PageId, PageStyle>>
     readonly selectedPageId: PageId
     readonly selectedElementId: string | null
-    readonly selectedElement: ZineElement | null
-    readonly currentPageElements: readonly ZineElement[]
-    readonly currentPageStyle: PageStyle
+    readonly selectedElement: DeepReadonly<ZineElement> | null
+    readonly currentPageElements: readonly DeepReadonly<ZineElement>[]
+    readonly currentPageStyle: DeepReadonly<PageStyle>
     readonly previewGuides: boolean
     readonly exportGuides: boolean
     readonly exportSafeMargins: boolean
-    readonly meta: ZineDocumentMeta
+    readonly meta: DeepReadonly<ZineDocumentMeta>
     readonly elementCount: number
     readonly hasContent: boolean
     readonly hasDraft: boolean
   }
-  readonly textEdit: ActiveTextEdit | null
+  readonly textEdit: DeepReadonly<ActiveTextEdit> | null
   readonly history: {
     readonly canUndo: boolean
     readonly canRedo: boolean
@@ -174,13 +181,13 @@ export type ZineSessionSnapshot = {
   readonly cloud: {
     readonly zineId: number | null
     readonly version: number
-    readonly publication: Data.ZinePublication | null
+    readonly publication: DeepReadonly<Data.ZinePublication> | null
     readonly isCloudDraft: boolean
     readonly hasUnpublishedChanges: boolean
     readonly rawSaveStatus: CloudSaveStatus
     readonly saveStatus: CloudSaveStatus
-    readonly failedSave: CloudFailedSave | null
-    readonly conflictInfo: CloudConflictInfo | null
+    readonly failedSave: DeepReadonly<CloudFailedSave> | null
+    readonly conflictInfo: DeepReadonly<CloudConflictInfo> | null
     readonly isSaving: boolean
     readonly isPublishing: boolean
     readonly isUnpublishing: boolean
@@ -194,7 +201,6 @@ export interface ZineSession {
   subscribe(listener: (snapshot: ZineSessionSnapshot) => void): () => void
   onEvent(listener: (event: ZineSessionEvent) => void): () => void
   mount(options?: ZineSessionMountOptions): Promise<ZineSessionMountResult>
-  syncUser(userId?: number): void
   handleVisibilityHidden(): void
   dispose(): void
   withRetainedSnapshot<T>(fn: (snapshot: ZineSnapshot) => Promise<T> | T): Promise<T>
@@ -223,7 +229,7 @@ export interface ZineSession {
       document: HydratedZineDocument,
       options?: { undoable?: { kind: ReplaceUndoKind; label: string } }
     ): void
-    discardToBlank(options?: { undoLabel?: string }): void
+    discardToBlank(options?: { undoLabel?: string }): boolean
     readonly textEdit: {
       begin(elementId: string): boolean
       update(text: string, height: number): void
@@ -257,8 +263,8 @@ export function createZineSession(ports: ZineSessionPorts, config: ZineSessionCo
   const autosaveDelayMs = config.autosaveDelayMs ?? 2500
   const maxHistorySteps = config.maxHistorySteps ?? 30
 
-  let userId = config.userId
-  let owner = draftOwner(userId)
+  const userId = config.userId
+  const owner = draftOwner(userId)
   let mounted = false
   let disposed = false
 
@@ -333,7 +339,10 @@ export function createZineSession(ports: ZineSessionPorts, config: ZineSessionCo
       cloudPublication?.isPubliclyReadable && cloudVersion > cloudPublication.publishedVersion
     )
     const hasUnsavedLocal = localActive && localDirty
-    const hasUnsavedCloud = isCloudDraft && saveStatus !== 'saved' && saveStatus !== 'idle'
+    const hasUnbackedWork =
+      !isCloudDraft && (failedSave !== null || (mounted && !localActive && hasDraft()))
+    const hasUnsavedCloud =
+      (isCloudDraft && saveStatus !== 'saved' && saveStatus !== 'idle') || hasUnbackedWork
     const hasUnsavedChanges =
       hasUnsavedLocal || hasUnsavedCloud || Boolean(textEdit?.isDirty) || isSaving
 
@@ -416,6 +425,8 @@ export function createZineSession(ports: ZineSessionPorts, config: ZineSessionCo
     clearAutosaveTimer()
     activeSavePromise = null
     isSaving = false
+    isPublishing = false
+    isUnpublishing = false
     cloudZineId = null
     cloudVersion = 1
     cloudPublication = null
@@ -622,13 +633,10 @@ export function createZineSession(ports: ZineSessionPorts, config: ZineSessionCo
     blobs.requestRevokeDropped(previousElements, nextElements)
   }
 
-  function detachForReplacement() {
-    if (cloudZineId === null) {
-      resetCloudContext()
-      if (userId === undefined) void ports.storage.clearHandoff()
-      return
-    }
+  function detachLocalCloudCreateIfNeeded() {
+    if (cloudZineId !== null) return
     resetCloudContext()
+    if (userId === undefined) void ports.storage.clearHandoff()
   }
 
   function hydrateCloudZine(zine: Data.Zine.Variants['forEditor']) {
@@ -1097,13 +1105,6 @@ export function createZineSession(ports: ZineSessionPorts, config: ZineSessionCo
       }
     },
 
-    syncUser(nextUserId?: number) {
-      if (userId === nextUserId) return
-      userId = nextUserId
-      owner = draftOwner(nextUserId)
-      emitSnapshot()
-    },
-
     handleVisibilityHidden() {
       if (disposed) return
       if (cloudZineId !== null && visibleSaveStatus() === 'dirty') {
@@ -1157,7 +1158,7 @@ export function createZineSession(ports: ZineSessionPorts, config: ZineSessionCo
         const createdIds: string[] = []
 
         for (const draft of drafts) {
-          const id = ports.host.randomUuid()
+          const id = ports.host.randomId()
           nextElements[id] = cloneElement({ ...draft, id, pageId: targetPage } as ZineElement)
           nextPageList.push(id)
           createdIds.push(id)
@@ -1321,15 +1322,16 @@ export function createZineSession(ports: ZineSessionPorts, config: ZineSessionCo
         } else {
           history.dismissReplaced()
         }
-        detachForReplacement()
+        detachLocalCloudCreateIfNeeded()
         applyHydratedDocument(document)
         history.reset(captureZineSnapshot(state))
         scheduleLocalSave()
+        scheduleCloudAutosave()
         emitSnapshot()
       },
 
       discardToBlank(options) {
-        if (disposed) return
+        if (disposed || cloudZineId !== null) return false
         flushPendingText()
         if (hasDraft()) {
           history.setReplaceUndo({
@@ -1339,13 +1341,14 @@ export function createZineSession(ports: ZineSessionPorts, config: ZineSessionCo
             previewGuides: state.previewGuides,
           })
         }
-        detachForReplacement()
+        detachLocalCloudCreateIfNeeded()
         const previousElements = state.elements
         state = createInitialZineState()
         blobs.requestRevokeDropped(previousElements, state.elements)
         history.reset(captureZineSnapshot(state))
         scheduleLocalSave()
         emitSnapshot()
+        return true
       },
 
       textEdit: {
@@ -1457,9 +1460,10 @@ export function createZineSession(ports: ZineSessionPorts, config: ZineSessionCo
         flushPendingText()
         const restored = history.restoreReplaced(token)
         if (!restored) return false
-        detachForReplacement()
+        detachLocalCloudCreateIfNeeded()
         applySnapshotToState(restored.snapshot, { previewGuides: restored.previewGuides })
         scheduleLocalSave()
+        scheduleCloudAutosave()
         emitSnapshot()
         return true
       },
@@ -1496,15 +1500,22 @@ export function createZineSession(ports: ZineSessionPorts, config: ZineSessionCo
       async publish(input) {
         if (disposed) return { ok: false, reason: 'publish_failed' }
         if (cloudPublication?.isTakenDown) return { ok: false, reason: 'taken_down' }
-        if (isPublishing) return { ok: false, reason: 'publish_failed' }
+        if (isPublishing || isUnpublishing) return { ok: false, reason: 'publish_failed' }
 
+        const contextVersion = cloudContextVersion
         isPublishing = true
         emitSnapshot()
         try {
           flushPendingText()
           if (cloudZineId === null || visibleSaveStatus() !== 'saved') {
             const saved = await saveToCloud({ silent: true })
-            if (!saved || cloudZineId === null || visibleSaveStatus() !== 'saved') {
+            if (
+              disposed ||
+              contextVersion !== cloudContextVersion ||
+              !saved ||
+              cloudZineId === null ||
+              visibleSaveStatus() !== 'saved'
+            ) {
               return { ok: false, reason: 'save_failed' }
             }
           }
@@ -1522,6 +1533,10 @@ export function createZineSession(ports: ZineSessionPorts, config: ZineSessionCo
             ])
           })
 
+          if (disposed || contextVersion !== cloudContextVersion || cloudZineId !== targetId) {
+            return { ok: false, reason: 'publish_failed' }
+          }
+
           const result = await ports.cloud.publishZine({
             zineId: targetId,
             title: input.title,
@@ -1531,6 +1546,10 @@ export function createZineSession(ports: ZineSessionPorts, config: ZineSessionCo
             cover,
             ogImage,
           })
+
+          if (disposed || contextVersion !== cloudContextVersion || cloudZineId !== targetId) {
+            return { ok: false, reason: 'publish_failed' }
+          }
 
           if (!result.ok) {
             return { ok: false, reason: 'publish_failed', message: result.message }
@@ -1543,19 +1562,26 @@ export function createZineSession(ports: ZineSessionPorts, config: ZineSessionCo
         } catch {
           return { ok: false, reason: 'publish_failed' }
         } finally {
-          isPublishing = false
-          emitSnapshot()
+          if (contextVersion === cloudContextVersion) {
+            isPublishing = false
+            emitSnapshot()
+          }
         }
       },
 
       async unpublish() {
         if (disposed || cloudZineId === null) return { ok: false, reason: 'not_cloud' }
-        if (isUnpublishing) return { ok: false, reason: 'unpublish_failed' }
+        if (isUnpublishing || isPublishing) return { ok: false, reason: 'unpublish_failed' }
 
+        const contextVersion = cloudContextVersion
+        const targetId = cloudZineId
         isUnpublishing = true
         emitSnapshot()
         try {
-          const result = await ports.cloud.unpublishZine(cloudZineId)
+          const result = await ports.cloud.unpublishZine(targetId)
+          if (disposed || contextVersion !== cloudContextVersion || cloudZineId !== targetId) {
+            return { ok: false, reason: 'unpublish_failed' }
+          }
           if (!result.ok) return { ok: false, reason: 'unpublish_failed' }
           cloudPublication = result.data
           emitSnapshot()
@@ -1563,8 +1589,10 @@ export function createZineSession(ports: ZineSessionPorts, config: ZineSessionCo
         } catch {
           return { ok: false, reason: 'unpublish_failed' }
         } finally {
-          isUnpublishing = false
-          emitSnapshot()
+          if (contextVersion === cloudContextVersion) {
+            isUnpublishing = false
+            emitSnapshot()
+          }
         }
       },
 
@@ -1578,11 +1606,32 @@ export function createZineSession(ports: ZineSessionPorts, config: ZineSessionCo
 
         try {
           if (hasDraft()) {
-            const packed = await ports.media.packFanzine(state, { locale: config.locale })
-            await localWriting
-            const revision = localStatus === 'saved' ? localRevision : undefined
-            if (disposed || contextVersion !== cloudContextVersion) return false
-            await ports.storage.saveHandoff(packed.bytes, intent, revision)
+            // Bind packed bytes and guestRevision to the exact same snapshot.
+            // If edits land while packing, repack so newer work is never retired behind older bytes.
+            let packedBytes: Uint8Array<ArrayBuffer> | null = null
+            let packedRevision: number | undefined
+            for (let attempt = 0; attempt < 3; attempt++) {
+              await localWriting
+              if (disposed || contextVersion !== cloudContextVersion) return false
+              const snapshot: ZineState = { ...state, ...captureZineSnapshot(state) }
+              const snapshotSig = computeDocumentSignature(snapshot)
+              const revisionForSnapshot =
+                localStatus === 'saved' && !localDirty ? localRevision : undefined
+              const packed = await ports.media.packFanzine(snapshot, { locale: config.locale })
+              if (disposed || contextVersion !== cloudContextVersion) return false
+              packedBytes = packed.bytes
+              const stillCurrent =
+                computeDocumentSignature(state) === snapshotSig &&
+                !localDirty &&
+                localRevision === revisionForSnapshot
+              if (stillCurrent) {
+                packedRevision = revisionForSnapshot
+                break
+              }
+              packedRevision = undefined
+            }
+            if (!packedBytes) return false
+            await ports.storage.saveHandoff(packedBytes, intent, packedRevision)
           } else {
             await ports.storage.clearHandoff()
           }
@@ -1613,8 +1662,4 @@ export function createZineSession(ports: ZineSessionPorts, config: ZineSessionCo
       },
     },
   }
-}
-
-export function isFillableElementWithImage(element: ZineElement): boolean {
-  return isFillableShapeElement(element) && Boolean(element.fillImage)
 }
