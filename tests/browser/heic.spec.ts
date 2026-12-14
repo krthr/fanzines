@@ -104,6 +104,44 @@ test.group('HEIC import', () => {
     await page.assertVisible(page.getByText('fill.HEIF', { exact: true }))
   })
 
+  test('continues the batch when the HEIC decoder rejects without calling back', async ({
+    browserContext,
+    visit,
+    route,
+  }) => {
+    // Simulate libheif failing asynchronously inside display, after it accepted the image.
+    await browserContext.route('**/*libheif-bundle*', (request) =>
+      request.fulfill({
+        contentType: 'text/javascript',
+        body: `export default () => ({
+          HeifDecoder: class {
+            decode() {
+              return [{
+                is_primary: () => true,
+                get_width: () => 1,
+                get_height: () => 1,
+                async display() { throw new RangeError('Decode failed') }
+              }]
+            }
+          }
+        })`,
+      })
+    )
+    const page = await visit(route('localized.editor', { locale: 'en' }))
+    await page.setViewportSize({ width: 1440, height: 900 })
+    await page.getByTestId('image-file-input').setInputFiles([
+      // Force the fallback even on browsers with native HEIC support.
+      { name: 'failed.heic', mimeType: 'image/heic', buffer: Buffer.from('invalid') },
+      {
+        name: 'next.png',
+        mimeType: 'image/png',
+        buffer: readFileSync(app.makePath('tests/fixtures/blue-600x300.png')),
+      },
+    ])
+    await page.assertVisible(page.getByText('next.png', { exact: true }))
+    await page.assertVisible(page.getByText('Image not loaded', { exact: true }))
+  })
+
   test('skips a damaged HEIC and continues importing the other photos in order', async ({
     visit,
     route,

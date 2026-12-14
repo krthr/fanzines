@@ -22,6 +22,12 @@ async function decode(file: File) {
   return createImageBitmap(pixels)
 }
 
+// libheif's display callback never runs if its internal async decode rejects.
+self.onunhandledrejection = (event) => {
+  event.preventDefault()
+  self.postMessage(null)
+}
+
 self.onmessage = async ({ data }: MessageEvent<File>) => {
   try {
     const bitmap = await decode(data)
