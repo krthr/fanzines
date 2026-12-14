@@ -95,6 +95,7 @@ export default defineConfig(({ command, mode }) => {
         'vue-konva',
         'vue-konva/core',
         'jspdf',
+        'libheif-js/libheif-wasm/libheif-bundle.mjs',
         'konva',
         'konva/lib/Group',
         'konva/lib/Layer',

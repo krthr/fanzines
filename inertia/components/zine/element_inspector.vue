@@ -712,7 +712,7 @@ function strokeLabel(element: ZineElement) {
           <input
             ref="shapeImageInput"
             type="file"
-            accept="image/*"
+            accept="image/*,.heic,.heif"
             class="hidden"
             @change="handleShapeImageChange"
           />
