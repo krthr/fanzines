@@ -162,7 +162,7 @@ export default class ZinePublishingService {
       try {
         await disk.delete(key)
       } catch (error) {
-        logger.error({ err: error, key }, 'failed to clean up zine publication drive object')
+        logger.error({ err: error }, 'failed to clean up zine publication drive object')
       }
     }
   }

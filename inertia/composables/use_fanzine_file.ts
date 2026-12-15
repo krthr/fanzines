@@ -1,3 +1,5 @@
+import { EditorOperation } from '~/utils/editor_operation'
+import { getElementImageSrc, type ZineState } from '~/types/zine'
 import { ref } from 'vue'
 import { useI18n } from '~/composables/use_i18n'
 import { usePageLayouts } from '~/composables/use_page_layouts'
@@ -115,7 +117,7 @@ export function useFanzineFile() {
   const { forgetLayouts } = usePageLayouts()
   const { t, locale } = useI18n()
   const toast = useZineToast()
-  const { trackZineEvent, trackZineException } = useZineAnalytics()
+  const { trackZineEvent, trackZineException, trackEditorFailure } = useZineAnalytics()
 
   function forgetFileImportUndo() {
     if (!activeUndo) return
@@ -315,14 +317,16 @@ export function useFanzineFile() {
     if (isExportingFile.value) return false
 
     isExportingFile.value = true
-    const startedAt = performance.now()
+    const operation = new EditorOperation('snapshot')
+    let snapshot: (ZineState & ZineSnapshot) | undefined
     let releaseImages: (() => void) | undefined
 
     try {
       const onSaved = beforeExportHook?.()
-      const snapshot = { ...state.value, ...captureSnapshot() }
+      snapshot = { ...state.value, ...captureSnapshot() }
       releaseImages = retainSnapshotObjectUrls(snapshot)
       const result = await exportZineToFanzineFile(snapshot, {
+        operation,
         locale: locale.value,
         beforeDiscard: options.beforeDiscard,
       })
@@ -335,7 +339,7 @@ export function useFanzineFile() {
         asset_count: result.assetCount,
         bytes: result.bytes,
         has_preview: result.hasPreview,
-        duration_ms: Math.round(performance.now() - startedAt),
+        duration_ms: Math.round(performance.now() - operation.startedAt),
       })
 
       if (!options.beforeDiscard) {
@@ -347,14 +351,12 @@ export function useFanzineFile() {
 
       return true
     } catch (error) {
-      trackZineEvent('zine_file_export_failed', {
+      const elements = Object.values(snapshot?.elements ?? state.value.elements)
+      trackEditorFailure('zine_file_export_failed', operation, error, {
         input_method: inputMethod,
-        element_count: elementCount.value,
-        duration_ms: Math.round(performance.now() - startedAt),
-      })
-      trackZineException(error, {
-        error_source: 'fanzine_file_export',
-        input_method: inputMethod,
+        element_count: elements.length,
+        asset_count: new Set(elements.map(getElementImageSrc).filter(Boolean)).size,
+        before_discard: Boolean(options.beforeDiscard),
       })
 
       if (!options.beforeDiscard) {

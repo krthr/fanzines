@@ -1,3 +1,5 @@
+import { EditorOperation } from '~/utils/editor_operation'
+import { useZineAnalytics } from '~/composables/use_zine_analytics'
 import { computed, onBeforeUnmount, ref } from 'vue'
 import { usePage } from '@inertiajs/vue3'
 import { retainSnapshotObjectUrls, useZineStore } from '~/composables/use_zine_store'
@@ -28,6 +30,22 @@ export function useLocalDraft(pendingText: () => TextEdit | undefined) {
   let queued = false
   let writing: Promise<void> | undefined
   let disposed = false
+  const { trackEditorFailure } = useZineAnalytics()
+  let reportedFailure = false
+
+  function reportFailure(operation: EditorOperation, error: unknown) {
+    if (disposed || reportedFailure || owner !== draftOwner(page.props.user?.id)) return
+    reportedFailure = true
+    trackEditorFailure(
+      'zine_local_draft_failed',
+      operation,
+      error,
+      {
+        status: status.value,
+      },
+      'warning'
+    )
+  }
 
   onBeforeUnmount(() => {
     disposed = true
@@ -35,19 +53,23 @@ export function useLocalDraft(pendingText: () => TextEdit | undefined) {
   })
 
   async function recover() {
+    const operation = new EditorOperation('read_local')
     try {
       const record = await readLocalDraft(owner)
       if (disposed || owner !== draftOwner(page.props.user?.id)) return
       if (!canAccessDraft(owner)) throw new Error('Draft account changed')
       revision = record.revision
       if (!record.snapshot) return
+      operation.step('restore_images')
       images = restoreImages(record.snapshot, record.images)
+      operation.step('restore_snapshot')
       restoreSnapshot(record.snapshot)
       void ensureZineFontsLoaded(Object.values(state.value.elements))
       status.value = 'saved'
-    } catch {
+    } catch (error) {
       // A failed read is not proof of an empty slot. Never write over it.
       status.value = 'unavailable'
+      reportFailure(operation, error)
     }
   }
 
@@ -58,10 +80,12 @@ export function useLocalDraft(pendingText: () => TextEdit | undefined) {
       const edit = pendingText()
       const element = edit && snapshot?.elements[edit.id]
       if (edit && element?.type === 'text') Object.assign(element, edit)
+      const operation = new EditorOperation('collect_images')
       const release = snapshot && retainSnapshotObjectUrls(snapshot)
       try {
         const next = snapshot ? await collectImages(snapshot, images) : new Map()
         if (queued || !active.value) continue
+        operation.step('write_local')
         revision = await writeLocalDraft(
           owner,
           revision,
@@ -70,6 +94,7 @@ export function useLocalDraft(pendingText: () => TextEdit | undefined) {
         )
         images = next
         if (queued) continue
+        reportedFailure = false
         dirty.value = false
         status.value = snapshot ? 'saved' : 'idle'
       } catch (error) {
@@ -77,7 +102,9 @@ export function useLocalDraft(pendingText: () => TextEdit | undefined) {
           status.value = 'conflict'
           return
         }
-        if (!queued) status.value = 'error'
+        if (queued || !active.value) continue
+        status.value = 'error'
+        reportFailure(operation, error)
       } finally {
         release?.()
       }

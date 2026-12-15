@@ -60,7 +60,7 @@ export default class ZineDuplicatesController {
           try {
             await drive.use().delete(keyToClean)
           } catch (error) {
-            logger.error({ err: error, key: keyToClean }, 'failed to rollback duplicated cover')
+            logger.error({ err: error }, 'failed to rollback duplicated cover')
           }
         })
       }

@@ -48,10 +48,7 @@ export default class ZineAssetsController {
         try {
           await drive.use().delete(storageKey)
         } catch (error) {
-          logger.error(
-            { err: error, key: storageKey },
-            'failed to discard unused zine asset upload'
-          )
+          logger.error({ err: error }, 'failed to discard unused zine asset upload')
         }
       }
       trx.after('rollback', discardUpload)

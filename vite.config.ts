@@ -15,6 +15,7 @@ export default defineConfig(({ command, mode }) => {
   const uploadSourcemaps = command === 'build' && Boolean(posthogApiKey && posthogProjectId)
 
   return {
+    define: { 'import.meta.env.VITE_APP_VERSION': JSON.stringify(releaseVersion ?? '0.0.0') },
     plugins: [
       vue({
         template: {

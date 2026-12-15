@@ -117,7 +117,7 @@ test.group('PostHog server context and error reporting', (group) => {
     assert.isUndefined(fakePostHog.exceptions[0].options)
     assert.equal(fakePostHog.exceptions[0].properties?.status_code, 500)
     assert.equal(fakePostHog.exceptions[0].properties?.http_method, 'GET')
-    assert.equal(fakePostHog.exceptions[0].properties?.route_path, '/editor')
+    assert.isUndefined(fakePostHog.exceptions[0].properties?.route_path)
   })
 
   test('preserves anonymous headers and personless options when reporting errors', async ({
@@ -215,6 +215,7 @@ test.group('PostHog server context and error reporting', (group) => {
     await context.with(spanContext, () => middleware.handle(ctx, async () => {}))
 
     assert.deepEqual(recordedAttributes, {
+      request_id: ctx.request.id(),
       posthogDistinctId: String(user.id),
       sessionId: 'otel-session-456',
     })

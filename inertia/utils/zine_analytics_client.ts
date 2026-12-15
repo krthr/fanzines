@@ -16,6 +16,7 @@ export interface PostHogClientConfig {
   loadClient?: () => Promise<PostHog>
 }
 
+const privateQueryKeys = ['q', 'code', 'state', 'token', 'signature', 'X-Amz-Signature']
 const RECENT_ERROR_TTL_MS = 1500
 const seenErrorObjects = new WeakSet<object>()
 const recentErrorKeys = new Map<string, number>()
@@ -93,7 +94,11 @@ export function initZineAnalytics(config?: PostHogClientConfig) {
   // PostHog copies document.referrer verbatim, even when it masks the current URL.
   if (window.document?.referrer) {
     const referrer = new URL(window.document.referrer)
-    if (referrer.origin === window.location.origin && referrer.searchParams.has('q')) return
+    if (
+      referrer.origin === window.location.origin &&
+      privateQueryKeys.some((key) => referrer.searchParams.has(key))
+    )
+      return
   }
 
   if (typeof config?.projectToken === 'string') {
@@ -131,7 +136,7 @@ export function initZineAnalytics(config?: PostHogClientConfig) {
         capture_pageview: 'history_change',
         // Directory searches may contain email addresses or private draft titles.
         mask_personal_data_properties: true,
-        custom_personal_data_properties: ['q'],
+        custom_personal_data_properties: privateQueryKeys,
         persistence: 'localStorage+cookie',
         loaded() {
           // Reconcile the stored identity before PostHog sends its first pageview.

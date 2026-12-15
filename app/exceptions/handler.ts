@@ -89,7 +89,7 @@ export default class HttpExceptionHandler extends ExceptionHandler {
         surface: 'server',
         route_name: ctx.route?.name,
         http_method: ctx.request.method(),
-        route_path: ctx.request.url(false),
+        route_path: ctx.route?.pattern,
         status_code: httpError.status,
         ...(headerSessionId ? { $session_id: headerSessionId } : {}),
         ...(hasValidSpanContext

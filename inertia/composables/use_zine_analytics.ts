@@ -1,3 +1,4 @@
+import type { EditorOperation } from '~/utils/editor_operation'
 import { usePage } from '@inertiajs/vue3'
 import { useI18n } from '~/composables/use_i18n'
 import { PAGE_IDS, type PageId } from '~/types/zine'
@@ -25,6 +26,8 @@ export type ZineAnalyticsEvent =
   | 'zine_cloud_save_requested'
   | 'zine_cloud_save_succeeded'
   | 'zine_cloud_save_failed'
+  | 'zine_handoff_failed'
+  | 'zine_local_draft_failed'
   | 'sign_in_started'
   | 'zine_share_opened'
   | 'zine_share_link_copied'
@@ -96,7 +99,37 @@ export function useZineAnalytics(
     })
   }
 
+  function trackEditorFailure(
+    event:
+      | 'zine_cloud_save_failed'
+      | 'zine_file_export_failed'
+      | 'zine_handoff_failed'
+      | 'zine_local_draft_failed',
+    operation: EditorOperation,
+    error: unknown,
+    properties: ZineAnalyticsProperties,
+    severity: 'info' | 'warning' | 'error' = 'error'
+  ) {
+    if (!hasPostHogConfig()) return
+    const details = operation.failure(error)
+    const payload = sharedProperties({
+      ...details,
+      ...properties,
+      severity,
+      app_version: import.meta.env.VITE_APP_VERSION,
+    })
+    withPostHog((client) => client.capture(event, payload))
+    if (severity !== 'error') return
+
+    // Browser errors and archive validation messages can embed private URLs and filenames.
+    const source = event === 'zine_file_export_failed' ? 'fanzine_file_export' : event
+    const safeError = new Error(`${source} failed at ${details.stage}`)
+    safeError.name = details.error_class
+    captureZineException(safeError, { ...payload, error_source: source })
+  }
+
   return {
+    trackEditorFailure,
     trackZineEvent,
     trackZineException,
   }

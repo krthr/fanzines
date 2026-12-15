@@ -63,8 +63,19 @@ export default defineConfig({
     '@opentelemetry/instrumentation-http': {
       ignoredUrls: ['/ingest/*'],
       mergeIgnoredUrls: true,
+      // Adonis supplies http.route. Raw paths can contain asset keys and queries can contain OAuth codes.
+      startIncomingSpanHook: () => ({ 'url.path': undefined, 'url.query': undefined }),
+      startOutgoingSpanHook: () => ({ 'url.full': undefined }),
     },
     '@opentelemetry/instrumentation-undici': {
+      // Undici creates the span before invoking its hook. Overwrite all URL attributes.
+      requestHook: (span) => {
+        span.setAttributes({
+          'url.full': '[redacted]',
+          'url.path': '[redacted]',
+          'url.query': '[redacted]',
+        })
+      },
       ignoreRequestHook: (request) => ignoredPosthogOrigins.has(request.origin),
     },
     '@opentelemetry/instrumentation-pino': {

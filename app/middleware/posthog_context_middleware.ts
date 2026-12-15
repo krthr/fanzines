@@ -16,7 +16,11 @@ export default class PosthogContextMiddleware {
     const userId = ctx.auth.user ? String(ctx.auth.user.id) : undefined
     const distinctId = userId || headerDistinctId || string.uuid()
 
+    const requestId = ctx.request.id()
     setAttributes({
+      ...(requestId && /^[a-f0-9]{8}-(?:[a-f0-9]{4}-){3}[a-f0-9]{12}$/i.test(requestId)
+        ? { request_id: requestId }
+        : {}),
       posthogDistinctId: distinctId,
       ...(headerSessionId ? { sessionId: headerSessionId } : {}),
     })
