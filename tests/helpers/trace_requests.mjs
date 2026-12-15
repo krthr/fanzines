@@ -6,9 +6,10 @@ import { InMemorySpanExporter, SimpleSpanProcessor } from '@opentelemetry/sdk-tr
 import config from '#config/otel'
 
 const exporter = new InMemorySpanExporter()
+const processor = new SimpleSpanProcessor({ exporter })
 const manager = new OtelManager({
   instrumentations: config.instrumentations,
-  spanProcessors: [new SimpleSpanProcessor({ exporter })],
+  spanProcessors: [processor],
 })
 manager.start()
 const http = createRequire(import.meta.url)('node:http')
@@ -24,6 +25,8 @@ try {
   const [asset] = await once(request, 'response')
   asset.resume()
   await once(asset, 'end')
+  // Node's resource detectors can still be resolving after the response ends.
+  await processor.forceFlush()
   const spans = exporter
     .getFinishedSpans()
     .map(({ name, attributes, kind }) => ({ name, attributes, kind }))

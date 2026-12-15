@@ -5,6 +5,7 @@ import {
   initZineAnalytics,
   resetZineAnalyticsClient,
   syncZineAnalyticsUser,
+  withPostHog,
 } from '../utils/zine_analytics_client.js'
 
 interface FakeBrowserPostHog {
@@ -187,6 +188,24 @@ test.group('zineAnalyticsClient', (group) => {
     await Promise.resolve()
 
     assert.equal(fake.get_distinct_id(), '99')
+  })
+
+  test('a reporting failure cannot interrupt recovery or later telemetry', async ({ assert }) => {
+    const fake = createFakeBrowserPostHog()
+    fake.captureException = () => {
+      throw new Error('SDK unavailable')
+    }
+    initZineAnalytics({
+      projectToken: 'phc_test_token',
+      host: '/ingest',
+      loadClient: async () => fake as unknown as PostHog,
+    })
+    captureZineException(new Error('Queued failure'))
+    await Promise.resolve()
+    await Promise.resolve()
+    assert.doesNotThrow(() => captureZineException(new Error('Live failure')))
+    withPostHog((client) => client.capture('zine_cloud_save_succeeded'))
+    assert.equal(fake.calls.at(-1)?.args[0], 'zine_cloud_save_succeeded')
   })
 
   test('captureZineException defaults surface to client and respects overrides', async ({

@@ -195,18 +195,18 @@ export function initZineAnalytics(config?: PostHogClientConfig) {
 export function withPostHog(callback: (client: PostHog) => void) {
   if (typeof window === 'undefined' || !hasPostHogConfig()) return
 
-  if (posthogClient) {
-    callback(posthogClient)
-    return
+  function run(client: PostHog | null) {
+    if (!client) return
+    try {
+      callback(client)
+    } catch {
+      // A failure in the reporter must not interrupt recovery or report itself recursively.
+    }
   }
 
-  if (!initPromise) {
-    initZineAnalytics()
-  }
-
-  void initPromise?.then((client) => {
-    if (client) callback(client)
-  })
+  if (posthogClient) return run(posthogClient)
+  if (!initPromise) initZineAnalytics()
+  void initPromise?.then(run)
 }
 
 export function syncZineAnalyticsUser(userId: string | null) {
