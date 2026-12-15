@@ -10,6 +10,21 @@ test.group('PostHog persistence', (group) => {
     context.browserContext.initiateSession({ domain: process.env.HOST })
   )
 
+  test('omits sensitive URL parameters from pageviews and initial person properties', async ({
+    visit,
+    route,
+    browserContext,
+    assert,
+  }) => {
+    const { received } = await captureBrowserAnalytics(browserContext)
+    await visit(
+      `${route('localized.home', { locale: 'en' })}?code=private-code&state=private-state&other=private-query#private-fragment`
+    )
+    const properties = await received('$pageview')
+    assert.notInclude(JSON.stringify(properties), 'private-')
+    assert.equal(properties.$pathname, '/en')
+  })
+
   test('keeps the anonymous ID in local storage and a cookie across reloads', async ({
     visit,
     route,

@@ -15,6 +15,23 @@ const UUID_PATTERN = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{
 test.group('PostHog server context and error reporting', (group) => {
   group.each.setup(() => testUtils.db().truncate())
 
+  test('keeps provider messages and their causes out of callback exceptions', async ({
+    assert,
+  }) => {
+    const posthog = useFakePostHog()
+    const req = new IncomingMessage(new Socket())
+    req.url = '/oauth/google/callback?code=private-code&state=private-state'
+    req.method = 'GET'
+    const ctx = await testUtils.createHttpContext({ req })
+    const error = new Error(req.url, { cause: new Error('private-provider-error') })
+    await new HttpExceptionHandler().report(error, ctx)
+    assert.lengthOf(posthog.exceptions, 1)
+    const reported = posthog.exceptions[0].error as Error
+    assert.notInclude(reported.stack!, 'private-')
+    assert.isUndefined(reported.cause)
+    assert.notInclude(JSON.stringify(posthog.exceptions[0].properties), 'private-')
+  })
+
   test('prefers the authenticated user ID over client tracing headers', async ({ assert }) => {
     const fakePostHog = useFakePostHog()
     const user = await UserFactory.create()

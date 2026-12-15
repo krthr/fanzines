@@ -20,6 +20,7 @@ import {
 import {
   clearPendingCloudDraft,
   loadPendingCloudDraft,
+  hasPendingCloudDraft,
   savePendingCloudDraft,
   type PendingDraftIntent,
 } from '~/utils/cloud_handoff_idb'
@@ -644,7 +645,7 @@ export function useCloudZine() {
     const operation = new EditorOperation('read_pending')
     const pending = await loadPendingCloudDraft().catch((error) => {
       // Every blank editor probes for a handoff, even if the user never signed in.
-      if (editorSignIn && contextVersion === cloudContextVersion) {
+      if (contextVersion === cloudContextVersion && (editorSignIn || hasPendingCloudDraft())) {
         trackEditorFailure('zine_handoff_failed', operation, error, { recovery: 'unknown' })
       }
       return null

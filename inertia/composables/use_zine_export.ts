@@ -1,3 +1,4 @@
+import { EditorOperation } from '~/utils/editor_operation'
 import { computed, ref } from 'vue'
 import { useI18n } from '~/composables/use_i18n'
 import { retainSnapshotObjectUrls, useZineStore } from '~/composables/use_zine_store'
@@ -54,7 +55,7 @@ function resetExportFeedback() {
 
 export function useZineExport() {
   const { state, elementCount, captureSnapshot } = useZineStore()
-  const { trackZineEvent, trackZineException } = useZineAnalytics()
+  const { trackZineEvent, trackEditorFailure } = useZineAnalytics()
   const { t } = useI18n()
   const exportError = computed(() => (failureKey.value ? t(failureKey.value) : ''))
 
@@ -116,12 +117,14 @@ export function useZineExport() {
 
     let errorKey =
       format === 'social_carousel' ? 'editor.export.socialFailed' : 'editor.export.failed'
+    const operation = new EditorOperation('snapshot')
     let releaseImages: (() => void) | undefined
     try {
       // The user can reset or edit the document while fonts, images or jsPDF load.
       const snapshot = { ...state.value, ...captureSnapshot() }
       releaseImages = retainSnapshotObjectUrls(snapshot)
       if (format === 'social_carousel') {
+        operation.step('render')
         await exportSocialCarouselZip(snapshot, {
           aspect: socialOptions.aspect,
           backdrop: socialOptions.backdrop,
@@ -130,7 +133,9 @@ export function useZineExport() {
         lastSocialBackdrop.value = socialOptions.backdrop
       } else {
         errorKey = 'editor.export.loadFailed'
+        operation.step('load_exporter')
         const { exportDigitalZinePdf, exportZinePdf } = await loadPdfExporter()
+        operation.step('render')
         errorKey = 'editor.export.failed'
 
         if (format === 'print_sheet') {
@@ -151,15 +156,10 @@ export function useZineExport() {
       return true
     } catch (error) {
       if (context === exportContext.value) failureKey.value = errorKey
-      trackZineEvent('zine_pdf_export_failed', {
+      trackEditorFailure('zine_pdf_export_failed', operation, error, {
         ...eventProperties,
         duration_ms: Math.round(performance.now() - startedAt),
-      })
-      trackZineException(error, {
         error_source: format === 'social_carousel' ? 'social_carousel_export' : 'pdf_export',
-        export_format: format,
-        page_id: state.value.selectedPageId,
-        element_count: elementCount.value,
       })
 
       return false

@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { EditorOperation } from '~/utils/editor_operation'
 import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import { usePage } from '@inertiajs/vue3'
 import { draftOwner } from '~/utils/draft_session'
@@ -86,7 +87,7 @@ const PREVIEW_YEAR = new Date().getUTCFullYear()
 const { t } = useI18n()
 const { canInstall, promptInstall } = usePwa()
 const { pageShortLabel } = useZinePageLabels()
-const { trackZineEvent, trackZineException } = useZineAnalytics()
+const { trackZineEvent, trackEditorFailure } = useZineAnalytics()
 const { add: addToast } = useZineToast()
 
 const page = usePage()
@@ -266,9 +267,11 @@ async function downloadHouseSheet() {
     safe_margins: true,
   })
 
+  const operation = new EditorOperation('load_exporter')
   try {
     const state = createHouseZineState(buildHouseZineCopy(t, pageShortLabel))
     const { exportZinePdf } = await import('~/utils/export_pdf')
+    operation.step('render')
     await exportZinePdf(state, {
       filename: t('home.houseZine.pdfFilename'),
     })
@@ -282,14 +285,10 @@ async function downloadHouseSheet() {
       title: t('home.houseZine.downloadError'),
       color: 'error',
     })
-    trackZineEvent('zine_pdf_export_failed', {
+    trackEditorFailure('zine_pdf_export_failed', operation, error, {
       surface: 'home_page',
       input_method: 'house_zine',
       duration_ms: Date.now() - startedAt,
-    })
-    trackZineException(error, {
-      surface: 'home_page',
-      input_method: 'house_zine',
     })
   } finally {
     isDownloadingHouse.value = false

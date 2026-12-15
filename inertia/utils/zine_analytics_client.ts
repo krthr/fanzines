@@ -36,6 +36,25 @@ export function cleanAnalyticsProperties(properties: ZineAnalyticsProperties) {
   return Object.fromEntries(Object.entries(properties).filter(([, value]) => value !== undefined))
 }
 
+// PostHog also copies landing URLs into person properties. Scrub those copies
+// at the transmission boundary without changing navigation or OAuth state.
+function scrubPageProperties(properties?: Record<string, unknown> | null) {
+  if (!properties) return
+  for (const key of Object.keys(properties)) {
+    if (/^\$.*title$/.test(key)) {
+      delete properties[key]
+      continue
+    }
+    if (key !== 'route_path' && !/^\$.*(?:url|pathname|referrer)$/.test(key)) continue
+    const value = properties[key]
+    if (typeof value !== 'string') continue
+    properties[key] = value
+      .split(/[?#]/, 1)[0]
+      .replace(/\/z\/[^/]+/, '/z/:publicId')
+      .replace(/\/(?:assets|zine-assets|zine-covers)\/.+/, '/assets/:asset')
+  }
+}
+
 export function normalizeAnalyticsException(error: unknown) {
   if (error instanceof Error) return error
   if (typeof error === 'string') return new Error(error)
@@ -137,6 +156,15 @@ export function initZineAnalytics(config?: PostHogClientConfig) {
         // Directory searches may contain email addresses or private draft titles.
         mask_personal_data_properties: true,
         custom_personal_data_properties: privateQueryKeys,
+        before_send(event) {
+          if (!event) return null
+          scrubPageProperties(event.properties)
+          scrubPageProperties(event.properties.$set)
+          scrubPageProperties(event.properties.$set_once)
+          scrubPageProperties(event.$set)
+          scrubPageProperties(event.$set_once)
+          return event
+        },
         persistence: 'localStorage+cookie',
         loaded() {
           // Reconcile the stored identity before PostHog sends its first pageview.

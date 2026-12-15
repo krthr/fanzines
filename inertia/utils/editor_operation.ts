@@ -1,6 +1,12 @@
-import { FanzineFileError } from '~/utils/fanzine_format'
+import { FanzineFileError } from './fanzine_format.js'
 
 type Stage =
+  | 'load_exporter'
+  | 'render'
+  | 'image_load'
+  | 'image_decode'
+  | 'publication_request'
+  | 'publication_response'
   | 'snapshot'
   | 'cover'
   | 'serialize'
@@ -53,18 +59,30 @@ export class EditorOperation {
   private source?: string
   private status?: number
   private requestId?: string
+  signedAttempted?: boolean
+  fallbackAttempted?: boolean
+  cacheHit?: boolean
 
-  constructor(public stage: Stage) {}
+  constructor(
+    public stage: Stage,
+    src?: string
+  ) {
+    if (src) this.step(stage, src)
+  }
 
   step(stage: Stage, src?: string) {
     this.stage = stage
     this.status = undefined
     this.requestId = undefined
     this.source = undefined
+    this.signedAttempted = undefined
+    this.fallbackAttempted = undefined
+    this.cacheHit = undefined
     if (!src) return
     if (src.startsWith('blob:')) this.source = 'blob'
     else if (src.startsWith('data:')) this.source = 'data'
     else if (src.startsWith('/zines/')) this.source = 'draft'
+    else if (src.startsWith('/z/')) this.source = 'reader'
     else if (src.startsWith('/images/')) this.source = 'bundled'
     else this.source = 'other'
   }
@@ -82,6 +100,9 @@ export class EditorOperation {
       asset_source: this.source,
       http_status: this.status,
       request_id: this.requestId,
+      signed_attempted: this.signedAttempted,
+      fallback_attempted: this.fallbackAttempted,
+      cache_hit: this.cacheHit,
       error_class: errorNames.has(name) ? name : 'Unknown',
       error_code: error instanceof FanzineFileError ? error.code : undefined,
       duration_ms: Math.round(performance.now() - this.startedAt),

@@ -1,3 +1,4 @@
+import { captureBrowserAnalytics } from '#tests/helpers/browser_analytics'
 import { test } from '@japa/runner'
 import { openPhotoBackup } from '#tests/helpers/draft_backup'
 import { inspectFanzineArchive } from '#tests/helpers/fanzine_inspect'
@@ -39,11 +40,20 @@ test.group('New fanzine backup', () => {
   })
 
   test('retries a failed backup in place without duplicate notifications', async (ctx) => {
+    const { received } = await captureBrowserAnalytics(ctx.browserContext)
     const { page, dialog, backup, photo } = await openPhotoBackup(ctx)
     await page.route(photo, (request) => request.abort(), { times: 1 })
     await backup.click()
     await page.assertTextContains(dialog.getByRole('status'), 'Could not create a backup')
     await page.assertNotExists(page.getByText('Could not save .fanzine', { exact: true }))
+    const event = await received('zine_file_export_failed')
+    ctx.assert.include(event, {
+      stage: 'read_asset',
+      asset_source: 'bundled',
+      before_discard: true,
+    })
+    ctx.assert.isAbove(Number(event.asset_count), 0)
+    ctx.assert.notInclude(JSON.stringify(await received('$exception')), 'photo-sunlit')
     const [download] = await Promise.all([page.waitForEvent('download'), backup.click()])
     const archive = inspectFanzineArchive(await download.path())
     ctx.assert.isAbove(archive.assetPaths.length, 0)

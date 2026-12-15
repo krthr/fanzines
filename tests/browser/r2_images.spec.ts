@@ -104,6 +104,36 @@ test.group('R2 images', (group) => {
       assert.notInclude(JSON.stringify(archive.document), bucket.origin)
     })
 
+  test('reports terminal image failures without the signed link or image key', async ({
+    browserContext,
+    visit,
+    route,
+    assert,
+  }) => {
+    using disk = drive.fake('fs')
+    const { owner, id, hash, storageKey } = await setupImageDraft(disk)
+    using r2 = drive.fake('r2')
+    const bucket = await serveTestImage(r2, storageKey, true)
+    await browserContext.initiateSession({ domain: process.env.HOST })
+    await browserContext.loginAs(owner.user)
+    const { received } = await captureBrowserAnalytics(browserContext)
+    const path = route('zine_draft_assets.show', { zine_id: id, sha256: hash })
+    await browserContext.route(path, (request) => request.fulfill({ status: 503 }))
+    await visit(route('localized.zines.edit', { locale: 'en', id }))
+    const failure = await received('zine_image_load_failed')
+    assert.include(failure, {
+      stage: 'read_asset',
+      signed_attempted: true,
+      fallback_attempted: true,
+      http_status: 503,
+      asset_source: 'draft',
+    })
+    const payload = JSON.stringify([failure, await received('$exception')])
+    assert.notInclude(payload, bucket.origin)
+    assert.notInclude(payload, hash)
+    assert.notInclude(payload, storageKey)
+  })
+
   test('renews an expired R2 photo and exports it with PostHog tracing enabled', async ({
     browserContext,
     visit,
@@ -114,7 +144,7 @@ test.group('R2 images', (group) => {
     const { owner, id, hash, storageKey } = await setupImageDraft(disk)
     await browserContext.initiateSession({ domain: process.env.HOST })
     await browserContext.loginAs(owner.user)
-    const { received } = await captureBrowserAnalytics(browserContext)
+    const { received, events } = await captureBrowserAnalytics(browserContext)
     // The test proxy captures events locally. Serve the SDK's real tracing extension too.
     await browserContext.route('**/tracing-headers.js*', (script) =>
       script.fulfill({ path: app.makePath('node_modules/posthog-js/dist/tracing-headers.js') })
@@ -133,6 +163,7 @@ test.group('R2 images', (group) => {
     ])
     assert.isNotEmpty(navigation.headers()['x-posthog-session-id'])
     assert.equal(renewal.status(), 302)
+    assert.isFalse(events.some(({ event }) => event === 'zine_image_load_failed'))
     assert.notExists(renewal.request().headers()['x-posthog-session-id'])
     await page.getByTestId('editor-file-menu').click()
     const [download] = await Promise.all([
@@ -170,6 +201,40 @@ test.group('R2 images', (group) => {
     const archive = inspectFanzineArchive(await download.path())
     assert.isTrue(archive.allHashesValid)
     assert.deepEqual(archive.assetPaths, [`assets/${hash}.png`])
+  })
+
+  test('omits the share ID and photo hash when a reader export fails', async ({
+    browserContext,
+    visit,
+    route,
+    assert,
+  }) => {
+    using disk = drive.fake('fs')
+    const { owner, id, hash } = await setupImageDraft(disk)
+    const form = new FormData()
+    form.append('allowDownloadFanzine', 'true')
+    const published = await owner.publish(id, form)
+    const {
+      data: { publicId },
+    } = (await published.json()) as { data: { publicId: string } }
+    const { received } = await captureBrowserAnalytics(browserContext)
+    const page = await visit(route('published_zines.show', { publicId }))
+    await page.setViewportSize({ width: 1280, height: 800 })
+    await page.assertVisible(page.getByTestId('reader-download-fanzine-btn'))
+    await page.route(route('published_zine_assets.show', { publicId, sha256: hash }), (request) =>
+      request.fulfill({ status: 503 })
+    )
+    await page.getByTestId('reader-download-fanzine-btn').click()
+    const failure = await received('zine_file_export_failed')
+    assert.include(failure, {
+      surface: 'reader',
+      stage: 'read_asset',
+      asset_source: 'reader',
+      http_status: 503,
+    })
+    const payload = JSON.stringify([failure, await received('$exception')])
+    assert.notInclude(payload, publicId)
+    assert.notInclude(payload, hash)
   })
 
   test('downloads a published {$self} directly from R2 as a guest')

@@ -1,3 +1,4 @@
+import { captureBrowserAnalytics } from '#tests/helpers/browser_analytics'
 import { test } from '@japa/runner'
 import { failNextCanvasEncoding, openFailedBlankDownload } from '#tests/helpers/export_failures'
 
@@ -8,7 +9,7 @@ test.group('Export failures', () => {
     assert,
     browserContext,
   }) => {
-    await browserContext.route('**/sw.js*', (request) => request.abort())
+    const { received } = await captureBrowserAnalytics(browserContext)
     const page = await visit(route('localized.editor', { locale: 'en' }))
     await page.setViewportSize({ width: 1280, height: 720 })
     await page.getByRole('button', { name: 'Text', exact: true }).first().click()
@@ -24,6 +25,10 @@ test.group('Export failures', () => {
     await page.assertNotExists(page.getByRole('dialog'))
     const retry = page.getByRole('button', { name: 'Retry download', exact: true })
     await page.assertVisible(retry)
+    assert.include(await received('zine_pdf_export_failed'), {
+      stage: 'load_exporter',
+      export_format: 'print_sheet',
+    })
 
     const [download] = await Promise.all([page.waitForEvent('download'), retry.click()])
     assert.equal(download.suggestedFilename(), 'fanzine-a4.pdf')

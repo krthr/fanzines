@@ -22,7 +22,8 @@ export async function draftTransaction<T>(
   try {
     return await new Promise<T>((resolve, reject) => {
       const tx = db.transaction(STORE, mode)
-      tx.onabort = () => reject(tx.error)
+      tx.onabort = () =>
+        reject(tx.error ?? new DOMException('Draft transaction aborted', 'AbortError'))
       const result = run(tx.objectStore(STORE))
       tx.oncomplete = () => {
         try {

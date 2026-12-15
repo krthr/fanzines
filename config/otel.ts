@@ -9,6 +9,17 @@ const hasPostHog = Boolean(posthogToken && posthogHost)
 const hasCustomOtlp = Boolean(env.get('OTEL_EXPORTER_OTLP_ENDPOINT')?.trim())
 const metricsEnabled = Boolean(env.get('OTEL_POSTHOG_METRICS_ENABLED'))
 
+// Override the transport's raw URL attributes before sampling. Adonis adds the
+// matched route pattern separately. Paths can contain private share IDs and keys,
+// and even unfamiliar query parameters can be part of a signed URL.
+const privateUrlAttributes = {
+  'url.query': undefined,
+  'url.path': undefined,
+  'url.full': undefined,
+  'http.url': undefined,
+  'http.target': undefined,
+}
+
 const ignoredPosthogOrigins = new Set<string>()
 for (const candidate of [posthogConfig.host, posthogConfig.assetsHost, posthogConfig.uiHost]) {
   if (!candidate) {
@@ -61,21 +72,13 @@ export default defineConfig({
     : {}),
   instrumentations: {
     '@opentelemetry/instrumentation-http': {
+      startIncomingSpanHook: () => privateUrlAttributes,
+      startOutgoingSpanHook: () => privateUrlAttributes,
       ignoredUrls: ['/ingest/*'],
       mergeIgnoredUrls: true,
-      // Adonis supplies http.route. Raw paths can contain asset keys and queries can contain OAuth codes.
-      startIncomingSpanHook: () => ({ 'url.path': undefined, 'url.query': undefined }),
-      startOutgoingSpanHook: () => ({ 'url.full': undefined }),
     },
     '@opentelemetry/instrumentation-undici': {
-      // Undici creates the span before invoking its hook. Overwrite all URL attributes.
-      requestHook: (span) => {
-        span.setAttributes({
-          'url.full': '[redacted]',
-          'url.path': '[redacted]',
-          'url.query': '[redacted]',
-        })
-      },
+      startSpanHook: () => privateUrlAttributes,
       ignoreRequestHook: (request) => ignoredPosthogOrigins.has(request.origin),
     },
     '@opentelemetry/instrumentation-pino': {

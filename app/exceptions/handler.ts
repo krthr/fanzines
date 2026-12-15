@@ -56,12 +56,16 @@ export default class HttpExceptionHandler extends ExceptionHandler {
    * @note You should not attempt to send a response from this method.
    */
   async report(error: unknown, ctx: HttpContext) {
-    await super.report(error, ctx)
-
     const httpError = this.toHttpError(error)
     if (!this.shouldReport(httpError)) {
       return
     }
+
+    // OAuth provider exceptions can include the callback query in a nested cause.
+    const reported = ctx.request.url(false).startsWith('/oauth/')
+      ? Object.assign(new Error('OAuth request failed'), { status: httpError.status })
+      : error
+    await super.report(reported, ctx)
 
     const posthog = await app.container.make('posthog')
     if (!posthog) {
@@ -81,7 +85,7 @@ export default class HttpExceptionHandler extends ExceptionHandler {
       !/^0+$/.test(spanContext.spanId)
     )
 
-    posthog.captureException(error, {
+    posthog.captureException(reported, {
       ...(distinctId ? { distinctId } : {}),
       ...(!userId ? { options: { process_person_profile: false } } : {}),
       properties: {

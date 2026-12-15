@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { EditorOperation } from '~/utils/editor_operation'
 import { computed, onMounted, ref } from 'vue'
 import { useI18n } from '~/composables/use_i18n'
 import { useZineAnalytics } from '~/composables/use_zine_analytics'
@@ -68,7 +69,7 @@ const PREVIEW_YEAR = new Date().getUTCFullYear()
 
 const { t } = useI18n()
 const { pageLabel } = useZinePageLabels()
-const { trackZineEvent, trackZineException } = useZineAnalytics()
+const { trackZineEvent, trackEditorFailure } = useZineAnalytics()
 
 const activeCategory = ref<TemplateCategory>('all')
 const activeSpreadByTemplate = ref<Record<string, SpreadView>>({})
@@ -155,6 +156,7 @@ async function downloadBlankTemplate() {
     safe_margins: true,
   })
 
+  const operation = new EditorOperation('load_exporter')
   try {
     const labels = PAGE_IDS.reduce(
       (acc, pageId) => {
@@ -168,6 +170,7 @@ async function downloadBlankTemplate() {
       topHint: t('templates.printable.pdfPanelHint'),
     })
     const { exportZinePdf } = await import('~/utils/export_pdf')
+    operation.step('render')
     await exportZinePdf(blankState, {
       filename: t('templates.printable.pdfFilename'),
     })
@@ -179,14 +182,10 @@ async function downloadBlankTemplate() {
     })
   } catch (error) {
     blankDownloadFailed.value = true
-    trackZineEvent('zine_pdf_export_failed', {
+    trackEditorFailure('zine_pdf_export_failed', operation, error, {
       surface: 'templates_page',
       input_method: 'blank_template',
       duration_ms: Date.now() - startedAt,
-    })
-    trackZineException(error, {
-      surface: 'templates_page',
-      input_method: 'blank_template',
     })
   } finally {
     isDownloadingBlank.value = false

@@ -35,6 +35,14 @@ export async function savePendingCloudDraft(
   })
 }
 
+export function hasPendingCloudDraft() {
+  try {
+    return Boolean(sessionStorage.getItem(DB_NAME))
+  } catch {
+    return false
+  }
+}
+
 export async function loadPendingCloudDraft(): Promise<PendingCloudDraft | null> {
   const key = sessionStorage.getItem(DB_NAME) ?? 'pending'
   return draftTransaction(DB_NAME, 'readwrite', (store) => {

@@ -77,6 +77,27 @@ test.group('Editor failure diagnostics', (group) => {
     ctx.assert.isFalse(events.some((item) => item.event === '$exception'))
   })
 
+  test('reports failed publication without sending the server message', async (ctx) => {
+    const { received } = await captureBrowserAnalytics(ctx.browserContext)
+    const { page } = await openSavedDraft(ctx)
+    await page.route('**/zines/*/publication', (request) =>
+      request.fulfill({ status: 503, json: { message: 'private-provider-message' } })
+    )
+    await page.getByTestId('editor-share-btn').click()
+    await page.getByTestId('publish-zine-btn').click()
+    await page.assertVisible(page.getByText('private-provider-message', { exact: true }))
+    const failure = await received('zine_publication_failed')
+    ctx.assert.include(failure, {
+      stage: 'publication_request',
+      operation: 'publish',
+      http_status: 503,
+    })
+    ctx.assert.notInclude(
+      JSON.stringify([failure, await received('$exception')]),
+      'private-provider-message'
+    )
+  })
+
   test('keeps an image quota rejection out of error tracking', async (ctx) => {
     const { received, events } = await captureBrowserAnalytics(ctx.browserContext)
     const { page } = await openSavedDraft(ctx)
@@ -199,6 +220,7 @@ test.group('Editor failure diagnostics', (group) => {
     await page.getByLabel('Fanzine title', { exact: true }).fill('Retry this issue')
     assert.include(await received('zine_local_draft_failed'), {
       stage: 'write_local',
+      error_class: 'AbortError',
       severity: 'warning',
     })
     await page.getByRole('button', { name: 'Retry in browser', exact: true }).click()

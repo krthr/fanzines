@@ -110,7 +110,8 @@ async function rasterizeImageSrc(
 
 async function fetchRawBrowserAssetBytes(
   src: string,
-  signal?: AbortSignal
+  signal?: AbortSignal,
+  operation?: EditorOperation
 ): Promise<Uint8Array<ArrayBuffer>> {
   if (src.startsWith('data:')) {
     return decodeDataUrl(src)
@@ -118,6 +119,7 @@ async function fetchRawBrowserAssetBytes(
 
   if (src.startsWith('blob:')) {
     const response = await fetch(src, { signal })
+    operation?.response(response)
     if (!response.ok) {
       throw new FanzineFileError('INVALID_ASSET', 'Could not read local image blob')
     }
@@ -136,7 +138,7 @@ async function fetchRawBrowserAssetBytes(
     throw new FanzineFileError('INVALID_ASSET', 'External image URLs cannot be bundled')
   }
 
-  const blob = await readZineImage(src, signal)
+  const blob = await readZineImage(src, signal, operation)
   if (!blob) {
     throw new FanzineFileError('INVALID_ASSET', 'Could not fetch image')
   }
@@ -150,7 +152,7 @@ export async function resolveBrowserAssetBytes(
   operation?: EditorOperation
 ): Promise<Uint8Array<ArrayBuffer>> {
   operation?.step('read_asset', src)
-  const rawBytes = await fetchRawBrowserAssetBytes(src, signal)
+  const rawBytes = await fetchRawBrowserAssetBytes(src, signal, operation)
   const mime = detectImageMime(rawBytes)
   if (mime === 'image/jpeg' && hasNonDefaultJpegOrientation(rawBytes)) {
     operation?.step('rasterize', src)
@@ -386,7 +388,7 @@ export async function hydrateUnpackedFanzineInBrowser(
     return hydrateZineDocumentToState(unpacked.document, (assetId) => {
       const resolved = resolvedAssets.get(assetId)
       if (!resolved) {
-        throw new FanzineFileError('MISSING_ASSET', `Hydrated asset missing for ${assetId}`)
+        throw new FanzineFileError('MISSING_ASSET', 'Hydrated asset missing')
       }
       return resolved
     })

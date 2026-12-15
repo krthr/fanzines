@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { EditorOperation } from '~/utils/editor_operation'
 import { computed, ref, watch } from 'vue'
 import { usePage } from '@inertiajs/vue3'
 import type { Data } from '@generated/data'
@@ -29,7 +30,7 @@ const {
 const { t } = useI18n()
 const toast = useZineToast()
 const page = usePage()
-const { trackZineEvent } = useZineAnalytics()
+const { trackZineEvent, trackEditorFailure } = useZineAnalytics()
 
 const titleInput = ref('')
 const descriptionInput = ref('')
@@ -59,6 +60,7 @@ async function handlePublish() {
   isPublishing.value = true
   errorMessage.value = null
 
+  const operation = new EditorOperation('save_document')
   try {
     // Ensure latest edits are saved to the cloud draft before snapshotting.
     if (!isCloudDraft.value || saveStatus.value !== 'saved') {
@@ -69,6 +71,7 @@ async function handlePublish() {
       }
     }
 
+    operation.step('cover')
     const [cover, ogPng] = await Promise.all([
       renderCoverPreview(state.value),
       renderOgCardPng(state.value, {
@@ -91,6 +94,7 @@ async function handlePublish() {
       form.append('ogImage', new Blob([ogPng], { type: 'image/png' }), 'og.png')
     }
 
+    operation.step('publication_request')
     const response = await fetch(`/zines/${cloudZineId.value}/publication`, {
       method: 'POST',
       credentials: 'same-origin',
@@ -98,20 +102,30 @@ async function handlePublish() {
       body: form,
     })
 
+    operation.response(response)
     if (!response.ok) {
+      trackEditorFailure(
+        'zine_publication_failed',
+        operation,
+        null,
+        { operation: 'publish' },
+        response.status < 500 ? 'warning' : 'error'
+      )
       const body = (await response.json().catch(() => null)) as { message?: string } | null
       errorMessage.value = body?.message || t('zines.share.publishFailed')
       return
     }
 
     const wasLive = isLive.value
+    operation.stage = 'publication_response'
     const json = (await response.json()) as { data: Data.ZinePublication }
     setPublication(json.data)
     if (!wasLive && json.data.isPubliclyReadable) emit('published')
     toast.add({
       title: wasLive ? t('zines.share.updatedToast') : t('zines.share.publishedToast'),
     })
-  } catch {
+  } catch (error) {
+    trackEditorFailure('zine_publication_failed', operation, error, { operation: 'publish' })
     errorMessage.value = t('zines.share.publishFailed')
   } finally {
     isPublishing.value = false
@@ -123,6 +137,7 @@ async function handleUnpublish() {
   isUnpublishing.value = true
   errorMessage.value = null
 
+  const operation = new EditorOperation('publication_request')
   try {
     const response = await fetch(`/zines/${cloudZineId.value}/publication`, {
       method: 'DELETE',
@@ -130,15 +145,25 @@ async function handleUnpublish() {
       headers: buildJsonHeaders(),
     })
 
+    operation.response(response)
     if (!response.ok) {
+      trackEditorFailure(
+        'zine_publication_failed',
+        operation,
+        null,
+        { operation: 'unpublish' },
+        response.status < 500 ? 'warning' : 'error'
+      )
       errorMessage.value = t('zines.share.unpublishFailed')
       return
     }
 
+    operation.stage = 'publication_response'
     const json = (await response.json()) as { data: Data.ZinePublication }
     setPublication(json.data)
     toast.add({ title: t('zines.share.unpublishedToast') })
-  } catch {
+  } catch (error) {
+    trackEditorFailure('zine_publication_failed', operation, error, { operation: 'unpublish' })
     errorMessage.value = t('zines.share.unpublishFailed')
   } finally {
     isUnpublishing.value = false

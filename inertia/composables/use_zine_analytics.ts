@@ -104,7 +104,10 @@ export function useZineAnalytics(
       | 'zine_cloud_save_failed'
       | 'zine_file_export_failed'
       | 'zine_handoff_failed'
-      | 'zine_local_draft_failed',
+      | 'zine_local_draft_failed'
+      | 'zine_pdf_export_failed'
+      | 'zine_publication_failed'
+      | 'zine_remix_failed',
     operation: EditorOperation,
     error: unknown,
     properties: ZineAnalyticsProperties,
@@ -122,7 +125,9 @@ export function useZineAnalytics(
     if (severity !== 'error') return
 
     // Browser errors and archive validation messages can embed private URLs and filenames.
-    const source = event === 'zine_file_export_failed' ? 'fanzine_file_export' : event
+    const source =
+      properties.error_source ??
+      (event === 'zine_file_export_failed' ? 'fanzine_file_export' : event)
     const safeError = new Error(`${source} failed at ${details.stage}`)
     safeError.name = details.error_class
     captureZineException(safeError, { ...payload, error_source: source })

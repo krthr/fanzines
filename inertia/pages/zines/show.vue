@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { EditorOperation } from '~/utils/editor_operation'
 import '~/css/editor.css'
 import { computed, onMounted, onUnmounted, ref, watch } from 'vue'
 import { Head } from '@inertiajs/vue3'
@@ -37,7 +38,7 @@ const props = defineProps<{
 
 const { t, locale, currentLocale } = useI18n()
 const router = useRouter()
-const { trackZineEvent } = useZineAnalytics('reader')
+const { trackZineEvent, trackEditorFailure } = useZineAnalytics('reader')
 const toast = useZineToast()
 
 function trackReaderEvent(
@@ -163,6 +164,7 @@ function buildExportState(
 async function handlePrintPdf() {
   if (isExportingPdf.value) return
   isExportingPdf.value = true
+  const operation = new EditorOperation('render')
   try {
     await exportZinePdf(
       buildExportState({
@@ -176,7 +178,8 @@ async function handlePrintPdf() {
     trackReaderEvent('zine_reader_pdf_downloaded')
     isPrintModalOpen.value = false
     toast.add({ title: t('reader.pdfReady') })
-  } catch {
+  } catch (error) {
+    trackEditorFailure('zine_pdf_export_failed', operation, error, { export_format: 'print_sheet' })
     toast.add({ color: 'error', title: t('reader.pdfFailed') })
   } finally {
     isExportingPdf.value = false
@@ -186,12 +189,15 @@ async function handlePrintPdf() {
 async function handleDownloadFanzine() {
   if (isExportingFanzine.value || !props.publication.allowDownloadFanzine) return
   isExportingFanzine.value = true
+  const operation = new EditorOperation('snapshot')
   try {
     await exportZineToFanzineFile(buildExportState(), {
+      operation,
       locale: props.publication.locale ?? locale.value,
     })
     trackReaderEvent('zine_reader_file_downloaded')
-  } catch {
+  } catch (error) {
+    trackEditorFailure('zine_file_export_failed', operation, error, {})
     toast.add({ color: 'error', title: t('editor.file.errors.exportFailed') })
   } finally {
     isExportingFanzine.value = false
@@ -202,17 +208,21 @@ async function handleRemix() {
   if (isRemixing.value || !props.publication.allowDownloadFanzine) return
   isRemixing.value = true
   trackReaderEvent('zine_remix_started')
+  const operation = new EditorOperation('snapshot')
   try {
     const packed = await packZineStateToBytes(buildExportState(), {
+      operation,
       locale: props.publication.locale ?? locale.value,
     })
+    operation.step('write_pending')
     await savePendingCloudDraft(packed.bytes, props.publication.canManage ? 'owner_remix' : 'remix')
     if (currentLocale.value?.isDefault) {
       router.visit({ route: 'editor' })
     } else {
       router.visit({ route: 'localized.editor', routeParams: { locale: locale.value } })
     }
-  } catch {
+  } catch (error) {
+    trackEditorFailure('zine_remix_failed', operation, error, {})
     toast.add({ color: 'error', title: t('reader.remixFailed') })
     isRemixing.value = false
   }
