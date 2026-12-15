@@ -5,9 +5,11 @@ import { AsyncLocalStorageContextManager } from '@opentelemetry/context-async-ho
 import { test } from '@japa/runner'
 import { Exception } from '@adonisjs/core/exceptions'
 import testUtils from '@adonisjs/core/services/test_utils'
+import { urlFor } from '@adonisjs/core/services/url_builder'
 import PosthogContextMiddleware from '#middleware/posthog_context_middleware'
 import HttpExceptionHandler from '#exceptions/handler'
 import { UserFactory } from '#database/factories/user_factory'
+import { useFakeGoogleOAuth } from '#tests/helpers/fake_google_oauth'
 import { useFakePostHog } from '#tests/helpers/fake_posthog'
 
 const UUID_PATTERN = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i
@@ -15,17 +17,28 @@ const UUID_PATTERN = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{
 test.group('PostHog server context and error reporting', (group) => {
   group.each.setup(() => testUtils.db().truncate())
 
-  test('keeps provider messages and their causes out of callback exceptions', async ({
+  test('reports the matched OAuth route without callback secrets or provider errors', async ({
     assert,
   }) => {
     const posthog = useFakePostHog()
-    const req = new IncomingMessage(new Socket())
-    req.url = '/oauth/google/callback?code=private-code&state=private-state'
-    req.method = 'GET'
-    const ctx = await testUtils.createHttpContext({ req })
-    const error = new Error(req.url, { cause: new Error('private-provider-error') })
-    await new HttpExceptionHandler().report(error, ctx)
+    const callback = urlFor(
+      'social_auth.callback',
+      { provider: 'google' },
+      {
+        qs: { code: 'private-code', state: 'private-state' },
+      }
+    )
+    useFakeGoogleOAuth({
+      userError: new Error(callback, { cause: new Error('private-provider-error') }),
+    })
+    const origin = `http://${process.env.HOST ?? '127.0.0.1'}:${process.env.PORT}`
+    const response = await fetch(origin + callback, {
+      headers: { Accept: 'application/json' },
+      redirect: 'manual',
+    })
+    assert.equal(response.status, 500)
     assert.lengthOf(posthog.exceptions, 1)
+    assert.equal(posthog.exceptions[0].properties?.route_path, '/oauth/:provider/callback')
     const reported = posthog.exceptions[0].error as Error
     assert.notInclude(reported.stack!, 'private-')
     assert.isUndefined(reported.cause)

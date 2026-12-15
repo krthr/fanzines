@@ -12,6 +12,7 @@ export function useFakeGoogleOAuth(
     accessDenied?: boolean
     stateMisMatch?: boolean
     hasError?: boolean
+    userError?: Error
     callbackQuery?: string
     user?: Partial<AllyUserContract<GoogleToken>>
   } = {}
@@ -72,6 +73,7 @@ export function useFakeGoogleOAuth(
               return Boolean(options.hasError)
             },
             async user() {
+              if (options.userError) throw options.userError
               return fakeUser
             },
           }
