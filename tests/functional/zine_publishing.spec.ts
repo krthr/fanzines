@@ -106,6 +106,7 @@ test.group('Zine publishing', (group) => {
       } finally {
         disk.put = originalPut
         resume.resolve()
+        await overlappingRequest.catch(() => {})
       }
 
       const overlappingResponse = await overlappingRequest
@@ -182,6 +183,7 @@ test.group('Zine publishing', (group) => {
     } finally {
       disk.put = originalPut
       resume.resolve()
+      await ogOnlyRequest.catch(() => {})
     }
 
     const ogOnlyResponse = await ogOnlyRequest

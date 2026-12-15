@@ -59,17 +59,8 @@ export default class ZinePublishingService {
       throw error
     }
 
-    let rollbackHandled = false
-
     try {
       return await db.transaction(async (trx) => {
-        if (uploadedKeys.length > 0) {
-          trx.after('rollback', async () => {
-            rollbackHandled = true
-            await this.#deleteKeysQuietly(uploadedKeys)
-          })
-        }
-
         await zine.assertCurrent(trx)
         const current = await ZinePublication.query({ client: trx })
           .where('userId', zine.userId)
@@ -163,9 +154,7 @@ export default class ZinePublishingService {
         return publication
       })
     } catch (error) {
-      if (!rollbackHandled && uploadedKeys.length > 0) {
-        await this.#deleteKeysQuietly(uploadedKeys)
-      }
+      await this.#deleteKeysQuietly(uploadedKeys)
       throw error
     }
   }
