@@ -1,4 +1,3 @@
-import { DateTime } from 'luxon'
 import { belongsTo, column, hasOne, scope } from '@adonisjs/lucid/orm'
 import type { TransactionClientContract } from '@adonisjs/lucid/types/database'
 import type { ModelQueryBuilderContract } from '@adonisjs/lucid/types/model'
@@ -81,9 +80,5 @@ export default class Zine extends ZineSchema {
 
   referencesAsset(sha256: string): boolean {
     return Object.hasOwn(this.document?.assets ?? {}, sha256)
-  }
-
-  touchUpdatedAt() {
-    this.updatedAt = DateTime.now()
   }
 }
