@@ -321,6 +321,17 @@ export default class BillingEntitlementSyncService {
     return parsed.isValid ? parsed : null
   }
 
+  #isOlderThanLastWebhook(
+    existing: UserEntitlement | null,
+    eventTimestamp: DateTime | null
+  ): boolean {
+    if (!eventTimestamp || !existing?.lastWebhookEventAt) {
+      return false
+    }
+
+    return eventTimestamp < existing.lastWebhookEventAt
+  }
+
   #advanceLastWebhookEventAt(entitlement: UserEntitlement, eventTimestamp: DateTime | null) {
     if (!eventTimestamp) {
       return
@@ -350,10 +361,47 @@ export default class BillingEntitlementSyncService {
     }
 
     const existing = await UserEntitlement.forUser(userId, trx)
+    if (
+      existing?.providerOrderId === order.id &&
+      (existing.status === EntitlementStatus.EXPIRED ||
+        existing.billingKind !== BillingKind.LIFETIME)
+    ) {
+      logger.info(
+        {
+          userId,
+          orderId: order.id,
+          billingKind: existing.billingKind,
+          status: existing.status,
+        },
+        'Ignoring Polar order.paid for an already refunded order'
+      )
+      return { applied: false, reason: 'stale_event' }
+    }
+
+    if (
+      existing?.billingKind === BillingKind.LIFETIME &&
+      this.#isOlderThanLastWebhook(existing, eventTimestamp)
+    ) {
+      logger.info(
+        {
+          userId,
+          orderId: order.id,
+          eventType: 'order.paid',
+          eventTimestamp: eventTimestamp?.toISO(),
+          lastWebhookEventAt: existing.lastWebhookEventAt?.toISO(),
+        },
+        'Ignoring stale Polar order webhook older than last applied event'
+      )
+      return { applied: false, reason: 'stale_event' }
+    }
+
     const wasPro = existing?.hasActivePro() ?? false
+    const wasLifetime = existing?.billingKind === BillingKind.LIFETIME
     const entitlement = existing ?? new UserEntitlement()
 
-    entitlement.useTransaction(trx)
+    if (!existing) {
+      entitlement.useTransaction(trx)
+    }
     entitlement.userId = userId
     entitlement.plan = UserPlan.PRO
     entitlement.billingKind = BillingKind.LIFETIME
@@ -364,7 +412,11 @@ export default class BillingEntitlementSyncService {
     entitlement.providerOrderId = order.id
     entitlement.currentPeriodEnd = null
     entitlement.cancelAtPeriodEnd = false
-    this.#advanceLastWebhookEventAt(entitlement, eventTimestamp)
+    if (wasLifetime) {
+      this.#advanceLastWebhookEventAt(entitlement, eventTimestamp)
+    } else {
+      entitlement.lastWebhookEventAt = eventTimestamp
+    }
     await entitlement.save()
 
     if (!wasPro) {
@@ -386,33 +438,95 @@ export default class BillingEntitlementSyncService {
       return { applied: false, reason: 'ignored_event' }
     }
 
+    const onceProductId = billingConfig.products.once
+    if (order.product_id && (!onceProductId || order.product_id !== onceProductId)) {
+      return { applied: false, reason: 'ignored_product' }
+    }
+
     const userId = await this.#resolveUserId(order, trx, { orderId: order.id })
     if (!userId) {
       logger.warn({ orderId: order.id }, 'Ignoring Polar order.refunded for unknown user')
       return { applied: false, reason: 'unknown_user' }
     }
 
-    const entitlement = await UserEntitlement.forUser(userId, trx)
-    if (
-      !entitlement ||
-      entitlement.billingKind !== BillingKind.LIFETIME ||
-      entitlement.providerOrderId !== order.id
-    ) {
+    const existing = await UserEntitlement.forUser(userId, trx)
+    if (existing?.billingKind === BillingKind.LIFETIME && existing.providerOrderId === order.id) {
+      const wasPro = existing.hasActivePro()
+      existing.status = EntitlementStatus.EXPIRED
+      this.#advanceLastWebhookEventAt(existing, eventTimestamp)
+      await existing.save()
+
+      if (wasPro) {
+        this.#scheduleAnalytics(trx, userId, 'plan_revoked', {
+          billing_kind: BillingKindSlug[BillingKind.LIFETIME],
+          event_type: 'order.refunded',
+        })
+      }
+
+      return { applied: true }
+    }
+
+    if (!onceProductId || order.product_id !== onceProductId) {
+      return { applied: false, reason: 'ignored_product' }
+    }
+
+    if (existing?.billingKind === BillingKind.LIFETIME && existing.hasActivePro()) {
       return { applied: false, reason: 'ignored_event' }
     }
 
-    const wasPro = entitlement.hasActivePro()
-    entitlement.useTransaction(trx)
-    entitlement.status = EntitlementStatus.EXPIRED
-    this.#advanceLastWebhookEventAt(entitlement, eventTimestamp)
-    await entitlement.save()
-
-    if (wasPro) {
-      this.#scheduleAnalytics(trx, userId, 'plan_revoked', {
-        billing_kind: BillingKindSlug[BillingKind.LIFETIME],
-        event_type: 'order.refunded',
-      })
+    if (
+      existing?.billingKind === BillingKind.LIFETIME &&
+      this.#isOlderThanLastWebhook(existing, eventTimestamp)
+    ) {
+      logger.info(
+        {
+          userId,
+          orderId: order.id,
+          eventType: 'order.refunded',
+          eventTimestamp: eventTimestamp?.toISO(),
+          lastWebhookEventAt: existing.lastWebhookEventAt?.toISO(),
+        },
+        'Ignoring stale Polar order.refunded webhook older than last applied event'
+      )
+      return { applied: false, reason: 'stale_event' }
     }
+
+    // Preserve an active Annual subscription when an out-of-order Lifetime refund
+    // arrives before order.paid, recording only providerOrderId without touching
+    // the Annual stream's lastWebhookEventAt.
+    if (existing && existing.hasActivePro()) {
+      if (existing.providerOrderId === order.id) {
+        return { applied: false, reason: 'ignored_event' }
+      }
+
+      existing.providerOrderId = order.id
+      existing.providerCustomerId =
+        order.customer_id ?? order.customer?.id ?? existing.providerCustomerId ?? null
+      await existing.save()
+      return { applied: true }
+    }
+
+    const wasLifetime = existing?.billingKind === BillingKind.LIFETIME
+    const entitlement = existing ?? new UserEntitlement()
+    if (!existing) {
+      entitlement.useTransaction(trx)
+    }
+    entitlement.userId = userId
+    entitlement.plan = UserPlan.PRO
+    entitlement.billingKind = BillingKind.LIFETIME
+    entitlement.status = EntitlementStatus.EXPIRED
+    entitlement.provider = billingConfig.provider
+    entitlement.providerCustomerId =
+      order.customer_id ?? order.customer?.id ?? entitlement.providerCustomerId ?? null
+    entitlement.providerOrderId = order.id
+    entitlement.currentPeriodEnd = null
+    entitlement.cancelAtPeriodEnd = false
+    if (wasLifetime) {
+      this.#advanceLastWebhookEventAt(entitlement, eventTimestamp)
+    } else {
+      entitlement.lastWebhookEventAt = eventTimestamp
+    }
+    await entitlement.save()
 
     return { applied: true }
   }
@@ -459,18 +573,14 @@ export default class BillingEntitlementSyncService {
       return { applied: false, reason: 'ignored_event' }
     }
 
-    if (
-      eventTimestamp &&
-      existing?.lastWebhookEventAt &&
-      eventTimestamp < existing.lastWebhookEventAt
-    ) {
+    if (this.#isOlderThanLastWebhook(existing, eventTimestamp)) {
       logger.info(
         {
           userId,
           subscriptionId: subscription.id,
           eventType,
-          eventTimestamp: eventTimestamp.toISO(),
-          lastWebhookEventAt: existing.lastWebhookEventAt.toISO(),
+          eventTimestamp: eventTimestamp?.toISO(),
+          lastWebhookEventAt: existing?.lastWebhookEventAt?.toISO(),
         },
         'Ignoring stale Polar subscription webhook older than last applied event'
       )

@@ -1496,4 +1496,697 @@ test.group('Polar.sh webhooks and entitlement sync', (group) => {
     await db.assertCount('billing_webhook_events', 2)
     assert.isFalse(fakePostHog.events.some((event) => event.event === 'plan_upgraded'))
   })
+
+  test('ignores delayed order.paid arriving after order.refunded for the same Lifetime order', async ({
+    assert,
+    db,
+  }) => {
+    const fakePostHog = useFakePostHog()
+    const { user } = await signInTestUser(baseOrigin, 'stale-order-after-refund@example.com')
+    const paidAt = DateTime.utc(2026, 12, 12, 12, 0, 0)
+    const refundedAt = DateTime.utc(2026, 12, 12, 12, 5, 0)
+
+    const paidBody = JSON.stringify({
+      type: 'order.paid',
+      timestamp: paidAt.toISO(),
+      data: {
+        id: 'ord_stale_after_refund',
+        status: 'paid',
+        customer_id: 'cst_stale_order',
+        product_id: billingConfig.products.once,
+        customer: { id: 'cst_stale_order', external_id: String(user.id) },
+      },
+    })
+
+    const paidRes = await fetch(`${baseOrigin}${urlFor.post('receive_polar_webhook').url}`, {
+      method: 'POST',
+      headers: signPolarWebhookRequest(paidBody, { webhookId: 'msg_order_paid_1' }),
+      body: paidBody,
+    })
+    assert.equal(paidRes.status, 202)
+    assert.deepEqual(await paidRes.json(), { received: true, applied: true })
+
+    const refundedBody = JSON.stringify({
+      type: 'order.refunded',
+      timestamp: refundedAt.toISO(),
+      data: {
+        id: 'ord_stale_after_refund',
+        status: 'refunded',
+        customer_id: 'cst_stale_order',
+        product_id: billingConfig.products.once,
+        customer: { id: 'cst_stale_order', external_id: String(user.id) },
+      },
+    })
+
+    const refundedRes = await fetch(`${baseOrigin}${urlFor.post('receive_polar_webhook').url}`, {
+      method: 'POST',
+      headers: signPolarWebhookRequest(refundedBody, { webhookId: 'msg_order_refunded_1' }),
+      body: refundedBody,
+    })
+    assert.equal(refundedRes.status, 202)
+    assert.deepEqual(await refundedRes.json(), { received: true, applied: true })
+
+    fakePostHog.events = []
+
+    const delayedPaidRes = await fetch(`${baseOrigin}${urlFor.post('receive_polar_webhook').url}`, {
+      method: 'POST',
+      headers: signPolarWebhookRequest(paidBody, { webhookId: 'msg_order_paid_retry_2' }),
+      body: paidBody,
+    })
+
+    assert.equal(delayedPaidRes.status, 202)
+    assert.deepEqual(await delayedPaidRes.json(), { received: true, applied: false })
+
+    const entitlement = await UserEntitlement.forUser(user.id)
+    assert.equal(entitlement?.billingKind, BillingKind.LIFETIME)
+    assert.equal(entitlement?.status, EntitlementStatus.EXPIRED)
+    assert.isFalse(entitlement?.hasActivePro())
+    assert.equal(entitlement?.lastWebhookEventAt?.toSeconds(), refundedAt.toSeconds())
+    await db.assertCount('billing_webhook_events', 3)
+    assert.isFalse(fakePostHog.events.some((event) => event.event === 'plan_upgraded'))
+  })
+
+  test('does not reactivate a refunded Lifetime order when retried order.paid has no timestamp', async ({
+    assert,
+  }) => {
+    const { user } = await signInTestUser(baseOrigin, 'untimestamped-retry-order@example.com')
+
+    const paidBody = JSON.stringify({
+      type: 'order.paid',
+      data: {
+        id: 'ord_no_ts_refund',
+        status: 'paid',
+        customer_id: 'cst_no_ts_refund',
+        product_id: billingConfig.products.once,
+        customer: { id: 'cst_no_ts_refund', external_id: String(user.id) },
+      },
+    })
+
+    const paidRes = await fetch(`${baseOrigin}${urlFor.post('receive_polar_webhook').url}`, {
+      method: 'POST',
+      headers: signPolarWebhookRequest(paidBody, { webhookId: 'msg_no_ts_paid_1' }),
+      body: paidBody,
+    })
+    assert.equal(paidRes.status, 202)
+
+    const refundedBody = JSON.stringify({
+      type: 'order.refunded',
+      data: {
+        id: 'ord_no_ts_refund',
+        status: 'refunded',
+        customer_id: 'cst_no_ts_refund',
+        product_id: billingConfig.products.once,
+        customer: { id: 'cst_no_ts_refund', external_id: String(user.id) },
+      },
+    })
+
+    const refundedRes = await fetch(`${baseOrigin}${urlFor.post('receive_polar_webhook').url}`, {
+      method: 'POST',
+      headers: signPolarWebhookRequest(refundedBody, { webhookId: 'msg_no_ts_refund_1' }),
+      body: refundedBody,
+    })
+    assert.equal(refundedRes.status, 202)
+
+    const retryPaidRes = await fetch(`${baseOrigin}${urlFor.post('receive_polar_webhook').url}`, {
+      method: 'POST',
+      headers: signPolarWebhookRequest(paidBody, { webhookId: 'msg_no_ts_paid_2' }),
+      body: paidBody,
+    })
+
+    assert.equal(retryPaidRes.status, 202)
+    assert.deepEqual(await retryPaidRes.json(), { received: true, applied: false })
+
+    const entitlement = await UserEntitlement.forUser(user.id)
+    assert.equal(entitlement?.status, EntitlementStatus.EXPIRED)
+    assert.isFalse(entitlement?.hasActivePro())
+  })
+
+  test('prevents delayed order.paid from granting Lifetime Pro when order.refunded arrives first', async ({
+    assert,
+    db,
+  }) => {
+    const fakePostHog = useFakePostHog()
+    const { user } = await signInTestUser(baseOrigin, 'refund-before-paid@example.com')
+    const paidAt = DateTime.utc(2026, 12, 12, 12, 0, 0)
+    const refundedAt = DateTime.utc(2026, 12, 12, 12, 5, 0)
+    fakePostHog.events = []
+
+    const refundedBody = JSON.stringify({
+      type: 'order.refunded',
+      timestamp: refundedAt.toISO(),
+      data: {
+        id: 'ord_refund_arrives_first',
+        status: 'refunded',
+        customer_id: 'cst_refund_first',
+        product_id: billingConfig.products.once,
+        customer: { id: 'cst_refund_first', external_id: String(user.id) },
+      },
+    })
+
+    const refundedRes = await fetch(`${baseOrigin}${urlFor.post('receive_polar_webhook').url}`, {
+      method: 'POST',
+      headers: signPolarWebhookRequest(refundedBody, { webhookId: 'msg_out_of_order_refund_1' }),
+      body: refundedBody,
+    })
+    assert.equal(refundedRes.status, 202)
+    assert.deepEqual(await refundedRes.json(), { received: true, applied: true })
+
+    const paidBody = JSON.stringify({
+      type: 'order.paid',
+      timestamp: paidAt.toISO(),
+      data: {
+        id: 'ord_refund_arrives_first',
+        status: 'paid',
+        customer_id: 'cst_refund_first',
+        product_id: billingConfig.products.once,
+        customer: { id: 'cst_refund_first', external_id: String(user.id) },
+      },
+    })
+
+    const delayedPaidRes = await fetch(`${baseOrigin}${urlFor.post('receive_polar_webhook').url}`, {
+      method: 'POST',
+      headers: signPolarWebhookRequest(paidBody, { webhookId: 'msg_out_of_order_paid_1' }),
+      body: paidBody,
+    })
+
+    assert.equal(delayedPaidRes.status, 202)
+    assert.deepEqual(await delayedPaidRes.json(), { received: true, applied: false })
+
+    const entitlement = await UserEntitlement.forUser(user.id)
+    assert.equal(entitlement?.billingKind, BillingKind.LIFETIME)
+    assert.equal(entitlement?.status, EntitlementStatus.EXPIRED)
+    assert.equal(entitlement?.providerOrderId, 'ord_refund_arrives_first')
+    assert.equal(entitlement?.lastWebhookEventAt?.toSeconds(), refundedAt.toSeconds())
+    assert.isFalse(entitlement?.hasActivePro())
+    assert.equal(entitlement?.effectivePlan(), UserPlan.FREE)
+    await db.assertCount('billing_webhook_events', 2)
+    assert.isFalse(fakePostHog.events.some((event) => event.event === 'plan_upgraded'))
+    assert.isFalse(fakePostHog.events.some((event) => event.event === 'plan_revoked'))
+  })
+
+  test('grants Lifetime Pro for a newer order after a previous Lifetime order was refunded', async ({
+    assert,
+  }) => {
+    const fakePostHog = useFakePostHog()
+    const { user } = await signInTestUser(baseOrigin, 'repurchase-after-refund@example.com')
+    const refundedAt = DateTime.utc(2026, 12, 12, 12, 5, 0)
+    const repurchasedAt = DateTime.utc(2026, 12, 12, 12, 10, 0)
+
+    const refundedBody = JSON.stringify({
+      type: 'order.refunded',
+      timestamp: refundedAt.toISO(),
+      data: {
+        id: 'ord_first_refunded',
+        status: 'refunded',
+        customer_id: 'cst_repurchase',
+        product_id: billingConfig.products.once,
+        customer: { id: 'cst_repurchase', external_id: String(user.id) },
+      },
+    })
+
+    const refundedRes = await fetch(`${baseOrigin}${urlFor.post('receive_polar_webhook').url}`, {
+      method: 'POST',
+      headers: signPolarWebhookRequest(refundedBody, { webhookId: 'msg_first_refund_1' }),
+      body: refundedBody,
+    })
+    assert.equal(refundedRes.status, 202)
+    fakePostHog.events = []
+
+    const newPaidBody = JSON.stringify({
+      type: 'order.paid',
+      timestamp: repurchasedAt.toISO(),
+      data: {
+        id: 'ord_second_paid',
+        status: 'paid',
+        customer_id: 'cst_repurchase',
+        product_id: billingConfig.products.once,
+        customer: { id: 'cst_repurchase', external_id: String(user.id) },
+      },
+    })
+
+    const newPaidRes = await fetch(`${baseOrigin}${urlFor.post('receive_polar_webhook').url}`, {
+      method: 'POST',
+      headers: signPolarWebhookRequest(newPaidBody, { webhookId: 'msg_second_paid_1' }),
+      body: newPaidBody,
+    })
+
+    assert.equal(newPaidRes.status, 202)
+    assert.deepEqual(await newPaidRes.json(), { received: true, applied: true })
+
+    const entitlement = await UserEntitlement.forUser(user.id)
+    assert.equal(entitlement?.billingKind, BillingKind.LIFETIME)
+    assert.equal(entitlement?.status, EntitlementStatus.ACTIVE)
+    assert.equal(entitlement?.providerOrderId, 'ord_second_paid')
+    assert.equal(entitlement?.lastWebhookEventAt?.toSeconds(), repurchasedAt.toSeconds())
+    assert.isTrue(entitlement?.hasActivePro())
+    assert.isTrue(
+      fakePostHog.events.some(
+        (event) => event.event === 'plan_upgraded' && event.properties?.billing_kind === 'lifetime'
+      )
+    )
+  })
+
+  test('preserves active Annual Pro when out-of-order Lifetime order.refunded arrives before order.paid', async ({
+    assert,
+  }) => {
+    const fakePostHog = useFakePostHog()
+    const { user } = await signInTestUser(baseOrigin, 'annual-out-of-order-refund@example.com')
+    const seeded = await grantProAnnual(user)
+    seeded.providerSubscriptionId = 'sub_keep_active_annual'
+    await seeded.save()
+    fakePostHog.events = []
+
+    const paidAt = DateTime.utc(2026, 12, 12, 12, 0, 0)
+    const refundedAt = DateTime.utc(2026, 12, 12, 12, 5, 0)
+
+    const refundedBody = JSON.stringify({
+      type: 'order.refunded',
+      timestamp: refundedAt.toISO(),
+      data: {
+        id: 'ord_lifetime_refunded_early',
+        status: 'refunded',
+        customer_id: 'cst_annual_upgrade_refund',
+        product_id: billingConfig.products.once,
+        customer: { id: 'cst_annual_upgrade_refund', external_id: String(user.id) },
+      },
+    })
+
+    const refundedRes = await fetch(`${baseOrigin}${urlFor.post('receive_polar_webhook').url}`, {
+      method: 'POST',
+      headers: signPolarWebhookRequest(refundedBody, { webhookId: 'msg_annual_early_refund_1' }),
+      body: refundedBody,
+    })
+    assert.equal(refundedRes.status, 202)
+    assert.deepEqual(await refundedRes.json(), { received: true, applied: true })
+
+    const paidBody = JSON.stringify({
+      type: 'order.paid',
+      timestamp: paidAt.toISO(),
+      data: {
+        id: 'ord_lifetime_refunded_early',
+        status: 'paid',
+        customer_id: 'cst_annual_upgrade_refund',
+        product_id: billingConfig.products.once,
+        customer: { id: 'cst_annual_upgrade_refund', external_id: String(user.id) },
+      },
+    })
+
+    const delayedPaidRes = await fetch(`${baseOrigin}${urlFor.post('receive_polar_webhook').url}`, {
+      method: 'POST',
+      headers: signPolarWebhookRequest(paidBody, { webhookId: 'msg_annual_delayed_paid_1' }),
+      body: paidBody,
+    })
+
+    assert.equal(delayedPaidRes.status, 202)
+    assert.deepEqual(await delayedPaidRes.json(), { received: true, applied: false })
+
+    const entitlement = await UserEntitlement.forUser(user.id)
+    assert.equal(entitlement?.billingKind, BillingKind.ANNUAL)
+    assert.equal(entitlement?.status, EntitlementStatus.ACTIVE)
+    assert.equal(entitlement?.providerSubscriptionId, 'sub_keep_active_annual')
+    assert.equal(entitlement?.providerOrderId, 'ord_lifetime_refunded_early')
+    assert.isTrue(entitlement?.hasActivePro())
+    assert.isFalse(fakePostHog.events.some((event) => event.event === 'plan_revoked'))
+  })
+
+  test('ignores out-of-order order.refunded for non-Lifetime products without creating an entitlement', async ({
+    assert,
+  }) => {
+    const { user } = await signInTestUser(baseOrigin, 'refund-annual-order@example.com')
+
+    const refundedBody = JSON.stringify({
+      type: 'order.refunded',
+      timestamp: DateTime.utc(2026, 12, 12, 12, 5, 0).toISO(),
+      data: {
+        id: 'ord_annual_invoice_refund',
+        status: 'refunded',
+        customer_id: 'cst_annual_invoice',
+        product_id: billingConfig.products.annual,
+        customer: { id: 'cst_annual_invoice', external_id: String(user.id) },
+      },
+    })
+
+    const res = await fetch(`${baseOrigin}${urlFor.post('receive_polar_webhook').url}`, {
+      method: 'POST',
+      headers: signPolarWebhookRequest(refundedBody, { webhookId: 'msg_annual_order_refund_1' }),
+      body: refundedBody,
+    })
+
+    assert.equal(res.status, 202)
+    assert.deepEqual(await res.json(), { received: true, applied: false })
+    assert.isNull(await UserEntitlement.forUser(user.id))
+  })
+
+  test('applies a delayed Lifetime upgrade order.paid arriving after an Annual subscription.canceled', async ({
+    assert,
+  }) => {
+    const { user } = await signInTestUser(
+      baseOrigin,
+      'annual-cancel-before-lifetime-paid@example.com'
+    )
+    const seeded = await grantProAnnual(user)
+    seeded.providerSubscriptionId = 'sub_upgrade_cancel_first'
+    await seeded.save()
+
+    const paidAt = DateTime.utc(2026, 12, 12, 12, 0, 0)
+    const canceledAt = DateTime.utc(2026, 12, 12, 12, 0, 5)
+
+    const canceledBody = JSON.stringify({
+      type: 'subscription.canceled',
+      timestamp: canceledAt.toISO(),
+      data: {
+        id: 'sub_upgrade_cancel_first',
+        status: 'canceled',
+        customer_id: 'cst_upgrade_cancel_first',
+        product_id: billingConfig.products.annual,
+        current_period_end: DateTime.now().plus({ days: 30 }).toISO(),
+        cancel_at_period_end: true,
+        customer: { id: 'cst_upgrade_cancel_first', external_id: String(user.id) },
+      },
+    })
+
+    const canceledRes = await fetch(`${baseOrigin}${urlFor.post('receive_polar_webhook').url}`, {
+      method: 'POST',
+      headers: signPolarWebhookRequest(canceledBody, { webhookId: 'msg_upgrade_sub_cancel_1' }),
+      body: canceledBody,
+    })
+    assert.equal(canceledRes.status, 202)
+    assert.deepEqual(await canceledRes.json(), { received: true, applied: true })
+
+    const paidBody = JSON.stringify({
+      type: 'order.paid',
+      timestamp: paidAt.toISO(),
+      data: {
+        id: 'ord_lifetime_upgrade_delayed',
+        status: 'paid',
+        customer_id: 'cst_upgrade_cancel_first',
+        product_id: billingConfig.products.once,
+        customer: { id: 'cst_upgrade_cancel_first', external_id: String(user.id) },
+      },
+    })
+
+    const paidRes = await fetch(`${baseOrigin}${urlFor.post('receive_polar_webhook').url}`, {
+      method: 'POST',
+      headers: signPolarWebhookRequest(paidBody, { webhookId: 'msg_upgrade_order_paid_1' }),
+      body: paidBody,
+    })
+
+    assert.equal(paidRes.status, 202)
+    assert.deepEqual(await paidRes.json(), { received: true, applied: true })
+
+    const entitlement = await UserEntitlement.forUser(user.id)
+    assert.equal(entitlement?.billingKind, BillingKind.LIFETIME)
+    assert.equal(entitlement?.status, EntitlementStatus.ACTIVE)
+    assert.equal(entitlement?.providerOrderId, 'ord_lifetime_upgrade_delayed')
+    assert.equal(entitlement?.lastWebhookEventAt?.toSeconds(), paidAt.toSeconds())
+    assert.isTrue(entitlement?.hasActivePro())
+  })
+
+  test('allows delayed Annual subscription.revoked to apply after an out-of-order Lifetime order.refunded', async ({
+    assert,
+  }) => {
+    const { user } = await signInTestUser(
+      baseOrigin,
+      'annual-revoke-after-lifetime-refund@example.com'
+    )
+    const seeded = await grantProAnnual(user)
+    seeded.providerSubscriptionId = 'sub_revoke_after_tombstone'
+    seeded.lastWebhookEventAt = DateTime.utc(2026, 12, 12, 12, 0, 0)
+    await seeded.save()
+
+    const paidAt = DateTime.utc(2026, 12, 12, 12, 1, 0)
+    const revokedAt = DateTime.utc(2026, 12, 12, 12, 4, 0)
+    const refundedAt = DateTime.utc(2026, 12, 12, 12, 5, 0)
+
+    const refundedBody = JSON.stringify({
+      type: 'order.refunded',
+      timestamp: refundedAt.toISO(),
+      data: {
+        id: 'ord_tombstone_no_poison',
+        status: 'refunded',
+        customer_id: 'cst_no_poison',
+        product_id: billingConfig.products.once,
+        customer: { id: 'cst_no_poison', external_id: String(user.id) },
+      },
+    })
+
+    const refundedRes = await fetch(`${baseOrigin}${urlFor.post('receive_polar_webhook').url}`, {
+      method: 'POST',
+      headers: signPolarWebhookRequest(refundedBody, { webhookId: 'msg_tombstone_refund_1' }),
+      body: refundedBody,
+    })
+    assert.equal(refundedRes.status, 202)
+    assert.deepEqual(await refundedRes.json(), { received: true, applied: true })
+
+    const revokedBody = JSON.stringify({
+      type: 'subscription.revoked',
+      timestamp: revokedAt.toISO(),
+      data: {
+        id: 'sub_revoke_after_tombstone',
+        status: 'revoked',
+        customer_id: 'cst_no_poison',
+        product_id: billingConfig.products.annual,
+        current_period_end: DateTime.now().plus({ days: 20 }).toISO(),
+        cancel_at_period_end: false,
+        customer: { id: 'cst_no_poison', external_id: String(user.id) },
+      },
+    })
+
+    const revokedRes = await fetch(`${baseOrigin}${urlFor.post('receive_polar_webhook').url}`, {
+      method: 'POST',
+      headers: signPolarWebhookRequest(revokedBody, { webhookId: 'msg_delayed_sub_revoke_1' }),
+      body: revokedBody,
+    })
+    assert.equal(revokedRes.status, 202)
+    assert.deepEqual(await revokedRes.json(), { received: true, applied: true })
+
+    const paidBody = JSON.stringify({
+      type: 'order.paid',
+      timestamp: paidAt.toISO(),
+      data: {
+        id: 'ord_tombstone_no_poison',
+        status: 'paid',
+        customer_id: 'cst_no_poison',
+        product_id: billingConfig.products.once,
+        customer: { id: 'cst_no_poison', external_id: String(user.id) },
+      },
+    })
+
+    const delayedPaidRes = await fetch(`${baseOrigin}${urlFor.post('receive_polar_webhook').url}`, {
+      method: 'POST',
+      headers: signPolarWebhookRequest(paidBody, { webhookId: 'msg_delayed_tombstone_paid_1' }),
+      body: paidBody,
+    })
+    assert.equal(delayedPaidRes.status, 202)
+    assert.deepEqual(await delayedPaidRes.json(), { received: true, applied: false })
+
+    const entitlement = await UserEntitlement.forUser(user.id)
+    assert.equal(entitlement?.billingKind, BillingKind.ANNUAL)
+    assert.equal(entitlement?.status, EntitlementStatus.EXPIRED)
+    assert.equal(entitlement?.providerOrderId, 'ord_tombstone_no_poison')
+    assert.isFalse(entitlement?.hasActivePro())
+  })
+
+  test('records an out-of-order Lifetime order.refunded tombstone on an active Annual row after a newer subscription.updated', async ({
+    assert,
+  }) => {
+    const { user } = await signInTestUser(baseOrigin, 'annual-updated-before-refund@example.com')
+    const seeded = await grantProAnnual(user)
+    seeded.providerSubscriptionId = 'sub_newer_update'
+    seeded.lastWebhookEventAt = DateTime.utc(2026, 12, 12, 12, 5, 0)
+    await seeded.save()
+
+    const paidAt = DateTime.utc(2026, 12, 12, 12, 0, 0)
+    const refundedAt = DateTime.utc(2026, 12, 12, 12, 2, 0)
+
+    const refundedBody = JSON.stringify({
+      type: 'order.refunded',
+      timestamp: refundedAt.toISO(),
+      data: {
+        id: 'ord_refund_older_than_sub',
+        status: 'refunded',
+        customer_id: 'cst_older_than_sub',
+        product_id: billingConfig.products.once,
+        customer: { id: 'cst_older_than_sub', external_id: String(user.id) },
+      },
+    })
+
+    const refundedRes = await fetch(`${baseOrigin}${urlFor.post('receive_polar_webhook').url}`, {
+      method: 'POST',
+      headers: signPolarWebhookRequest(refundedBody, { webhookId: 'msg_older_refund_on_annual_1' }),
+      body: refundedBody,
+    })
+    assert.equal(refundedRes.status, 202)
+    assert.deepEqual(await refundedRes.json(), { received: true, applied: true })
+
+    const paidBody = JSON.stringify({
+      type: 'order.paid',
+      timestamp: paidAt.toISO(),
+      data: {
+        id: 'ord_refund_older_than_sub',
+        status: 'paid',
+        customer_id: 'cst_older_than_sub',
+        product_id: billingConfig.products.once,
+        customer: { id: 'cst_older_than_sub', external_id: String(user.id) },
+      },
+    })
+
+    const paidRes = await fetch(`${baseOrigin}${urlFor.post('receive_polar_webhook').url}`, {
+      method: 'POST',
+      headers: signPolarWebhookRequest(paidBody, { webhookId: 'msg_older_paid_on_annual_1' }),
+      body: paidBody,
+    })
+    assert.equal(paidRes.status, 202)
+    assert.deepEqual(await paidRes.json(), { received: true, applied: false })
+
+    const entitlement = await UserEntitlement.forUser(user.id)
+    assert.equal(entitlement?.billingKind, BillingKind.ANNUAL)
+    assert.equal(entitlement?.status, EntitlementStatus.ACTIVE)
+    assert.equal(entitlement?.providerOrderId, 'ord_refund_older_than_sub')
+    assert.isTrue(entitlement?.hasActivePro())
+  })
+
+  test('ignores delayed order.paid for an older order after a newer Lifetime order replaced providerOrderId', async ({
+    assert,
+  }) => {
+    const { user } = await signInTestUser(baseOrigin, 'multi-order-stale-paid@example.com')
+    const olderPaidAt = DateTime.utc(2026, 12, 12, 12, 0, 0)
+    const newerPaidAt = DateTime.utc(2026, 12, 12, 12, 10, 0)
+
+    const newerPaidBody = JSON.stringify({
+      type: 'order.paid',
+      timestamp: newerPaidAt.toISO(),
+      data: {
+        id: 'ord_newer_active',
+        status: 'paid',
+        customer_id: 'cst_multi_order',
+        product_id: billingConfig.products.once,
+        customer: { id: 'cst_multi_order', external_id: String(user.id) },
+      },
+    })
+
+    const newerRes = await fetch(`${baseOrigin}${urlFor.post('receive_polar_webhook').url}`, {
+      method: 'POST',
+      headers: signPolarWebhookRequest(newerPaidBody, { webhookId: 'msg_newer_paid_1' }),
+      body: newerPaidBody,
+    })
+    assert.equal(newerRes.status, 202)
+    assert.deepEqual(await newerRes.json(), { received: true, applied: true })
+
+    const olderPaidBody = JSON.stringify({
+      type: 'order.paid',
+      timestamp: olderPaidAt.toISO(),
+      data: {
+        id: 'ord_older_replaced',
+        status: 'paid',
+        customer_id: 'cst_multi_order',
+        product_id: billingConfig.products.once,
+        customer: { id: 'cst_multi_order', external_id: String(user.id) },
+      },
+    })
+
+    const olderRes = await fetch(`${baseOrigin}${urlFor.post('receive_polar_webhook').url}`, {
+      method: 'POST',
+      headers: signPolarWebhookRequest(olderPaidBody, { webhookId: 'msg_older_paid_1' }),
+      body: olderPaidBody,
+    })
+
+    assert.equal(olderRes.status, 202)
+    assert.deepEqual(await olderRes.json(), { received: true, applied: false })
+
+    const entitlement = await UserEntitlement.forUser(user.id)
+    assert.equal(entitlement?.providerOrderId, 'ord_newer_active')
+    assert.equal(entitlement?.lastWebhookEventAt?.toSeconds(), newerPaidAt.toSeconds())
+    assert.isTrue(entitlement?.hasActivePro())
+  })
+
+  test('ignores stale order.refunded for an older order after a newer refunded Lifetime order', async ({
+    assert,
+  }) => {
+    const { user } = await signInTestUser(baseOrigin, 'multi-order-stale-refund@example.com')
+    const olderRefundAt = DateTime.utc(2026, 12, 12, 12, 5, 0)
+    const newerRefundAt = DateTime.utc(2026, 12, 12, 12, 10, 0)
+
+    const newerRefundBody = JSON.stringify({
+      type: 'order.refunded',
+      timestamp: newerRefundAt.toISO(),
+      data: {
+        id: 'ord_newer_refunded',
+        status: 'refunded',
+        customer_id: 'cst_multi_refund',
+        product_id: billingConfig.products.once,
+        customer: { id: 'cst_multi_refund', external_id: String(user.id) },
+      },
+    })
+
+    const newerRes = await fetch(`${baseOrigin}${urlFor.post('receive_polar_webhook').url}`, {
+      method: 'POST',
+      headers: signPolarWebhookRequest(newerRefundBody, { webhookId: 'msg_newer_refund_1' }),
+      body: newerRefundBody,
+    })
+    assert.equal(newerRes.status, 202)
+    assert.deepEqual(await newerRes.json(), { received: true, applied: true })
+
+    const olderRefundBody = JSON.stringify({
+      type: 'order.refunded',
+      timestamp: olderRefundAt.toISO(),
+      data: {
+        id: 'ord_older_refunded',
+        status: 'refunded',
+        customer_id: 'cst_multi_refund',
+        product_id: billingConfig.products.once,
+        customer: { id: 'cst_multi_refund', external_id: String(user.id) },
+      },
+    })
+
+    const olderRes = await fetch(`${baseOrigin}${urlFor.post('receive_polar_webhook').url}`, {
+      method: 'POST',
+      headers: signPolarWebhookRequest(olderRefundBody, { webhookId: 'msg_older_refund_1' }),
+      body: olderRefundBody,
+    })
+
+    assert.equal(olderRes.status, 202)
+    assert.deepEqual(await olderRes.json(), { received: true, applied: false })
+
+    const entitlement = await UserEntitlement.forUser(user.id)
+    assert.equal(entitlement?.providerOrderId, 'ord_newer_refunded')
+    assert.equal(entitlement?.status, EntitlementStatus.EXPIRED)
+    assert.equal(entitlement?.lastWebhookEventAt?.toSeconds(), newerRefundAt.toSeconds())
+  })
+
+  test('protects active Lifetime Pro when order.refunded arrives for a different Lifetime order', async ({
+    assert,
+  }) => {
+    const { user } = await signInTestUser(baseOrigin, 'protect-active-lifetime-order@example.com')
+    const seeded = await grantProLifetime(user)
+    seeded.providerOrderId = 'ord_active_lifetime'
+    await seeded.save()
+
+    const otherRefundBody = JSON.stringify({
+      type: 'order.refunded',
+      timestamp: DateTime.utc(2026, 12, 12, 12, 10, 0).toISO(),
+      data: {
+        id: 'ord_unrelated_lifetime',
+        status: 'refunded',
+        customer_id: 'cst_active_lifetime',
+        product_id: billingConfig.products.once,
+        customer: { id: 'cst_active_lifetime', external_id: String(user.id) },
+      },
+    })
+
+    const res = await fetch(`${baseOrigin}${urlFor.post('receive_polar_webhook').url}`, {
+      method: 'POST',
+      headers: signPolarWebhookRequest(otherRefundBody, { webhookId: 'msg_other_order_refund_1' }),
+      body: otherRefundBody,
+    })
+
+    assert.equal(res.status, 202)
+    assert.deepEqual(await res.json(), { received: true, applied: false })
+
+    const entitlement = await UserEntitlement.forUser(user.id)
+    assert.equal(entitlement?.billingKind, BillingKind.LIFETIME)
+    assert.equal(entitlement?.status, EntitlementStatus.ACTIVE)
+    assert.equal(entitlement?.providerOrderId, 'ord_active_lifetime')
+    assert.isTrue(entitlement?.hasActivePro())
+  })
 })
