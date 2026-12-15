@@ -29,10 +29,6 @@ export type DigitalPdfPageSpec = {
   orientation: 'portrait' | 'landscape'
 }
 
-export function getDigitalPdfFilename(layout: DigitalPdfLayout): string {
-  return DIGITAL_PDF_FILENAMES[layout]
-}
-
 export function getDigitalPdfPageSpecs(layout: DigitalPdfLayout): DigitalPdfPageSpec[] {
   if (layout === 'pages') {
     return PAGE_IDS.map((pageId) => ({
@@ -214,5 +210,5 @@ export async function exportDigitalZinePdf(
     }
   }
 
-  pdf.save(options.filename ?? getDigitalPdfFilename(layout))
+  pdf.save(options.filename ?? DIGITAL_PDF_FILENAMES[layout])
 }
