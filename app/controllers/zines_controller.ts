@@ -142,7 +142,7 @@ export default class ZinesController {
           try {
             await drive.use().delete(keyToClean)
           } catch (error) {
-            logger.error({ err: error }, 'failed to rollback zine cover upload')
+            logger.error({ err: error, key: keyToClean }, 'failed to rollback zine cover upload')
           }
         })
       }
@@ -280,7 +280,7 @@ export default class ZinesController {
           try {
             await drive.use().delete(keyToClean)
           } catch (error) {
-            logger.error({ err: error }, 'failed to rollback zine cover update')
+            logger.error({ err: error, key: keyToClean }, 'failed to rollback zine cover update')
           }
         })
       }
@@ -334,7 +334,7 @@ export default class ZinesController {
           try {
             await drive.use().delete(previousCoverKey)
           } catch (error) {
-            logger.error({ err: error }, 'failed to delete old zine cover')
+            logger.error({ err: error, key: previousCoverKey }, 'failed to delete old zine cover')
           }
         })
       }
@@ -386,7 +386,7 @@ export default class ZinesController {
             try {
               await disk.delete(key)
             } catch (error) {
-              logger.error({ err: error }, 'failed to delete zine cover after destroy')
+              logger.error({ err: error, key }, 'failed to delete zine cover after destroy')
             }
           }
         })
