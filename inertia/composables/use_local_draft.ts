@@ -30,6 +30,7 @@ export function useLocalDraft(pendingText: () => TextEdit | undefined) {
   let queued = false
   let writing: Promise<void> | undefined
   let disposed = false
+  let reportedWriteError = false
 
   onBeforeUnmount(() => {
     disposed = true
@@ -72,6 +73,7 @@ export function useLocalDraft(pendingText: () => TextEdit | undefined) {
           next === images ? undefined : next
         )
         images = next
+        reportedWriteError = false
         if (queued) continue
         dirty.value = false
         status.value = snapshot ? 'saved' : 'idle'
@@ -80,7 +82,10 @@ export function useLocalDraft(pendingText: () => TextEdit | undefined) {
           status.value = 'conflict'
           return
         }
-        trackZineException(error, { error_source: 'local_draft_write' })
+        if (!reportedWriteError) {
+          reportedWriteError = true
+          trackZineException(error, { error_source: 'local_draft_write' })
+        }
         if (!queued) status.value = 'error'
       } finally {
         release?.()

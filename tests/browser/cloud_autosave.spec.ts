@@ -10,6 +10,7 @@ import {
   seedDraftZinesForUser,
 } from '#tests/helpers/entitlement_fixtures'
 import { openSavedDraft, openFailedDraft } from '#tests/helpers/cloud_editor'
+import { captureBrowserAnalytics } from '#tests/helpers/browser_analytics'
 import { useFakeGoogleOAuth } from '#tests/helpers/fake_google_oauth'
 import { inspectFanzineArchive } from '#tests/helpers/fanzine_inspect'
 import { PRO_MAX_ASSET_BYTES_PER_USER } from '#values/zine_limits'
@@ -380,5 +381,122 @@ test.group('Cloud autosave recovery', (group) => {
     await page.assertNotExists(page.getByTestId('local-save-status'))
     await page.assertVisible(page.getByRole('link', { name: 'Manage storage', exact: true }))
     await page.assertNotExists(page.getByRole('link', { name: 'Upgrade to Pro', exact: true }))
+  })
+
+  test('reports cloud save HTTP 500 exceptions without leaking response content', async (ctx) => {
+    const { events, received } = await captureBrowserAnalytics(ctx.browserContext)
+    const { page, title, status } = await openSavedDraft(ctx)
+    events.length = 0
+
+    await page.route(
+      '**/zines/*',
+      async (route) => {
+        if (route.request().method() !== 'PATCH') return route.continue()
+        await route.fulfill({
+          status: 500,
+          contentType: 'application/json',
+          body: JSON.stringify({ message: 'sensitive-backend-detail' }),
+        })
+      },
+      { times: 1 }
+    )
+
+    await title.fill('Triggers server error')
+    await title.press('Control+s')
+    await page.assertText(status, 'Save failed')
+
+    const failed = await received('zine_cloud_save_failed')
+    ctx.assert.equal(failed.mode, 'manual')
+    ctx.assert.equal(failed.reason, 'other')
+
+    const exception = await received('$exception')
+    ctx.assert.equal(exception.error_source, 'cloud_save')
+    ctx.assert.equal(exception.mode, 'manual')
+    ctx.assert.equal(exception.status_code, 500)
+    ctx.assert.equal(exception.resource, 'drafts')
+    ctx.assert.notInclude(JSON.stringify(exception), 'sensitive-backend-detail')
+  })
+
+  test('skips client exceptions when a cloud copy hits the draft quota', async ({
+    visit,
+    route,
+    browserContext,
+    assert,
+  }) => {
+    const { events, received } = await captureBrowserAnalytics(browserContext)
+    const user = await UserFactory.create()
+    await seedDraftZinesForUser(user, 10)
+    await browserContext.loginAs(user)
+    const page = await visit(route('localized.zines.index', { locale: 'en' }))
+    await page.setViewportSize({ width: 1280, height: 800 })
+    await page
+      .getByRole('heading', { name: 'Seeded Zine #10', exact: true })
+      .getByRole('link')
+      .click()
+    await page.assertText(page.getByTestId('cloud-save-status'), 'Saved')
+    events.length = 0
+
+    await page.getByTestId('editor-file-menu').click()
+    await page.getByRole('menuitem', { name: 'Save as new copy', exact: true }).click()
+    await page.assertVisible(
+      page.getByRole('status').filter({ hasText: 'Cloud copy · Draft limit reached' })
+    )
+
+    const failed = await received('zine_cloud_save_failed')
+    const quota = await received('quota_reached')
+    assert.equal(failed.reason, 'quota')
+    assert.equal(quota.quota, 'drafts')
+    assert.lengthOf(
+      events.filter((item) => item.event === '$exception'),
+      0
+    )
+  })
+
+  test('skips client exceptions on a cloud save version conflict', async ({
+    visit,
+    route,
+    browserContext,
+    assert,
+  }) => {
+    // @ts-ignore
+    using fakeDisk = drive.fake('fs')
+    const { events, received } = await captureBrowserAnalytics(browserContext)
+    const user = await UserFactory.create()
+    await seedDraftZinesForUser(user, 1)
+    await browserContext.loginAs(user)
+    const library = route('localized.zines.index', { locale: 'en' })
+    const page = await visit(library)
+    await page.setViewportSize({ width: 1280, height: 800 })
+    const other = await visit(library)
+    await other.setViewportSize({ width: 1280, height: 800 })
+
+    await page
+      .getByRole('heading', { name: 'Seeded Zine #1', exact: true })
+      .getByRole('link')
+      .click()
+    await page.assertText(page.getByTestId('cloud-save-status'), 'Saved')
+    await other
+      .getByRole('heading', { name: 'Seeded Zine #1', exact: true })
+      .getByRole('link')
+      .click()
+    const otherTitle = other.getByTestId('editor-title-input')
+    await otherTitle.fill('Newer version')
+    await otherTitle.press('Control+s')
+    await other.assertText(other.getByTestId('cloud-save-status'), 'Saved')
+    events.length = 0
+
+    const title = page.getByTestId('editor-title-input')
+    await title.fill('Stale tab edit')
+    await title.press('Control+s')
+    await page.assertVisible(
+      page.getByRole('button', { name: 'Save my edits as a copy', exact: true })
+    )
+
+    const failed = await received('zine_cloud_save_failed')
+    assert.equal(failed.reason, 'conflict')
+    assert.lengthOf(
+      events.filter((item) => item.event === '$exception'),
+      0
+    )
   })
 })

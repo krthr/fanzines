@@ -71,6 +71,10 @@ export function useFakeGoogleOAuth(
             hasError() {
               return Boolean(options.hasError)
             },
+            getError() {
+              if (options.accessDenied) return 'access_denied'
+              return options.hasError ? 'server_error' : null
+            },
             async user() {
               return fakeUser
             },
