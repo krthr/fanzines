@@ -5,6 +5,7 @@ import { useZineAnalytics } from '~/composables/use_zine_analytics'
 import { useZineEditorView } from '~/composables/use_zine_editor_view'
 import {
   clearActiveReplaceUndo,
+  retainSnapshotObjectUrls,
   setActiveReplaceUndoCleanup,
   useZineStore,
   type ZineSnapshot,
@@ -315,10 +316,13 @@ export function useFanzineFile() {
 
     isExportingFile.value = true
     const startedAt = performance.now()
+    let releaseImages: (() => void) | undefined
 
     try {
       const onSaved = beforeExportHook?.()
-      const result = await exportZineToFanzineFile(state.value, {
+      const snapshot = { ...state.value, ...captureSnapshot() }
+      releaseImages = retainSnapshotObjectUrls(snapshot)
+      const result = await exportZineToFanzineFile(snapshot, {
         locale: locale.value,
         beforeDiscard: options.beforeDiscard,
       })
@@ -363,6 +367,7 @@ export function useFanzineFile() {
 
       return false
     } finally {
+      releaseImages?.()
       isExportingFile.value = false
     }
   }

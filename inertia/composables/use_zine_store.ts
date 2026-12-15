@@ -23,7 +23,11 @@ import type { HydratedZineDocument } from '~/types/fanzine_file'
 import { decodeHeic, isHeicFile } from '~/utils/heic'
 import { DEFAULT_TEXT_FONT } from '~/utils/zine_fonts'
 import { isDarkBackgroundColor, isDefaultPageStyle } from '~/utils/page_background'
-import { clearCachedHtmlImages, forgetCachedHtmlImage } from '~/utils/zine_image_cache'
+import {
+  clearCachedHtmlImages,
+  forgetCachedHtmlImage,
+  rewriteCachedImageUrls,
+} from '~/utils/zine_image_cache'
 import { rewriteElementsImageSrcs } from '~/utils/cloud_asset_urls'
 import { PAGE_H, PAGE_W } from '~/utils/zine_layout'
 import { DEFAULT_STROKE_WIDTH, createShapeDraft, hasPaint } from '~/utils/zine_shapes'
@@ -277,10 +281,15 @@ async function prepareImageFile(file: File) {
   const width = image instanceof HTMLImageElement ? image.naturalWidth : image.width
   const height = image instanceof HTMLImageElement ? image.naturalHeight : image.height
   const scale = Math.min(1, MAX_IMAGE_LONG_EDGE / Math.max(width, height))
-  if (original && !heic && scale === 1) return original
 
   const canvas = document.createElement('canvas')
   try {
+    if (original && !heic && scale === 1) {
+      // The selected file may move or the picker's permission may expire before export.
+      const copy = new Blob([await file.arrayBuffer()], { type: file.type })
+      return { src: URL.createObjectURL(copy), image: original.image }
+    }
+
     canvas.width = Math.max(1, Math.round(width * scale))
     canvas.height = Math.max(1, Math.round(height * scale))
     const context = canvas.getContext('2d')
@@ -695,6 +704,7 @@ export function useZineStore() {
 
   function rewriteImageSrcs(transform: (src: string) => string) {
     const replacedSrcs = rewriteElementsImageSrcs(state.value.elements, transform)
+    rewriteCachedImageUrls(transform)
     for (const oldSrc of replacedSrcs) {
       const stillUsed = Object.values(state.value.elements).some(
         (element) => getElementImageSrc(element) === oldSrc

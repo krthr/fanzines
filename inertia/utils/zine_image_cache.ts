@@ -1,7 +1,10 @@
 import type { Data } from '@generated/data'
+import { rewriteSyncedAssetUrls } from './cloud_asset_urls.js'
 import { clearFilteredImages, forgetFilteredImages } from './image_filters.js'
+import { fetchWithoutTracing } from './zine_analytics_client.js'
 
-const imageCache = new Map<string, Promise<HTMLImageElement>>()
+type CachedImage = { image: Promise<HTMLImageElement>; original?: Promise<Blob | null> }
+const imageCache = new Map<string, CachedImage>()
 
 // The document, undo history and save-as-copy logic always use stable app paths.
 // Temporary links only live alongside the current document's decoded images.
@@ -17,26 +20,34 @@ export function setSignedImageUrls(
   }
 }
 
-export async function fetchZineImage(src: string, signal?: AbortSignal) {
+export function rewriteCachedImageUrls(transform: (src: string) => string) {
+  // Save as new copy changes the owning draft path but keeps the same asset hashes.
+  rewriteSyncedAssetUrls(signedUrls, transform)
+  rewriteSyncedAssetUrls(imageCache, transform)
+}
+
+export async function readZineImage(src: string, signal?: AbortSignal): Promise<Blob | null> {
+  signal?.throwIfAborted()
+  const original = imageCache.get(src)?.original
+  if (original) return original
+
   const signed = signedUrls.get(src)
   if (signed) {
     try {
-      const response = await fetch(signed, { credentials: 'omit', signal })
-      if (response.ok) return response
+      const response = await fetchWithoutTracing(signed, { credentials: 'same-origin', signal })
+      if (response.ok) return await response.blob()
     } catch (error) {
       // Expired R2 URLs can fail CORS before the browser exposes the 403.
       if (signal?.aborted) throw error
     }
     if (signedUrls.get(src) === signed) signedUrls.delete(src)
   }
-  return fetch(src, { credentials: 'same-origin', signal })
+  const response = await fetchWithoutTracing(src, { credentials: 'same-origin', signal })
+  return response.ok ? response.blob() : null
 }
 
-export function loadCachedHtmlImage(src: string): Promise<HTMLImageElement> {
-  const cached = imageCache.get(src)
-  if (cached) return cached
-
-  const promise = new Promise<HTMLImageElement>((resolve, reject) => {
+function loadImage(src: string): Promise<HTMLImageElement> {
+  return new Promise<HTMLImageElement>((resolve, reject) => {
     if (typeof window === 'undefined') {
       reject(new Error('Images can only be loaded in the browser.'))
       return
@@ -54,14 +65,37 @@ export function loadCachedHtmlImage(src: string): Promise<HTMLImageElement> {
         image.src = src
         return
       }
-      if (imageCache.get(src) === promise) imageCache.delete(src)
       reject(new Error('An image of the zine could not be loaded.'))
     }
     image.src = signed ?? src
   })
+}
 
-  imageCache.set(src, promise)
-  return promise
+async function loadDraftImage(blob: Blob | null) {
+  if (!blob) throw new Error('An image of the zine could not be loaded.')
+  const url = URL.createObjectURL(blob)
+  try {
+    return await loadImage(url)
+  } finally {
+    URL.revokeObjectURL(url)
+  }
+}
+
+export function loadCachedHtmlImage(src: string): Promise<HTMLImageElement> {
+  const cached = imageCache.get(src)
+  if (cached) return cached.image
+
+  // Share the original bytes with editable exports, even while the draft is loading.
+  const original = src.startsWith('/zines/') ? readZineImage(src) : undefined
+  const image = (original ? original.then(loadDraftImage) : loadImage(src)).catch((error) => {
+    // The draft may have been copied while the request was in flight.
+    for (const [key, entry] of imageCache) {
+      if (entry.image === image) imageCache.delete(key)
+    }
+    throw error
+  })
+  imageCache.set(src, { image, original })
+  return image
 }
 
 export function forgetCachedHtmlImage(src: string) {

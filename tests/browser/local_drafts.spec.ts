@@ -209,6 +209,58 @@ test.group('Local draft recovery', (group) => {
     await page.assertInputValue(page.getByTestId('editor-title-input'), 'Still here')
   })
 
+  test('keeps the guest photo when Undo is pressed while preparing Google sign-in', async ({
+    visit,
+    route,
+    assert,
+  }) => {
+    // @ts-expect-error The binding disposes the fake disk at the end of the test.
+    using fakeDisk = drive.fake('fs')
+    useFakeGoogleOAuth()
+    const page = await visit(`${route('localized.editor', { locale: 'en' })}?template=photo-zine`)
+    await page.setViewportSize({ width: 1440, height: 900 })
+    await page.assertVisible(page.getByText('8 of 8 pages', { exact: true }))
+    await page.getByTestId('page-tile-p1').click()
+    await page
+      .getByTestId('image-file-input')
+      .setInputFiles(app.makePath('tests/fixtures/blue-600x300.png'))
+    await page.assertVisible(page.getByText('blue-600x300.png', { exact: true }))
+    await page.assertText(page.getByTestId('local-save-status'), 'Saved in this browser')
+
+    // Hold the cover request before the packer reaches the uploaded photo on page 1.
+    const cover = '**/images/templates/photo-sunlit.webp'
+    const resume = Promise.withResolvers<void>()
+    await page.route(
+      cover,
+      async (request) => {
+        await resume.promise
+        await request.continue()
+      },
+      { times: 1 }
+    )
+    try {
+      await Promise.all([
+        page.waitForRequest(cover, { timeout: 10000 }),
+        page.getByTestId('editor-cloud-save-btn').click(),
+      ])
+      await page.keyboard.press('Control+z')
+      await page.assertVisible(page.getByText('blue-600x300.png', { exact: true }))
+    } finally {
+      resume.resolve()
+    }
+
+    await page.assertPathMatches(/^\/en\/zines\/\d+\/edit$/)
+    await page.assertText(page.getByTestId('cloud-save-status'), 'Saved')
+    await page.getByTestId('editor-file-menu').click()
+    const [download] = await Promise.all([
+      page.waitForEvent('download', { timeout: 10000 }),
+      page.getByRole('menuitem', { name: 'Save .fanzine', exact: true }).click(),
+    ])
+    const archive = inspectFanzineArchive(await download.path())
+    assert.include(JSON.stringify(archive.document.pages[1]), 'blue-600x300.png')
+    assert.isTrue(archive.allHashesValid)
+  })
+
   test('keeps the editor open when a sign-in handoff cannot be stored', async ({
     visit,
     route,
