@@ -114,7 +114,12 @@ export async function renderSheetBlob(state: ZineState, options: RenderSheetOpti
   const canvas = await renderSheetCanvas(state, options)
   if (!canvas) return null
 
-  return new Promise<Blob | null>((resolve) => {
-    canvas.toBlob(resolve, 'image/png')
-  })
+  try {
+    return await new Promise<Blob | null>((resolve) => {
+      canvas.toBlob(resolve, 'image/png')
+    })
+  } finally {
+    canvas.width = 0
+    canvas.height = 0
+  }
 }

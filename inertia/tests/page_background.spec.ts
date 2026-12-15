@@ -164,6 +164,45 @@ test.group('pageBackground', (group) => {
     }
   })
 
+  test('releases the allocated canvas when 2D context is unavailable', ({ assert }) => {
+    const originalDocument = globalThis.document
+    const createdCanvases: Array<{ width: number; height: number }> = []
+
+    const doc = {
+      createElement(tag: string) {
+        if (tag !== 'canvas') throw new Error(`Unexpected tag: ${tag}`)
+        const record = {
+          width: 0,
+          height: 0,
+          getContext() {
+            return null
+          },
+        }
+        createdCanvases.push(record)
+        return record
+      },
+    }
+
+    try {
+      Object.defineProperty(globalThis, 'document', {
+        value: doc,
+        configurable: true,
+        writable: true,
+      })
+
+      assert.isNull(getPageTextureCanvas('paper-grain'))
+      assert.lengthOf(createdCanvases, 1)
+      assert.equal(createdCanvases[0]!.width, 0)
+      assert.equal(createdCanvases[0]!.height, 0)
+    } finally {
+      Object.defineProperty(globalThis, 'document', {
+        value: originalDocument,
+        configurable: true,
+        writable: true,
+      })
+    }
+  })
+
   test('resolves every texture name and paper color name in the default locale', ({ assert }) => {
     const { localeName, pageBackground } = DEFAULT_LOCALE
 
