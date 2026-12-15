@@ -1,6 +1,9 @@
+import { once } from 'node:events'
+import { createConnection } from 'node:net'
 import { test } from '@japa/runner'
 import env from '#start/env'
 import posthogConfig from '#config/posthog'
+import { useFakePostHog } from '#tests/helpers/fake_posthog'
 
 test.group('PostHog reverse proxy middleware', (group) => {
   const baseUrl = `http://${env.get('HOST')}:${env.get('PORT')}`
@@ -282,6 +285,44 @@ test.group('PostHog reverse proxy middleware', (group) => {
 
     assert.equal(res.status, 502)
     assert.exists(observedSignal)
+  })
+
+  test('ignores client-aborted POST requests without calling upstream or reporting exceptions', async ({
+    assert,
+  }) => {
+    const fakePostHog = useFakePostHog()
+    posthogConfig.projectToken = 'phc_test'
+    posthogConfig.host = 'https://us.i.posthog.com'
+    posthogConfig.assetsHost = 'https://us-assets.i.posthog.com'
+
+    let upstreamCalls = 0
+    globalThis.fetch = async () => {
+      upstreamCalls += 1
+      return new Response('ok', { status: 200 })
+    }
+
+    const socket = createConnection({
+      host: env.get('HOST'),
+      port: env.get('PORT'),
+    })
+    await once(socket, 'connect')
+
+    socket.resume()
+    socket.end(
+      'POST /ingest/e/ HTTP/1.1\r\n' +
+        `Host: ${env.get('HOST')}:${env.get('PORT')}\r\n` +
+        'Content-Type: application/json\r\n' +
+        'Content-Length: 200\r\n' +
+        '\r\n' +
+        '{"partial":true'
+    )
+    await once(socket, 'close')
+
+    const followUp = await originalFetch(`${baseUrl}/ingest/flags/?v=2`)
+
+    assert.equal(followUp.status, 200)
+    assert.equal(upstreamCalls, 1)
+    assert.lengthOf(fakePostHog.exceptions, 0)
   })
 
   test('shares /ingest proxy path and uiHost in Inertia page props when PostHog is configured', async ({

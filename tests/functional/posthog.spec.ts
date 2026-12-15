@@ -219,4 +219,110 @@ test.group('PostHog server context and error reporting', (group) => {
       sessionId: 'otel-session-456',
     })
   })
+
+  test('renders fallback HTML for 404 when ctx.inertia is undefined and status pages are enabled', async ({
+    assert,
+  }) => {
+    class ProductionHttpExceptionHandler extends HttpExceptionHandler {
+      protected debug = false
+      protected renderStatusPages = true
+    }
+
+    const req = new IncomingMessage(new Socket())
+    req.url = '/missing'
+    req.method = 'GET'
+    req.headers.accept = 'text/html'
+    const ctx = await testUtils.createHttpContext({ req })
+
+    const handler = new ProductionHttpExceptionHandler()
+    await handler.handle(new Exception('Missing page', { status: 404 }), ctx)
+
+    assert.equal(ctx.response.getStatus(), 404)
+    assert.equal(ctx.response.getHeader('x-robots-tag'), 'noindex, nofollow')
+    assert.equal(ctx.response.getBody(), '<p>Not Found</p>')
+  })
+
+  test(
+    'renders fallback HTML for {status} errors when ctx.inertia is undefined and status pages are enabled'
+  )
+    .with([
+      { status: 500, expectedBody: '<p>Internal Server Error</p>' },
+      { status: 503, expectedBody: '<p>Service Unavailable</p>' },
+    ])
+    .run(async ({ assert }, { status, expectedBody }) => {
+      class ProductionHttpExceptionHandler extends HttpExceptionHandler {
+        protected debug = false
+        protected renderStatusPages = true
+      }
+
+      const req = new IncomingMessage(new Socket())
+      req.url = '/ingest/e/'
+      req.method = 'POST'
+      req.headers.accept = '*/*'
+      const ctx = await testUtils.createHttpContext({ req })
+
+      const handler = new ProductionHttpExceptionHandler()
+      await handler.handle(new Exception('Server error', { status }), ctx)
+
+      assert.equal(ctx.response.getStatus(), status)
+      assert.equal(ctx.response.getHeader('x-robots-tag'), 'noindex, nofollow')
+      assert.equal(ctx.response.getBody(), expectedBody)
+    })
+
+  test('skips reporting and handles client-aborted errors without crashing', async ({ assert }) => {
+    const fakePostHog = useFakePostHog()
+    const req = new IncomingMessage(new Socket())
+    req.url = '/ingest/e/'
+    req.method = 'POST'
+    const ctx = await testUtils.createHttpContext({ req })
+
+    const handler = new HttpExceptionHandler()
+    const aborted = Object.assign(new Error('aborted'), { code: 'ECONNRESET' })
+
+    await handler.report(aborted, ctx)
+    await handler.handle(aborted, ctx)
+
+    assert.lengthOf(fakePostHog.exceptions, 0)
+    assert.equal(ctx.response.getStatus(), 499)
+  })
+
+  test('skips reporting stream premature close errors when the client socket is destroyed', async ({
+    assert,
+  }) => {
+    const fakePostHog = useFakePostHog()
+    const req = new IncomingMessage(new Socket())
+    req.url = '/ingest/e/'
+    req.method = 'POST'
+    const ctx = await testUtils.createHttpContext({ req })
+    ctx.request.request.destroy()
+
+    const handler = new HttpExceptionHandler()
+    const prematureClose = Object.assign(new Error('Premature close'), {
+      code: 'ERR_STREAM_PREMATURE_CLOSE',
+    })
+
+    await handler.report(prematureClose, ctx)
+    await handler.handle(prematureClose, ctx)
+
+    assert.lengthOf(fakePostHog.exceptions, 0)
+    assert.equal(ctx.response.getStatus(), 499)
+  })
+
+  test('still reports non-aborted ECONNRESET errors when the client connection is healthy', async ({
+    assert,
+  }) => {
+    const fakePostHog = useFakePostHog()
+    const req = new IncomingMessage(new Socket())
+    req.url = '/zines'
+    req.method = 'POST'
+    const ctx = await testUtils.createHttpContext({ req })
+
+    const handler = new HttpExceptionHandler()
+    const upstreamReset = Object.assign(new Error('read ECONNRESET'), { code: 'ECONNRESET' })
+
+    await handler.report(upstreamReset, ctx)
+
+    assert.lengthOf(fakePostHog.exceptions, 1)
+    assert.equal(fakePostHog.exceptions[0].error, upstreamReset)
+  })
 })
