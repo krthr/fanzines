@@ -1,5 +1,6 @@
 import { computed, onBeforeUnmount, ref } from 'vue'
 import { usePage } from '@inertiajs/vue3'
+import { useZineAnalytics } from '~/composables/use_zine_analytics'
 import { retainSnapshotObjectUrls, useZineStore } from '~/composables/use_zine_store'
 import { draftOwner, canAccessDraft } from '~/utils/draft_session'
 import { ensureZineFontsLoaded } from '~/utils/zine_fonts'
@@ -19,6 +20,7 @@ export function useLocalDraft(pendingText: () => TextEdit | undefined) {
   const page = usePage()
   const owner = draftOwner(page.props.user?.id)
   const { state, hasDraft, captureSnapshot, restoreSnapshot } = useZineStore()
+  const { trackZineException } = useZineAnalytics()
   const status = ref<LocalStatus>('idle')
   const dirty = ref(false)
   const active = ref(false)
@@ -45,9 +47,10 @@ export function useLocalDraft(pendingText: () => TextEdit | undefined) {
       restoreSnapshot(record.snapshot)
       void ensureZineFontsLoaded(Object.values(state.value.elements))
       status.value = 'saved'
-    } catch {
+    } catch (error) {
       // A failed read is not proof of an empty slot. Never write over it.
       status.value = 'unavailable'
+      trackZineException(error, { error_source: 'local_draft_recover' })
     }
   }
 
@@ -77,6 +80,7 @@ export function useLocalDraft(pendingText: () => TextEdit | undefined) {
           status.value = 'conflict'
           return
         }
+        trackZineException(error, { error_source: 'local_draft_write' })
         if (!queued) status.value = 'error'
       } finally {
         release?.()

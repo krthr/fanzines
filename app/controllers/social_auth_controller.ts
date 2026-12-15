@@ -1,4 +1,5 @@
 import app from '@adonisjs/core/services/app'
+import logger from '@adonisjs/core/services/logger'
 import type { HttpContext } from '@adonisjs/core/http'
 import i18nManager from '@adonisjs/i18n/services/main'
 import { urlFor } from '@adonisjs/core/services/url_builder'
@@ -91,6 +92,7 @@ export default class SocialAuthController {
     const social = ally.use(provider)
 
     if (social.accessDenied()) {
+      logger.info({ provider }, 'Social sign-in cancelled by user')
       session.flash('error', activeI18n.t('auth.errors.accessDenied'))
       return response
         .redirect()
@@ -99,6 +101,7 @@ export default class SocialAuthController {
     }
 
     if (social.stateMisMatch()) {
+      logger.warn({ provider }, 'Social sign-in rejected due to OAuth state mismatch')
       session.flash('error', activeI18n.t('auth.errors.stateMismatch'))
       return response
         .redirect()
@@ -107,6 +110,10 @@ export default class SocialAuthController {
     }
 
     if (social.hasError()) {
+      logger.warn(
+        { provider, providerError: social.getError() },
+        'Social sign-in failed with OAuth provider error'
+      )
       session.flash('error', activeI18n.t('auth.errors.providerError'))
       return response
         .redirect()
@@ -175,6 +182,7 @@ export default class SocialAuthController {
       }
 
       case 'email_unverified':
+        logger.warn({ provider }, 'Social sign-in rejected due to unverified email')
         session.flash('error', activeI18n.t('auth.errors.unverifiedEmail'))
         return response
           .redirect()
@@ -182,6 +190,7 @@ export default class SocialAuthController {
           .toRoute(...loginTarget)
 
       case 'link_required':
+        logger.warn({ provider }, 'Social sign-in rejected due to unlinked existing account')
         session.flash('error', activeI18n.t('auth.errors.emailCollision'))
         return response
           .redirect()

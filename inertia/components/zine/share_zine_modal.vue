@@ -29,7 +29,7 @@ const {
 const { t } = useI18n()
 const toast = useZineToast()
 const page = usePage()
-const { trackZineEvent } = useZineAnalytics()
+const { trackZineEvent, trackZineException } = useZineAnalytics()
 
 const titleInput = ref('')
 const descriptionInput = ref('')
@@ -111,7 +111,11 @@ async function handlePublish() {
     toast.add({
       title: wasLive ? t('zines.share.updatedToast') : t('zines.share.publishedToast'),
     })
-  } catch {
+  } catch (error) {
+    trackZineException(error, {
+      error_source: 'zine_publish',
+      was_live: isLive.value,
+    })
     errorMessage.value = t('zines.share.publishFailed')
   } finally {
     isPublishing.value = false
@@ -138,7 +142,10 @@ async function handleUnpublish() {
     const json = (await response.json()) as { data: Data.ZinePublication }
     setPublication(json.data)
     toast.add({ title: t('zines.share.unpublishedToast') })
-  } catch {
+  } catch (error) {
+    trackZineException(error, {
+      error_source: 'zine_unpublish',
+    })
     errorMessage.value = t('zines.share.unpublishFailed')
   } finally {
     isUnpublishing.value = false

@@ -125,9 +125,11 @@ function computeDocumentSignature(
 class CloudRequestError extends Error {
   constructor(
     readonly quota: 'images' | 'drafts' | null,
-    readonly canUpgrade: boolean
+    readonly canUpgrade: boolean,
+    readonly status: number,
+    readonly resource: 'images' | 'drafts'
   ) {
-    super('Cloud save failed')
+    super(`Cloud save failed (${resource}, HTTP ${status})`)
   }
 
   static async fromResponse(response: Response, resource: 'images' | 'drafts') {
@@ -138,7 +140,7 @@ class CloudRequestError extends Error {
           ? 'images'
           : resource
         : null
-    return new CloudRequestError(quota, body?.canUpgrade === true)
+    return new CloudRequestError(quota, body?.canUpgrade === true, response.status, resource)
   }
 }
 
@@ -220,7 +222,7 @@ export function useCloudZine() {
   const { t, locale, currentLocale } = useI18n()
   const toast = useZineToast()
   const inertiaRouter = useRouter()
-  const { trackZineEvent } = useZineAnalytics()
+  const { trackZineEvent, trackZineException } = useZineAnalytics()
 
   const isCloudDraft = computed(() => cloudZineId.value !== null)
   const hasUnpublishedChanges = computed(() => {
@@ -507,7 +509,17 @@ export function useCloudZine() {
         }
         const { quota, canUpgrade } = failedSave.value
         trackZineEvent('zine_cloud_save_failed', { mode, reason: quota ? 'quota' : 'other' })
-        if (quota) trackZineEvent('quota_reached', { quota, can_upgrade: canUpgrade })
+        if (quota) {
+          trackZineEvent('quota_reached', { quota, can_upgrade: canUpgrade })
+        } else {
+          trackZineException(error, {
+            error_source: 'cloud_save',
+            mode,
+            ...(error instanceof CloudRequestError
+              ? { status_code: error.status, resource: error.resource }
+              : {}),
+          })
+        }
         saveStatus.value = 'error'
         return false
       } finally {
@@ -569,8 +581,12 @@ export function useCloudZine() {
           },
         }
       )
-    } catch {
+    } catch (error) {
       isStartingHandoff.value = false
+      trackZineException(error, {
+        error_source: 'guest_handoff_prepare',
+        intent,
+      })
       toast.add({
         color: 'error',
         title: t('zines.errors.handoffFailed'),
@@ -619,7 +635,11 @@ export function useCloudZine() {
       savingHandoff = { guestRevision: pending.guestRevision }
       const saved = await saveToCloud({ forceNew: true })
       return saved ? pending.intent : null
-    } catch {
+    } catch (error) {
+      trackZineException(error, {
+        error_source: 'guest_handoff_consume',
+        intent: pending.intent,
+      })
       await clearPendingCloudDraft()
       return null
     }

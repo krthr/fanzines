@@ -1,5 +1,6 @@
 import { DateTime } from 'luxon'
 import type { HttpContext } from '@adonisjs/core/http'
+import logger from '@adonisjs/core/services/logger'
 import ZinePublication from '#models/zine_publication'
 import ZinePolicy from '#policies/zine_policy'
 import { moderateZineValidator } from '#validators/zine_moderation'
@@ -20,6 +21,16 @@ export default class ZineModerationsController {
       publication.moderatedByUserId = moderator.id
       publication.moderationReason = payload.reason ?? null
       await publication.save()
+      logger.info(
+        {
+          moderatorId: moderator.id,
+          publicationId: publication.id,
+          zineId: publication.zineId,
+          action: payload.action,
+          hasReason: Boolean(payload.reason),
+        },
+        'Took down zine publication'
+      )
 
       session.flash('success', i18n.t('admin.zines.flash.takenDown'))
       return response.redirect().back()
@@ -30,6 +41,15 @@ export default class ZineModerationsController {
     publication.moderatedByUserId = null
     publication.moderationReason = null
     await publication.save()
+    logger.info(
+      {
+        moderatorId: moderator.id,
+        publicationId: publication.id,
+        zineId: publication.zineId,
+        action: payload.action,
+      },
+      'Restored zine publication'
+    )
 
     session.flash('success', i18n.t('admin.zines.flash.restored'))
     return response.redirect().back()

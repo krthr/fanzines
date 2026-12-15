@@ -55,15 +55,29 @@ export default class BillingEntitlementSyncService {
     const webhookTimestamp = headers.webhookTimestamp?.trim()
     const webhookSignature = headers.webhookSignature?.trim()
     if (!rawBody || !webhookId || !webhookTimestamp || !webhookSignature) {
+      logger.warn(
+        {
+          hasBody: Boolean(rawBody),
+          hasWebhookId: Boolean(webhookId),
+          hasTimestamp: Boolean(webhookTimestamp),
+          hasSignature: Boolean(webhookSignature),
+        },
+        'Rejected Polar webhook missing required headers or body'
+      )
       throw new InvalidWebhookSignatureException()
     }
 
     if (!INTEGER_TIMESTAMP_PATTERN.test(webhookTimestamp)) {
+      logger.warn({ webhookId }, 'Rejected Polar webhook with non-integer timestamp')
       throw new InvalidWebhookSignatureException()
     }
 
     const timestampSeconds = Number.parseInt(webhookTimestamp, 10)
     if (Math.abs(nowSeconds - timestampSeconds) > WEBHOOK_TIMESTAMP_TOLERANCE_SECONDS) {
+      logger.warn(
+        { webhookId, skewSeconds: Math.abs(nowSeconds - timestampSeconds) },
+        'Rejected Polar webhook outside timestamp tolerance'
+      )
       throw new InvalidWebhookSignatureException()
     }
 
@@ -74,6 +88,7 @@ export default class BillingEntitlementSyncService {
       .filter((sig) => sig.length > 0)
 
     if (v1Signatures.length === 0) {
+      logger.warn({ webhookId }, 'Rejected Polar webhook without v1 signature')
       throw new InvalidWebhookSignatureException()
     }
 
@@ -86,6 +101,7 @@ export default class BillingEntitlementSyncService {
     })
 
     if (!isValid) {
+      logger.warn({ webhookId }, 'Rejected Polar webhook with invalid signature')
       throw new InvalidWebhookSignatureException()
     }
 
@@ -141,13 +157,13 @@ export default class BillingEntitlementSyncService {
 
     let recordedWebhookEvent = false
     try {
-      return await db.transaction(async (trx) => {
+      const result = await db.transaction(async (trx) => {
         const existingEvent = await BillingWebhookEvent.query({ client: trx })
           .where('provider', billingConfig.provider)
           .where('providerEventId', webhookId)
           .first()
         if (existingEvent) {
-          return { applied: false, reason: 'duplicate' }
+          return { applied: false, reason: 'duplicate' } as const
         }
 
         await BillingWebhookEvent.create(
@@ -178,10 +194,26 @@ export default class BillingEntitlementSyncService {
           )
         }
 
-        return { applied: false, reason: 'ignored_event' }
+        return { applied: false, reason: 'ignored_event' } as const
       })
+
+      logger.info(
+        {
+          webhookId,
+          eventType: event.type,
+          applied: result.applied,
+          ...(result.reason ? { reason: result.reason } : {}),
+        },
+        'Processed Polar webhook event'
+      )
+
+      return result
     } catch (error) {
       if (!recordedWebhookEvent && this.#isDuplicateWebhookConstraintError(error)) {
+        logger.info(
+          { webhookId, eventType: event.type, applied: false, reason: 'duplicate' },
+          'Processed Polar webhook event'
+        )
         return { applied: false, reason: 'duplicate' }
       }
 
