@@ -430,6 +430,78 @@ test.group('Fanzines .fanzine export and import', () => {
     assert.isTrue(inspected.assetPaths[0].endsWith('.png'))
   })
 
+  test('rejects a zero-dimension SVG image with a skipped-file toast without breaking export', async ({
+    visit,
+    route,
+    assert,
+    cleanup,
+  }) => {
+    const tempDir = mkdtempSync(join(tmpdir(), 'fanzine-zero-svg-'))
+    cleanup(() => rmSync(tempDir, { recursive: true, force: true }))
+
+    const page = await visit(route('localized.editor', { locale: 'en' }))
+    await page.setViewportSize({ width: 1440, height: 900 })
+
+    await page.getByTestId('image-file-input').setInputFiles([
+      {
+        name: 'empty.svg',
+        mimeType: 'image/svg+xml',
+        buffer: Buffer.from(
+          '<svg xmlns="http://www.w3.org/2000/svg" width="0" height="0"><circle cx="10" cy="10" r="5"/></svg>'
+        ),
+      },
+      {
+        name: 'badge.svg',
+        mimeType: 'image/svg+xml',
+        buffer: Buffer.from(
+          '<svg xmlns="http://www.w3.org/2000/svg" width="120" height="120"><rect width="120" height="120" fill="#e8612f"/></svg>'
+        ),
+      },
+    ])
+
+    await page.assertVisible(page.getByText('Image not loaded', { exact: true }))
+    await page.assertVisible(page.getByText('1 file was skipped: empty.svg.', { exact: true }))
+    await page.assertVisible(page.getByText('1 of 8 pages', { exact: true }))
+
+    await page.getByTestId('editor-file-menu').click()
+    const downloadPromise = page.waitForEvent('download')
+    await page.getByRole('menuitem', { name: 'Save .fanzine', exact: true }).click()
+    const download = await downloadPromise
+    const archivePath = join(tempDir, 'after-zero-svg.fanzine')
+    await download.saveAs(archivePath)
+
+    const inspected = inspectFanzineArchive(archivePath)
+    assert.isTrue(inspected.allCrcsValid)
+    assert.isTrue(inspected.allHashesValid)
+    assert.lengthOf(inspected.assetPaths, 1)
+  })
+
+  test('rejects a zero-dimension SVG shape fill with a skipped-file toast', async ({
+    visit,
+    route,
+  }) => {
+    const page = await visit(route('localized.editor', { locale: 'en' }))
+    await page.setViewportSize({ width: 1440, height: 900 })
+
+    await page.getByRole('button', { name: 'Shape', exact: true }).click()
+    await page.getByRole('menuitem', { name: 'Circle', exact: true }).click()
+    const [picker] = await Promise.all([
+      page.waitForEvent('filechooser'),
+      page.getByRole('button', { name: 'Fill with image', exact: true }).click(),
+    ])
+    await picker.setFiles({
+      name: 'zero-fill.svg',
+      mimeType: 'image/svg+xml',
+      buffer: Buffer.from(
+        '<svg xmlns="http://www.w3.org/2000/svg" width="0" height="0"><circle cx="10" cy="10" r="5"/></svg>'
+      ),
+    })
+
+    await page.assertVisible(page.getByText('Image not loaded', { exact: true }))
+    await page.assertVisible(page.getByText('1 file was skipped: zero-fill.svg.', { exact: true }))
+    await page.assertVisible(page.getByRole('button', { name: 'Fill with image', exact: true }))
+  })
+
   test('resets the imported document title when switching to a starter template', async ({
     visit,
     route,

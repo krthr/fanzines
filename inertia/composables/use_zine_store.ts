@@ -18,19 +18,19 @@ import {
   type ZineElement,
   type ZineElementDraft,
   type ZineState,
-} from '~/types/zine'
-import type { HydratedZineDocument } from '~/types/fanzine_file'
-import { decodeHeic, isHeicFile } from '~/utils/heic'
-import { DEFAULT_TEXT_FONT } from '~/utils/zine_fonts'
-import { isDarkBackgroundColor, isDefaultPageStyle } from '~/utils/page_background'
+} from '../types/zine.js'
+import type { HydratedZineDocument } from '../types/fanzine_file.js'
+import { decodeHeic, isHeicFile } from '../utils/heic.js'
+import { DEFAULT_TEXT_FONT } from '../utils/zine_fonts.js'
+import { isDarkBackgroundColor, isDefaultPageStyle } from '../utils/page_background.js'
 import {
   clearCachedHtmlImages,
   forgetCachedHtmlImage,
   rewriteCachedImageUrls,
-} from '~/utils/zine_image_cache'
-import { rewriteElementsImageSrcs } from '~/utils/cloud_asset_urls'
-import { PAGE_H, PAGE_W } from '~/utils/zine_layout'
-import { DEFAULT_STROKE_WIDTH, createShapeDraft, hasPaint } from '~/utils/zine_shapes'
+} from '../utils/zine_image_cache.js'
+import { rewriteElementsImageSrcs } from '../utils/cloud_asset_urls.js'
+import { PAGE_H, PAGE_W } from '../utils/zine_layout.js'
+import { DEFAULT_STROKE_WIDTH, createShapeDraft, hasPaint } from '../utils/zine_shapes.js'
 
 const MAX_WARN_SIZE = 8 * 1024 * 1024
 const MAX_IMAGE_LONG_EDGE = 2400
@@ -227,11 +227,22 @@ function revokeIfObjectUrl(element?: ZineElement) {
   revokeObjectUrl(getElementImageSrc(element))
 }
 
+function hasPositiveDimensions(width: number, height: number) {
+  return Number.isFinite(width) && Number.isFinite(height) && width > 0 && height > 0
+}
+
 function loadImageFromObjectUrl(src: string): Promise<HTMLImageElement> {
   return new Promise((resolve, reject) => {
     const image = new Image()
 
-    image.onload = () => resolve(image)
+    image.onload = () => {
+      if (!hasPositiveDimensions(image.naturalWidth, image.naturalHeight)) {
+        reject(new Error('The image has invalid dimensions.'))
+        return
+      }
+
+      resolve(image)
+    }
     image.onerror = () => reject(new Error('The image could not be loaded.'))
     image.src = src
   })
@@ -278,18 +289,23 @@ async function prepareImageFile(file: File) {
     return null
   })
   const image = original?.image ?? (await decodeHeic(file))
-  const width = image instanceof HTMLImageElement ? image.naturalWidth : image.width
-  const height = image instanceof HTMLImageElement ? image.naturalHeight : image.height
-  const scale = Math.min(1, MAX_IMAGE_LONG_EDGE / Math.max(width, height))
-
-  const canvas = document.createElement('canvas')
+  let canvas: HTMLCanvasElement | null = null
   try {
+    const width = 'naturalWidth' in image ? image.naturalWidth : image.width
+    const height = 'naturalHeight' in image ? image.naturalHeight : image.height
+    if (!hasPositiveDimensions(width, height)) {
+      throw new Error('The image has invalid dimensions.')
+    }
+
+    const scale = Math.min(1, MAX_IMAGE_LONG_EDGE / Math.max(width, height))
+
     if (original && !heic && scale === 1) {
       // The selected file may move or the picker's permission may expire before export.
       const copy = new Blob([await file.arrayBuffer()], { type: file.type })
       return { src: URL.createObjectURL(copy), image: original.image }
     }
 
+    canvas = document.createElement('canvas')
     canvas.width = Math.max(1, Math.round(width * scale))
     canvas.height = Math.max(1, Math.round(height * scale))
     const context = canvas.getContext('2d')
@@ -303,11 +319,11 @@ async function prepareImageFile(file: File) {
       jpeg ? 'image/jpeg' : 'image/png',
       jpeg ? 0.9 : undefined
     )
-    return loadLocalImage(blob)
+    return await loadLocalImage(blob)
   } finally {
     if (original) URL.revokeObjectURL(original.src)
-    if (image instanceof ImageBitmap) image.close()
-    canvas.width = canvas.height = 0
+    if ('close' in image && typeof image.close === 'function') image.close()
+    if (canvas) canvas.width = canvas.height = 0
   }
 }
 
@@ -635,6 +651,9 @@ export function useZineStore() {
 
       return { ok: true, largeFile: file.size > MAX_WARN_SIZE }
     } catch {
+      if (shapeFillVersions.get(id) !== version) {
+        return { ok: false, reason: 'superseded' }
+      }
       return { ok: false, reason: 'load-error' }
     }
   }
