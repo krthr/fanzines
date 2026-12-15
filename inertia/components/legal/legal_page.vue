@@ -33,8 +33,16 @@ const SECTION_SPECS: Record<LegalDoc, readonly SectionSpec[]> = {
     { key: 'editor', hasP2: true },
     { key: 'publishing', hasP2: true },
     { key: 'account', items: ['identity', 'noPassword', 'scopes'] },
-    { key: 'cookies', items: ['session', 'xsrf', 'lastLogin', 'posthog'], hasP2: true },
-    { key: 'services', items: ['google', 'fonts', 'polar', 'posthog'], hasP2: true },
+    {
+      key: 'cookies',
+      items: ['session', 'xsrf', 'lastLogin', 'posthog', 'googleAnalytics'],
+      hasP2: true,
+    },
+    {
+      key: 'services',
+      items: ['google', 'fonts', 'polar', 'posthog', 'googleAnalytics'],
+      hasP2: true,
+    },
     { key: 'retention', hasP2: true },
     { key: 'rights', items: ['access', 'deletion', 'revoke'], hasP2: true },
     { key: 'children' },
