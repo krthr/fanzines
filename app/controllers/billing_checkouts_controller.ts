@@ -54,6 +54,18 @@ export default class BillingCheckoutsController {
       price.currency !== expectedPrice.currency ||
       price.amount !== expectedPrice.amount
     ) {
+      logger.warn(
+        {
+          userId: user.id,
+          plan,
+          country: headers['cf-ipcountry'] ?? null,
+          expectedCurrency: expectedPrice?.currency ?? null,
+          expectedAmount: expectedPrice?.amount ?? null,
+          actualCurrency: price.currency,
+          actualAmount: price.amount,
+        },
+        'Rejected billing checkout due to price mismatch'
+      )
       session.flash('error', i18n.t('billing.errors.priceChanged'))
       if (locale === DEFAULT_LOCALE) return response.redirect().toRoute('pro_pages.show')
       return response.redirect().toRoute('localized.pro_pages.show', { locale })
