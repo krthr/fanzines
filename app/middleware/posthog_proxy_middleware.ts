@@ -7,6 +7,12 @@ const ALLOW_HEADER_VALUE = 'GET, POST, HEAD, OPTIONS'
 const MAX_BODY_BYTES = 2 * 1024 * 1024
 const UPSTREAM_TIMEOUT_MS = 10_000
 const POSTHOG_AUTH_PATTERN = /^Bearer\s+(?:phc_|phs_|phx_)/i
+const ABORTED_REQUEST_ERROR_CODES = new Set([
+  'ECONNRESET',
+  'ECONNABORTED',
+  'ERR_STREAM_PREMATURE_CLOSE',
+  'EPIPE',
+])
 
 const FORWARDED_REQUEST_HEADERS = new Set([
   'content-type',
@@ -81,6 +87,10 @@ export default class PosthogProxyMiddleware {
         // flow-allow response.md: PostHog reverse proxy returns raw HTTP status responses instead of Inertia pages or redirects
         return ctx.response.status(413).send('Payload Too Large')
       }
+      if (readResult === 'aborted') {
+        // flow-allow response.md: PostHog reverse proxy returns raw HTTP status responses instead of Inertia pages or redirects
+        return ctx.response.status(499).send('')
+      }
       body = readResult
     }
 
@@ -148,23 +158,40 @@ export default class PosthogProxyMiddleware {
     return headers
   }
 
-  async #readRawBody(ctx: HttpContext): Promise<Buffer<ArrayBuffer> | undefined | 'too_large'> {
+  async #readRawBody(
+    ctx: HttpContext
+  ): Promise<Buffer<ArrayBuffer> | undefined | 'too_large' | 'aborted'> {
     const contentLengthHeader = ctx.request.header('content-length')
     const declaredLength = contentLengthHeader ? Number(contentLengthHeader) : Number.NaN
     if (Number.isFinite(declaredLength) && declaredLength > MAX_BODY_BYTES) {
       return 'too_large'
     }
 
+    if (this.#isStreamAborted(ctx)) {
+      return 'aborted'
+    }
+
     const chunks: Buffer[] = []
     let totalBytes = 0
 
-    for await (const chunk of ctx.request.request) {
-      const buffer = Buffer.isBuffer(chunk) ? chunk : Buffer.from(chunk)
-      totalBytes += buffer.byteLength
-      if (totalBytes > MAX_BODY_BYTES) {
-        return 'too_large'
+    try {
+      for await (const chunk of ctx.request.request) {
+        const buffer = Buffer.isBuffer(chunk) ? chunk : Buffer.from(chunk)
+        totalBytes += buffer.byteLength
+        if (totalBytes > MAX_BODY_BYTES) {
+          return 'too_large'
+        }
+        chunks.push(buffer)
       }
-      chunks.push(buffer)
+    } catch (err) {
+      if (this.#isAbortedRequestError(err, ctx)) {
+        return 'aborted'
+      }
+      throw err
+    }
+
+    if (this.#isStreamAborted(ctx)) {
+      return 'aborted'
     }
 
     if (chunks.length === 0) {
@@ -172,5 +199,35 @@ export default class PosthogProxyMiddleware {
     }
 
     return Buffer.concat(chunks, totalBytes)
+  }
+
+  #isStreamAborted(ctx: HttpContext): boolean {
+    const incoming = ctx.request.request
+    return (
+      incoming.readableAborted ||
+      (incoming.destroyed && !incoming.complete && !incoming.readableEnded) ||
+      ctx.response.response.destroyed
+    )
+  }
+
+  #isAbortedRequestError(err: unknown, ctx: HttpContext): boolean {
+    if (this.#isStreamAborted(ctx)) {
+      return true
+    }
+
+    if (!err || typeof err !== 'object') {
+      return false
+    }
+
+    const { code, message, name } = err as {
+      code?: unknown
+      message?: unknown
+      name?: unknown
+    }
+    if (typeof code === 'string' && ABORTED_REQUEST_ERROR_CODES.has(code)) {
+      return true
+    }
+
+    return message === 'aborted' || name === 'AbortError'
   }
 }

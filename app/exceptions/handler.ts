@@ -1,7 +1,15 @@
+import { STATUS_CODES } from 'node:http'
 import app from '@adonisjs/core/services/app'
 import { type HttpContext, ExceptionHandler } from '@adonisjs/core/http'
 import type { StatusPageRange, StatusPageRenderer } from '@adonisjs/core/types/http'
 import { getCurrentSpan } from '@adonisjs/otel/helpers'
+
+const CLIENT_ABORT_ERROR_CODES = new Set([
+  'ECONNRESET',
+  'ECONNABORTED',
+  'ERR_STREAM_PREMATURE_CLOSE',
+  'EPIPE',
+])
 
 export default class HttpExceptionHandler extends ExceptionHandler {
   /**
@@ -27,16 +35,24 @@ export default class HttpExceptionHandler extends ExceptionHandler {
    * to return the HTML contents to send as a response.
    */
   protected statusPages: Record<StatusPageRange, StatusPageRenderer> = {
-    '404': (_, { inertia, response }) => {
-      response.header('X-Robots-Tag', 'noindex, nofollow')
+    '404': (_, ctx) => {
+      ctx.response.header('X-Robots-Tag', 'noindex, nofollow')
+      const { inertia } = ctx as Partial<HttpContext>
+      if (!inertia) {
+        return '<p>Not Found</p>'
+      }
       return inertia.render('errors/not_found', {})
     },
-    '500..599': (error, { inertia, response }) => {
-      response.header('X-Robots-Tag', 'noindex, nofollow')
+    '500..599': (error, ctx) => {
+      ctx.response.header('X-Robots-Tag', 'noindex, nofollow')
       const status =
         typeof (error as { status?: unknown })?.status === 'number'
           ? (error as { status: number }).status
           : 500
+      const { inertia } = ctx as Partial<HttpContext>
+      if (!inertia) {
+        return `<p>${STATUS_CODES[status] ?? 'Internal Server Error'}</p>`
+      }
       return inertia.render('errors/server_error', { status })
     },
   }
@@ -46,6 +62,12 @@ export default class HttpExceptionHandler extends ExceptionHandler {
    * response to the client
    */
   async handle(error: unknown, ctx: HttpContext) {
+    if (this.#isClientAbortedError(error, ctx)) {
+      // flow-allow response.md: Aborted client connections cannot receive an Inertia page or redirect
+      ctx.response.status(499)
+      return
+    }
+
     return super.handle(error, ctx)
   }
 
@@ -56,6 +78,10 @@ export default class HttpExceptionHandler extends ExceptionHandler {
    * @note You should not attempt to send a response from this method.
    */
   async report(error: unknown, ctx: HttpContext) {
+    if (this.#isClientAbortedError(error, ctx)) {
+      return
+    }
+
     await super.report(error, ctx)
 
     const httpError = this.toHttpError(error)
@@ -97,5 +123,32 @@ export default class HttpExceptionHandler extends ExceptionHandler {
           : {}),
       },
     })
+  }
+
+  #isClientAbortedError(error: unknown, ctx: HttpContext): boolean {
+    if (!error || typeof error !== 'object') {
+      return false
+    }
+
+    const { code, message } = error as { code?: unknown; message?: unknown }
+    if (code === 'ECONNRESET' && message === 'aborted') {
+      return true
+    }
+
+    const incoming = ctx.request.request
+    const clientDisconnected =
+      incoming.readableAborted ||
+      (incoming.destroyed && !incoming.complete && !incoming.readableEnded) ||
+      ctx.response.response.destroyed
+
+    if (!clientDisconnected) {
+      return false
+    }
+
+    if (typeof code === 'string' && CLIENT_ABORT_ERROR_CODES.has(code)) {
+      return true
+    }
+
+    return message === 'aborted'
   }
 }
