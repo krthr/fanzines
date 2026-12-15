@@ -232,11 +232,18 @@ test.group('imageFilters', (group) => {
       const risoRed = getFilteredImageSource(largeImage, 'blob:a', 'risograph')
       const risoBlue = getFilteredImageSource(largeImage, 'blob:a', 'risograph', '#1f57c3')
       assert.notStrictEqual(risoRed, risoBlue)
-      // Re-tinting reuses the cached risograph coverage mask without re-drawing the source image.
+      // Re-tinting reuses the cached risograph coverage mask without re-drawing the source image,
+      // and releases the temporary mask-sampling canvas after reading its pixels.
       const risoDrawCalls = createdCanvases
         .slice(1)
         .reduce((total, canvas) => total + canvas.drawImageCalls, 0)
       assert.equal(risoDrawCalls, 1)
+      assert.equal(createdCanvases[1]!.width, 0)
+      assert.equal(createdCanvases[1]!.height, 0)
+      assert.equal((risoRed as HTMLCanvasElement).width, 1600)
+      assert.equal((risoRed as HTMLCanvasElement).height, 800)
+      assert.equal((risoBlue as HTMLCanvasElement).width, 1600)
+      assert.equal((risoBlue as HTMLCanvasElement).height, 800)
 
       const otherCanvas = getFilteredImageSource(secondImage, 'blob:b', 'halftone')
 
@@ -296,6 +303,68 @@ test.group('imageFilters', (group) => {
         getFilteredImageSource(image, 'blob:riso-scrub', 'risograph', hex)
       }
       assert.strictEqual(getFilteredImageSource(image, 'blob:img-5', 'bw'), preserved)
+    } finally {
+      Object.defineProperty(globalThis, 'document', {
+        value: originalDocument,
+        configurable: true,
+        writable: true,
+      })
+    }
+  })
+
+  test('releases temporary canvases when 2D context is unavailable or pixel reading throws', ({
+    assert,
+  }) => {
+    const originalDocument = globalThis.document
+    const createdCanvases: Array<{ width: number; height: number }> = []
+    let mode: 'no-context' | 'throw-read' = 'no-context'
+
+    const doc = {
+      createElement(tag: string) {
+        if (tag !== 'canvas') throw new Error(`Unexpected tag: ${tag}`)
+
+        const record = {
+          width: 0,
+          height: 0,
+          getContext() {
+            if (mode === 'no-context') return null
+            return {
+              drawImage() {},
+              getImageData() {
+                throw new Error('Tainted canvas')
+              },
+            }
+          },
+        }
+        createdCanvases.push(record)
+        return record
+      },
+    }
+
+    try {
+      Object.defineProperty(globalThis, 'document', {
+        value: doc,
+        configurable: true,
+        writable: true,
+      })
+
+      const image = createFakeImage(400, 300)
+
+      assert.strictEqual(getFilteredImageSource(image, 'blob:no-ctx', 'bw'), image)
+      assert.strictEqual(getFilteredImageSource(image, 'blob:no-ctx', 'risograph'), image)
+
+      mode = 'throw-read'
+      assert.throws(() => getFilteredImageSource(image, 'blob:tainted', 'bw'), 'Tainted canvas')
+      assert.throws(
+        () => getFilteredImageSource(image, 'blob:tainted', 'risograph'),
+        'Tainted canvas'
+      )
+
+      assert.lengthOf(createdCanvases, 4)
+      for (const canvas of createdCanvases) {
+        assert.equal(canvas.width, 0)
+        assert.equal(canvas.height, 0)
+      }
     } finally {
       Object.defineProperty(globalThis, 'document', {
         value: originalDocument,

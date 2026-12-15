@@ -139,15 +139,21 @@ export async function exportZinePdf(state: ZineState, options: ExportPdfOptions 
 
   if (!canvas) return
 
-  const pdf = new jsPDF({
-    orientation: 'landscape',
-    unit: 'mm',
-    format: 'a4',
-  })
-
   const placement = getPdfSheetPlacement(state.exportSafeMargins !== false)
+  let pdf: jsPDF
 
-  pdf.addImage(canvas, 'PNG', placement.x, placement.y, placement.width, placement.height)
+  try {
+    pdf = new jsPDF({
+      orientation: 'landscape',
+      unit: 'mm',
+      format: 'a4',
+    })
+
+    pdf.addImage(canvas, 'PNG', placement.x, placement.y, placement.width, placement.height)
+  } finally {
+    canvas.width = 0
+    canvas.height = 0
+  }
 
   if (state.exportGuides) {
     drawPdfGuides(pdf, placement)
@@ -192,14 +198,19 @@ export async function exportDigitalZinePdf(
       })
       if (!canvas) return
 
-      pdf.addImage(
-        canvas,
-        'PNG',
-        pageIndex * DIGITAL_PAGE_W_MM,
-        0,
-        DIGITAL_PAGE_W_MM,
-        DIGITAL_PAGE_H_MM
-      )
+      try {
+        pdf.addImage(
+          canvas,
+          'PNG',
+          pageIndex * DIGITAL_PAGE_W_MM,
+          0,
+          DIGITAL_PAGE_W_MM,
+          DIGITAL_PAGE_H_MM
+        )
+      } finally {
+        canvas.width = 0
+        canvas.height = 0
+      }
     }
   }
 

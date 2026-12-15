@@ -278,15 +278,20 @@ function getOrCreateRisographMask(image: HTMLImageElement, src: string): Risogra
   canvas.width = dims.width
   canvas.height = dims.height
 
-  const context = canvas.getContext('2d', { willReadFrequently: true })
-  if (!context) return null
+  try {
+    const context = canvas.getContext('2d', { willReadFrequently: true })
+    if (!context) return null
 
-  context.drawImage(image, 0, 0, dims.width, dims.height)
-  const imageData = context.getImageData(0, 0, dims.width, dims.height)
-  const mask = buildRisographMask(imageData.data, dims.width, dims.height)
+    context.drawImage(image, 0, 0, dims.width, dims.height)
+    const imageData = context.getImageData(0, 0, dims.width, dims.height)
+    const mask = buildRisographMask(imageData.data, dims.width, dims.height)
 
-  setBoundedCacheEntry(risographMaskCache, src, mask, MAX_RISOGRAPH_MASK_ENTRIES)
-  return mask
+    setBoundedCacheEntry(risographMaskCache, src, mask, MAX_RISOGRAPH_MASK_ENTRIES)
+    return mask
+  } finally {
+    canvas.width = 0
+    canvas.height = 0
+  }
 }
 
 function renderRisographCanvas(
@@ -301,14 +306,24 @@ function renderRisographCanvas(
   canvas.width = mask.width
   canvas.height = mask.height
 
-  const context = canvas.getContext('2d', { willReadFrequently: true })
-  if (!context) return null
+  try {
+    const context = canvas.getContext('2d', { willReadFrequently: true })
+    if (!context) {
+      canvas.width = 0
+      canvas.height = 0
+      return null
+    }
 
-  const output = context.createImageData(mask.width, mask.height)
-  tintRisographMask(mask, output.data, risographColor)
-  context.putImageData(output, 0, 0)
+    const output = context.createImageData(mask.width, mask.height)
+    tintRisographMask(mask, output.data, risographColor)
+    context.putImageData(output, 0, 0)
 
-  return canvas
+    return canvas
+  } catch (error) {
+    canvas.width = 0
+    canvas.height = 0
+    throw error
+  }
 }
 
 export function getFilteredImageSource(
@@ -342,16 +357,26 @@ export function getFilteredImageSource(
   canvas.width = dims.width
   canvas.height = dims.height
 
-  const context = canvas.getContext('2d', { willReadFrequently: true })
-  if (!context) return image
+  try {
+    const context = canvas.getContext('2d', { willReadFrequently: true })
+    if (!context) {
+      canvas.width = 0
+      canvas.height = 0
+      return image
+    }
 
-  context.drawImage(image, 0, 0, dims.width, dims.height)
-  const imageData = context.getImageData(0, 0, dims.width, dims.height)
-  applyImagePixelFilter(imageData.data, dims.width, dims.height, filter, risographColor)
-  context.putImageData(imageData, 0, 0)
+    context.drawImage(image, 0, 0, dims.width, dims.height)
+    const imageData = context.getImageData(0, 0, dims.width, dims.height)
+    applyImagePixelFilter(imageData.data, dims.width, dims.height, filter, risographColor)
+    context.putImageData(imageData, 0, 0)
 
-  setBoundedCacheEntry(filteredImageCache, key, canvas, MAX_FILTER_CACHE_ENTRIES)
-  return canvas
+    setBoundedCacheEntry(filteredImageCache, key, canvas, MAX_FILTER_CACHE_ENTRIES)
+    return canvas
+  } catch (error) {
+    canvas.width = 0
+    canvas.height = 0
+    throw error
+  }
 }
 
 export function forgetFilteredImages(src: string) {

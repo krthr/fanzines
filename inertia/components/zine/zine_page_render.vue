@@ -53,13 +53,19 @@ async function render() {
       pixelRatio: Math.min(window.devicePixelRatio || 1, MAX_PIXEL_RATIO),
       pageStyle: pageStyle.value,
     })
-    const canvas = canvasRef.value
+    if (!rendered) return
 
-    if (!rendered || !canvas || version !== renderVersion) return
+    try {
+      const canvas = canvasRef.value
+      if (!canvas || version !== renderVersion) return
 
-    canvas.width = rendered.width
-    canvas.height = rendered.height
-    canvas.getContext('2d')?.drawImage(rendered, 0, 0)
+      canvas.width = rendered.width
+      canvas.height = rendered.height
+      canvas.getContext('2d')?.drawImage(rendered, 0, 0)
+    } finally {
+      rendered.width = 0
+      rendered.height = 0
+    }
   } catch {
     // An image that fails to load leaves the previous render in place.
   }

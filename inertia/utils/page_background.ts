@@ -305,7 +305,11 @@ export function getPageTextureCanvas(texture: PageTexture): HTMLCanvasElement | 
   canvas.height = TEXTURE_TILE_SIZE
 
   const context = canvas.getContext('2d')
-  if (!context) return null
+  if (!context) {
+    canvas.width = 0
+    canvas.height = 0
+    return null
+  }
 
   switch (texture) {
     case 'paper-grain':
