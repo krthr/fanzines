@@ -1,18 +1,13 @@
 import type { HttpContext } from '@adonisjs/core/http'
 import type { NextFn } from '@adonisjs/core/types/http'
 import posthogConfig from '#config/posthog'
+import ClientConnection from '../http/client_connection.js'
 
 const ALLOWED_METHODS = new Set(['GET', 'POST', 'HEAD'])
 const ALLOW_HEADER_VALUE = 'GET, POST, HEAD, OPTIONS'
 const MAX_BODY_BYTES = 2 * 1024 * 1024
 const UPSTREAM_TIMEOUT_MS = 10_000
 const POSTHOG_AUTH_PATTERN = /^Bearer\s+(?:phc_|phs_|phx_)/i
-const ABORTED_REQUEST_ERROR_CODES = new Set([
-  'ECONNRESET',
-  'ECONNABORTED',
-  'ERR_STREAM_PREMATURE_CLOSE',
-  'EPIPE',
-])
 
 const FORWARDED_REQUEST_HEADERS = new Set([
   'content-type',
@@ -167,7 +162,8 @@ export default class PosthogProxyMiddleware {
       return 'too_large'
     }
 
-    if (this.#isStreamAborted(ctx)) {
+    const clientConnection = new ClientConnection(ctx)
+    if (clientConnection.isDisconnected()) {
       return 'aborted'
     }
 
@@ -184,13 +180,13 @@ export default class PosthogProxyMiddleware {
         chunks.push(buffer)
       }
     } catch (err) {
-      if (this.#isAbortedRequestError(err, ctx)) {
+      if (clientConnection.isAbortError(err)) {
         return 'aborted'
       }
       throw err
     }
 
-    if (this.#isStreamAborted(ctx)) {
+    if (clientConnection.isDisconnected()) {
       return 'aborted'
     }
 
@@ -199,35 +195,5 @@ export default class PosthogProxyMiddleware {
     }
 
     return Buffer.concat(chunks, totalBytes)
-  }
-
-  #isStreamAborted(ctx: HttpContext): boolean {
-    const incoming = ctx.request.request
-    return (
-      incoming.readableAborted ||
-      (incoming.destroyed && !incoming.complete && !incoming.readableEnded) ||
-      ctx.response.response.destroyed
-    )
-  }
-
-  #isAbortedRequestError(err: unknown, ctx: HttpContext): boolean {
-    if (this.#isStreamAborted(ctx)) {
-      return true
-    }
-
-    if (!err || typeof err !== 'object') {
-      return false
-    }
-
-    const { code, message, name } = err as {
-      code?: unknown
-      message?: unknown
-      name?: unknown
-    }
-    if (typeof code === 'string' && ABORTED_REQUEST_ERROR_CODES.has(code)) {
-      return true
-    }
-
-    return message === 'aborted' || name === 'AbortError'
   }
 }

@@ -1,10 +1,12 @@
+import { once } from 'node:events'
 import { IncomingMessage } from 'node:http'
-import { Socket } from 'node:net'
+import { Socket, createConnection } from 'node:net'
 import { type Attributes, context, type Span, trace, TraceFlags } from '@opentelemetry/api'
 import { AsyncLocalStorageContextManager } from '@opentelemetry/context-async-hooks'
 import { test } from '@japa/runner'
 import { Exception } from '@adonisjs/core/exceptions'
 import testUtils from '@adonisjs/core/services/test_utils'
+import env from '#start/env'
 import PosthogContextMiddleware from '#middleware/posthog_context_middleware'
 import HttpExceptionHandler from '#exceptions/handler'
 import { UserFactory } from '#database/factories/user_factory'
@@ -324,5 +326,104 @@ test.group('PostHog server context and error reporting', (group) => {
 
     assert.lengthOf(fakePostHog.exceptions, 1)
     assert.equal(fakePostHog.exceptions[0].error, upstreamReset)
+  })
+
+  test('ignores client-aborted POST requests through the HTTP server without reporting to PostHog', async ({
+    assert,
+  }) => {
+    const fakePostHog = useFakePostHog()
+    const host = env.get('HOST')
+    const port = env.get('PORT')
+
+    const socket = createConnection({ host, port })
+    await once(socket, 'connect')
+
+    socket.resume()
+    socket.end(
+      'POST /webhooks/polar HTTP/1.1\r\n' +
+        `Host: ${host}:${port}\r\n` +
+        'Content-Type: application/json\r\n' +
+        'Content-Length: 200\r\n' +
+        '\r\n' +
+        '{"partial":true'
+    )
+    await once(socket, 'close')
+
+    const followUp = await fetch(`http://${host}:${port}/health`)
+
+    assert.equal(followUp.status, 200)
+    assert.lengthOf(fakePostHog.exceptions, 0)
+  })
+
+  // flow-allow flow-design-tests: Do not call a handler directly; no app route deterministically throws a DOMException AbortError on a destroyed client socket
+  test('skips reporting AbortError when the client socket is destroyed', async ({ assert }) => {
+    const fakePostHog = useFakePostHog()
+    const req = new IncomingMessage(new Socket())
+    req.url = '/ingest/e/'
+    req.method = 'POST'
+    const ctx = await testUtils.createHttpContext({ req })
+    ctx.request.request.destroy()
+
+    const handler = new HttpExceptionHandler()
+    const aborted = new DOMException('The operation was aborted', 'AbortError')
+
+    await handler.report(aborted, ctx)
+
+    assert.lengthOf(fakePostHog.exceptions, 0)
+  })
+
+  // flow-allow flow-design-tests: Do not call a handler directly; no app route deterministically throws a DOMException AbortError on a destroyed client socket
+  test('responds with 499 for AbortError when the client socket is destroyed', async ({
+    assert,
+  }) => {
+    const req = new IncomingMessage(new Socket())
+    req.url = '/ingest/e/'
+    req.method = 'POST'
+    const ctx = await testUtils.createHttpContext({ req })
+    ctx.request.request.destroy()
+
+    const handler = new HttpExceptionHandler()
+    const aborted = new DOMException('The operation was aborted', 'AbortError')
+
+    await handler.handle(aborted, ctx)
+
+    assert.equal(ctx.response.getStatus(), 499)
+  })
+
+  // flow-allow flow-design-tests: Do not call a handler directly; no app route deterministically throws an unhandled upstream AbortError on a healthy client connection
+  test('still reports AbortError when the client connection is healthy', async ({ assert }) => {
+    const fakePostHog = useFakePostHog()
+    const req = new IncomingMessage(new Socket())
+    req.url = '/zines'
+    req.method = 'POST'
+    const ctx = await testUtils.createHttpContext({ req })
+
+    const handler = new HttpExceptionHandler()
+    const upstreamAbort = new DOMException('Upstream request timed out', 'AbortError')
+
+    await handler.report(upstreamAbort, ctx)
+
+    assert.lengthOf(fakePostHog.exceptions, 1)
+    assert.equal(fakePostHog.exceptions[0].error, upstreamAbort)
+  })
+
+  // flow-allow flow-design-tests: Do not call a handler directly; no app route deterministically throws an unrelated server error after the client socket is destroyed
+  test('still reports unrelated server errors even when the client socket is destroyed', async ({
+    assert,
+  }) => {
+    const fakePostHog = useFakePostHog()
+    const req = new IncomingMessage(new Socket())
+    req.url = '/zines'
+    req.method = 'POST'
+    const ctx = await testUtils.createHttpContext({ req })
+    ctx.request.request.destroy()
+
+    const handler = new HttpExceptionHandler()
+    const serverFailure = new Error('Unexpected server failure')
+
+    await handler.report(serverFailure, ctx)
+
+    assert.lengthOf(fakePostHog.exceptions, 1)
+    assert.equal(fakePostHog.exceptions[0].error, serverFailure)
   })
 })
