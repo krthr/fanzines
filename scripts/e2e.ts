@@ -6,7 +6,7 @@ import { createServer } from 'node:net'
 import { tmpdir } from 'node:os'
 import { join, resolve } from 'node:path'
 import string from '@adonisjs/core/helpers/string'
-import { chromium, firefox, webkit } from 'playwright'
+import { chromium, firefox, webkit, type Browser, type BrowserType } from 'playwright'
 import { startGoogle, GoogleSessions } from '../tests/helpers/e2e_google.ts'
 import { browsers, profiles } from '../tests/helpers/e2e_profiles.ts'
 
@@ -19,13 +19,32 @@ const output = resolve('.e2e', string.uuid())
 const local = { PATH: process.env.PATH, HOME: process.env.HOME, E2E_TELEMETRY_DISABLED: '1' }
 // On macOS Firefox also initializes a profile under Application Support.
 const browserEnv = { ...local, ...(process.platform === 'darwin' && { CFFIXED_USER_HOME: root }) }
+
 class Processes {
+  #browser?: Browser
   #children = new Set<ChildProcess>()
   #stopping = false
 
   stop = () => {
     this.#stopping = true
+    void this.#browser?.close()
     for (const child of this.#children) child.kill('SIGTERM')
+  }
+
+  async launch(engine: BrowserType) {
+    if (this.#stopping) throw new Error('Run interrupted')
+    // Playwright's own SIGINT handler can exit before the app and SQLite cleanup.
+    const browser = await engine.launch({
+      env: browserEnv,
+      handleSIGINT: false,
+      handleSIGTERM: false,
+    })
+    if (this.#stopping) {
+      await browser.close()
+      throw new Error('Run interrupted')
+    }
+    this.#browser = browser
+    return browser
   }
 
   start(file: string, args: string[], env: NodeJS.ProcessEnv, cwd = root) {
@@ -142,7 +161,7 @@ try {
   console.log('App', url)
   if (mode === 'all' || mode === 'oauth') {
     const sessions = new GoogleSessions(url, emulator.port)
-    await using browser = await chromium.launch({ env: browserEnv })
+    await using browser = await processes.launch(chromium)
     await sessions.signUp(browser)
     cpSync('tests/helpers', join(root, 'tests/helpers'), { recursive: true })
     cpSync('tests/helpers/e2e_persona_seeder.ts', join(root, 'database/seeders/personas.ts'))
@@ -153,7 +172,7 @@ try {
   }
   if (mode === 'all' || mode === 'touch') {
     for (const name of browsers) {
-      await using browser = await { chromium, firefox, webkit }[name].launch({ env: browserEnv })
+      await using browser = await processes.launch({ chromium, firefox, webkit }[name])
       for (const device of ['phone', 'landscape', 'tablet'] as const) {
         const page = await browser.newPage({
           viewport: profiles[device],
@@ -168,7 +187,10 @@ try {
         await page.goto(url + '/en/editor')
         await page.getByRole('button', { name: /^(?:\+ )?Shape$/ }).tap()
         await page.getByRole('menuitem', { name: 'Circle', exact: true }).tap()
+        const download = { name: 'Download .fanzine', exact: true }
+        await page.getByRole('button', { ...download, disabled: false }).waitFor()
         await page.getByRole('button', { name: 'Undo', exact: true }).tap()
+        await page.getByRole('button', { ...download, disabled: true }).waitFor()
         await page.getByRole('button', { name: 'Redo', exact: true, disabled: false }).waitFor()
         await page.close()
         console.log('Touch passed', name, device)
@@ -185,7 +207,14 @@ try {
       processes.start(
         'node_modules/e2e/dist/cli/bin.js',
         ['run', ...args],
-        { ...browserEnv, FANZINES_URL: url, FANZINES_OUTPUT: join(output, suite) },
+        {
+          ...browserEnv,
+          XDG_CONFIG_HOME: process.env.XDG_CONFIG_HOME,
+          XDG_CACHE_HOME: process.env.XDG_CACHE_HOME,
+          PLAYWRIGHT_BROWSERS_PATH: process.env.PLAYWRIGHT_BROWSERS_PATH,
+          FANZINES_URL: url,
+          FANZINES_OUTPUT: join(output, suite),
+        },
         process.cwd()
       )
     )

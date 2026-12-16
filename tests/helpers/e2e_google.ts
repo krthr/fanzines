@@ -120,6 +120,7 @@ export class GoogleSessions {
         await page.getByRole('button', { name: 'Account', exact: true }).click()
         await page.getByRole('menuitem', { name: 'Admin', exact: true }).click()
         await page.waitForURL(this.#url + '/admin/fanzines')
+        await page.getByText('Seeded Zine #1', { exact: true }).waitFor()
       }
       await page.screenshot({ path: join(output, name + '.png') })
       console.log('Restored persona passed', name)

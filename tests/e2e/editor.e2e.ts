@@ -13,13 +13,17 @@ test.beforeEach(async ({ app, browser, screen }) => {
 })
 
 test('inserts a shape and undoes the edit', async ({ app, screen }) => {
+  const download = screen.getByRole('button', { name: 'Download .fanzine', exact: true })
+  const mobile = await download.isVisible()
   const undo = screen.getByRole('button', { name: 'Undo', exact: true })
   await screen.getByRole('button', { name: /^(?:\+ )?Shape$/ }).click()
   await screen.getByRole('menuitem', { name: 'Circle', exact: true }).click()
-  await expect(undo).toBeEnabled()
+  if (mobile) await expect(download).toBeEnabled()
+  else await expect(screen.getByText('1 of 8 pages', { exact: true })).toBeVisible()
   await app.screenshot('circle')
   await undo.click()
-  await expect(undo).toBeDisabled()
+  if (mobile) await expect(download).toBeDisabled()
+  else await expect(screen.getByText('0 of 8 pages', { exact: true })).toBeVisible()
 })
 
 test('ChatGPT edits the canvas', async ({ agent, app, screen }) => {
