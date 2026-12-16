@@ -24,6 +24,49 @@ test.group('PostHog persistence', (group) => {
     assert.isTrue(guest.$process_person_profile)
   })
 
+  test('captures editor clicks for heatmaps', async ({ visit, route, browserContext, assert }) => {
+    const { received } = await captureBrowserAnalytics(browserContext)
+    await browserContext.route('**/ingest/array/*/config*', (request) => {
+      const origin = new URL(request.request().url()).origin
+      return request.fulfill({
+        json: {
+          heatmaps: {
+            captureMode: 'url_allowlist',
+            urlAllowlist: [`${origin}/*/editor`, `${origin}/editor`],
+          },
+        },
+      })
+    })
+    const page = await visit(route('localized.editor', { locale: 'en' }))
+    await received('$pageview')
+    await page.getByTestId('editor-file-menu').click()
+    const heatmap = await received('$$heatmap')
+    const data = heatmap.$heatmap_data as Record<string, { type: string; x: number; y: number }[]>
+    const click = data[page.url()].find((point) => point.type === 'click')
+    assert.isNumber(click?.x)
+    assert.isNumber(click?.y)
+  })
+
+  test('keeps element text and attributes out of editor click events', async ({
+    visit,
+    route,
+    browserContext,
+    assert,
+  }) => {
+    const { received } = await captureBrowserAnalytics(browserContext)
+    const page = await visit(route('editor'))
+    await received('$pageview')
+    await page.getByTestId('editor-file-menu').click()
+    const click = await received('$autocapture')
+    assert.equal(click.$event_type, 'click')
+    const elements = click.$elements as Record<string, unknown>[]
+    assert.isNotEmpty(elements)
+    for (const element of elements) {
+      assert.containsAllKeys(element, ['tag_name'])
+      assert.doesNotHaveAnyKeys(element, ['$el_text', 'attr__data-testid', 'attr__class'])
+    }
+  })
+
   test('sends session recordings through the analytics proxy when replay is enabled', async ({
     visit,
     route,

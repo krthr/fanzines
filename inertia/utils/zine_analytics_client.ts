@@ -99,7 +99,13 @@ export function initZineAnalytics(config?: PostHogClientConfig) {
         ...(config?.captureTestEvents
           ? { opt_out_useragent_filter: true, request_batching: false, capture_pageleave: false }
           : {}),
-        autocapture: false,
+        autocapture: {
+          dom_event_allowlist: ['click'],
+          // Match the public editor pages in the project's heatmap URL list.
+          url_allowlist: [/^https?:\/\/[^/]+\/(?:[^/]+\/)?editor(?:[?#]|$)/],
+        },
+        mask_all_text: true,
+        mask_all_element_attributes: true,
         person_profiles: 'always',
         capture_pageview: 'history_change',
         mask_personal_data_properties: true,
@@ -126,7 +132,7 @@ export function initZineAnalytics(config?: PostHogClientConfig) {
         disable_surveys: true,
         disable_product_tours: true,
         disable_conversations: true,
-        capture_heatmaps: false,
+        capture_heatmaps: true,
         capture_dead_clicks: false,
         tracing_headers: [window.location.hostname],
         capture_exceptions: {
