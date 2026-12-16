@@ -246,11 +246,11 @@ export async function buildZineDocumentFromState(
       elementCount += 1
 
       if (element.type === 'image') {
-        const serialized = { ...omitPageId(element), ...(await serializeImageFields(element)) }
-        if (serialized.fileName === undefined) delete serialized.fileName
-        if (serialized.filter === undefined) delete serialized.filter
-        if (serialized.risographColor === undefined) delete serialized.risographColor
-        elements.push(serialized)
+        const base = omitPageId(element)
+        delete base.fileName
+        delete base.filter
+        delete base.risographColor
+        elements.push({ ...base, ...(await serializeImageFields(element)) })
         continue
       }
 

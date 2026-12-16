@@ -57,7 +57,8 @@ export default class SocialAuthController {
     const proIntent: { plan: CheckoutPlanChoice; locale: AppLocale } | undefined =
       session.pull('auth_pro_intent')
     // Login and signup pages in other tabs can change the default auth locale.
-    const storedLocale = proIntent?.locale ?? session.pull('auth_locale')
+    const fallbackLocale = session.pull('auth_locale')
+    const storedLocale = proIntent?.locale ?? fallbackLocale
     const authLocale: AppLocale =
       typeof storedLocale === 'string' && storedLocale in LOCALE_BY_CODE
         ? (storedLocale as AppLocale)

@@ -32,26 +32,26 @@ const WEBHOOK_TIMESTAMP_TOLERANCE_SECONDS = 300
 const POSITIVE_INTEGER_PATTERN = /^[1-9]\d*$/
 const INTEGER_TIMESTAMP_PATTERN = /^\d+$/
 
-const SUBSCRIPTION_EVENT_STATUS: Partial<Record<PolarSubscriptionEventType, EntitlementStatus>> = {
-  'subscription.active': EntitlementStatus.ACTIVE,
-  'subscription.uncanceled': EntitlementStatus.ACTIVE,
-  'subscription.canceled': EntitlementStatus.CANCELED,
-  'subscription.revoked': EntitlementStatus.EXPIRED,
-}
+const SUBSCRIPTION_EVENT_STATUS = new Map<string, EntitlementStatus>([
+  ['subscription.active', EntitlementStatus.ACTIVE],
+  ['subscription.uncanceled', EntitlementStatus.ACTIVE],
+  ['subscription.canceled', EntitlementStatus.CANCELED],
+  ['subscription.revoked', EntitlementStatus.EXPIRED],
+])
 
 const SUBSCRIPTION_EVENT_TYPES = new Set<string>([
   'subscription.updated',
-  ...Object.keys(SUBSCRIPTION_EVENT_STATUS),
+  ...SUBSCRIPTION_EVENT_STATUS.keys(),
 ])
 
-const REMOTE_SUBSCRIPTION_STATUS: Record<string, EntitlementStatus> = {
-  active: EntitlementStatus.ACTIVE,
-  trialing: EntitlementStatus.ACTIVE,
-  canceled: EntitlementStatus.CANCELED,
-  revoked: EntitlementStatus.EXPIRED,
-  unpaid: EntitlementStatus.EXPIRED,
-  incomplete_expired: EntitlementStatus.EXPIRED,
-}
+const REMOTE_SUBSCRIPTION_STATUS = new Map<string, EntitlementStatus>([
+  ['active', EntitlementStatus.ACTIVE],
+  ['trialing', EntitlementStatus.ACTIVE],
+  ['canceled', EntitlementStatus.CANCELED],
+  ['revoked', EntitlementStatus.EXPIRED],
+  ['unpaid', EntitlementStatus.EXPIRED],
+  ['incomplete_expired', EntitlementStatus.EXPIRED],
+])
 
 export default class BillingEntitlementSyncService {
   async verifyWebhook(
@@ -581,8 +581,8 @@ export default class BillingEntitlementSyncService {
     existing: UserEntitlement
   ): EntitlementStatus {
     return (
-      SUBSCRIPTION_EVENT_STATUS[eventType] ??
-      (remoteStatus ? REMOTE_SUBSCRIPTION_STATUS[remoteStatus] : undefined) ??
+      SUBSCRIPTION_EVENT_STATUS.get(eventType) ??
+      (remoteStatus ? REMOTE_SUBSCRIPTION_STATUS.get(remoteStatus) : undefined) ??
       (existing.$isPersisted ? existing.status : EntitlementStatus.EXPIRED)
     )
   }
