@@ -14,44 +14,31 @@ export default class ZineModerationsController {
     await bouncer.with(ZinePolicy).authorize('moderate', publication)
 
     const payload = await request.validateUsing(moderateZineValidator)
+    const takingDown = payload.action === 'take_down'
 
-    if (payload.action === 'take_down') {
-      publication.status = ZinePublicationStatus.TAKEN_DOWN
-      publication.moderatedAt = DateTime.now()
-      publication.moderatedByUserId = moderator.id
-      publication.moderationReason = payload.reason ?? null
-      await publication.save()
-      logger.info(
-        {
-          moderatorId: moderator.id,
-          publicationId: publication.id,
-          zineId: publication.zineId,
-          action: payload.action,
-          hasReason: Boolean(payload.reason),
-        },
-        'Took down zine publication'
-      )
-
-      session.flash('success', i18n.t('admin.zines.flash.takenDown'))
-      return response.redirect().back()
-    }
-
-    publication.status = ZinePublicationStatus.UNPUBLISHED
-    publication.moderatedAt = null
-    publication.moderatedByUserId = null
-    publication.moderationReason = null
+    Object.assign(publication, {
+      status: takingDown ? ZinePublicationStatus.TAKEN_DOWN : ZinePublicationStatus.UNPUBLISHED,
+      moderatedAt: takingDown ? DateTime.now() : null,
+      moderatedByUserId: takingDown ? moderator.id : null,
+      moderationReason: takingDown ? (payload.reason ?? null) : null,
+    })
     await publication.save()
+
     logger.info(
       {
         moderatorId: moderator.id,
         publicationId: publication.id,
         zineId: publication.zineId,
         action: payload.action,
+        ...(takingDown ? { hasReason: Boolean(payload.reason) } : {}),
       },
-      'Restored zine publication'
+      takingDown ? 'Took down zine publication' : 'Restored zine publication'
     )
 
-    session.flash('success', i18n.t('admin.zines.flash.restored'))
+    session.flash(
+      'success',
+      i18n.t(takingDown ? 'admin.zines.flash.takenDown' : 'admin.zines.flash.restored')
+    )
     return response.redirect().back()
   }
 }

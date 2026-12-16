@@ -1073,4 +1073,38 @@ test.group('fanzine_format', () => {
 
     assert.equal(detectImageMime(slice), 'image/avif')
   })
+
+  test('omits rejected image filenames during editable export', async ({ assert }) => {
+    const state = createRichZineState()
+    const coverPhoto = state.elements['el-cover-photo']
+    if (coverPhoto.type === 'image') {
+      coverPhoto.fileName = 'private\\ '
+    }
+    const p1Rect = state.elements['el-p1-rect-fill']
+    if (p1Rect.type === 'rect' && p1Rect.fillImage) {
+      p1Rect.fillImage.fileName = 'folder/'
+    }
+
+    const pkg = await serializeZineStateToDocument(state, async (src) =>
+      src.includes('user-photo') ? FIXTURE_PNG : STARTER_WEBP
+    )
+
+    const serializedImage = pkg.document.pages[0].elements.find((el) => el.id === 'el-cover-photo')
+    assert.equal(serializedImage?.type, 'image')
+    if (serializedImage?.type === 'image') {
+      assert.notProperty(serializedImage, 'fileName')
+    }
+
+    const serializedRect = pkg.document.pages[1].elements.find((el) => el.id === 'el-p1-rect-fill')
+    assert.equal(serializedRect?.type, 'rect')
+    if (serializedRect?.type === 'rect') {
+      assert.notProperty(serializedRect.fillImage, 'fileName')
+    }
+
+    const coverAsset = Object.values(pkg.document.assets).find(
+      (asset) => asset.mimeType === 'image/png'
+    )
+    assert.isDefined(coverAsset)
+    assert.notProperty(coverAsset, 'fileName')
+  })
 })

@@ -1,4 +1,4 @@
-import type { ZineElement, ZineState } from '~/types/zine'
+import type { ZineState } from '~/types/zine'
 import {
   FANZINE_MIME_TYPE,
   MAX_FANZINE_ARCHIVE_BYTES,
@@ -19,6 +19,7 @@ import {
   type HydratedAssetInfo,
 } from '~/utils/fanzine_format'
 import { loadCachedHtmlImage, readZineImage } from '~/utils/zine_image_cache'
+import { getPageElements } from '~/utils/zine_layout'
 
 const COVER_PREVIEW_WIDTH_PX = 480
 const COVER_PREVIEW_WEBP_QUALITY = 0.82
@@ -26,27 +27,14 @@ const MAX_RASTERIZED_LONG_EDGE = 2400
 
 function decodeDataUrl(dataUrl: string): Uint8Array<ArrayBuffer> {
   const commaIndex = dataUrl.indexOf(',')
-  if (commaIndex === -1) {
-    throw new FanzineFileError('INVALID_ASSET', 'Malformed data: image URL')
-  }
+  if (commaIndex === -1) throw new FanzineFileError('INVALID_ASSET', 'Malformed data: image URL')
 
-  const header = dataUrl.slice(5, commaIndex)
-  const payload = dataUrl.slice(commaIndex + 1)
-
-  if (header.toLowerCase().includes(';base64')) {
-    const binary = atob(payload)
-    const bytes = new Uint8Array(binary.length)
-    for (let i = 0; i < binary.length; i++) {
-      bytes[i] = binary.charCodeAt(i)
-    }
-    return bytes
-  }
-
-  const decoded = decodeURIComponent(payload)
+  const isBase64 = dataUrl.slice(5, commaIndex).toLowerCase().includes(';base64')
+  const decoded = isBase64
+    ? atob(dataUrl.slice(commaIndex + 1))
+    : decodeURIComponent(dataUrl.slice(commaIndex + 1))
   const bytes = new Uint8Array(decoded.length)
-  for (let i = 0; i < decoded.length; i++) {
-    bytes[i] = decoded.charCodeAt(i)
-  }
+  for (let i = 0; i < decoded.length; i++) bytes[i] = decoded.charCodeAt(i)
   return bytes
 }
 
@@ -62,7 +50,6 @@ function canvasToImageBytes(
           reject(new FanzineFileError('INVALID_ASSET', 'Could not rasterize image asset'))
           return
         }
-
         void blob.arrayBuffer().then((buffer) => resolve(new Uint8Array(buffer)), reject)
       },
       mimeType,
@@ -71,8 +58,6 @@ function canvasToImageBytes(
   })
 }
 
-// Rasterizes editor-accepted images whose raw format isn't in the .fanzine allowlist
-// (e.g., SVG or BMP) or bakes EXIF orientation into upright pixels.
 async function rasterizeImageSrc(
   src: string,
   mimeType: 'image/png' | 'image/jpeg',
@@ -85,25 +70,20 @@ async function rasterizeImageSrc(
     throw new FanzineFileError('INVALID_ASSET', 'Image has invalid dimensions')
   }
 
-  const longEdge = Math.max(sourceWidth, sourceHeight)
-  const scale = longEdge > MAX_RASTERIZED_LONG_EDGE ? MAX_RASTERIZED_LONG_EDGE / longEdge : 1
-  const width = Math.max(1, Math.round(sourceWidth * scale))
-  const height = Math.max(1, Math.round(sourceHeight * scale))
-
+  const scale = Math.min(1, MAX_RASTERIZED_LONG_EDGE / Math.max(sourceWidth, sourceHeight))
   const canvas = document.createElement('canvas')
-  canvas.width = width
-  canvas.height = height
+  canvas.width = Math.max(1, Math.round(sourceWidth * scale))
+  canvas.height = Math.max(1, Math.round(sourceHeight * scale))
 
   try {
     const ctx = canvas.getContext('2d')
     if (!ctx) {
       throw new FanzineFileError('INVALID_ASSET', 'Could not acquire 2D context to rasterize image')
     }
-    ctx.drawImage(image, 0, 0, width, height)
+    ctx.drawImage(image, 0, 0, canvas.width, canvas.height)
     return await canvasToImageBytes(canvas, mimeType, quality)
   } finally {
-    canvas.width = 0
-    canvas.height = 0
+    canvas.width = canvas.height = 0
   }
 }
 
@@ -111,26 +91,20 @@ async function fetchRawBrowserAssetBytes(
   src: string,
   signal?: AbortSignal
 ): Promise<Uint8Array<ArrayBuffer>> {
-  if (src.startsWith('data:')) {
-    return decodeDataUrl(src)
-  }
+  if (src.startsWith('data:')) return decodeDataUrl(src)
 
   if (src.startsWith('blob:')) {
     const response = await fetch(src, { signal })
-    if (!response.ok) {
-      throw new FanzineFileError('INVALID_ASSET', 'Could not read local image blob')
-    }
+    if (!response.ok) throw new FanzineFileError('INVALID_ASSET', 'Could not read local image blob')
     return new Uint8Array(await response.arrayBuffer())
   }
 
-  // Only allow same-origin assets (such as bundled starter /images/... assets).
   let resolvedUrl: URL
   try {
     resolvedUrl = new URL(src, window.location.origin)
   } catch {
     throw new FanzineFileError('INVALID_ASSET', 'Invalid image URL')
   }
-
   if (resolvedUrl.origin !== window.location.origin) {
     throw new FanzineFileError('INVALID_ASSET', 'External image URLs cannot be bundled')
   }
@@ -142,7 +116,6 @@ async function fetchRawBrowserAssetBytes(
       `Could not fetch bundled image ${resolvedUrl.pathname}`
     )
   }
-
   return new Uint8Array(await blob.arrayBuffer())
 }
 
@@ -155,40 +128,15 @@ export async function resolveBrowserAssetBytes(
   if (mime === 'image/jpeg' && hasNonDefaultJpegOrientation(rawBytes)) {
     return rasterizeImageSrc(src, 'image/jpeg', 0.92)
   }
-  if (mime) {
-    return rawBytes
-  }
-
-  return rasterizeImageSrc(src, 'image/png')
-}
-
-function canvasToPreviewBlob(canvas: HTMLCanvasElement): Promise<Blob | null> {
-  return new Promise((resolve) => {
-    canvas.toBlob(
-      (blob) => {
-        if (blob && (blob.type === 'image/webp' || blob.type === 'image/png')) {
-          resolve(blob)
-          return
-        }
-
-        canvas.toBlob((pngBlob) => resolve(pngBlob), 'image/png')
-      },
-      'image/webp',
-      COVER_PREVIEW_WEBP_QUALITY
-    )
-  })
+  return mime ? rawBytes : rasterizeImageSrc(src, 'image/png')
 }
 
 export async function renderCoverPreview(state: ZineState): Promise<FanzinePreviewData | null> {
   if (typeof window === 'undefined') return null
 
-  const coverElements = state.pageElementIds['front-cover']
-    .map((id) => state.elements[id])
-    .filter((element): element is ZineElement => Boolean(element))
-
   try {
     const { renderPageCanvas } = await import('~/utils/render_page')
-    const canvas = await renderPageCanvas(coverElements, {
+    const canvas = await renderPageCanvas(getPageElements(state, 'front-cover'), {
       width: COVER_PREVIEW_WIDTH_PX,
       pixelRatio: 1,
       pageStyle: state.pageStyles['front-cover'],
@@ -196,26 +144,27 @@ export async function renderCoverPreview(state: ZineState): Promise<FanzinePrevi
     if (!canvas) return null
 
     try {
-      const blob = await canvasToPreviewBlob(canvas)
+      const blob = await new Promise<Blob | null>((resolve) => {
+        canvas.toBlob(
+          (b) =>
+            b && (b.type === 'image/webp' || b.type === 'image/png')
+              ? resolve(b)
+              : canvas.toBlob(resolve, 'image/png'),
+          'image/webp',
+          COVER_PREVIEW_WEBP_QUALITY
+        )
+      })
       if (!blob) return null
 
       const bytes = new Uint8Array(await blob.arrayBuffer())
-      if (blob.type === 'image/webp') {
-        return {
-          path: 'preview/cover.webp',
-          mimeType: 'image/webp',
-          bytes,
-        }
-      }
-
+      const isWebp = blob.type === 'image/webp'
       return {
-        path: 'preview/cover.png',
-        mimeType: 'image/png',
+        path: isWebp ? 'preview/cover.webp' : 'preview/cover.png',
+        mimeType: isWebp ? 'image/webp' : 'image/png',
         bytes,
       }
     } finally {
-      canvas.width = 0
-      canvas.height = 0
+      canvas.width = canvas.height = 0
     }
   } catch {
     return null
@@ -233,13 +182,7 @@ export type ExportFanzineResult = {
 export async function packZineStateToBytes(
   state: ZineState,
   options: { locale?: string; signal?: AbortSignal } = {}
-): Promise<{
-  bytes: Uint8Array<ArrayBuffer>
-  filename: string
-  assetCount: number
-  elementCount: number
-  hasPreview: boolean
-}> {
+): Promise<Omit<ExportFanzineResult, 'bytes'> & { bytes: Uint8Array<ArrayBuffer> }> {
   if (typeof window === 'undefined') {
     throw new FanzineFileError('INVALID_ARCHIVE', 'Export is only available in the browser')
   }
@@ -256,12 +199,10 @@ export async function packZineStateToBytes(
       preview,
     }
   )
-  const archiveBytes = await packFanzineArchive(pkg)
-  const filename = buildFanzineFilename(pkg.document.metadata.title)
 
   return {
-    bytes: archiveBytes,
-    filename,
+    bytes: await packFanzineArchive(pkg),
+    filename: buildFanzineFilename(pkg.document.metadata.title),
     assetCount: pkg.manifest.assetCount,
     elementCount: pkg.manifest.elementCount,
     hasPreview: Boolean(pkg.preview),
@@ -269,7 +210,6 @@ export async function packZineStateToBytes(
 }
 
 async function prepareDraftBackup(state: ZineState, locale?: string) {
-  // A stalled cover render or image request must not lock the confirmation indefinitely.
   const controller = new AbortController()
   let timer: number | undefined
   const timeout = new Promise<never>((_, reject) => {
@@ -299,9 +239,7 @@ export async function exportZineToFanzineFile(
     ? await prepareDraftBackup(state, options.locale)
     : await packZineStateToBytes(state, { locale: options.locale })
   const filename = options.filename ?? packed.filename
-
   triggerBlobDownload(new Blob([packed.bytes], { type: FANZINE_MIME_TYPE }), filename)
-
   return {
     filename,
     bytes: packed.bytes.byteLength,
@@ -315,24 +253,18 @@ export async function readFanzineFromFile(file: File): Promise<UnpackedFanzine> 
   if (file.size > MAX_FANZINE_ARCHIVE_BYTES) {
     throw new FanzineFileError('FILE_TOO_LARGE', 'The selected .fanzine file is too large')
   }
-
-  const buffer = await file.arrayBuffer()
-  return unpackFanzineArchive(new Uint8Array(buffer))
+  return unpackFanzineArchive(new Uint8Array(await file.arrayBuffer()))
 }
 
 function verifyDecodableImage(src: string): Promise<{ width: number; height: number }> {
   return new Promise((resolve, reject) => {
     const image = new Image()
-    image.onload = () => {
-      if (image.naturalWidth <= 0 || image.naturalHeight <= 0) {
-        reject(new FanzineFileError('INVALID_ASSET', 'Decoded image has invalid dimensions'))
-        return
-      }
-      resolve({ width: image.naturalWidth, height: image.naturalHeight })
-    }
-    image.onerror = () => {
+    image.onload = () =>
+      image.naturalWidth > 0 && image.naturalHeight > 0
+        ? resolve({ width: image.naturalWidth, height: image.naturalHeight })
+        : reject(new FanzineFileError('INVALID_ASSET', 'Decoded image has invalid dimensions'))
+    image.onerror = () =>
       reject(new FanzineFileError('INVALID_ASSET', 'Embedded image could not be decoded'))
-    }
     image.src = src
   })
 }
@@ -341,32 +273,16 @@ export async function hydrateUnpackedFanzineInBrowser(
   unpacked: UnpackedFanzine
 ): Promise<HydratedZineDocument> {
   const allocatedUrls: string[] = []
-  const resolvedAssets = new Map<string, HydratedAssetInfo>()
-
   try {
-    const entries = Array.from(unpacked.assets.entries())
-    const prepared = entries.map(([assetId, asset]) => {
-      const blob = new Blob([asset.bytes], { type: asset.mimeType })
-      const objectUrl = URL.createObjectURL(blob)
-      allocatedUrls.push(objectUrl)
-      return { assetId, objectUrl }
-    })
-
     const decoded = await Promise.all(
-      prepared.map(async ({ assetId, objectUrl }) => {
-        const dims = await verifyDecodableImage(objectUrl)
-        return { assetId, objectUrl, dims }
+      Array.from(unpacked.assets.entries()).map(async ([assetId, asset]) => {
+        const objectUrl = URL.createObjectURL(new Blob([asset.bytes], { type: asset.mimeType }))
+        allocatedUrls.push(objectUrl)
+        const { width, height } = await verifyDecodableImage(objectUrl)
+        return [assetId, { src: objectUrl, naturalWidth: width, naturalHeight: height }] as const
       })
     )
-
-    for (const { assetId, objectUrl, dims } of decoded) {
-      resolvedAssets.set(assetId, {
-        src: objectUrl,
-        naturalWidth: dims.width,
-        naturalHeight: dims.height,
-      })
-    }
-
+    const resolvedAssets = new Map<string, HydratedAssetInfo>(decoded)
     return hydrateZineDocumentToState(unpacked.document, (assetId) => {
       const resolved = resolvedAssets.get(assetId)
       if (!resolved) {
@@ -375,9 +291,7 @@ export async function hydrateUnpackedFanzineInBrowser(
       return resolved
     })
   } catch (error) {
-    for (const url of allocatedUrls) {
-      URL.revokeObjectURL(url)
-    }
+    for (const url of allocatedUrls) URL.revokeObjectURL(url)
     throw error
   }
 }

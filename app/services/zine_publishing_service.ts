@@ -1,15 +1,16 @@
 import { DateTime } from 'luxon'
 import string from '@adonisjs/core/helpers/string'
-import logger from '@adonisjs/core/services/logger'
-import drive from '@adonisjs/drive/services/main'
 import db from '@adonisjs/lucid/services/db'
 import type ImagePayload from '#fanzine/image_payload'
+import ZineImage from '#fanzine/zine_image'
 import ZineTakenDownException from '#exceptions/zine_taken_down_exception'
 import type Zine from '#models/zine'
 import ZineAsset from '#models/zine_asset'
 import ZinePublication from '#models/zine_publication'
 import { ZinePublicationStatus } from '#values/zine_publication_status'
 import { type ZineVisibility } from '#values/zine_visibility'
+
+const CLEANUP_LOG = 'failed to clean up zine publication drive object'
 
 export default class ZinePublishingService {
   async publish(
@@ -25,37 +26,25 @@ export default class ZinePublishingService {
     }
   ): Promise<ZinePublication> {
     const existing = await zine.related('publication').query().first()
-    if (existing?.isTakenDown()) {
-      throw new ZineTakenDownException()
-    }
+    if (existing?.isTakenDown()) throw new ZineTakenDownException()
 
     const publicId = existing?.publicId ?? string.random(22)
-    const disk = drive.use()
+    const uploaded: ZineImage[] = []
+    const upload = async (prefix: 'cover' | 'og', payload?: ImagePayload) => {
+      if (!payload) return null
+      const key = `zine-published/${publicId}/${prefix}-v${zine.version}-${string.random(6)}.${payload.extension()}`
+      const image = await new ZineImage(key, payload.mimeType()).store(payload)
+      uploaded.push(image)
+      return key
+    }
 
-    let uploadedCoverKey: string | null = null
-    let uploadedOgImageKey: string | null = null
-    const uploadedKeys: string[] = []
-
+    let uploadedCoverKey: string | null
+    let uploadedOgImageKey: string | null
     try {
-      if (input.cover) {
-        uploadedCoverKey = `zine-published/${publicId}/cover-v${zine.version}-${string.random(6)}.${input.cover.extension()}`
-        await disk.put(uploadedCoverKey, input.cover.bytes(), {
-          contentType: input.cover.mimeType(),
-          visibility: 'private',
-        })
-        uploadedKeys.push(uploadedCoverKey)
-      }
-
-      if (input.ogImage) {
-        uploadedOgImageKey = `zine-published/${publicId}/og-v${zine.version}-${string.random(6)}.${input.ogImage.extension()}`
-        await disk.put(uploadedOgImageKey, input.ogImage.bytes(), {
-          contentType: input.ogImage.mimeType(),
-          visibility: 'private',
-        })
-        uploadedKeys.push(uploadedOgImageKey)
-      }
+      uploadedCoverKey = await upload('cover', input.cover)
+      uploadedOgImageKey = await upload('og', input.ogImage)
     } catch (error) {
-      await this.#deleteKeysQuietly(uploadedKeys)
+      await Promise.all(uploaded.map((image) => image.deleteQuietly(CLEANUP_LOG)))
       throw error
     }
 
@@ -66,15 +55,10 @@ export default class ZinePublishingService {
           .where('userId', zine.userId)
           .where('zineId', zine.id)
           .first()
-        if (current?.isTakenDown()) {
-          throw new ZineTakenDownException()
-        }
+        if (current?.isTakenDown()) throw new ZineTakenDownException()
 
-        const previousCoverKey = current?.coverKey ?? null
-        const previousOgImageKey = current?.ogImageKey ?? null
-        const nextCoverKey = uploadedCoverKey ?? previousCoverKey
-        const nextOgImageKey = uploadedOgImageKey ?? previousOgImageKey
-
+        const nextCoverKey = uploadedCoverKey ?? current?.coverKey ?? null
+        const nextOgImageKey = uploadedOgImageKey ?? current?.ogImageKey ?? null
         const now = DateTime.now()
         let publication: ZinePublication
 
@@ -99,18 +83,13 @@ export default class ZinePublishingService {
               updated_at: now.toSQL(),
             })
 
-          const affectedCount = Array.isArray(updatedRows)
-            ? Number(updatedRows[0] ?? 0)
-            : Number(updatedRows)
-          if (affectedCount === 0) {
-            throw new ZineTakenDownException()
-          }
+          const affected = Number(Array.isArray(updatedRows) ? (updatedRows[0] ?? 0) : updatedRows)
+          if (affected === 0) throw new ZineTakenDownException()
 
           const removed = Object.keys(current.document.assets).filter(
             (hash) => !zine.referencesAsset(hash)
           )
           await ZineAsset.releaseUnused(zine.userId, removed, trx)
-
           publication = await ZinePublication.query({ client: trx })
             .where('id', current.id)
             .firstOrFail()
@@ -137,36 +116,22 @@ export default class ZinePublishingService {
           )
         }
 
-        const staleKeys: string[] = []
-        if (previousCoverKey && previousCoverKey !== nextCoverKey) {
-          staleKeys.push(previousCoverKey)
-        }
-        if (previousOgImageKey && previousOgImageKey !== nextOgImageKey) {
-          staleKeys.push(previousOgImageKey)
-        }
+        const staleKeys = [
+          current?.coverKey !== nextCoverKey ? current?.coverKey : null,
+          current?.ogImageKey !== nextOgImageKey ? current?.ogImageKey : null,
+        ].filter((key): key is string => Boolean(key))
 
         if (staleKeys.length > 0) {
           trx.after('commit', async () => {
-            await this.#deleteKeysQuietly(staleKeys)
+            await Promise.all(staleKeys.map((key) => new ZineImage(key).deleteQuietly(CLEANUP_LOG)))
           })
         }
 
         return publication
       })
     } catch (error) {
-      await this.#deleteKeysQuietly(uploadedKeys)
+      await Promise.all(uploaded.map((image) => image.deleteQuietly(CLEANUP_LOG)))
       throw error
-    }
-  }
-
-  async #deleteKeysQuietly(keys: string[]) {
-    const disk = drive.use()
-    for (const key of keys) {
-      try {
-        await disk.delete(key)
-      } catch (error) {
-        logger.error({ err: error, key }, 'failed to clean up zine publication drive object')
-      }
     }
   }
 }

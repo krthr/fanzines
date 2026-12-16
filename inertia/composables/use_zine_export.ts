@@ -12,10 +12,8 @@ import {
 } from '~/utils/zine_layout'
 
 export type ExportInputMethod = 'review' | 'pdf_ready_dialog'
-
 export type PdfExportFormat =
   'print_sheet' | 'digital_pages' | 'digital_spreads' | 'social_carousel'
-
 export type ZineExportOptions = {
   socialAspect?: SocialCarouselAspect
   socialBackdrop?: SocialCarouselBackdrop
@@ -28,9 +26,8 @@ const PDF_EXPORT_FILENAMES: Record<PdfExportFormat, string> = {
   social_carousel: SOCIAL_CAROUSEL_FILENAME,
 }
 
-export function getPdfExportFilename(format: PdfExportFormat): string {
-  return PDF_EXPORT_FILENAMES[format]
-}
+export const getPdfExportFilename = (format: PdfExportFormat): string =>
+  PDF_EXPORT_FILENAMES[format]
 
 const isExporting = ref(false)
 const lastExportFormat = ref<PdfExportFormat>('print_sheet')
@@ -47,7 +44,6 @@ export async function loadPdfExporter() {
 }
 
 function resetExportFeedback() {
-  // The download can finish, but its result belongs to the previous review.
   exportContext.value++
   failureKey.value = ''
 }
@@ -58,42 +54,6 @@ export function useZineExport() {
   const { t } = useI18n()
   const exportError = computed(() => (failureKey.value ? t(failureKey.value) : ''))
 
-  function buildExportEventProperties(
-    inputMethod: ExportInputMethod,
-    format: PdfExportFormat,
-    socialOptions: { aspect: SocialCarouselAspect; backdrop: SocialCarouselBackdrop }
-  ) {
-    if (format === 'print_sheet') {
-      return {
-        page_id: state.value.selectedPageId,
-        element_count: elementCount.value,
-        export_format: format,
-        export_guides: state.value.exportGuides,
-        export_safe_margins: state.value.exportSafeMargins !== false,
-        input_method: inputMethod,
-      }
-    }
-
-    if (format === 'social_carousel') {
-      return {
-        page_id: state.value.selectedPageId,
-        element_count: elementCount.value,
-        export_format: format,
-        social_aspect: socialOptions.aspect,
-        social_backdrop: socialOptions.backdrop,
-        input_method: inputMethod,
-      }
-    }
-
-    return {
-      page_id: state.value.selectedPageId,
-      element_count: elementCount.value,
-      export_format: format,
-      input_method: inputMethod,
-    }
-  }
-
-  // Resolves to true when the exported file was generated and handed to the browser.
   async function exportPdf(
     inputMethod: ExportInputMethod,
     format: PdfExportFormat = 'print_sheet',
@@ -105,12 +65,24 @@ export function useZineExport() {
       aspect: options.socialAspect ?? lastSocialAspect.value,
       backdrop: options.socialBackdrop ?? lastSocialBackdrop.value,
     }
-
     const context = exportContext.value
     failureKey.value = ''
     isExporting.value = true
     const startedAt = performance.now()
-    const eventProperties = buildExportEventProperties(inputMethod, format, socialOptions)
+    const eventProperties = {
+      page_id: state.value.selectedPageId,
+      element_count: elementCount.value,
+      export_format: format,
+      input_method: inputMethod,
+      ...(format === 'print_sheet'
+        ? {
+            export_guides: state.value.exportGuides,
+            export_safe_margins: state.value.exportSafeMargins !== false,
+          }
+        : format === 'social_carousel'
+          ? { social_aspect: socialOptions.aspect, social_backdrop: socialOptions.backdrop }
+          : {}),
+    }
 
     trackZineEvent('zine_pdf_export_started', eventProperties)
 
@@ -118,24 +90,18 @@ export function useZineExport() {
       format === 'social_carousel' ? 'editor.export.socialFailed' : 'editor.export.failed'
     let releaseImages: (() => void) | undefined
     try {
-      // The user can reset or edit the document while fonts, images or jsPDF load.
       const snapshot = { ...state.value, ...captureSnapshot() }
       releaseImages = retainSnapshotObjectUrls(snapshot)
       if (format === 'social_carousel') {
-        await exportSocialCarouselZip(snapshot, {
-          aspect: socialOptions.aspect,
-          backdrop: socialOptions.backdrop,
-        })
+        await exportSocialCarouselZip(snapshot, socialOptions)
         lastSocialAspect.value = socialOptions.aspect
         lastSocialBackdrop.value = socialOptions.backdrop
       } else {
         errorKey = 'editor.export.loadFailed'
         const { exportDigitalZinePdf, exportZinePdf } = await loadPdfExporter()
         errorKey = 'editor.export.failed'
-
-        if (format === 'print_sheet') {
-          await exportZinePdf(snapshot)
-        } else {
+        if (format === 'print_sheet') await exportZinePdf(snapshot)
+        else {
           await exportDigitalZinePdf(snapshot, {
             layout: format === 'digital_spreads' ? 'spreads' : 'pages',
           })
@@ -147,7 +113,6 @@ export function useZineExport() {
         ...eventProperties,
         duration_ms: Math.round(performance.now() - startedAt),
       })
-
       return true
     } catch (error) {
       if (context === exportContext.value) failureKey.value = errorKey
@@ -161,7 +126,6 @@ export function useZineExport() {
         page_id: state.value.selectedPageId,
         element_count: elementCount.value,
       })
-
       return false
     } finally {
       releaseImages?.()

@@ -13,46 +13,35 @@ import type { ZineAssetRecord, ZineDocumentV1 } from '../../types/fanzine.js'
 const ALLOWED_MIME_SET = new Set<string>(ALLOWED_ASSET_MIME_TYPES)
 
 export default class FanzineDocument {
-  readonly #value: ZineDocumentV1
-  readonly #referencedAssetIds: readonly string[]
-  readonly #elementCount: number
-  readonly #filledPageCount: number
-
   private constructor(
-    value: ZineDocumentV1,
-    referencedAssetIds: string[],
-    elementCount: number,
-    filledPageCount: number
-  ) {
-    this.#value = value
-    this.#referencedAssetIds = referencedAssetIds
-    this.#elementCount = elementCount
-    this.#filledPageCount = filledPageCount
-  }
+    private readonly value: ZineDocumentV1,
+    private readonly assetIds: readonly string[],
+    private readonly elements: number,
+    private readonly filledPages: number
+  ) {}
 
   static parse(input: unknown): FanzineDocument {
     let raw: unknown = input
+    const serialized =
+      typeof input === 'string'
+        ? input
+        : input !== null && typeof input === 'object'
+          ? JSON.stringify(input)
+          : null
+
+    if (serialized !== null && Buffer.byteLength(serialized, 'utf8') > MAX_ZINE_JSON_BYTES) {
+      throw new InvalidZinePayloadException('Zine document exceeds maximum size')
+    }
     if (typeof input === 'string') {
-      if (Buffer.byteLength(input, 'utf8') > MAX_ZINE_JSON_BYTES) {
-        throw new InvalidZinePayloadException('Zine document exceeds maximum size')
-      }
       try {
         raw = JSON.parse(input)
       } catch {
         throw new InvalidZinePayloadException('Zine document is not valid JSON')
       }
-    } else if (input !== null && typeof input === 'object') {
-      const encoded = JSON.stringify(input)
-      if (Buffer.byteLength(encoded, 'utf8') > MAX_ZINE_JSON_BYTES) {
-        throw new InvalidZinePayloadException('Zine document exceeds maximum size')
-      }
     }
 
     try {
-      const parsed = ZineDocumentParser.parse(raw, {
-        maxElementCount: MAX_ZINE_ELEMENT_COUNT,
-      })
-
+      const parsed = ZineDocumentParser.parse(raw, { maxElementCount: MAX_ZINE_ELEMENT_COUNT })
       return new FanzineDocument(
         parsed.document,
         Array.from(parsed.referencedAssetIds).sort(),
@@ -68,49 +57,46 @@ export default class FanzineDocument {
   }
 
   toValue(): ZineDocumentV1 {
-    return this.#value
+    return this.value
   }
 
   toJson(): string {
-    return JSON.stringify(this.#value)
+    return JSON.stringify(this.value)
   }
 
   referencedAssetIds(): readonly string[] {
-    return this.#referencedAssetIds
+    return this.assetIds
   }
 
   title(): string {
-    return this.#value.metadata.title
+    return this.value.metadata.title
   }
 
   locale(): string | null {
-    return this.#value.metadata.locale ?? null
+    return this.value.metadata.locale ?? null
   }
 
   elementCount(): number {
-    return this.#elementCount
+    return this.elements
   }
 
   filledPageCount(): number {
-    return this.#filledPageCount
+    return this.filledPages
   }
 
   withTitle(nextTitle: string): FanzineDocument {
-    const cleaned = nextTitle.trim().slice(0, MAX_TITLE_LENGTH)
-    const updated: ZineDocumentV1 = {
-      ...this.#value,
-      metadata: {
-        ...this.#value.metadata,
-        title: cleaned,
-        updatedAt: new Date().toISOString(),
-      },
-    }
-
     return new FanzineDocument(
-      updated,
-      [...this.#referencedAssetIds],
-      this.#elementCount,
-      this.#filledPageCount
+      {
+        ...this.value,
+        metadata: {
+          ...this.value.metadata,
+          title: nextTitle.trim().slice(0, MAX_TITLE_LENGTH),
+          updatedAt: new Date().toISOString(),
+        },
+      },
+      [...this.assetIds],
+      this.elements,
+      this.filledPages
     )
   }
 
@@ -124,36 +110,31 @@ export default class FanzineDocument {
     }>
   ): FanzineDocument {
     const ownedByHash = new Map(ownedAssets.map((asset) => [asset.sha256, asset]))
-    const records: Record<string, ZineAssetRecord> = {}
+    const assets: Record<string, ZineAssetRecord> = {}
 
-    for (const sha256 of this.#referencedAssetIds) {
+    for (const sha256 of this.assetIds) {
       const owned = ownedByHash.get(sha256)
       if (!owned || !ALLOWED_MIME_SET.has(owned.mimeType)) {
         throw new InvalidZinePayloadException('One or more referenced image assets do not exist')
       }
       const mimeType = owned.mimeType as AllowedAssetMimeType
-      const existingFileName = this.#value.assets[sha256]?.fileName
-      records[sha256] = {
+      const fileName = this.value.assets[sha256]?.fileName
+      assets[sha256] = {
         id: sha256,
         path: `assets/${sha256}.${ASSET_MIME_TO_EXT[mimeType]}`,
         mimeType,
         bytes: owned.bytes,
         ...(owned.naturalWidth ? { naturalWidth: owned.naturalWidth } : {}),
         ...(owned.naturalHeight ? { naturalHeight: owned.naturalHeight } : {}),
-        ...(existingFileName ? { fileName: existingFileName } : {}),
+        ...(fileName ? { fileName } : {}),
       }
     }
 
-    const updated: ZineDocumentV1 = {
-      ...this.#value,
-      assets: records,
-    }
-
     return new FanzineDocument(
-      updated,
-      [...this.#referencedAssetIds],
-      this.#elementCount,
-      this.#filledPageCount
+      { ...this.value, assets },
+      [...this.assetIds],
+      this.elements,
+      this.filledPages
     )
   }
 }

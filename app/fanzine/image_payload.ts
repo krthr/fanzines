@@ -1,10 +1,16 @@
 // flow-allow cryptography.md: the .fanzine container specification requires SHA-256 hex digests for content-addressed asset://<sha256> identifiers
 import { createHash } from 'node:crypto'
+import { readFile } from 'node:fs/promises'
 import InvalidZinePayloadException from '#exceptions/invalid_zine_payload_exception'
 import {
   ALLOWED_ASSET_MIME_TYPES,
+  ALLOWED_COVER_MIME_TYPES,
+  ALLOWED_OG_MIME_TYPES,
+  MAX_COVER_BYTES,
+  MAX_COVER_EDGE_PX,
   MAX_IMAGE_EDGE_PX,
   MAX_IMAGE_PIXELS,
+  MAX_OG_IMAGE_BYTES,
   MAX_SINGLE_ASSET_BYTES,
   type AllowedAssetMimeType,
 } from '#values/zine_limits'
@@ -28,6 +34,28 @@ export default class ImagePayload {
     this.#bytes = bytes
     this.#mimeType = mimeType
     this.#dimensions = dimensions
+  }
+
+  static async fromCoverFile(tmpPath: string): Promise<ImagePayload> {
+    return ImagePayload.fromBytes(await readFile(tmpPath), {
+      maxBytes: MAX_COVER_BYTES,
+      allowedMimeTypes: ALLOWED_COVER_MIME_TYPES,
+      maxEdgePx: MAX_COVER_EDGE_PX,
+    }).stripMetadata()
+  }
+
+  static async fromOgFile(tmpPath: string): Promise<ImagePayload> {
+    return ImagePayload.fromBytes(await readFile(tmpPath), {
+      maxBytes: MAX_OG_IMAGE_BYTES,
+      allowedMimeTypes: ALLOWED_OG_MIME_TYPES,
+      maxEdgePx: MAX_COVER_EDGE_PX,
+    }).stripMetadata()
+  }
+
+  static async fromAssetFile(tmpPath: string): Promise<ImagePayload> {
+    return ImagePayload.fromBytes(await readFile(tmpPath), {
+      maxBytes: MAX_SINGLE_ASSET_BYTES,
+    }).stripMetadata()
   }
 
   static fromBytes(
@@ -71,27 +99,22 @@ export default class ImagePayload {
   }
 
   stripMetadata(): ImagePayload {
-    let cleaned: Uint8Array = this.#bytes
-    if (this.#mimeType === 'image/jpeg') {
-      cleaned = ImagePayload.#stripJpegMetadata(this.#bytes)
-    } else if (this.#mimeType === 'image/png') {
-      cleaned = ImagePayload.#stripPngMetadata(this.#bytes)
-    } else if (this.#mimeType === 'image/webp') {
-      cleaned = ImagePayload.#stripWebpMetadata(this.#bytes)
-    }
+    const cleaned =
+      this.#mimeType === 'image/jpeg'
+        ? ImagePayload.#stripJpegMetadata(this.#bytes)
+        : this.#mimeType === 'image/png'
+          ? ImagePayload.#stripPngMetadata(this.#bytes)
+          : this.#mimeType === 'image/webp'
+            ? ImagePayload.#stripWebpMetadata(this.#bytes)
+            : this.#bytes
 
-    if (cleaned === this.#bytes) {
-      return this
-    }
-
-    return new ImagePayload(cleaned, this.#mimeType, this.#dimensions)
+    return cleaned === this.#bytes
+      ? this
+      : new ImagePayload(cleaned, this.#mimeType, this.#dimensions)
   }
 
   sha256(): string {
-    if (!this.#sha256) {
-      this.#sha256 = createHash('sha256').update(this.#bytes).digest('hex')
-    }
-    return this.#sha256
+    return (this.#sha256 ??= createHash('sha256').update(this.#bytes).digest('hex'))
   }
 
   mimeType(): AllowedAssetMimeType {
@@ -115,11 +138,10 @@ export default class ImagePayload {
   }
 
   static #readAscii(bytes: Uint8Array, start: number, length: number): string {
-    let result = ''
-    for (let i = start; i < start + length && i < bytes.byteLength; i++) {
-      result += String.fromCharCode(bytes[i])
-    }
-    return result
+    const end = Math.min(bytes.byteLength, start + length)
+    return Buffer.from(bytes.buffer, bytes.byteOffset + start, Math.max(0, end - start)).toString(
+      'latin1'
+    )
   }
 
   static #readDimensions(
@@ -130,17 +152,11 @@ export default class ImagePayload {
 
     if (mimeType === 'image/png' && bytes.byteLength >= 24) {
       if (ImagePayload.#readAscii(bytes, 12, 4) !== 'IHDR') return null
-      return {
-        width: view.getUint32(16, false),
-        height: view.getUint32(20, false),
-      }
+      return { width: view.getUint32(16, false), height: view.getUint32(20, false) }
     }
 
     if (mimeType === 'image/gif' && bytes.byteLength >= 10) {
-      return {
-        width: view.getUint16(6, true),
-        height: view.getUint16(8, true),
-      }
+      return { width: view.getUint16(6, true), height: view.getUint16(8, true) }
     }
 
     if (mimeType === 'image/jpeg') {
@@ -150,12 +166,9 @@ export default class ImagePayload {
           offset += 1
           continue
         }
-        while (offset < bytes.byteLength && bytes[offset] === 0xff) {
-          offset += 1
-        }
+        while (offset < bytes.byteLength && bytes[offset] === 0xff) offset += 1
         if (offset >= bytes.byteLength) break
-        const marker = bytes[offset]
-        offset += 1
+        const marker = bytes[offset++]
 
         if (marker === 0xd9 || marker === 0xda) break
         if (marker === 0x01 || (marker >= 0xd0 && marker <= 0xd7)) continue
@@ -165,18 +178,13 @@ export default class ImagePayload {
         if (segmentLength < 2 || offset + segmentLength > bytes.byteLength) break
 
         const isSof =
-          (marker >= 0xc0 && marker <= 0xc3) ||
-          (marker >= 0xc5 && marker <= 0xc7) ||
-          (marker >= 0xc9 && marker <= 0xcb) ||
-          (marker >= 0xcd && marker <= 0xcf)
-
+          marker >= 0xc0 && marker <= 0xcf && marker !== 0xc4 && marker !== 0xc8 && marker !== 0xcc
         if (isSof && segmentLength >= 7) {
           return {
             height: view.getUint16(offset + 3, false),
             width: view.getUint16(offset + 5, false),
           }
         }
-
         offset += segmentLength
       }
       return null
@@ -185,9 +193,10 @@ export default class ImagePayload {
     if (mimeType === 'image/webp' && bytes.byteLength >= 25) {
       const chunk = ImagePayload.#readAscii(bytes, 12, 4)
       if (chunk === 'VP8X' && bytes.byteLength >= 30) {
-        const width = 1 + (bytes[24] | (bytes[25] << 8) | (bytes[26] << 16))
-        const height = 1 + (bytes[27] | (bytes[28] << 8) | (bytes[29] << 16))
-        return { width, height }
+        return {
+          width: 1 + (bytes[24] | (bytes[25] << 8) | (bytes[26] << 16)),
+          height: 1 + (bytes[27] | (bytes[28] << 8) | (bytes[29] << 16)),
+        }
       }
       if (chunk === 'VP8 ' && bytes.byteLength >= 30) {
         return {
@@ -195,35 +204,33 @@ export default class ImagePayload {
           height: view.getUint16(28, true) & 0x3fff,
         }
       }
-      if (chunk === 'VP8L' && bytes.byteLength >= 25) {
+      if (chunk === 'VP8L') {
         const bits = view.getUint32(21, true)
-        return {
-          width: (bits & 0x3fff) + 1,
-          height: ((bits >> 14) & 0x3fff) + 1,
-        }
+        return { width: (bits & 0x3fff) + 1, height: ((bits >> 14) & 0x3fff) + 1 }
       }
     }
 
-    if (mimeType === 'image/avif') {
-      return ImagePayload.#readAvifDimensions(bytes, view)
-    }
-
-    return null
+    return mimeType === 'image/avif' ? ImagePayload.#readAvifDimensions(bytes, view) : null
   }
 
   static #readAvifDimensions(
     bytes: Uint8Array,
     view: DataView
   ): { width: number; height: number } | null {
+    const merge = (
+      best: { width: number; height: number } | null,
+      next: { width: number; height: number }
+    ): { width: number; height: number } =>
+      best
+        ? { width: Math.max(best.width, next.width), height: Math.max(best.height, next.height) }
+        : next
+
     const findMaxIspe = (
       start: number,
       end: number,
       depth = 0
     ): { width: number; height: number } | null => {
-      if (depth > MAX_AVIF_BOX_DEPTH) {
-        return null
-      }
-
+      if (depth > MAX_AVIF_BOX_DEPTH) return null
       let best: { width: number; height: number } | null = null
       let offset = start
 
@@ -234,9 +241,8 @@ export default class ImagePayload {
 
         if (boxSize === 1) {
           if (offset + 16 > end) break
-          const hi = view.getUint32(offset + 8, false)
-          const lo = view.getUint32(offset + 12, false)
-          boxSize = hi * 0x100000000 + lo
+          boxSize =
+            view.getUint32(offset + 8, false) * 0x100000000 + view.getUint32(offset + 12, false)
           headerSize = 16
         } else if (boxSize === 0) {
           boxSize = end - offset
@@ -247,57 +253,35 @@ export default class ImagePayload {
         const boxEnd = offset + boxSize
 
         if (boxType === 'ispe' && bodyStart + 12 <= boxEnd) {
-          const width = view.getUint32(bodyStart + 4, false)
-          const height = view.getUint32(bodyStart + 8, false)
-          if (width === 0 || height === 0) {
-            return { width: 0, height: 0 }
+          const dims = {
+            width: view.getUint32(bodyStart + 4, false),
+            height: view.getUint32(bodyStart + 8, false),
           }
-          if (!best) {
-            best = { width, height }
-          } else {
-            best = {
-              width: Math.max(best.width, width),
-              height: Math.max(best.height, height),
-            }
-          }
-        } else if (boxType === 'meta' && bodyStart + 4 <= boxEnd) {
-          const nested = findMaxIspe(bodyStart + 4, boxEnd, depth + 1)
+          if (dims.width === 0 || dims.height === 0) return { width: 0, height: 0 }
+          best = merge(best, dims)
+        } else if (
+          (boxType === 'meta' && bodyStart + 4 <= boxEnd) ||
+          boxType === 'iprp' ||
+          boxType === 'ipco'
+        ) {
+          const nestedStart = boxType === 'meta' ? bodyStart + 4 : bodyStart
+          const nested = findMaxIspe(nestedStart, boxEnd, depth + 1)
           if (nested) {
             if (nested.width === 0 || nested.height === 0) return nested
-            best = best
-              ? {
-                  width: Math.max(best.width, nested.width),
-                  height: Math.max(best.height, nested.height),
-                }
-              : nested
-          }
-        } else if (boxType === 'iprp' || boxType === 'ipco') {
-          const nested = findMaxIspe(bodyStart, boxEnd, depth + 1)
-          if (nested) {
-            if (nested.width === 0 || nested.height === 0) return nested
-            best = best
-              ? {
-                  width: Math.max(best.width, nested.width),
-                  height: Math.max(best.height, nested.height),
-                }
-              : nested
+            best = merge(best, nested)
           }
         }
-
         offset = boxEnd
       }
-
       return best
     }
 
-    return findMaxIspe(0, bytes.byteLength, 0)
+    return findMaxIspe(0, bytes.byteLength)
   }
 
   // Losslessly strips APP1 (EXIF/GPS/XMP), APP13 (IPTC), and COM segments from JPEG.
   static #stripJpegMetadata(bytes: Uint8Array): Uint8Array {
-    if (bytes.byteLength < 4 || bytes[0] !== 0xff || bytes[1] !== 0xd8) {
-      return bytes
-    }
+    if (bytes.byteLength < 4 || bytes[0] !== 0xff || bytes[1] !== 0xd8) return bytes
 
     const view = new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength)
     const parts: Uint8Array[] = [bytes.subarray(0, 2)]
@@ -305,59 +289,43 @@ export default class ImagePayload {
     let strippedAny = false
 
     while (offset < bytes.byteLength) {
+      const markerStart = offset
       if (bytes[offset] !== 0xff) {
         parts.push(bytes.subarray(offset))
         break
       }
-
-      const markerStart = offset
-      while (offset < bytes.byteLength && bytes[offset] === 0xff) {
-        offset += 1
-      }
+      while (offset < bytes.byteLength && bytes[offset] === 0xff) offset += 1
       if (offset >= bytes.byteLength) {
         parts.push(bytes.subarray(markerStart))
         break
       }
 
-      const marker = bytes[offset]
-      offset += 1
-
-      // Start of Scan (SOS) or EOI: copy the remainder verbatim (compressed scan data).
+      const marker = bytes[offset++]
       if (marker === 0xda || marker === 0xd9) {
         parts.push(bytes.subarray(markerStart))
         break
       }
-
-      // Standalone markers without length
       if (marker === 0x01 || (marker >= 0xd0 && marker <= 0xd7)) {
         parts.push(bytes.subarray(markerStart, offset))
         continue
       }
 
-      if (offset + 2 > bytes.byteLength) {
-        parts.push(bytes.subarray(markerStart))
-        break
-      }
-
-      const segmentLength = view.getUint16(offset, false)
+      const segmentLength = offset + 2 <= bytes.byteLength ? view.getUint16(offset, false) : 0
       const segmentEnd = offset + segmentLength
       if (segmentLength < 2 || segmentEnd > bytes.byteLength) {
         parts.push(bytes.subarray(markerStart))
         break
       }
 
-      // Strip APP1 (0xE1: EXIF/GPS/XMP), APP13 (0xED: IPTC), COM (0xFE: comment)
       if (marker === 0xe1 || marker === 0xed || marker === 0xfe) {
         strippedAny = true
       } else {
         parts.push(bytes.subarray(markerStart, segmentEnd))
       }
-
       offset = segmentEnd
     }
 
-    if (!strippedAny) return bytes
-    return ImagePayload.#concat(parts)
+    return strippedAny ? ImagePayload.#concat(parts) : bytes
   }
 
   // Losslessly strips PNG metadata chunks (eXIf, tEXt, zTXt, iTXt).
@@ -370,11 +338,8 @@ export default class ImagePayload {
     let strippedAny = false
 
     while (offset + 12 <= bytes.byteLength) {
-      const length = view.getUint32(offset, false)
-      const chunkEnd = offset + 12 + length
-      if (chunkEnd > bytes.byteLength) {
-        return bytes
-      }
+      const chunkEnd = offset + 12 + view.getUint32(offset, false)
+      if (chunkEnd > bytes.byteLength) return bytes
 
       const type = ImagePayload.#readAscii(bytes, offset + 4, 4)
       if (PNG_METADATA_CHUNKS.has(type)) {
@@ -387,8 +352,7 @@ export default class ImagePayload {
       if (type === 'IEND') break
     }
 
-    if (!strippedAny) return bytes
-    return ImagePayload.#concat(parts)
+    return strippedAny ? ImagePayload.#concat(parts) : bytes
   }
 
   // Losslessly strips WebP EXIF and XMP RIFF chunks and updates VP8X flags & RIFF size.
@@ -396,52 +360,36 @@ export default class ImagePayload {
     if (bytes.byteLength < 12) return bytes
 
     const view = new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength)
-    const chunks: Uint8Array[] = []
+    const parts: Uint8Array[] = [bytes.subarray(0, 12)]
     let offset = 12
     let strippedAny = false
 
     while (offset + 8 <= bytes.byteLength) {
       const fourcc = ImagePayload.#readAscii(bytes, offset, 4)
       const chunkSize = view.getUint32(offset + 4, true)
-      const paddedSize = chunkSize + (chunkSize % 2)
-      const chunkEnd = offset + 8 + paddedSize
-      if (chunkEnd > bytes.byteLength) {
-        return bytes
-      }
+      const chunkEnd = offset + 8 + chunkSize + (chunkSize % 2)
+      if (chunkEnd > bytes.byteLength) return bytes
 
       if (WEBP_METADATA_CHUNKS.has(fourcc)) {
         strippedAny = true
       } else if (fourcc === 'VP8X' && chunkSize >= 10) {
         const vp8xCopy = new Uint8Array(bytes.subarray(offset, chunkEnd))
-        // Clear EXIF (bit 3 = 0x08) and XMP (bit 2 = 0x04) flags in VP8X header byte 8.
-        vp8xCopy[8] = vp8xCopy[8] & ~(0x08 | 0x04)
-        chunks.push(vp8xCopy)
+        vp8xCopy[8] &= ~(0x08 | 0x04)
+        parts.push(vp8xCopy)
       } else {
-        chunks.push(bytes.subarray(offset, chunkEnd))
+        parts.push(bytes.subarray(offset, chunkEnd))
       }
-
       offset = chunkEnd
     }
 
     if (!strippedAny) return bytes
-
-    const payloadLength = chunks.reduce((sum, chunk) => sum + chunk.byteLength, 0)
-    const result = new Uint8Array(12 + payloadLength)
-    result.set(bytes.subarray(0, 12), 0)
-    new DataView(result.buffer).setUint32(4, 4 + payloadLength, true)
-
-    let cursor = 12
-    for (const chunk of chunks) {
-      result.set(chunk, cursor)
-      cursor += chunk.byteLength
-    }
-
+    const result = ImagePayload.#concat(parts)
+    new DataView(result.buffer).setUint32(4, result.byteLength - 8, true)
     return result
   }
 
   static #concat(parts: Uint8Array[]): Uint8Array {
-    const total = parts.reduce((sum, part) => sum + part.byteLength, 0)
-    const out = new Uint8Array(total)
+    const out = new Uint8Array(parts.reduce((sum, part) => sum + part.byteLength, 0))
     let cursor = 0
     for (const part of parts) {
       out.set(part, cursor)

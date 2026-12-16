@@ -918,6 +918,48 @@ test.group('Polar.sh webhooks and entitlement sync', (group) => {
       assert.equal(entitlement?.hasActivePro(), row.expectedPro)
     })
 
+  test(
+    'preserves existing status for unknown or inherited subscription.updated status "{remoteStatus}"'
+  )
+    .with([
+      { remoteStatus: 'constructor' },
+      { remoteStatus: 'toString' },
+      { remoteStatus: 'unknown_status' },
+    ])
+    .run(async ({ assert }, { remoteStatus }) => {
+      const slug = remoteStatus.toLowerCase()
+      const { user } = await signInTestUser(baseOrigin, `sub-unk-${slug}@example.com`)
+      const seeded = await grantProAnnual(user)
+      seeded.status = EntitlementStatus.CANCELED
+      seeded.cancelAtPeriodEnd = true
+      seeded.providerSubscriptionId = `sub_unk_${slug}`
+      await seeded.save()
+
+      const rawBody = JSON.stringify({
+        type: 'subscription.updated',
+        data: {
+          id: `sub_unk_${slug}`,
+          status: remoteStatus,
+          customer_id: `cst_unk_${slug}`,
+          product_id: billingConfig.products.annual,
+          current_period_end: DateTime.now().plus({ days: 60 }).toISO(),
+          cancel_at_period_end: true,
+          customer: { id: `cst_unk_${slug}`, external_id: String(user.id) },
+        },
+      })
+
+      const res = await fetch(`${baseOrigin}${urlFor.post('receive_polar_webhook').url}`, {
+        method: 'POST',
+        headers: signPolarWebhookRequest(rawBody),
+        body: rawBody,
+      })
+
+      assert.equal(res.status, 202)
+      const entitlement = await UserEntitlement.forUser(user.id)
+      assert.equal(entitlement?.status, EntitlementStatus.CANCELED)
+      assert.isTrue(entitlement?.hasActivePro())
+    })
+
   test('resolves user by providerSubscriptionId when customer.external_id is omitted', async ({
     assert,
   }) => {

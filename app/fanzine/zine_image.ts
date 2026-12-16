@@ -1,7 +1,9 @@
 import { parse } from 'node:path/posix'
 import type { HttpContext } from '@adonisjs/core/http'
+import logger from '@adonisjs/core/services/logger'
 import { urlFor } from '@adonisjs/core/services/url_builder'
 import drive from '@adonisjs/drive/services/main'
+import type ImagePayload from '#fanzine/image_payload'
 import env from '#start/env'
 
 export default class ZineImage {
@@ -37,12 +39,28 @@ export default class ZineImage {
     return 'image/png'
   }
 
+  async store(payload: ImagePayload) {
+    await drive.use().put(this.key, payload.bytes(), {
+      contentType: payload.mimeType(),
+      visibility: 'private',
+    })
+    return this
+  }
+
+  async deleteQuietly(logMessage: string) {
+    try {
+      await drive.use().delete(this.key)
+    } catch (error) {
+      logger.error({ err: error, key: this.key }, logMessage)
+    }
+  }
+
   async signedUrl(
     options = { expiresIn: '15 mins', ResponseCacheControl: 'private, max-age=300' }
   ) {
     if (!ZineImage.usesR2) return null
 
-    return await drive.use('r2').getSignedUrl(this.key, {
+    return drive.use('r2').getSignedUrl(this.key, {
       ...options,
       contentType: this.contentType(),
     })
@@ -63,9 +81,8 @@ export default class ZineImage {
     const disk = drive.use('fs')
     if (!(await disk.exists(this.key))) return response.status(404)
 
-    const stream = await disk.getStream(this.key)
     response.header('Content-Type', this.contentType())
     response.header('Cache-Control', localCacheControl)
-    return response.stream(stream)
+    return response.stream(await disk.getStream(this.key))
   }
 }

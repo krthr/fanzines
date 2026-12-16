@@ -120,6 +120,9 @@ test.group('Guest Pro plan handoff', (group) => {
     await page.assertVisible(
       page.getByTestId('plan-card-annual').getByText('Selected', { exact: true })
     )
+
+    const nextCallback = await visit(callback)
+    await nextCallback.assertPath(route('home'))
   })
 
   test('cancelling consent drops the plan before a normal login', async ({ visit, route }) => {

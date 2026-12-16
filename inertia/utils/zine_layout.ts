@@ -1,4 +1,14 @@
-import type { PageId } from '../types/zine.js'
+import { PAGE_IDS, type PageId, type ZineElement, type ZineState } from '../types/zine.js'
+
+export function mapPages<T>(build: (pageId: PageId) => T): Record<PageId, T> {
+  return Object.fromEntries(PAGE_IDS.map((pageId) => [pageId, build(pageId)])) as Record<PageId, T>
+}
+
+export function getPageElements(state: ZineState, pageId: PageId): ZineElement[] {
+  return (state.pageElementIds[pageId] ?? [])
+    .map((id) => state.elements[id])
+    .filter((element): element is ZineElement => Boolean(element))
+}
 
 export const A4_W_MM = 297
 export const A4_H_MM = 210

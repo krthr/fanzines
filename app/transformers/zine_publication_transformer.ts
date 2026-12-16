@@ -18,11 +18,20 @@ export default class ZinePublicationTransformer extends BaseTransformer<ZinePubl
     super(resource)
   }
 
+  #sharedUrls() {
+    const baseUrl = env.get('APP_URL').replace(/\/+$/, '')
+    const { publicId, coverKey, ogImageKey } = this.resource
+    return {
+      baseUrl,
+      shareUrl: `${baseUrl}/z/${publicId}`,
+      coverUrl: coverKey ? new ZineImage(coverKey).publishedCoverUrl(publicId) : null,
+      ogImageUrl: ogImageKey ? new ZineImage(ogImageKey).socialCardUrl(publicId, baseUrl) : null,
+    }
+  }
+
   @inject()
   toObject({ i18n }: HttpContext) {
-    const baseUrl = env.get('APP_URL').replace(/\/+$/, '')
-    const publicId = this.resource.publicId
-
+    const { shareUrl, coverUrl, ogImageUrl } = this.#sharedUrls()
     return {
       ...this.pick(this.resource, [
         'id',
@@ -43,14 +52,10 @@ export default class ZinePublicationTransformer extends BaseTransformer<ZinePubl
       isPubliclyReadable: this.resource.isPubliclyReadable(),
       isTakenDown: this.resource.isTakenDown(),
       isIndexable: this.resource.isIndexable(),
-      sharePath: `/z/${publicId}`,
-      shareUrl: `${baseUrl}/z/${publicId}`,
-      coverUrl: this.resource.coverKey
-        ? new ZineImage(this.resource.coverKey).publishedCoverUrl(publicId)
-        : null,
-      ogImageUrl: this.resource.ogImageKey
-        ? new ZineImage(this.resource.ogImageKey).socialCardUrl(publicId, baseUrl)
-        : null,
+      sharePath: `/z/${this.resource.publicId}`,
+      shareUrl,
+      coverUrl,
+      ogImageUrl,
       publishedAt: {
         raw: this.resource.publishedAt.toISO(),
         formatted: i18n.formatDate(this.resource.publishedAt, { dateStyle: 'medium' }),
@@ -60,17 +65,14 @@ export default class ZinePublicationTransformer extends BaseTransformer<ZinePubl
 
   @inject()
   async forReader(ctx: HttpContext) {
-    const baseUrl = env.get('APP_URL').replace(/\/+$/, '')
+    const { baseUrl, shareUrl, coverUrl, ogImageUrl } = this.#sharedUrls()
     const publicId = this.resource.publicId
-    const assetUrls: Record<string, string> = {}
-
-    for (const sha256 of Object.keys(this.resource.document?.assets ?? {})) {
-      assetUrls[sha256] = urlFor('published_zine_assets.show', { publicId, sha256 })
-    }
-
-    const viewer = ctx.auth.user
-    const canManage = Boolean(viewer && viewer.id === this.resource.userId)
-
+    const assetUrls = Object.fromEntries(
+      Object.keys(this.resource.document?.assets ?? {}).map((sha256) => [
+        sha256,
+        urlFor('published_zine_assets.show', { publicId, sha256 }),
+      ])
+    )
     const localeMeta =
       this.resource.locale && this.resource.locale in LOCALE_BY_CODE
         ? LOCALE_BY_CODE[this.resource.locale as AppLocale]
@@ -93,42 +95,32 @@ export default class ZinePublicationTransformer extends BaseTransformer<ZinePubl
       isPubliclyReadable: this.resource.isPubliclyReadable(),
       isTakenDown: this.resource.isTakenDown(),
       isIndexable: this.resource.isIndexable(),
-      shareUrl: `${baseUrl}/z/${publicId}`,
-      coverUrl: this.resource.coverKey
-        ? new ZineImage(this.resource.coverKey).publishedCoverUrl(publicId)
-        : null,
-      ogImageUrl: this.resource.ogImageKey
-        ? new ZineImage(this.resource.ogImageKey).socialCardUrl(publicId, baseUrl)
-        : fallbackOgImageUrl,
+      shareUrl,
+      coverUrl,
+      ogImageUrl: ogImageUrl ?? fallbackOgImageUrl,
       document: this.resource.document,
       assetUrls,
       signedAssetUrls: this.signedAssetUrls,
       signedCoverUrl: this.resource.coverKey
         ? await new ZineImage(this.resource.coverKey).signedUrl()
         : null,
-      canManage,
+      canManage: Boolean(ctx.auth.user && ctx.auth.user.id === this.resource.userId),
     }
   }
 
   @inject()
   forModeration(ctx: HttpContext) {
-    const base = this.toObject(ctx)
     const moderatedAt = this.resource.moderatedAt
-    const statusKind = this.resource.isTakenDown()
-      ? ('danger' as const)
+    const [statusKind, labelKey] = this.resource.isTakenDown()
+      ? (['danger', 'zines.status.takenDown'] as const)
       : this.resource.isPubliclyReadable()
-        ? ('live' as const)
-        : ('draft' as const)
-    const statusLabel = this.resource.isTakenDown()
-      ? ctx.i18n.t('zines.status.takenDown')
-      : this.resource.isPubliclyReadable()
-        ? ctx.i18n.t('zines.status.shared')
-        : ctx.i18n.t('zines.status.unpublished')
+        ? (['live', 'zines.status.shared'] as const)
+        : (['draft', 'zines.status.unpublished'] as const)
 
     return {
-      ...base,
+      ...this.toObject(ctx),
       statusKind,
-      statusLabel,
+      statusLabel: ctx.i18n.t(labelKey),
       author: UserTransformer.transform(this.whenLoaded(this.resource.user)),
       moderatedAt: moderatedAt
         ? {

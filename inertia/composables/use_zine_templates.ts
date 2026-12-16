@@ -16,6 +16,7 @@ import {
   createHouseZineDrafts,
   HOUSE_ZINE_TEMPLATE_ID,
 } from '~/utils/house_zine_pdf'
+import { mapPages } from '~/utils/zine_layout'
 import { getTemplatePageStyles, getZineTemplate, type ZineTemplateId } from '~/utils/zine_templates'
 
 export type TemplateInputMethod = 'picker' | 'url_param'
@@ -27,14 +28,9 @@ export function resolveStarterTemplateId(id: string | null | undefined): Starter
   return getZineTemplate(id)?.id ?? null
 }
 
-type TemplateUndoEntry = {
-  templateId: StarterTemplateId
-  snapshot: ZineSnapshot
-  toastId: number
-}
+type TemplateUndoEntry = { templateId: StarterTemplateId; snapshot: ZineSnapshot; toastId: number }
 
 const UNDO_TOAST_DURATION_MS = 8000
-
 const pendingTemplateId = ref<StarterTemplateId | null>(null)
 let pendingTemplateInputMethod: TemplateInputMethod = 'picker'
 let activeUndo: TemplateUndoEntry | null = null
@@ -55,21 +51,14 @@ export function useZineTemplates() {
   const toast = useZineToast()
   const { trackZineEvent } = useZineAnalytics()
 
-  function templateName(id: StarterTemplateId) {
-    if (id === HOUSE_ZINE_TEMPLATE_ID) {
-      return t('home.houseZine.p1Title')
-    }
-
-    return t(`editor.starters.items.${id}.name`)
-  }
-
-  function templateTagline(id: ZineTemplateId) {
-    return t(`editor.starters.items.${id}.tagline`)
-  }
+  const templateName = (id: StarterTemplateId) =>
+    id === HOUSE_ZINE_TEMPLATE_ID
+      ? t('home.houseZine.p1Title')
+      : t(`editor.starters.items.${id}.name`)
+  const templateTagline = (id: ZineTemplateId) => t(`editor.starters.items.${id}.tagline`)
 
   function forgetTemplateUndo() {
     if (!activeUndo) return
-
     const entry = activeUndo
     activeUndo = null
     toast.remove(entry.toastId)
@@ -78,7 +67,6 @@ export function useZineTemplates() {
 
   function undoTemplate(entry: TemplateUndoEntry) {
     if (activeUndo !== entry) return
-
     activeUndo = null
     setActiveReplaceUndoCleanup(null)
     restoreSnapshot(entry.snapshot)
@@ -96,28 +84,15 @@ export function useZineTemplates() {
       const { pages: rawPages, pageStyles } = createHouseZineDrafts(
         buildHouseZineCopy(t, pageShortLabel)
       )
-      const pages = PAGE_IDS.reduce(
-        (acc, pageId) => {
-          acc[pageId] = fitTextHeights(rawPages[pageId])
-          return acc
-        },
-        {} as Record<PageId, ZineElementDraft[]>
-      )
-      return { pages, pageStyles }
+      return { pages: mapPages((pageId) => fitTextHeights(rawPages[pageId])), pageStyles }
     }
 
     const template = getZineTemplate(id)
     if (!template) return null
-
-    const pages = PAGE_IDS.reduce(
-      (acc, pageId) => {
-        acc[pageId] = fitTextHeights(buildLayout(template.pages[pageId]))
-        return acc
-      },
-      {} as Record<PageId, ZineElementDraft[]>
-    )
-
-    return { pages, pageStyles: getTemplatePageStyles(template) }
+    return {
+      pages: mapPages((pageId) => fitTextHeights(buildLayout(template.pages[pageId]))),
+      pageStyles: getTemplatePageStyles(template),
+    }
   }
 
   function applyTemplate(id: StarterTemplateId, inputMethod: TemplateInputMethod) {
@@ -130,9 +105,10 @@ export function useZineTemplates() {
     const previousSnapshot = captureSnapshot()
     const { pages, pageStyles } = content
     const elementIds = replaceZine(pages, pageStyles, { preserveObjectUrls: true })
-    const allDrafts = PAGE_IDS.flatMap((pageId) => pages[pageId])
-
-    refitTextHeightsAfterFontLoad(allDrafts, elementIds)
+    refitTextHeightsAfterFontLoad(
+      PAGE_IDS.flatMap((pageId) => pages[pageId]),
+      elementIds
+    )
 
     trackZineEvent('zine_template_applied', {
       template_id: id,
@@ -140,12 +116,7 @@ export function useZineTemplates() {
       element_count: elementCount.value,
     })
 
-    const entry: TemplateUndoEntry = {
-      templateId: id,
-      snapshot: previousSnapshot,
-      toastId: 0,
-    }
-
+    const entry: TemplateUndoEntry = { templateId: id, snapshot: previousSnapshot, toastId: 0 }
     entry.toastId = toast.add({
       title: t('editor.starters.applied', { template: templateName(id) }),
       description: t('editor.starters.appliedDescription'),
@@ -159,15 +130,13 @@ export function useZineTemplates() {
       ],
       onDismiss: () => {
         if (activeUndo !== entry) return
-
         activeUndo = null
         setActiveReplaceUndoCleanup(null)
         revokeSnapshotObjectUrls(entry.snapshot)
       },
     }).id
-
     activeUndo = entry
-    setActiveReplaceUndoCleanup(() => forgetTemplateUndo())
+    setActiveReplaceUndoCleanup(forgetTemplateUndo)
   }
 
   function requestTemplate(
@@ -175,12 +144,10 @@ export function useZineTemplates() {
     inputMethod: TemplateInputMethod = 'picker'
   ): boolean {
     if (!resolveStarterTemplateId(id)) return false
-
     if (!hasDraft.value) {
       applyTemplate(id, inputMethod)
       return true
     }
-
     pendingTemplateId.value = id
     pendingTemplateInputMethod = inputMethod
     return false
@@ -189,10 +156,8 @@ export function useZineTemplates() {
   function confirmPendingTemplate() {
     const id = pendingTemplateId.value
     if (!id) return
-
     const inputMethod = pendingTemplateInputMethod
-    pendingTemplateId.value = null
-    pendingTemplateInputMethod = 'picker'
+    cancelPendingTemplate()
     applyTemplate(id, inputMethod)
   }
 

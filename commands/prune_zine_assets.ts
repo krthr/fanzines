@@ -28,7 +28,6 @@ export default class PruneZineAssets extends BaseCommand {
   async run() {
     const graceHours = Math.max(0, Number.isFinite(this.graceHours) ? this.graceHours : 24)
     const cutoff = DateTime.now().minus({ hours: graceHours })
-
     let orphanCount = 0
     let deletedCount = 0
     let reclaimedBytes = 0
@@ -41,16 +40,13 @@ export default class PruneZineAssets extends BaseCommand {
     } else {
       // Abandoned editor reservations expire for all accounts at the same cutoff as uploads.
       await db.from('zine_asset_reservations').where('created_at', '<', cutoff.toSQL()!).delete()
-      let lastId = 0
-      while (true) {
-        const nextId = await ZineAsset.pruneBatch(cutoff, lastId, PRUNE_BATCH_SIZE)
-        if (!nextId) break
-        lastId = nextId
-      }
+      for (
+        let lastId: number | null = 0;
+        (lastId = await ZineAsset.pruneBatch(cutoff, lastId, PRUNE_BATCH_SIZE));
+      ) {}
 
       const disk = drive.use()
-      let afterKey = ''
-      while (true) {
+      for (let afterKey = ''; ;) {
         // Global cleanup includes files left by failed or interrupted runs. Keys are never reused.
         const batch = await db
           .from('zine_asset_deletions')
@@ -89,25 +85,16 @@ export default class PruneZineAssets extends BaseCommand {
 
     if (this.json) {
       this.logger.log(JSON.stringify(summary))
-      if (failedCount > 0) {
-        this.exitCode = 1
-      }
-      return
-    }
-
-    if (this.dryRun) {
+    } else if (this.dryRun) {
       this.logger.info(
         `Dry run: found ${summary.orphanCount} orphaned asset(s) (${summary.reclaimedBytes} bytes)`
       )
-      return
+    } else {
+      this.logger.success(
+        `Pruned ${summary.deletedCount} orphaned asset(s) (${summary.reclaimedBytes} bytes)`
+      )
+      if (failedCount > 0) this.logger.error(`Failed to prune ${failedCount} asset(s)`)
     }
-
-    this.logger.success(
-      `Pruned ${summary.deletedCount} orphaned asset(s) (${summary.reclaimedBytes} bytes)`
-    )
-    if (failedCount > 0) {
-      this.logger.error(`Failed to prune ${failedCount} asset(s)`)
-      this.exitCode = 1
-    }
+    if (failedCount > 0) this.exitCode = 1
   }
 }

@@ -12,26 +12,23 @@ export default class UserPlanTransformer extends BaseTransformer<UserEntitlement
   @inject()
   toObject({ i18n }: HttpContext) {
     const isPro = this.resource.hasActivePro()
-    const effectivePlan = this.resource.effectivePlan()
-    const effectiveStatus = this.resource.effectiveStatus()
-    const maxZines = this.resource.maxZines()
     const maxAssetBytes = this.resource.maxAssetBytes()
+    const periodEnd = isPro ? this.resource.currentPeriodEnd : null
 
     return {
-      plan: UserPlanSlug[effectivePlan],
+      plan: UserPlanSlug[this.resource.effectivePlan()],
       isPro,
       billingKind:
         isPro && this.resource.billingKind ? BillingKindSlug[this.resource.billingKind] : null,
-      status: EntitlementStatusSlug[effectiveStatus],
-      cancelAtPeriodEnd: isPro ? Boolean(this.resource.cancelAtPeriodEnd) : false,
-      currentPeriodEnd:
-        isPro && this.resource.currentPeriodEnd
-          ? {
-              raw: this.resource.currentPeriodEnd.toISO(),
-              formatted: i18n.formatDate(this.resource.currentPeriodEnd, { dateStyle: 'medium' }),
-            }
-          : null,
-      maxZines,
+      status: EntitlementStatusSlug[this.resource.effectiveStatus()],
+      cancelAtPeriodEnd: isPro && Boolean(this.resource.cancelAtPeriodEnd),
+      currentPeriodEnd: periodEnd
+        ? {
+            raw: periodEnd.toISO(),
+            formatted: i18n.formatDate(periodEnd, { dateStyle: 'medium' }),
+          }
+        : null,
+      maxZines: this.resource.maxZines(),
       maxBytes: {
         raw: maxAssetBytes,
         formatted: string.bytes.format(maxAssetBytes) ?? '50 MB',

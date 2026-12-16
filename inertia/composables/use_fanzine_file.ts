@@ -37,20 +37,29 @@ export type PendingFanzineImport = {
   inputMethod: FanzineImportInputMethod
 }
 
-type FileImportUndoEntry = {
-  fileName: string
-  snapshot: ZineSnapshot
-  toastId: number
-}
+type FileImportUndoEntry = { fileName: string; snapshot: ZineSnapshot; toastId: number }
+type BeforeExportHook = () => void | (() => void)
 
 const UNDO_TOAST_DURATION_MS = 8000
+const ERROR_MESSAGE_KEYS: Record<FanzineFileErrorCode, string> = {
+  FILE_TOO_LARGE: 'editor.file.errors.tooLarge',
+  ARCHIVE_LIMIT_EXCEEDED: 'editor.file.errors.tooLarge',
+  UNSUPPORTED_VERSION: 'editor.file.errors.unsupportedVersion',
+  UNSUPPORTED_FORMAT: 'editor.file.errors.unsupportedFormat',
+  MISSING_ASSET: 'editor.file.errors.invalidAsset',
+  INVALID_ASSET: 'editor.file.errors.invalidAsset',
+  UNSAFE_PATH: 'editor.file.errors.corrupt',
+  INVALID_ARCHIVE: 'editor.file.errors.corrupt',
+  MISSING_MANIFEST: 'editor.file.errors.corrupt',
+  INVALID_MANIFEST: 'editor.file.errors.corrupt',
+  MISSING_DOCUMENT: 'editor.file.errors.corrupt',
+  INVALID_DOCUMENT: 'editor.file.errors.corrupt',
+}
 
 const isExportingFile = ref(false)
 const isImportingFile = ref(false)
 const pendingImport = ref<PendingFanzineImport | null>(null)
 let activeUndo: FileImportUndoEntry | null = null
-// An editor may return a callback scoped to this particular file save.
-type BeforeExportHook = () => void | (() => void)
 let beforeExportHook: BeforeExportHook | null = null
 
 export function registerBeforeFanzineExport(hook: BeforeExportHook | null) {
@@ -63,43 +72,7 @@ function revokePendingPreviewUrl(pending: PendingFanzineImport | null) {
   }
 }
 
-function createPreviewObjectUrl(unpacked: UnpackedFanzine): string | null {
-  if (typeof window === 'undefined' || !unpacked.preview) {
-    return null
-  }
-  return URL.createObjectURL(
-    new Blob([unpacked.preview.bytes], { type: unpacked.preview.mimeType })
-  )
-}
-
-function getDisplayName(fileName: string, title: string): string {
-  if (title.trim().length > 0) {
-    return title.trim()
-  }
-  return fileName
-}
-
-function resolveErrorMessageKey(code: FanzineFileErrorCode): string {
-  switch (code) {
-    case 'FILE_TOO_LARGE':
-    case 'ARCHIVE_LIMIT_EXCEEDED':
-      return 'editor.file.errors.tooLarge'
-    case 'UNSUPPORTED_VERSION':
-      return 'editor.file.errors.unsupportedVersion'
-    case 'UNSUPPORTED_FORMAT':
-      return 'editor.file.errors.unsupportedFormat'
-    case 'MISSING_ASSET':
-    case 'INVALID_ASSET':
-      return 'editor.file.errors.invalidAsset'
-    case 'UNSAFE_PATH':
-    case 'INVALID_ARCHIVE':
-    case 'MISSING_MANIFEST':
-    case 'INVALID_MANIFEST':
-    case 'MISSING_DOCUMENT':
-    case 'INVALID_DOCUMENT':
-      return 'editor.file.errors.corrupt'
-  }
-}
+const getDisplayName = (fileName: string, title: string) => title.trim() || fileName
 
 export function useFanzineFile() {
   const {
@@ -119,7 +92,6 @@ export function useFanzineFile() {
 
   function forgetFileImportUndo() {
     if (!activeUndo) return
-
     const entry = activeUndo
     activeUndo = null
     toast.remove(entry.toastId)
@@ -128,27 +100,11 @@ export function useFanzineFile() {
 
   function undoFileImport(entry: FileImportUndoEntry) {
     if (activeUndo !== entry) return
-
     activeUndo = null
     setActiveReplaceUndoCleanup(null)
     restoreSnapshot(entry.snapshot)
     forgetLayouts()
-    trackZineEvent('zine_file_import_undone', {
-      element_count: elementCount.value,
-    })
-  }
-
-  function showImportWarnings(warnings: FanzineImportWarning[]) {
-    if (warnings.length === 0) return
-
-    const hasUnknownFont = warnings.some((warning) => warning.code === 'UNKNOWN_FONT')
-    toast.add({
-      color: 'warning',
-      title: t('editor.file.warnings.title'),
-      description: hasUnknownFont
-        ? t('editor.file.warnings.unknownFont')
-        : t('editor.file.warnings.generic'),
-    })
+    trackZineEvent('zine_file_import_undone', { element_count: elementCount.value })
   }
 
   function showImportError(error: unknown, inputMethod: FanzineImportInputMethod) {
@@ -160,18 +116,13 @@ export function useFanzineFile() {
       input_method: inputMethod,
       element_count: elementCount.value,
     })
-
     if (!(error instanceof FanzineFileError)) {
-      trackZineException(error, {
-        error_source: 'fanzine_file_import',
-        input_method: inputMethod,
-      })
+      trackZineException(error, { error_source: 'fanzine_file_import', input_method: inputMethod })
     }
-
     toast.add({
       color: 'error',
       title: t('editor.file.errors.importTitle'),
-      description: t(resolveErrorMessageKey(code)),
+      description: t(ERROR_MESSAGE_KEYS[code]),
     })
   }
 
@@ -196,13 +147,10 @@ export function useFanzineFile() {
 
       const previousSnapshot = hadExistingContent ? captureSnapshot() : null
       loadDocument(hydrated, { preserveObjectUrls: Boolean(previousSnapshot) })
-
       mode.value = 'design'
       isPdfReadyOpen.value = false
       isTemplatesModalOpen.value = false
-
-      const loadedElements = Object.values(state.value.elements)
-      void ensureZineFontsLoaded(loadedElements)
+      void ensureZineFontsLoaded(Object.values(state.value.elements))
 
       trackZineEvent('zine_file_imported', {
         input_method: inputMethod,
@@ -213,14 +161,12 @@ export function useFanzineFile() {
       })
 
       const displayName = getDisplayName(fileName, unpacked.document.metadata.title)
-
       if (previousSnapshot) {
         const entry: FileImportUndoEntry = {
           fileName: displayName,
           snapshot: previousSnapshot,
           toastId: 0,
         }
-
         entry.toastId = toast.add({
           title: t('editor.file.importSuccess', { name: displayName }),
           description: t('editor.file.importSuccessUndoDescription'),
@@ -239,9 +185,8 @@ export function useFanzineFile() {
             revokeSnapshotObjectUrls(entry.snapshot)
           },
         }).id
-
         activeUndo = entry
-        setActiveReplaceUndoCleanup(() => forgetFileImportUndo())
+        setActiveReplaceUndoCleanup(forgetFileImportUndo)
       } else {
         toast.add({
           title: t('editor.file.importSuccess', { name: displayName }),
@@ -249,7 +194,18 @@ export function useFanzineFile() {
         })
       }
 
-      showImportWarnings(unpacked.warnings)
+      if (unpacked.warnings.length > 0) {
+        const hasUnknownFont = unpacked.warnings.some(
+          (w: FanzineImportWarning) => w.code === 'UNKNOWN_FONT'
+        )
+        toast.add({
+          color: 'warning',
+          title: t('editor.file.warnings.title'),
+          description: t(
+            hasUnknownFont ? 'editor.file.warnings.unknownFont' : 'editor.file.warnings.generic'
+          ),
+        })
+      }
       return true
     } catch (error) {
       showImportError(error, inputMethod)
@@ -264,7 +220,6 @@ export function useFanzineFile() {
     inputMethod: FanzineImportInputMethod
   ): Promise<boolean> {
     if (isImportingFile.value) return false
-
     isImportingFile.value = true
     const target = state.value.elements
     let unpacked: UnpackedFanzine
@@ -279,15 +234,18 @@ export function useFanzineFile() {
     }
 
     if (target !== state.value.elements) return false
-    if (!hasDraft.value) {
-      return applyUnpackedFanzine(file.name, unpacked, inputMethod, false)
-    }
+    if (!hasDraft.value) return applyUnpackedFanzine(file.name, unpacked, inputMethod, false)
 
     revokePendingPreviewUrl(pendingImport.value)
     pendingImport.value = {
       fileName: file.name,
       displayName: getDisplayName(file.name, unpacked.document.metadata.title),
-      previewUrl: createPreviewObjectUrl(unpacked),
+      previewUrl:
+        typeof window !== 'undefined' && unpacked.preview
+          ? URL.createObjectURL(
+              new Blob([unpacked.preview.bytes], { type: unpacked.preview.mimeType })
+            )
+          : null,
       unpacked,
       inputMethod,
     }
@@ -297,7 +255,6 @@ export function useFanzineFile() {
   async function confirmPendingImport(): Promise<boolean> {
     const pending = pendingImport.value
     if (!pending) return false
-
     pendingImport.value = null
     revokePendingPreviewUrl(pending)
     return applyUnpackedFanzine(pending.fileName, pending.unpacked, pending.inputMethod, true)
@@ -313,7 +270,6 @@ export function useFanzineFile() {
     options: { beforeDiscard?: boolean } = {}
   ): Promise<boolean> {
     if (isExportingFile.value) return false
-
     isExportingFile.value = true
     const startedAt = performance.now()
     let releaseImages: (() => void) | undefined
@@ -328,7 +284,6 @@ export function useFanzineFile() {
       })
 
       if (inputMethod !== 'cloud_recovery' && inputMethod !== 'local_recovery') onSaved?.()
-
       trackZineEvent('zine_file_exported', {
         input_method: inputMethod,
         element_count: result.elementCount,
@@ -344,7 +299,6 @@ export function useFanzineFile() {
           description: t('editor.file.exportSuccessDescription', { filename: result.filename }),
         })
       }
-
       return true
     } catch (error) {
       trackZineEvent('zine_file_export_failed', {
@@ -352,11 +306,7 @@ export function useFanzineFile() {
         element_count: elementCount.value,
         duration_ms: Math.round(performance.now() - startedAt),
       })
-      trackZineException(error, {
-        error_source: 'fanzine_file_export',
-        input_method: inputMethod,
-      })
-
+      trackZineException(error, { error_source: 'fanzine_file_export', input_method: inputMethod })
       if (!options.beforeDiscard) {
         toast.add({
           color: 'error',
@@ -364,16 +314,11 @@ export function useFanzineFile() {
           description: t('editor.file.errors.exportFailed'),
         })
       }
-
       return false
     } finally {
       releaseImages?.()
       isExportingFile.value = false
     }
-  }
-
-  function extractFanzineFile(files: readonly File[]): File | null {
-    return files.find((file) => isFanzineFile(file)) ?? null
   }
 
   return {
@@ -385,6 +330,7 @@ export function useFanzineFile() {
     confirmPendingImport,
     cancelPendingImport,
     forgetFileImportUndo,
-    extractFanzineFile,
+    extractFanzineFile: (files: readonly File[]): File | null =>
+      files.find((file) => isFanzineFile(file)) ?? null,
   }
 }

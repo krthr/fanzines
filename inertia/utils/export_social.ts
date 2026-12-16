@@ -1,4 +1,4 @@
-import { PAGE_IDS, type PageId, type ZineElement, type ZineState } from '../types/zine.js'
+import { PAGE_IDS, type PageId, type ZineState } from '../types/zine.js'
 import { ensureZineFontsLoaded } from './zine_fonts.js'
 import { triggerBlobDownload } from './download.js'
 import { createZipArchive, type ZipEntry } from './zip.js'
@@ -7,6 +7,7 @@ import {
   PAGE_W,
   READING_SPREADS,
   SOCIAL_CAROUSEL_FILENAME,
+  getPageElements,
   type SocialCarouselAspect,
   type SocialCarouselBackdrop,
 } from './zine_layout.js'
@@ -49,13 +50,11 @@ export const SOCIAL_BOOK_APPEARANCES: Record<SocialCarouselBackdrop, SocialBookA
   },
 }
 
-export function getSocialSpineWidth(pageWidth: number): number {
-  return Math.max(24, Math.round(pageWidth * 0.075))
-}
+export const getSocialSpineWidth = (pageWidth: number): number =>
+  Math.max(24, Math.round(pageWidth * 0.075))
 
 const SLIDE_PADDING_RATIO = 0.085
 const SLIDE_RENDER_PIXEL_RATIO = 2
-
 const SLIDE_FILENAMES = [
   '01-cover.png',
   '02-spread-1-2.png',
@@ -64,10 +63,7 @@ const SLIDE_FILENAMES = [
   '05-back-cover.png',
 ] as const
 
-export type SocialSlideSize = {
-  width: number
-  height: number
-}
+export type SocialSlideSize = { width: number; height: number }
 
 export type SocialSlideSpec = {
   filename: string
@@ -86,35 +82,29 @@ export type ExportSocialCarouselOptions = {
   filename?: string
 }
 
-export function getSocialSlideSize(aspect: SocialCarouselAspect): SocialSlideSize {
-  if (aspect === '1:1') {
-    return { width: 1080, height: 1080 }
-  }
-
-  if (aspect === '9:16') {
-    return { width: 1080, height: 1920 }
-  }
-
-  return { width: 1080, height: 1350 }
+const SLIDE_SIZES: Record<SocialCarouselAspect, SocialSlideSize> = {
+  '1:1': { width: 1080, height: 1080 },
+  '9:16': { width: 1080, height: 1920 },
+  '4:5': { width: 1080, height: 1350 },
 }
+
+export const getSocialSlideSize = (aspect: SocialCarouselAspect): SocialSlideSize =>
+  SLIDE_SIZES[aspect]
 
 export function getSocialCarouselSlides(aspect: SocialCarouselAspect): SocialSlideSpec[] {
   const { width, height } = getSocialSlideSize(aspect)
   const panelRatio = PAGE_W / PAGE_H
-  const paddingX = width * SLIDE_PADDING_RATIO
-  const paddingY = height * SLIDE_PADDING_RATIO
-  const availableWidth = width - paddingX * 2
-  const availableHeight = height - paddingY * 2
+  const availableWidth = width * (1 - SLIDE_PADDING_RATIO * 2)
+  const availableHeight = height * (1 - SLIDE_PADDING_RATIO * 2)
 
   return READING_SPREADS.map(([left, right], index) => {
     const pageIds = [left, right].filter((pageId): pageId is PageId => pageId !== null)
-    const count = pageIds.length
-    const footprintRatio = count * panelRatio
-
-    const isHeightLimited = availableWidth / availableHeight > footprintRatio
-    const pageHeight = isHeightLimited ? availableHeight : availableWidth / footprintRatio
+    const footprintRatio = pageIds.length * panelRatio
+    const pageHeight =
+      availableWidth / availableHeight > footprintRatio
+        ? availableHeight
+        : availableWidth / footprintRatio
     const pageWidth = pageHeight * panelRatio
-    const totalWidth = pageWidth * count
 
     return {
       filename: SLIDE_FILENAMES[index],
@@ -123,34 +113,10 @@ export function getSocialCarouselSlides(aspect: SocialCarouselAspect): SocialSli
       height,
       pageWidth,
       pageHeight,
-      x: (width - totalWidth) / 2,
+      x: (width - pageWidth * pageIds.length) / 2,
       y: (height - pageHeight) / 2,
     }
   })
-}
-
-function getPageElements(state: ZineState, pageId: PageId): ZineElement[] {
-  return state.pageElementIds[pageId]
-    .map((id) => state.elements[id])
-    .filter((element): element is ZineElement => Boolean(element))
-}
-
-function drawBookShadow(
-  ctx: CanvasRenderingContext2D,
-  spec: SocialSlideSpec,
-  backdrop: SocialCarouselBackdrop
-) {
-  const totalWidth = spec.pageWidth * spec.pageIds.length
-  const appearance = SOCIAL_BOOK_APPEARANCES[backdrop]
-
-  ctx.save()
-  ctx.shadowColor = appearance.shadowColor
-  ctx.shadowBlur = appearance.shadowBlur
-  ctx.shadowOffsetX = 0
-  ctx.shadowOffsetY = appearance.shadowOffsetY
-  ctx.fillStyle = SOCIAL_CAROUSEL_BACKDROPS[backdrop]
-  ctx.fillRect(spec.x, spec.y, totalWidth, spec.pageHeight)
-  ctx.restore()
 }
 
 function drawSpineShading(
@@ -159,36 +125,34 @@ function drawSpineShading(
   backdrop: SocialCarouselBackdrop
 ) {
   const totalWidth = spec.pageWidth * spec.pageIds.length
+  const fillGradient = (x: number, width: number, stops: ReadonlyArray<[number, number]>) => {
+    const gradient = ctx.createLinearGradient(x, 0, x + width, 0)
+    for (const [offset, alpha] of stops) gradient.addColorStop(offset, `rgba(11, 10, 9, ${alpha})`)
+    ctx.fillStyle = gradient
+    ctx.fillRect(x, spec.y, width, spec.pageHeight)
+  }
 
   if (spec.pageIds.length === 2) {
     const spineWidth = getSocialSpineWidth(spec.pageWidth)
-    const spineLeft = spec.x + spec.pageWidth - spineWidth / 2
-    const gradient = ctx.createLinearGradient(spineLeft, 0, spineLeft + spineWidth, 0)
-    gradient.addColorStop(0, 'rgba(11, 10, 9, 0)')
-    gradient.addColorStop(0.34, 'rgba(11, 10, 9, 0.08)')
-    gradient.addColorStop(0.49, 'rgba(11, 10, 9, 0.22)')
-    gradient.addColorStop(0.5, 'rgba(11, 10, 9, 0.30)')
-    gradient.addColorStop(0.54, 'rgba(11, 10, 9, 0.12)')
-    gradient.addColorStop(0.68, 'rgba(11, 10, 9, 0.05)')
-    gradient.addColorStop(1, 'rgba(11, 10, 9, 0)')
-
-    ctx.fillStyle = gradient
-    ctx.fillRect(spineLeft, spec.y, spineWidth, spec.pageHeight)
+    fillGradient(spec.x + spec.pageWidth - spineWidth / 2, spineWidth, [
+      [0, 0],
+      [0.34, 0.08],
+      [0.49, 0.22],
+      [0.5, 0.3],
+      [0.54, 0.12],
+      [0.68, 0.05],
+      [1, 0],
+    ])
   } else if (spec.pageIds[0] === 'front-cover') {
-    const gradient = ctx.createLinearGradient(spec.x, 0, spec.x + SOCIAL_COVER_EDGE_WIDTH, 0)
-    gradient.addColorStop(0, 'rgba(11, 10, 9, 0.18)')
-    gradient.addColorStop(1, 'rgba(11, 10, 9, 0)')
-
-    ctx.fillStyle = gradient
-    ctx.fillRect(spec.x, spec.y, SOCIAL_COVER_EDGE_WIDTH, spec.pageHeight)
+    fillGradient(spec.x, SOCIAL_COVER_EDGE_WIDTH, [
+      [0, 0.18],
+      [1, 0],
+    ])
   } else if (spec.pageIds[0] === 'back-cover') {
-    const edgeStart = spec.x + totalWidth - SOCIAL_COVER_EDGE_WIDTH
-    const gradient = ctx.createLinearGradient(edgeStart, 0, edgeStart + SOCIAL_COVER_EDGE_WIDTH, 0)
-    gradient.addColorStop(0, 'rgba(11, 10, 9, 0)')
-    gradient.addColorStop(1, 'rgba(11, 10, 9, 0.18)')
-
-    ctx.fillStyle = gradient
-    ctx.fillRect(edgeStart, spec.y, SOCIAL_COVER_EDGE_WIDTH, spec.pageHeight)
+    fillGradient(spec.x + totalWidth - SOCIAL_COVER_EDGE_WIDTH, SOCIAL_COVER_EDGE_WIDTH, [
+      [0, 0],
+      [1, 0.18],
+    ])
   }
 
   ctx.save()
@@ -201,11 +165,7 @@ function drawSpineShading(
 function canvasToPngBytes(canvas: HTMLCanvasElement): Promise<Uint8Array> {
   return new Promise((resolve, reject) => {
     canvas.toBlob((blob) => {
-      if (!blob) {
-        reject(new Error('Failed to encode carousel slide as PNG'))
-        return
-      }
-
+      if (!blob) return reject(new Error('Failed to encode carousel slide as PNG'))
       void blob.arrayBuffer().then((buffer) => resolve(new Uint8Array(buffer)), reject)
     }, 'image/png')
   })
@@ -222,9 +182,7 @@ export async function exportSocialCarouselZip(
   const specs = getSocialCarouselSlides(aspect)
   if (specs.length === 0) return
 
-  const allElements = PAGE_IDS.flatMap((pageId) => getPageElements(state, pageId))
-  await ensureZineFontsLoaded(allElements)
-
+  await ensureZineFontsLoaded(PAGE_IDS.flatMap((pageId) => getPageElements(state, pageId)))
   const { renderPageCanvas } = await import('./render_page.js')
   const entries: ZipEntry[] = []
 
@@ -235,19 +193,24 @@ export async function exportSocialCarouselZip(
 
   try {
     const ctx = slideCanvas.getContext('2d')
-    if (!ctx) {
-      throw new Error('Could not acquire 2D canvas context for social carousel export')
-    }
-
+    if (!ctx) throw new Error('Could not acquire 2D canvas context for social carousel export')
     ctx.imageSmoothingEnabled = true
     ctx.imageSmoothingQuality = 'high'
 
+    const appearance = SOCIAL_BOOK_APPEARANCES[backdrop]
     for (const spec of specs) {
       ctx.clearRect(0, 0, spec.width, spec.height)
       ctx.fillStyle = SOCIAL_CAROUSEL_BACKDROPS[backdrop]
       ctx.fillRect(0, 0, spec.width, spec.height)
 
-      drawBookShadow(ctx, spec, backdrop)
+      ctx.save()
+      ctx.shadowColor = appearance.shadowColor
+      ctx.shadowBlur = appearance.shadowBlur
+      ctx.shadowOffsetX = 0
+      ctx.shadowOffsetY = appearance.shadowOffsetY
+      ctx.fillStyle = SOCIAL_CAROUSEL_BACKDROPS[backdrop]
+      ctx.fillRect(spec.x, spec.y, spec.pageWidth * spec.pageIds.length, spec.pageHeight)
+      ctx.restore()
 
       for (const [pageIndex, pageId] of spec.pageIds.entries()) {
         const pageCanvas = await renderPageCanvas(getPageElements(state, pageId), {
@@ -256,7 +219,6 @@ export async function exportSocialCarouselZip(
           pageStyle: state.pageStyles[pageId],
         })
         if (!pageCanvas) return
-
         try {
           ctx.drawImage(
             pageCanvas,
@@ -266,25 +228,19 @@ export async function exportSocialCarouselZip(
             spec.pageHeight
           )
         } finally {
-          pageCanvas.width = 0
-          pageCanvas.height = 0
+          pageCanvas.width = pageCanvas.height = 0
         }
       }
 
       drawSpineShading(ctx, spec, backdrop)
-
-      const pngBytes = await canvasToPngBytes(slideCanvas)
-      entries.push({
-        name: spec.filename,
-        data: pngBytes,
-      })
+      entries.push({ name: spec.filename, data: await canvasToPngBytes(slideCanvas) })
     }
   } finally {
-    slideCanvas.width = 0
-    slideCanvas.height = 0
+    slideCanvas.width = slideCanvas.height = 0
   }
 
-  const zipBytes = createZipArchive(entries)
-  const blob = new Blob([zipBytes], { type: 'application/zip' })
-  triggerBlobDownload(blob, options.filename ?? SOCIAL_CAROUSEL_FILENAME)
+  triggerBlobDownload(
+    new Blob([createZipArchive(entries)], { type: 'application/zip' }),
+    options.filename ?? SOCIAL_CAROUSEL_FILENAME
+  )
 }

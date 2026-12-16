@@ -8,10 +8,8 @@ import {
 import { PAGE_H, PAGE_W } from './zine_layout.js'
 
 const TEXTURE_TILE_SIZE = 256
-// Below this WCAG relative luminance, light text contrasts more than dark ink.
 const DARK_BACKGROUND_LUMINANCE = 0.18
 
-// Maps each paper swatch in PAGE_COLOR_OPTIONS to its `editor.page.colors.*` key.
 export const PAPER_COLOR_NAMES = {
   '#ffffff': 'white',
   '#f4f0e8': 'cream',
@@ -26,7 +24,6 @@ const textureDataUrlCache = new Map<PageTexture, string>()
 
 export function isDefaultPageStyle(style?: PageStyle): boolean {
   if (!style) return true
-
   return (
     style.backgroundColor.toLowerCase() === DEFAULT_PAGE_STYLE.backgroundColor &&
     style.texture === DEFAULT_PAGE_STYLE.texture
@@ -35,11 +32,7 @@ export function isDefaultPageStyle(style?: PageStyle): boolean {
 
 export function parseHex(hex: string): string | null {
   const digits = hex.trim().replace(/^#/, '').toLowerCase()
-
-  if (/^[\da-f]{3}$/.test(digits)) {
-    return `#${[...digits].map((digit) => digit + digit).join('')}`
-  }
-
+  if (/^[\da-f]{3}$/.test(digits)) return `#${[...digits].map((d) => d + d).join('')}`
   return /^[\da-f]{6}$/.test(digits) ? `#${digits}` : null
 }
 
@@ -51,19 +44,15 @@ function linearizeChannel(byte: number): number {
 export function isDarkBackgroundColor(hex: string): boolean {
   const normalized = parseHex(hex)
   if (!normalized) return false
-
-  const r = linearizeChannel(Number.parseInt(normalized.slice(1, 3), 16))
-  const g = linearizeChannel(Number.parseInt(normalized.slice(3, 5), 16))
-  const b = linearizeChannel(Number.parseInt(normalized.slice(5, 7), 16))
-  const luminance = 0.2126 * r + 0.7152 * g + 0.0722 * b
-
-  return luminance < DARK_BACKGROUND_LUMINANCE
+  const [r, g, b] = [1, 3, 5].map((i) =>
+    linearizeChannel(Number.parseInt(normalized.slice(i, i + 2), 16))
+  )
+  return 0.2126 * r + 0.7152 * g + 0.0722 * b < DARK_BACKGROUND_LUMINANCE
 }
 
 // Deterministic Mulberry32 PRNG so textures look identical across renders and PDF export.
 function createPrng(seed: number): () => number {
   let state = seed >>> 0
-
   return () => {
     state = (state + 0x6d2b79f5) >>> 0
     let t = Math.imul(state ^ (state >>> 15), 1 | state)
@@ -84,25 +73,19 @@ function fillGrainPixels(
   }
 ) {
   const imageData = context.createImageData(TEXTURE_TILE_SIZE, TEXTURE_TILE_SIZE)
-  const data = imageData.data
-
-  for (let index = 0; index < data.length; index += 4) {
+  const { data } = imageData
+  for (let i = 0; i < data.length; i += 4) {
     if (nextRandom() > options.density) continue
-
     const isDark = nextRandom() < 0.62
     const rgb = isDark ? options.darkRgb : options.lightRgb
-    const maxAlpha = isDark ? options.darkMaxAlpha : options.lightMaxAlpha
-
-    data[index] = rgb[0]
-    data[index + 1] = rgb[1]
-    data[index + 2] = rgb[2]
-    data[index + 3] = Math.round(nextRandom() * maxAlpha)
+    data[i] = rgb[0]
+    data[i + 1] = rgb[1]
+    data[i + 2] = rgb[2]
+    data[i + 3] = Math.round(nextRandom() * (isDark ? options.darkMaxAlpha : options.lightMaxAlpha))
   }
-
   context.putImageData(imageData, 0, 0)
 }
 
-// Draws a dot across tile boundaries so repeated tiles never show a seam.
 function drawWrappedSpeckle(
   context: CanvasRenderingContext2D,
   x: number,
@@ -112,11 +95,9 @@ function drawWrappedSpeckle(
   for (const offsetX of [-TEXTURE_TILE_SIZE, 0, TEXTURE_TILE_SIZE]) {
     const drawX = x + offsetX
     if (drawX + radius < 0 || drawX - radius > TEXTURE_TILE_SIZE) continue
-
     for (const offsetY of [-TEXTURE_TILE_SIZE, 0, TEXTURE_TILE_SIZE]) {
       const drawY = y + offsetY
       if (drawY + radius < 0 || drawY - radius > TEXTURE_TILE_SIZE) continue
-
       context.beginPath()
       context.arc(drawX, drawY, radius, 0, Math.PI * 2)
       context.fill()
@@ -124,7 +105,6 @@ function drawWrappedSpeckle(
   }
 }
 
-// Draws a fiber segment across tile boundaries so repeated tiles stay seamless.
 function drawWrappedFiber(
   context: CanvasRenderingContext2D,
   x: number,
@@ -140,7 +120,6 @@ function drawWrappedFiber(
       const startY = y + offsetY
       const endX = startX + dx
       const endY = startY + dy
-
       if (
         Math.max(startX, endX) < -8 ||
         Math.min(startX, endX) > TEXTURE_TILE_SIZE + 8 ||
@@ -149,7 +128,6 @@ function drawWrappedFiber(
       ) {
         continue
       }
-
       context.beginPath()
       context.moveTo(startX, startY)
       context.quadraticCurveTo(startX + curveX, startY + curveY, endX, endY)
@@ -158,9 +136,35 @@ function drawWrappedFiber(
   }
 }
 
+function scatterSpeckles(
+  context: CanvasRenderingContext2D,
+  nextRandom: () => number,
+  spec: {
+    count: number
+    darkProb: number
+    darkRgb: string
+    lightRgb: string
+    darkAlpha: [number, number]
+    lightAlpha: [number, number]
+    radius: [number, number]
+  }
+) {
+  for (let i = 0; i < spec.count; i++) {
+    const isDark = nextRandom() < spec.darkProb
+    const [base, span] = isDark ? spec.darkAlpha : spec.lightAlpha
+    const alpha = (base + nextRandom() * span).toFixed(3)
+    context.fillStyle = `rgba(${isDark ? spec.darkRgb : spec.lightRgb}, ${alpha})`
+    drawWrappedSpeckle(
+      context,
+      nextRandom() * TEXTURE_TILE_SIZE,
+      nextRandom() * TEXTURE_TILE_SIZE,
+      spec.radius[0] + nextRandom() * spec.radius[1]
+    )
+  }
+}
+
 function drawPaperGrain(context: CanvasRenderingContext2D) {
   const nextRandom = createPrng(0x50415045)
-
   fillGrainPixels(context, nextRandom, {
     darkRgb: [78, 68, 54],
     darkMaxAlpha: 16,
@@ -168,18 +172,15 @@ function drawPaperGrain(context: CanvasRenderingContext2D) {
     lightMaxAlpha: 14,
     density: 0.72,
   })
-
-  for (let i = 0; i < 96; i++) {
-    const isDark = nextRandom() < 0.7
-    const alpha = (isDark ? 0.04 + nextRandom() * 0.07 : 0.04 + nextRandom() * 0.06).toFixed(3)
-    context.fillStyle = isDark ? `rgba(68, 58, 44, ${alpha})` : `rgba(255, 250, 242, ${alpha})`
-    drawWrappedSpeckle(
-      context,
-      nextRandom() * TEXTURE_TILE_SIZE,
-      nextRandom() * TEXTURE_TILE_SIZE,
-      0.5 + nextRandom() * 0.9
-    )
-  }
+  scatterSpeckles(context, nextRandom, {
+    count: 96,
+    darkProb: 0.7,
+    darkRgb: '68, 58, 44',
+    lightRgb: '255, 250, 242',
+    darkAlpha: [0.04, 0.07],
+    lightAlpha: [0.04, 0.06],
+    radius: [0.5, 0.9],
+  })
 
   context.lineCap = 'round'
   for (let i = 0; i < 28; i++) {
@@ -203,7 +204,6 @@ function drawPaperGrain(context: CanvasRenderingContext2D) {
 
 function drawNewsprint(context: CanvasRenderingContext2D) {
   const nextRandom = createPrng(0x4e455753)
-
   fillGrainPixels(context, nextRandom, {
     darkRgb: [56, 50, 42],
     darkMaxAlpha: 24,
@@ -212,7 +212,6 @@ function drawNewsprint(context: CanvasRenderingContext2D) {
     density: 0.85,
   })
 
-  // Faint mill-direction grain streaks.
   context.lineCap = 'butt'
   for (let i = 0; i < 32; i++) {
     const y = nextRandom() * TEXTURE_TILE_SIZE
@@ -231,23 +230,19 @@ function drawNewsprint(context: CanvasRenderingContext2D) {
     )
   }
 
-  // Recycled wood-pulp micro-flecks.
-  for (let i = 0; i < 190; i++) {
-    const isDark = nextRandom() < 0.78
-    const alpha = (isDark ? 0.07 + nextRandom() * 0.14 : 0.05 + nextRandom() * 0.08).toFixed(3)
-    context.fillStyle = isDark ? `rgba(40, 34, 26, ${alpha})` : `rgba(255, 249, 238, ${alpha})`
-    drawWrappedSpeckle(
-      context,
-      nextRandom() * TEXTURE_TILE_SIZE,
-      nextRandom() * TEXTURE_TILE_SIZE,
-      0.45 + nextRandom() * 1.05
-    )
-  }
+  scatterSpeckles(context, nextRandom, {
+    count: 190,
+    darkProb: 0.78,
+    darkRgb: '40, 34, 26',
+    lightRgb: '255, 249, 238',
+    darkAlpha: [0.07, 0.14],
+    lightAlpha: [0.05, 0.08],
+    radius: [0.45, 1.05],
+  })
 }
 
 function drawKraft(context: CanvasRenderingContext2D) {
   const nextRandom = createPrng(0x4b524146)
-
   fillGrainPixels(context, nextRandom, {
     darkRgb: [92, 64, 38],
     darkMaxAlpha: 26,
@@ -256,7 +251,6 @@ function drawKraft(context: CanvasRenderingContext2D) {
     density: 0.82,
   })
 
-  // Recycled cellulose fibers.
   context.lineCap = 'round'
   for (let i = 0; i < 140; i++) {
     const angle = nextRandom() * Math.PI * 2
@@ -264,10 +258,8 @@ function drawKraft(context: CanvasRenderingContext2D) {
     const bend = (nextRandom() - 0.5) * 0.8
     const isDark = nextRandom() < 0.62
     const alpha = (isDark ? 0.08 + nextRandom() * 0.1 : 0.06 + nextRandom() * 0.08).toFixed(3)
-
     context.strokeStyle = isDark ? `rgba(74, 48, 24, ${alpha})` : `rgba(248, 232, 206, ${alpha})`
     context.lineWidth = 0.6 + nextRandom() * 0.85
-
     drawWrappedFiber(
       context,
       nextRandom() * TEXTURE_TILE_SIZE,
@@ -279,63 +271,47 @@ function drawKraft(context: CanvasRenderingContext2D) {
     )
   }
 
-  // Organic pulp speckles.
-  for (let i = 0; i < 150; i++) {
-    const isDark = nextRandom() < 0.72
-    const alpha = (isDark ? 0.07 + nextRandom() * 0.13 : 0.05 + nextRandom() * 0.09).toFixed(3)
-    context.fillStyle = isDark ? `rgba(62, 40, 20, ${alpha})` : `rgba(250, 236, 212, ${alpha})`
-    drawWrappedSpeckle(
-      context,
-      nextRandom() * TEXTURE_TILE_SIZE,
-      nextRandom() * TEXTURE_TILE_SIZE,
-      0.5 + nextRandom() * 1.25
-    )
-  }
+  scatterSpeckles(context, nextRandom, {
+    count: 150,
+    darkProb: 0.72,
+    darkRgb: '62, 40, 20',
+    lightRgb: '250, 236, 212',
+    darkAlpha: [0.07, 0.13],
+    lightAlpha: [0.05, 0.09],
+    radius: [0.5, 1.25],
+  })
 }
 
-export function getPageTextureCanvas(texture: PageTexture): HTMLCanvasElement | null {
-  if (texture === 'none') return null
-  if (typeof document === 'undefined') return null
+const TEXTURE_DRAWERS = {
+  'paper-grain': drawPaperGrain,
+  'newsprint': drawNewsprint,
+  'kraft': drawKraft,
+} as const
 
+export function getPageTextureCanvas(texture: PageTexture): HTMLCanvasElement | null {
+  if (texture === 'none' || typeof document === 'undefined') return null
   const cached = textureCache.get(texture)
   if (cached) return cached
 
   const canvas = document.createElement('canvas')
-  canvas.width = TEXTURE_TILE_SIZE
-  canvas.height = TEXTURE_TILE_SIZE
-
+  canvas.width = canvas.height = TEXTURE_TILE_SIZE
   const context = canvas.getContext('2d')
   if (!context) {
-    canvas.width = 0
-    canvas.height = 0
+    canvas.width = canvas.height = 0
     return null
   }
 
-  switch (texture) {
-    case 'paper-grain':
-      drawPaperGrain(context)
-      break
-    case 'newsprint':
-      drawNewsprint(context)
-      break
-    case 'kraft':
-      drawKraft(context)
-      break
-  }
-
+  TEXTURE_DRAWERS[texture](context)
   textureCache.set(texture, canvas)
   return canvas
 }
 
 export function getPageTextureDataUrl(texture: PageTexture): string | null {
   if (texture === 'none') return null
-
   const cached = textureDataUrlCache.get(texture)
   if (cached) return cached
-
   const canvas = getPageTextureCanvas(texture)
   if (!canvas) return null
-
   const dataUrl = canvas.toDataURL('image/png')
   textureDataUrlCache.set(texture, dataUrl)
   return dataUrl
@@ -364,14 +340,11 @@ export function pageBackgroundRectConfig(
 export function pageTextureRectConfig(style: PageStyle = DEFAULT_PAGE_STYLE): RectConfig | null {
   const textureCanvas = getPageTextureCanvas(style.texture)
   if (!textureCanvas) return null
-
   return {
     x: 0,
     y: 0,
     width: PAGE_W,
     height: PAGE_H,
-    // Konva's runtime accepts HTMLCanvasElement in createPattern (see Shape.fillPatternImage),
-    // though ShapeConfig types only HTMLImageElement.
     fillPatternImage: textureCanvas as unknown as HTMLImageElement,
     fillPatternRepeat: 'repeat',
     fillPatternScaleX: 1,

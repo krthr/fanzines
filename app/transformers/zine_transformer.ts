@@ -23,6 +23,29 @@ export default class ZineTransformer extends BaseTransformer<Zine> {
     return urlFor('zine_covers.show', { id }, { qs: { v: version } })
   }
 
+  #displayTitle(i18n: HttpContext['i18n']) {
+    return this.resource.title.trim() || i18n.t('zines.untitled')
+  }
+
+  #updatedAt(i18n: HttpContext['i18n']) {
+    return {
+      raw: this.resource.updatedAt.toISO(),
+      formatted: i18n.formatDate(this.resource.updatedAt, {
+        dateStyle: 'medium',
+        timeStyle: 'short',
+      }),
+    }
+  }
+
+  #assetUrls(route: 'zine_draft_assets.show' | 'admin_zine_assets.show') {
+    return Object.fromEntries(
+      Object.keys(this.resource.document?.assets ?? {}).map((sha256) => [
+        sha256,
+        urlFor(route, { zine_id: this.resource.id, sha256 }),
+      ])
+    )
+  }
+
   @inject()
   async toObject({ i18n, bouncer }: HttpContext) {
     const policy = bouncer.with(ZinePolicy)
@@ -45,13 +68,7 @@ export default class ZineTransformer extends BaseTransformer<Zine> {
         raw: this.resource.createdAt.toISO(),
         formatted: i18n.formatDate(this.resource.createdAt, { dateStyle: 'medium' }),
       },
-      updatedAt: {
-        raw: this.resource.updatedAt.toISO(),
-        formatted: i18n.formatDate(this.resource.updatedAt, {
-          dateStyle: 'medium',
-          timeStyle: 'short',
-        }),
-      },
+      updatedAt: this.#updatedAt(i18n),
       publication: publication ? ZinePublicationTransformer.transform(publication) : null,
       permissions: {
         update: await policy.allows('update', this.resource),
@@ -65,24 +82,16 @@ export default class ZineTransformer extends BaseTransformer<Zine> {
   async forLibrary(ctx: HttpContext) {
     const base = await this.toObject(ctx)
     const key = this.resource.coverKey
-    const signedCoverUrl = key ? await new ZineImage(key).signedUrl() : null
-    return { ...base, signedCoverUrl }
+    return { ...base, signedCoverUrl: key ? await new ZineImage(key).signedUrl() : null }
   }
 
   @inject()
   async forEditor(ctx: HttpContext) {
-    const base = await this.toObject(ctx)
-    const assetUrls: Record<string, string> = {}
-
-    for (const sha256 of Object.keys(this.resource.document?.assets ?? {})) {
-      assetUrls[sha256] = urlFor('zine_draft_assets.show', { zine_id: this.resource.id, sha256 })
-    }
-
     return {
-      ...base,
-      displayTitle: this.resource.title.trim() || ctx.i18n.t('zines.untitled'),
+      ...(await this.toObject(ctx)),
+      displayTitle: this.#displayTitle(ctx.i18n),
       document: this.resource.document,
-      assetUrls,
+      assetUrls: this.#assetUrls('zine_draft_assets.show'),
       signedAssetUrls: this.signedAssetUrls,
     }
   }
@@ -93,13 +102,7 @@ export default class ZineTransformer extends BaseTransformer<Zine> {
       ...this.pick(this.resource, ['id', 'title', 'version', 'elementCount', 'filledPageCount']),
       coverUrl: this.#coverUrl(),
       hasUnpublishedChanges: this.resource.hasUnpublishedChanges(),
-      updatedAt: {
-        raw: this.resource.updatedAt.toISO(),
-        formatted: i18n.formatDate(this.resource.updatedAt, {
-          dateStyle: 'medium',
-          timeStyle: 'short',
-        }),
-      },
+      updatedAt: this.#updatedAt(i18n),
     }
   }
 
@@ -108,33 +111,22 @@ export default class ZineTransformer extends BaseTransformer<Zine> {
     const publication = this.whenLoaded(this.resource.publication).value
     return {
       id: this.resource.id,
-      title: this.resource.title.trim() || i18n.t('zines.untitled'),
+      title: this.#displayTitle(i18n),
       owner: UserTransformer.transform(this.whenLoaded(this.resource.user))?.useVariant(
         'forCatalog'
       ),
       status: publication ? ZinePublicationStatusSlug[publication.status] : ('draft' as const),
       hasUnpublishedChanges: this.resource.hasUnpublishedChanges(),
-      updated: {
-        raw: this.resource.updatedAt.toISO(),
-        formatted: i18n.formatDate(this.resource.updatedAt, {
-          dateStyle: 'medium',
-          timeStyle: 'short',
-        }),
-      },
+      updated: this.#updatedAt(i18n),
     }
   }
 
   @inject()
   forAdminReader({ i18n }: HttpContext) {
-    const assetUrls: Record<string, string> = {}
-    for (const sha256 of Object.keys(this.resource.document.assets)) {
-      assetUrls[sha256] = urlFor('admin_zine_assets.show', { zine_id: this.resource.id, sha256 })
-    }
-
     return {
-      title: this.resource.title.trim() || i18n.t('zines.untitled'),
+      title: this.#displayTitle(i18n),
       document: this.resource.document,
-      assetUrls,
+      assetUrls: this.#assetUrls('admin_zine_assets.show'),
       signedAssetUrls: this.signedAssetUrls,
     }
   }
