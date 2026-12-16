@@ -54,6 +54,9 @@ test.group('PostHog persistence', (group) => {
     assert,
   }) => {
     const { received } = await captureBrowserAnalytics(browserContext)
+    await browserContext.route('**/ingest/array/*/config*', (request) =>
+      request.fulfill({ json: { autocapture_opt_out: false } })
+    )
     const page = await visit(route('editor'))
     await received('$pageview')
     await page.getByTestId('editor-file-menu').click()
@@ -62,8 +65,9 @@ test.group('PostHog persistence', (group) => {
     const elements = click.$elements as Record<string, unknown>[]
     assert.isNotEmpty(elements)
     for (const element of elements) {
-      assert.containsAllKeys(element, ['tag_name'])
-      assert.doesNotHaveAnyKeys(element, ['$el_text', 'attr__data-testid', 'attr__class'])
+      assert.isString(element.tag_name)
+      assert.notProperty(element, '$el_text')
+      assert.isFalse(Object.keys(element).some((key) => key.startsWith('attr__')))
     }
   })
 
