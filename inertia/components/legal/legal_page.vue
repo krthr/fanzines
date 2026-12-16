@@ -40,7 +40,15 @@ const SECTION_SPECS: Record<LegalDoc, readonly SectionSpec[]> = {
     },
     {
       key: 'services',
-      items: ['google', 'fonts', 'polar', 'posthog', 'googleAnalytics'],
+      items: [
+        'google',
+        'fonts',
+        'polar',
+        'posthog',
+        'posthogReplay',
+        'posthogSupport',
+        'googleAnalytics',
+      ],
       hasP2: true,
     },
     { key: 'retention', hasP2: true },
