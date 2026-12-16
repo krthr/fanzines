@@ -16,7 +16,6 @@ const FORWARDED_REQUEST_HEADERS = new Set([
   'accept-encoding',
   'user-agent',
 ])
-
 const FORWARDED_RESPONSE_HEADERS = new Set([
   'content-type',
   'cache-control',
@@ -31,34 +30,22 @@ export default class PosthogProxyMiddleware {
   async handle(ctx: HttpContext, next: NextFn) {
     const pathname = ctx.request.url(false)
     const prefix = posthogConfig.proxyPath
-
-    if (pathname !== prefix && !pathname.startsWith(`${prefix}/`)) {
-      return next()
-    }
-
-    if (!posthogConfig.projectToken || !posthogConfig.host) {
-      return next()
-    }
+    if (pathname !== prefix && !pathname.startsWith(`${prefix}/`)) return next()
+    if (!posthogConfig.projectToken || !posthogConfig.host) return next()
 
     const method = ctx.request.method().toUpperCase()
-    if (method === 'OPTIONS') {
+    if (method === 'OPTIONS' || !ALLOWED_METHODS.has(method)) {
       ctx.response.header('Allow', ALLOW_HEADER_VALUE)
       // flow-allow response.md: PostHog reverse proxy returns raw HTTP status responses instead of Inertia pages or redirects
-      return ctx.response.status(204).send('')
-    }
-
-    if (!ALLOWED_METHODS.has(method)) {
-      ctx.response.header('Allow', ALLOW_HEADER_VALUE)
-      // flow-allow response.md: PostHog reverse proxy returns raw HTTP status responses instead of Inertia pages or redirects
-      return ctx.response.status(405).send('Method Not Allowed')
+      return method === 'OPTIONS'
+        ? ctx.response.status(204).send('')
+        : ctx.response.status(405).send('Method Not Allowed')
     }
 
     const rawUrl = ctx.request.request.url ?? pathname
     const queryIndex = rawUrl.indexOf('?')
     const search = queryIndex === -1 ? '' : rawUrl.slice(queryIndex)
-    const strippedPath = pathname.slice(prefix.length)
-    const upstreamPath = strippedPath.length > 0 ? strippedPath : '/'
-
+    const upstreamPath = pathname.slice(prefix.length) || '/'
     const isAssetPath = upstreamPath.startsWith('/static/') || upstreamPath.startsWith('/array/')
     const upstreamBase = (
       isAssetPath ? posthogConfig.assetsHost || posthogConfig.host : posthogConfig.host
@@ -72,8 +59,6 @@ export default class PosthogProxyMiddleware {
       // flow-allow response.md: PostHog reverse proxy returns raw HTTP status responses instead of Inertia pages or redirects
       return ctx.response.status(502).send('Bad Gateway')
     }
-
-    const headers = this.#buildUpstreamHeaders(ctx, targetUrl)
 
     let body: Buffer<ArrayBuffer> | undefined
     if (method !== 'GET' && method !== 'HEAD') {
@@ -94,7 +79,7 @@ export default class PosthogProxyMiddleware {
     try {
       upstream = await fetch(targetUrl.toString(), {
         method,
-        headers,
+        headers: this.#buildUpstreamHeaders(ctx, targetUrl),
         body,
         redirect: 'manual',
         signal: AbortSignal.timeout(UPSTREAM_TIMEOUT_MS),
@@ -107,10 +92,7 @@ export default class PosthogProxyMiddleware {
     }
 
     for (const [name, value] of upstream.headers.entries()) {
-      const lowerName = name.toLowerCase()
-      if (FORWARDED_RESPONSE_HEADERS.has(lowerName)) {
-        ctx.response.header(name, value)
-      }
+      if (FORWARDED_RESPONSE_HEADERS.has(name.toLowerCase())) ctx.response.header(name, value)
     }
 
     // flow-allow response.md: PostHog reverse proxy forwards raw upstream binary/text responses instead of Inertia pages or redirects
@@ -118,9 +100,7 @@ export default class PosthogProxyMiddleware {
   }
 
   #buildUpstreamHeaders(ctx: HttpContext, targetUrl: URL): Headers {
-    const headers = new Headers()
-    headers.set('host', targetUrl.host)
-
+    const headers = new Headers({ host: targetUrl.host })
     const clientIp = ctx.request.ip()
     if (clientIp) {
       headers.set('x-forwarded-for', clientIp)
@@ -128,72 +108,46 @@ export default class PosthogProxyMiddleware {
     }
 
     for (const [name, value] of Object.entries(ctx.request.headers())) {
-      if (value === undefined) {
-        continue
-      }
-
-      const normalizedValue = Array.isArray(value) ? value.join(', ') : value
-      if (!normalizedValue) {
-        continue
-      }
+      if (value === undefined) continue
+      const normalized = Array.isArray(value) ? value.join(', ') : value
+      if (!normalized) continue
 
       const lowerName = name.toLowerCase()
       if (lowerName === 'authorization') {
-        if (POSTHOG_AUTH_PATTERN.test(normalizedValue)) {
-          headers.set('authorization', normalizedValue)
-        }
+        if (POSTHOG_AUTH_PATTERN.test(normalized)) headers.set('authorization', normalized)
         continue
       }
-
       if (FORWARDED_REQUEST_HEADERS.has(lowerName) || lowerName.startsWith('posthog-')) {
-        headers.set(lowerName, normalizedValue)
+        headers.set(lowerName, normalized)
       }
     }
-
     return headers
   }
 
   async #readRawBody(
     ctx: HttpContext
   ): Promise<Buffer<ArrayBuffer> | undefined | 'too_large' | 'aborted'> {
-    const contentLengthHeader = ctx.request.header('content-length')
-    const declaredLength = contentLengthHeader ? Number(contentLengthHeader) : Number.NaN
-    if (Number.isFinite(declaredLength) && declaredLength > MAX_BODY_BYTES) {
-      return 'too_large'
-    }
+    const declaredLength = Number(ctx.request.header('content-length'))
+    if (Number.isFinite(declaredLength) && declaredLength > MAX_BODY_BYTES) return 'too_large'
 
     const clientConnection = new ClientConnection(ctx)
-    if (clientConnection.isDisconnected()) {
-      return 'aborted'
-    }
+    if (clientConnection.isDisconnected()) return 'aborted'
 
     const chunks: Buffer[] = []
     let totalBytes = 0
-
     try {
       for await (const chunk of ctx.request.request) {
         const buffer = Buffer.isBuffer(chunk) ? chunk : Buffer.from(chunk)
         totalBytes += buffer.byteLength
-        if (totalBytes > MAX_BODY_BYTES) {
-          return 'too_large'
-        }
+        if (totalBytes > MAX_BODY_BYTES) return 'too_large'
         chunks.push(buffer)
       }
     } catch (err) {
-      if (clientConnection.isAbortError(err)) {
-        return 'aborted'
-      }
+      if (clientConnection.isAbortError(err)) return 'aborted'
       throw err
     }
 
-    if (clientConnection.isDisconnected()) {
-      return 'aborted'
-    }
-
-    if (chunks.length === 0) {
-      return undefined
-    }
-
-    return Buffer.concat(chunks, totalBytes)
+    if (clientConnection.isDisconnected()) return 'aborted'
+    return chunks.length === 0 ? undefined : Buffer.concat(chunks, totalBytes)
   }
 }

@@ -1,5 +1,5 @@
 import { jsPDF } from 'jspdf'
-import { PAGE_IDS, type PageId, type ZineElement, type ZineState } from '../types/zine.js'
+import { PAGE_IDS, type PageId, type ZineState } from '../types/zine.js'
 import { ensureZineFontsLoaded } from './zine_fonts.js'
 import {
   A4_H_MM,
@@ -11,6 +11,7 @@ import {
   PRINT_PDF_FILENAME,
   PX_PER_MM,
   READING_SPREADS,
+  getPageElements,
   type DigitalPdfLayout,
 } from './zine_layout.js'
 
@@ -42,7 +43,6 @@ export function getDigitalPdfPageSpecs(layout: DigitalPdfLayout): DigitalPdfPage
   return READING_SPREADS.map(([left, right]) => {
     const pageIds = [left, right].filter((pageId): pageId is PageId => pageId !== null)
     const isSpread = pageIds.length === 2
-
     return {
       pageIds,
       widthMm: isSpread ? DIGITAL_PAGE_W_MM * 2 : DIGITAL_PAGE_W_MM,
@@ -52,44 +52,18 @@ export function getDigitalPdfPageSpecs(layout: DigitalPdfLayout): DigitalPdfPage
   })
 }
 
-function getPageElements(state: ZineState, pageId: PageId): ZineElement[] {
-  return state.pageElementIds[pageId]
-    .map((id) => state.elements[id])
-    .filter((element): element is ZineElement => Boolean(element))
-}
-
-type PdfSheetPlacement = {
-  x: number
-  y: number
-  width: number
-  height: number
-  scale: number
-}
+type PdfSheetPlacement = { x: number; y: number; width: number; height: number; scale: number }
 
 function getPdfSheetPlacement(useSafeMargins: boolean): PdfSheetPlacement {
-  if (!useSafeMargins) {
-    return {
-      x: 0,
-      y: 0,
-      width: A4_W_MM,
-      height: A4_H_MM,
-      scale: 1,
-    }
-  }
+  if (!useSafeMargins) return { x: 0, y: 0, width: A4_W_MM, height: A4_H_MM, scale: 1 }
 
-  const innerWidth = A4_W_MM - PDF_SAFE_MARGIN_MM * 2
-  const innerHeight = A4_H_MM - PDF_SAFE_MARGIN_MM * 2
-  const scale = Math.min(innerWidth / A4_W_MM, innerHeight / A4_H_MM)
+  const scale = Math.min(
+    (A4_W_MM - PDF_SAFE_MARGIN_MM * 2) / A4_W_MM,
+    (A4_H_MM - PDF_SAFE_MARGIN_MM * 2) / A4_H_MM
+  )
   const width = A4_W_MM * scale
   const height = A4_H_MM * scale
-
-  return {
-    x: (A4_W_MM - width) / 2,
-    y: (A4_H_MM - height) / 2,
-    width,
-    height,
-    scale,
-  }
+  return { x: (A4_W_MM - width) / 2, y: (A4_H_MM - height) / 2, width, height, scale }
 }
 
 function drawPdfGuides(pdf: jsPDF, placement: PdfSheetPlacement) {
@@ -101,11 +75,7 @@ function drawPdfGuides(pdf: jsPDF, placement: PdfSheetPlacement) {
   pdf.setLineWidth(0.2)
   pdf.setDrawColor(120, 120, 120)
   pdf.setLineDashPattern([1.5, 1.5], 0)
-
-  pdf.line(x(pw), y(0), x(pw), y(A4_H_MM))
-  pdf.line(x(pw * 2), y(0), x(pw * 2), y(A4_H_MM))
-  pdf.line(x(pw * 3), y(0), x(pw * 3), y(A4_H_MM))
-
+  for (const col of [1, 2, 3]) pdf.line(x(pw * col), y(0), x(pw * col), y(A4_H_MM))
   pdf.line(x(0), y(ph), x(pw), y(ph))
   pdf.line(x(pw * 3), y(ph), x(A4_W_MM), y(ph))
 
@@ -115,14 +85,8 @@ function drawPdfGuides(pdf: jsPDF, placement: PdfSheetPlacement) {
   pdf.line(x(pw), y(ph), x(pw * 3), y(ph))
 }
 
-export type ExportPdfOptions = {
-  filename?: string
-}
-
-export type ExportDigitalPdfOptions = {
-  layout?: DigitalPdfLayout
-  filename?: string
-}
+export type ExportPdfOptions = { filename?: string }
+export type ExportDigitalPdfOptions = { layout?: DigitalPdfLayout; filename?: string }
 
 export async function exportZinePdf(state: ZineState, options: ExportPdfOptions = {}) {
   if (typeof window === 'undefined') return
@@ -132,29 +96,18 @@ export async function exportZinePdf(state: ZineState, options: ExportPdfOptions 
     pxPerMm: PX_PER_MM,
     pixelRatio: EXPORT_PIXEL_RATIO,
   })
-
   if (!canvas) return
 
   const placement = getPdfSheetPlacement(state.exportSafeMargins !== false)
   let pdf: jsPDF
-
   try {
-    pdf = new jsPDF({
-      orientation: 'landscape',
-      unit: 'mm',
-      format: 'a4',
-    })
-
+    pdf = new jsPDF({ orientation: 'landscape', unit: 'mm', format: 'a4' })
     pdf.addImage(canvas, 'PNG', placement.x, placement.y, placement.width, placement.height)
   } finally {
-    canvas.width = 0
-    canvas.height = 0
+    canvas.width = canvas.height = 0
   }
 
-  if (state.exportGuides) {
-    drawPdfGuides(pdf, placement)
-  }
-
+  if (state.exportGuides) drawPdfGuides(pdf, placement)
   pdf.save(options.filename ?? PRINT_PDF_FILENAME)
 }
 
@@ -168,12 +121,10 @@ export async function exportDigitalZinePdf(
   const specs = getDigitalPdfPageSpecs(layout)
   if (specs.length === 0) return
 
-  const allElements = PAGE_IDS.flatMap((pageId) => getPageElements(state, pageId))
-  await ensureZineFontsLoaded(allElements)
-
+  await ensureZineFontsLoaded(PAGE_IDS.flatMap((pageId) => getPageElements(state, pageId)))
   const { renderPageCanvas } = await import('./render_page.js')
   const renderWidthPx = Math.round(DIGITAL_PAGE_W_MM * PX_PER_MM)
-  const firstSpec = specs[0]
+  const [firstSpec] = specs
   const pdf = new jsPDF({
     orientation: firstSpec.orientation,
     unit: 'mm',
@@ -182,9 +133,7 @@ export async function exportDigitalZinePdf(
   })
 
   for (const [specIndex, spec] of specs.entries()) {
-    if (specIndex > 0) {
-      pdf.addPage([spec.widthMm, spec.heightMm], spec.orientation)
-    }
+    if (specIndex > 0) pdf.addPage([spec.widthMm, spec.heightMm], spec.orientation)
 
     for (const [pageIndex, pageId] of spec.pageIds.entries()) {
       const canvas = await renderPageCanvas(getPageElements(state, pageId), {
@@ -193,7 +142,6 @@ export async function exportDigitalZinePdf(
         pageStyle: state.pageStyles[pageId],
       })
       if (!canvas) return
-
       try {
         pdf.addImage(
           canvas,
@@ -204,8 +152,7 @@ export async function exportDigitalZinePdf(
           DIGITAL_PAGE_H_MM
         )
       } finally {
-        canvas.width = 0
-        canvas.height = 0
+        canvas.width = canvas.height = 0
       }
     }
   }

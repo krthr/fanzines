@@ -31,18 +31,9 @@ export default class ZinePolicy extends BasePolicy {
     user: User | null,
     publication: ZinePublication
   ): Promise<AuthorizerResponse> {
-    if (publication.isPubliclyReadable()) {
-      return true
-    }
-
-    if (!user) {
-      return false
-    }
-
-    if (user.id === publication.userId) {
-      return true
-    }
-
+    if (publication.isPubliclyReadable()) return true
+    if (!user) return false
+    if (user.id === publication.userId) return true
     const access = await permissions.createAccessFor(user)
     return access.allows('admin.moderateZines')
   }

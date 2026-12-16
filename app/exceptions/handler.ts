@@ -6,87 +6,45 @@ import { getCurrentSpan } from '@adonisjs/otel/helpers'
 import ClientConnection from '../http/client_connection.js'
 
 export default class HttpExceptionHandler extends ExceptionHandler {
-  /**
-   * In debug mode, the exception handler will display verbose errors
-   * with pretty printed stack traces.
-   */
   protected debug = !app.inProduction
-
-  /**
-   * Status pages are used to display a custom HTML pages for certain error
-   * codes. You might want to enable them in production only, but feel
-   * free to enable them in development as well.
-   */
   protected renderStatusPages = app.inProduction
-
-  /**
-   * Expected client errors should not be reported to logs or PostHog.
-   */
   protected ignoreStatuses = [400, 401, 403, 404, 409, 410, 422, 429]
 
-  /**
-   * Status pages is a collection of error code range and a callback
-   * to return the HTML contents to send as a response.
-   */
   protected statusPages: Record<StatusPageRange, StatusPageRenderer> = {
     '404': (_, ctx) => {
       ctx.response.header('X-Robots-Tag', 'noindex, nofollow')
       const { inertia } = ctx as Partial<HttpContext>
-      if (!inertia) {
-        return '<p>Not Found</p>'
-      }
-      return inertia.render('errors/not_found', {})
+      return inertia ? inertia.render('errors/not_found', {}) : '<p>Not Found</p>'
     },
     '500..599': (error, ctx) => {
       ctx.response.header('X-Robots-Tag', 'noindex, nofollow')
-      const status =
-        typeof (error as { status?: unknown })?.status === 'number'
-          ? (error as { status: number }).status
-          : 500
+      const rawStatus = (error as { status?: unknown })?.status
+      const status = typeof rawStatus === 'number' ? rawStatus : 500
       const { inertia } = ctx as Partial<HttpContext>
-      if (!inertia) {
-        return `<p>${STATUS_CODES[status] ?? 'Internal Server Error'}</p>`
-      }
-      return inertia.render('errors/server_error', { status })
+      return inertia
+        ? inertia.render('errors/server_error', { status })
+        : `<p>${STATUS_CODES[status] ?? 'Internal Server Error'}</p>`
     },
   }
 
-  /**
-   * The method is used for handling errors and returning
-   * response to the client
-   */
   async handle(error: unknown, ctx: HttpContext) {
     if (new ClientConnection(ctx).isAbortError(error)) {
       // flow-allow response.md: Aborted client connections cannot receive an Inertia page or redirect
       ctx.response.status(499)
       return
     }
-
     return super.handle(error, ctx)
   }
 
-  /**
-   * The method is used to report error to the logging service or
-   * the a third party error monitoring service.
-   *
-   * @note You should not attempt to send a response from this method.
-   */
   async report(error: unknown, ctx: HttpContext) {
-    if (new ClientConnection(ctx).isAbortError(error)) {
-      return
-    }
-
+    if (new ClientConnection(ctx).isAbortError(error)) return
     await super.report(error, ctx)
 
     const httpError = this.toHttpError(error)
-    if (!this.shouldReport(httpError)) {
-      return
-    }
+    if (!this.shouldReport(httpError)) return
 
     const posthog = await app.container.make('posthog')
-    if (!posthog) {
-      return
-    }
+    if (!posthog) return
 
     const userId = ctx.auth?.user ? String(ctx.auth.user.id) : undefined
     const headerDistinctId = ctx.request.header('x-posthog-distinct-id')?.trim() || undefined
@@ -94,9 +52,8 @@ export default class HttpExceptionHandler extends ExceptionHandler {
     const distinctId = userId ?? headerDistinctId
     const spanContext = getCurrentSpan()?.spanContext()
     const hasValidSpanContext = Boolean(
-      spanContext &&
-      spanContext.traceId &&
-      spanContext.spanId &&
+      spanContext?.traceId &&
+      spanContext?.spanId &&
       !/^0+$/.test(spanContext.traceId) &&
       !/^0+$/.test(spanContext.spanId)
     )

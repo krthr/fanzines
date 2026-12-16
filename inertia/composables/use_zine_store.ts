@@ -7,7 +7,6 @@ import {
   getElementImageSrc,
   isFillableShapeElement,
   type ImageBatchInsertResult,
-  type ImageBatchSkippedFile,
   type ImageElement,
   type PageId,
   type PageStyle,
@@ -29,7 +28,7 @@ import {
   rewriteCachedImageUrls,
 } from '../utils/zine_image_cache.js'
 import { rewriteElementsImageSrcs } from '../utils/cloud_asset_urls.js'
-import { PAGE_H, PAGE_W } from '../utils/zine_layout.js'
+import { PAGE_H, PAGE_W, getPageElements, mapPages } from '../utils/zine_layout.js'
 import { DEFAULT_STROKE_WIDTH, createShapeDraft, hasPaint } from '../utils/zine_shapes.js'
 
 const MAX_WARN_SIZE = 8 * 1024 * 1024
@@ -49,43 +48,32 @@ export type ZineSnapshot = {
   documentMeta: ZineDocumentMeta
 }
 
-function cloneElement(element: ZineElement): ZineElement {
-  if (isFillableShapeElement(element) && element.fillImage) {
-    return { ...element, fillImage: { ...element.fillImage } }
-  }
+const cloneElement = (element: ZineElement): ZineElement =>
+  isFillableShapeElement(element) && element.fillImage
+    ? { ...element, fillImage: { ...element.fillImage } }
+    : { ...element }
 
-  return { ...element }
-}
+const createId = () =>
+  globalThis.crypto?.randomUUID?.() ?? `zine-${Date.now()}-${Math.random().toString(16).slice(2)}`
 
-function instantiateElementDraft(draft: ZineElementDraft, pageId: PageId): ZineElement {
-  return cloneElement({ ...draft, id: createId(), pageId } as ZineElement)
-}
+const instantiateElementDraft = (draft: ZineElementDraft, pageId: PageId): ZineElement =>
+  cloneElement({ ...draft, id: createId(), pageId } as ZineElement)
 
-function cloneElements(elements: Record<string, ZineElement>): Record<string, ZineElement> {
-  return Object.fromEntries(
+const cloneElements = (elements: Record<string, ZineElement>): Record<string, ZineElement> =>
+  Object.fromEntries(
     Object.entries(elements).map(([id, element]) => [id, cloneElement(element)])
   ) as Record<string, ZineElement>
-}
 
-function clonePageElementIds(pageElementIds: Record<PageId, string[]>): Record<PageId, string[]> {
-  return PAGE_IDS.reduce(
-    (acc, pageId) => {
-      acc[pageId] = [...(pageElementIds[pageId] ?? [])]
-      return acc
-    },
-    {} as Record<PageId, string[]>
-  )
-}
+const clonePageElementIds = (pageElementIds: Record<PageId, string[]>) =>
+  mapPages((pageId) => [...(pageElementIds[pageId] ?? [])])
 
-function clonePageStyles(pageStyles: Record<PageId, PageStyle>): Record<PageId, PageStyle> {
-  return PAGE_IDS.reduce(
-    (acc, pageId) => {
-      acc[pageId] = { ...(pageStyles[pageId] ?? DEFAULT_PAGE_STYLE) }
-      return acc
-    },
-    {} as Record<PageId, PageStyle>
-  )
-}
+const clonePageStyles = (pageStyles: Record<PageId, PageStyle>) =>
+  mapPages((pageId) => ({ ...(pageStyles[pageId] ?? DEFAULT_PAGE_STYLE) }))
+
+const cloneDocumentMeta = (meta?: ZineDocumentMeta): ZineDocumentMeta => ({
+  title: meta?.title ?? '',
+  createdAt: meta?.createdAt ?? null,
+})
 
 function collectImageSrcs(elements: Record<string, ZineElement>): Set<string> {
   const srcs = new Set<string>()
@@ -96,61 +84,17 @@ function collectImageSrcs(elements: Record<string, ZineElement>): Set<string> {
   return srcs
 }
 
-function createId() {
-  if (globalThis.crypto?.randomUUID) {
-    return globalThis.crypto.randomUUID()
-  }
-
-  return `zine-${Date.now()}-${Math.random().toString(16).slice(2)}`
-}
-
-function createInitialPageElementIds(): Record<PageId, string[]> {
-  return PAGE_IDS.reduce(
-    (acc, pageId) => {
-      acc[pageId] = []
-      return acc
-    },
-    {} as Record<PageId, string[]>
-  )
-}
-
-function createInitialPageStyles(): Record<PageId, PageStyle> {
-  return PAGE_IDS.reduce(
-    (acc, pageId) => {
-      acc[pageId] = { ...DEFAULT_PAGE_STYLE }
-      return acc
-    },
-    {} as Record<PageId, PageStyle>
-  )
-}
-
-function createInitialDocumentMeta(): ZineDocumentMeta {
-  return {
-    title: '',
-    createdAt: null,
-  }
-}
-
-function cloneDocumentMeta(meta?: ZineDocumentMeta): ZineDocumentMeta {
-  return {
-    title: meta?.title ?? '',
-    createdAt: meta?.createdAt ?? null,
-  }
-}
-
-function createInitialZineState(): ZineState {
-  return {
-    selectedPageId: 'front-cover',
-    selectedElementId: null,
-    elements: {},
-    pageElementIds: createInitialPageElementIds(),
-    pageStyles: createInitialPageStyles(),
-    previewGuides: true,
-    exportGuides: true,
-    exportSafeMargins: true,
-    documentMeta: createInitialDocumentMeta(),
-  }
-}
+const createInitialZineState = (): ZineState => ({
+  selectedPageId: 'front-cover',
+  selectedElementId: null,
+  elements: {},
+  pageElementIds: mapPages(() => []),
+  pageStyles: mapPages(() => ({ ...DEFAULT_PAGE_STYLE })),
+  previewGuides: true,
+  exportGuides: true,
+  exportSafeMargins: true,
+  documentMeta: cloneDocumentMeta(),
+})
 
 const zineState = ref<ZineState>(createInitialZineState())
 const shapeFillVersions = new Map<string, number>()
@@ -179,10 +123,7 @@ export function setActiveReplaceUndoCleanup(cleanup: (() => void) | null) {
 }
 
 export function clearActiveReplaceUndo() {
-  if (!activeReplaceUndoCleanup) return
-  const cleanup = activeReplaceUndoCleanup
-  activeReplaceUndoCleanup = null
-  cleanup()
+  setActiveReplaceUndoCleanup(null)
 }
 
 function bumpShapeFillVersion(id: string) {
@@ -223,53 +164,23 @@ function revokeObjectUrl(src?: string | null) {
   URL.revokeObjectURL(src)
 }
 
-function revokeIfObjectUrl(element?: ZineElement) {
-  revokeObjectUrl(getElementImageSrc(element))
-}
-
-function hasPositiveDimensions(width: number, height: number) {
-  return Number.isFinite(width) && Number.isFinite(height) && width > 0 && height > 0
-}
+const revokeIfObjectUrl = (element?: ZineElement) => revokeObjectUrl(getElementImageSrc(element))
+const hasPositiveDimensions = (w: number, h: number) =>
+  Number.isFinite(w) && Number.isFinite(h) && w > 0 && h > 0
+const isImageFile = (file: File) => file.type.startsWith('image/') || isHeicFile(file)
+const isEmptyTextElement = (element: ZineElement | undefined): element is TextElement =>
+  element?.type === 'text' && element.text.trim().length === 0
 
 function loadImageFromObjectUrl(src: string): Promise<HTMLImageElement> {
   return new Promise((resolve, reject) => {
     const image = new Image()
-
-    image.onload = () => {
-      if (!hasPositiveDimensions(image.naturalWidth, image.naturalHeight)) {
-        reject(new Error('The image has invalid dimensions.'))
-        return
-      }
-
-      resolve(image)
-    }
+    image.onload = () =>
+      hasPositiveDimensions(image.naturalWidth, image.naturalHeight)
+        ? resolve(image)
+        : reject(new Error('The image has invalid dimensions.'))
     image.onerror = () => reject(new Error('The image could not be loaded.'))
     image.src = src
   })
-}
-
-function createCanvasBlob(
-  canvas: HTMLCanvasElement,
-  mimeType: string,
-  quality?: number
-): Promise<Blob> {
-  return new Promise((resolve, reject) => {
-    canvas.toBlob(
-      (blob) => {
-        if (blob) {
-          resolve(blob)
-        } else {
-          reject(new Error('The image could not be downsampled.'))
-        }
-      },
-      mimeType,
-      quality
-    )
-  })
-}
-
-function isImageFile(file: File) {
-  return file.type.startsWith('image/') || isHeicFile(file)
 }
 
 async function loadLocalImage(blob: Blob) {
@@ -293,12 +204,9 @@ async function prepareImageFile(file: File) {
   try {
     const width = 'naturalWidth' in image ? image.naturalWidth : image.width
     const height = 'naturalHeight' in image ? image.naturalHeight : image.height
-    if (!hasPositiveDimensions(width, height)) {
-      throw new Error('The image has invalid dimensions.')
-    }
+    if (!hasPositiveDimensions(width, height)) throw new Error('The image has invalid dimensions.')
 
     const scale = Math.min(1, MAX_IMAGE_LONG_EDGE / Math.max(width, height))
-
     if (original && !heic && scale === 1) {
       // The selected file may move or the picker's permission may expire before export.
       const copy = new Blob([await file.arrayBuffer()], { type: file.type })
@@ -312,33 +220,20 @@ async function prepareImageFile(file: File) {
     if (!context) throw new Error('Could not prepare image')
 
     context.drawImage(image, 0, 0, canvas.width, canvas.height)
-    // Even small, natively decoded HEICs need a portable source for drafts and exports.
     const jpeg = heic || file.type === 'image/jpeg'
-    const blob = await createCanvasBlob(
-      canvas,
-      jpeg ? 'image/jpeg' : 'image/png',
-      jpeg ? 0.9 : undefined
-    )
+    const blob = await new Promise<Blob>((resolve, reject) => {
+      canvas!.toBlob(
+        (b) => (b ? resolve(b) : reject(new Error('The image could not be downsampled.'))),
+        jpeg ? 'image/jpeg' : 'image/png',
+        jpeg ? 0.9 : undefined
+      )
+    })
     return await loadLocalImage(blob)
   } finally {
     if (original) URL.revokeObjectURL(original.src)
     if ('close' in image && typeof image.close === 'function') image.close()
     if (canvas) canvas.width = canvas.height = 0
   }
-}
-
-function createSkippedFile(
-  file: File,
-  reason: ImageBatchSkippedFile['reason']
-): ImageBatchSkippedFile {
-  return {
-    fileName: file.name,
-    reason,
-  }
-}
-
-function isEmptyTextElement(element: ZineElement | undefined): element is TextElement {
-  return element?.type === 'text' && element.text.trim().length === 0
 }
 
 export function useZineStore() {
@@ -348,24 +243,16 @@ export function useZineStore() {
     const id = state.value.selectedElementId
     return id ? (state.value.elements[id] ?? null) : null
   })
-
-  const currentPageElements = computed(() => {
-    const ids = state.value.pageElementIds[state.value.selectedPageId] ?? []
-    return ids
-      .map((id) => state.value.elements[id])
-      .filter((element): element is ZineElement => Boolean(element))
-  })
-
+  const currentPageElements = computed(() =>
+    getPageElements(state.value, state.value.selectedPageId)
+  )
   const currentPageStyle = computed(() => state.value.pageStyles[state.value.selectedPageId])
-
   const elementCount = computed(() => Object.keys(state.value.elements).length)
-
   const hasContent = computed(
     () =>
       elementCount.value > 0 ||
       PAGE_IDS.some((pageId) => !isDefaultPageStyle(state.value.pageStyles[pageId]))
   )
-
   const hasDraft = computed(
     () =>
       hasContent.value ||
@@ -374,7 +261,6 @@ export function useZineStore() {
       !state.value.exportSafeMargins
   )
 
-  // An imported text box can be editable without leaving a mark on the page.
   function pageHasContent(pageId: PageId) {
     if (!isDefaultPageStyle(state.value.pageStyles[pageId])) return true
     return state.value.pageElementIds[pageId].some((id) => {
@@ -385,9 +271,7 @@ export function useZineStore() {
 
   function deleteSelectedEmptyTextElement() {
     const selectedId = state.value.selectedElementId
-    const element = selectedId ? state.value.elements[selectedId] : undefined
-
-    if (selectedId && isEmptyTextElement(element)) {
+    if (selectedId && isEmptyTextElement(state.value.elements[selectedId])) {
       deleteElement(selectedId)
     }
   }
@@ -399,10 +283,7 @@ export function useZineStore() {
   }
 
   function selectElement(id: string | null) {
-    if (id !== state.value.selectedElementId) {
-      deleteSelectedEmptyTextElement()
-    }
-
+    if (id !== state.value.selectedElementId) deleteSelectedEmptyTextElement()
     state.value.selectedElementId = id
   }
 
@@ -417,13 +298,7 @@ export function useZineStore() {
     file: File,
     pageId: PageId = state.value.selectedPageId
   ): Promise<boolean> {
-    if (typeof window === 'undefined') {
-      return false
-    }
-
-    if (!isImageFile(file)) {
-      return false
-    }
+    if (typeof window === 'undefined' || !isImageFile(file)) return false
 
     try {
       const target = state.value.elements
@@ -433,13 +308,15 @@ export function useZineStore() {
         return false
       }
       const margin = PAGE_W * 0.1
-      const maxW = PAGE_W - margin * 2
-      const maxH = PAGE_H - margin * 2
-      const scale = Math.min(maxW / image.naturalWidth, maxH / image.naturalHeight, 1)
+      const scale = Math.min(
+        (PAGE_W - margin * 2) / image.naturalWidth,
+        (PAGE_H - margin * 2) / image.naturalHeight,
+        1
+      )
       const width = image.naturalWidth * scale
       const height = image.naturalHeight * scale
 
-      const element: ImageElement = {
+      insertElement({
         id: createId(),
         type: 'image',
         pageId,
@@ -453,10 +330,7 @@ export function useZineStore() {
         height,
         rotation: 0,
         opacity: 1,
-      }
-
-      insertElement(element)
-
+      } satisfies ImageElement)
       return true
     } catch {
       return false
@@ -473,21 +347,18 @@ export function useZineStore() {
       largeFileCount: 0,
       overflowCount: 0,
     }
-
-    const effectiveStartPageId =
+    const effectiveStart =
       startPageId && PAGE_IDS.includes(startPageId) ? startPageId : state.value.selectedPageId
-    const startIndex = PAGE_IDS.indexOf(effectiveStartPageId)
-    const targetPageIds = PAGE_IDS.slice(Math.max(startIndex, 0))
+    const targetPageIds = PAGE_IDS.slice(Math.max(PAGE_IDS.indexOf(effectiveStart), 0))
     let targetPageIndex = 0
     let lastInsertedPageId: PageId | null = null
-
     const target = state.value.elements
+
     for (const file of files) {
       const pageId = targetPageIds[targetPageIndex]
-
       if (!pageId) {
         result.overflowCount += 1
-        result.skippedFiles.push(createSkippedFile(file, 'no-page'))
+        result.skippedFiles.push({ fileName: file.name, reason: 'no-page' })
         continue
       }
 
@@ -495,40 +366,33 @@ export function useZineStore() {
       if (target !== state.value.elements) return result
 
       if (!inserted) {
-        const reason: ImageBatchSkippedFile['reason'] =
-          typeof window === 'undefined'
-            ? 'browser-only'
-            : isImageFile(file)
-              ? 'load-error'
-              : 'not-image'
-
-        result.skippedFiles.push(createSkippedFile(file, reason))
+        result.skippedFiles.push({
+          fileName: file.name,
+          reason:
+            typeof window === 'undefined'
+              ? 'browser-only'
+              : isImageFile(file)
+                ? 'load-error'
+                : 'not-image',
+        })
         continue
       }
 
       result.importedCount += 1
       targetPageIndex += 1
       lastInsertedPageId = pageId
-
-      if (file.size > MAX_WARN_SIZE) {
-        result.largeFileCount += 1
-      }
+      if (file.size > MAX_WARN_SIZE) result.largeFileCount += 1
     }
 
-    if (lastInsertedPageId) {
-      state.value.selectedPageId = lastInsertedPageId
-    }
-
+    if (lastInsertedPageId) state.value.selectedPageId = lastInsertedPageId
     return result
   }
 
-  function defaultInkForPage(pageId: PageId) {
-    return isDarkBackgroundColor(state.value.pageStyles[pageId].backgroundColor)
+  const defaultInkForPage = (pageId: PageId) =>
+    isDarkBackgroundColor(state.value.pageStyles[pageId].backgroundColor)
       ? TEXT_COLOR_OPTIONS[1]
       : TEXT_COLOR_OPTIONS[0]
-  }
 
-  // The caller passes the placeholder text, in the language of the editor.
   function addTextElement(text: string) {
     const pageId = state.value.selectedPageId
     const element: TextElement = {
@@ -549,7 +413,6 @@ export function useZineStore() {
       align: 'left',
       lineHeight: 1.2,
     }
-
     insertElement(element)
     return element.id
   }
@@ -561,57 +424,41 @@ export function useZineStore() {
       id: createId(),
       pageId,
     } as ZineElement
-
     insertElement(element)
     return element.id
   }
 
-  // Appends the drafts on top of what the page already has, in order, and opens that
-  // page with nothing selected. Returns the new ids, so the caller can take them back.
   function addElementDrafts(pageId: PageId, drafts: ZineElementDraft[]) {
     deleteSelectedEmptyTextElement()
-
     const ids = drafts.map((draft) => {
       const element = instantiateElementDraft(draft, pageId)
       state.value.elements[element.id] = element
       state.value.pageElementIds[pageId].push(element.id)
       return element.id
     })
-
     state.value.selectedPageId = pageId
     state.value.selectedElementId = null
-
     return ids
   }
 
   function releaseUnusedImageSrc(src: string | null, excludeId?: string) {
     if (!src) return
-
     const stillUsed = Object.values(state.value.elements).some(
       (element) => element.id !== excludeId && getElementImageSrc(element) === src
     )
     if (stillUsed) return
-
     forgetCachedHtmlImage(src)
     revokeObjectUrl(src)
   }
 
   async function setShapeImageFill(id: string, file: File): Promise<ShapeImageFillResult> {
-    if (typeof window === 'undefined') {
-      return { ok: false, reason: 'browser-only' }
-    }
-
-    if (!isImageFile(file)) {
-      return { ok: false, reason: 'not-image' }
-    }
+    if (typeof window === 'undefined') return { ok: false, reason: 'browser-only' }
+    if (!isImageFile(file)) return { ok: false, reason: 'not-image' }
 
     const existing = state.value.elements[id]
-    if (!existing || !isFillableShapeElement(existing)) {
-      return { ok: false, reason: 'not-found' }
-    }
+    if (!existing || !isFillableShapeElement(existing)) return { ok: false, reason: 'not-found' }
 
     const version = bumpShapeFillVersion(id)
-
     try {
       const { src, image } = await prepareImageFile(file)
       if (shapeFillVersions.get(id) !== version) {
@@ -626,63 +473,44 @@ export function useZineStore() {
       }
 
       const previousSrc = current.fillImage?.src ?? null
-      const nextFillImage: ShapeImageFill = {
-        src,
-        fileName: file.name,
-        naturalWidth: image.naturalWidth,
-        naturalHeight: image.naturalHeight,
-        filter: current.fillImage?.filter,
-        risographColor: current.fillImage?.risographColor,
-      }
-
       state.value.elements[id] = {
         ...current,
         fill: NO_PAINT,
-        fillImage: nextFillImage,
+        fillImage: {
+          src,
+          fileName: file.name,
+          naturalWidth: image.naturalWidth,
+          naturalHeight: image.naturalHeight,
+          filter: current.fillImage?.filter,
+          risographColor: current.fillImage?.risographColor,
+        },
       }
-
-      if (state.value.selectedPageId === current.pageId) {
-        selectElement(id)
-      }
-
-      if (previousSrc && previousSrc !== src) {
-        releaseUnusedImageSrc(previousSrc, id)
-      }
-
+      if (state.value.selectedPageId === current.pageId) selectElement(id)
+      if (previousSrc && previousSrc !== src) releaseUnusedImageSrc(previousSrc, id)
       return { ok: true, largeFile: file.size > MAX_WARN_SIZE }
     } catch {
-      if (shapeFillVersions.get(id) !== version) {
-        return { ok: false, reason: 'superseded' }
+      return {
+        ok: false,
+        reason: shapeFillVersions.get(id) !== version ? 'superseded' : 'load-error',
       }
-      return { ok: false, reason: 'load-error' }
     }
   }
 
   function setShapeColorFill(id: string, fill: string) {
     const current = state.value.elements[id]
     if (!current || !isFillableShapeElement(current)) return
-
     bumpShapeFillVersion(id)
-
     const previousSrc = current.fillImage?.src ?? null
-    state.value.elements[id] = {
-      ...current,
-      fill,
-      fillImage: undefined,
-    }
-
+    state.value.elements[id] = { ...current, fill, fillImage: undefined }
     releaseUnusedImageSrc(previousSrc, id)
   }
 
   function clearShapeImageFill(id: string) {
     const current = state.value.elements[id]
     if (!current || !isFillableShapeElement(current) || !current.fillImage) return
-
     bumpShapeFillVersion(id)
-
     const previousSrc = current.fillImage.src
     const restoreBorder = !hasPaint(current.stroke)
-
     state.value.elements[id] = {
       ...current,
       fill: NO_PAINT,
@@ -691,7 +519,6 @@ export function useZineStore() {
       strokeWidth:
         restoreBorder && current.strokeWidth <= 0 ? DEFAULT_STROKE_WIDTH : current.strokeWidth,
     }
-
     releaseUnusedImageSrc(previousSrc, id)
   }
 
@@ -701,46 +528,28 @@ export function useZineStore() {
   ) {
     const current = state.value.elements[id]
     if (!current || !isFillableShapeElement(current) || !current.fillImage) return
-
-    state.value.elements[id] = {
-      ...current,
-      fillImage: {
-        ...current.fillImage,
-        ...patch,
-      },
-    }
+    state.value.elements[id] = { ...current, fillImage: { ...current.fillImage, ...patch } }
   }
 
   function updateElement(id: string, patch: Partial<ZineElement>) {
     const current = state.value.elements[id]
-    if (!current) return
-
-    state.value.elements[id] = {
-      ...current,
-      ...patch,
-    } as ZineElement
+    if (current) state.value.elements[id] = { ...current, ...patch } as ZineElement
   }
 
   function rewriteImageSrcs(transform: (src: string) => string) {
     const replacedSrcs = rewriteElementsImageSrcs(state.value.elements, transform)
     rewriteCachedImageUrls(transform)
     for (const oldSrc of replacedSrcs) {
-      const stillUsed = Object.values(state.value.elements).some(
-        (element) => getElementImageSrc(element) === oldSrc
-      )
-      if (!stillUsed) {
+      if (!Object.values(state.value.elements).some((el) => getElementImageSrc(el) === oldSrc)) {
         forgetCachedHtmlImage(oldSrc)
       }
     }
-    for (const callback of imageSrcRewriteCallbacks) {
-      callback(transform)
-    }
+    for (const callback of imageSrcRewriteCallbacks) callback(transform)
   }
 
   function deleteElement(id: string) {
     const current = state.value.elements[id]
     if (!current) return
-
     shapeFillVersions.delete(id)
     const imageSrc = getElementImageSrc(current)
     delete state.value.elements[id]
@@ -748,62 +557,56 @@ export function useZineStore() {
       (item) => item !== id
     )
     releaseUnusedImageSrc(imageSrc)
-
-    if (state.value.selectedElementId === id) {
-      state.value.selectedElementId = null
-    }
+    if (state.value.selectedElementId === id) state.value.selectedElementId = null
   }
 
-  function deleteElements(ids: string[]) {
-    ids.forEach(deleteElement)
-  }
+  const deleteElements = (ids: string[]) => ids.forEach(deleteElement)
 
-  function moveElementForward(id: string) {
+  function reorderElement(id: string, delta: 1 | -1) {
     const element = state.value.elements[id]
     if (!element) return
-
     const ids = state.value.pageElementIds[element.pageId]
     const index = ids.indexOf(id)
-    if (index === -1 || index === ids.length - 1) return
-
+    const next = index + delta
+    if (index === -1 || next < 0 || next >= ids.length) return
     ids.splice(index, 1)
-    ids.splice(index + 1, 0, id)
+    ids.splice(next, 0, id)
   }
 
-  function moveElementBackward(id: string) {
-    const element = state.value.elements[id]
-    if (!element) return
-
-    const ids = state.value.pageElementIds[element.pageId]
-    const index = ids.indexOf(id)
-    if (index <= 0) return
-
-    ids.splice(index, 1)
-    ids.splice(index - 1, 0, id)
-  }
+  const moveElementForward = (id: string) => reorderElement(id, 1)
+  const moveElementBackward = (id: string) => reorderElement(id, -1)
 
   function setPageStyle(pageId: PageId, patch: Partial<PageStyle>) {
-    state.value.pageStyles[pageId] = {
-      ...state.value.pageStyles[pageId],
-      ...patch,
-    }
+    state.value.pageStyles[pageId] = { ...state.value.pageStyles[pageId], ...patch }
   }
 
   function applyPageStyleToAll(style: PageStyle) {
-    for (const pageId of PAGE_IDS) {
-      state.value.pageStyles[pageId] = { ...style }
-    }
+    for (const pageId of PAGE_IDS) state.value.pageStyles[pageId] = { ...style }
   }
 
-  function captureSnapshot(): ZineSnapshot {
-    return {
-      elements: cloneElements(state.value.elements),
-      pageElementIds: clonePageElementIds(state.value.pageElementIds),
-      pageStyles: clonePageStyles(state.value.pageStyles),
-      selectedPageId: state.value.selectedPageId,
-      exportGuides: state.value.exportGuides,
-      exportSafeMargins: state.value.exportSafeMargins,
-      documentMeta: cloneDocumentMeta(state.value.documentMeta),
+  const captureSnapshot = (): ZineSnapshot => ({
+    elements: cloneElements(state.value.elements),
+    pageElementIds: clonePageElementIds(state.value.pageElementIds),
+    pageStyles: clonePageStyles(state.value.pageStyles),
+    selectedPageId: state.value.selectedPageId,
+    exportGuides: state.value.exportGuides,
+    exportSafeMargins: state.value.exportSafeMargins,
+    documentMeta: cloneDocumentMeta(state.value.documentMeta),
+  })
+
+  function clearCurrentImages(preserveObjectUrls?: boolean) {
+    shapeFillVersions.clear()
+    if (preserveObjectUrls) return
+    Object.values(state.value.elements).forEach(revokeIfObjectUrl)
+    clearCachedHtmlImages()
+  }
+
+  function revokeUnkeptImages(sourceElements: Record<string, ZineElement>, keptSrcs: Set<string>) {
+    for (const element of Object.values(sourceElements)) {
+      const src = getElementImageSrc(element)
+      if (!src || keptSrcs.has(src)) continue
+      forgetCachedHtmlImage(src)
+      revokeObjectUrl(src)
     }
   }
 
@@ -811,21 +614,17 @@ export function useZineStore() {
     document: HydratedZineDocument,
     options: { preserveObjectUrls?: boolean } = {}
   ) {
-    shapeFillVersions.clear()
-
-    if (!options.preserveObjectUrls) {
-      Object.values(state.value.elements).forEach(revokeIfObjectUrl)
-      clearCachedHtmlImages()
-    }
-
-    state.value.elements = cloneElements(document.elements)
-    state.value.pageElementIds = clonePageElementIds(document.pageElementIds)
-    state.value.pageStyles = clonePageStyles(document.pageStyles)
-    state.value.exportGuides = document.exportGuides
-    state.value.exportSafeMargins = document.exportSafeMargins
-    state.value.documentMeta = cloneDocumentMeta(document.documentMeta)
-    state.value.selectedPageId = 'front-cover'
-    state.value.selectedElementId = null
+    clearCurrentImages(options.preserveObjectUrls)
+    Object.assign(state.value, {
+      elements: cloneElements(document.elements),
+      pageElementIds: clonePageElementIds(document.pageElementIds),
+      pageStyles: clonePageStyles(document.pageStyles),
+      exportGuides: document.exportGuides,
+      exportSafeMargins: document.exportSafeMargins,
+      documentMeta: cloneDocumentMeta(document.documentMeta),
+      selectedPageId: 'front-cover' as PageId,
+      selectedElementId: null,
+    })
   }
 
   function replaceZine(
@@ -833,39 +632,29 @@ export function useZineStore() {
     pageStyles?: Partial<Record<PageId, PageStyle>>,
     options: { preserveObjectUrls?: boolean } = {}
   ): string[] {
-    shapeFillVersions.clear()
-
-    if (!options.preserveObjectUrls) {
-      Object.values(state.value.elements).forEach(revokeIfObjectUrl)
-      clearCachedHtmlImages()
-    }
-
+    clearCurrentImages(options.preserveObjectUrls)
     const nextElements: Record<string, ZineElement> = {}
-    const nextPageElementIds = createInitialPageElementIds()
-    const nextPageStyles = createInitialPageStyles()
     const createdIds: string[] = []
-
-    for (const pageId of PAGE_IDS) {
-      const style = pageStyles?.[pageId]
-      if (style) {
-        nextPageStyles[pageId] = { ...style }
-      }
-
-      for (const draft of pages[pageId] ?? []) {
+    const nextPageElementIds = mapPages((pageId) =>
+      (pages[pageId] ?? []).map((draft) => {
         const element = instantiateElementDraft(draft, pageId)
         nextElements[element.id] = element
-        nextPageElementIds[pageId].push(element.id)
         createdIds.push(element.id)
-      }
-    }
+        return element.id
+      })
+    )
+    const nextPageStyles = mapPages((pageId) => ({
+      ...(pageStyles?.[pageId] ?? DEFAULT_PAGE_STYLE),
+    }))
 
-    state.value.elements = nextElements
-    state.value.pageElementIds = nextPageElementIds
-    state.value.pageStyles = nextPageStyles
-    state.value.documentMeta = createInitialDocumentMeta()
-    state.value.selectedPageId = 'front-cover'
-    state.value.selectedElementId = null
-
+    Object.assign(state.value, {
+      elements: nextElements,
+      pageElementIds: nextPageElementIds,
+      pageStyles: nextPageStyles,
+      documentMeta: cloneDocumentMeta(),
+      selectedPageId: 'front-cover' as PageId,
+      selectedElementId: null,
+    })
     return createdIds
   }
 
@@ -876,48 +665,33 @@ export function useZineStore() {
       const retained = retainedUrls.get(src)
       if (retained) retained.pending = false
     }
+    revokeUnkeptImages(state.value.elements, keptSrcs)
 
-    for (const element of Object.values(state.value.elements)) {
-      const src = getElementImageSrc(element)
-      if (!src || keptSrcs.has(src)) continue
-      forgetCachedHtmlImage(src)
-      revokeObjectUrl(src)
-    }
-
-    state.value.elements = cloneElements(snapshot.elements)
-    state.value.pageElementIds = clonePageElementIds(snapshot.pageElementIds)
-    state.value.pageStyles = clonePageStyles(snapshot.pageStyles)
-    state.value.selectedPageId = snapshot.selectedPageId
-    state.value.exportGuides = snapshot.exportGuides
-    state.value.exportSafeMargins = snapshot.exportSafeMargins
-    state.value.documentMeta = cloneDocumentMeta(snapshot.documentMeta)
-    state.value.selectedElementId = null
+    Object.assign(state.value, {
+      elements: cloneElements(snapshot.elements),
+      pageElementIds: clonePageElementIds(snapshot.pageElementIds),
+      pageStyles: clonePageStyles(snapshot.pageStyles),
+      selectedPageId: snapshot.selectedPageId,
+      exportGuides: snapshot.exportGuides,
+      exportSafeMargins: snapshot.exportSafeMargins,
+      documentMeta: cloneDocumentMeta(snapshot.documentMeta),
+      selectedElementId: null,
+    })
   }
 
   function revokeSnapshotObjectUrls(snapshot: ZineSnapshot) {
-    const activeSrcs = collectImageSrcs(state.value.elements)
-
-    for (const element of Object.values(snapshot.elements)) {
-      const src = getElementImageSrc(element)
-      if (!src || activeSrcs.has(src)) continue
-      forgetCachedHtmlImage(src)
-      revokeObjectUrl(src)
-    }
+    revokeUnkeptImages(snapshot.elements, collectImageSrcs(state.value.elements))
   }
 
   function resetZine() {
     clearActiveReplaceUndo()
-    shapeFillVersions.clear()
-    Object.values(state.value.elements).forEach(revokeIfObjectUrl)
-    clearCachedHtmlImages()
+    clearCurrentImages(false)
     state.value = createInitialZineState()
   }
 
   function resetSession() {
     resetZine()
-    for (const callback of sessionResetCallbacks) {
-      callback()
-    }
+    for (const callback of sessionResetCallbacks) callback()
   }
 
   return {

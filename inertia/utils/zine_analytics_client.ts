@@ -27,29 +27,15 @@ let runtimeHost = ''
 let runtimeUiHost = ''
 let pendingUserId: string | null = null
 
-export function hasPostHogConfig(): boolean {
-  return Boolean(runtimeToken && runtimeHost)
-}
+export const hasPostHogConfig = (): boolean => Boolean(runtimeToken && runtimeHost)
 
-export function cleanAnalyticsProperties(properties: ZineAnalyticsProperties) {
-  return Object.fromEntries(Object.entries(properties).filter(([, value]) => value !== undefined))
-}
+export const cleanAnalyticsProperties = (properties: ZineAnalyticsProperties) =>
+  Object.fromEntries(Object.entries(properties).filter(([, value]) => value !== undefined))
 
 export function normalizeAnalyticsException(error: unknown) {
   if (error instanceof Error) return error
   if (typeof error === 'string') return new Error(error)
-
-  return new Error('Unknown client error', {
-    cause: error,
-  })
-}
-
-function getErrorKey(error: unknown) {
-  if (error instanceof Error) {
-    return `${error.name}:${error.message}:${error.stack?.split('\n')[1] ?? ''}`
-  }
-
-  return String(error)
+  return new Error('Unknown client error', { cause: error })
 }
 
 function shouldSkipError(error: unknown) {
@@ -58,22 +44,18 @@ function shouldSkipError(error: unknown) {
     seenErrorObjects.add(error)
   }
 
-  const key = getErrorKey(error)
+  const key =
+    error instanceof Error
+      ? `${error.name}:${error.message}:${error.stack?.split('\n')[1] ?? ''}`
+      : String(error)
   const now = Date.now()
   const lastSeenAt = recentErrorKeys.get(key)
-
-  if (lastSeenAt && now - lastSeenAt < RECENT_ERROR_TTL_MS) {
-    return true
-  }
+  if (lastSeenAt && now - lastSeenAt < RECENT_ERROR_TTL_MS) return true
 
   recentErrorKeys.set(key, now)
-
   for (const [recentKey, seenAt] of recentErrorKeys) {
-    if (now - seenAt > RECENT_ERROR_TTL_MS) {
-      recentErrorKeys.delete(recentKey)
-    }
+    if (now - seenAt > RECENT_ERROR_TTL_MS) recentErrorKeys.delete(recentKey)
   }
-
   return false
 }
 
@@ -96,21 +78,12 @@ export function initZineAnalytics(config?: PostHogClientConfig) {
     if (referrer.origin === window.location.origin && referrer.searchParams.has('q')) return
   }
 
-  if (typeof config?.projectToken === 'string') {
-    runtimeToken = config.projectToken.trim()
-  }
-  if (typeof config?.host === 'string') {
-    runtimeHost = config.host.trim()
-  }
-  if (typeof config?.uiHost === 'string') {
-    runtimeUiHost = config.uiHost.trim()
-  }
-
+  if (typeof config?.projectToken === 'string') runtimeToken = config.projectToken.trim()
+  if (typeof config?.host === 'string') runtimeHost = config.host.trim()
+  if (typeof config?.uiHost === 'string') runtimeUiHost = config.uiHost.trim()
   if (!hasPostHogConfig() || initPromise) return
 
-  if (config?.initialUserId !== undefined) {
-    pendingUserId = config.initialUserId
-  }
+  if (config?.initialUserId !== undefined) pendingUserId = config.initialUserId
 
   const token = runtimeToken
   const host = runtimeHost
@@ -123,18 +96,15 @@ export function initZineAnalytics(config?: PostHogClientConfig) {
         api_host: host,
         ...(uiHost ? { ui_host: uiHost } : {}),
         defaults: '2026-08-30',
-        // Browser tests intercept events locally. Avoid page-exit beacons after mock teardown.
         ...(config?.captureTestEvents
           ? { opt_out_useragent_filter: true, request_batching: false, capture_pageleave: false }
           : {}),
         autocapture: false,
         capture_pageview: 'history_change',
-        // Directory searches may contain email addresses or private draft titles.
         mask_personal_data_properties: true,
         custom_personal_data_properties: ['q'],
         persistence: 'localStorage+cookie',
         loaded() {
-          // Reconcile the stored identity before PostHog sends its first pageview.
           posthogClient = posthog
           syncZineAnalyticsUser(pendingUserId)
         },
@@ -161,16 +131,11 @@ export function initZineAnalytics(config?: PostHogClientConfig) {
 
 export function withPostHog(callback: (client: PostHog) => void) {
   if (typeof window === 'undefined' || !hasPostHogConfig()) return
-
   if (posthogClient) {
     callback(posthogClient)
     return
   }
-
-  if (!initPromise) {
-    initZineAnalytics()
-  }
-
+  if (!initPromise) initZineAnalytics()
   void initPromise?.then((client) => {
     if (client) callback(client)
   })
@@ -178,25 +143,20 @@ export function withPostHog(callback: (client: PostHog) => void) {
 
 export function syncZineAnalyticsUser(userId: string | null) {
   if (typeof window === 'undefined' || !hasPostHogConfig()) return
-
   const normalizedUserId = userId?.trim() || null
-
   if (!posthogClient) {
     pendingUserId = normalizedUserId
     return
   }
-
   if (posthogClient.get_property('$user_state') === 'identified') {
     if (posthogClient.get_distinct_id() === normalizedUserId) return
     posthogClient.reset()
   }
-
   if (normalizedUserId) posthogClient.identify(normalizedUserId)
 }
 
 export function captureZineException(error: unknown, properties: ZineAnalyticsProperties = {}) {
   if (!hasPostHogConfig() || shouldSkipError(error)) return
-
   const normalized = normalizeAnalyticsException(error)
   const payload = cleanAnalyticsProperties({
     app: 'fanzines',
@@ -204,8 +164,5 @@ export function captureZineException(error: unknown, properties: ZineAnalyticsPr
     route_path: typeof window !== 'undefined' ? window.location.pathname : undefined,
     ...properties,
   })
-
-  withPostHog((client) => {
-    client.captureException(normalized, payload)
-  })
+  withPostHog((client) => client.captureException(normalized, payload))
 }

@@ -2,7 +2,7 @@ import { Group } from 'konva/lib/Group'
 import { Layer } from 'konva/lib/Layer'
 import { Stage } from 'konva/lib/Stage'
 import { Rect } from 'konva/lib/shapes/Rect'
-import type { PageId, ZineElement, ZineState } from '~/types/zine'
+import type { ZineState } from '~/types/zine'
 import {
   A4_H_MM,
   A4_W_MM,
@@ -13,6 +13,7 @@ import {
   PANEL_H_MM,
   PANEL_W_MM,
   getImposedGroupTransform,
+  getPageElements,
 } from '~/utils/zine_layout'
 import {
   loadRenderAssets,
@@ -20,70 +21,26 @@ import {
   renderPageBackgroundIntoGroup,
 } from '~/utils/render_zine'
 
-type RenderSheetOptions = {
-  pxPerMm: number
-  pixelRatio?: number
-}
+type RenderSheetOptions = { pxPerMm: number; pixelRatio?: number }
 
 export function createOffscreenContainer(width: number, height: number) {
   const container = document.createElement('div')
-  container.style.position = 'fixed'
-  container.style.left = '-10000px'
-  container.style.top = '0'
-  container.style.width = `${width}px`
-  container.style.height = `${height}px`
-  container.style.pointerEvents = 'none'
+  Object.assign(container.style, {
+    position: 'fixed',
+    left: '-10000px',
+    top: '0',
+    width: `${width}px`,
+    height: `${height}px`,
+    pointerEvents: 'none',
+  })
   document.body.appendChild(container)
   return container
-}
-
-function getPageElements(state: ZineState, pageId: PageId): ZineElement[] {
-  return state.pageElementIds[pageId]
-    .map((id) => state.elements[id])
-    .filter((element): element is ZineElement => Boolean(element))
-}
-
-async function renderSheetIntoRoot(root: Group, state: ZineState) {
-  root.add(
-    new Rect({
-      x: 0,
-      y: 0,
-      width: A4_W_MM,
-      height: A4_H_MM,
-      fill: '#ffffff',
-      listening: false,
-    })
-  )
-
-  for (const pageId of IMPOSED_PAGE_IDS) {
-    const slot = IMPOSITION_SLOTS[pageId]
-    const transform = getImposedGroupTransform(slot)
-    const pageGroup = new Group({
-      x: transform.x,
-      y: transform.y,
-      rotation: transform.rotation,
-      scaleX: PANEL_W_MM / PAGE_W,
-      scaleY: PANEL_H_MM / PAGE_H,
-      clipX: 0,
-      clipY: 0,
-      clipWidth: PAGE_W,
-      clipHeight: PAGE_H,
-      listening: false,
-    })
-
-    renderPageBackgroundIntoGroup(pageGroup, state.pageStyles[pageId])
-
-    await renderElementsIntoGroup(pageGroup, getPageElements(state, pageId))
-    root.add(pageGroup)
-  }
 }
 
 export async function renderSheetCanvas(state: ZineState, options: RenderSheetOptions) {
   if (typeof window === 'undefined') return null
 
-  const sheetElements = IMPOSED_PAGE_IDS.flatMap((pageId) => getPageElements(state, pageId))
-  await loadRenderAssets(sheetElements)
-
+  await loadRenderAssets(IMPOSED_PAGE_IDS.flatMap((pageId) => getPageElements(state, pageId)))
   const width = A4_W_MM * options.pxPerMm
   const height = A4_H_MM * options.pxPerMm
   const container = createOffscreenContainer(width, height)
@@ -91,19 +48,34 @@ export async function renderSheetCanvas(state: ZineState, options: RenderSheetOp
 
   try {
     const layer = new Layer()
-    const root = new Group({
-      scaleX: options.pxPerMm,
-      scaleY: options.pxPerMm,
-    })
-
+    const root = new Group({ scaleX: options.pxPerMm, scaleY: options.pxPerMm })
     stage.add(layer)
     layer.add(root)
-    await renderSheetIntoRoot(root, state)
-    layer.draw()
+    root.add(
+      new Rect({ x: 0, y: 0, width: A4_W_MM, height: A4_H_MM, fill: '#ffffff', listening: false })
+    )
 
-    return stage.toCanvas({
-      pixelRatio: options.pixelRatio ?? 1,
-    })
+    for (const pageId of IMPOSED_PAGE_IDS) {
+      const { x, y, rotation } = getImposedGroupTransform(IMPOSITION_SLOTS[pageId])
+      const pageGroup = new Group({
+        x,
+        y,
+        rotation,
+        scaleX: PANEL_W_MM / PAGE_W,
+        scaleY: PANEL_H_MM / PAGE_H,
+        clipX: 0,
+        clipY: 0,
+        clipWidth: PAGE_W,
+        clipHeight: PAGE_H,
+        listening: false,
+      })
+      renderPageBackgroundIntoGroup(pageGroup, state.pageStyles[pageId])
+      await renderElementsIntoGroup(pageGroup, getPageElements(state, pageId))
+      root.add(pageGroup)
+    }
+
+    layer.draw()
+    return stage.toCanvas({ pixelRatio: options.pixelRatio ?? 1 })
   } finally {
     stage.destroy()
     container.remove()
@@ -113,13 +85,9 @@ export async function renderSheetCanvas(state: ZineState, options: RenderSheetOp
 export async function renderSheetBlob(state: ZineState, options: RenderSheetOptions) {
   const canvas = await renderSheetCanvas(state, options)
   if (!canvas) return null
-
   try {
-    return await new Promise<Blob | null>((resolve) => {
-      canvas.toBlob(resolve, 'image/png')
-    })
+    return await new Promise<Blob | null>((resolve) => canvas.toBlob(resolve, 'image/png'))
   } finally {
-    canvas.width = 0
-    canvas.height = 0
+    canvas.width = canvas.height = 0
   }
 }

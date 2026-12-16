@@ -29,22 +29,15 @@ export default class PolarGatewayService {
         ...(params.name ? { customer_name: params.name } : {}),
         success_url: params.successUrl,
         locale: params.locale,
-        metadata: {
-          user_id: String(params.userId),
-        },
+        metadata: { user_id: String(params.userId) },
       },
       'Polar checkout'
     )
 
     if (typeof body.id !== 'string' || typeof body.url !== 'string') {
-      logger.error('Polar checkout response missing id or url')
-      throw new BillingUnavailableException()
+      this.#unavailable('Polar checkout response missing id or url')
     }
-
-    return {
-      id: body.id,
-      url: body.url,
-    }
+    return { id: body.id, url: body.url }
   }
 
   async createCustomerPortalSession(
@@ -52,31 +45,29 @@ export default class PolarGatewayService {
   ): Promise<PolarCustomerPortalSession> {
     const body = await this.#postJson(
       '/v1/customer-sessions/',
-      {
-        external_customer_id: params.externalCustomerId,
-        return_url: params.returnUrl,
-      },
+      { external_customer_id: params.externalCustomerId, return_url: params.returnUrl },
       'Polar customer portal'
     )
 
     if (typeof body.customer_portal_url !== 'string') {
-      logger.error('Polar customer portal response missing customer_portal_url')
-      throw new BillingUnavailableException()
+      this.#unavailable('Polar customer portal response missing customer_portal_url')
     }
 
     let portalUrl: URL
     try {
       portalUrl = new URL(body.customer_portal_url)
     } catch {
-      logger.error('Polar customer portal response returned an invalid customer_portal_url')
-      throw new BillingUnavailableException()
+      this.#unavailable('Polar customer portal response returned an invalid customer_portal_url')
     }
 
     portalUrl.searchParams.set('locale', params.locale)
+    return { customerPortalUrl: portalUrl.toString() }
+  }
 
-    return {
-      customerPortalUrl: portalUrl.toString(),
-    }
+  #unavailable(message: string, meta?: Record<string, unknown>): never {
+    if (meta) logger.error(meta, message)
+    else logger.error(message)
+    throw new BillingUnavailableException()
   }
 
   async #postJson(
@@ -86,8 +77,7 @@ export default class PolarGatewayService {
   ): Promise<Record<string, unknown>> {
     const token = billingConfig.accessToken
     if (!token) {
-      logger.error({ endpoint: path }, 'Polar access token is not configured')
-      throw new BillingUnavailableException()
+      this.#unavailable('Polar access token is not configured', { endpoint: path })
     }
 
     let response: Response
@@ -103,21 +93,17 @@ export default class PolarGatewayService {
         signal: AbortSignal.timeout(REQUEST_TIMEOUT_MS),
       })
     } catch (error) {
-      logger.error({ err: error }, `${label} request failed`)
-      throw new BillingUnavailableException()
+      this.#unavailable(`${label} request failed`, { err: error })
     }
 
     if (!response.ok) {
-      logger.error({ status: response.status }, `${label} endpoint returned an error`)
-      throw new BillingUnavailableException()
+      this.#unavailable(`${label} endpoint returned an error`, { status: response.status })
     }
 
     const body = await response.json().catch(() => null)
     if (!body || typeof body !== 'object' || Array.isArray(body)) {
-      logger.error(`${label} response body is not a JSON object`)
-      throw new BillingUnavailableException()
+      this.#unavailable(`${label} response body is not a JSON object`)
     }
-
     return body as Record<string, unknown>
   }
 }

@@ -16,11 +16,7 @@ const recipientLimiter = limiter.use({ requests: 5, duration: '15 minutes' })
 
 @inject()
 export default class SupportMessagesController {
-  #support: PosthogSupportService
-
-  constructor(support: PosthogSupportService) {
-    this.#support = support
-  }
+  constructor(private readonly support: PosthogSupportService) {}
 
   async create({ auth, inertia, request, response }: HttpContext) {
     if (auth.user) {
@@ -30,19 +26,16 @@ export default class SupportMessagesController {
 
     const rawTopic = request.input('topic')
     const rawFrom = request.input('from')
-    const initialTopic: SupportTopic | null =
-      typeof rawTopic === 'string' && SUPPORT_TOPIC_SET.has(rawTopic)
-        ? (rawTopic as SupportTopic)
-        : null
-    const source: SupportSource | null =
-      typeof rawFrom === 'string' && SUPPORT_SOURCE_SET.has(rawFrom)
-        ? (rawFrom as SupportSource)
-        : null
-
     return inertia.render('support', {
-      initialTopic,
-      source,
-      supportAvailable: () => this.#support.isConfigured(),
+      initialTopic:
+        typeof rawTopic === 'string' && SUPPORT_TOPIC_SET.has(rawTopic)
+          ? (rawTopic as SupportTopic)
+          : null,
+      source:
+        typeof rawFrom === 'string' && SUPPORT_SOURCE_SET.has(rawFrom)
+          ? (rawFrom as SupportSource)
+          : null,
+      supportAvailable: () => this.support.isConfigured(),
     })
   }
 
@@ -50,19 +43,19 @@ export default class SupportMessagesController {
     const payload = await request.validateUsing(createSupportMessageValidator)
     const locale: AppLocale =
       i18n.locale in LOCALE_BY_CODE ? (i18n.locale as AppLocale) : DEFAULT_LOCALE
-
-    if (payload.website?.trim()) {
+    const redirectSubmitted = () => {
       session.flash('supportSubmitted', true)
-      if (locale === DEFAULT_LOCALE) {
-        return response.redirect().toRoute('support_messages.create')
-      }
-      return response.redirect().toRoute('localized.support_messages.create', { locale })
+      return locale === DEFAULT_LOCALE
+        ? response.redirect().toRoute('support_messages.create')
+        : response.redirect().toRoute('localized.support_messages.create', { locale })
     }
+
+    if (payload.website?.trim()) return redirectSubmitted()
 
     const recipient = encryption.blindIndex(payload.email.toLowerCase(), 'support-recipient')
     await recipientLimiter.consume(`support_recipient_${recipient}`)
 
-    const ticket = await this.#support.submitMessage({
+    const ticket = await this.support.submitMessage({
       topic: payload.topic,
       email: payload.email,
       name: payload.name || undefined,
@@ -80,11 +73,6 @@ export default class SupportMessagesController {
       session.flash('supportUnavailable', true)
       return response.redirect().back()
     }
-
-    session.flash('supportSubmitted', true)
-    if (locale === DEFAULT_LOCALE) {
-      return response.redirect().toRoute('support_messages.create')
-    }
-    return response.redirect().toRoute('localized.support_messages.create', { locale })
+    return redirectSubmitted()
   }
 }

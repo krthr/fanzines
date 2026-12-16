@@ -15,42 +15,21 @@ import {
 } from '#values/zine_limits'
 
 export default class UserEntitlement extends UserEntitlementSchema {
-  @column({
-    consume: (value: unknown): boolean => Boolean(value),
-  })
+  @column({ consume: (value: unknown): boolean => Boolean(value) })
   declare cancelAtPeriodEnd: boolean
 
   @column({
-    prepare: (value: DateTime | null | undefined): string | null => {
-      if (!value) {
-        return null
-      }
-
-      return value.toUTC().toISO()
-    },
+    prepare: (value: DateTime | null | undefined): string | null => value?.toUTC().toISO() ?? null,
     consume: (value: unknown): DateTime | null => {
-      if (!value) {
-        return null
-      }
-
-      if (DateTime.isDateTime(value)) {
-        return value.isValid ? value.toUTC() : null
-      }
-
+      if (!value) return null
+      if (DateTime.isDateTime(value)) return value.isValid ? value.toUTC() : null
       if (value instanceof Date) {
         const parsed = DateTime.fromJSDate(value, { zone: 'utc' })
         return parsed.isValid ? parsed : null
       }
-
-      if (typeof value !== 'string') {
-        return null
-      }
-
+      if (typeof value !== 'string') return null
       const iso = DateTime.fromISO(value, { zone: 'utc' })
-      if (iso.isValid) {
-        return iso
-      }
-
+      if (iso.isValid) return iso
       const sql = DateTime.fromSQL(value, { zone: 'utc' })
       return sql.isValid ? sql : null
     },
@@ -69,47 +48,31 @@ export default class UserEntitlement extends UserEntitlementSchema {
   }
 
   static defaultFreeFor(userId: number): UserEntitlement {
-    const entitlement = new UserEntitlement()
-    entitlement.userId = userId
-    entitlement.plan = UserPlan.FREE
-    entitlement.billingKind = null
-    entitlement.status = EntitlementStatus.ACTIVE
-    entitlement.provider = null
-    entitlement.providerCustomerId = null
-    entitlement.providerSubscriptionId = null
-    entitlement.providerOrderId = null
-    entitlement.currentPeriodEnd = null
-    entitlement.cancelAtPeriodEnd = false
-    entitlement.lastWebhookEventAt = null
-    return entitlement
+    return Object.assign(new UserEntitlement(), {
+      userId,
+      plan: UserPlan.FREE,
+      billingKind: null,
+      status: EntitlementStatus.ACTIVE,
+      provider: null,
+      providerCustomerId: null,
+      providerSubscriptionId: null,
+      providerOrderId: null,
+      currentPeriodEnd: null,
+      cancelAtPeriodEnd: false,
+      lastWebhookEventAt: null,
+    })
   }
 
   hasActivePro(at: DateTime = DateTime.now()): boolean {
-    if (this.plan !== UserPlan.PRO) {
-      return false
-    }
-
-    if (this.billingKind === BillingKind.LIFETIME) {
-      return this.status === EntitlementStatus.ACTIVE
-    }
-
-    if (this.status === EntitlementStatus.EXPIRED) {
-      return false
-    }
-
+    if (this.plan !== UserPlan.PRO) return false
+    if (this.billingKind === BillingKind.LIFETIME) return this.status === EntitlementStatus.ACTIVE
+    if (this.status === EntitlementStatus.EXPIRED) return false
     if (this.billingKind === BillingKind.ANNUAL) {
-      if (!this.currentPeriodEnd) {
-        return false
-      }
-
-      return this.currentPeriodEnd > at
+      return Boolean(this.currentPeriodEnd && this.currentPeriodEnd > at)
     }
-
-    if (this.currentPeriodEnd) {
-      return this.currentPeriodEnd > at
-    }
-
-    return this.status === EntitlementStatus.ACTIVE
+    return this.currentPeriodEnd
+      ? this.currentPeriodEnd > at
+      : this.status === EntitlementStatus.ACTIVE
   }
 
   effectivePlan(at: DateTime = DateTime.now()): UserPlan {
@@ -117,11 +80,9 @@ export default class UserEntitlement extends UserEntitlementSchema {
   }
 
   effectiveStatus(at: DateTime = DateTime.now()): EntitlementStatus {
-    if (this.plan === UserPlan.PRO && !this.hasActivePro(at)) {
-      return EntitlementStatus.EXPIRED
-    }
-
-    return this.status
+    return this.plan === UserPlan.PRO && !this.hasActivePro(at)
+      ? EntitlementStatus.EXPIRED
+      : this.status
   }
 
   maxZines(at: DateTime = DateTime.now()): number {

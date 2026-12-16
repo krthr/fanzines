@@ -5,6 +5,7 @@ import { SUPPORT_TOPIC_LABELS } from '#values/support'
 import type { SupportMessageSubmission } from '../../types/support.js'
 
 const REQUEST_TIMEOUT_MS = 10_000
+const UUID_PATTERN = /^[a-f\d]{8}(-[a-f\d]{4}){3}-[a-f\d]{12}$/i
 
 export default class PosthogSupportService {
   isConfigured(): boolean {
@@ -18,9 +19,7 @@ export default class PosthogSupportService {
   }
 
   async submitMessage(input: SupportMessageSubmission): Promise<string | null> {
-    if (!this.isConfigured()) {
-      return null
-    }
+    if (!this.isConfigured()) return null
 
     // Compose emails the recipient immediately. Keep free text in a private note only.
     // Distinguish different requests while allowing PostHog to deduplicate identical retries.
@@ -33,18 +32,13 @@ export default class PosthogSupportService {
       message: input.acknowledgement,
       tags: ['support-form', input.topic],
     })
-    if (!ticket) {
-      return null
-    }
+    if (!ticket) return null
 
-    const note = await this.#post(`${ticket.id}/notes/`, {
-      message: this.#formatMessage(input),
-    })
+    const note = await this.#post(`${ticket.id}/notes/`, { message: this.#formatMessage(input) })
     if (note?.is_private !== true) {
       logger.warn({ ticketId: ticket.id }, 'PostHog Support could not confirm the private note')
       return null
     }
-
     return ticket.id
   }
 
@@ -69,14 +63,10 @@ export default class PosthogSupportService {
       }
 
       const body = (await response.json()) as { id?: unknown; is_private?: unknown } | null
-      if (
-        typeof body?.id !== 'string' ||
-        !/^[a-f\d]{8}(-[a-f\d]{4}){3}-[a-f\d]{12}$/i.test(body.id)
-      ) {
+      if (typeof body?.id !== 'string' || !UUID_PATTERN.test(body.id)) {
         logger.warn({ path }, 'PostHog Support returned an invalid ID')
         return null
       }
-
       return { id: body.id, is_private: body.is_private }
     } catch {
       logger.warn({ path }, 'PostHog Support request failed')
@@ -85,15 +75,13 @@ export default class PosthogSupportService {
   }
 
   #formatMessage(input: SupportMessageSubmission): string {
-    const metadata = [`Topic: ${SUPPORT_TOPIC_LABELS[input.topic]}`, `Locale: ${input.locale}`]
-    if (input.source) {
-      metadata.push(`From: ${input.source}`)
-    }
-    metadata.push(input.userId !== undefined ? 'Account: signed-in' : 'Account: guest')
-    if (input.name) {
-      metadata.push(`Name: ${input.name}`)
-    }
-
+    const metadata = [
+      `Topic: ${SUPPORT_TOPIC_LABELS[input.topic]}`,
+      `Locale: ${input.locale}`,
+      ...(input.source ? [`From: ${input.source}`] : []),
+      input.userId !== undefined ? 'Account: signed-in' : 'Account: guest',
+      ...(input.name ? [`Name: ${input.name}`] : []),
+    ]
     return `[${metadata.join(' | ')}]\n\n${input.message}`
   }
 }

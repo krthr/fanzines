@@ -6,23 +6,9 @@ import type { CheckoutPlanChoice, ProMarket, ProPrice } from '../../types/billin
 
 // Polar's charge units differ from Intl display defaults for currencies such as COP.
 // https://github.com/polarsource/polar/blob/main/server/packages/currency/src/polar_currency/__init__.py
-const ZERO_DECIMAL_CURRENCIES = new Set([
-  'BIF',
-  'CLP',
-  'DJF',
-  'GNF',
-  'JPY',
-  'KMF',
-  'KRW',
-  'MGA',
-  'PYG',
-  'RWF',
-  'VND',
-  'VUV',
-  'XAF',
-  'XOF',
-  'XPF',
-])
+const ZERO_DECIMAL_CURRENCIES = new Set(
+  'BIF CLP DJF GNF JPY KMF KRW MGA PYG RWF VND VUV XAF XOF XPF'.split(' ')
+)
 
 export default class ProPricing {
   private constructor(
@@ -34,10 +20,9 @@ export default class ProPricing {
     // Read the same live catalog when displaying prices and when starting checkout.
     const contents = await readFile(billingConfig.pricingFile, 'utf8')
     const catalog = await proCatalogValidator.validate(JSON.parse(contents)).catch((cause) => {
-      // A broken catalog is a server error, not invalid input from the buyer.
       throw new Error('Invalid Pro pricing catalog', { cause })
     })
-    const markets = new Map<string, typeof catalog.default>()
+    const markets = new Map<string, ProMarket>()
     for (const market of catalog.markets) {
       for (const code of market.countries) {
         if (markets.has(code)) throw new Error(`Duplicate Pro pricing country: ${code}`)
@@ -57,7 +42,6 @@ export default class ProPricing {
   checkoutPrices(plan: CheckoutPlanChoice): [ProPrice, ...ProPrice[]] {
     const price = this.price(plan)
     if (price.currency === this.fallback.currency) return [price]
-
     // Polar requires the organization's default currency even for ad-hoc prices.
     return [price, { currency: this.fallback.currency, amount: this.fallback[plan] }]
   }

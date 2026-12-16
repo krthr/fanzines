@@ -9,6 +9,12 @@ import ZinePublication from '#models/zine_publication'
 import { ZinePublicationStatus } from '#values/zine_publication_status'
 import type { ZineDocumentV1 } from '../../types/fanzine.js'
 
+const PUBLICATION_STATUS_FILTER = {
+  active: ZinePublicationStatus.ACTIVE,
+  unpublished: ZinePublicationStatus.UNPUBLISHED,
+  taken_down: ZinePublicationStatus.TAKEN_DOWN,
+} as const
+
 export default class Zine extends ZineSchema {
   @column({
     consume: (value: unknown): ZineDocumentV1 =>
@@ -39,18 +45,11 @@ export default class Zine extends ZineSchema {
       query.doesntHave('publication')
       return
     }
-
-    const statuses = {
-      active: ZinePublicationStatus.ACTIVE,
-      unpublished: ZinePublicationStatus.UNPUBLISHED,
-      taken_down: ZinePublicationStatus.TAKEN_DOWN,
-    }
-    query.whereHas('publication', (publication) => publication.where('status', statuses[status]))
+    query.whereHas('publication', (pub) => pub.where('status', PUBLICATION_STATUS_FILTER[status]))
   })
 
   static async countForUser(userId: number, client?: TransactionClientContract): Promise<number> {
-    const query = client ? Zine.query({ client }) : Zine.query()
-    const row = await query.where('userId', userId).count('* as total').first()
+    const row = await Zine.query({ client }).where('userId', userId).count('* as total').first()
     return Number(row?.$extras.total ?? 0)
   }
 
@@ -71,11 +70,7 @@ export default class Zine extends ZineSchema {
   }
 
   hasUnpublishedChanges(): boolean {
-    if (!this.publication || this.publication.status !== ZinePublicationStatus.ACTIVE) {
-      return false
-    }
-
-    return this.version > this.publication.publishedVersion
+    return this.isPublished() && this.version > this.publication.publishedVersion
   }
 
   referencesAsset(sha256: string): boolean {

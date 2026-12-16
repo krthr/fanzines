@@ -15,18 +15,11 @@ import {
 } from '../types/zine.js'
 import { PAGE_H, PAGE_W, mmToUnits } from './zine_layout.js'
 
-// Everything here is shared by the canvas, the thumbnails, the sheet, the PDF and the
-// layout previews, so a shape looks the same wherever it is drawn.
-
 export const SHAPE_INK = '#0b0a09'
-
-// Soft greys for the pages people print and write on: in black and white they come
-// out light, and handwriting reads over them.
 export const RULE_GREY = '#b8b3aa'
 export const FAINT_GREY = '#dedad2'
 export const DOT_GREY = '#9c968b'
 export const GRID_GREY = '#d6d2ca'
-
 export const DEFAULT_STROKE_WIDTH = mmToUnits(0.5)
 
 export type ShapeImageSource = HTMLImageElement | HTMLCanvasElement
@@ -39,7 +32,6 @@ export function hasShapeFill(element: Pick<FillableShapeElement, 'fill' | 'fillI
   return hasPaint(element.fill) || Boolean(element.fillImage?.src)
 }
 
-// Centered "cover" box: fills the shape completely while keeping the image's aspect ratio.
 export function getCoverImageBox(
   imageWidth: number,
   imageHeight: number,
@@ -49,17 +41,10 @@ export function getCoverImageBox(
   if (imageWidth <= 0 || imageHeight <= 0 || boxWidth <= 0 || boxHeight <= 0) {
     return { x: 0, y: 0, width: boxWidth, height: boxHeight }
   }
-
   const scale = Math.max(boxWidth / imageWidth, boxHeight / imageHeight)
   const width = imageWidth * scale
   const height = imageHeight * scale
-
-  return {
-    x: (boxWidth - width) / 2,
-    y: (boxHeight - height) / 2,
-    width,
-    height,
-  }
+  return { x: (boxWidth - width) / 2, y: (boxHeight - height) / 2, width, height }
 }
 
 export function isPointInFillableShape(
@@ -68,7 +53,6 @@ export function isPointInFillableShape(
   pageY: number
 ): boolean {
   if (element.width <= 0 || element.height <= 0) return false
-
   const dx = pageX - element.x
   const dy = pageY - element.y
   const radians = (-element.rotation * Math.PI) / 180
@@ -80,12 +64,10 @@ export function isPointInFillableShape(
   if (element.type === 'rect') {
     return localX >= 0 && localX <= element.width && localY >= 0 && localY <= element.height
   }
-
   const rx = element.width / 2
   const ry = element.height / 2
   const nx = (localX - rx) / rx
   const ny = (localY - ry) / ry
-
   return nx * nx + ny * ny <= 1
 }
 
@@ -94,19 +76,17 @@ export function findFillableShapeAtPoint(
   pageX: number,
   pageY: number
 ): FillableShapeElement | null {
-  for (let index = elements.length - 1; index >= 0; index--) {
-    const element = elements[index]
-    if (!isFillableShapeElement(element)) continue
-    if (isPointInFillableShape(element, pageX, pageY)) return element
+  for (let i = elements.length - 1; i >= 0; i--) {
+    const element = elements[i]
+    if (isFillableShapeElement(element) && isPointInFillableShape(element, pageX, pageY)) {
+      return element
+    }
   }
-
   return null
 }
 
-// What "+ Shape" adds: centred on the page, an ink outline with no fill.
 export function createShapeDraft(kind: ShapeKind, stroke = SHAPE_INK): ZineElementDraft {
   const base = { rotation: 0, opacity: 1, stroke, strokeWidth: DEFAULT_STROKE_WIDTH }
-
   if (kind === 'line') {
     const length = mmToUnits(50)
     return {
@@ -118,10 +98,8 @@ export function createShapeDraft(kind: ShapeKind, stroke = SHAPE_INK): ZineEleme
       height: 0,
     }
   }
-
   const width = mmToUnits(kind === 'rect' ? 40 : 30)
   const height = mmToUnits(30)
-
   return {
     ...base,
     type: kind,
@@ -133,8 +111,6 @@ export function createShapeDraft(kind: ShapeKind, stroke = SHAPE_INK): ZineEleme
   }
 }
 
-// ── Lines ───────────────────────────────────────────────────────────────────
-
 export function getLineDash(
   element: Pick<LineElement, 'dash' | 'strokeWidth'>
 ): number[] | undefined {
@@ -145,11 +121,8 @@ export function getLineDash(
       Math.max(element.strokeWidth * 3, mmToUnits(1.2)),
     ]
   }
-
   return undefined
 }
-
-// ── Patterns ────────────────────────────────────────────────────────────────
 
 export const PATTERN_PRESETS: Record<
   PatternKind,
@@ -162,77 +135,58 @@ export const PATTERN_PRESETS: Record<
 
 export const MIN_PATTERN_SPACING = mmToUnits(2)
 
-type PatternShape = Pick<PatternElement, 'pattern' | 'spacing' | 'width' | 'height'>
-
 export type PatternGeometry = {
-  // [x1, y1, x2, y2], in the block's own coordinates.
   lines: Array<[number, number, number, number]>
-  // [cx, cy]
   dots: Array<[number, number]>
 }
 
-// The marks of one axis: as many as fit, centred in the block.
 function marksAlong(size: number, spacing: number) {
   const gaps = Math.floor(size / spacing + 1e-6)
   const offset = (size - gaps * spacing) / 2
-  return Array.from({ length: gaps + 1 }, (_, index) => offset + index * spacing)
+  return Array.from({ length: gaps + 1 }, (_, i) => offset + i * spacing)
 }
 
-export function getPatternGeometry(element: PatternShape): PatternGeometry {
+export function getPatternGeometry(
+  element: Pick<PatternElement, 'pattern' | 'spacing' | 'width' | 'height'>
+): PatternGeometry {
   const width = Math.abs(element.width)
   const height = Math.abs(element.height)
   const spacing = Math.max(element.spacing, MIN_PATTERN_SPACING)
-  const geometry: PatternGeometry = { lines: [], dots: [] }
-
-  if (!width || !height) return geometry
+  if (!width || !height) return { lines: [], dots: [] }
 
   const rows = marksAlong(height, spacing)
-
   if (element.pattern === 'lined') {
-    geometry.lines = rows.map((y) => [0, y, width, y])
-    return geometry
+    return { lines: rows.map((y) => [0, y, width, y]), dots: [] }
   }
 
   const columns = marksAlong(width, spacing)
-
   if (element.pattern === 'dot-grid') {
-    geometry.dots = rows.flatMap((y) => columns.map((x): [number, number] => [x, y]))
-    return geometry
+    return { lines: [], dots: rows.flatMap((y) => columns.map((x): [number, number] => [x, y])) }
   }
-
-  // Graph paper runs to the edges of its block, like a piece cut from a sheet, so a
-  // block smaller than one square still shows a cross instead of nothing.
-  geometry.lines = [
-    ...columns.map((x): [number, number, number, number] => [x, 0, x, height]),
-    ...rows.map((y): [number, number, number, number] => [0, y, width, y]),
-  ]
-
-  return geometry
+  return {
+    lines: [
+      ...columns.map((x): [number, number, number, number] => [x, 0, x, height]),
+      ...rows.map((y): [number, number, number, number] => [0, y, width, y]),
+    ],
+    dots: [],
+  }
 }
-
-// ── Konva nodes ─────────────────────────────────────────────────────────────
 
 type NodeBox = Pick<RectElement, 'x' | 'y' | 'width' | 'height' | 'rotation' | 'opacity'>
 
-function boxConfig(element: NodeBox) {
-  return {
-    x: element.x,
-    y: element.y,
-    width: element.width,
-    height: element.height,
-    rotation: element.rotation,
-    opacity: element.opacity,
-  }
-}
+const boxConfig = ({ x, y, width, height, rotation, opacity }: NodeBox) => ({
+  x,
+  y,
+  width,
+  height,
+  rotation,
+  opacity,
+})
 
-// With no fill, the fill is switched off rather than made transparent: Konva would
-// still count the inside of the shape as hit, and an empty frame would catch every
-// click meant for what lies under it.
 function paintConfig(element: FillableShapeElement, fillImageSource?: ShapeImageSource) {
   const hasImageFill = Boolean(element.fillImage?.src)
   const filled = hasPaint(element.fill)
   const stroked = hasPaint(element.stroke)
-
   return {
     fill: hasImageFill ? undefined : filled ? element.fill : undefined,
     fillEnabled: hasImageFill || filled,
@@ -243,13 +197,15 @@ function paintConfig(element: FillableShapeElement, fillImageSource?: ShapeImage
   }
 }
 
-function traceRectPath(context: Context, width: number, height: number) {
+type PathTracer = (context: Context, width: number, height: number) => void
+
+const traceRectPath: PathTracer = (context, width, height) => {
   context.beginPath()
   context.rect(0, 0, width, height)
   context.closePath()
 }
 
-function traceEllipsePath(context: Context, width: number, height: number) {
+const traceEllipsePath: PathTracer = (context, width, height) => {
   context.beginPath()
   context.ellipse(
     width / 2,
@@ -263,110 +219,62 @@ function traceEllipsePath(context: Context, width: number, height: number) {
   context.closePath()
 }
 
-function getImageSourceDimensions(source: ShapeImageSource) {
-  if ('naturalWidth' in source) {
-    return {
-      width: source.naturalWidth || source.width,
-      height: source.naturalHeight || source.height,
-    }
-  }
-
-  return { width: source.width, height: source.height }
-}
-
-function drawFilledShape(
-  context: Context,
-  shape: Shape,
-  tracePath: (context: Context, width: number, height: number) => void
-) {
+function drawFilledShape(context: Context, shape: Shape, tracePath: PathTracer) {
   const width = shape.width()
   const height = shape.height()
   const image = shape.getAttr('fillImageSource') as ShapeImageSource | undefined
-
   if (image) {
-    const dims = getImageSourceDimensions(image)
-    const cover = getCoverImageBox(dims.width, dims.height, width, height)
-
+    const imgW = ('naturalWidth' in image && image.naturalWidth) || image.width
+    const imgH = ('naturalHeight' in image && image.naturalHeight) || image.height
+    const cover = getCoverImageBox(imgW, imgH, width, height)
     context.save()
     tracePath(context, width, height)
     context.clip()
     context.drawImage(image, cover.x, cover.y, cover.width, cover.height)
     context.restore()
-
     if (shape.hasStroke()) {
       tracePath(context, width, height)
       context.strokeShape(shape)
     }
-
     return
   }
-
   tracePath(context, width, height)
   context.fillStrokeShape(shape)
 }
 
-function drawRect(context: Context, shape: Shape) {
-  drawFilledShape(context, shape, traceRectPath)
-}
+const shapeHandlers = (tracePath: PathTracer) => ({
+  sceneFunc: (context: Context, shape: Shape) => drawFilledShape(context, shape, tracePath),
+  hitFunc: (context: Context, shape: Shape) => {
+    tracePath(context, shape.width(), shape.height())
+    context.fillStrokeShape(shape)
+  },
+})
 
-function hitRect(context: Context, shape: Shape) {
-  traceRectPath(context, shape.width(), shape.height())
-  context.fillStrokeShape(shape)
-}
-
-function drawEllipse(context: Context, shape: Shape) {
-  drawFilledShape(context, shape, traceEllipsePath)
-}
-
-function hitEllipse(context: Context, shape: Shape) {
-  traceEllipsePath(context, shape.width(), shape.height())
-  context.fillStrokeShape(shape)
-}
+const rectHandlers = shapeHandlers(traceRectPath)
+const ellipseHandlers = shapeHandlers(traceEllipsePath)
 
 export function rectNodeConfig(element: RectElement, fillImageSource?: ShapeImageSource) {
-  return {
-    ...boxConfig(element),
-    ...paintConfig(element, fillImageSource),
-    sceneFunc: drawRect,
-    hitFunc: hitRect,
-  }
+  return { ...boxConfig(element), ...paintConfig(element, fillImageSource), ...rectHandlers }
 }
 
-// A Konva.Shape rather than a Konva.Ellipse: the ellipse is drawn inside its box, so it
-// moves, rotates and resizes from the top-left corner like every other element.
 export function circleNodeConfig(element: CircleElement, fillImageSource?: ShapeImageSource) {
-  return {
-    ...boxConfig(element),
-    ...paintConfig(element, fillImageSource),
-    sceneFunc: drawEllipse,
-    hitFunc: hitEllipse,
-  }
+  return { ...boxConfig(element), ...paintConfig(element, fillImageSource), ...ellipseHandlers }
 }
 
 function drawLine(context: Context, shape: Shape) {
   const y = shape.height() / 2
-
   context.beginPath()
   context.moveTo(0, y)
   context.lineTo(shape.width(), y)
   context.strokeShape(shape)
 }
 
-// A line is drawn through the middle of a box as tall as `band` (at least its stroke),
-// centred on the line with offsetY, so it still starts at x/y and turns around that
-// point. The editor passes a band of a few pixels: Konva won't resize or rotate a box
-// under a pixel tall, which is all a 0.1 mm line would give it.
 export function lineNodeConfig(element: LineElement, band = 0) {
   const height = Math.max(band, element.strokeWidth)
-
   return {
-    x: element.x,
-    y: element.y,
-    width: element.width,
+    ...boxConfig(element),
     height,
     offsetY: height / 2,
-    rotation: element.rotation,
-    opacity: element.opacity,
     stroke: element.stroke,
     strokeWidth: element.strokeWidth,
     dash: getLineDash(element),
@@ -375,8 +283,6 @@ export function lineNodeConfig(element: LineElement, band = 0) {
   }
 }
 
-// The geometry is worked out at draw time from the node itself, so the marks keep
-// their spacing while the block is being resized.
 function drawPattern(context: Context, shape: Shape) {
   const geometry = getPatternGeometry({
     pattern: shape.getAttr('patternKind'),
@@ -385,33 +291,25 @@ function drawPattern(context: Context, shape: Shape) {
     height: shape.height(),
   })
   const radius = shape.strokeWidth() / 2
-
   context.beginPath()
-
   for (const [x1, y1, x2, y2] of geometry.lines) {
     context.moveTo(x1, y1)
     context.lineTo(x2, y2)
   }
-
   for (const [cx, cy] of geometry.dots) {
     context.moveTo(cx + radius, cy)
     context.arc(cx, cy, radius, 0, Math.PI * 2)
   }
-
   context.fillStrokeShape(shape)
 }
 
-// The whole block takes the pointer, not only its thin marks.
 function hitPatternBox(context: Context, shape: Shape) {
-  context.beginPath()
-  context.rect(0, 0, shape.width(), shape.height())
-  context.closePath()
+  traceRectPath(context, shape.width(), shape.height())
   context.fillShape(shape)
 }
 
 export function patternNodeConfig(element: PatternElement) {
   const dots = element.pattern === 'dot-grid'
-
   return {
     ...boxConfig(element),
     patternKind: element.pattern,

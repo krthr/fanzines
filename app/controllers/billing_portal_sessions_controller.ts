@@ -15,7 +15,6 @@ export default class BillingPortalSessionsController {
   ) {
     const user = auth.getUserOrFail()
     const entitlement = await UserEntitlement.forUser(user.id)
-
     if (!entitlement || entitlement.provider !== billingConfig.provider) {
       session.flash('error', i18n.t('billing.errors.noBillingAccount'))
       return response.redirect().back()
@@ -27,14 +26,12 @@ export default class BillingPortalSessionsController {
       locale === DEFAULT_LOCALE
         ? urlFor('zines.index')
         : urlFor('localized.zines.index', { locale })
-    const returnUrl = new URL(zinesPath, env.get('APP_URL')).toString()
 
     const portalSession = await polarGateway.createCustomerPortalSession({
       externalCustomerId: String(user.id),
-      returnUrl,
+      returnUrl: new URL(zinesPath, env.get('APP_URL')).toString(),
       locale: LOCALE_BY_CODE[locale].language,
     })
-
     return inertia.location(portalSession.customerPortalUrl)
   }
 }

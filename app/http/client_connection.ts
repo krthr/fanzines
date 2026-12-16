@@ -8,43 +8,26 @@ const CLIENT_ABORT_ERROR_CODES = new Set([
 ])
 
 export default class ClientConnection {
-  readonly #ctx: HttpContext
-
-  constructor(ctx: HttpContext) {
-    this.#ctx = ctx
-  }
+  constructor(private readonly ctx: HttpContext) {}
 
   isDisconnected(): boolean {
-    const incoming = this.#ctx.request.request
+    const incoming = this.ctx.request.request
     return (
       incoming.readableAborted ||
       (incoming.destroyed && !incoming.complete && !incoming.readableEnded) ||
-      this.#ctx.response.response.destroyed
+      this.ctx.response.response.destroyed
     )
   }
 
   isAbortError(error: unknown): boolean {
-    if (!error || typeof error !== 'object') {
-      return false
-    }
-
-    const { code, message, name } = error as {
-      code?: unknown
-      message?: unknown
-      name?: unknown
-    }
-    if (code === 'ECONNRESET' && message === 'aborted') {
-      return true
-    }
-
-    if (!this.isDisconnected()) {
-      return false
-    }
-
-    if (typeof code === 'string' && CLIENT_ABORT_ERROR_CODES.has(code)) {
-      return true
-    }
-
-    return message === 'aborted' || name === 'AbortError'
+    if (!error || typeof error !== 'object') return false
+    const { code, message, name } = error as { code?: unknown; message?: unknown; name?: unknown }
+    if (code === 'ECONNRESET' && message === 'aborted') return true
+    if (!this.isDisconnected()) return false
+    return (
+      (typeof code === 'string' && CLIENT_ABORT_ERROR_CODES.has(code)) ||
+      message === 'aborted' ||
+      name === 'AbortError'
+    )
   }
 }

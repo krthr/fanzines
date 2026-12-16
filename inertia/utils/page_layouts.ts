@@ -10,12 +10,6 @@ import {
 import { PANEL_W_MM, mmToUnits, ptToUnits } from './zine_layout.js'
 import { FAINT_GREY, PATTERN_PRESETS, RULE_GREY, SHAPE_INK } from './zine_shapes.js'
 
-// The page layouts: each one is a list of ordinary elements (text, shapes, a pattern)
-// that a click or a drop appends to a page. Positions are in millimetres on the
-// 74.25 × 105 mm panel and stay inside the 5 mm safe margin; type sizes are in points.
-// A whole-zine starter maps each PageId to a layout id, built page by page with
-// `build` and `addElementDrafts`.
-
 export const PAGE_LAYOUT_CATEGORIES = [
   'covers',
   'visual',
@@ -25,9 +19,6 @@ export const PAGE_LAYOUT_CATEGORIES = [
 ] as const
 
 export type PageLayoutCategory = (typeof PAGE_LAYOUT_CATEGORIES)[number]
-
-// Resolves one of the layout's texts (`editor.layouts.copy.<id>.<key>`) in the
-// language of the editor, when the layout is added.
 export type PageLayoutCopy = (key: string) => string
 
 export type PageLayout = {
@@ -38,12 +29,9 @@ export type PageLayout = {
 }
 
 const W = PANEL_W_MM
-// The content column most layouts share: 8 mm in from each side.
 const LEFT = 8
 const RIGHT = W - 8
 const COLUMN = RIGHT - LEFT
-
-// Poster layouts sit slightly further in (10 mm) so bold full-page color covers breathe.
 const CARD_TEXT_X = 10
 const CARD_TEXT_W = W - CARD_TEXT_X * 2
 
@@ -63,55 +51,32 @@ type TemplatePlaceholderAsset = Pick<
   'src' | 'fileName' | 'naturalWidth' | 'naturalHeight'
 >
 
-// CC0 / Public Domain curated editorial photographs stored in public/images/templates/.
-const TEMPLATE_PLACEHOLDER_IMAGES = {
-  photoSunlit: {
-    src: '/images/templates/photo-sunlit.webp',
-    fileName: 'photo-sunlit.webp',
-    naturalWidth: 480,
-    naturalHeight: 640,
-  },
-  photoStreet: {
-    src: '/images/templates/photo-street.webp',
-    fileName: 'photo-street.webp',
-    naturalWidth: 480,
-    naturalHeight: 720,
-  },
-  botanicalSpecimen: {
-    src: '/images/templates/botanical-specimen.webp',
-    fileName: 'botanical-specimen.webp',
-    naturalWidth: 480,
-    naturalHeight: 673,
-  },
-  recipeKitchen: {
-    src: '/images/templates/recipe-kitchen.webp',
-    fileName: 'recipe-kitchen.webp',
-    naturalWidth: 480,
-    naturalHeight: 480,
-  },
-  storybookScene: {
-    src: '/images/templates/storybook-scene.webp',
-    fileName: 'storybook-scene.webp',
-    naturalWidth: 520,
-    naturalHeight: 346,
-  },
-  comicAction: {
-    src: '/images/templates/comic-action.webp',
-    fileName: 'comic-action.webp',
-    naturalWidth: 480,
-    naturalHeight: 721,
-  },
+const placeholder = (
+  fileName: string,
+  naturalWidth: number,
+  naturalHeight: number
+): TemplatePlaceholderAsset => ({
+  src: `/images/templates/${fileName}`,
+  fileName,
+  naturalWidth,
+  naturalHeight,
+})
+
+const IMG = {
+  photoSunlit: placeholder('photo-sunlit.webp', 480, 640),
+  photoStreet: placeholder('photo-street.webp', 480, 720),
+  botanicalSpecimen: placeholder('botanical-specimen.webp', 480, 673),
+  recipeKitchen: placeholder('recipe-kitchen.webp', 480, 480),
+  storybookScene: placeholder('storybook-scene.webp', 520, 346),
+  comicAction: placeholder('comic-action.webp', 480, 721),
 } as const satisfies Record<string, TemplatePlaceholderAsset>
 
-export const TEMPLATE_PLACEHOLDER_IMAGE_SRCS = Object.values(TEMPLATE_PLACEHOLDER_IMAGES).map(
-  (image) => image.src
-)
+export const TEMPLATE_PLACEHOLDER_IMAGE_SRCS = Object.values(IMG).map((image) => image.src)
 
 const mm = mmToUnits
 const PT_PER_MM = 72 / 25.4
 
 type TextOptions = {
-  // Where the first line sits, as a baseline in mm, like the approved catalog.
   baseline: number
   x?: number
   width?: number
@@ -127,10 +92,8 @@ type TextOptions = {
 // of an em plus half a line above the baseline.
 function text(value: string, options: TextOptions): ZineElementDraft {
   const lineHeight = options.lineHeight ?? 1.2
-  const sizeMm = options.size / PT_PER_MM
-  const top = options.baseline - (0.35 + lineHeight / 2) * sizeMm
+  const top = options.baseline - (0.35 + lineHeight / 2) * (options.size / PT_PER_MM)
   const fontSize = ptToUnits(options.size)
-  const lines = value.split('\n').length
 
   return {
     type: 'text',
@@ -138,7 +101,7 @@ function text(value: string, options: TextOptions): ZineElementDraft {
     x: mm(options.x ?? LEFT),
     y: mm(top),
     width: mm(options.width ?? COLUMN),
-    height: lines * fontSize * lineHeight,
+    height: value.split('\n').length * fontSize * lineHeight,
     rotation: 0,
     opacity: 1,
     fontFamily: options.font ?? 'Arial',
@@ -150,17 +113,8 @@ function text(value: string, options: TextOptions): ZineElementDraft {
   }
 }
 
-function frame(
-  x: number,
-  y: number,
-  width: number,
-  height: number,
-  stroke = INK,
-  strokeWidth = 0.45,
-  rotation = 0
-): ZineElementDraft {
-  return filledFrame(x, y, width, height, NO_PAINT, stroke, strokeWidth, rotation)
-}
+const cardText = (value: string, options: TextOptions) =>
+  text(value, { x: CARD_TEXT_X, width: CARD_TEXT_W, ...options })
 
 function filledFrame(
   x: number,
@@ -186,6 +140,19 @@ function filledFrame(
   }
 }
 
+const frame = (
+  x: number,
+  y: number,
+  width: number,
+  height: number,
+  stroke = INK,
+  strokeWidth = 0.45,
+  rotation = 0
+) => filledFrame(x, y, width, height, NO_PAINT, stroke, strokeWidth, rotation)
+
+const bar = (x: number, y: number, width: number, height: number, fill = INK, rotation = 0) =>
+  filledFrame(x, y, width, height, fill, NO_PAINT, 0, rotation)
+
 type ImageShapeOptions = {
   stroke?: string
   strokeWidth?: number
@@ -194,18 +161,8 @@ type ImageShapeOptions = {
   risographColor?: string
 }
 
-function buildShapeImageFill(
-  asset: TemplatePlaceholderAsset,
-  options?: ImageShapeOptions
-): ShapeImageFill {
-  return {
-    ...asset,
-    ...(options?.filter ? { filter: options.filter } : {}),
-    ...(options?.risographColor ? { risographColor: options.risographColor } : {}),
-  }
-}
-
-function imageBox(
+function imageShape(
+  type: 'rect' | 'circle',
   x: number,
   y: number,
   width: number,
@@ -214,10 +171,8 @@ function imageBox(
   options: ImageShapeOptions = {}
 ): ZineElementDraft {
   const stroke = options.stroke ?? NO_PAINT
-  const strokeWidth = stroke === NO_PAINT ? 0 : (options.strokeWidth ?? 0.45)
-
   return {
-    type: 'rect',
+    type,
     x: mm(x),
     y: mm(y),
     width: mm(width),
@@ -225,115 +180,107 @@ function imageBox(
     rotation: options.rotation ?? 0,
     opacity: 1,
     fill: NO_PAINT,
-    fillImage: buildShapeImageFill(asset, options),
+    fillImage: {
+      ...asset,
+      ...(options.filter ? { filter: options.filter } : {}),
+      ...(options.risographColor ? { risographColor: options.risographColor } : {}),
+    },
     stroke,
-    strokeWidth: mm(strokeWidth),
+    strokeWidth: mm(stroke === NO_PAINT ? 0 : (options.strokeWidth ?? 0.45)),
   }
 }
 
-function imageCircle(
+const imageBox = (
+  x: number,
+  y: number,
+  width: number,
+  height: number,
+  asset: TemplatePlaceholderAsset,
+  options?: ImageShapeOptions
+) => imageShape('rect', x, y, width, height, asset, options)
+
+const imageCircle = (
   cx: number,
   cy: number,
   radius: number,
   asset: TemplatePlaceholderAsset,
-  options: ImageShapeOptions = {}
-): ZineElementDraft {
-  const stroke = options.stroke ?? NO_PAINT
-  const strokeWidth = stroke === NO_PAINT ? 0 : (options.strokeWidth ?? 0.45)
+  options?: ImageShapeOptions
+) => imageShape('circle', cx - radius, cy - radius, radius * 2, radius * 2, asset, options)
 
-  return {
-    type: 'circle',
-    x: mm(cx - radius),
-    y: mm(cy - radius),
-    width: mm(radius * 2),
-    height: mm(radius * 2),
-    rotation: options.rotation ?? 0,
-    opacity: 1,
-    fill: NO_PAINT,
-    fillImage: buildShapeImageFill(asset, options),
-    stroke,
-    strokeWidth: mm(strokeWidth),
-  }
-}
+const dot = (cx: number, cy: number, radius: number, fill = INK): ZineElementDraft => ({
+  type: 'circle',
+  x: mm(cx - radius),
+  y: mm(cy - radius),
+  width: mm(radius * 2),
+  height: mm(radius * 2),
+  rotation: 0,
+  opacity: 1,
+  fill,
+  stroke: NO_PAINT,
+  strokeWidth: 0,
+})
 
-function bar(
-  x: number,
-  y: number,
-  width: number,
-  height: number,
-  fill = INK,
-  rotation = 0
-): ZineElementDraft {
-  return {
-    type: 'rect',
-    x: mm(x),
-    y: mm(y),
-    width: mm(width),
-    height: mm(height),
-    rotation,
-    opacity: 1,
-    fill,
-    stroke: NO_PAINT,
-    strokeWidth: 0,
-  }
-}
-
-function dot(cx: number, cy: number, radius: number, fill = INK): ZineElementDraft {
-  return {
-    type: 'circle',
-    x: mm(cx - radius),
-    y: mm(cy - radius),
-    width: mm(radius * 2),
-    height: mm(radius * 2),
-    rotation: 0,
-    opacity: 1,
-    fill,
-    stroke: NO_PAINT,
-    strokeWidth: 0,
-  }
-}
-
-function rule(
+const rule = (
   x1: number,
   x2: number,
   y: number,
   stroke = RULE_GREY,
   strokeWidth = 0.32
-): ZineElementDraft {
-  return {
-    type: 'line',
-    x: mm(x1),
-    y: mm(y),
-    width: mm(x2 - x1),
-    height: 0,
-    rotation: 0,
-    opacity: 1,
-    stroke,
-    strokeWidth: mm(strokeWidth),
-  }
-}
+): ZineElementDraft => ({
+  type: 'line',
+  x: mm(x1),
+  y: mm(y),
+  width: mm(x2 - x1),
+  height: 0,
+  rotation: 0,
+  opacity: 1,
+  stroke,
+  strokeWidth: mm(strokeWidth),
+})
 
-function pattern(
+const pattern = (
   kind: PatternKind,
   x: number,
   y: number,
   width: number,
   height: number
-): ZineElementDraft {
-  return {
-    type: 'pattern',
-    pattern: kind,
-    ...PATTERN_PRESETS[kind],
-    x: mm(x),
-    y: mm(y),
-    width: mm(width),
-    height: mm(height),
-    rotation: 0,
-    opacity: 1,
-  }
-}
+): ZineElementDraft => ({
+  type: 'pattern',
+  pattern: kind,
+  ...PATTERN_PRESETS[kind],
+  x: mm(x),
+  y: mm(y),
+  width: mm(width),
+  height: mm(height),
+  rotation: 0,
+  opacity: 1,
+})
 
 const range = (count: number) => Array.from({ length: count }, (_, index) => index)
+
+function comicGrid(
+  cols: number,
+  rows: number,
+  colGutter: number,
+  rowGutter: number,
+  strokeW: number
+) {
+  const panelW = (COLUMN - colGutter * (cols - 1)) / cols
+  const panelH = (87 - rowGutter * (rows - 1)) / rows
+  return range(rows).flatMap((row) =>
+    range(cols).map((col) =>
+      filledFrame(
+        LEFT + col * (panelW + colGutter),
+        9 + row * (panelH + rowGutter),
+        panelW,
+        panelH,
+        '#ffffff',
+        INK,
+        strokeW
+      )
+    )
+  )
+}
 
 const display = { font: 'Impact', lineHeight: 1.05 } as const
 const editorialDisplay = { font: 'Bricolage Grotesque', style: 'bold', lineHeight: 1.06 } as const
@@ -381,10 +328,7 @@ export const PAGE_LAYOUTS = [
     category: 'covers',
     build: (copy) => [
       text(copy('title'), { ...editorialDisplay, ...centered, baseline: 17.5, size: 20 }),
-      imageBox(8.5, 23, W - 17, 59, TEMPLATE_PLACEHOLDER_IMAGES.storybookScene, {
-        stroke: INK,
-        strokeWidth: 0.5,
-      }),
+      imageBox(8.5, 23, W - 17, 59, IMG.storybookScene, { stroke: INK, strokeWidth: 0.5 }),
       text(copy('by'), { ...mono, baseline: 93, size: 9, x: 9, width: 9 }),
       rule(18, W - 9, 93.5, INK, 0.35),
     ],
@@ -420,25 +364,16 @@ export const PAGE_LAYOUTS = [
         x: 11,
         width: COLUMN - 6,
       }),
-      ...range(4).map((index) => rule(11, W - 11, 65 + index * 7.2, RULE_GREY, 0.28)),
+      ...range(4).map((i) => rule(11, W - 11, 65 + i * 7.2, RULE_GREY, 0.28)),
     ],
   },
   {
     id: 'cover-photo',
     category: 'covers',
     build: (copy) => [
-      text(copy('title'), {
-        ...editorialDisplay,
-        baseline: 16.5,
-        size: 19,
-      }),
-      imageBox(LEFT, 21.5, COLUMN, 61.5, TEMPLATE_PLACEHOLDER_IMAGES.photoSunlit),
-      text(copy('caption'), {
-        ...mono,
-        baseline: 90.5,
-        size: 8,
-        width: COLUMN * 0.68,
-      }),
+      text(copy('title'), { ...editorialDisplay, baseline: 16.5, size: 19 }),
+      imageBox(LEFT, 21.5, COLUMN, 61.5, IMG.photoSunlit),
+      text(copy('caption'), { ...mono, baseline: 90.5, size: 8, width: COLUMN * 0.68 }),
       text(copy('year'), {
         ...mono,
         align: 'right',
@@ -453,29 +388,14 @@ export const PAGE_LAYOUTS = [
     id: 'cover-comic',
     category: 'covers',
     build: (copy) => [
-      text(copy('issue'), {
-        ...mono,
-        style: 'bold',
-        baseline: 12.5,
-        size: 8.5,
-      }),
-      text(copy('title'), {
-        font: 'Bangers',
-        baseline: 26,
-        size: 29,
-        lineHeight: 1.02,
-      }),
-      imageBox(LEFT, 31, COLUMN, 54, TEMPLATE_PLACEHOLDER_IMAGES.comicAction, {
+      text(copy('issue'), { ...mono, style: 'bold', baseline: 12.5, size: 8.5 }),
+      text(copy('title'), { font: 'Bangers', baseline: 26, size: 29, lineHeight: 1.02 }),
+      imageBox(LEFT, 31, COLUMN, 54, IMG.comicAction, {
         stroke: INK,
         strokeWidth: 0.85,
         filter: 'halftone',
       }),
-      text(copy('author'), {
-        ...mono,
-        align: 'right',
-        baseline: 93,
-        size: 8.5,
-      }),
+      text(copy('author'), { ...mono, align: 'right', baseline: 93, size: 8.5 }),
     ],
   },
   {
@@ -499,12 +419,7 @@ export const PAGE_LAYOUTS = [
         size: 11,
         lineHeight: 1.3,
       }),
-      text(copy('author'), {
-        ...centered,
-        ...mono,
-        baseline: 91,
-        size: 8.5,
-      }),
+      text(copy('author'), { ...centered, ...mono, baseline: 91, size: 8.5 }),
     ],
   },
   {
@@ -512,30 +427,15 @@ export const PAGE_LAYOUTS = [
     category: 'covers',
     build: (copy) => [
       bar(LEFT, 9, COLUMN, 3.2, INK),
-      text(copy('kicker'), {
-        font: 'Special Elite',
-        color: SUB,
-        baseline: 19,
-        size: 8.5,
-      }),
-      text(copy('title'), {
-        font: 'Anton',
-        baseline: 35,
-        size: 32,
-        lineHeight: 1.0,
-      }),
-      imageBox(LEFT, 52, COLUMN, 33, TEMPLATE_PLACEHOLDER_IMAGES.photoStreet, {
+      text(copy('kicker'), { font: 'Special Elite', color: SUB, baseline: 19, size: 8.5 }),
+      text(copy('title'), { font: 'Anton', baseline: 35, size: 32, lineHeight: 1.0 }),
+      imageBox(LEFT, 52, COLUMN, 33, IMG.photoStreet, {
         stroke: INK,
         strokeWidth: 0.9,
         filter: 'high-contrast',
       }),
       bar(LEFT, 88.5, 16, 2.2, ACCENT),
-      text(copy('stamp'), {
-        font: 'Special Elite',
-        align: 'right',
-        baseline: 95,
-        size: 8.5,
-      }),
+      text(copy('stamp'), { font: 'Special Elite', align: 'right', baseline: 95, size: 8.5 }),
     ],
   },
   {
@@ -543,35 +443,16 @@ export const PAGE_LAYOUTS = [
     category: 'covers',
     backgroundColor: ACCENT,
     build: (copy) => [
-      text(copy('issue'), {
-        font: 'IBM Plex Mono',
-        color: INK,
-        baseline: 14.5,
-        size: 8.5,
-        x: CARD_TEXT_X,
-        width: CARD_TEXT_W,
-      }),
-      text(copy('title'), {
+      cardText(copy('issue'), { font: 'IBM Plex Mono', color: INK, baseline: 14.5, size: 8.5 }),
+      cardText(copy('title'), {
         ...editorialDisplay,
         color: INK,
         baseline: 28,
         size: 23,
         lineHeight: 1.04,
-        x: CARD_TEXT_X,
-        width: CARD_TEXT_W,
       }),
-      imageCircle(W - 24, 66.5, 13.5, TEMPLATE_PLACEHOLDER_IMAGES.recipeKitchen, {
-        stroke: INK,
-        strokeWidth: 0.45,
-      }),
-      text(copy('footer'), {
-        font: 'IBM Plex Mono',
-        color: INK,
-        baseline: 93,
-        size: 8.5,
-        x: CARD_TEXT_X,
-        width: CARD_TEXT_W,
-      }),
+      imageCircle(W - 24, 66.5, 13.5, IMG.recipeKitchen, { stroke: INK, strokeWidth: 0.45 }),
+      cardText(copy('footer'), { font: 'IBM Plex Mono', color: INK, baseline: 93, size: 8.5 }),
     ],
   },
   {
@@ -579,23 +460,19 @@ export const PAGE_LAYOUTS = [
     category: 'covers',
     backgroundColor: DARK_INK,
     build: (copy) => [
-      text(copy('title'), {
+      cardText(copy('title'), {
         font: 'Anton',
         color: '#ffffff',
         baseline: 24,
         size: 31,
         lineHeight: 0.98,
-        x: CARD_TEXT_X,
-        width: CARD_TEXT_W,
       }),
       bar(CARD_TEXT_X, 82.5, 16, 2.2, ACCENT),
-      text(copy('footer'), {
+      cardText(copy('footer'), {
         font: 'IBM Plex Mono',
         color: CREAM_INK,
         baseline: 93,
         size: 8.5,
-        x: CARD_TEXT_X,
-        width: CARD_TEXT_W,
       }),
     ],
   },
@@ -603,7 +480,7 @@ export const PAGE_LAYOUTS = [
     id: 'cover-herbarium',
     category: 'covers',
     build: (copy) => [
-      imageBox(12, 12.5, W - 24, 57, TEMPLATE_PLACEHOLDER_IMAGES.botanicalSpecimen, {
+      imageBox(12, 12.5, W - 24, 57, IMG.botanicalSpecimen, {
         stroke: SOFT_BORDER,
         strokeWidth: 0.35,
       }),
@@ -614,12 +491,7 @@ export const PAGE_LAYOUTS = [
         size: 23,
         lineHeight: 1.08,
       }),
-      text(copy('subtitle'), {
-        ...centered,
-        ...mono,
-        baseline: 91.5,
-        size: 8,
-      }),
+      text(copy('subtitle'), { ...centered, ...mono, baseline: 91.5, size: 8 }),
     ],
   },
 
@@ -628,59 +500,33 @@ export const PAGE_LAYOUTS = [
     id: 'photo-caption',
     category: 'visual',
     build: (copy) => [
-      imageBox(LEFT, 9, COLUMN, 73, TEMPLATE_PLACEHOLDER_IMAGES.photoStreet, {
-        filter: 'bw',
-      }),
+      imageBox(LEFT, 9, COLUMN, 73, IMG.photoStreet, { filter: 'bw' }),
       rule(LEFT, RIGHT, 86, RULE_GREY, 0.3),
-      text(copy('caption'), {
-        ...mono,
-        baseline: 91.5,
-        size: 8.5,
-        lineHeight: 1.35,
-      }),
+      text(copy('caption'), { ...mono, baseline: 91.5, size: 8.5, lineHeight: 1.35 }),
     ],
   },
   {
     id: 'photo-pair',
     category: 'visual',
     build: (copy) => [
-      imageBox(LEFT, 9, COLUMN, 34, TEMPLATE_PLACEHOLDER_IMAGES.photoSunlit),
-      text(copy('topCaption'), {
-        ...mono,
-        baseline: 48.2,
-        size: 8,
-      }),
-      imageBox(LEFT, 54, COLUMN, 34, TEMPLATE_PLACEHOLDER_IMAGES.photoStreet, {
-        filter: 'bw',
-      }),
-      text(copy('bottomCaption'), {
-        ...mono,
-        baseline: 93.2,
-        size: 8,
-      }),
+      imageBox(LEFT, 9, COLUMN, 34, IMG.photoSunlit),
+      text(copy('topCaption'), { ...mono, baseline: 48.2, size: 8 }),
+      imageBox(LEFT, 54, COLUMN, 34, IMG.photoStreet, { filter: 'bw' }),
+      text(copy('bottomCaption'), { ...mono, baseline: 93.2, size: 8 }),
     ],
   },
   {
     id: 'photo-circle',
     category: 'visual',
     build: (copy) => [
-      text(copy('folio'), {
-        ...mono,
-        baseline: 12.5,
-        size: 8,
-      }),
-      imageCircle(W / 2, 41, 21.5, TEMPLATE_PLACEHOLDER_IMAGES.photoSunlit, {
+      text(copy('folio'), { ...mono, baseline: 12.5, size: 8 }),
+      imageCircle(W / 2, 41, 21.5, IMG.photoSunlit, {
         stroke: INK,
         strokeWidth: 0.45,
         filter: 'risograph',
         risographColor: '#d22f3c',
       }),
-      text(copy('title'), {
-        ...editorialDisplay,
-        baseline: 72,
-        size: 14,
-        lineHeight: 1.12,
-      }),
+      text(copy('title'), { ...editorialDisplay, baseline: 72, size: 14, lineHeight: 1.12 }),
       text(copy('body'), {
         font: 'Instrument Sans',
         color: SUB,
@@ -694,21 +540,9 @@ export const PAGE_LAYOUTS = [
     id: 'recipe-photo',
     category: 'visual',
     build: (copy) => [
-      text(copy('folio'), {
-        ...mono,
-        baseline: 12.5,
-        size: 8,
-      }),
-      imageCircle(W / 2, 41.5, 22, TEMPLATE_PLACEHOLDER_IMAGES.recipeKitchen, {
-        stroke: INK,
-        strokeWidth: 0.45,
-      }),
-      text(copy('title'), {
-        ...editorialDisplay,
-        baseline: 73.5,
-        size: 14.5,
-        lineHeight: 1.12,
-      }),
+      text(copy('folio'), { ...mono, baseline: 12.5, size: 8 }),
+      imageCircle(W / 2, 41.5, 22, IMG.recipeKitchen, { stroke: INK, strokeWidth: 0.45 }),
+      text(copy('title'), { ...editorialDisplay, baseline: 73.5, size: 14.5, lineHeight: 1.12 }),
       text(copy('note'), {
         font: 'Instrument Sans',
         color: SUB,
@@ -722,21 +556,12 @@ export const PAGE_LAYOUTS = [
     id: 'specimen-plate',
     category: 'visual',
     build: (copy) => [
-      imageBox(LEFT, 9, COLUMN, 54, TEMPLATE_PLACEHOLDER_IMAGES.botanicalSpecimen, {
+      imageBox(LEFT, 9, COLUMN, 54, IMG.botanicalSpecimen, {
         stroke: SOFT_BORDER,
         strokeWidth: 0.35,
       }),
-      text(copy('title'), {
-        font: 'Instrument Serif',
-        baseline: 72,
-        size: 17.5,
-        lineHeight: 1.1,
-      }),
-      text(copy('meta'), {
-        ...mono,
-        baseline: 78.5,
-        size: 7.8,
-      }),
+      text(copy('title'), { font: 'Instrument Serif', baseline: 72, size: 17.5, lineHeight: 1.1 }),
+      text(copy('meta'), { ...mono, baseline: 78.5, size: 7.8 }),
       rule(LEFT, RIGHT, 86.5, RULE_GREY, 0.3),
       rule(LEFT, RIGHT, 94, RULE_GREY, 0.3),
     ],
@@ -745,12 +570,8 @@ export const PAGE_LAYOUTS = [
     id: 'field-spread',
     category: 'visual',
     build: (copy) => [
-      text(copy('folio'), {
-        ...mono,
-        baseline: 12.5,
-        size: 8,
-      }),
-      imageCircle(W / 2, 36.5, 19, TEMPLATE_PLACEHOLDER_IMAGES.botanicalSpecimen, {
+      text(copy('folio'), { ...mono, baseline: 12.5, size: 8 }),
+      imageCircle(W / 2, 36.5, 19, IMG.botanicalSpecimen, {
         stroke: FOREST,
         strokeWidth: 0.45,
         filter: 'risograph',
@@ -773,65 +594,9 @@ export const PAGE_LAYOUTS = [
       }),
     ],
   },
-  {
-    id: 'comic-4-panel',
-    category: 'visual',
-    build: () => {
-      const gutter = 3.25
-      const panelW = (COLUMN - gutter) / 2
-      const panelH = (87 - gutter) / 2
-
-      return [0, 1].flatMap((row) =>
-        [0, 1].map((col) =>
-          filledFrame(
-            LEFT + col * (panelW + gutter),
-            9 + row * (panelH + gutter),
-            panelW,
-            panelH,
-            '#ffffff',
-            INK,
-            0.65
-          )
-        )
-      )
-    },
-  },
-  {
-    id: 'comic-3-strip',
-    category: 'visual',
-    build: () => {
-      const gutter = 3
-      const panelH = (87 - gutter * 2) / 3
-
-      return range(3).map((row) =>
-        filledFrame(LEFT, 9 + row * (panelH + gutter), COLUMN, panelH, '#ffffff', INK, 0.65)
-      )
-    },
-  },
-  {
-    id: 'comic-6-panel',
-    category: 'visual',
-    build: () => {
-      const colGutter = 3.25
-      const rowGutter = 3
-      const panelW = (COLUMN - colGutter) / 2
-      const panelH = (87 - rowGutter * 2) / 3
-
-      return range(3).flatMap((row) =>
-        [0, 1].map((col) =>
-          filledFrame(
-            LEFT + col * (panelW + colGutter),
-            9 + row * (panelH + rowGutter),
-            panelW,
-            panelH,
-            '#ffffff',
-            INK,
-            0.6
-          )
-        )
-      )
-    },
-  },
+  { id: 'comic-4-panel', category: 'visual', build: () => comicGrid(2, 2, 3.25, 3.25, 0.65) },
+  { id: 'comic-3-strip', category: 'visual', build: () => comicGrid(1, 3, 0, 3, 0.65) },
+  { id: 'comic-6-panel', category: 'visual', build: () => comicGrid(2, 3, 3.25, 3, 0.6) },
   {
     id: 'collage-mix',
     category: 'visual',
@@ -843,13 +608,13 @@ export const PAGE_LAYOUTS = [
         lineHeight: 1.1,
       }),
       bar(LEFT, 20.5, 24, 2.4, INK),
-      imageBox(12, 26.5, 34, 38, TEMPLATE_PLACEHOLDER_IMAGES.photoStreet, {
+      imageBox(12, 26.5, 34, 38, IMG.photoStreet, {
         stroke: INK,
         strokeWidth: 0.7,
         rotation: -3,
         filter: 'bw',
       }),
-      imageBox(34, 54, 30, 34, TEMPLATE_PLACEHOLDER_IMAGES.photoSunlit, {
+      imageBox(34, 54, 30, 34, IMG.photoSunlit, {
         stroke: INK,
         strokeWidth: 0.65,
         rotation: 2.5,
@@ -902,24 +667,22 @@ export const PAGE_LAYOUTS = [
   {
     id: 'two-part',
     category: 'editorial',
-    build: (copy) => [
-      text(copy('firstTitle'), { ...editorialDisplay, baseline: 17, size: 13 }),
-      text(copy('firstBody'), {
-        font: 'Instrument Sans',
-        baseline: 24,
-        size: 9.8,
-        color: SUB,
-        lineHeight: 1.4,
-      }),
-      text(copy('secondTitle'), { ...editorialDisplay, baseline: 58, size: 13 }),
-      text(copy('secondBody'), {
-        font: 'Instrument Sans',
-        baseline: 65,
-        size: 9.8,
-        color: SUB,
-        lineHeight: 1.4,
-      }),
-    ],
+    build: (copy) =>
+      (
+        [
+          ['firstTitle', 'firstBody', 17, 24],
+          ['secondTitle', 'secondBody', 58, 65],
+        ] as const
+      ).flatMap(([titleKey, bodyKey, titleY, bodyY]) => [
+        text(copy(titleKey), { ...editorialDisplay, baseline: titleY, size: 13 }),
+        text(copy(bodyKey), {
+          font: 'Instrument Sans',
+          baseline: bodyY,
+          size: 9.8,
+          color: SUB,
+          lineHeight: 1.4,
+        }),
+      ]),
   },
   {
     id: 'colophon',
@@ -934,38 +697,25 @@ export const PAGE_LAYOUTS = [
     category: 'editorial',
     backgroundColor: FOREST,
     build: (copy) => [
-      text(copy('folio'), {
+      cardText(copy('folio'), {
         font: 'IBM Plex Mono',
         color: MUTED_ON_DARK,
         baseline: 14.5,
         size: 8,
-        x: CARD_TEXT_X,
-        width: CARD_TEXT_W,
       }),
-      text(copy('title'), {
-        ...editorialDisplay,
-        color: CREAM_INK,
-        baseline: 68,
-        size: 20,
-        x: CARD_TEXT_X,
-        width: CARD_TEXT_W,
-      }),
-      text(copy('handle'), {
+      cardText(copy('title'), { ...editorialDisplay, color: CREAM_INK, baseline: 68, size: 20 }),
+      cardText(copy('handle'), {
         font: 'IBM Plex Mono',
         color: CORAL_ON_DARK,
         baseline: 78,
         size: 9,
-        x: CARD_TEXT_X,
-        width: CARD_TEXT_W,
       }),
-      text(copy('credits'), {
+      cardText(copy('credits'), {
         font: 'Instrument Sans',
         color: MUTED_ON_DARK,
         baseline: 86,
         size: 8.2,
         lineHeight: 1.38,
-        x: CARD_TEXT_X,
-        width: CARD_TEXT_W,
       }),
     ],
   },
@@ -974,32 +724,26 @@ export const PAGE_LAYOUTS = [
     category: 'editorial',
     backgroundColor: DARK_INK,
     build: (copy) => [
-      text(copy('folio'), {
+      cardText(copy('folio'), {
         font: 'IBM Plex Mono',
         color: MUTED_ON_DARK,
         baseline: 14.5,
         size: 8,
-        x: CARD_TEXT_X,
-        width: CARD_TEXT_W,
       }),
-      text(copy('statement'), {
+      cardText(copy('statement'), {
         ...editorialDisplay,
         color: '#ffffff',
         baseline: 36,
         size: 20,
         lineHeight: 1.08,
-        x: CARD_TEXT_X,
-        width: CARD_TEXT_W,
       }),
       bar(CARD_TEXT_X, 74, 14, 2, ACCENT),
-      text(copy('body'), {
+      cardText(copy('body'), {
         font: 'Instrument Sans',
         color: CREAM_INK,
         baseline: 83.5,
         size: 8.6,
         lineHeight: 1.38,
-        x: CARD_TEXT_X,
-        width: CARD_TEXT_W,
       }),
     ],
   },
@@ -1019,12 +763,7 @@ export const PAGE_LAYOUTS = [
         x: LEFT,
         width: 11,
       }),
-      text(copy('title'), {
-        ...editorialDisplay,
-        baseline: 29,
-        size: 18,
-        lineHeight: 1.08,
-      }),
+      text(copy('title'), { ...editorialDisplay, baseline: 29, size: 18, lineHeight: 1.08 }),
       rule(LEFT, RIGHT, 48, INK, 0.45),
       text(copy('body'), {
         font: 'Instrument Sans',
@@ -1056,13 +795,7 @@ export const PAGE_LAYOUTS = [
         size: 11,
         lineHeight: 1.55,
       }),
-      text(copy('folio'), {
-        ...centered,
-        ...mono,
-        color: RULE_GREY,
-        baseline: 96,
-        size: 8,
-      }),
+      text(copy('folio'), { ...centered, ...mono, color: RULE_GREY, baseline: 96, size: 8 }),
     ],
   },
 
@@ -1072,7 +805,7 @@ export const PAGE_LAYOUTS = [
     category: 'structured',
     build: () => [
       filledFrame(LEFT, 8.5, COLUMN, 50, '#ffffff', INK, 0.45),
-      ...range(4).map((index) => rule(LEFT, RIGHT, 68 + index * 9.2, RULE_GREY, 0.35)),
+      ...range(4).map((i) => rule(LEFT, RIGHT, 68 + i * 9.2, RULE_GREY, 0.35)),
     ],
   },
   {
@@ -1080,10 +813,7 @@ export const PAGE_LAYOUTS = [
     category: 'structured',
     build: (copy) => [
       text(copy('title'), { ...editorialDisplay, ...centered, baseline: 23, size: 20 }),
-      imageCircle(W / 2, 49, 15, TEMPLATE_PLACEHOLDER_IMAGES.storybookScene, {
-        stroke: INK,
-        strokeWidth: 0.45,
-      }),
+      imageCircle(W / 2, 49, 15, IMG.storybookScene, { stroke: INK, strokeWidth: 0.45 }),
       text(copy('about'), { ...mono, ...centered, baseline: 73, size: 8.5 }),
       rule(10, W - 10, 82.5),
       rule(10, W - 10, 91),
@@ -1095,8 +825,8 @@ export const PAGE_LAYOUTS = [
     build: (copy) => [
       text(copy('title'), { ...editorialDisplay, baseline: 15, size: 14.5 }),
       rule(LEFT, RIGHT, 18, INK, 0.45),
-      ...range(8).flatMap((index) => {
-        const y = 25 + index * 9.3
+      ...range(8).flatMap((i) => {
+        const y = 25 + i * 9.3
         return [frame(LEFT, y - 3.6, 4, 4, INK, 0.35), rule(14.5, RIGHT, y + 0.4, RULE_GREY, 0.3)]
       }),
     ],
@@ -1115,8 +845,8 @@ export const PAGE_LAYOUTS = [
         width: COLUMN / 2,
       }),
       rule(LEFT, RIGHT, 17.5, INK, 0.45),
-      ...(['morning', 'afternoon', 'evening'] as const).flatMap((key, index) => {
-        const y = 21 + index * 25
+      ...(['morning', 'afternoon', 'evening'] as const).flatMap((key, i) => {
+        const y = 21 + i * 25
         return [
           filledFrame(LEFT, y, COLUMN, 22, '#ffffff', RULE_GREY, 0.35),
           bar(LEFT + 0.3, y + 0.3, COLUMN - 0.6, 6.2, WARM_TINT),
@@ -1140,12 +870,11 @@ export const PAGE_LAYOUTS = [
     build: (copy) => [
       text(copy('title'), { ...editorialDisplay, baseline: 14.5, size: 14 }),
       rule(LEFT, RIGHT, 17.5, INK, 0.45),
-      ...range(3).flatMap((index) => {
-        const y = 25 + index * 10
+      ...range(3).flatMap((i) => {
+        const y = 25 + i * 10
         return [
           dot(10.6, y - 1.2, 2.4, INK),
-          // One line of 8 pt, its box centred on the filled badge.
-          text(String(index + 1), {
+          text(String(i + 1), {
             ...centered,
             font: 'IBM Plex Mono',
             style: 'bold',
@@ -1160,7 +889,7 @@ export const PAGE_LAYOUTS = [
         ]
       }),
       text(copy('notes'), { ...mono, baseline: 58, size: 9.5, style: 'bold' }),
-      ...range(5).map((index) => rule(LEFT, RIGHT, 65 + index * 7.5, RULE_GREY, 0.28)),
+      ...range(5).map((i) => rule(LEFT, RIGHT, 65 + i * 7.5, RULE_GREY, 0.28)),
     ],
   },
   {
@@ -1169,8 +898,8 @@ export const PAGE_LAYOUTS = [
     build: (copy) => [
       text(copy('title'), { ...editorialDisplay, baseline: 15, size: 14 }),
       rule(LEFT, RIGHT, 18, INK, 0.45),
-      ...range(6).flatMap((index) => {
-        const y = 25 + index * 7.8
+      ...range(6).flatMap((i) => {
+        const y = 25 + i * 7.8
         return [
           frame(LEFT, y - 3.3, 3.6, 3.6, INK, 0.32),
           rule(14, RIGHT, y + 0.3, RULE_GREY, 0.28),
@@ -1202,9 +931,9 @@ export const PAGE_LAYOUTS = [
         x: 11,
         width: COLUMN - 6,
       }),
-      ...range(4).map((index) => rule(11, W - 11, 36.5 + index * 5.8, RULE_GREY, 0.28)),
+      ...range(4).map((i) => rule(11, W - 11, 36.5 + i * 5.8, RULE_GREY, 0.28)),
       text(copy('steps'), { ...mono, style: 'bold', baseline: 65.5, size: 7.6 }),
-      ...range(4).map((index) => rule(LEFT, RIGHT, 72.5 + index * 7.2, RULE_GREY, 0.28)),
+      ...range(4).map((i) => rule(LEFT, RIGHT, 72.5 + i * 7.2, RULE_GREY, 0.28)),
     ],
   },
   {
@@ -1212,25 +941,16 @@ export const PAGE_LAYOUTS = [
     category: 'structured',
     backgroundColor: ACCENT,
     build: (copy) => [
-      text(copy('folio'), {
-        font: 'IBM Plex Mono',
-        color: INK,
-        baseline: 14.5,
-        size: 8,
-        x: CARD_TEXT_X,
-        width: CARD_TEXT_W,
-      }),
-      text(copy('title'), {
+      cardText(copy('folio'), { font: 'IBM Plex Mono', color: INK, baseline: 14.5, size: 8 }),
+      cardText(copy('title'), {
         ...editorialDisplay,
         color: INK,
         baseline: 27.5,
         size: 18.5,
         lineHeight: 1.08,
-        x: CARD_TEXT_X,
-        width: CARD_TEXT_W,
       }),
-      ...(['a', 'b', 'c'] as const).flatMap((letter, index) => {
-        const y = 66 + index * 10.5
+      ...(['a', 'b', 'c'] as const).flatMap((letter, i) => {
+        const y = 66 + i * 10.5
         return [
           rule(CARD_TEXT_X, W - CARD_TEXT_X, y - 3.6, INK, 0.35),
           text(letter, {
@@ -1256,16 +976,10 @@ export const PAGE_LAYOUTS = [
   },
 
   // ── Paper ───────────────────────────────────────────────────────────────
-  {
-    id: 'lined',
-    category: 'paper',
-    // 13 rules, 7 mm apart.
-    build: () => [pattern('lined', 7.5, 13, W - 15, 84)],
-  },
+  { id: 'lined', category: 'paper', build: () => [pattern('lined', 7.5, 13, W - 15, 84)] },
   {
     id: 'dot-grid',
     category: 'paper',
-    // 12 × 18 dots, 5 mm apart, centred on the panel.
     build: () => [pattern('dot-grid', (W - 55) / 2, 10, 55, 85)],
   },
 ] as const satisfies readonly PageLayout[]

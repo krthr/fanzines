@@ -22,10 +22,7 @@ export type ZineFontGroup = {
   fonts: readonly ZineFontMeta[]
 }
 
-// Default font for newly inserted text elements; loaded via EDITOR_FONTS_STYLESHEET_HREF
-// when the editor or templates page mounts, with a clean sans-serif fallback until ready.
 export const DEFAULT_TEXT_FONT: FontOption = 'Outfit'
-
 export const FONT_LOAD_TIMEOUT_MS = 2500
 
 export const HOME_PREVIEW_FONTS_STYLESHEET_HREF =
@@ -35,13 +32,8 @@ export const EDITOR_FONTS_STYLESHEET_HREF =
   'https://fonts.googleapis.com/css2?family=Anton&family=Archivo:ital,wght@0,400;0,700;1,400&family=Archivo+Black&family=Bangers&family=Bricolage+Grotesque:wght@400;700&family=Caveat:wght@400;700&family=Coming+Soon&family=EB+Garamond:ital,wght@0,400;0,700;1,400&family=Henny+Penny&family=IBM+Plex+Mono:ital,wght@0,400;0,700;1,400&family=Instrument+Sans:ital,wght@0,400;0,700;1,400&family=Instrument+Serif:ital@0;1&family=Mountains+of+Christmas:wght@400;700&family=Newsreader:ital,wght@0,400;0,700;1,400&family=Outfit:wght@400;700&family=Permanent+Marker&family=Playfair+Display:ital,wght@0,400;0,700;1,400&family=Space+Grotesk:wght@400;700&family=Special+Elite&family=Syne:wght@400;700&family=Syne+Mono&family=Work+Sans:ital,wght@0,400;0,700;1,400&display=swap'
 
 export function ensureFontStylesheet(href: string, key: string): void {
-  if (typeof document === 'undefined' || !document.head) {
-    return
-  }
-
-  if (document.head.querySelector(`link[data-zine-fonts="${key}"]`)) {
-    return
-  }
+  if (typeof document === 'undefined' || !document.head) return
+  if (document.head.querySelector(`link[data-zine-fonts="${key}"]`)) return
 
   const link = document.createElement('link')
   link.rel = 'stylesheet'
@@ -49,170 +41,46 @@ export function ensureFontStylesheet(href: string, key: string): void {
   link.dataset.zineFonts = key
   link.addEventListener('error', () => link.remove(), { once: true })
 
-  // Insert before local stylesheets so self-hosted @font-face rules win for Latin UI text
-  // without re-downloading them from Google Fonts.
+  // Insert before local stylesheets so self-hosted @font-face rules win for Latin UI text.
   const firstSheet = document.head.querySelector('link[rel="stylesheet"], style')
   document.head.insertBefore(link, firstSheet)
 }
 
-export const ZINE_FONTS: Record<FontOption, ZineFontMeta> = {
-  'Anton': {
-    family: 'Anton',
-    category: 'display',
-    isWebFont: true,
-    fallback: "Impact, 'Arial Narrow Bold', sans-serif",
-  },
-  'Archivo Black': {
-    family: 'Archivo Black',
-    category: 'display',
-    isWebFont: true,
-    fallback: "'Arial Black', Impact, sans-serif",
-  },
-  'Syne': {
-    family: 'Syne',
-    category: 'display',
-    isWebFont: true,
-    fallback: 'Arial, sans-serif',
-  },
-  'Bangers': {
-    family: 'Bangers',
-    category: 'display',
-    isWebFont: true,
-    fallback: 'Impact, fantasy',
-  },
-  'Henny Penny': {
-    family: 'Henny Penny',
-    category: 'display',
-    isWebFont: true,
-    fallback: 'fantasy, cursive',
-  },
-  'Impact': {
-    family: 'Impact',
-    category: 'display',
-    isWebFont: false,
-    fallback: "'Arial Narrow Bold', sans-serif",
-  },
-  'Playfair Display': {
-    family: 'Playfair Display',
-    category: 'serif',
-    isWebFont: true,
-    fallback: 'Georgia, serif',
-  },
-  'EB Garamond': {
-    family: 'EB Garamond',
-    category: 'serif',
-    isWebFont: true,
-    fallback: 'Georgia, serif',
-  },
-  'Newsreader': {
-    family: 'Newsreader',
-    category: 'serif',
-    isWebFont: true,
-    fallback: 'Georgia, serif',
-  },
-  'Instrument Serif': {
-    family: 'Instrument Serif',
-    category: 'serif',
-    isWebFont: true,
-    fallback: 'Georgia, serif',
-  },
-  'Georgia': {
-    family: 'Georgia',
-    category: 'serif',
-    isWebFont: false,
-    fallback: 'serif',
-  },
-  'Special Elite': {
-    family: 'Special Elite',
-    category: 'mono',
-    isWebFont: true,
-    fallback: "'Courier New', monospace",
-  },
-  'IBM Plex Mono': {
-    family: 'IBM Plex Mono',
-    category: 'mono',
-    isWebFont: true,
-    fallback: "'Courier New', monospace",
-  },
-  'Syne Mono': {
-    family: 'Syne Mono',
-    category: 'mono',
-    isWebFont: true,
-    fallback: "'Courier New', monospace",
-  },
-  'Courier New': {
-    family: 'Courier New',
-    category: 'mono',
-    isWebFont: false,
-    fallback: 'monospace',
-  },
-  'Coming Soon': {
-    family: 'Coming Soon',
-    category: 'handwritten',
-    isWebFont: true,
-    fallback: 'cursive',
-  },
-  'Caveat': {
-    family: 'Caveat',
-    category: 'handwritten',
-    isWebFont: true,
-    fallback: 'cursive',
-  },
-  'Permanent Marker': {
-    family: 'Permanent Marker',
-    category: 'handwritten',
-    isWebFont: true,
-    fallback: 'cursive',
-  },
-  'Mountains of Christmas': {
-    family: 'Mountains of Christmas',
-    category: 'handwritten',
-    isWebFont: true,
-    fallback: 'cursive',
-  },
-  'Outfit': {
-    family: 'Outfit',
-    category: 'sans',
-    isWebFont: true,
-    fallback: 'Arial, sans-serif',
-  },
-  'Space Grotesk': {
-    family: 'Space Grotesk',
-    category: 'sans',
-    isWebFont: true,
-    fallback: 'Arial, sans-serif',
-  },
-  'Bricolage Grotesque': {
-    family: 'Bricolage Grotesque',
-    category: 'sans',
-    isWebFont: true,
-    fallback: 'Arial, sans-serif',
-  },
-  'Instrument Sans': {
-    family: 'Instrument Sans',
-    category: 'sans',
-    isWebFont: true,
-    fallback: 'Arial, sans-serif',
-  },
-  'Work Sans': {
-    family: 'Work Sans',
-    category: 'sans',
-    isWebFont: true,
-    fallback: 'Arial, sans-serif',
-  },
-  'Archivo': {
-    family: 'Archivo',
-    category: 'sans',
-    isWebFont: true,
-    fallback: 'Arial, sans-serif',
-  },
-  'Arial': {
-    family: 'Arial',
-    category: 'sans',
-    isWebFont: false,
-    fallback: 'Helvetica, sans-serif',
-  },
-}
+const FONT_DEFINITIONS: ReadonlyArray<[FontOption, FontCategory, boolean, string]> = [
+  ['Anton', 'display', true, "Impact, 'Arial Narrow Bold', sans-serif"],
+  ['Archivo Black', 'display', true, "'Arial Black', Impact, sans-serif"],
+  ['Syne', 'display', true, 'Arial, sans-serif'],
+  ['Bangers', 'display', true, 'Impact, fantasy'],
+  ['Henny Penny', 'display', true, 'fantasy, cursive'],
+  ['Impact', 'display', false, "'Arial Narrow Bold', sans-serif"],
+  ['Playfair Display', 'serif', true, 'Georgia, serif'],
+  ['EB Garamond', 'serif', true, 'Georgia, serif'],
+  ['Newsreader', 'serif', true, 'Georgia, serif'],
+  ['Instrument Serif', 'serif', true, 'Georgia, serif'],
+  ['Georgia', 'serif', false, 'serif'],
+  ['Special Elite', 'mono', true, "'Courier New', monospace"],
+  ['IBM Plex Mono', 'mono', true, "'Courier New', monospace"],
+  ['Syne Mono', 'mono', true, "'Courier New', monospace"],
+  ['Courier New', 'mono', false, 'monospace'],
+  ['Coming Soon', 'handwritten', true, 'cursive'],
+  ['Caveat', 'handwritten', true, 'cursive'],
+  ['Permanent Marker', 'handwritten', true, 'cursive'],
+  ['Mountains of Christmas', 'handwritten', true, 'cursive'],
+  ['Outfit', 'sans', true, 'Arial, sans-serif'],
+  ['Space Grotesk', 'sans', true, 'Arial, sans-serif'],
+  ['Bricolage Grotesque', 'sans', true, 'Arial, sans-serif'],
+  ['Instrument Sans', 'sans', true, 'Arial, sans-serif'],
+  ['Work Sans', 'sans', true, 'Arial, sans-serif'],
+  ['Archivo', 'sans', true, 'Arial, sans-serif'],
+  ['Arial', 'sans', false, 'Helvetica, sans-serif'],
+]
+
+export const ZINE_FONTS = Object.fromEntries(
+  FONT_DEFINITIONS.map(([family, category, webFont, fallback]) => [
+    family,
+    { family, category, isWebFont: webFont, fallback },
+  ])
+) as Record<FontOption, ZineFontMeta>
 
 export const ZINE_FONT_GROUPS: readonly ZineFontGroup[] = FONT_CATEGORIES.map((category) => ({
   category,
@@ -227,9 +95,7 @@ export function isWebFont(fontFamily: string): boolean {
 
 export function getFontCssStack(fontFamily: FontOption): string {
   const meta = ZINE_FONTS[fontFamily]
-  if (!meta) return `"${fontFamily}", sans-serif`
-
-  return `"${meta.family}", ${meta.fallback}`
+  return meta ? `"${meta.family}", ${meta.fallback}` : `"${fontFamily}", sans-serif`
 }
 
 type TextFontStyle = TextElement['fontStyle']
@@ -246,14 +112,9 @@ export type EnsureFontOptions = {
   waitForStylesheets?: (timeoutMs: number) => Promise<boolean>
 }
 
-type CachedFontLoad = {
-  promise: Promise<void>
-  settled: boolean
-}
-
 // Deduplicates concurrent and completed loads per face + non-ASCII character subset;
 // timeouts, rejections, empty matches, and stale faces removed on navigation are evicted.
-const fontLoadCache = new Map<string, CachedFontLoad>()
+const fontLoadCache = new Map<string, { promise: Promise<void>; settled: boolean }>()
 
 export function resetFontLoadCache() {
   fontLoadCache.clear()
@@ -272,42 +133,18 @@ export function formatFontLoadDescriptor(
 // Vietnamese, Cyrillic, etc. into separate unicode-range files.
 export function getNonAsciiSignature(text = ''): string {
   const chars = new Set<string>()
-
   for (const char of text) {
-    if ((char.codePointAt(0) ?? 0) > 127) {
-      chars.add(char)
-    }
+    if ((char.codePointAt(0) ?? 0) > 127) chars.add(char)
   }
-
   return Array.from(chars).sort().join('')
 }
 
-function normalizeFontSample(text?: string): { signature: string; sample: string } {
-  const signature = getNonAsciiSignature(text)
-  return {
-    signature,
-    sample: signature ? ` ${signature}` : ' ',
-  }
-}
-
 function resolveFontSet(options?: EnsureFontOptions): FontFaceLoader | null {
-  if (options && 'fontSet' in options) {
-    return options.fontSet ?? null
-  }
-
-  if (typeof document === 'undefined' || !document.fonts) {
-    return null
-  }
-
-  if (typeof document.fonts.load !== 'function') {
-    return null
-  }
-
+  if (options && 'fontSet' in options) return options.fontSet ?? null
+  if (typeof document === 'undefined' || typeof document.fonts?.load !== 'function') return null
   return document.fonts
 }
 
-// Editor and template font stylesheets are appended asynchronously on client mount.
-// Waiting for pending stylesheets ensures `document.fonts.load` sees their `@font-face` rules.
 function waitForPendingStylesheets(timeoutMs: number): Promise<boolean> {
   if (typeof document === 'undefined' || !document.head || timeoutMs <= 0) {
     return Promise.resolve(false)
@@ -316,15 +153,11 @@ function waitForPendingStylesheets(timeoutMs: number): Promise<boolean> {
   const pending = Array.from(
     document.head.querySelectorAll<HTMLLinkElement>('link[rel="stylesheet"]')
   ).filter((link) => !link.sheet)
-
-  if (pending.length === 0) {
-    return Promise.resolve(false)
-  }
+  if (pending.length === 0) return Promise.resolve(false)
 
   return new Promise<boolean>((resolve) => {
     let remaining = pending.length
     let settled = false
-
     const finish = (didWait: boolean) => {
       if (settled) return
       settled = true
@@ -335,14 +168,10 @@ function waitForPendingStylesheets(timeoutMs: number): Promise<boolean> {
       }
       resolve(didWait)
     }
-
     const onDone = () => {
-      remaining -= 1
-      if (remaining <= 0) finish(true)
+      if (--remaining <= 0) finish(true)
     }
-
     const timer = setTimeout(() => finish(true), timeoutMs)
-
     for (const link of pending) {
       link.addEventListener('load', onDone, { once: true })
       link.addEventListener('error', onDone, { once: true })
@@ -358,36 +187,29 @@ function loadFontFaceWithTimeout(
 ): Promise<boolean> {
   return new Promise<boolean>((resolve) => {
     let settled = false
-
     const finish = (loaded: boolean) => {
       if (settled) return
       settled = true
       clearTimeout(timer)
       resolve(loaded)
     }
-
     const timer = setTimeout(() => finish(false), Math.max(0, timeoutMs))
 
-    let loadResult: Promise<ReadonlyArray<unknown>>
     try {
-      loadResult = Promise.resolve(
+      Promise.resolve(
         sample === ' ' ? fontSet.load(descriptor) : fontSet.load(descriptor, sample)
+      ).then(
+        (faces) => finish(Array.isArray(faces) ? faces.length > 0 : true),
+        () => finish(false)
       )
     } catch {
       finish(false)
-      return
     }
-
-    loadResult.then(
-      (faces) => finish(Array.isArray(faces) ? faces.length > 0 : true),
-      () => finish(false)
-    )
   })
 }
 
 function isFontFaceLoaded(fontSet: FontFaceLoader, descriptor: string, sample: string): boolean {
   if (typeof fontSet.check !== 'function') return true
-
   try {
     return sample === ' ' ? fontSet.check(descriptor) : fontSet.check(descriptor, sample)
   } catch {
@@ -401,12 +223,12 @@ export async function ensureFontLoaded(
   options?: EnsureFontOptions
 ): Promise<void> {
   if (!isWebFont(fontFamily)) return
-
   const fontSet = resolveFontSet(options)
   if (!fontSet) return
 
   const descriptor = formatFontLoadDescriptor(fontFamily, fontStyle)
-  const { signature, sample } = normalizeFontSample(options?.text)
+  const signature = getNonAsciiSignature(options?.text)
+  const sample = signature ? ` ${signature}` : ' '
   const cacheKey = `${descriptor}|${signature}`
 
   const existing = fontLoadCache.get(cacheKey)
@@ -420,16 +242,11 @@ export async function ensureFontLoaded(
 
   const timeoutMs = options?.timeoutMs ?? FONT_LOAD_TIMEOUT_MS
   const waitForSheets = options?.waitForStylesheets ?? waitForPendingStylesheets
-
-  const entry: CachedFontLoad = {
-    settled: false,
-    promise: Promise.resolve(),
-  }
+  const entry = { settled: false, promise: Promise.resolve() }
 
   entry.promise = (async () => {
     const startedAt = Date.now()
     let loaded = await loadFontFaceWithTimeout(fontSet, descriptor, sample, timeoutMs)
-
     if (!loaded) {
       const remainingMs = timeoutMs - (Date.now() - startedAt)
       if (remainingMs > 0 && (await waitForSheets(remainingMs))) {
@@ -439,11 +256,8 @@ export async function ensureFontLoaded(
         }
       }
     }
-
     entry.settled = true
-    if (!loaded && fontLoadCache.get(cacheKey) === entry) {
-      fontLoadCache.delete(cacheKey)
-    }
+    if (!loaded && fontLoadCache.get(cacheKey) === entry) fontLoadCache.delete(cacheKey)
   })()
 
   fontLoadCache.set(cacheKey, entry)
@@ -458,26 +272,18 @@ export async function ensureZineFontsLoaded(
     string,
     { fontFamily: FontOption; fontStyle: TextFontStyle; text: string }
   >()
-
   for (const element of elements) {
-    if (element.type !== 'text') continue
-    if (!isWebFont(element.fontFamily)) continue
-
+    if (element.type !== 'text' || !isWebFont(element.fontFamily)) continue
     const descriptor = formatFontLoadDescriptor(element.fontFamily, element.fontStyle)
     const existing = faces.get(descriptor)
-
-    if (existing) {
-      existing.text += element.text
-      continue
-    }
-
-    faces.set(descriptor, {
-      fontFamily: element.fontFamily,
-      fontStyle: element.fontStyle,
-      text: element.text,
-    })
+    if (existing) existing.text += element.text
+    else
+      faces.set(descriptor, {
+        fontFamily: element.fontFamily,
+        fontStyle: element.fontStyle,
+        text: element.text,
+      })
   }
-
   if (faces.size === 0) return
 
   await Promise.all(

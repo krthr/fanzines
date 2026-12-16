@@ -67,8 +67,9 @@ export default class BillingCheckoutsController {
         'Rejected billing checkout due to price mismatch'
       )
       session.flash('error', i18n.t('billing.errors.priceChanged'))
-      if (locale === DEFAULT_LOCALE) return response.redirect().toRoute('pro_pages.show')
-      return response.redirect().toRoute('localized.pro_pages.show', { locale })
+      return locale === DEFAULT_LOCALE
+        ? response.redirect().toRoute('pro_pages.show')
+        : response.redirect().toRoute('localized.pro_pages.show', { locale })
     }
 
     const upgradeId = hasAnnual ? string.uuid() : null
@@ -77,7 +78,6 @@ export default class BillingCheckoutsController {
       locale === DEFAULT_LOCALE
         ? urlFor('zines.index', [], { qs })
         : urlFor('localized.zines.index', { locale }, { qs })
-    const successUrl = new URL(zinesPath, env.get('APP_URL')).toString()
 
     const checkout = await polarGateway.createCheckout({
       userId: user.id,
@@ -88,7 +88,7 @@ export default class BillingCheckoutsController {
       customerIpAddress: billingConfig.trustCloudflareHeaders
         ? headers['cf-connecting-ip']
         : undefined,
-      successUrl,
+      successUrl: new URL(zinesPath, env.get('APP_URL')).toString(),
       locale: LOCALE_BY_CODE[locale].language,
     })
 
@@ -110,17 +110,11 @@ export default class BillingCheckoutsController {
     }
 
     const posthog = await app.container.make('posthog')
-    if (posthog) {
-      posthog.capture({
-        distinctId: String(user.id),
-        event: 'checkout_started',
-        properties: {
-          app: 'fanzines',
-          surface: 'server',
-          plan,
-        },
-      })
-    }
+    posthog?.capture({
+      distinctId: String(user.id),
+      event: 'checkout_started',
+      properties: { app: 'fanzines', surface: 'server', plan },
+    })
 
     return inertia.location(checkout.url)
   }

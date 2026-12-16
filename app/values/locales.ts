@@ -12,46 +12,28 @@ export type LocaleMeta = {
   imageVariant: 'es' | 'en'
 }
 
-export const LOCALES: readonly LocaleMeta[] = [
-  {
-    code: 'es',
-    language: 'es',
-    ogLocale: 'es_LA',
-    name: 'Español',
-    shortName: 'ES',
-    isDefault: true,
-    imageVariant: 'es',
-  },
-  {
-    code: 'en',
-    language: 'en',
-    ogLocale: 'en_US',
-    name: 'English',
-    shortName: 'EN',
-    isDefault: false,
-    imageVariant: 'en',
-  },
-  {
-    code: 'fr',
-    language: 'fr',
-    ogLocale: 'fr_FR',
-    name: 'Français',
-    shortName: 'FR',
-    isDefault: false,
-    imageVariant: 'en',
-  },
-  {
-    code: 'pt-br',
-    language: 'pt-BR',
-    ogLocale: 'pt_BR',
-    name: 'Português (Brasil)',
-    shortName: 'PT',
-    isDefault: false,
-    imageVariant: 'en',
-  },
-] as const
+const LOCALE_ROWS: ReadonlyArray<
+  readonly [AppLocale, string, string, string, string, boolean, 'es' | 'en']
+> = [
+  ['es', 'es', 'es_LA', 'Español', 'ES', true, 'es'],
+  ['en', 'en', 'en_US', 'English', 'EN', false, 'en'],
+  ['fr', 'fr', 'fr_FR', 'Français', 'FR', false, 'en'],
+  ['pt-br', 'pt-BR', 'pt_BR', 'Português (Brasil)', 'PT', false, 'en'],
+]
 
-export const LOCALE_BY_CODE: Record<AppLocale, LocaleMeta> = Object.fromEntries(
+export const LOCALES: readonly LocaleMeta[] = LOCALE_ROWS.map(
+  ([code, language, ogLocale, name, shortName, isDefault, imageVariant]) => ({
+    code,
+    language,
+    ogLocale,
+    name,
+    shortName,
+    isDefault,
+    imageVariant,
+  })
+)
+
+export const LOCALE_BY_CODE = Object.fromEntries(
   LOCALES.map((item) => [item.code, item])
 ) as Record<AppLocale, LocaleMeta>
 

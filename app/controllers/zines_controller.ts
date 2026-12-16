@@ -1,14 +1,12 @@
-import { readFile } from 'node:fs/promises'
 import { DateTime } from 'luxon'
 import string from '@adonisjs/core/helpers/string'
 import type { HttpContext } from '@adonisjs/core/http'
 import app from '@adonisjs/core/services/app'
 import i18nManager from '@adonisjs/i18n/services/main'
-import logger from '@adonisjs/core/services/logger'
-import drive from '@adonisjs/drive/services/main'
 import db from '@adonisjs/lucid/services/db'
 import FanzineDocument from '#fanzine/fanzine_document'
 import ImagePayload from '#fanzine/image_payload'
+import ZineImage from '#fanzine/zine_image'
 import ZineConflictException from '#exceptions/zine_conflict_exception'
 import ZineQuotaExceededException from '#exceptions/zine_quota_exceeded_exception'
 import UserEntitlement from '#models/user_entitlement'
@@ -25,14 +23,11 @@ import {
   updateZineValidator,
 } from '#validators/zine'
 import { DEFAULT_LOCALE, LOCALE_BY_CODE, type AppLocale } from '#values/locales'
-import { ALLOWED_COVER_MIME_TYPES, MAX_COVER_BYTES, MAX_COVER_EDGE_PX } from '#values/zine_limits'
 
 export default class ZinesController {
   async index({ auth, inertia, request, response, session }: HttpContext) {
     const user = auth.getUserOrFail()
     const filters = await request.validateUsing(listZinesValidator)
-    const page = filters.page ?? 1
-    const perPage = filters.perPage ?? 18
 
     response.header('X-Robots-Tag', 'noindex, nofollow')
     response.header('Cache-Control', 'private, no-store')
@@ -41,10 +36,8 @@ export default class ZinesController {
     return inertia.render('zines/index', {
       lifetimeUpgrade: (): { notice: string | null; price: string } | null => {
         if (!filters.upgradeId) return null
-
         const upgrade = session.get('lifetimeUpgrade')
         if (upgrade?.userId !== user.id || upgrade.upgradeId !== filters.upgradeId) return null
-
         session.forget('lifetimeUpgrade')
         return { notice: upgrade.notice, price: upgrade.price }
       },
@@ -55,7 +48,7 @@ export default class ZinesController {
           .preload('publication')
           .orderBy('updated_at', 'desc')
           .orderBy('id', 'desc')
-          .paginate(page, perPage)
+          .paginate(filters.page ?? 1, filters.perPage ?? 18)
 
         return ZineTransformer.paginate(paginator.all(), paginator.getMeta()).useVariant(
           'forLibrary'
@@ -105,7 +98,6 @@ export default class ZinesController {
     await bouncer.with(ZinePolicy).authorize('create')
 
     const payload = await request.validateUsing(createZineValidator)
-
     const [currentCount, limits] = await Promise.all([Zine.countForUser(user.id), user.limits()])
     if (currentCount >= limits.maxZines) {
       throw new ZineQuotaExceededException(
@@ -114,37 +106,24 @@ export default class ZinesController {
       )
     }
 
-    let parsed = payload.document
-    if (payload.title !== undefined) {
-      parsed = parsed.withTitle(payload.title ?? '')
-    }
+    let parsed =
+      payload.title !== undefined
+        ? payload.document.withTitle(payload.title ?? '')
+        : payload.document
 
-    let coverKey: string | null = null
+    let uploadedCover: ZineImage | null = null
     if (payload.cover?.tmpPath) {
-      const rawCover = await readFile(payload.cover.tmpPath)
-      const cover = ImagePayload.fromBytes(rawCover, {
-        maxBytes: MAX_COVER_BYTES,
-        allowedMimeTypes: ALLOWED_COVER_MIME_TYPES,
-        maxEdgePx: MAX_COVER_EDGE_PX,
-      }).stripMetadata()
-
-      coverKey = `zine-covers/${user.id}/${string.uuid()}.${cover.extension()}`
-      await drive.use().put(coverKey, cover.bytes(), {
-        contentType: cover.mimeType(),
-        visibility: 'private',
-      })
+      const cover = await ImagePayload.fromCoverFile(payload.cover.tmpPath)
+      const key = `zine-covers/${user.id}/${string.uuid()}.${cover.extension()}`
+      uploadedCover = await new ZineImage(key, cover.mimeType()).store(cover)
     }
 
     const zine = await db.transaction(async (trx) => {
-      if (coverKey) {
-        const keyToClean = coverKey
-        trx.after('rollback', async () => {
-          try {
-            await drive.use().delete(keyToClean)
-          } catch (error) {
-            logger.error({ err: error, key: keyToClean }, 'failed to rollback zine cover upload')
-          }
-        })
+      if (uploadedCover) {
+        const coverToClean = uploadedCover
+        trx.after('rollback', () =>
+          coverToClean.deleteQuietly('failed to rollback zine cover upload')
+        )
       }
 
       const trxLimits = await user.limits(trx)
@@ -165,43 +144,41 @@ export default class ZinesController {
       if (reactivated) {
         await ZineAsset.checkSpace(user, 0, i18n.t('zines.errors.storageQuotaExceeded'), trx)
       }
-      const created = await Zine.create(
+
+      const docValue = parsed.toValue()
+      return Zine.create(
         {
           userId: user.id,
           title: parsed.title(),
-          format: parsed.toValue().format,
-          paperSize: parsed.toValue().paperSize,
+          format: docValue.format,
+          paperSize: docValue.paperSize,
           locale: payload.locale ?? parsed.locale(),
-          schemaVersion: parsed.toValue().schemaVersion,
+          schemaVersion: docValue.schemaVersion,
           version: 1,
-          document: parsed.toValue(),
+          document: docValue,
           elementCount: parsed.elementCount(),
           filledPageCount: parsed.filledPageCount(),
-          coverKey,
+          coverKey: uploadedCover?.key ?? null,
         },
         { client: trx }
       )
-
-      return created
     })
 
     const posthog = await app.container.make('posthog')
-    if (posthog) {
-      posthog.capture({
-        distinctId: String(user.id),
-        event: 'zine_cloud_created',
-        properties: {
-          app: 'fanzines',
-          surface: 'server',
-          format: zine.format,
-          paper_size: zine.paperSize,
-          locale: zine.locale,
-          element_count: zine.elementCount,
-          filled_page_count: zine.filledPageCount,
-          has_cover: Boolean(zine.coverKey),
-        },
-      })
-    }
+    posthog?.capture({
+      distinctId: String(user.id),
+      event: 'zine_cloud_created',
+      properties: {
+        app: 'fanzines',
+        surface: 'server',
+        format: zine.format,
+        paper_size: zine.paperSize,
+        locale: zine.locale,
+        element_count: zine.elementCount,
+        filled_page_count: zine.filledPageCount,
+        has_cover: Boolean(zine.coverKey),
+      },
+    })
 
     if (!request.header('x-inertia') && request.accepts(['html', 'json']) === 'json') {
       return serialize(ZineTransformer.transform(zine).useVariant('forSaveResult'))
@@ -210,10 +187,9 @@ export default class ZinesController {
     session.flash('success', i18n.t('zines.flash.created'))
     const locale: AppLocale =
       i18n.locale in LOCALE_BY_CODE ? (i18n.locale as AppLocale) : DEFAULT_LOCALE
-    if (locale === DEFAULT_LOCALE) {
-      return response.redirect().toRoute('zines.edit', { id: zine.id })
-    }
-    return response.redirect().toRoute('localized.zines.edit', { locale, id: zine.id })
+    return locale === DEFAULT_LOCALE
+      ? response.redirect().toRoute('zines.edit', { id: zine.id })
+      : response.redirect().toRoute('localized.zines.edit', { locale, id: zine.id })
   }
 
   async update({
@@ -244,45 +220,27 @@ export default class ZinesController {
     }
 
     let parsed = payload.document ?? FanzineDocument.parse(zine.document)
-
-    if (payload.title !== undefined) {
-      parsed = parsed.withTitle(payload.title ?? '')
-    }
+    if (payload.title !== undefined) parsed = parsed.withTitle(payload.title ?? '')
 
     const previousCoverKey = zine.coverKey
-    let nextCoverKey = previousCoverKey
-    let uploadedNewCoverKey: string | null = null
-
+    let uploadedCover: ZineImage | null = null
     if (payload.cover?.tmpPath) {
-      const rawCover = await readFile(payload.cover.tmpPath)
-      const cover = ImagePayload.fromBytes(rawCover, {
-        maxBytes: MAX_COVER_BYTES,
-        allowedMimeTypes: ALLOWED_COVER_MIME_TYPES,
-        maxEdgePx: MAX_COVER_EDGE_PX,
-      }).stripMetadata()
-
-      uploadedNewCoverKey = `zine-covers/${user.id}/${string.uuid()}.${cover.extension()}`
-      await drive.use().put(uploadedNewCoverKey, cover.bytes(), {
-        contentType: cover.mimeType(),
-        visibility: 'private',
-      })
-      nextCoverKey = uploadedNewCoverKey
+      const cover = await ImagePayload.fromCoverFile(payload.cover.tmpPath)
+      const key = `zine-covers/${user.id}/${string.uuid()}.${cover.extension()}`
+      uploadedCover = await new ZineImage(key, cover.mimeType()).store(cover)
     }
 
+    const nextCoverKey = uploadedCover?.key ?? previousCoverKey
     const expectedVersion = payload.expectedVersion ?? zine.version
     const nextVersion = expectedVersion + 1
     const now = DateTime.now()
 
     await db.transaction(async (trx) => {
-      if (uploadedNewCoverKey) {
-        const keyToClean = uploadedNewCoverKey
-        trx.after('rollback', async () => {
-          try {
-            await drive.use().delete(keyToClean)
-          } catch (error) {
-            logger.error({ err: error, key: keyToClean }, 'failed to rollback zine cover update')
-          }
-        })
+      if (uploadedCover) {
+        const coverToClean = uploadedCover
+        trx.after('rollback', () =>
+          coverToClean.deleteQuietly('failed to rollback zine cover update')
+        )
       }
 
       const { verified, reactivated } = await ZineAsset.verifyDocument(
@@ -293,6 +251,7 @@ export default class ZinesController {
         zine.document
       )
       parsed = verified
+
       const updatedRows = await trx
         .from('zines')
         .where('id', zine.id)
@@ -309,10 +268,8 @@ export default class ZinesController {
           updated_at: now.toSQL(),
         })
 
-      const affectedCount = Array.isArray(updatedRows)
-        ? Number(updatedRows[0] ?? 0)
-        : Number(updatedRows)
-      if (affectedCount === 0) {
+      const affected = Number(Array.isArray(updatedRows) ? (updatedRows[0] ?? 0) : updatedRows)
+      if (affected === 0) {
         const latest = await Zine.query({ client: trx })
           .where('id', zine.id)
           .where('userId', user.id)
@@ -329,23 +286,21 @@ export default class ZinesController {
         await ZineAsset.checkSpace(user, 0, activeI18n.t('zines.errors.storageQuotaExceeded'), trx)
       }
 
-      if (uploadedNewCoverKey && previousCoverKey && previousCoverKey !== uploadedNewCoverKey) {
-        trx.after('commit', async () => {
-          try {
-            await drive.use().delete(previousCoverKey)
-          } catch (error) {
-            logger.error({ err: error, key: previousCoverKey }, 'failed to delete old zine cover')
-          }
-        })
+      if (uploadedCover && previousCoverKey && previousCoverKey !== uploadedCover.key) {
+        trx.after('commit', () =>
+          new ZineImage(previousCoverKey).deleteQuietly('failed to delete old zine cover')
+        )
       }
     })
 
-    zine.title = parsed.title()
-    zine.version = nextVersion
-    zine.elementCount = parsed.elementCount()
-    zine.filledPageCount = parsed.filledPageCount()
-    zine.coverKey = nextCoverKey
-    zine.updatedAt = now
+    Object.assign(zine, {
+      title: parsed.title(),
+      version: nextVersion,
+      elementCount: parsed.elementCount(),
+      filledPageCount: parsed.filledPageCount(),
+      coverKey: nextCoverKey,
+      updatedAt: now,
+    })
 
     if (!request.header('x-inertia') && request.accepts(['html', 'json']) === 'json') {
       return serialize(ZineTransformer.transform(zine).useVariant('forSaveResult'))
@@ -368,8 +323,8 @@ export default class ZinesController {
 
       const keysToDelete = [
         current.coverKey,
-        current.publication?.coverKey ?? null,
-        current.publication?.ogImageKey ?? null,
+        current.publication?.coverKey,
+        current.publication?.ogImageKey,
       ].filter((key): key is string => Boolean(key))
 
       const hashes = [
@@ -381,38 +336,32 @@ export default class ZinesController {
 
       if (keysToDelete.length > 0) {
         trx.after('commit', async () => {
-          const disk = drive.use()
-          for (const key of keysToDelete) {
-            try {
-              await disk.delete(key)
-            } catch (error) {
-              logger.error({ err: error, key }, 'failed to delete zine cover after destroy')
-            }
-          }
+          await Promise.all(
+            keysToDelete.map((key) =>
+              new ZineImage(key).deleteQuietly('failed to delete zine cover after destroy')
+            )
+          )
         })
       }
       return current
     })
 
     const posthog = await app.container.make('posthog')
-    if (posthog) {
-      posthog.capture({
-        distinctId: String(user.id),
-        event: 'zine_cloud_deleted',
-        properties: {
-          app: 'fanzines',
-          surface: 'server',
-          format: zine.format,
-          paper_size: zine.paperSize,
-          was_published: Boolean(zine.publication?.isPubliclyReadable()),
-        },
-      })
-    }
+    posthog?.capture({
+      distinctId: String(user.id),
+      event: 'zine_cloud_deleted',
+      properties: {
+        app: 'fanzines',
+        surface: 'server',
+        format: zine.format,
+        paper_size: zine.paperSize,
+        was_published: Boolean(zine.publication?.isPubliclyReadable()),
+      },
+    })
 
     session.flash('success', i18nManager.locale(locale).t('zines.flash.deleted'))
-    if (locale === DEFAULT_LOCALE) {
-      return response.redirect().toRoute('zines.index')
-    }
-    return response.redirect().toRoute('localized.zines.index', { locale })
+    return locale === DEFAULT_LOCALE
+      ? response.redirect().toRoute('zines.index')
+      : response.redirect().toRoute('localized.zines.index', { locale })
   }
 }

@@ -6,12 +6,12 @@ import { ZinePublicationStatus } from '#values/zine_publication_status'
 
 export default class AdminZinePublicationsController {
   async index({ inertia, request, response }: HttpContext) {
-    const filters = await request.validateUsing(listModerationPublicationsValidator)
-    const queryText = filters.q ?? ''
-    const statusParam = filters.status ?? 'all'
-    const page = filters.page ?? 1
-    const perPage = filters.perPage ?? 20
-    const escapedPrefix = queryText.replace(/[\\%_]/g, '\\$&')
+    const {
+      q = '',
+      status = 'all',
+      page = 1,
+      perPage = 20,
+    } = await request.validateUsing(listModerationPublicationsValidator)
 
     response.header('X-Robots-Tag', 'noindex, nofollow')
     inertia.encryptHistory()
@@ -22,18 +22,17 @@ export default class AdminZinePublicationsController {
         // protected at the route layer by middleware.authorize('admin.moderateZines').
         const query = ZinePublication.query()
           .preload('user')
-          .if(queryText.length > 0, (builder) => {
+          .if(q.length > 0, (builder) => {
+            const escapedPrefix = q.replace(/[\\%_]/g, '\\$&')
             builder.where((sub) => {
-              sub
-                .where('publicId', queryText)
-                .orWhereRaw("title LIKE ? ESCAPE '\\'", [`${escapedPrefix}%`])
+              sub.where('publicId', q).orWhereRaw("title LIKE ? ESCAPE '\\'", [`${escapedPrefix}%`])
             })
           })
-          .if(statusParam === 'active', (builder) => {
-            builder.where('status', ZinePublicationStatus.ACTIVE)
-          })
-          .if(statusParam === 'taken_down', (builder) => {
-            builder.where('status', ZinePublicationStatus.TAKEN_DOWN)
+          .if(status === 'active' || status === 'taken_down', (builder) => {
+            builder.where(
+              'status',
+              status === 'active' ? ZinePublicationStatus.ACTIVE : ZinePublicationStatus.TAKEN_DOWN
+            )
           })
           .orderBy('published_at', 'desc')
 
@@ -42,10 +41,7 @@ export default class AdminZinePublicationsController {
           'forModeration'
         )
       },
-      filters: {
-        q: queryText,
-        status: statusParam,
-      },
+      filters: { q, status },
     })
   }
 }

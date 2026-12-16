@@ -5,10 +5,6 @@ interface BeforeInstallPromptEvent extends Event {
   userChoice: Promise<{ outcome: 'accepted' | 'dismissed'; platform: string }>
 }
 
-type StandaloneNavigator = Navigator & {
-  standalone?: boolean
-}
-
 export type SafariInstallTarget = 'ios' | 'macos'
 
 interface LaunchFileHandle {
@@ -17,16 +13,12 @@ interface LaunchFileHandle {
   getFile: () => Promise<File>
 }
 
-interface LaunchParams {
-  files?: readonly LaunchFileHandle[]
-}
-
-interface LaunchQueue {
-  setConsumer: (consumer: (launchParams: LaunchParams) => void | Promise<void>) => void
-}
-
 type LaunchQueueWindow = Window & {
-  launchQueue?: LaunchQueue
+  launchQueue?: {
+    setConsumer: (
+      consumer: (launchParams: { files?: readonly LaunchFileHandle[] }) => void | Promise<void>
+    ) => void
+  }
 }
 
 export type LaunchFileHandler = (file: File) => void | Promise<void>
@@ -46,97 +38,59 @@ let activeLaunchFileHandler: LaunchFileHandler | null = null
 
 async function deliverLaunchHandle(handle: LaunchFileHandle, handler: LaunchFileHandler) {
   try {
-    const file = await handle.getFile()
-    await handler(file)
+    await handler(await handle.getFile())
   } catch {
     // Ignore unreadable OS launch handles.
   }
 }
 
 function initLaunchQueue() {
-  if (typeof window === 'undefined') return
   const queue = (window as LaunchQueueWindow).launchQueue
   if (!queue || typeof queue.setConsumer !== 'function') return
 
   queue.setConsumer((launchParams) => {
-    const files = launchParams?.files
-    if (!files || files.length === 0) return
-
-    const firstHandle = files[0]
+    const firstHandle = launchParams?.files?.[0]
     if (!firstHandle || typeof firstHandle.getFile !== 'function') return
-
     if (activeLaunchFileHandler) {
       void deliverLaunchHandle(firstHandle, activeLaunchFileHandler)
       return
     }
-
     pendingLaunchHandle = firstHandle
   })
 }
 
 export function subscribePwaLaunchFiles(handler: LaunchFileHandler): () => void {
   activeLaunchFileHandler = handler
-
   if (pendingLaunchHandle) {
     const handle = pendingLaunchHandle
     pendingLaunchHandle = null
     void deliverLaunchHandle(handle, handler)
   }
-
   return () => {
-    if (activeLaunchFileHandler !== handler) {
-      return
-    }
-
-    activeLaunchFileHandler = null
+    if (activeLaunchFileHandler === handler) activeLaunchFileHandler = null
   }
-}
-
-function detectStandalone(): boolean {
-  if (typeof window === 'undefined') {
-    return false
-  }
-
-  return (
-    window.matchMedia('(display-mode: standalone)').matches ||
-    Boolean((navigator as StandaloneNavigator).standalone)
-  )
 }
 
 function detectSafariInstallTarget(): SafariInstallTarget | null {
-  if (typeof window === 'undefined') {
-    return null
-  }
-
   const ua = navigator.userAgent || ''
-  const isWebKit = /AppleWebKit/i.test(ua)
-  const isOtherBrowser =
+  if (
+    !/AppleWebKit/i.test(ua) ||
     /Chrome|Chromium|CriOS|FxiOS|Edg|EdgiOS|OPR|OPiOS|Android|DuckDuckGo/i.test(ua)
-  if (!isWebKit || isOtherBrowser) {
+  ) {
     return null
   }
-
-  const isIosDevice =
+  if (
     /iPad|iPhone|iPod/.test(ua) ||
     (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1)
-  if (isIosDevice) {
+  ) {
     return 'ios'
   }
-
-  if (!/Macintosh/i.test(ua) || !/Safari\//i.test(ua)) {
-    return null
-  }
-
-  const versionMatch = ua.match(/Version\/(\d+)/i)
-  const majorVersion = versionMatch ? Number(versionMatch[1]) : 0
-  return majorVersion >= 17 ? 'macos' : null
+  if (!/Macintosh/i.test(ua) || !/Safari\//i.test(ua)) return null
+  return Number(ua.match(/Version\/(\d+)/i)?.[1] ?? 0) >= 17 ? 'macos' : null
 }
 
 function markUpdateReady(worker: ServiceWorker | null) {
-  if (!worker) {
-    return
-  }
-
+  if (!worker) return
   waitingWorker = worker
   hasUpdate.value = true
 }
@@ -145,72 +99,55 @@ function watchRegistration(registration: ServiceWorkerRegistration) {
   if (registration.waiting && navigator.serviceWorker.controller) {
     markUpdateReady(registration.waiting)
   }
-
   registration.addEventListener('updatefound', () => {
     const installing = registration.installing
-    if (!installing) {
-      return
-    }
-
+    if (!installing) return
     installing.addEventListener('statechange', () => {
-      if (installing.state !== 'installed' || !navigator.serviceWorker.controller) {
-        return
+      if (installing.state === 'installed' && navigator.serviceWorker.controller) {
+        markUpdateReady(installing)
       }
-
-      markUpdateReady(installing)
     })
   })
 }
 
-function collectLoadedAssetUrls(): string[] {
-  if (typeof performance === 'undefined' || typeof performance.getEntriesByType !== 'function') {
-    return []
-  }
+const resolveServiceWorkerUrl = (): string | null =>
+  typeof document === 'undefined'
+    ? null
+    : document.querySelector<HTMLMetaElement>('meta[name="service-worker"]')?.content || null
 
-  const urls = new Set<string>()
-  for (const entry of performance.getEntriesByType('resource')) {
-    try {
-      const url = new URL(entry.name)
-      if (
-        url.origin === window.location.origin &&
-        (url.pathname.startsWith('/assets/') || url.pathname.startsWith('/images/'))
-      ) {
-        urls.add(url.href)
-      }
-    } catch {
-      continue
-    }
-  }
-
-  return Array.from(urls)
-}
-
-function resolveServiceWorkerUrl(): string | null {
-  if (typeof document === 'undefined') {
+async function getActiveServiceWorker(): Promise<ServiceWorker | null> {
+  if (
+    typeof window === 'undefined' ||
+    !('serviceWorker' in navigator) ||
+    !resolveServiceWorkerUrl()
+  ) {
     return null
   }
-
-  const meta = document.querySelector<HTMLMetaElement>('meta[name="service-worker"]')
-  return meta?.content || null
+  const ready = await navigator.serviceWorker.ready
+  return ready.active ?? navigator.serviceWorker.controller
 }
 
 export async function warmLoadedAssets(extraUrls: readonly string[] = []) {
-  if (typeof window === 'undefined' || !('serviceWorker' in navigator)) {
-    return
-  }
-
-  if (!resolveServiceWorkerUrl()) {
-    return
-  }
-
   try {
-    const readyRegistration = await navigator.serviceWorker.ready
-    const worker = readyRegistration.active ?? navigator.serviceWorker.controller
-    if (!worker) {
-      return
-    }
+    const worker = await getActiveServiceWorker()
+    if (!worker) return
 
-    const assetUrls = new Set(collectLoadedAssetUrls())
+    const assetUrls = new Set<string>()
+    if (typeof performance !== 'undefined' && typeof performance.getEntriesByType === 'function') {
+      for (const entry of performance.getEntriesByType('resource')) {
+        try {
+          const url = new URL(entry.name)
+          if (
+            url.origin === window.location.origin &&
+            (url.pathname.startsWith('/assets/') || url.pathname.startsWith('/images/'))
+          ) {
+            assetUrls.add(url.href)
+          }
+        } catch {
+          continue
+        }
+      }
+    }
     for (const rawUrl of extraUrls) {
       try {
         assetUrls.add(new URL(rawUrl, window.location.origin).href)
@@ -218,41 +155,16 @@ export async function warmLoadedAssets(extraUrls: readonly string[] = []) {
         continue
       }
     }
-
-    if (assetUrls.size === 0) {
-      return
-    }
-
-    worker.postMessage({ type: 'WARM_ASSETS', urls: Array.from(assetUrls) })
-  } catch {
-    // Ignore warming failures in restricted contexts.
-  }
-}
-
-async function warmCurrentRoute() {
-  try {
-    const readyRegistration = await navigator.serviceWorker.ready
-    const worker = readyRegistration.active ?? navigator.serviceWorker.controller
-    if (!worker) {
-      return
-    }
-
-    worker.postMessage({ type: 'WARM_ROUTE', path: window.location.pathname })
-    await warmLoadedAssets()
+    if (assetUrls.size > 0) worker.postMessage({ type: 'WARM_ASSETS', urls: Array.from(assetUrls) })
   } catch {
     // Ignore warming failures in restricted contexts.
   }
 }
 
 async function registerServiceWorker() {
-  if (typeof window === 'undefined' || !('serviceWorker' in navigator)) {
-    return
-  }
-
+  if (typeof window === 'undefined' || !('serviceWorker' in navigator)) return
   const swUrl = resolveServiceWorkerUrl()
-  if (!swUrl) {
-    return
-  }
+  if (!swUrl) return
 
   navigator.serviceWorker.addEventListener('controllerchange', () => {
     if (!shouldReloadOnControllerChange) {
@@ -260,7 +172,6 @@ async function registerServiceWorker() {
       hasUpdate.value = false
       return
     }
-
     shouldReloadOnControllerChange = false
     window.location.reload()
   })
@@ -271,36 +182,36 @@ async function registerServiceWorker() {
       updateViaCache: 'none',
     })
     watchRegistration(registration)
-    void warmCurrentRoute()
+    const worker = await getActiveServiceWorker()
+    if (worker) {
+      worker.postMessage({ type: 'WARM_ROUTE', path: window.location.pathname })
+      void warmLoadedAssets()
+    }
   } catch {
     // Registration can fail in restricted browsing contexts; the app still runs normally.
   }
 }
 
 export function initPwa() {
-  if (typeof window === 'undefined' || initialized) {
-    return
-  }
-
+  if (typeof window === 'undefined' || initialized) return
   initialized = true
   initLaunchQueue()
-  isStandalone.value = detectStandalone()
+  isStandalone.value =
+    window.matchMedia('(display-mode: standalone)').matches ||
+    Boolean((navigator as Navigator & { standalone?: boolean }).standalone)
   safariInstallTarget.value = detectSafariInstallTarget()
   isOffline.value = !navigator.onLine
 
   window.addEventListener('online', () => {
     isOffline.value = false
   })
-
   window.addEventListener('offline', () => {
     isOffline.value = true
   })
-
   window.addEventListener('beforeinstallprompt', (event) => {
     event.preventDefault()
     installPrompt.value = event as BeforeInstallPromptEvent
   })
-
   window.addEventListener('appinstalled', () => {
     installPrompt.value = null
     isStandalone.value = true
@@ -311,14 +222,7 @@ export function initPwa() {
     void registerServiceWorker()
     return
   }
-
-  window.addEventListener(
-    'load',
-    () => {
-      void registerServiceWorker()
-    },
-    { once: true }
-  )
+  window.addEventListener('load', () => void registerServiceWorker(), { once: true })
 }
 
 export function usePwa() {
@@ -330,14 +234,10 @@ export function usePwa() {
   async function promptInstall(): Promise<boolean> {
     const event = installPrompt.value
     if (!event) {
-      if (safariInstallTarget.value && !isStandalone.value) {
-        isInstallGuideOpen.value = true
-      }
+      if (safariInstallTarget.value && !isStandalone.value) isInstallGuideOpen.value = true
       return false
     }
-
     installPrompt.value = null
-
     try {
       await event.prompt()
       const choice = await event.userChoice
@@ -348,10 +248,7 @@ export function usePwa() {
   }
 
   function applyUpdate() {
-    if (!waitingWorker) {
-      return
-    }
-
+    if (!waitingWorker) return
     shouldReloadOnControllerChange = true
     hasUpdate.value = false
     waitingWorker.postMessage({ type: 'SKIP_WAITING' })

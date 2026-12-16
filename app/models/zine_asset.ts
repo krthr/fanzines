@@ -163,7 +163,7 @@ export default class ZineAsset extends ZineAssetSchema {
         .where('editor', editor ?? 'legacy')
         .whereIn(
           'asset_id',
-          claimed.map((asset) => asset.id)
+          claimed.map((a) => a.id)
         )
         .delete()
     }
@@ -173,7 +173,7 @@ export default class ZineAsset extends ZineAssetSchema {
         .where('userId', user.id)
         .whereIn(
           'id',
-          released.map((asset) => asset.id)
+          released.map((a) => a.id)
         )
         .update({ releasedAt: null })
     }

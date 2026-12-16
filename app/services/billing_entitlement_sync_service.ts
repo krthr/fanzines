@@ -31,13 +31,27 @@ import type {
 const WEBHOOK_TIMESTAMP_TOLERANCE_SECONDS = 300
 const POSITIVE_INTEGER_PATTERN = /^[1-9]\d*$/
 const INTEGER_TIMESTAMP_PATTERN = /^\d+$/
+
+const SUBSCRIPTION_EVENT_STATUS: Partial<Record<PolarSubscriptionEventType, EntitlementStatus>> = {
+  'subscription.active': EntitlementStatus.ACTIVE,
+  'subscription.uncanceled': EntitlementStatus.ACTIVE,
+  'subscription.canceled': EntitlementStatus.CANCELED,
+  'subscription.revoked': EntitlementStatus.EXPIRED,
+}
+
 const SUBSCRIPTION_EVENT_TYPES = new Set<string>([
-  'subscription.active',
   'subscription.updated',
-  'subscription.canceled',
-  'subscription.uncanceled',
-  'subscription.revoked',
+  ...Object.keys(SUBSCRIPTION_EVENT_STATUS),
 ])
+
+const REMOTE_SUBSCRIPTION_STATUS: Record<string, EntitlementStatus> = {
+  active: EntitlementStatus.ACTIVE,
+  trialing: EntitlementStatus.ACTIVE,
+  canceled: EntitlementStatus.CANCELED,
+  revoked: EntitlementStatus.EXPIRED,
+  unpaid: EntitlementStatus.EXPIRED,
+  incomplete_expired: EntitlementStatus.EXPIRED,
+}
 
 export default class BillingEntitlementSyncService {
   async verifyWebhook(
@@ -55,7 +69,7 @@ export default class BillingEntitlementSyncService {
     const webhookTimestamp = headers.webhookTimestamp?.trim()
     const webhookSignature = headers.webhookSignature?.trim()
     if (!rawBody || !webhookId || !webhookTimestamp || !webhookSignature) {
-      logger.warn(
+      this.#rejectWebhook(
         {
           hasBody: Boolean(rawBody),
           hasWebhookId: Boolean(webhookId),
@@ -64,64 +78,52 @@ export default class BillingEntitlementSyncService {
         },
         'Rejected Polar webhook missing required headers or body'
       )
-      throw new InvalidWebhookSignatureException()
     }
 
     if (!INTEGER_TIMESTAMP_PATTERN.test(webhookTimestamp)) {
-      logger.warn({ webhookId }, 'Rejected Polar webhook with non-integer timestamp')
-      throw new InvalidWebhookSignatureException()
+      this.#rejectWebhook({ webhookId }, 'Rejected Polar webhook with non-integer timestamp')
     }
 
-    const timestampSeconds = Number.parseInt(webhookTimestamp, 10)
-    if (Math.abs(nowSeconds - timestampSeconds) > WEBHOOK_TIMESTAMP_TOLERANCE_SECONDS) {
-      logger.warn(
-        { webhookId, skewSeconds: Math.abs(nowSeconds - timestampSeconds) },
+    const skewSeconds = Math.abs(nowSeconds - Number.parseInt(webhookTimestamp, 10))
+    if (skewSeconds > WEBHOOK_TIMESTAMP_TOLERANCE_SECONDS) {
+      this.#rejectWebhook(
+        { webhookId, skewSeconds },
         'Rejected Polar webhook outside timestamp tolerance'
       )
-      throw new InvalidWebhookSignatureException()
     }
 
     const v1Signatures = webhookSignature
       .split(/\s+/)
       .filter((entry) => entry.startsWith('v1,'))
       .map((entry) => entry.slice(3))
-      .filter((sig) => sig.length > 0)
-
+      .filter(Boolean)
     if (v1Signatures.length === 0) {
-      logger.warn({ webhookId }, 'Rejected Polar webhook without v1 signature')
-      throw new InvalidWebhookSignatureException()
+      this.#rejectWebhook({ webhookId }, 'Rejected Polar webhook without v1 signature')
     }
 
     const signedContent = `${webhookId}.${webhookTimestamp}.${rawBody}`
-    const candidateKeys = this.#deriveWebhookKeys(secret)
-    const isValid = candidateKeys.some((key) => {
+    const isValid = this.#deriveWebhookKeys(secret).some((key) => {
       // flow-allow cryptography.md: Polar Standard Webhooks mandates HMAC-SHA256 base64 digest
       const expected = createHmac('sha256', key).update(signedContent, 'utf8').digest('base64')
       return v1Signatures.some((sig) => safeEqual(expected, sig))
     })
-
     if (!isValid) {
-      logger.warn({ webhookId }, 'Rejected Polar webhook with invalid signature')
-      throw new InvalidWebhookSignatureException()
+      this.#rejectWebhook({ webhookId }, 'Rejected Polar webhook with invalid signature')
     }
 
     let parsed: unknown
     try {
       parsed = JSON.parse(rawBody)
     } catch {
-      logger.warn({ webhookId }, 'Rejected malformed Polar webhook JSON')
-      throw new InvalidWebhookSignatureException()
+      this.#rejectWebhook({ webhookId }, 'Rejected malformed Polar webhook JSON')
     }
 
-    let event: PolarWebhookEvent
     try {
-      event = await polarWebhookEnvelopeValidator.validate(parsed)
+      const event = await polarWebhookEnvelopeValidator.validate(parsed)
+      return { webhookId, event }
     } catch (error) {
-      logger.warn({ webhookId, err: error }, 'Rejected malformed Polar webhook envelope')
-      throw new InvalidWebhookSignatureException()
+      this.#rejectWebhook({ webhookId, err: error }, 'Rejected malformed Polar webhook envelope')
     }
-
-    return { webhookId, event }
   }
 
   async applyPolarWebhookEvent(
@@ -131,40 +133,30 @@ export default class BillingEntitlementSyncService {
     let orderPayload: PolarOrderPayload | null = null
     let subscriptionPayload: PolarSubscriptionPayload | null = null
 
-    if (event.type === 'order.paid' || event.type === 'order.refunded') {
-      try {
+    try {
+      if (event.type === 'order.paid' || event.type === 'order.refunded') {
         orderPayload = await polarOrderWebhookDataValidator.validate(event.data)
-      } catch (error) {
-        logger.warn(
-          { webhookId, eventType: event.type, err: error },
-          'Ignoring Polar order webhook with invalid payload shape'
-        )
-        return { applied: false, reason: 'invalid_payload' }
-      }
-    } else if (SUBSCRIPTION_EVENT_TYPES.has(event.type)) {
-      try {
+      } else if (SUBSCRIPTION_EVENT_TYPES.has(event.type)) {
         subscriptionPayload = await polarSubscriptionWebhookDataValidator.validate(event.data)
-      } catch (error) {
-        logger.warn(
-          { webhookId, eventType: event.type, err: error },
-          'Ignoring Polar subscription webhook with invalid payload shape'
-        )
-        return { applied: false, reason: 'invalid_payload' }
       }
+    } catch (error) {
+      logger.warn(
+        { webhookId, eventType: event.type, err: error },
+        'Ignoring Polar webhook with invalid payload shape'
+      )
+      return { applied: false, reason: 'invalid_payload' }
     }
 
     const eventTimestamp = this.#parseEventTimestamp(event.timestamp)
-
     let recordedWebhookEvent = false
+
     try {
       const result = await db.transaction(async (trx) => {
         const existingEvent = await BillingWebhookEvent.query({ client: trx })
           .where('provider', billingConfig.provider)
           .where('providerEventId', webhookId)
           .first()
-        if (existingEvent) {
-          return { applied: false, reason: 'duplicate' } as const
-        }
+        if (existingEvent) return { applied: false, reason: 'duplicate' } as const
 
         await BillingWebhookEvent.create(
           {
@@ -180,11 +172,9 @@ export default class BillingEntitlementSyncService {
         if (event.type === 'order.paid' && orderPayload) {
           return this.#applyOrderPaid(orderPayload, eventTimestamp, trx)
         }
-
         if (event.type === 'order.refunded' && orderPayload) {
           return this.#applyOrderRefunded(orderPayload, eventTimestamp, trx)
         }
-
         if (SUBSCRIPTION_EVENT_TYPES.has(event.type) && subscriptionPayload) {
           return this.#applySubscriptionEvent(
             event.type as PolarSubscriptionEventType,
@@ -193,42 +183,41 @@ export default class BillingEntitlementSyncService {
             trx
           )
         }
-
         return { applied: false, reason: 'ignored_event' } as const
       })
 
-      logger.info(
-        {
-          webhookId,
-          eventType: event.type,
-          applied: result.applied,
-          ...(result.reason ? { reason: result.reason } : {}),
-        },
-        'Processed Polar webhook event'
-      )
-
+      this.#logProcessed(webhookId, event.type, result)
       return result
     } catch (error) {
       if (!recordedWebhookEvent && this.#isDuplicateWebhookConstraintError(error)) {
-        logger.info(
-          { webhookId, eventType: event.type, applied: false, reason: 'duplicate' },
-          'Processed Polar webhook event'
-        )
-        return { applied: false, reason: 'duplicate' }
+        const duplicate = { applied: false, reason: 'duplicate' } as const
+        this.#logProcessed(webhookId, event.type, duplicate)
+        return duplicate
       }
-
       throw error
     }
   }
 
+  #rejectWebhook(meta: Record<string, unknown>, message: string): never {
+    logger.warn(meta, message)
+    throw new InvalidWebhookSignatureException()
+  }
+
+  #logProcessed(webhookId: string, eventType: string, result: PolarWebhookProcessResult) {
+    logger.info(
+      {
+        webhookId,
+        eventType,
+        applied: result.applied,
+        ...(result.reason ? { reason: result.reason } : {}),
+      },
+      'Processed Polar webhook event'
+    )
+  }
+
   #deriveWebhookKeys(secret: string): Buffer[] {
     const keys: Buffer[] = []
-    const stripped = secret.startsWith('whsec_')
-      ? secret.slice('whsec_'.length)
-      : secret.startsWith('polar_whs_')
-        ? secret.slice('polar_whs_'.length)
-        : secret
-
+    const stripped = secret.replace(/^(?:whsec_|polar_whs_)/, '')
     const decoded = Buffer.from(stripped, 'base64')
     if (
       decoded.length > 0 &&
@@ -236,28 +225,22 @@ export default class BillingEntitlementSyncService {
     ) {
       keys.push(decoded)
     }
-
     // Support legacy Polar webhook secrets whose HMAC key is the raw UTF-8 string
     keys.push(Buffer.from(secret, 'utf8'))
     return keys
   }
 
   #isDuplicateWebhookConstraintError(error: unknown): boolean {
-    if (!error || typeof error !== 'object') {
-      return false
+    if (!error || typeof error !== 'object') return false
+    const { code, constraint, message } = error as {
+      code?: unknown
+      constraint?: unknown
+      message?: unknown
     }
-
-    const code = (error as { code?: unknown }).code
-    const isUniqueCode = code === 'SQLITE_CONSTRAINT_UNIQUE' || code === '23505'
-    if (!isUniqueCode) {
-      return false
-    }
-
-    const constraint = (error as { constraint?: unknown }).constraint
-    const message = String((error as { message?: unknown }).message ?? '')
+    if (code !== 'SQLITE_CONSTRAINT_UNIQUE' && code !== '23505') return false
     return (
       constraint === 'billing_webhook_events_provider_event_unique' ||
-      message.includes('billing_webhook_events')
+      String(message ?? '').includes('billing_webhook_events')
     )
   }
 
@@ -271,52 +254,31 @@ export default class BillingEntitlementSyncService {
   ): Promise<number | null> {
     const externalId = payload.customer?.external_id?.trim()
     if (externalId && POSITIVE_INTEGER_PATTERN.test(externalId)) {
-      const candidateId = Number.parseInt(externalId, 10)
-      const user = await User.query({ client: trx }).where('id', candidateId).select('id').first()
-      if (user) {
-        return user.id
-      }
+      const user = await User.query({ client: trx })
+        .where('id', Number.parseInt(externalId, 10))
+        .select('id')
+        .first()
+      if (user) return user.id
     }
 
-    if (options.subscriptionId) {
-      const bySub = await UserEntitlement.query({ client: trx })
-        .where('providerSubscriptionId', options.subscriptionId)
+    const lookups: Array<[string, string | null | undefined]> = [
+      ['providerSubscriptionId', options.subscriptionId],
+      ['providerOrderId', options.orderId],
+      ['providerCustomerId', payload.customer_id ?? payload.customer?.id],
+    ]
+    for (const [column, value] of lookups) {
+      if (!value) continue
+      const match = await UserEntitlement.query({ client: trx })
+        .where(column, value)
         .select('userId')
         .first()
-      if (bySub) {
-        return bySub.userId
-      }
+      if (match) return match.userId
     }
-
-    if (options.orderId) {
-      const byOrder = await UserEntitlement.query({ client: trx })
-        .where('providerOrderId', options.orderId)
-        .select('userId')
-        .first()
-      if (byOrder) {
-        return byOrder.userId
-      }
-    }
-
-    const customerId = payload.customer_id ?? payload.customer?.id
-    if (customerId) {
-      const byCustomer = await UserEntitlement.query({ client: trx })
-        .where('providerCustomerId', customerId)
-        .select('userId')
-        .first()
-      if (byCustomer) {
-        return byCustomer.userId
-      }
-    }
-
     return null
   }
 
   #parseEventTimestamp(raw: string | undefined): DateTime | null {
-    if (!raw) {
-      return null
-    }
-
+    if (!raw) return null
     const parsed = DateTime.fromISO(raw, { zone: 'utc' })
     return parsed.isValid ? parsed : null
   }
@@ -325,23 +287,48 @@ export default class BillingEntitlementSyncService {
     existing: UserEntitlement | null,
     eventTimestamp: DateTime | null
   ): boolean {
-    if (!eventTimestamp || !existing?.lastWebhookEventAt) {
-      return false
-    }
-
-    return eventTimestamp < existing.lastWebhookEventAt
+    return Boolean(
+      eventTimestamp && existing?.lastWebhookEventAt && eventTimestamp < existing.lastWebhookEventAt
+    )
   }
 
   #advanceLastWebhookEventAt(entitlement: UserEntitlement, eventTimestamp: DateTime | null) {
-    if (!eventTimestamp) {
-      return
-    }
-
-    if (entitlement.lastWebhookEventAt && eventTimestamp <= entitlement.lastWebhookEventAt) {
-      return
-    }
-
+    if (!eventTimestamp) return
+    if (entitlement.lastWebhookEventAt && eventTimestamp <= entitlement.lastWebhookEventAt) return
     entitlement.lastWebhookEventAt = eventTimestamp
+  }
+
+  async #saveLifetimeEntitlement(
+    existing: UserEntitlement | null,
+    userId: number,
+    order: PolarOrderPayload,
+    status: EntitlementStatus,
+    eventTimestamp: DateTime | null,
+    trx: TransactionClientContract
+  ) {
+    const wasLifetime = existing?.billingKind === BillingKind.LIFETIME
+    const entitlement = existing ?? new UserEntitlement()
+    if (!existing) entitlement.useTransaction(trx)
+
+    Object.assign(entitlement, {
+      userId,
+      plan: UserPlan.PRO,
+      billingKind: BillingKind.LIFETIME,
+      status,
+      provider: billingConfig.provider,
+      providerCustomerId:
+        order.customer_id ?? order.customer?.id ?? entitlement.providerCustomerId ?? null,
+      providerOrderId: order.id,
+      currentPeriodEnd: null,
+      cancelAtPeriodEnd: false,
+    })
+
+    if (wasLifetime) {
+      this.#advanceLastWebhookEventAt(entitlement, eventTimestamp)
+    } else {
+      entitlement.lastWebhookEventAt = eventTimestamp
+    }
+    await entitlement.save()
   }
 
   async #applyOrderPaid(
@@ -396,28 +383,14 @@ export default class BillingEntitlementSyncService {
     }
 
     const wasPro = existing?.hasActivePro() ?? false
-    const wasLifetime = existing?.billingKind === BillingKind.LIFETIME
-    const entitlement = existing ?? new UserEntitlement()
-
-    if (!existing) {
-      entitlement.useTransaction(trx)
-    }
-    entitlement.userId = userId
-    entitlement.plan = UserPlan.PRO
-    entitlement.billingKind = BillingKind.LIFETIME
-    entitlement.status = EntitlementStatus.ACTIVE
-    entitlement.provider = billingConfig.provider
-    entitlement.providerCustomerId =
-      order.customer_id ?? order.customer?.id ?? entitlement.providerCustomerId ?? null
-    entitlement.providerOrderId = order.id
-    entitlement.currentPeriodEnd = null
-    entitlement.cancelAtPeriodEnd = false
-    if (wasLifetime) {
-      this.#advanceLastWebhookEventAt(entitlement, eventTimestamp)
-    } else {
-      entitlement.lastWebhookEventAt = eventTimestamp
-    }
-    await entitlement.save()
+    await this.#saveLifetimeEntitlement(
+      existing,
+      userId,
+      order,
+      EntitlementStatus.ACTIVE,
+      eventTimestamp,
+      trx
+    )
 
     if (!wasPro) {
       this.#scheduleAnalytics(trx, userId, 'plan_upgraded', {
@@ -425,7 +398,6 @@ export default class BillingEntitlementSyncService {
         event_type: 'order.paid',
       })
     }
-
     return { applied: true }
   }
 
@@ -434,9 +406,7 @@ export default class BillingEntitlementSyncService {
     eventTimestamp: DateTime | null,
     trx: TransactionClientContract
   ): Promise<PolarWebhookProcessResult> {
-    if (order.status !== 'refunded') {
-      return { applied: false, reason: 'ignored_event' }
-    }
+    if (order.status !== 'refunded') return { applied: false, reason: 'ignored_event' }
 
     const onceProductId = billingConfig.products.once
     if (order.product_id && (!onceProductId || order.product_id !== onceProductId)) {
@@ -462,14 +432,12 @@ export default class BillingEntitlementSyncService {
           event_type: 'order.refunded',
         })
       }
-
       return { applied: true }
     }
 
     if (!onceProductId || order.product_id !== onceProductId) {
       return { applied: false, reason: 'ignored_product' }
     }
-
     if (existing?.billingKind === BillingKind.LIFETIME && existing.hasActivePro()) {
       return { applied: false, reason: 'ignored_event' }
     }
@@ -494,11 +462,8 @@ export default class BillingEntitlementSyncService {
     // Preserve an active Annual subscription when an out-of-order Lifetime refund
     // arrives before order.paid, recording only providerOrderId without touching
     // the Annual stream's lastWebhookEventAt.
-    if (existing && existing.hasActivePro()) {
-      if (existing.providerOrderId === order.id) {
-        return { applied: false, reason: 'ignored_event' }
-      }
-
+    if (existing?.hasActivePro()) {
+      if (existing.providerOrderId === order.id) return { applied: false, reason: 'ignored_event' }
       existing.providerOrderId = order.id
       existing.providerCustomerId =
         order.customer_id ?? order.customer?.id ?? existing.providerCustomerId ?? null
@@ -506,38 +471,19 @@ export default class BillingEntitlementSyncService {
       return { applied: true }
     }
 
-    const wasLifetime = existing?.billingKind === BillingKind.LIFETIME
-    const entitlement = existing ?? new UserEntitlement()
-    if (!existing) {
-      entitlement.useTransaction(trx)
-    }
-    entitlement.userId = userId
-    entitlement.plan = UserPlan.PRO
-    entitlement.billingKind = BillingKind.LIFETIME
-    entitlement.status = EntitlementStatus.EXPIRED
-    entitlement.provider = billingConfig.provider
-    entitlement.providerCustomerId =
-      order.customer_id ?? order.customer?.id ?? entitlement.providerCustomerId ?? null
-    entitlement.providerOrderId = order.id
-    entitlement.currentPeriodEnd = null
-    entitlement.cancelAtPeriodEnd = false
-    if (wasLifetime) {
-      this.#advanceLastWebhookEventAt(entitlement, eventTimestamp)
-    } else {
-      entitlement.lastWebhookEventAt = eventTimestamp
-    }
-    await entitlement.save()
-
+    await this.#saveLifetimeEntitlement(
+      existing,
+      userId,
+      order,
+      EntitlementStatus.EXPIRED,
+      eventTimestamp,
+      trx
+    )
     return { applied: true }
   }
 
   async #applySubscriptionEvent(
-    eventType:
-      | 'subscription.active'
-      | 'subscription.updated'
-      | 'subscription.canceled'
-      | 'subscription.uncanceled'
-      | 'subscription.revoked',
+    eventType: PolarSubscriptionEventType,
     subscription: PolarSubscriptionPayload,
     eventTimestamp: DateTime | null,
     trx: TransactionClientContract
@@ -589,95 +535,56 @@ export default class BillingEntitlementSyncService {
 
     const wasPro = existing?.hasActivePro() ?? false
     const entitlement = existing ?? new UserEntitlement()
-
     const parsedPeriodEnd = subscription.current_period_end
       ? DateTime.fromISO(subscription.current_period_end)
       : null
-    const nextPeriodEnd =
-      parsedPeriodEnd && parsedPeriodEnd.isValid
-        ? parsedPeriodEnd
-        : (entitlement.currentPeriodEnd ?? null)
-
-    const nextStatus = this.#resolveSubscriptionStatus(eventType, subscription.status, entitlement)
-    const nextCancelAtPeriodEnd =
-      eventType === 'subscription.canceled'
-        ? true
-        : eventType === 'subscription.revoked' || eventType === 'subscription.uncanceled'
-          ? false
-          : Boolean(subscription.cancel_at_period_end)
 
     entitlement.useTransaction(trx)
-    entitlement.userId = userId
-    entitlement.plan = UserPlan.PRO
-    entitlement.billingKind = BillingKind.ANNUAL
-    entitlement.status = nextStatus
-    entitlement.provider = billingConfig.provider
-    entitlement.providerCustomerId =
-      subscription.customer_id ??
-      subscription.customer?.id ??
-      entitlement.providerCustomerId ??
-      null
-    entitlement.providerSubscriptionId = subscription.id
-    entitlement.currentPeriodEnd = nextPeriodEnd
-    entitlement.cancelAtPeriodEnd = nextCancelAtPeriodEnd
+    Object.assign(entitlement, {
+      userId,
+      plan: UserPlan.PRO,
+      billingKind: BillingKind.ANNUAL,
+      status: this.#resolveSubscriptionStatus(eventType, subscription.status, entitlement),
+      provider: billingConfig.provider,
+      providerCustomerId:
+        subscription.customer_id ??
+        subscription.customer?.id ??
+        entitlement.providerCustomerId ??
+        null,
+      providerSubscriptionId: subscription.id,
+      currentPeriodEnd: parsedPeriodEnd?.isValid
+        ? parsedPeriodEnd
+        : (entitlement.currentPeriodEnd ?? null),
+      cancelAtPeriodEnd:
+        eventType === 'subscription.canceled'
+          ? true
+          : eventType === 'subscription.revoked' || eventType === 'subscription.uncanceled'
+            ? false
+            : Boolean(subscription.cancel_at_period_end),
+    })
     this.#advanceLastWebhookEventAt(entitlement, eventTimestamp)
     await entitlement.save()
 
     const isNowPro = entitlement.hasActivePro()
-    if (!wasPro && isNowPro) {
-      this.#scheduleAnalytics(trx, userId, 'plan_upgraded', {
-        billing_kind: BillingKindSlug[BillingKind.ANNUAL],
-        event_type: eventType,
-      })
-    } else if (wasPro && !isNowPro) {
-      this.#scheduleAnalytics(trx, userId, 'plan_revoked', {
+    if (wasPro !== isNowPro) {
+      this.#scheduleAnalytics(trx, userId, isNowPro ? 'plan_upgraded' : 'plan_revoked', {
         billing_kind: BillingKindSlug[BillingKind.ANNUAL],
         event_type: eventType,
       })
     }
-
     return { applied: true }
   }
 
   #resolveSubscriptionStatus(
-    eventType:
-      | 'subscription.active'
-      | 'subscription.updated'
-      | 'subscription.canceled'
-      | 'subscription.uncanceled'
-      | 'subscription.revoked',
+    eventType: PolarSubscriptionEventType,
     remoteStatus: string | null | undefined,
     existing: UserEntitlement
   ): EntitlementStatus {
-    if (eventType === 'subscription.active' || eventType === 'subscription.uncanceled') {
-      return EntitlementStatus.ACTIVE
-    }
-
-    if (eventType === 'subscription.canceled') {
-      return EntitlementStatus.CANCELED
-    }
-
-    if (eventType === 'subscription.revoked') {
-      return EntitlementStatus.EXPIRED
-    }
-
-    if (remoteStatus === 'active' || remoteStatus === 'trialing') {
-      return EntitlementStatus.ACTIVE
-    }
-
-    if (remoteStatus === 'canceled') {
-      return EntitlementStatus.CANCELED
-    }
-
-    if (
-      remoteStatus === 'revoked' ||
-      remoteStatus === 'unpaid' ||
-      remoteStatus === 'incomplete_expired'
-    ) {
-      return EntitlementStatus.EXPIRED
-    }
-
-    return existing.$isPersisted ? existing.status : EntitlementStatus.EXPIRED
+    return (
+      SUBSCRIPTION_EVENT_STATUS[eventType] ??
+      (remoteStatus ? REMOTE_SUBSCRIPTION_STATUS[remoteStatus] : undefined) ??
+      (existing.$isPersisted ? existing.status : EntitlementStatus.EXPIRED)
+    )
   }
 
   #scheduleAnalytics(
@@ -689,18 +596,10 @@ export default class BillingEntitlementSyncService {
     trx.after('commit', async () => {
       try {
         const posthog = await app.container.make('posthog')
-        if (!posthog) {
-          return
-        }
-
-        posthog.capture({
+        posthog?.capture({
           distinctId: String(userId),
           event,
-          properties: {
-            app: 'fanzines',
-            surface: 'server',
-            ...properties,
-          },
+          properties: { app: 'fanzines', surface: 'server', ...properties },
         })
       } catch (error) {
         logger.error({ err: error, event, userId }, 'failed to capture billing analytics event')
