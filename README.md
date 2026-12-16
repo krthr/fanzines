@@ -225,11 +225,18 @@ npm run e2e
 
 The runner copies app sources to a temporary directory, builds the client and SSR bundles without HMR, migrates fresh SQLite and starts Adonis on IPv4 loopback with a random port, temporary key, memory sessions and local file storage. It excludes dotenv files and live integration settings. Each invocation owns its server, database and output directory. Japa and its OAuth fake still run separately with `npm test`.
 
+- `npm run e2e -- oauth` signs in through the app and Emulate's local Google account chooser in Chromium. It checks the callback and dashboard, rejects an unverified address and a missing state cookie, and restores four independent sessions. No Google credentials are needed.
 - `npm run e2e -- matrix` inserts and undoes a shape in Chromium, Firefox and WebKit at 390×844, 667×320, 768×1024 and 1440×900.
 - `npm run e2e -- touch` taps the controls in fresh Playwright contexts on the three smaller profiles. The e2e web engine only sets the viewport. Firefox supports touch but omits mobile layout emulation. These are desktop browser engines, without physical device or Safari coverage.
 - `npm run e2e -- agent` asks ChatGPT to add a circle on Chromium desktop and visually verify it. Only this suite sends synthetic screen content and screenshots to ChatGPT. Replay is disabled. A successful action must report positive model and action counts. A 401 requires repeating the login command.
 
 The command prints the run directory under `.e2e/`. Inspect `matrix/` and `agent/` for `report.json`, `summary.md` and per-attempt screenshots, WebM recordings and Markdown traces under `results/`. Keep recordings and browser state private. Delete old run directories when finished.
+
+#### Reusing the Google sessions
+
+Only the temporary app gets the test Ally config and persona seeder. Emulate registers the exact loopback callback and serves authorization, token exchange and user info. There is no switch in the deployed app. After signup, the seeder grants complimentary lifetime Pro, fills the Free limit of ten drafts for the quota account, and assigns the administrator role. The Free account stays empty.
+
+Within the OAuth stage of `scripts/e2e.ts`, use `await using page = await sessions.open(browser, 'pro')` with `free`, `pro`, `quota` or `admin`. Each call opens a fresh context and verifies the dashboard identity. State stays in memory and expires with the run. The runner saves a screenshot for each restored persona in the run directory.
 
 ## Project Structure
 

@@ -7,11 +7,12 @@ import { tmpdir } from 'node:os'
 import { join, resolve } from 'node:path'
 import string from '@adonisjs/core/helpers/string'
 import { chromium, firefox, webkit } from 'playwright'
+import { startGoogle, GoogleSessions } from '../tests/helpers/e2e_google.ts'
 import { browsers, profiles } from '../tests/helpers/e2e_profiles.ts'
 
 const mode = process.argv[2] ?? 'all'
-if (!['all', 'matrix', 'agent', 'touch'].includes(mode))
-  throw new Error('Expected matrix, agent or touch')
+if (!['all', 'matrix', 'agent', 'touch', 'oauth'].includes(mode))
+  throw new Error('Expected matrix, agent, touch or oauth')
 const host = '127.0.0.1'
 const root = mkdtempSync(join(tmpdir(), 'fanzines-'))
 const output = resolve('.e2e', string.uuid())
@@ -98,7 +99,12 @@ try {
   const address = port.address()
   if (!address || typeof address === 'string') throw new Error('Missing local port')
   const url = `http://${host}:${address.port}`
+  await using google = await startGoogle(url)
+  const emulator = google.address()
+  if (!emulator || typeof emulator === 'string') throw new Error('Missing emulator port')
+  cpSync('tests/helpers/e2e_ally.ts', join(root, 'config/ally.ts'))
   const env = {
+    EMULATE_PORT: String(emulator.port),
     ...local,
     NODE_ENV: 'test',
     APP_ENV: 'test',
@@ -134,6 +140,17 @@ try {
   if (ready?.environment !== 'web' || ready.port !== address.port)
     throw new Error('Unexpected app startup')
   console.log('App', url)
+  if (mode === 'all' || mode === 'oauth') {
+    const sessions = new GoogleSessions(url, emulator.port)
+    await using browser = await chromium.launch({ env: browserEnv })
+    await sessions.signUp(browser)
+    cpSync('tests/helpers', join(root, 'tests/helpers'), { recursive: true })
+    cpSync('tests/helpers/e2e_persona_seeder.ts', join(root, 'database/seeders/personas.ts'))
+    await processes.check(
+      processes.start('ace.js', ['db:seed', '--files=database/seeders/personas.ts'], env)
+    )
+    await sessions.verify(browser, output)
+  }
   if (mode === 'all' || mode === 'touch') {
     for (const name of browsers) {
       await using browser = await { chromium, firefox, webkit }[name].launch({ env: browserEnv })

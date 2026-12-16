@@ -16,3 +16,7 @@ compose.yaml
 compose.yml
 
 .e2e
+e2e.config.ts
+scripts/e2e.ts
+tests/e2e
+tests/helpers/e2e_*.ts
