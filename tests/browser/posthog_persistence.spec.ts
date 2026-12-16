@@ -1,4 +1,5 @@
 import { test } from '@japa/runner'
+import app from '@adonisjs/core/services/app'
 import testUtils from '@adonisjs/core/services/test_utils'
 import { UserFactory } from '#database/factories/user_factory'
 import { useFakeGoogleOAuth } from '#tests/helpers/fake_google_oauth'
@@ -9,6 +10,50 @@ test.group('PostHog persistence', (group) => {
   group.each.setup(({ context }) =>
     context.browserContext.initiateSession({ domain: process.env.HOST })
   )
+
+  test('requests a person profile for guest pageviews without identifying an account', async ({
+    visit,
+    route,
+    browserContext,
+    assert,
+  }) => {
+    const { received } = await captureBrowserAnalytics(browserContext)
+    await visit(route('localized.home', { locale: 'en' }))
+    const guest = await received('$pageview')
+    assert.isFalse(guest.$is_identified)
+    assert.isTrue(guest.$process_person_profile)
+  })
+
+  test('sends session recordings through the analytics proxy when replay is enabled', async ({
+    visit,
+    route,
+    browserContext,
+    assert,
+  }) => {
+    await captureBrowserAnalytics(browserContext)
+    await browserContext.route('**/ingest/array/*/config*', (request) =>
+      request.fulfill({ json: { sessionRecording: { endpoint: '/s/' } } })
+    )
+    await browserContext.route('**/ingest/static/**/lazy-recorder.js*', (request) =>
+      request.fulfill({ path: app.makePath('node_modules/posthog-js/dist/lazy-recorder.js') })
+    )
+    const snapshot = browserContext.waitForEvent('response', {
+      predicate(response) {
+        if (new URL(response.url()).pathname !== '/ingest/s/') return false
+        const event = response.request().postDataJSON()
+        // The SDK can send viewport metadata before the first full DOM snapshot.
+        return (
+          event.event === '$snapshot' &&
+          event.properties.$snapshot_data.some((entry: { type: number }) => entry.type === 2)
+        )
+      },
+      timeout: 15000,
+    })
+    const page = await visit(route('localized.home', { locale: 'en' }))
+    await page.getByRole('link', { name: 'Log in', exact: true }).first().hover()
+    const response = await snapshot
+    assert.isTrue(response.ok())
+  })
 
   test('keeps the anonymous ID in local storage and a cookie across reloads', async ({
     visit,

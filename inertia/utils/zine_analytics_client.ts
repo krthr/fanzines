@@ -100,6 +100,7 @@ export function initZineAnalytics(config?: PostHogClientConfig) {
           ? { opt_out_useragent_filter: true, request_batching: false, capture_pageleave: false }
           : {}),
         autocapture: false,
+        person_profiles: 'always',
         capture_pageview: 'history_change',
         mask_personal_data_properties: true,
         custom_personal_data_properties: ['q'],
@@ -108,7 +109,20 @@ export function initZineAnalytics(config?: PostHogClientConfig) {
           posthogClient = posthog
           syncZineAnalyticsUser(pendingUserId)
         },
-        disable_session_recording: true,
+        disable_session_recording: false,
+        session_recording: {
+          maskAllInputs: true,
+          maskTextSelector: '*',
+          // The repeated paper texture alone can exceed the proxy's 2 MiB limit.
+          blockSelector:
+            'img, canvas, input[type="file"], script[data-page], .directory, .hz-grain',
+          // Draft titles and share links can also appear outside text nodes.
+          maskAttributeFn(name, value, element) {
+            if (name === 'href' && element?.getAttribute('rel') !== 'stylesheet') return ''
+            if (['title', 'aria-label', 'alt', 'content'].includes(name)) return ''
+            return value
+          },
+        },
         disable_surveys: true,
         disable_product_tours: true,
         disable_conversations: true,
