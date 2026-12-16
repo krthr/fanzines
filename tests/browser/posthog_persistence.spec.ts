@@ -1,4 +1,5 @@
 import { test } from '@japa/runner'
+import app from '@adonisjs/core/services/app'
 import testUtils from '@adonisjs/core/services/test_utils'
 import { UserFactory } from '#database/factories/user_factory'
 import { useFakeGoogleOAuth } from '#tests/helpers/fake_google_oauth'
@@ -9,6 +10,97 @@ test.group('PostHog persistence', (group) => {
   group.each.setup(({ context }) =>
     context.browserContext.initiateSession({ domain: process.env.HOST })
   )
+
+  test('requests a person profile for guest pageviews without identifying an account', async ({
+    visit,
+    route,
+    browserContext,
+    assert,
+  }) => {
+    const { received } = await captureBrowserAnalytics(browserContext)
+    await visit(route('localized.home', { locale: 'en' }))
+    const guest = await received('$pageview')
+    assert.isFalse(guest.$is_identified)
+    assert.isTrue(guest.$process_person_profile)
+  })
+
+  test('captures editor clicks for heatmaps', async ({ visit, route, browserContext, assert }) => {
+    const { received } = await captureBrowserAnalytics(browserContext)
+    await browserContext.route('**/ingest/array/*/config*', (request) => {
+      const origin = new URL(request.request().url()).origin
+      return request.fulfill({
+        json: {
+          heatmaps: {
+            captureMode: 'url_allowlist',
+            urlAllowlist: [`${origin}/*/editor`, `${origin}/editor`],
+          },
+        },
+      })
+    })
+    const page = await visit(route('localized.editor', { locale: 'en' }))
+    await received('$pageview')
+    await page.getByTestId('editor-file-menu').click()
+    const heatmap = await received('$$heatmap')
+    const data = heatmap.$heatmap_data as Record<string, { type: string; x: number; y: number }[]>
+    const click = data[page.url()].find((point) => point.type === 'click')
+    assert.isNumber(click?.x)
+    assert.isNumber(click?.y)
+  })
+
+  test('keeps element text and attributes out of editor click events', async ({
+    visit,
+    route,
+    browserContext,
+    assert,
+  }) => {
+    const { received } = await captureBrowserAnalytics(browserContext)
+    await browserContext.route('**/ingest/array/*/config*', (request) =>
+      request.fulfill({ json: { autocapture_opt_out: false } })
+    )
+    const page = await visit(route('editor'))
+    await received('$pageview')
+    await page.getByTestId('editor-file-menu').click()
+    const click = await received('$autocapture')
+    assert.equal(click.$event_type, 'click')
+    const elements = click.$elements as Record<string, unknown>[]
+    assert.isNotEmpty(elements)
+    for (const element of elements) {
+      assert.isString(element.tag_name)
+      assert.notProperty(element, '$el_text')
+      assert.isFalse(Object.keys(element).some((key) => key.startsWith('attr__')))
+    }
+  })
+
+  test('sends session recordings through the analytics proxy when replay is enabled', async ({
+    visit,
+    route,
+    browserContext,
+    assert,
+  }) => {
+    await captureBrowserAnalytics(browserContext)
+    await browserContext.route('**/ingest/array/*/config*', (request) =>
+      request.fulfill({ json: { sessionRecording: { endpoint: '/s/' } } })
+    )
+    await browserContext.route('**/ingest/static/**/lazy-recorder.js*', (request) =>
+      request.fulfill({ path: app.makePath('node_modules/posthog-js/dist/lazy-recorder.js') })
+    )
+    const snapshot = browserContext.waitForEvent('response', {
+      predicate(response) {
+        if (new URL(response.url()).pathname !== '/ingest/s/') return false
+        const event = response.request().postDataJSON()
+        // The SDK can send viewport metadata before the first full DOM snapshot.
+        return (
+          event.event === '$snapshot' &&
+          event.properties.$snapshot_data.some((entry: { type: number }) => entry.type === 2)
+        )
+      },
+      timeout: 15000,
+    })
+    const page = await visit(route('localized.home', { locale: 'en' }))
+    await page.getByRole('link', { name: 'Log in', exact: true }).first().hover()
+    const response = await snapshot
+    assert.isTrue(response.ok())
+  })
 
   test('keeps the anonymous ID in local storage and a cookie across reloads', async ({
     visit,

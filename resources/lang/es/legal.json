@@ -15,7 +15,7 @@
       "description": "Cómo trata Fanzines tus borradores locales, archivos en la nube, enlaces publicados, acceso con Google, datos de uso y pagos de Pro.",
       "imageAlt": "Política de privacidad de Fanzines"
     },
-    "tag": "Actualizada · 15 de diciembre de 2026",
+    "tag": "Actualizada · 16 de diciembre de 2026",
     "title": "Política de\nprivacidad.",
     "lede": "Puedes crear y exportar un fanzine sin cuenta. Aquí te contamos qué se queda en tu dispositivo, qué guardamos en la nube y qué pueden ver tus lectores.",
     "summaryTitle": "En resumen",
@@ -65,7 +65,7 @@
         "title": "Analítica, errores y servicios de terceros",
         "p1": "Usamos estos servicios para operar Fanzines, gestionar pagos y detectar problemas.",
         "items": {
-          "posthog": "Cuando está activo, PostHog recibe visitas, datos del dispositivo y navegador y eventos como exportaciones, guardados en la nube, publicaciones, accesos e inicios de compra. Los errores, registros y trazas nos ayudan a corregir fallos. Usamos un identificador interno si inicias sesión. PostHog guarda identificadores en una cookie y en el almacenamiento local para reconocer este navegador en futuras visitas. La grabación de sesiones y la captura automática de clics están desactivadas. Si envías el formulario de /support, también enviamos a PostHog Support tu mensaje, el tema elegido, el idioma, tu correo, tu nombre si lo indicas y tu identificador interno de cuenta si iniciaste sesión para hacer seguimiento y responderte por correo.",
+          "posthog": "Cuando está activo, PostHog recibe visitas, datos del dispositivo y navegador y eventos como exportaciones, guardados en la nube, publicaciones, accesos e inicios de compra. Los errores, registros y trazas nos ayudan a corregir fallos. Usamos un identificador interno si inicias sesión. PostHog guarda identificadores en una cookie y en el almacenamiento local para reconocer este navegador en futuras visitas. PostHog crea perfiles de analítica incluso si no inicias sesión. Para ayudarnos a detectar problemas, puede grabar los cambios de página, los clics y el desplazamiento para reproducir la sesión. En las grabaciones ocultamos el texto de las páginas y los datos de los formularios y excluimos las imágenes y el lienzo de dibujo. En el editor público, PostHog también registra los clics y los movimientos del puntero para mostrarnos qué zonas se usan más. Si envías el formulario de /support, también enviamos a PostHog Support tu mensaje, el tema elegido, el idioma, tu correo, tu nombre si lo indicas y tu identificador interno de cuenta si iniciaste sesión para hacer seguimiento y responderte por correo.",
           "google": "Google verifica tu identidad cuando eliges «Continuar con Google».",
           "fonts": "Tu navegador puede solicitar fuentes a Google Fonts al mostrar plantillas o fanzines.",
           "polar": "Para contratar Pro enviamos a Polar tu identificador de cuenta, correo, nombre si está disponible, idioma, plan, precio y moneda. Cuando los precios regionales están activos, usamos el país que estima Cloudflare para fijar el precio. Si disponemos de tu dirección IP, la enviamos a Polar para que complete el país de facturación. Polar gestiona pagos y facturas. Para gestionar el acceso guardamos identificadores de cliente, pedido o suscripción, eventos de facturación, estado del plan y fechas de renovación o vencimiento.",
