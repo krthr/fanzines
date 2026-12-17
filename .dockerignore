@@ -17,6 +17,8 @@ compose.yml
 
 .e2e
 e2e.config.ts
-scripts/e2e.ts
+scripts/e2e*.ts
+tests/unit/e2e_*.spec.ts
+tests/browser/e2e_*.spec.ts
 tests/e2e
 tests/helpers/e2e_*.ts

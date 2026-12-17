@@ -4,6 +4,8 @@ import { test } from '@e2e-dev/web'
 import vine from '@vinejs/vine'
 import { exploreKeyboard } from '../helpers/e2e_keyboard.ts'
 import { expect, isAgentError } from 'e2e'
+import { editor, locale, prefix, saved } from '../helpers/e2e_locale.ts'
+import { previewRoute } from '../helpers/e2e_preview.ts'
 import { missions } from '../helpers/e2e_missions.ts'
 
 const observation = vine.create({
@@ -19,26 +21,38 @@ const observation = vine.create({
 })
 
 // flow-allow testing.md: e2e provides the live model and masked visual evidence outside Japa.
-for (const mission of missions) {
+for (const original of missions) {
+  const mission = process.env.FANZINES_LOCALE
+    ? {
+        ...original,
+        locale,
+        path:
+          prefix + original.path.replace(/^\/(en|fr|pt-br)(?=\/|$)/, '').replace(/^\/$/, '') || '/',
+      }
+    : original
   test('Explore ' + mission.name, { timeout: 240000 }, async ({ agent, app, browser, screen }) => {
-    await browser.route('**/*', (route) =>
-      new URL(route.request.url).origin === process.env.FANZINES_URL
-        ? route.continue()
-        : route.abort()
-    )
+    const origin = process.env.FANZINES_URL!
+    await browser.route('**/*', (route) => {
+      if (process.env.FANZINES_PREVIEW) return previewRoute(route, origin, mission.path)
+      return new URL(route.request.url).origin === origin ? route.continue() : route.abort()
+    })
     const steps: string[] = []
     if (mission.name === 'returning') {
-      await app.open('/en/editor')
-      await screen.getByRole('button', { name: 'Text', exact: true }).click()
-      await screen.getByLabel('Edit the zine text', { exact: true }).fill('Tides')
-      await expect(screen.getByText('Saved in this browser', { exact: true })).toBeVisible()
-      steps.push('Create an English cover with the text Tides and wait for local save')
+      await app.open(prefix + '/editor')
+      await screen.getByRole('button', { name: editor.topbar.addText, exact: true }).click()
+      await screen.getByLabel(editor.canvas.editText, { exact: true }).fill('Tides')
+      await expect(screen.getByText(saved, { exact: true })).toBeVisible()
+      steps.push('Create a cover with the text Tides and wait for local save')
     }
     await app.open(mission.path)
     steps.push('Open ' + mission.path)
     if (mission.name === 'photographer') {
       await screen.getByTestId('image-file-input').setInputFiles('tests/fixtures/blue-600x300.png')
-      await expect(screen.getByText('Salvo neste navegador', { exact: true })).toBeVisible()
+      await expect(
+        screen.getByText(process.env.FANZINES_LOCALE ? saved : 'Salvo neste navegador', {
+          exact: true,
+        })
+      ).toBeVisible()
       steps.push('Import tests/fixtures/blue-600x300.png')
     }
     const before = await app.screenshot('start')
