@@ -239,4 +239,23 @@ test.group('Unbranded public reader perk', (group) => {
 
     assert.deepEqual(leaked, [])
   })
+
+  test('falls back to the default locale when a publication stores an inherited object property name as locale', async ({
+    assert,
+  }) => {
+    const { publication } = await setupPublishedZine({ title: 'Prototype Locale Issue' })
+    await publication.merge({ locale: 'toString' }).save()
+
+    const res = await fetch(
+      `${baseOrigin}${urlFor('published_zines.show', { publicId: publication.publicId })}`,
+      { headers: { Accept: 'text/html' } }
+    )
+
+    assert.equal(res.status, 200)
+    const html = await res.text()
+    const page = extractInertiaPageFromHtml<PublishedZineReaderTestProps & { locale: string }>(html)
+    assert.equal(page.props.locale, 'es')
+    assert.include(html, '/images/og-fanzines.png')
+    assert.notInclude(html, 'og-fanzines-toString')
+  })
 })

@@ -83,7 +83,7 @@ export function useFanzineFile() {
     useZineStore()
   const { mode, isPdfReadyOpen, isTemplatesModalOpen } = useZineEditorView()
   const { forgetLayouts } = usePageLayouts()
-  const { offerUndo, clearUndo } = useReplaceUndo()
+  const { offerUndo } = useReplaceUndo()
   const { t, locale } = useI18n()
   const toast = useZineToast()
   const { trackZineEvent, trackZineException } = useZineAnalytics()
@@ -292,7 +292,6 @@ export function useFanzineFile() {
     openFanzineFile,
     confirmPendingImport,
     cancelPendingImport,
-    forgetFileImportUndo: clearUndo,
     extractFanzineFile: (files: readonly File[]): File | null =>
       files.find((file) => isFanzineFile(file)) ?? null,
   }

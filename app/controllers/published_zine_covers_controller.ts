@@ -21,14 +21,13 @@ export default class PublishedZineCoversController {
 
     const image = new ZineImage(publication.coverKey)
     const versionMatch = String(request.input('v', '')) === image.cacheToken()
-    return image.serveCover(
+    return image.servePublishedCover(
       response,
       publication.isPubliclyReadable()
         ? versionMatch
           ? 'public, max-age=31536000, immutable'
           : 'public, max-age=300, stale-while-revalidate=3600'
-        : 'private, no-store',
-      true
+        : 'private, no-store'
     )
   }
 }

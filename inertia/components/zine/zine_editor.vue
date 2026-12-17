@@ -46,7 +46,11 @@ import { getSocialSlideSize } from '~/utils/export_social'
 import { PANEL_SIZE_LABEL, READING_SPREADS } from '~/utils/zine_layout'
 import { useDesignHistory } from '~/composables/use_design_history'
 import { useZineToast } from '~/composables/use_zine_toast'
-import { retainSnapshotObjectUrls, useZineStore } from '~/composables/use_zine_store'
+import {
+  clearActiveReplaceUndo,
+  retainSnapshotObjectUrls,
+  useZineStore,
+} from '~/composables/use_zine_store'
 import { useZineAnalytics, useEditorMilestones } from '~/composables/use_zine_analytics'
 import { useZineImageImport, type ImageInputMethod } from '~/composables/use_zine_image_import'
 import { useZineDragState } from '~/composables/use_zine_drag_state'
@@ -152,7 +156,6 @@ const {
   requestTemplate,
   confirmPendingTemplate,
   cancelPendingTemplate,
-  forgetTemplateUndo,
 } = useZineTemplates()
 const {
   isExportingFile,
@@ -162,7 +165,6 @@ const {
   openFanzineFile,
   confirmPendingImport,
   cancelPendingImport,
-  forgetFileImportUndo,
   extractFanzineFile,
 } = useFanzineFile()
 const {
@@ -798,8 +800,7 @@ function startNewFanzine() {
   const snapshot = captureSnapshot()
   const { previewGuides } = state.value
   const release = retainSnapshotObjectUrls(snapshot)
-  forgetTemplateUndo()
-  forgetFileImportUndo()
+  clearActiveReplaceUndo()
   resetZine()
   discarded.value = { snapshot, previewGuides, release }
   introDismissed.value = false
@@ -1052,9 +1053,8 @@ onBeforeUnmount(() => {
   window.removeEventListener('drop', preventDefaultFileDrop)
   document.removeEventListener('visibilitychange', handleVisibilityChange)
   cancelPendingTemplate()
-  forgetTemplateUndo()
   cancelPendingImport()
-  forgetFileImportUndo()
+  clearActiveReplaceUndo()
   resetDrag()
   resetSession()
 })

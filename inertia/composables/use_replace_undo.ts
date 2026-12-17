@@ -73,5 +73,5 @@ export function useReplaceUndo() {
     setActiveReplaceUndoCleanup(clearUndo)
   }
 
-  return { offerUndo, clearUndo }
+  return { offerUndo }
 }

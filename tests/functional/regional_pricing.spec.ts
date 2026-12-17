@@ -1,4 +1,4 @@
-import { mkdtempDisposable, writeFile } from 'node:fs/promises'
+import { mkdtempDisposable, stat, utimes, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { pathToFileURL } from 'node:url'
@@ -232,5 +232,57 @@ test.group('Regional Pro prices', (group) => {
       await refreshed.text()
     )
     assert.equal(updated.props.prices.annual.formatted, '$9.25')
+  })
+
+  test('re-reads a live catalog edit even when file size and mtime stay identical', async ({
+    assert,
+    swap,
+  }) => {
+    // flow-allow testing.md: use a disposable directory for live edits without changing the app catalog or installing a filesystem plugin
+    await using directory = await mkdtempDisposable(join(tmpdir(), 'pro-pricing-'))
+    billingConfig.pricingFile = pathToFileURL(join(directory.path, 'pro.json'))
+    const fallback = { currency: 'USD', annual: 925, once: 2900 }
+    const initialCatalog = JSON.stringify({
+      default: fallback,
+      markets: [{ countries: ['CA'], currency: 'USD', annual: 700, once: 2100 }],
+    })
+    const updatedCatalog = JSON.stringify({
+      default: fallback,
+      markets: [{ countries: ['CA'], currency: 'USD', annual: 800, once: 2100 }],
+    })
+    assert.equal(initialCatalog.length, updatedCatalog.length)
+
+    await writeFile(billingConfig.pricingFile, initialCatalog)
+    const initialStat = await stat(billingConfig.pricingFile)
+
+    // Replace the external Polar checkout API.
+    swap(PolarGatewayService, new FakePolarGatewayService())
+    const { headers } = await signInTestUser(baseOrigin, 'same-mtime@example.com')
+    const visitor = { 'Cookie': headers.Cookie, 'CF-IPCountry': 'CA' }
+    const proUrl = baseOrigin + urlFor('localized.pro_pages.show', { locale: 'en' })
+    const initial = await fetch(proUrl, { headers: visitor })
+    const { props } = extractInertiaPageFromHtml<{ prices: { annual: { raw: ProPrice } } }>(
+      await initial.text()
+    )
+    assert.deepEqual(props.prices.annual.raw, { currency: 'USD', amount: 700 })
+
+    await writeFile(billingConfig.pricingFile, updatedCatalog)
+    await utimes(billingConfig.pricingFile, initialStat.atime, initialStat.mtime)
+
+    const checkout = urlFor.post('localized.billing_checkouts.store', { locale: 'en' })
+    const response = await fetch(baseOrigin + checkout.url, {
+      method: 'POST',
+      headers: { ...headers, ...visitor, 'Content-Type': 'application/json', 'Referer': proUrl },
+      body: JSON.stringify({ plan: 'annual', expectedPrice: props.prices.annual.raw }),
+      redirect: 'manual',
+    })
+    assert.equal(response.status, 302)
+    assert.equal(new URL(response.headers.get('location')!, baseOrigin).href, proUrl)
+
+    const refreshed = await fetch(proUrl, { headers: visitor })
+    const updated = extractInertiaPageFromHtml<{ prices: { annual: { formatted: string } } }>(
+      await refreshed.text()
+    )
+    assert.equal(updated.props.prices.annual.formatted, '$8')
   })
 })

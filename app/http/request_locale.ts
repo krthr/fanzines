@@ -8,7 +8,7 @@ export default class RequestLocale {
   readonly code: AppLocale
 
   constructor(raw?: string | null) {
-    this.code = raw && raw in LOCALE_BY_CODE ? (raw as AppLocale) : DEFAULT_LOCALE
+    this.code = raw && Object.hasOwn(LOCALE_BY_CODE, raw) ? (raw as AppLocale) : DEFAULT_LOCALE
   }
 
   static fromContext(ctx: Partial<HttpContext>): RequestLocale {
@@ -16,7 +16,7 @@ export default class RequestLocale {
   }
 
   static fromOptional(raw?: string | null): RequestLocale | null {
-    return raw && raw in LOCALE_BY_CODE ? new RequestLocale(raw) : null
+    return raw && Object.hasOwn(LOCALE_BY_CODE, raw) ? new RequestLocale(raw) : null
   }
 
   meta() {

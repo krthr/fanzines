@@ -41,7 +41,7 @@ export function useZineTemplates() {
   const { elementCount, hasDraft, captureSnapshot, replaceZine } = useZineStore()
   const { buildLayout, fitTextHeights, refitTextHeightsAfterFontLoad, forgetLayouts } =
     usePageLayouts()
-  const { offerUndo, clearUndo } = useReplaceUndo()
+  const { offerUndo } = useReplaceUndo()
   const { t } = useI18n()
   const { pageShortLabel } = useZinePageLabels()
   const { trackZineEvent } = useZineAnalytics()
@@ -133,6 +133,5 @@ export function useZineTemplates() {
     confirmPendingTemplate,
     cancelPendingTemplate,
     applyTemplate,
-    forgetTemplateUndo: clearUndo,
   }
 }

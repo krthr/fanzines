@@ -20,12 +20,11 @@ export default class PublishedZineOgImagesController {
 
     const image = new ZineImage(publication.ogImageKey)
     const versionMatch = String(request.input('v', '')) === image.cacheToken()
-    return image.serveCover(
+    return image.servePublishedCover(
       response,
       versionMatch
         ? 'public, max-age=31536000, immutable'
-        : 'public, max-age=300, stale-while-revalidate=86400',
-      true
+        : 'public, max-age=300, stale-while-revalidate=86400'
     )
   }
 }

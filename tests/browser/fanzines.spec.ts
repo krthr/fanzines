@@ -47,9 +47,10 @@ test.group('Fanzines landing and locale switching', () => {
         warnings.push(`[${target}] (pageerror) ${err.message}`)
       })
       await page.goto(target, { waitUntil: 'load' })
-      await page.locator('h1, [data-testid="active-page"], form').first().waitFor({
-        state: 'visible',
-      })
+      await page.waitForFunction('Boolean(document.getElementById("app")?.__vue_app__)')
+      if (target.endsWith('/editor')) {
+        await page.getByTestId('active-page').waitFor({ state: 'visible' })
+      }
       await page.close()
     }
 

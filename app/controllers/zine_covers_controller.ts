@@ -13,6 +13,9 @@ export default class ZineCoversController {
       return response.status(404)
     }
 
-    return new ZineImage(zine.coverKey).serveCover(response, 'private, max-age=31536000, immutable')
+    return new ZineImage(zine.coverKey).servePrivateCover(
+      response,
+      'private, max-age=31536000, immutable'
+    )
   }
 }

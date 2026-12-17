@@ -6,7 +6,6 @@ export function useFloatingMenu(options: {
   getTrigger?: () => HTMLElement | null
   updatePosition: () => void
   onOpen?: () => void
-  onClose?: () => void
 }) {
   const open = ref(false)
   const getTrigger = () => options.getTrigger?.() ?? options.triggerRef.value
@@ -58,7 +57,6 @@ export function useFloatingMenu(options: {
 
     if (!isOpen) {
       detachWindowListeners()
-      options.onClose?.()
       return
     }
 

@@ -112,13 +112,15 @@ export default class ZineImage {
     return this.serve(response, localCacheControl)
   }
 
-  async serveCover(
-    response: HttpContext['response'],
-    localCacheControl: string,
-    crossOrigin = false
-  ) {
+  async servePrivateCover(response: HttpContext['response'], localCacheControl: string) {
     response.header('X-Content-Type-Options', 'nosniff')
-    response.header('Cross-Origin-Resource-Policy', crossOrigin ? 'cross-origin' : 'same-origin')
+    response.header('Cross-Origin-Resource-Policy', 'same-origin')
+    return this.serve(response, localCacheControl)
+  }
+
+  async servePublishedCover(response: HttpContext['response'], localCacheControl: string) {
+    response.header('X-Content-Type-Options', 'nosniff')
+    response.header('Cross-Origin-Resource-Policy', 'cross-origin')
     return this.serve(response, localCacheControl)
   }
 
