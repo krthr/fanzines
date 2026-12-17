@@ -274,6 +274,40 @@ Only use synthetic fixtures. Browser requests stay on the temporary app during e
 
 A successful mission run means the observation was collected. The model's reached, blocked and uncertain verdicts are informational. Setup, provider or report errors can fail the command. The full exploration run continues with the remaining missions. Keep the entire ignored `.e2e/` directory private.
 
+### Continuous browser testing
+
+**Actions → Browser journeys** uses Node 26 and the same isolated runner. CI and Flow review remain separate. A failed deterministic journey fails its job. A blocked or uncertain AI verdict is a usability observation. Missing credentials, broken setup, absent reports and failed model calls fail the observation job.
+
+| Trigger (UTC) | Coverage |
+| --- | --- |
+| Every pull request | `npm run e2e -- critical` runs Chromium OAuth and session restoration, cloud recovery, publishing, exports, portable backup, editing and templates. No model login. |
+| Daily 02:17 | `npm run e2e -- nightly` runs OAuth, all eight journeys, 12 browser/viewport targets and nine touch cases. Four more jobs check the localized Chromium editor. |
+| Sunday 04:43 | Six live missions per language (24 total), Chromium, at most two jobs at once. Action replay is off. |
+| Coolify ready comment created or edited | English guest keyboard mission against the matching PR preview. |
+| Run workflow on main | Choose one row below. Other combinations fail validation. |
+
+| Scenario | Persona | Browser | Language |
+| --- | --- | --- | --- |
+| editor | guest | chromium, firefox, webkit | en, es, fr, pt-br |
+| cloud | free (also verifies cross-account isolation) | chromium | en |
+| explore | first, photographer, illustrator, teacher, returning, keyboard | chromium, firefox, webkit | en, es, fr, pt-br |
+| preview | keyboard, plus the open PR number | chromium | en, es, fr, pt-br |
+
+The editor check uses desktop. Missions retain their individual viewport profiles. To reproduce a localized check, run `FANZINES_LOCALE=fr FANZINES_ENGINE=webkit npm run e2e -- editor`. Replace editor with a mission name for local ChatGPT exploration.
+
+#### Activation and troubleshooting
+
+1. Keep the existing read-only `ADONISJS_PLUS_TOKEN` available for npm installation. Fork and Dependabot runs without registry access will fail at install. After reviewing external changes, a maintainer can run them on a trusted same-repository branch. Never give a fork secrets or execute its code with `pull_request_target`.
+2. Create the GitHub Actions environment `journey-ai` with deployment branches explicitly limited to `main`. Store `E2E_OPENAI_API_KEY` **only there**. Use a dedicated API project service account with Responses write access for `gpt-6-luna`, model limits and billing alerts. Never copy subscription tokens or a local e2e profile. The separate `journey-checks` environment needs no AI secrets. The runner passes a temporary key file to the provider configuration, outside the browser environment. The isolated server receives no provider configuration.
+3. For encrypted visual evidence, generate an age identity offline with `age-keygen -o journeys.key` outside the repository. Set the Actions variable `E2E_AGE_RECIPIENT` to its public recipient. Keep the private key with authorized reviewers only. Without a recipient visual uploads are disabled.
+4. Enable Actions and Coolify PR previews with the URL template below. Install the workflow on main and rebuild a trusted PR with the Dockerfile and Coolify's full `SOURCE_COMMIT` build secret. The preview must serve HTTP 200 on `/health` and the exact head SHA on `/preview-revision.txt`. A missing marker, stale build or redirect fails closed.
+
+Coolify updates a comment from `personal-krthr[bot]` (ID 226500372). The signal must identify this application and the exact expected link. The job checks the open, owner-authored, same-repository PR targeting main via GitHub. It derives the HTTPS host from the number, uses the default branch harness, and checks health and revision before and after the mission. Only editor and asset GETs are allowed. The guest uses synthetic data and a restricted key list. No Emulate, login, checkout, preview code checkout or browser cookies are required. If the bot changes or a comment is missed, use **Run workflow → preview** on main with the number after the deployment is ready. This repeats the same PR and deployment checks. Never supply an arbitrary URL. Confirm Chromium sandbox support on the runner if startup fails.
+
+Check the job summary, then download the three-day artifact. Treat public repository artifacts as public. Only allowlisted stage, server severity and error markers, step types, timings, counts and verdicts are published in plaintext. Estimated USD comes from e2e model steps. Missing estimates are unavailable, distinct from zero. Model token caching is independent of action replay. Inspect billing in the API project for actual charges. A failed step may have partial usage. Check `server.log` for the last startup stage and `trace.json` for the failed target. Reproduce locally for full private diagnostics.
+
+Only isolated guest screenshots marked complete and scripted guest WebM recordings are eligible for encryption. Recordings lack pixel masking, so AI recordings, all preview media, authenticated evidence, raw logs, traces, model prose, downloads and browser state stay out of artifacts. Decrypt a selected file with `age -d -i journeys.key -o frame.png editor-1.png.age`. Review suspected friction with a synthetic local rerun before filing a defect.
+
 ## Project Structure
 
 ```text

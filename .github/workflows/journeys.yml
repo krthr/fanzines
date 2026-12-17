@@ -1,0 +1,140 @@
+name: Browser journeys
+
+on:
+  pull_request:
+  issue_comment:
+    types: [created, edited]
+  schedule:
+    - cron: '17 2 * * *'
+    - cron: '43 4 * * 0'
+  workflow_dispatch:
+    inputs:
+      scenario:
+        description: Editor (guest), cloud (free/en/Chromium), explore (six personas), preview (keyboard/Chromium)
+        type: choice
+        options: [editor, cloud, explore, preview]
+        required: true
+      persona:
+        description: Persona for the selected scenario
+        type: choice
+        options: [guest, free, first, photographer, illustrator, teacher, returning, keyboard]
+        required: true
+      browser:
+        description: Browser engine
+        type: choice
+        options: [chromium, firefox, webkit]
+        required: true
+      language:
+        description: Language
+        type: choice
+        options: [en, es, fr, pt-br]
+        required: true
+      pr:
+        description: Open PR number (preview only)
+        type: string
+
+permissions:
+  contents: read
+
+jobs:
+  plan:
+    if: >-
+      github.repository == 'krthr/fanzines' &&
+      (github.event_name == 'pull_request' || github.ref == 'refs/heads/main') &&
+      (github.event_name != 'issue_comment' ||
+        (github.event.issue.pull_request && github.event.comment.user.id == 226500372 &&
+         github.event.sender.id == 226500372 && contains(github.event.comment.body, 'is ready. 🟢')))
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    permissions:
+      contents: read
+      pull-requests: read
+    outputs:
+      jobs: ${{ steps.plan.outputs.jobs }}
+      pr: ${{ steps.plan.outputs.pr }}
+      sha: ${{ steps.plan.outputs.sha }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 26
+      - id: plan
+        run: node scripts/e2e_dispatch.ts
+        env:
+          GH_TOKEN: ${{ github.token }}
+
+  journeys:
+    needs: plan
+    strategy:
+      fail-fast: false
+      max-parallel: 2
+      matrix: ${{ fromJSON(needs.plan.outputs.jobs) }}
+    name: ${{ matrix.suite }} ${{ matrix.engine }} ${{ matrix.locale }} ${{ needs.plan.outputs.pr }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 45
+    environment: ${{ matrix.ai && github.event_name != 'pull_request' && 'journey-ai' || 'journey-checks' }}
+    concurrency:
+      group: journeys-${{ github.event_name }}-${{ github.event.number || needs.plan.outputs.pr || github.ref }}-${{ matrix.suite }}-${{ matrix.engine }}-${{ matrix.locale }}
+      cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+    env:
+      SUITE: ${{ matrix.suite }}
+      FANZINES_CI: '1'
+      FANZINES_LOCALE: ${{ matrix.locale }}
+      FANZINES_ENGINE: ${{ matrix.engine }}
+      FANZINES_PREVIEW: ${{ needs.plan.outputs.pr }}
+      FANZINES_SHA: ${{ needs.plan.outputs.sha }}
+      MEDIA_RECIPIENT: ${{ vars.E2E_AGE_RECIPIENT }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 26
+          registry-url: https://plus.adonisjs.com/registry/
+          scope: '@adonisplus'
+      - name: Install dependencies
+        run: npm ci --ignore-scripts
+        env:
+          NODE_AUTH_TOKEN: ${{ secrets.ADONISJS_PLUS_TOKEN }}
+      - run: npm rebuild
+      - name: Install browser engines
+        run: |
+          if [[ "$SUITE" == nightly ]]; then
+            npx playwright install --with-deps chromium firefox webkit
+          else
+            npx playwright install --with-deps "${FANZINES_ENGINE:-chromium}"
+          fi
+          if [[ -n "$MEDIA_RECIPIENT" ]]; then sudo apt-get install -y age; fi
+      - name: Run isolated journeys or verified guest preview
+        id: run
+        timeout-minutes: 32
+        env:
+          E2E_OPENAI_API_KEY: ${{ github.event_name != 'pull_request' && matrix.ai && secrets.E2E_OPENAI_API_KEY || '' }}
+        run: npm run e2e -- "$SUITE" > "$RUNNER_TEMP/journeys.log" 2>&1
+      - name: Summarize sanitized evidence
+        if: always()
+        env:
+          OUTCOME: ${{ steps.run.outcome }}
+        run: |
+          mkdir -p "$RUNNER_TEMP/evidence"
+          echo "Infrastructure failure before reporting" > "$RUNNER_TEMP/evidence/summary.md"
+          node scripts/e2e_report.ts || {
+            cat "$RUNNER_TEMP/evidence/summary.md" >> "$GITHUB_STEP_SUMMARY"
+            exit 1
+          }
+          cat "$RUNNER_TEMP/evidence/summary.md" >> "$GITHUB_STEP_SUMMARY"
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: journeys-${{ github.run_attempt }}-${{ strategy.job-index }}-${{ matrix.suite }}-${{ matrix.locale }}
+          retention-days: 3
+          if-no-files-found: error
+          path: |
+            ${{ runner.temp }}/evidence/summary.md
+            ${{ runner.temp }}/evidence/report.json
+            ${{ runner.temp }}/evidence/server.log
+            ${{ runner.temp }}/evidence/trace.json
+            ${{ runner.temp }}/evidence/*.age
