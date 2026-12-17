@@ -22,8 +22,13 @@ const suites =
         : SUITE === 'cloud'
           ? []
           : [SUITE!]
+const pr = process.env.FANZINES_PREVIEW
+const sha = process.env.FANZINES_SHA
+const preview =
+  pr && /^[1-9]\d{0,8}$/.test(pr) && sha && /^[a-f0-9]{40}$/.test(sha) ? { pr, sha } : null
 const lines = [
   '## Browser journeys',
+  ...(preview ? [`Preview PR #${preview.pr} at ${preview.sha}`] : []),
   '',
   'Stages run — ' +
     ([
@@ -72,18 +77,19 @@ for (const suite of suites) {
     if (!MEDIA_RECIPIENT || process.env.FANZINES_PREVIEW) continue
     for (const test of report.run.results) {
       for (const file of test.attempts.flatMap((attempt) => attempt.artifacts)) {
+        if (!file.path) continue
         const screenshot =
           file.kind === 'screenshot' &&
           file.redaction === 'complete' &&
-          file.mediaType === 'image/png'
+          file.mediaType === 'image/png' &&
+          /^[\w-]+\/attempt-1\/screenshots\/[\w-]+\.png$/.test(file.path)
         // Recordings lack pixel masking. Only scripted, guest-only editor and template runs qualify.
-        const video = !ai && file.kind === 'video' && file.mediaType === 'video/webm'
-        if (
-          (!screenshot && !video) ||
-          !file.path ||
-          !/^[\w-]+\/attempt-1\/(screenshots\/[\w-]+\.png|video\/video\.webm)$/.test(file.path)
-        )
-          continue
+        const video =
+          !ai &&
+          file.kind === 'video' &&
+          file.mediaType === 'video/webm' &&
+          /^[\w-]+\/attempt-1\/video\/video\.webm$/.test(file.path)
+        if (!screenshot && !video) continue
         const src = join(root, 'results', file.path)
         if (realpathSync(src) !== src) throw new Error('Unexpected artifact link')
         const dest = join(output, suite + '-' + ++media + (video ? '.webm.age' : '.png.age'))
@@ -101,7 +107,7 @@ const infra =
   ai ||
   (reportFailure && OUTCOME === 'success') ||
   !last ||
-  ['Stage migration', 'Stage build', 'Stage server'].includes(last) ||
+  ['Stage migration', 'Stage build', 'Stage server', 'Stage launch', 'Stage seed'].includes(last) ||
   events.includes('ENGINE_FAILURE')
 const status = failed
   ? infra
@@ -116,7 +122,7 @@ lines.push(
   '',
   `Encrypted media files ${media}. AI usage and cost ${!ai ? 'zero (deterministic)' : results.length ? 'per mission above' : 'unavailable'}.`
 )
-writeFileSync(join(output, 'report.json'), JSON.stringify({ status, results }, null, 2))
+writeFileSync(join(output, 'report.json'), JSON.stringify({ status, preview, results }, null, 2))
 writeFileSync(join(output, 'trace.json'), JSON.stringify(traces, null, 2))
 writeFileSync(join(output, 'summary.md'), lines.join('\n') + '\n')
 if (failed) process.exitCode = 1

@@ -26,7 +26,11 @@ export function guestRequest(origin: string, path: string, request: WebRoute['re
   )
 }
 
-export async function previewRoute(route: WebRoute, origin: string, path: string) {
+export async function previewRoute(
+  route: Pick<WebRoute, 'request' | 'fulfill' | 'abort'>,
+  origin: string,
+  path: string
+) {
   if (!guestRequest(origin, path, route.request)) return route.abort()
   // Never continue a redirect, forward browser cookies, or install a worker.
   const response = await fetch(route.request.url, {

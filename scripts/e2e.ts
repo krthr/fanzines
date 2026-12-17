@@ -67,6 +67,7 @@ class Processes {
   async launch(engine: BrowserType) {
     if (this.#stopping) throw new Error('Run interrupted')
     // Playwright's own SIGINT handler can exit before the app and SQLite cleanup.
+    console.log('Stage launch')
     const browser = await engine.launch({
       env: browserEnv,
       handleSIGINT: false,
@@ -199,12 +200,16 @@ class Processes {
       await using browser = await this.launch(chromium)
       console.log('Stage oauth')
       await sessions.signUp(browser)
+      console.log('Stage seed')
       cpSync('tests/helpers', join(root, 'tests/helpers'), { recursive: true })
       cpSync('tests/helpers/e2e_persona_seeder.ts', join(root, 'database/seeders/personas.ts'))
       await this.check(
         this.start('ace.js', ['db:seed', '--files=database/seeders/personas.ts'], env)
       )
-      if (selected.includes('oauth')) await sessions.verify(browser, output)
+      if (selected.includes('oauth')) {
+        console.log('Stage restore')
+        await sessions.verify(browser, output)
+      }
       if (selected.includes('cloud')) {
         console.log('Stage cloud')
         await continueDraft(browser, sessions, url, 'http://127.0.0.1:' + emulator.port)

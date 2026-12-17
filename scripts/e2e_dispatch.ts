@@ -26,6 +26,8 @@ if (jobs.some((job) => 'preview' in job)) {
   })
   if (!response.ok) throw new Error('GitHub PR lookup failed')
   const sha = trustedHead((await response.json()) as Parameters<typeof trustedHead>[0])
+  if (process.env.FANZINES_SHA && process.env.FANZINES_SHA !== sha)
+    throw new Error('PR head changed after planning')
   appendFileSync(output, `pr=${number}\nsha=${sha}\n`)
 }
 appendFileSync(output, 'jobs=' + JSON.stringify({ include: jobs }) + '\n')

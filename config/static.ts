@@ -31,6 +31,7 @@ const staticServerConfig = defineConfig({
     '/robots.txt',
     '/sitemap.xml',
     '/llms.txt',
+    '/preview-revision.txt',
   ],
 
   /**
@@ -53,6 +54,7 @@ const staticServerConfig = defineConfig({
    */
   maxAge: '1d',
   headers(filePath) {
+    if (filePath.endsWith('preview-revision.txt')) return { 'Cache-Control': 'no-store' }
     if (filePath.includes('/assets/') || filePath.includes('\\assets\\')) {
       return { 'Cache-Control': 'public, max-age=31536000, immutable' }
     }

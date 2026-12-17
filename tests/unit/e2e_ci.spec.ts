@@ -23,10 +23,14 @@ test('weekly exploration selects each language', ({ assert }) => {
 })
 
 test('nightly checks use the extended suite and four editor locales', ({ assert }) => {
-  assert.deepEqual(
-    plan('schedule', '17 2 * * *', {}).map(({ suite }) => suite),
-    ['nightly', 'editor', 'editor', 'editor', 'editor']
-  )
+  assert.deepEqual(plan('schedule', '17 2 * * *', {}), [
+    { suite: 'nightly' },
+    ...['en', 'es', 'fr', 'pt-br'].map((locale) => ({
+      suite: 'editor',
+      engine: 'chromium',
+      locale,
+    })),
+  ])
 })
 
 test('manual exploration preserves the requested target', ({ assert }) => {
@@ -70,6 +74,7 @@ test('rejects a forged preview number {$i}')
 
 test('rejects an untrusted PR {$i}')
   .with([
+    { head: { repo: { full_name: 'krthr/fanzines' }, sha: 'bad' } },
     { state: 'closed' },
     { author_association: 'CONTRIBUTOR' },
     { base: { ref: 'feature' } },
@@ -110,8 +115,8 @@ test('preview requires a healthy matching revision without redirects ({state})')
         response.writeHead(state === 'down' ? 503 : 200).end()
         return
       }
-      if (state === 'redirect') {
-        response.writeHead(302, { Location: '/health' }).end()
+      if (state === 'redirect' && request.url !== '/current') {
+        response.writeHead(302, { Location: '/current' }).end()
         return
       }
       response.end(state === 'old' ? 'b'.repeat(40) : sha)
@@ -172,4 +177,40 @@ test('estimates distinguish unavailable from zero ({expected})')
     const result = evidence(report)
     assert.equal(result.estimatedUsd, expected)
     assert.notInclude(JSON.stringify(result), 'secret')
+  })
+
+test('accepts a trusted same-repository head', ({ assert }) => {
+  const sha = 'a'.repeat(40)
+  assert.equal(
+    trustedHead({
+      state: 'open',
+      author_association: 'OWNER',
+      base: { ref: 'main' },
+      head: { repo: { full_name: 'krthr/fanzines' }, sha },
+    }),
+    sha
+  )
+})
+
+test('starts a guest keyboard mission for a ready signal', ({ assert }) => {
+  assert.deepEqual(plan('issue_comment', '', {}), [
+    { suite: 'keyboard', engine: 'chromium', locale: 'en', ai: true, preview: true },
+  ])
+})
+
+test('dispatches {scenario} for {persona}')
+  .with([
+    { scenario: 'editor', persona: 'guest', expected: { suite: 'editor' } },
+    { scenario: 'cloud', persona: 'free', expected: { suite: 'cloud' } },
+    {
+      scenario: 'preview',
+      persona: 'keyboard',
+      expected: { suite: 'keyboard', ai: true, preview: true },
+    },
+  ])
+  .run(({ assert }, { scenario, persona, expected }) => {
+    assert.deepEqual(
+      plan('workflow_dispatch', '', { scenario, persona, browser: 'chromium', language: 'en' }),
+      [{ ...expected, engine: 'chromium', locale: 'en' }]
+    )
   })

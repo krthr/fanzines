@@ -2,6 +2,9 @@ import type { RunResult } from 'e2e/runner'
 import { missions } from './e2e_missions.ts'
 
 const stages = [
+  'launch',
+  'seed',
+  'restore',
   'migration',
   'build',
   'server',
@@ -45,6 +48,8 @@ export function serverLog(raw: string) {
     'TimeoutError',
     'AssertionError',
     'MODEL_UNAVAILABLE',
+    'MODEL_PROVIDER_FAILED',
+    'MODEL_OUTPUT_INVALID',
     'ENGINE_FAILURE',
   ]) {
     if (raw.includes(marker)) events.push(marker)

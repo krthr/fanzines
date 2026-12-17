@@ -22,6 +22,8 @@ export async function publish(browser: Browser, sessions: GoogleSessions, url: s
   await using reader = await freshPage(browser, url, true)
   await reader.goto(link)
   await heading(reader, 'Studio #2').waitFor()
+  // The server-rendered cover appears before the phone reader installs zoom gestures.
+  await button(reader, 'Reset zoom').waitFor()
   const cover = reader.getByTestId('reader-page-front-cover')
   await cover.tap()
   await cover.tap()

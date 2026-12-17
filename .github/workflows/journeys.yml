@@ -67,6 +67,9 @@ jobs:
 
   journeys:
     needs: plan
+    permissions:
+      contents: read
+      pull-requests: read
     strategy:
       fail-fast: false
       max-parallel: 2
@@ -108,6 +111,11 @@ jobs:
             npx playwright install --with-deps "${FANZINES_ENGINE:-chromium}"
           fi
           if [[ -n "$MEDIA_RECIPIENT" ]]; then sudo apt-get install -y age; fi
+      - name: Confirm the preview PR is still open at the planned revision
+        if: matrix.preview
+        run: node scripts/e2e_dispatch.ts
+        env:
+          GH_TOKEN: ${{ github.token }}
       - name: Run isolated journeys or verified guest preview
         id: run
         timeout-minutes: 32
