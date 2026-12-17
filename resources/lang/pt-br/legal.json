@@ -161,7 +161,7 @@
       },
       "ip": {
         "title": "Código aberto e propriedade do site",
-        "p1": "O código-fonte do Fanzines está disponível publicamente em {repo}, sujeito aos termos do repositório.",
+        "p1": "O código-fonte da versão do editor do Fanzines feita com Nuxt está disponível em {repo}, sujeito aos termos do repositório.",
         "p2": "O nome Fanzines, sua identidade visual, fotografias editoriais e textos do site pertencem a {author}, salvo quando indicada expressamente outra licença."
       },
       "availability": {

@@ -28,6 +28,7 @@ const { t } = useI18n()
         <h2 id="footer-explore">{{ t('home.footer.explore') }}</h2>
         <LocalizedLink to="templates">{{ t('home.nav.templates') }}</LocalizedLink>
         <LocalizedLink to="guide">{{ t('home.footer.guide') }}</LocalizedLink>
+        <LocalizedLink to="comparison">{{ t('home.footer.comparison') }}</LocalizedLink>
         <LocalizedLink to="pro">{{ t('home.footer.pro') }}</LocalizedLink>
         <LocalizedLink to="support" :qs="{ from: 'footer' }">{{
           t('home.footer.support')
@@ -36,7 +37,7 @@ const { t } = useI18n()
 
       <nav aria-labelledby="footer-project">
         <h2 id="footer-project">{{ t('home.footer.project') }}</h2>
-        <a href="https://github.com/krthr/fanzines" target="_blank" rel="noopener noreferrer">
+        <a href="https://github.com/krthr/fanzines.app" target="_blank" rel="noopener noreferrer">
           GitHub
           <Icon class="mc-footer-external" name="i-lucide-external-link" aria-hidden="true" />
         </a>

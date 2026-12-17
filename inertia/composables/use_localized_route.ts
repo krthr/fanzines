@@ -22,6 +22,7 @@ export const COMPONENT_TO_LOCALIZED_TARGET = {
   'zines/index': 'zines',
   'templates': 'templates',
   'guide': 'guide',
+  'comparison': 'comparison',
   'pro': 'pro',
   'support': 'support',
   'auth/login': 'login',

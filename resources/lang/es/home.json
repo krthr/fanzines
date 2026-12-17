@@ -153,12 +153,12 @@
   },
   "faq": {
     "title": "Antes de\nempezar.",
-    "sticker": "7 dudas, 7 respuestas",
+    "sticker": "8 dudas, 8 respuestas",
     "guideLink": "Leer la guía completa de impresión y plegado",
     "items": {
       "need": {
         "question": "¿Qué necesito?",
-        "answer": "Para leerlo o compartirlo en digital, solo el navegador. Para la versión en papel: una impresora A4 (en casa o en una papelería), una hoja y unas tijeras."
+        "answer": "Un navegador. Fanzines es de código abierto y la edición y las exportaciones se realizan al 100 % en tu dispositivo. Una vez cargada, la aplicación web (PWA) funciona sin conexión. Para imprimir necesitas papel A4, impresora y tijeras."
       },
       "formats": {
         "question": "¿En qué formatos puedo exportar o compartir mi fanzine?",
@@ -178,11 +178,15 @@
       },
       "fold": {
         "question": "¿Cómo se dobla?",
-        "answer": "El PDF trae guías de corte y doblez. Doblas a lo largo, cortas la línea central y cierras como un libro."
+        "answer": "Imprime el PDF A4 (297 × 210 mm) al 100 %. Sigue las guías de doblez, haz el corte central y cierra el librito. Cada página mide aproximadamente lo mismo que un A7 (74 × 105 mm)."
       },
       "origin": {
         "question": "¿De dónde viene este doblez?",
         "answer": "Es un doblez tradicional de una sola hoja que se usa en fanzines desde hace décadas. {pocketmod} lo llevó a la web hace años y {bookbinder} también lo incluye entre otros formatos. Para que las páginas queden en orden al doblar la hoja, la mitad debe colocarse al revés en el pliego (lo que en imprenta se llama imposición), y Fanzines lo hace automáticamente."
+      },
+      "plans": {
+        "question": "¿Qué es gratis y qué añade Fanzines Pro?",
+        "answer": "Puedes editar y exportar gratis, sin registro ni marcas de agua. La cuenta gratuita permite guardar 10 fanzines en la nube y 50 MB de imágenes. Pro anual (9,99 USD al año) y Pro de por vida (29,99 USD en un solo pago) amplían los límites a 200 fanzines y 1 GB y quitan la marca del lector. Los precios varían según el país."
       }
     }
   },
@@ -203,6 +207,7 @@
     "pro": "Fanzines Pro",
     "support": "Soporte",
     "privacy": "Privacidad",
-    "terms": "Condiciones de uso"
+    "terms": "Condiciones de uso",
+    "comparison": "Comparar con Electric Zine Maker"
   }
 }

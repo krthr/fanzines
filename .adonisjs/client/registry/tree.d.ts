@@ -4,10 +4,12 @@ import type { routes } from './index.ts'
 export interface ApiDefinition {
   health: typeof routes['health']
   showAgentCard: typeof routes['show_agent_card']
+  showPricing: typeof routes['show_pricing']
   home: typeof routes['home']
   editor: typeof routes['editor']
   templates: typeof routes['templates']
   guide: typeof routes['guide']
+  comparison: typeof routes['comparison']
   privacy: typeof routes['privacy']
   terms: typeof routes['terms']
   proPages: {
@@ -89,6 +91,7 @@ export interface ApiDefinition {
     editor: typeof routes['localized.editor']
     templates: typeof routes['localized.templates']
     guide: typeof routes['localized.guide']
+    comparison: typeof routes['localized.comparison']
     privacy: typeof routes['localized.privacy']
     terms: typeof routes['localized.terms']
     proPages: {

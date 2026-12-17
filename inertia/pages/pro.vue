@@ -3,6 +3,7 @@ import { computed, onMounted, onUnmounted, ref, useTemplateRef } from 'vue'
 import { router as inertia, usePage } from '@inertiajs/vue3'
 import { useRouter } from '@adonisjs/inertia/vue'
 import type { Data } from '@generated/data'
+import { client } from '~/client'
 import FanzinesLayout from '~/layouts/fanzines.vue'
 import SeoHead from '~/components/seo_head.vue'
 import SiteHeader from '~/components/site_header.vue'
@@ -122,7 +123,9 @@ const upgradeLabel = computed(() =>
     :description="t('pro.seo.description')"
     :social-description="t('pro.seo.socialDescription')"
     :image-alt="t('pro.seo.imageAlt')"
-  />
+  >
+    <link rel="alternate" type="text/markdown" :href="client.urlFor('show_pricing')" />
+  </SeoHead>
 
   <div class="pro-page">
     <SiteHeader active="pro" />

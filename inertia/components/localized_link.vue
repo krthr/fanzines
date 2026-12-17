@@ -11,6 +11,7 @@ const props = defineProps<{
     | 'zineEdit'
     | 'templates'
     | 'guide'
+    | 'comparison'
     | 'pro'
     | 'support'
     | 'login'
@@ -98,6 +99,17 @@ const isDefaultLocale = computed(() => resolvedLocale.value?.isDefault ?? false)
   <Link
     v-else-if="to === 'guide'"
     route="localized.guide"
+    :params="{ locale: targetCode }"
+    :qs="props.qs"
+  >
+    <slot />
+  </Link>
+  <Link v-else-if="to === 'comparison' && isDefaultLocale" route="comparison" :qs="props.qs">
+    <slot />
+  </Link>
+  <Link
+    v-else-if="to === 'comparison'"
+    route="localized.comparison"
     :params="{ locale: targetCode }"
     :qs="props.qs"
   >

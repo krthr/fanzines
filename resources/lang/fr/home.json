@@ -1,7 +1,7 @@
 {
   "seo": {
-    "title": "Créer un fanzine en ligne gratuit (PDF A4 8 pages)",
-    "description": "Créez un fanzine de 8 pages en ligne, gratuit et sans inscription. Exportez en PDF A4 à plier, PDF numérique, carrousel social ou lien de lecture à partager.",
+    "title": "Créer un mini-zine de 8 pages à plier sur une feuille A4",
+    "description": "Créez gratuitement un fanzine de 8 pages sans inscription. Imprimez le PDF A4 à plier ou partagez votre mini-zine en ligne avec un lien de lecture.",
     "socialDescription": "Créez un fanzine de 8 pages en ligne sans inscription : exportez en PDF A4 à plier, PDF numérique, carrousel social ou lien partageable.",
     "imageAlt": "Planche A4 d'un fanzine de 8 pages avec repères de pliage et de coupe sur le tapis de coupe Fanzines"
   },
@@ -37,7 +37,7 @@
     "steps": {
       "pliego": {
         "label": "Planche",
-        "title": "Créez votre fanzine A4 en ligne.",
+        "title": "Créez un mini-zine sur une feuille A4.",
         "body": "Composez un fanzine de 8 pages en ligne, gratuit et sans inscription. Cette feuille A4 sort ainsi de l'imprimante : avancez d'une étape pour la plier, ou imprimez-la chez vous.",
         "caption": "A4 · 297 × 210 mm · impression recto seul",
         "cue": "Voir le pliage →"
@@ -153,12 +153,12 @@
   },
   "faq": {
     "title": "Avant de\ncommencer.",
-    "sticker": "7 questions, 7 réponses",
+    "sticker": "8 questions, 8 réponses",
     "guideLink": "Lire le guide complet d'impression et de pliage",
     "items": {
       "need": {
         "question": "De quoi ai-je besoin ?",
-        "answer": "Pour le lire ou le partager en numérique, un navigateur suffit. Pour la version papier : une imprimante A4 (chez vous ou en imprimerie), une feuille de papier et une paire de ciseaux."
+        "answer": "Un navigateur suffit. Fanzines est un logiciel libre. La création et les exports se font à 100 % sur votre appareil. Une fois chargée, l’application web (PWA) fonctionne hors ligne. Pour imprimer, prévoyez du papier A4, une imprimante et des ciseaux."
       },
       "formats": {
         "question": "Dans quels formats puis-je exporter ou partager mon fanzine ?",
@@ -178,11 +178,15 @@
       },
       "fold": {
         "question": "Comment le plier ?",
-        "answer": "Le PDF inclut des repères de coupe et de pliage. Pliez dans la longueur, coupez la ligne centrale et refermez comme un livre."
+        "answer": "Imprimez le PDF A4 (297 × 210 mm) à 100 %. Marquez les plis, faites la découpe centrale et refermez le livret. Chaque page fait environ 74 × 105 mm, soit le format A7."
       },
       "origin": {
         "question": "D'où vient ce pliage ?",
         "answer": "C'est un pliage traditionnel sur une seule feuille utilisé par les créateurs de fanzines depuis des décennies. {pocketmod} l'a fait connaître sur le web il y a des années, et {bookbinder} le propose parmi d'autres formats. Pour que les pages se lisent dans l'ordre une fois pliées, la moitié doit être placée à l'envers sur la feuille (c'est l'imposition), ce que Fanzines gère automatiquement."
+      },
+      "plans": {
+        "question": "Que comprend la version gratuite et qu’apporte Fanzines Pro ?",
+        "answer": "La création et les exports sont gratuits, sans inscription ni filigrane. Un compte gratuit permet de stocker 10 fanzines en ligne et 50 Mo d’images. Pro annuel (9,99 USD par an) et Pro à vie (29,99 USD en une fois) portent ces limites à 200 fanzines et 1 Go et retirent la marque du lecteur. Les tarifs varient selon le pays."
       }
     }
   },
@@ -203,6 +207,7 @@
     "pro": "Fanzines Pro",
     "support": "Aide et support",
     "privacy": "Confidentialité",
-    "terms": "Conditions d'utilisation"
+    "terms": "Conditions d'utilisation",
+    "comparison": "Comparer avec Electric Zine Maker"
   }
 }

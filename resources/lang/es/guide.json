@@ -17,7 +17,7 @@
   "hero": {
     "eyebrow": "GUÍA PRÁCTICA · 1 HOJA A4 · 8 PÁGINAS",
     "title": "Cómo hacer y doblar\nun fanzine de 8 páginas\nen una hoja A4.",
-    "lede": "Todo lo que necesitas para pasar de una hoja A4 plana a un fanzine plegable de bolsillo: cómo funciona la imposición, cómo imprimir al 100% sin recortes y el orden exacto de los tres dobleces y el corte central.",
+    "lede": "Fanzines es un editor gratuito que organiza ocho páginas en una hoja A4 desde el navegador. Descubre por qué la mitad se imprimen al revés y cómo convertir la hoja en un fanzine de bolsillo con un corte y tres pliegues.",
     "primaryCta": "Abrir el editor gratis",
     "secondaryCta": "Ver las 9 plantillas A4"
   },
@@ -67,12 +67,12 @@
     },
     "steps": {
       "title": "Paso a paso: cómo imprimir, cortar y doblar el fanzine",
-      "intro": "Sigue estos cinco pasos con tu hoja A4 recién impresa. No necesitas pegamento ni grapas.",
+      "intro": "Empieza con el PDF A4 para imprimir de Fanzines, el editor gratuito para navegador. Solo necesitas papel y tijeras, sin grapas ni pegamento.",
       "diagramCaption": "Guía visual de plegado y corte central en una hoja A4",
       "items": {
         "print": {
           "title": "Imprime en A4 horizontal al 100% (tamaño real)",
-          "text": "Abre el PDF y selecciona papel A4, orientación horizontal y escala 100% o «Tamaño real». Desactiva «Ajustar a la página» o «Reducir para ajustar»: si la impresora encoge el pliego, las líneas de doblez quedarán descentradas."
+          "text": "Abre el PDF exportado desde Fanzines y selecciona papel A4, orientación horizontal y escala 100% o «Tamaño real». Desactiva «Ajustar a la página» o «Reducir para ajustar»: si la impresora encoge el pliego, las líneas de doblez quedarán descentradas."
         },
         "foldLengthwise": {
           "title": "Dobla la hoja a lo largo por la mitad",
@@ -119,7 +119,7 @@
       "items": {
         "paperSize": {
           "question": "¿Sirve papel Carta (Letter) en lugar de A4?",
-          "answer": "El formato estándar de Fanzines es A4 (297 × 210 mm), pero el mismo pliegue de 8 páginas funciona en papel Carta (8.5 × 11 pulgadas) si imprimes centrado. En A4 las proporciones y guías encajan al milímetro."
+          "answer": "El mismo pliegue funciona en papel Carta (US Letter, 8,5 × 11 pulgadas), aunque el PDF de Fanzines es A4. En Carta, ajusta el diseño al área imprimible, céntralo y recorta el papel sobrante antes de doblar. Para mantener las medidas exactas, imprime en A4 al 100 %."
         },
         "scale": {
           "question": "¿Por qué mis dobleces no coinciden con las marcas?",

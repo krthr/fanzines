@@ -17,22 +17,41 @@ export default class ProPricing {
     private readonly fallback: ProMarket
   ) {}
 
-  static async forCountry(country?: string) {
+  static async catalog() {
     const contents = await readFile(billingConfig.pricingFile, 'utf8')
     const catalog = await proCatalogValidator.validate(JSON.parse(contents)).catch((cause) => {
       throw new Error('Invalid Pro pricing catalog', { cause })
     })
 
-    const markets = new Map<string, ProMarket>()
-    for (const market of catalog.markets) {
+    const byCountry = new Map<string, ProPricing>()
+    const markets = catalog.markets.map((market) => {
+      const pricing = new ProPricing(market, catalog.default)
       for (const code of market.countries) {
-        if (markets.has(code)) throw new Error(`Duplicate Pro pricing country: ${code}`)
-        markets.set(code, market)
+        if (byCountry.has(code)) throw new Error(`Duplicate Pro pricing country: ${code}`)
+        byCountry.set(code, pricing)
       }
-    }
+      return { countries: market.countries, pricing }
+    })
 
-    const market = cloudflareConfig.trustHeaders && country ? markets.get(country) : undefined
-    return new ProPricing(market ?? catalog.default, catalog.default)
+    return { default: new ProPricing(catalog.default, catalog.default), markets, byCountry }
+  }
+
+  static async forCountry(country?: string) {
+    const catalog = await this.catalog()
+    if (!cloudflareConfig.trustHeaders || !country) return catalog.default
+    return catalog.byCountry.get(country) ?? catalog.default
+  }
+
+  get currency() {
+    return this.prices.currency
+  }
+
+  private get fractionDigits() {
+    return ZERO_DECIMAL_CURRENCIES.has(this.currency) ? 0 : 2
+  }
+
+  decimal(plan: CheckoutPlanChoice) {
+    return (this.prices[plan] / 10 ** this.fractionDigits).toFixed(this.fractionDigits)
   }
 
   price(plan: CheckoutPlanChoice): ProPrice {
@@ -48,7 +67,7 @@ export default class ProPricing {
 
   format(amount: number, i18n: I18n) {
     const { currency } = this.prices
-    const digits = ZERO_DECIMAL_CURRENCIES.has(currency) ? 0 : 2
+    const digits = this.fractionDigits
     return i18n.formatCurrency(amount / 10 ** digits, {
       currency,
       minimumFractionDigits: digits,

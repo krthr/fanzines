@@ -97,7 +97,7 @@
     "eyebrow": "Print & draw by hand",
     "title": "Blank A4 folding\ntemplate PDF.",
     "intro": "Looking for a printable zine template instead of wrestling with margins in Word? Download this landscape A4 PDF with all 8 panels labeled, the top row already oriented upside down, and clear fold and cut guides.",
-    "note": "No sign-up or setup needed: the PDF exports at true landscape A4 scale (297 × 210 mm) with a 5 mm safe margin.",
+    "note": "Print at 100% on landscape A4 (297 × 210 mm). The 5 mm safe margin protects your artwork on each folded A7 page (about 74 × 105 mm).",
     "downloadCta": "Download blank A4 PDF",
     "downloading": "Generating PDF…",
     "downloadError": "Could not generate the blank template PDF. Please try again.",

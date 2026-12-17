@@ -1,7 +1,7 @@
 {
   "seo": {
-    "title": "Modèles de fanzine A4 à imprimer (PDF gratuit)",
-    "description": "Explorez 9 modèles de fanzine de 8 pages modifiables dans le navigateur ou téléchargez un gabarit A4 vierge en PDF avec repères de coupe et de pliage.",
+    "title": "Gabarit PDF de fanzine A4 à imprimer et à plier",
+    "description": "Téléchargez un gabarit PDF gratuit avec repères de coupe et de pliage ou personnalisez l’un des 9 modèles de mini-zine de 8 pages dans le navigateur.",
     "socialDescription": "Neuf modèles de fanzine de 8 pages prêts à éditer gratuitement et un gabarit A4 vierge en PDF à imprimer et plier.",
     "imageAlt": "Modèles de fanzine A4 pliable de huit pages dans Fanzines"
   },
@@ -12,7 +12,7 @@
   },
   "hero": {
     "tag": "9 modèles éditables · PDF A4 vierge · Gratuit",
-    "title": "Modèles de fanzine A4 à imprimer",
+    "title": "Modèles de mini-zine et gabarit PDF A4",
     "lede": "Tous tiennent sur une seule feuille A4 avec l'ordre des pages déjà réglé. Changez photos, textes et couleurs ; le pliage ne change pas.",
     "primaryCta": "Voir les 9 modèles",
     "secondaryCta": "PDF A4 vierge"
@@ -97,7 +97,7 @@
     "eyebrow": "À imprimer et dessiner à la main",
     "title": "Gabarit A4 vierge\nprêt à plier.",
     "intro": "Besoin d'un gabarit de fanzine à imprimer sans vous battre avec les marges dans Word ? Téléchargez ce PDF A4 paysage avec les 8 panneaux numérotés, la rangée du haut déjà inversée et les repères de pliage et de coupe.",
-    "note": "Rien à installer ni à configurer : le PDF sort à taille réelle en A4 paysage (297 × 210 mm) avec une marge de sécurité de 5 mm.",
+    "note": "Imprimez à 100 % sur une feuille A4 paysage (297 × 210 mm). La marge de sécurité de 5 mm protège votre dessin sur chaque page au format A7 (environ 74 × 105 mm).",
     "downloadCta": "Télécharger le gabarit A4 (PDF)",
     "downloading": "Création du PDF…",
     "downloadError": "Impossible de générer le gabarit PDF. Réessayez.",

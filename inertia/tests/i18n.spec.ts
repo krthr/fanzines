@@ -36,39 +36,32 @@ test.group('formatI18nMessage', () => {
     )
   })
 
-  test('keeps public/llms.txt in sync with localized SEO titles, descriptions, and capabilities', ({
-    assert,
-  }) => {
+  test('keeps llms.txt and sitemap alternates in sync with localized pages', ({ assert }) => {
     const llms = readFileSync(new URL('../../public/llms.txt', import.meta.url), 'utf-8')
-    const pages = [
-      { path: '', titleKey: 'home.seo.title', descriptionKey: 'home.seo.description' },
-      {
-        path: '/editor',
-        titleKey: 'editorPage.seo.title',
-        descriptionKey: 'editorPage.seo.description',
-      },
-      {
-        path: '/templates',
-        titleKey: 'templates.seo.title',
-        descriptionKey: 'templates.seo.description',
-      },
-      {
-        path: '/guide',
-        titleKey: 'guide.seo.title',
-        descriptionKey: 'guide.seo.description',
-      },
-      {
-        path: '/privacy',
-        titleKey: 'legal.privacy.seo.title',
-        descriptionKey: 'legal.privacy.seo.description',
-      },
-      {
-        path: '/terms',
-        titleKey: 'legal.terms.seo.title',
-        descriptionKey: 'legal.terms.seo.description',
-      },
-    ] as const
-
+    const pages = {
+      '': 'home',
+      '/editor': 'editorPage',
+      '/templates': 'templates',
+      '/guide': 'guide',
+      '/electric-zine-maker-alternative': 'comparison',
+      '/pro': 'pro',
+      '/support': 'support',
+      '/privacy': 'legal.privacy',
+      '/terms': 'legal.terms',
+    }
+    const sitemap = readFileSync(new URL('../../public/sitemap.xml', import.meta.url), 'utf-8')
+    const entries = Array.from(sitemap.matchAll(/<url>([\s\S]*?)<\/url>/g), (match) => match[1])
+    const expectedCount = listLocaleCodes().length * Object.keys(pages).length
+    assert.lengthOf(entries, expectedCount)
+    assert.lengthOf(llms.match(/\| Fanzines\]\(/g) ?? [], expectedCount)
+    assert.include(llms, 'https://fanzines.app/pricing.md')
+    assert.include(llms, 'https://fanzines.app/.well-known/agent-card.json')
+    assert.include(llms, 'https://github.com/krthr/fanzines.app')
+    assert.include(llms, 'Zero Lock-In')
+    assert.include(llms, '10 cloud zines, 50 MB')
+    assert.include(llms, '200 cloud zines, 1 GB')
+    assert.include(llms, '$9.99/year')
+    assert.include(llms, '$29.99 one-time')
     assert.include(llms, '## Capabilities')
     assert.include(llms, 'Print-ready A4 PDF')
     assert.include(llms, 'Digital reading PDF')
@@ -81,14 +74,24 @@ test.group('formatI18nMessage', () => {
       const messages = loadFlattenedLocale(code)
       const prefix = code === 'es' ? '' : `/${code}`
 
-      for (const page of pages) {
-        const url = `https://fanzines.app${prefix}${page.path || (prefix ? '' : '/')}`
-        const expected = `- [${messages[page.titleKey]} | Fanzines](${url}): ${messages[page.descriptionKey]}`
-        assert.include(
-          llms,
-          expected,
-          `${code} (${page.path || '/'}) out of sync in public/llms.txt`
-        )
+      for (const [path, section] of Object.entries(pages)) {
+        const url = `https://fanzines.app${prefix}${path || (prefix ? '' : '/')}`
+        const expected = `- [${messages[section + '.seo.title']} | Fanzines](${url}): ${messages[section + '.seo.description']}`
+        assert.include(llms, expected, `${url} out of sync in public/llms.txt`)
+        const entry = entries.find((item) => item.includes(`<loc>${url}</loc>`))
+        assert.exists(entry, url)
+        const alternates = {
+          'x-default': '',
+          'es': '',
+          'en': '/en',
+          'fr': '/fr',
+          'pt': '/pt-br',
+          'pt-BR': '/pt-br',
+        }
+        for (const [lang, segment] of Object.entries(alternates)) {
+          const href = `https://fanzines.app${segment}${path || (segment ? '' : '/')}`
+          assert.include(entry, `hreflang="${lang}" href="${href}"`, url)
+        }
       }
     }
   })
