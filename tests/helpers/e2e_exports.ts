@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict'
 import type { Browser } from 'playwright'
-import { addPhoto, button, exportFile, freshPage } from '../helpers/e2e_editor.ts'
+import { addPhoto, button, exportFile, freshPage } from './e2e_editor.ts'
 import {
   applyDistinctPageColors,
   DIGITAL_PAGE_COLORS,
@@ -8,8 +8,8 @@ import {
   DIGITAL_PAGE_HEIGHT_PT,
   DIGITAL_PORTRAIT_WIDTH_PT,
   inspectPdf,
-} from '../helpers/pdf_inspect.ts'
-import { getCarouselSlidePageCenters, inspectZipPngArchive } from '../helpers/zip_inspect.ts'
+} from './pdf_inspect.ts'
+import { getCarouselSlidePageCenters, inspectZipPngArchive } from './zip_inspect.ts'
 
 // flow-allow testing.md: compare real browser downloads from the same artwork across all three formats.
 export async function exportArtwork(browser: Browser, url: string) {

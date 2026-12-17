@@ -29,7 +29,7 @@ test('inserts a shape and undoes the edit', async ({ app, screen }) => {
 
 test('ChatGPT edits the canvas', async ({ agent, app, screen }) => {
   const result = await agent.act(
-    'Add one circle to the blank first page using the Shape menu. Stop with the circle selected.',
+    'Add one circle to the blank front cover using the Shape menu. Stop with the circle selected.',
     { maxModelCalls: 6 }
   )
   if (!result.modelCalls || !result.actions || result.cache)
@@ -37,7 +37,9 @@ test('ChatGPT edits the canvas', async ({ agent, app, screen }) => {
   console.log(`ChatGPT: ${result.modelCalls} model calls, ${result.actions} actions`)
   await expect(screen.getByText('1 of 8 pages', { exact: true })).toBeVisible()
   await app.screenshot('agent-circle')
-  await agent.assert('A circle is visible on the first page of the canvas', { vision: true })
+  await agent.assert('A circle is visible on the front cover of the zine in the canvas', {
+    vision: true,
+  })
 })
 
 test('keeps a starter after a reload', async ({ browser, screen }) => {

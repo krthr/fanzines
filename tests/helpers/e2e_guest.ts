@@ -1,9 +1,9 @@
 import assert from 'node:assert/strict'
 import { join } from 'node:path'
 import type { Browser } from 'playwright'
-import { inspectFanzineArchive } from '../helpers/fanzine_inspect.ts'
-import { addPhoto, backup, button, freshPage, visible } from '../helpers/e2e_editor.ts'
-import { profiles } from '../helpers/e2e_profiles.ts'
+import { inspectFanzineArchive } from './fanzine_inspect.ts'
+import { addPhoto, backup, button, freshPage, visible } from './e2e_editor.ts'
+import { profiles } from './e2e_profiles.ts'
 
 // flow-allow testing.md: native touch and viewport changes need Playwright outside the e2e web engine.
 export async function rotate(browser: Browser, url: string) {
@@ -80,7 +80,7 @@ export async function portableDraft(browser: Browser, url: string, output: strin
   const title = other.getByLabel('Fanzine title', { exact: true })
   assert.equal(await title.inputValue(), 'Low tide')
   await title.fill('High tide')
-  const edited = (await backup(other)).archive
+  const { archive: edited } = await backup(other)
   assert.equal(edited.manifest.title, 'High tide')
   assert.deepEqual(edited.assetPaths, archive.assetPaths)
   assert.deepEqual(edited.document.pages, pages)

@@ -1,15 +1,7 @@
 import assert from 'node:assert/strict'
 import type { Browser } from 'playwright'
-import type { GoogleSessions } from '../helpers/e2e_google.ts'
-import {
-  addPhoto,
-  backup,
-  button,
-  cardAction,
-  freshPage,
-  heading,
-  visible,
-} from '../helpers/e2e_editor.ts'
+import type { GoogleSessions } from './e2e_google.ts'
+import { addPhoto, backup, button, cardAction, freshPage, heading, visible } from './e2e_editor.ts'
 
 // flow-allow testing.md: Emulate handoff and a separately authenticated browser must have distinct cookies and local storage.
 export async function continueDraft(
@@ -35,7 +27,7 @@ export async function continueDraft(
   await heading(second, 'Harbour lights').getByRole('link').click()
   await second.waitForURL(original)
   await visible(second, 'Saved')
-  const restored = (await backup(second)).archive
+  const { archive: restored } = await backup(second)
   assert.equal(restored.assetPaths.length, 1)
   assert.equal(restored.document.pages[0].elements[0].type, 'image')
 
@@ -66,7 +58,8 @@ export async function continueDraft(
   await guest.goto(original)
   await button(guest, 'Continue with Google').waitFor()
   await using stranger = await sessions.open(browser, 'pro')
-  assert.equal((await stranger.goto(original))?.status(), 404)
+  const denied = await stranger.goto(original)
+  assert.equal(denied?.status(), 404)
   assert.equal(await stranger.getByLabel('Fanzine title', { exact: true }).count(), 0)
   await second.reload()
   await visible(second, 'Saved')

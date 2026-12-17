@@ -1,8 +1,8 @@
 import assert from 'node:assert/strict'
 import type { Browser } from 'playwright'
-import type { GoogleSessions } from '../helpers/e2e_google.ts'
-import { addPhoto, backup, button, freshPage, heading, visible } from '../helpers/e2e_editor.ts'
-import { profiles } from '../helpers/e2e_profiles.ts'
+import type { GoogleSessions } from './e2e_google.ts'
+import { addPhoto, backup, button, freshPage, heading, visible } from './e2e_editor.ts'
+import { profiles } from './e2e_profiles.ts'
 
 // flow-allow testing.md: a separate anonymous touch context follows the author's actual share URL.
 export async function publish(browser: Browser, sessions: GoogleSessions, url: string) {
@@ -38,7 +38,8 @@ export async function publish(browser: Browser, sessions: GoogleSessions, url: s
   await button(author, 'Unpublish').click()
   await button(author, 'Publish link').waitFor()
   await using anonymous = await freshPage(browser, url)
-  assert.equal((await anonymous.goto(link))?.status(), 404)
+  const denied = await anonymous.goto(link)
+  assert.equal(denied?.status(), 404)
   const { archive } = await backup(reader)
   assert.equal(archive.manifest.title, 'My remix')
   assert.equal(archive.assetPaths.length, 1)

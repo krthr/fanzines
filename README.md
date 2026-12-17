@@ -230,15 +230,48 @@ The runner copies app sources to a temporary directory, builds the client and SS
 - `npm run e2e -- oauth` signs in through the app and Emulate's local Google account chooser in Chromium. It checks the callback and dashboard, rejects an unverified address and a missing state cookie, and restores four independent sessions. No Google credentials are needed.
 - `npm run e2e -- matrix` inserts and undoes a shape in Chromium, Firefox and WebKit at 390×844, 667×320, 768×1024 and 1440×900.
 - `npm run e2e -- touch` taps the controls in fresh Playwright contexts on the three smaller profiles. The e2e web engine only sets the viewport. Firefox supports touch but omits mobile layout emulation. These are desktop browser engines, without physical device or Safari coverage.
-- `npm run e2e -- agent` asks ChatGPT to add a circle on Chromium desktop and visually verify it. Only this suite sends synthetic screen content and screenshots to ChatGPT. Replay is disabled. A successful action must report positive model and action counts. A 401 requires repeating the login command.
+- `npm run e2e -- agent` asks ChatGPT to add a circle on Chromium desktop and visually verify it. This smoke test and the exploratory missions send synthetic screen content and screenshots to ChatGPT. Replay is disabled. A successful action must report positive model and action counts. A 401 requires repeating the login command.
 
 The command prints the run directory under `.e2e/`. Inspect `matrix/` and `agent/` for `report.json`, `summary.md` and per-attempt screenshots, WebM recordings and Markdown traces under `results/`. Keep recordings and browser state private. Delete old run directories when finished.
 
 #### Reusing the Google sessions
 
-Only the temporary app gets the test Ally config and persona seeder. Emulate registers the exact loopback callback and serves authorization, token exchange and user info. There is no switch in the deployed app. After signup, the seeder grants complimentary lifetime Pro, fills the Free limit of ten drafts for the quota account, and assigns the administrator role. The Free account stays empty.
+Only the temporary app gets the test Ally config and persona seeder. Emulate registers the exact loopback callback and serves authorization, token exchange and user info. There is no switch in the deployed app. After signup, the seeder grants complimentary lifetime Pro, gives both Pro and the Free quota account ten drafts, and assigns the administrator role. The Free account stays empty.
 
 Within the OAuth stage of `scripts/e2e.ts`, use `await using page = await sessions.open(browser, 'pro')` with `free`, `pro`, `quota` or `admin`. Each call opens a fresh context and verifies the dashboard identity. State stays in memory and expires with the run. The runner saves a screenshot for each restored persona in the run directory.
+
+### Local user journeys
+
+Use the same install and browsers as the smoke tests. The default `npm run e2e` still runs the four smoke suites. Run `npm run e2e -- journeys` for all deterministic journeys without a model login. Pass one suite or journey name to narrow the run, for example `npm run e2e -- creator` or `npm run e2e -- cloud`.
+
+| Suite | Journey | What to expect |
+| --- | --- | --- |
+| `guest` | `backup` | Start on Home, try folding, start blank, apply a layout, add text, a photo and a circle, undo and redo, reload, then move the editable file to a fresh context and re-export the edited copy. |
+| `guest` | `rotation` | Edit with touch and keyboard through portrait, landscape and portrait again in all three engines. Recover the text after reload. |
+| `guest` | `template` | Start a mini-comic and recover eight filled pages after reload. |
+| `creator` | `cloud` | Hand a guest photo to Emulate sign-in. Continue in an independent session, recover a failed autosave, preserve a conflicting edit as a copy, log out and check access from a different account. |
+| `creator` | `limits` | Try duplicating an eleventh draft on Free and Pro, then rename and delete the Pro copy. No checkout. |
+| `publishing` | `publish` | Publish with remix enabled. Double-tap to zoom and turn a page on an anonymous phone, remix, unpublish and check that a fresh visitor loses access while the remix retains its image. |
+| `publishing` | `exports` | Compare an actual A4 sheet, eight-page digital PDF and five-slide carousel ZIP. Eight colours and an off-centre photo expose changes in order, placement and rotation. |
+
+These run in Chromium unless listed otherwise. The template runs in e2e.com. The other journeys use the harness's Playwright contexts for native touch, files and separate logins. Rotation changes the viewport. The sessions never share an editor draft store. The runner stops at the first deterministic failure. Each run prints the private artifact directory, including the portable test file for `backup`. Downloads inspected in place expire with the browser context.
+
+### Exploratory missions
+
+After `npx e2e login openai`, run `npm run e2e -- explore` for six live ChatGPT missions. Run one with its name, for example `npm run e2e -- photographer`. All use Chromium viewport profiles.
+
+| Name | Language and profile | Goal |
+| --- | --- | --- |
+| `first` | es desktop | Find the editor and make a moon cover. |
+| `photographer` | pt-br phone | Caption a supplied synthetic photo. |
+| `illustrator` | fr tablet | Illustrate a sun with a coloured circle. |
+| `teacher` | en desktop | Find a classroom comic and review it folded. |
+| `returning` | en desktop | Continue a local draft prepared through the editor. |
+| `keyboard` | en desktop | Find and open the starter chooser using only allowed keys selected from visual observations. |
+
+Only use synthetic fixtures. Browser requests stay on the temporary app during exploration. The e2e worker sends screen observations and masked screenshots to ChatGPT. Action replay is off. Provider token caching can still appear in the report. Check each mission's `summary.md` and `report.json` for model calls and its `findings.json` for the goal, actual steps, obstacles, visual evidence, screenshot paths and suggested issues. Follow the steps and compare the private screenshots and trace before treating any issue as a defect.
+
+A successful mission run means the observation was collected. The model's reached, blocked and uncertain verdicts are informational. Setup, provider or report errors can fail the command. The full exploration run continues with the remaining missions. Keep the entire ignored `.e2e/` directory private.
 
 ## Project Structure
 
