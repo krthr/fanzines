@@ -29,6 +29,7 @@ const PUBLIC_ID_MATCHER = /^[A-Za-z0-9_-]{8,32}$/
 router.get('/health', ({ response }) => response.ok({ status: 'ok' })).as('health')
 router.get('/.well-known/agent-card.json', [controllers.ShowAgentCard])
 
+router.get('/llms.txt', [controllers.ShowLlmIndex])
 router.get('/pricing.md', [controllers.ShowPricing])
 
 router.on('/').renderInertia('home', {}).as('home')

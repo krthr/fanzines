@@ -309,7 +309,7 @@ async function downloadHouseSheet() {
 
 <template>
   <SeoHead
-    path="/"
+    route="home"
     :title="t('home.seo.title')"
     :social-title="`Fanzines | ${t('home.seo.title')}`"
     :description="t('home.seo.description')"
@@ -657,6 +657,9 @@ async function downloadHouseSheet() {
                   >
                   <template v-else>{{ part }}</template>
                 </template>
+                <LocalizedLink v-if="faq === 'plans'" class="faq-plans" to="pro">
+                  {{ t('home.faq.items.plans.link') }}
+                </LocalizedLink>
               </dd>
             </div>
           </dl>
@@ -1604,6 +1607,12 @@ async function downloadHouseSheet() {
   font-weight: 500;
   text-decoration: underline;
   text-underline-offset: 3px;
+}
+
+.faq-plans {
+  display: block;
+  width: fit-content;
+  margin-top: 4px;
 }
 
 .faq-answer a:hover {

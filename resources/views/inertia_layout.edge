@@ -38,7 +38,7 @@
     @if(serviceWorkerUrl)
       <meta name="service-worker" content="{{ serviceWorkerUrl }}" />
     @end
-    <link rel="describedby" href="/llms.txt" />
+    <link rel="describedby" href="{{ urlFor('show_llm_index') }}" />
     <link rel="describedby" type="application/json" href="{{ urlFor('show_agent_card') }}" />
     @if(isEditorPage || isTemplatesPage || isReaderPage)
       <link rel="preconnect" href="https://fonts.googleapis.com" />

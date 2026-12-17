@@ -34,6 +34,19 @@ export interface Registry {
       rawResponse: ExtractRawResponse<Awaited<ReturnType<import('#controllers/show_agent_card_controller').default['handle']>>>
     }
   }
+  'show_llm_index': {
+    methods: ["GET","HEAD"]
+    pattern: '/llms.txt'
+    types: {
+      body: {}
+      paramsTuple: []
+      params: {}
+      query: {}
+      response: ExtractResponse<Awaited<ReturnType<import('#controllers/show_llm_index_controller').default['handle']>>>
+      errorResponse: ExtractErrorResponse<Awaited<ReturnType<import('#controllers/show_llm_index_controller').default['handle']>>>
+      rawResponse: ExtractRawResponse<Awaited<ReturnType<import('#controllers/show_llm_index_controller').default['handle']>>>
+    }
+  }
   'show_pricing': {
     methods: ["GET","HEAD"]
     pattern: '/pricing.md'

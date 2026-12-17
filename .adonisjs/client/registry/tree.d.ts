@@ -4,6 +4,7 @@ import type { routes } from './index.ts'
 export interface ApiDefinition {
   health: typeof routes['health']
   showAgentCard: typeof routes['show_agent_card']
+  showLlmIndex: typeof routes['show_llm_index']
   showPricing: typeof routes['show_pricing']
   home: typeof routes['home']
   editor: typeof routes['editor']

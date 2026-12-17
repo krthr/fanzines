@@ -6,6 +6,7 @@ export type ScannedRoutes = {
   ALL: {
     'health': { paramsTuple?: []; params?: {} }
     'show_agent_card': { paramsTuple?: []; params?: {} }
+    'show_llm_index': { paramsTuple?: []; params?: {} }
     'show_pricing': { paramsTuple?: []; params?: {} }
     'home': { paramsTuple?: []; params?: {} }
     'editor': { paramsTuple?: []; params?: {} }
@@ -67,6 +68,7 @@ export type ScannedRoutes = {
   GET: {
     'health': { paramsTuple?: []; params?: {} }
     'show_agent_card': { paramsTuple?: []; params?: {} }
+    'show_llm_index': { paramsTuple?: []; params?: {} }
     'show_pricing': { paramsTuple?: []; params?: {} }
     'home': { paramsTuple?: []; params?: {} }
     'editor': { paramsTuple?: []; params?: {} }
@@ -110,6 +112,7 @@ export type ScannedRoutes = {
   HEAD: {
     'health': { paramsTuple?: []; params?: {} }
     'show_agent_card': { paramsTuple?: []; params?: {} }
+    'show_llm_index': { paramsTuple?: []; params?: {} }
     'show_pricing': { paramsTuple?: []; params?: {} }
     'home': { paramsTuple?: []; params?: {} }
     'editor': { paramsTuple?: []; params?: {} }

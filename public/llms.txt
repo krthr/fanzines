@@ -17,7 +17,8 @@ Canonical Origin: https://fanzines.app/
 ## Free vs. Pro
 
 - **Free ($0)**: The editor, templates and all exports require no sign-up and have no watermarks. A free account includes 10 cloud zines, 50 MB of image storage and a branded public reader.
-- **Pro Annual ($9.99/year)** and **Pro Lifetime ($29.99 one-time)**: Both include 200 cloud zines, 1 GB of image storage and an unbranded public reader. These are default USD prices. Regional prices vary.
+- **Pro Annual and Pro Lifetime**: Both include 200 cloud zines, 1 GB of image storage and an unbranded public reader.
+- **Default Pro prices**: Pro Annual $9.99/year, Pro Lifetime $29.99 one-time (USD). Regional prices vary.
 - **Zero Lock-In**: When Pro ends, existing cloud zines stay editable, published links stay online and .fanzine exports remain free. Only new drafts or uploads above Free limits pause.
 
 ## Resources

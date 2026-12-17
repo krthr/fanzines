@@ -36,7 +36,7 @@ onMounted(() => {
   </Head>
   <SeoHead
     v-else
-    path="/editor"
+    route="editor"
     :title="t('editorPage.seo.title')"
     :social-title="`${t('editorPage.seo.title')} | Fanzines`"
     :description="t('editorPage.seo.description')"

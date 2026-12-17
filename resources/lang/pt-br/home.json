@@ -186,7 +186,8 @@
       },
       "plans": {
         "question": "O que é grátis e o que muda com o Fanzines Pro?",
-        "answer": "Você pode editar e exportar grátis, sem cadastro nem marca-d’água. A conta gratuita inclui 10 fanzines na nuvem e 50 MB de imagens. O Pro anual (US$ 9,99 por ano) e o Pro vitalício (US$ 29,99 em pagamento único) aumentam os limites para 200 fanzines e 1 GB e removem a marca do leitor. Os preços variam por país."
+        "answer": "Você pode editar e exportar grátis, sem cadastro nem marca-d’água. A conta gratuita inclui 10 fanzines na nuvem e 50 MB de imagens. Os planos pagos Pro anual e Pro vitalício aumentam os limites para 200 fanzines e 1 GB e removem a marca do leitor.",
+        "link": "Ver preços para o seu país"
       }
     }
   },

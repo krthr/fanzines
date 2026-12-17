@@ -20,6 +20,12 @@ const routes = {
     tokens: [[0,".well-known"],[0,"agent-card.json"]],
     types: placeholder as Registry['show_agent_card']['types'],
   },
+  'show_llm_index': {
+    methods: ["GET","HEAD"],
+    pattern: '/llms.txt',
+    tokens: [[0,"llms.txt"]],
+    types: placeholder as Registry['show_llm_index']['types'],
+  },
   'show_pricing': {
     methods: ["GET","HEAD"],
     pattern: '/pricing.md',

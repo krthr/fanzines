@@ -1,20 +1,21 @@
 <script setup lang="ts">
 import { computed } from 'vue'
 import { Head } from '@inertiajs/vue3'
+import { client } from '~/client'
 import { useI18n } from '~/composables/use_i18n'
 
 const props = withDefaults(
   defineProps<{
-    path:
-      | '/'
-      | '/editor'
-      | '/templates'
-      | '/guide'
-      | '/electric-zine-maker-alternative'
-      | '/pro'
-      | '/support'
-      | '/privacy'
-      | '/terms'
+    route:
+      | 'home'
+      | 'editor'
+      | 'templates'
+      | 'guide'
+      | 'comparison'
+      | 'pro_pages.show'
+      | 'support_messages.create'
+      | 'privacy'
+      | 'terms'
     title: string
     socialTitle: string
     description: string
@@ -32,17 +33,13 @@ const SITE_URL = 'https://fanzines.app'
 
 const { locales, currentLocale } = useI18n()
 
-function urlForLocale(code: string, isDefault: boolean): string {
-  if (isDefault) return `${SITE_URL}${props.path}`
-  return props.path === '/' ? `${SITE_URL}/${code}` : `${SITE_URL}/${code}${props.path}`
+const defaultUrl = computed(() => SITE_URL + client.urlFor(props.route))
+
+function urlForLocale(code: string, isDefault: boolean) {
+  if (isDefault) return defaultUrl.value
+  return SITE_URL + client.urlFor(`localized.${props.route}`, { locale: code })
 }
 
-const defaultLocale = computed(
-  () => locales.value.find((item) => item.isDefault) ?? locales.value[0]
-)
-const defaultUrl = computed(() =>
-  defaultLocale.value ? urlForLocale(defaultLocale.value.code, true) : `${SITE_URL}${props.path}`
-)
 const canonicalUrl = computed(() =>
   currentLocale.value
     ? urlForLocale(currentLocale.value.code, currentLocale.value.isDefault)

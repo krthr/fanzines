@@ -186,7 +186,8 @@
       },
       "plans": {
         "question": "¿Qué es gratis y qué añade Fanzines Pro?",
-        "answer": "Puedes editar y exportar gratis, sin registro ni marcas de agua. La cuenta gratuita permite guardar 10 fanzines en la nube y 50 MB de imágenes. Pro anual (9,99 USD al año) y Pro de por vida (29,99 USD en un solo pago) amplían los límites a 200 fanzines y 1 GB y quitan la marca del lector. Los precios varían según el país."
+        "answer": "Puedes editar y exportar gratis, sin registro ni marcas de agua. La cuenta gratuita incluye 10 fanzines en la nube y 50 MB de imágenes. Los planes de pago, Pro anual y Pro de por vida, amplían los límites a 200 fanzines y 1 GB y quitan la marca del lector.",
+        "link": "Ver precios para tu país"
       }
     }
   },

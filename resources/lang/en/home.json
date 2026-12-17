@@ -186,7 +186,8 @@
       },
       "plans": {
         "question": "What’s free and what does Fanzines Pro add?",
-        "answer": "Editing and all exports are free without sign-up or watermarks. A free account stores 10 cloud zines and 50 MB of images. Pro Annual ($9.99/year) and Pro Lifetime ($29.99 once) raise those limits to 200 zines and 1 GB and remove reader branding. These are the default USD prices. Local prices vary."
+        "answer": "Editing and exports are free without sign-up or watermarks. A free account includes 10 cloud zines and 50 MB of images. Both paid plans, Pro Annual and Pro Lifetime, raise the limits to 200 zines and 1 GB and remove reader branding.",
+        "link": "See prices for your country"
       }
     }
   },

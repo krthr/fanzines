@@ -107,8 +107,10 @@ export default class InertiaMiddleware extends BaseInertiaMiddleware {
       })
     }
     const output = await next()
-    // The session and CSRF middleware set cookies even on this public, cacheable document.
-    if (ctx.route?.name === 'show_pricing') ctx.response.removeHeader('Set-Cookie')
+    // Session and CSRF middleware set cookies even on cacheable public documents.
+    if (['show_pricing', 'show_llm_index', 'show_agent_card'].includes(ctx.route?.name ?? '')) {
+      ctx.response.removeHeader('Set-Cookie')
+    }
     this.dispose(ctx)
     return output
   }

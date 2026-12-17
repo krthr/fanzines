@@ -186,7 +186,8 @@
       },
       "plans": {
         "question": "Que comprend la version gratuite et qu’apporte Fanzines Pro ?",
-        "answer": "La création et les exports sont gratuits, sans inscription ni filigrane. Un compte gratuit permet de stocker 10 fanzines en ligne et 50 Mo d’images. Pro annuel (9,99 USD par an) et Pro à vie (29,99 USD en une fois) portent ces limites à 200 fanzines et 1 Go et retirent la marque du lecteur. Les tarifs varient selon le pays."
+        "answer": "La création et les exports sont gratuits, sans inscription ni filigrane. Un compte gratuit permet de stocker 10 fanzines en ligne et 50 Mo d’images. Les offres payantes Pro annuel et Pro à vie portent ces limites à 200 fanzines et 1 Go et retirent la marque du lecteur.",
+        "link": "Voir les tarifs pour votre pays"
       }
     }
   },

@@ -14,7 +14,7 @@ const rows = ['devices', 'art', 'print', 'sharing', 'cost'] as const
 
 <template>
   <SeoHead
-    path="/electric-zine-maker-alternative"
+    route="comparison"
     :title="t('comparison.seo.title')"
     :social-title="`${t('comparison.seo.title')} | Fanzines`"
     :description="t('comparison.seo.description')"

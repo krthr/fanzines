@@ -71,16 +71,13 @@ const SECTION_SPECS: Record<LegalDoc, readonly SectionSpec[]> = {
   ],
 }
 
-const seoPath = computed<'/privacy' | '/terms'>(() =>
-  props.doc === 'privacy' ? '/privacy' : '/terms'
-)
 const summaryKeys = computed(() => SUMMARY_KEYS[props.doc])
 const sections = computed(() => SECTION_SPECS[props.doc])
 </script>
 
 <template>
   <SeoHead
-    :path="seoPath"
+    :route="doc"
     :title="t(`legal.${doc}.seo.title`)"
     :social-title="`${t(`legal.${doc}.seo.title`)} | Fanzines`"
     :description="t(`legal.${doc}.seo.description`)"

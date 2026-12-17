@@ -14,7 +14,6 @@ const staticServerConfig = defineConfig({
     '/offline.html',
     '/robots.txt',
     '/sitemap.xml',
-    '/llms.txt',
     '/preview-revision.txt',
   ],
   etag: true,

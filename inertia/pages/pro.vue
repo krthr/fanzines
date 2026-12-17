@@ -117,7 +117,7 @@ const upgradeLabel = computed(() =>
 
 <template>
   <SeoHead
-    path="/pro"
+    route="pro_pages.show"
     :title="t('pro.seo.title')"
     :social-title="`${t('pro.seo.title')} | Fanzines`"
     :description="t('pro.seo.description')"
