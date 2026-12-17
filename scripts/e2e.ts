@@ -10,14 +10,14 @@ import { chromium, firefox, webkit, type Browser, type BrowserType } from 'playw
 import { startGoogle, GoogleSessions } from '../tests/helpers/e2e_google.ts'
 import { browsers, profiles } from '../tests/helpers/e2e_profiles.ts'
 import { portableDraft, rotate } from '../tests/helpers/e2e_guest.ts'
-import { continueDraft, planLimits } from '../tests/helpers/e2e_creator.ts'
+import { continueDraft, freeLimit, manageProCopy } from '../tests/helpers/e2e_creator.ts'
 import { publish } from '../tests/helpers/e2e_publishing.ts'
 import { exportArtwork } from '../tests/helpers/e2e_exports.ts'
 import { missions } from '../tests/helpers/e2e_missions.ts'
 
 const journeys = {
   publishing: ['publish', 'exports'],
-  creator: ['cloud', 'limits'],
+  creator: ['cloud', 'limits', 'dashboard'],
   guest: ['backup', 'rotation', 'template'],
 }
 const suites = new Map(
@@ -206,8 +206,12 @@ try {
       console.log('Publish passed')
     }
     if (selected.includes('limits')) {
-      await planLimits(browser, sessions)
+      await freeLimit(browser, sessions)
       console.log('Limits passed')
+    }
+    if (selected.includes('dashboard')) {
+      await manageProCopy(browser, sessions)
+      console.log('Dashboard passed')
     }
   }
   if (selected.includes('touch')) {

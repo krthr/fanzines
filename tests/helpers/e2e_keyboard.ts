@@ -15,9 +15,7 @@ export async function exploreKeyboard(
   })
   for (const turn of Array.from({ length: 8 }, (_, index) => index + 1)) {
     const { keys } = await agent.extract(
-      goal +
-        ` Turn ${turn} of 8. Choose the next 1–5 keys based on focus. Return an empty array once done or stuck. History: ` +
-        steps.join(', '),
+      `Inspect current focus and visible controls for this goal: ${goal} Return the names of up to five keys that would advance it. The browser will execute them separately. Return an empty list if complete or stuck. Turn ${turn} of 8. Prior steps: ${steps.join(', ')}`,
       { schema, vision: true }
     )
     if (!keys.length) break

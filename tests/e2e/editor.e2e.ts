@@ -48,4 +48,6 @@ test('keeps a starter after a reload', async ({ browser, screen }) => {
   await expect(screen.getByText('Saved in this browser', { exact: true })).toBeVisible()
   await browser.reload()
   await expect(screen.getByText('8 of 8 pages', { exact: true })).toBeVisible()
+  const texture = screen.getByRole('radiogroup', { name: 'Page paper texture', exact: true })
+  await expect(texture.getByRole('radio', { name: 'Newsprint', exact: true })).toBeChecked()
 })

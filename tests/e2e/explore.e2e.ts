@@ -43,43 +43,49 @@ for (const mission of missions) {
     }
     const before = await app.screenshot('start')
     const obstacles: string[] = []
-    if (mission.name === 'keyboard') {
-      // Only dispatch these keys. A model instruction alone cannot prevent pointer actions.
-      await exploreKeyboard(agent, browser, mission.goal, steps)
-    } else {
-      try {
+    const activity = { replayed: false }
+    try {
+      if (mission.name === 'keyboard') {
+        // Only dispatch these keys. A model instruction alone cannot prevent pointer actions.
+        await exploreKeyboard(agent, browser, mission.goal, steps)
+      } else {
         const result = await agent.act(
           mission.goal +
             ' Stay on this local site. Use only synthetic content. No login, checkout, external links or contact forms. Stop when done or blocked.',
           {
             timeout: 150000,
             maxModelCalls: 14,
-            onAction: ({ summary, source }) => {
-              if (source !== 'model') throw new Error('Unexpected replay')
+            onBeforeAction: ({ source }) => {
+              if (source === 'model') return
+              activity.replayed = true
+              throw new Error('Unexpected replay')
+            },
+            onAction: ({ summary }) => {
               steps.push(summary)
             },
           }
         )
         if (result.cache || !result.modelCalls) throw new Error('Expected live exploration')
-      } catch (error) {
-        if (
-          !isAgentError(error) ||
-          ![
-            'ACTION_FAILED',
-            'ASSERTION_FAILED',
-            'ASSERTION_INCONCLUSIVE',
-            'STEP_TIMEOUT',
-            'STEP_BUDGET_EXHAUSTED',
-            'STEP_NO_CONCLUSION',
-            'LOCATOR_NOT_FOUND',
-            'LOCATOR_AMBIGUOUS',
-            'AUTOMATION_UNSUPPORTED',
-          ].includes(error.code)
-        )
-          throw error
-        obstacles.push(error.explanation)
       }
+    } catch (error) {
+      if (
+        !isAgentError(error) ||
+        ![
+          'ACTION_FAILED',
+          'ASSERTION_FAILED',
+          'ASSERTION_INCONCLUSIVE',
+          'STEP_TIMEOUT',
+          'STEP_BUDGET_EXHAUSTED',
+          'STEP_NO_CONCLUSION',
+          'LOCATOR_NOT_FOUND',
+          'LOCATOR_AMBIGUOUS',
+          'AUTOMATION_UNSUPPORTED',
+        ].includes(error.code)
+      )
+        throw error
+      obstacles.push(error.explanation)
     }
+    if (activity.replayed) throw new Error('Unexpected replay')
     const after = await app.screenshot('finish')
     const review = await agent.extract(
       `Goal: ${mission.goal} Steps and obstacles: ${JSON.stringify({ steps, obstacles })}. Judge only what is visible. Check layout, focus, clipping, legibility and locale (${mission.locale}). Explain visual evidence. Report concrete usability issues only, or an empty findings array. Use uncertain for unverified outcomes.`,

@@ -3,6 +3,7 @@ import type { Browser } from 'playwright'
 import type { GoogleSessions } from './e2e_google.ts'
 import { addPhoto, backup, button, cardAction, freshPage, heading, visible } from './e2e_editor.ts'
 
+// flow-allow flow-design-tests: keep the original and the recovered copy in the two active sessions to verify that logout revokes only the departing session.
 // flow-allow testing.md: Emulate handoff and a separately authenticated browser must have distinct cookies and local storage.
 export async function continueDraft(
   browser: Browser,
@@ -49,6 +50,11 @@ export async function continueDraft(
     (next) => next.href !== original && /\/zines\/\d+\/edit$/.test(next.pathname)
   )
   await visible(guest, 'Saved')
+  await guest.reload()
+  await visible(guest, 'Saved')
+  const { archive: copy } = await backup(guest)
+  assert.deepEqual(copy.assetPaths, restored.assetPaths)
+  assert.deepEqual(copy.document.pages, restored.document.pages)
   await guest.goto(url + '/en/zines')
   await heading(guest, 'Evening edition').waitFor()
   await heading(guest, 'Morning edition').waitFor()
@@ -66,10 +72,16 @@ export async function continueDraft(
   assert.equal(await otherTitle.inputValue(), 'Evening edition')
 }
 
-export async function planLimits(browser: Browser, sessions: GoogleSessions) {
+export async function freeLimit(browser: Browser, sessions: GoogleSessions) {
   await using free = await sessions.open(browser, 'quota')
   await cardAction(free, 'Seeded Zine #1', 'Duplicate')
   await visible(free, 'You have reached the maximum of 10 saved fanzines.')
+  await free.reload()
+  await heading(free, 'Seeded Zine #1').waitFor()
+  assert.equal(await free.getByRole('article').count(), 10)
+}
+
+export async function manageProCopy(browser: Browser, sessions: GoogleSessions) {
   await using pro = await sessions.open(browser, 'pro')
   await cardAction(pro, 'Studio #1', 'Duplicate')
   await cardAction(pro, 'Studio #1 (copy)', 'Rename')

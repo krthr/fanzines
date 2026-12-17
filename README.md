@@ -250,7 +250,8 @@ Use the same install and browsers as the smoke tests. The default `npm run e2e` 
 | `guest` | `rotation` | Edit with touch and keyboard through portrait, landscape and portrait again in all three engines. Recover the text after reload. |
 | `guest` | `template` | Start a mini-comic and recover eight filled pages after reload. |
 | `creator` | `cloud` | Hand a guest photo to Emulate sign-in. Continue in an independent session, recover a failed autosave, preserve a conflicting edit as a copy, log out and check access from a different account. |
-| `creator` | `limits` | Try duplicating an eleventh draft on Free and Pro, then rename and delete the Pro copy. No checkout. |
+| `creator` | `limits` | Try to duplicate a draft on Free at the ten-draft limit. Check the warning and the unchanged count after reload. |
+| `creator` | `dashboard` | Duplicate an eleventh draft on Pro, then rename and delete the copy. No checkout. |
 | `publishing` | `publish` | Publish with remix enabled. Double-tap to zoom and turn a page on an anonymous phone, remix, unpublish and check that a fresh visitor loses access while the remix retains its image. |
 | `publishing` | `exports` | Compare an actual A4 sheet, eight-page digital PDF and five-slide carousel ZIP. Eight colours and an off-centre photo expose changes in order, placement and rotation. |
 
