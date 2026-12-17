@@ -43,6 +43,7 @@ RUN --mount=type=secret,id=POSTHOG_API_KEY,env=POSTHOG_API_KEY \
     --mount=type=secret,id=APP_VERSION,env=APP_VERSION \
     --mount=type=secret,id=GIT_SHA,env=GIT_SHA \
     node ace build \
+    && printf '%s' "$SOURCE_COMMIT" > /app/build/public/preview-revision.txt \
     && if [ -d /app/build/public ]; then find /app/build/public -type f -name '*.map' -delete; fi
 
 # Minimal production runtime image
