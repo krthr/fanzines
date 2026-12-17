@@ -1,0 +1,230 @@
+import { fork, type ChildProcess } from 'node:child_process'
+import { once } from 'node:events'
+import { cpSync, mkdtempSync, symlinkSync, mkdirSync } from 'node:fs'
+import { rm } from 'node:fs/promises'
+import { createServer } from 'node:net'
+import { tmpdir } from 'node:os'
+import { join, resolve } from 'node:path'
+import string from '@adonisjs/core/helpers/string'
+import { chromium, firefox, webkit, type Browser, type BrowserType } from 'playwright'
+import { startGoogle, GoogleSessions } from '../tests/helpers/e2e_google.ts'
+import { browsers, profiles } from '../tests/helpers/e2e_profiles.ts'
+
+const mode = process.argv[2] ?? 'all'
+if (!['all', 'matrix', 'agent', 'touch', 'oauth'].includes(mode))
+  throw new Error('Expected matrix, agent, touch or oauth')
+const host = '127.0.0.1'
+const root = mkdtempSync(join(tmpdir(), 'fanzines-'))
+const output = resolve('.e2e', string.uuid())
+const local = { PATH: process.env.PATH, HOME: process.env.HOME, E2E_TELEMETRY_DISABLED: '1' }
+// On macOS Firefox also initializes a profile under Application Support.
+const browserEnv = { ...local, ...(process.platform === 'darwin' && { CFFIXED_USER_HOME: root }) }
+
+class Processes {
+  #browser?: Browser
+  #children = new Set<ChildProcess>()
+  #stopping = false
+
+  stop = () => {
+    if (this.#stopping) return
+    this.#stopping = true
+    void this.#browser?.close().catch((error) => {
+      console.error('Failed to close the test browser', error)
+    })
+    for (const child of this.#children) child.kill('SIGTERM')
+  }
+
+  async launch(engine: BrowserType) {
+    if (this.#stopping) throw new Error('Run interrupted')
+    // Playwright's own SIGINT handler can exit before the app and SQLite cleanup.
+    const browser = await engine.launch({
+      env: browserEnv,
+      handleSIGINT: false,
+      handleSIGTERM: false,
+    })
+    if (this.#stopping) {
+      await browser.close()
+      throw new Error('Run interrupted')
+    }
+    this.#browser = browser
+    return browser
+  }
+
+  start(file: string, args: string[], env: NodeJS.ProcessEnv, cwd = root) {
+    if (this.#stopping) throw new Error('Run interrupted')
+    const child = fork(file, args, {
+      cwd,
+      env,
+      execArgv: file.endsWith('.ts') ? ['--import', '@poppinss/ts-exec'] : [],
+    })
+    this.#children.add(child)
+    child.once('exit', () => this.#children.delete(child))
+    return child
+  }
+
+  async check(child: ChildProcess) {
+    const [code, signal] = await once(child, 'exit')
+    if (code !== 0) {
+      throw new Error(`${child.spawnargs.slice(1).join(' ')} exited with ${signal ?? code}`)
+    }
+  }
+
+  async close() {
+    this.stop()
+    await Promise.all([...this.#children].map((child) => once(child, 'exit')))
+  }
+}
+
+const processes = new Processes()
+process.on('SIGINT', processes.stop)
+process.on('SIGTERM', processes.stop)
+
+try {
+  // Pre-create these so macOS doesn't attach deny-delete ACLs to them.
+  if (process.platform === 'darwin') {
+    for (const dir of [
+      'Library/Application Support',
+      'Library/Caches',
+      'Library/Preferences',
+      'Downloads',
+    ]) {
+      mkdirSync(join(root, dir), { recursive: true })
+    }
+  }
+  // Copy only app inputs. No dotenv files, developer DB, shared build or HMR server.
+  for (const path of [
+    '.adonisjs',
+    'app',
+    'bin',
+    'commands',
+    'config',
+    'database',
+    'inertia',
+    'providers',
+    'public',
+    'resources',
+    'shared',
+    'start',
+    'types',
+    'ace.js',
+    'adonisrc.ts',
+    'otel.ts',
+    'package.json',
+    'tsconfig.json',
+    'vite.config.ts',
+  ]) {
+    cpSync(path, join(root, path), { recursive: true, filter: (src) => src !== 'public/assets' })
+  }
+  symlinkSync(resolve('node_modules'), join(root, 'node_modules'), 'junction')
+  mkdirSync(output, { recursive: true, mode: 0o700 })
+  console.log('Artifacts', output)
+  await using port = createServer().listen(0, host)
+  await once(port, 'listening')
+  const address = port.address()
+  if (!address || typeof address === 'string') throw new Error('Missing local port')
+  const url = `http://${host}:${address.port}`
+  await using google = await startGoogle(url)
+  const emulator = google.address()
+  if (!emulator || typeof emulator === 'string') throw new Error('Missing emulator port')
+  cpSync('tests/helpers/e2e_ally.ts', join(root, 'config/ally.ts'))
+  const env = {
+    EMULATE_PORT: String(emulator.port),
+    ...local,
+    NODE_ENV: 'test',
+    APP_ENV: 'test',
+    HOST: host,
+    PORT: String(address.port),
+    APP_URL: url,
+    APP_KEY: string.random(32),
+    LOG_LEVEL: 'warn',
+    SESSION_DRIVER: 'memory',
+    DB_DATABASE: join(root, 'test.sqlite3'),
+    DRIVE_DISK: 'fs',
+    DRIVE_LOCATION: join(root, 'storage'),
+    LIMITER_STORE: 'memory',
+    OTEL_SDK_DISABLED: 'true',
+    GOOGLE_CLIENT_ID: 'test-google-client-id',
+    GOOGLE_CLIENT_SECRET: 'test-google-client-secret',
+  }
+  await processes.check(processes.start('ace.js', ['migration:run'], env))
+  await processes.check(
+    processes.start('node_modules/vite/bin/vite.js', ['build', '--app', '--logLevel', 'error'], {
+      ...local,
+      NODE_ENV: 'production',
+    })
+  )
+  port.close()
+  const server = processes.start('bin/server.ts', [], env)
+  const [ready] = await Promise.race([
+    once(server, 'message', { signal: AbortSignal.timeout(60000) }),
+    processes.check(server).then(() => {
+      throw new Error('Server stopped')
+    }),
+  ])
+  if (ready?.environment !== 'web' || ready.port !== address.port)
+    throw new Error('Unexpected app startup')
+  console.log('App', url)
+  if (mode === 'all' || mode === 'oauth') {
+    const sessions = new GoogleSessions(url, emulator.port)
+    await using browser = await processes.launch(chromium)
+    await sessions.signUp(browser)
+    cpSync('tests/helpers', join(root, 'tests/helpers'), { recursive: true })
+    cpSync('tests/helpers/e2e_persona_seeder.ts', join(root, 'database/seeders/personas.ts'))
+    await processes.check(
+      processes.start('ace.js', ['db:seed', '--files=database/seeders/personas.ts'], env)
+    )
+    await sessions.verify(browser, output)
+  }
+  if (mode === 'all' || mode === 'touch') {
+    for (const name of browsers) {
+      await using browser = await processes.launch({ chromium, firefox, webkit }[name])
+      for (const device of ['phone', 'landscape', 'tablet'] as const) {
+        const page = await browser.newPage({
+          viewport: profiles[device],
+          hasTouch: true,
+          isMobile: name !== 'firefox',
+          serviceWorkers: 'block',
+        })
+        await page.route('**/*', (route) =>
+          new URL(route.request().url()).origin === url ? route.continue() : route.abort()
+        )
+        // flow-allow testing.md: native Playwright contexts expose touch input unavailable in e2e's web engine.
+        await page.goto(url + '/en/editor')
+        await page.getByRole('button', { name: /^(?:\+ )?Shape$/ }).tap()
+        await page.getByRole('menuitem', { name: 'Circle', exact: true }).tap()
+        const download = { name: 'Download .fanzine', exact: true }
+        await page.getByRole('button', { ...download, disabled: false }).waitFor()
+        await page.getByRole('button', { name: 'Undo', exact: true }).tap()
+        await page.getByRole('button', { ...download, disabled: true }).waitFor()
+        await page.getByRole('button', { name: 'Redo', exact: true, disabled: false }).waitFor()
+        await page.close()
+        console.log('Touch passed', name, device)
+      }
+    }
+  }
+  for (const suite of ['matrix', 'agent']) {
+    if (mode !== 'all' && mode !== suite) continue
+    const args =
+      suite === 'matrix'
+        ? ['--grep', 'inserts a shape']
+        : ['--target', 'chromium-desktop', '--grep', 'ChatGPT']
+    await processes.check(
+      processes.start(
+        'node_modules/e2e/dist/cli/bin.js',
+        ['run', ...args],
+        {
+          ...browserEnv,
+          XDG_CONFIG_HOME: process.env.XDG_CONFIG_HOME,
+          XDG_CACHE_HOME: process.env.XDG_CACHE_HOME,
+          PLAYWRIGHT_BROWSERS_PATH: process.env.PLAYWRIGHT_BROWSERS_PATH,
+          FANZINES_URL: url,
+          FANZINES_OUTPUT: join(output, suite),
+        },
+        process.cwd()
+      )
+    )
+  }
+} finally {
+  await processes.close()
+  await rm(root, { recursive: true, force: true, maxRetries: 5 })
+}
