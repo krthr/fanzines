@@ -3,6 +3,7 @@ import string from '@adonisjs/core/helpers/string'
 import { setAttributes } from '@adonisjs/otel/helpers'
 import type { HttpContext } from '@adonisjs/core/http'
 import type { NextFn } from '@adonisjs/core/types/http'
+import ClientConnection from '#http/client_connection'
 
 export default class PosthogContextMiddleware {
   async handle(ctx: HttpContext, next: NextFn) {
@@ -11,21 +12,19 @@ export default class PosthogContextMiddleware {
       return next()
     }
 
-    const headerDistinctId = ctx.request.header('x-posthog-distinct-id')?.trim()
-    const headerSessionId = ctx.request.header('x-posthog-session-id')?.trim()
-    const userId = ctx.auth.user ? String(ctx.auth.user.id) : undefined
-    const distinctId = userId || headerDistinctId || string.uuid()
+    const identity = new ClientConnection(ctx).posthogIdentity()
+    const distinctId = identity.distinctId || string.uuid()
 
     setAttributes({
       posthogDistinctId: distinctId,
-      ...(headerSessionId ? { sessionId: headerSessionId } : {}),
+      ...(identity.sessionId ? { sessionId: identity.sessionId } : {}),
     })
 
     return posthog.withContext(
       {
         distinctId,
-        ...(headerSessionId ? { sessionId: headerSessionId } : {}),
-        ...(!userId ? { options: { process_person_profile: false } } : {}),
+        ...(identity.sessionId ? { sessionId: identity.sessionId } : {}),
+        ...(!identity.userId ? { options: { process_person_profile: false } } : {}),
       },
       () => next()
     )

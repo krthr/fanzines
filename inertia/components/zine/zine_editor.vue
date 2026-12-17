@@ -4,7 +4,9 @@ import { usePage } from '@inertiajs/vue3'
 import { useRouter } from '@adonisjs/inertia/vue'
 import type { Data } from '@generated/data'
 import { useI18n } from '~/composables/use_i18n'
+import { useLocalizedRoute } from '~/composables/use_localized_route'
 import { useLocalizedImage } from '~/composables/use_localized_image'
+import { isFileDrag } from '~/utils/drag'
 import LocaleSwitch from '~/components/locale_switch.vue'
 import LocalizedLink from '~/components/localized_link.vue'
 import CreatorSurvey from '~/components/zine/creator_survey.vue'
@@ -38,17 +40,13 @@ import Modal from '~/components/ui/modal.vue'
 import { useLocalDraft } from '~/composables/use_local_draft'
 import { useCloudNavigation } from '~/composables/use_cloud_navigation'
 import { useCloudZine } from '~/composables/use_cloud_zine'
-import { PAGE_IDS, isFillableShapeElement, type ShapeKind } from '~/types/zine'
+import { PAGE_IDS, isFillableShapeElement, type ShapeKind, type ZineSnapshot } from '~/types/zine'
 import { clearPendingCloudDraft } from '~/utils/cloud_handoff_idb'
 import { getSocialSlideSize } from '~/utils/export_social'
 import { PANEL_SIZE_LABEL, READING_SPREADS } from '~/utils/zine_layout'
 import { useDesignHistory } from '~/composables/use_design_history'
 import { useZineToast } from '~/composables/use_zine_toast'
-import {
-  retainSnapshotObjectUrls,
-  useZineStore,
-  type ZineSnapshot,
-} from '~/composables/use_zine_store'
+import { retainSnapshotObjectUrls, useZineStore } from '~/composables/use_zine_store'
 import { useZineAnalytics, useEditorMilestones } from '~/composables/use_zine_analytics'
 import { useZineImageImport, type ImageInputMethod } from '~/composables/use_zine_image_import'
 import { useZineDragState } from '~/composables/use_zine_drag_state'
@@ -99,7 +97,8 @@ const {
   resetSession,
 } = useZineStore()
 
-const { t, locale, currentLocale } = useI18n()
+const { t } = useI18n()
+const { localizedVisit, localizedZineEditVisit } = useLocalizedRoute()
 const {
   cloudZineId,
   cloudPublication,
@@ -320,11 +319,7 @@ const fileMenuItems = computed<DropdownItem[]>(() => {
       label: t('zines.nav.myFanzines'),
       icon: 'i-lucide-book-open',
       onSelect: () => {
-        if (currentLocale.value?.isDefault) {
-          router.visit({ route: 'zines.index' })
-        } else {
-          router.visit({ route: 'localized.zines.index', routeParams: { locale: locale.value } })
-        }
+        router.visit(localizedVisit('zines.index'))
       },
     })
     const canSaveOriginal = isCloudDraft.value && failedSave.value?.asCopy && !conflictInfo.value
@@ -474,14 +469,7 @@ function reloadLatestCloudVersion() {
   if (!cloudZineId.value) return
   // Reload is the explicit discard choice in the conflict dialog.
   allowConflictReload()
-  if (currentLocale.value?.isDefault) {
-    router.visit({ route: 'zines.edit', routeParams: { id: cloudZineId.value } })
-  } else {
-    router.visit({
-      route: 'localized.zines.edit',
-      routeParams: { locale: locale.value, id: cloudZineId.value },
-    })
-  }
+  router.visit(localizedZineEditVisit(cloudZineId.value))
 }
 
 async function saveConflictAsCopy() {
@@ -615,10 +603,6 @@ const hints = computed(() => {
 
   return []
 })
-
-function isFileDrag(event: DragEvent): boolean {
-  return Boolean(event.dataTransfer?.types.includes('Files'))
-}
 
 function openFilePicker(inputMethod: ImageInputMethod) {
   pickerInputMethod = inputMethod
@@ -805,12 +789,7 @@ function startNewFanzine() {
   if (isCloudDraft.value) {
     if (visibleSaveStatus.value !== 'saved') return
     refreshCloudOnBack()
-    const qs = { draft: 'new' }
-    if (currentLocale.value?.isDefault) {
-      router.visit({ route: 'editor', qs })
-    } else {
-      router.visit({ route: 'localized.editor', routeParams: { locale: locale.value }, qs })
-    }
+    router.visit(localizedVisit('editor', { draft: 'new' }))
     return
   }
 
@@ -1217,7 +1196,6 @@ onBeforeUnmount(() => {
           </template>
           <LocaleSwitch
             v-if="isDesktopLayout"
-            :key="visibleSaveStatus"
             class="lang"
             short
             :zine-id="cloudZineId ?? undefined"
@@ -1406,7 +1384,6 @@ onBeforeUnmount(() => {
     <div class="body">
       <PagesSidebar v-if="isDesktopLayout" class="pages-col" />
 
-      <!-- Design -->
       <section v-if="mode === 'design'" class="canvas-area" :aria-label="t('editor.canvas.label')">
         <div v-if="isDesktopLayout" class="canvas-head">
           <div class="page-nav">
@@ -1554,7 +1531,6 @@ onBeforeUnmount(() => {
         </div>
       </section>
 
-      <!-- Review -->
       <section
         v-else
         class="canvas-area is-review ed-scroll"

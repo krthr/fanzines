@@ -26,11 +26,7 @@ export default class PublishedZineAssetsController {
       .where('sha256', params.sha256)
       .firstOrFail()
 
-    const image = new ZineImage(asset.storageKey, asset.mimeType)
-    response.header('X-Content-Type-Options', 'nosniff')
-    response.header('Content-Security-Policy', "default-src 'none'; sandbox")
-    response.header('Cross-Origin-Resource-Policy', 'same-origin')
-    return image.serve(
+    return new ZineImage(asset.storageKey, asset.mimeType).serveAsset(
       response,
       publication.isPubliclyReadable() ? 'public, max-age=31536000, immutable' : 'private, no-store'
     )

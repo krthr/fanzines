@@ -1,6 +1,6 @@
 import { test } from '@japa/runner'
 import testUtils from '@adonisjs/core/services/test_utils'
-import drive from '@adonisjs/drive/services/main'
+import { useFakeDisk } from '#tests/helpers/drive'
 import limiter from '@adonisjs/limiter/services/main'
 import { UserFactory } from '#database/factories/user_factory'
 import { openFailedDraft, openSavedDraft } from '#tests/helpers/cloud_editor'
@@ -37,8 +37,7 @@ test.group('Language switching', (group) => {
     route,
     assert,
   }) => {
-    // @ts-ignore
-    using fakeDisk = drive.fake('fs')
+    useFakeDisk()
     await browserContext.loginAs(await UserFactory.create())
     const page = await visit(route('localized.editor', { locale: 'en' }))
     const title = page.getByTestId('editor-title-input')
@@ -74,8 +73,7 @@ test.group('Language switching', (group) => {
   })
 
   test('blocks switching until pending canvas text is committed and saved', async (ctx) => {
-    // @ts-ignore
-    using fakeDisk = drive.fake('fs')
+    useFakeDisk()
     const { page, status } = await openSavedDraft(ctx)
     const language = page.getByRole('button', { name: 'Language: English', exact: true })
     await page.getByRole('button', { name: 'Text', exact: true }).click()
@@ -95,8 +93,7 @@ test.group('Language switching', (group) => {
   })
 
   test('blocks switching while a dismissed conflict still needs resolution', async (ctx) => {
-    // @ts-ignore
-    using fakeDisk = drive.fake('fs')
+    useFakeDisk()
     const { page, title, editorPath } = await openSavedDraft(ctx)
     const other = await ctx.visit(editorPath)
     const otherTitle = other.getByTestId('editor-title-input')

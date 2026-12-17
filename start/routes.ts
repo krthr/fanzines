@@ -21,15 +21,16 @@ import {
 } from '#start/limiter'
 import { LOCALE_MATCHER } from '#values/locales'
 import { SOCIAL_PROVIDER_MATCHER } from '#values/social_providers'
+import { SHA256_HEX_PATTERN } from '../shared/fanzine/document.js'
 
-const SHA256_MATCHER = /^[0-9a-f]{64}$/
+const SHA256_MATCHER = SHA256_HEX_PATTERN
 const PUBLIC_ID_MATCHER = /^[A-Za-z0-9_-]{8,32}$/
 
 router.get('/health', ({ response }) => response.ok({ status: 'ok' })).as('health')
 router.get('/.well-known/agent-card.json', [controllers.ShowAgentCard])
 
 router.on('/').renderInertia('home', {}).as('home')
-router.on('/editor').renderInertia('editor', {}).as('editor')
+router.get('/editor', [controllers.Zines, 'create']).as('editor')
 router.on('/templates').renderInertia('templates', {}).as('templates')
 router.on('/plantillas').redirect('templates', {}, { status: 301 })
 router.on('/guide').renderInertia('guide', {}).as('guide')
@@ -191,7 +192,7 @@ router
 router
   .group(() => {
     router.on('/').renderInertia('home', {}).as('home')
-    router.on('/editor').renderInertia('editor', {}).as('editor')
+    router.get('/editor', [controllers.Zines, 'create']).as('editor')
     router.on('/templates').renderInertia('templates', {}).as('templates')
     router.on('/guide').renderInertia('guide', {}).as('guide')
     router.on('/privacy').renderInertia('legal/privacy', {}).as('privacy')

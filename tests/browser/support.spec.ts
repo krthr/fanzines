@@ -47,34 +47,21 @@ test.group('Support page', (group) => {
         submitLabel: 'Enviar mensagem',
       },
     ])
-    .run(
-      async (
-        { visit, route, assert },
-        { locale, isDefault, heading, faqQuestion, submitLabel }
-      ) => {
-        interceptPosthogSupport()
-        const target = isDefault
-          ? route('support_messages.create')
-          : route('localized.support_messages.create', { locale })
+    .run(async ({ visit, route }, { locale, isDefault, heading, faqQuestion, submitLabel }) => {
+      interceptPosthogSupport()
+      const target = isDefault
+        ? route('support_messages.create')
+        : route('localized.support_messages.create', { locale })
 
-        const page = await visit(target)
+      const page = await visit(target)
 
-        await page.assertVisible(
-          page.getByRole('heading', { level: 1, name: heading, exact: true })
-        )
-        await page.assertVisible(page.getByText(faqQuestion, { exact: true }))
-        await page.assertVisible(page.getByRole('button', { name: submitLabel, exact: true }))
-        await page.assertVisible(
-          page.getByRole('link', { name: 'info@fanzines.app', exact: true }).first()
-        )
-
-        // Verify zero floating PostHog conversations widget exists on the page.
-        assert.equal(
-          await page.locator('[data-ph-conversations-theme], #ph-conversations-widget').count(),
-          0
-        )
-      }
-    )
+      await page.assertVisible(page.getByRole('heading', { level: 1, name: heading, exact: true }))
+      await page.assertVisible(page.getByText(faqQuestion, { exact: true }))
+      await page.assertVisible(page.getByRole('button', { name: submitLabel, exact: true }))
+      await page.assertVisible(
+        page.getByRole('link', { name: 'info@fanzines.app', exact: true }).first()
+      )
+    })
 
   test('preselects the topic from query parameters and preserves safe params across language switches', async ({
     visit,

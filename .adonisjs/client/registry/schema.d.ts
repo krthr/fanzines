@@ -55,9 +55,9 @@ export interface Registry {
       paramsTuple: []
       params: {}
       query: {}
-      response: unknown
-      errorResponse: unknown
-      rawResponse: ExtractRawResponse<unknown>
+      response: ExtractResponse<Awaited<ReturnType<import('#controllers/zines_controller').default['create']>>>
+      errorResponse: ExtractErrorResponse<Awaited<ReturnType<import('#controllers/zines_controller').default['create']>>>
+      rawResponse: ExtractRawResponse<Awaited<ReturnType<import('#controllers/zines_controller').default['create']>>>
     }
   }
   'templates': {
@@ -272,10 +272,10 @@ export interface Registry {
     methods: ["DELETE"]
     pattern: '/zines/:id'
     types: {
-      body: ExtractBody<InferInput<(typeof import('#validators/zine').deleteZineValidator)>>
+      body: ExtractBody<InferInput<(typeof import('#validators/zine').zineLocaleValidator)>>
       paramsTuple: [ParamValue]
       params: { id: ParamValue }
-      query: ExtractQuery<InferInput<(typeof import('#validators/zine').deleteZineValidator)>>
+      query: ExtractQuery<InferInput<(typeof import('#validators/zine').zineLocaleValidator)>>
       response: ExtractResponse<Awaited<ReturnType<import('#controllers/zines_controller').default['destroy']>>>
       errorResponse: ExtractErrorResponse<Awaited<ReturnType<import('#controllers/zines_controller').default['destroy']>>> | { status: 422; response: { errors: SimpleError[] } }
       rawResponse: ExtractRawResponse<Awaited<ReturnType<import('#controllers/zines_controller').default['destroy']>>> | { status: 422; response: { errors: SimpleError[] } }
@@ -285,10 +285,10 @@ export interface Registry {
     methods: ["POST"]
     pattern: '/zines/:id/duplicates'
     types: {
-      body: ExtractBody<InferInput<(typeof import('#validators/zine').duplicateZineValidator)>>
+      body: ExtractBody<InferInput<(typeof import('#validators/zine').zineLocaleValidator)>>
       paramsTuple: [ParamValue]
       params: { id: ParamValue }
-      query: ExtractQuery<InferInput<(typeof import('#validators/zine').duplicateZineValidator)>>
+      query: ExtractQuery<InferInput<(typeof import('#validators/zine').zineLocaleValidator)>>
       response: ExtractResponse<Awaited<ReturnType<import('#controllers/zine_duplicates_controller').default['store']>>>
       errorResponse: ExtractErrorResponse<Awaited<ReturnType<import('#controllers/zine_duplicates_controller').default['store']>>> | { status: 422; response: { errors: SimpleError[] } }
       rawResponse: ExtractRawResponse<Awaited<ReturnType<import('#controllers/zine_duplicates_controller').default['store']>>> | { status: 422; response: { errors: SimpleError[] } }
@@ -549,9 +549,9 @@ export interface Registry {
       paramsTuple: [ParamValue]
       params: { locale: ParamValue }
       query: {}
-      response: unknown
-      errorResponse: unknown
-      rawResponse: ExtractRawResponse<unknown>
+      response: ExtractResponse<Awaited<ReturnType<import('#controllers/zines_controller').default['create']>>>
+      errorResponse: ExtractErrorResponse<Awaited<ReturnType<import('#controllers/zines_controller').default['create']>>>
+      rawResponse: ExtractRawResponse<Awaited<ReturnType<import('#controllers/zines_controller').default['create']>>>
     }
   }
   'localized.templates': {

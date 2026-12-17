@@ -1,5 +1,5 @@
 import { DateTime } from 'luxon'
-import { belongsTo, scope } from '@adonisjs/lucid/orm'
+import { belongsTo } from '@adonisjs/lucid/orm'
 import db from '@adonisjs/lucid/services/db'
 import type { TransactionClientContract } from '@adonisjs/lucid/types/database'
 import type { BelongsTo } from '@adonisjs/lucid/types/relations'
@@ -24,10 +24,6 @@ const PROJECT_IMAGES = `
 export default class ZineAsset extends ZineAssetSchema {
   @belongsTo(() => User)
   declare user: BelongsTo<typeof User>
-
-  static forUser = scope((query, userId: number) => {
-    query.where('userId', userId)
-  })
 
   // The caller has authorized this draft or published snapshot. Only sign its owner's images.
   static async signedUrlsFor(source: Zine | ZinePublication) {
@@ -234,5 +230,27 @@ export default class ZineAsset extends ZineAssetSchema {
       }
     })
     return lastId
+  }
+
+  static async expireReservationsBefore(cutoff: DateTime) {
+    // Abandoned editor reservations expire for all accounts at the same cutoff as uploads.
+    await db.from('zine_asset_reservations').where('created_at', '<', cutoff.toSQL()!).delete()
+  }
+
+  static async nextDeletionBatch(
+    afterKey: string,
+    limit: number
+  ): Promise<{ storage_key: string; bytes: number }[]> {
+    // Global cleanup includes files left by failed or interrupted runs. Keys are never reused.
+    return db
+      .from('zine_asset_deletions')
+      .where('storage_key', '>', afterKey)
+      .orderBy('storage_key')
+      .limit(limit)
+  }
+
+  static async completeDeletions(storageKeys: string[]) {
+    if (!storageKeys.length) return
+    await db.from('zine_asset_deletions').whereIn('storage_key', storageKeys).delete()
   }
 }

@@ -32,6 +32,8 @@
     "#transformers/*": "./app/transformers/*.js",
     "#values/*": "./app/values/*.js",
     "#fanzine/*": "./app/fanzine/*.js",
+    "#http/*": "./app/http/*.js",
+    "#pricing/*": "./app/pricing/*.js",
     "#commands/*": "./commands/*.js",
     "#validators/*": "./app/validators/*.js",
     "#providers/*": "./providers/*.js",

@@ -1,14 +1,43 @@
 import { parse } from 'node:path/posix'
+import string from '@adonisjs/core/helpers/string'
 import type { HttpContext } from '@adonisjs/core/http'
 import logger from '@adonisjs/core/services/logger'
 import { urlFor } from '@adonisjs/core/services/url_builder'
 import drive from '@adonisjs/drive/services/main'
+import { R2_CACHED_SIGNED_URL_MIN_SECONDS } from '#config/drive'
 import type ImagePayload from '#fanzine/image_payload'
 import env from '#start/env'
+import { ASSET_EXT_TO_MIME } from '../../shared/fanzine/image_mime.js'
 
 export default class ZineImage {
   static get usesR2() {
     return env.get('DRIVE_DISK') === 'r2'
+  }
+
+  static forAsset(userId: number, payload: ImagePayload) {
+    return new ZineImage(
+      `zine-assets/${userId}/${string.uuid()}.${payload.extension()}`,
+      payload.mimeType()
+    )
+  }
+
+  static forCover(userId: number, payload: ImagePayload) {
+    return new ZineImage(
+      `zine-covers/${userId}/${string.uuid()}.${payload.extension()}`,
+      payload.mimeType()
+    )
+  }
+
+  static forPublished(
+    publicId: string,
+    kind: 'cover' | 'og',
+    version: number,
+    payload: ImagePayload
+  ) {
+    return new ZineImage(
+      `zine-published/${publicId}/${kind}-v${version}-${string.random(6)}.${payload.extension()}`,
+      payload.mimeType()
+    )
   }
 
   constructor(
@@ -34,9 +63,8 @@ export default class ZineImage {
 
   contentType() {
     if (this.mimeType) return this.mimeType
-    if (this.key.endsWith('.webp')) return 'image/webp'
-    if (this.key.endsWith('.jpg')) return 'image/jpeg'
-    return 'image/png'
+    const ext = parse(this.key).ext.slice(1).toLowerCase()
+    return ASSET_EXT_TO_MIME[ext] ?? 'image/png'
   }
 
   async store(payload: ImagePayload) {
@@ -45,6 +73,14 @@ export default class ZineImage {
       visibility: 'private',
     })
     return this
+  }
+
+  async copyForCover(userId: number): Promise<string | null> {
+    if (!(await drive.use().exists(this.key))) return null
+    const ext = parse(this.key).ext.slice(1) || 'webp'
+    const copiedKey = `zine-covers/${userId}/${string.uuid()}.${ext}`
+    await drive.use().copy(this.key, copiedKey)
+    return copiedKey
   }
 
   async deleteQuietly(logMessage: string) {
@@ -56,7 +92,10 @@ export default class ZineImage {
   }
 
   async signedUrl(
-    options = { expiresIn: '15 mins', ResponseCacheControl: 'private, max-age=300' }
+    options: { expiresIn: string | number; ResponseCacheControl: string } = {
+      expiresIn: R2_CACHED_SIGNED_URL_MIN_SECONDS,
+      ResponseCacheControl: 'private, max-age=300',
+    }
   ) {
     if (!ZineImage.usesR2) return null
 
@@ -64,6 +103,23 @@ export default class ZineImage {
       ...options,
       contentType: this.contentType(),
     })
+  }
+
+  async serveAsset(response: HttpContext['response'], localCacheControl: string) {
+    response.header('X-Content-Type-Options', 'nosniff')
+    response.header('Content-Security-Policy', "default-src 'none'; sandbox")
+    response.header('Cross-Origin-Resource-Policy', 'same-origin')
+    return this.serve(response, localCacheControl)
+  }
+
+  async serveCover(
+    response: HttpContext['response'],
+    localCacheControl: string,
+    crossOrigin = false
+  ) {
+    response.header('X-Content-Type-Options', 'nosniff')
+    response.header('Cross-Origin-Resource-Policy', crossOrigin ? 'cross-origin' : 'same-origin')
+    return this.serve(response, localCacheControl)
   }
 
   async serve(response: HttpContext['response'], localCacheControl: string) {

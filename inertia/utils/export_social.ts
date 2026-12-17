@@ -1,5 +1,6 @@
 import { PAGE_IDS, type PageId, type ZineState } from '../types/zine.js'
 import { ensureZineFontsLoaded } from './zine_fonts.js'
+import { canvasToBytes } from './canvas_bytes.js'
 import { triggerBlobDownload } from './download.js'
 import { createZipArchive, type ZipEntry } from './zip.js'
 import {
@@ -11,8 +12,6 @@ import {
   type SocialCarouselAspect,
   type SocialCarouselBackdrop,
 } from './zine_layout.js'
-
-export { SOCIAL_CAROUSEL_FILENAME, type SocialCarouselAspect, type SocialCarouselBackdrop }
 
 export const SOCIAL_CAROUSEL_BACKDROPS: Record<SocialCarouselBackdrop, string> = {
   studio: '#100e0d',
@@ -162,13 +161,10 @@ function drawSpineShading(
   ctx.restore()
 }
 
-function canvasToPngBytes(canvas: HTMLCanvasElement): Promise<Uint8Array> {
-  return new Promise((resolve, reject) => {
-    canvas.toBlob((blob) => {
-      if (!blob) return reject(new Error('Failed to encode carousel slide as PNG'))
-      void blob.arrayBuffer().then((buffer) => resolve(new Uint8Array(buffer)), reject)
-    }, 'image/png')
-  })
+async function canvasToPngBytes(canvas: HTMLCanvasElement): Promise<Uint8Array> {
+  const bytes = await canvasToBytes(canvas, 'image/png')
+  if (!bytes) throw new Error('Failed to encode carousel slide as PNG')
+  return bytes
 }
 
 export async function exportSocialCarouselZip(

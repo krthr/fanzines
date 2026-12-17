@@ -11,25 +11,14 @@ const allAbilities = {
   ...permissions.abilities(),
 }
 
-/**
- * Init bouncer middleware is used to create a bouncer instance
- * during an HTTP request
- */
 export default class InitializeBouncerMiddleware {
   async handle(ctx: HttpContext, next: NextFn) {
-    /**
-     * Create bouncer instance for the ongoing HTTP request.
-     * We will pull the user from the HTTP context.
-     */
     ctx.bouncer = new Bouncer(
       () => ctx.auth.user || null,
       allAbilities,
       policies
     ).setContainerResolver(ctx.containerResolver)
 
-    /**
-     * Share bouncer helpers with Edge templates.
-     */
     if ('view' in ctx) {
       ctx.view.share(ctx.bouncer.edgeHelpers)
     }

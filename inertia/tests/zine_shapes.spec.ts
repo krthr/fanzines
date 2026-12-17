@@ -235,21 +235,33 @@ test.group('zineShapes', () => {
     assert.isUndefined(config.fill)
     assert.strictEqual(config.fillImageSource, fakeImage as unknown as ShapeImageSource)
 
-    const calls: string[] = []
+    let saveDepth = 0
+    let clippedAtDepth: number | null = null
+    let drewWhileClipped = false
+    let strokedOutsideClip = false
     let drawnArgs: unknown[] = []
     const fakeContext = {
-      save: () => calls.push('save'),
-      restore: () => calls.push('restore'),
-      beginPath: () => calls.push('beginPath'),
-      rect: () => calls.push('rect'),
-      closePath: () => calls.push('closePath'),
-      clip: () => calls.push('clip'),
+      save: () => {
+        saveDepth += 1
+      },
+      restore: () => {
+        if (clippedAtDepth === saveDepth) clippedAtDepth = null
+        saveDepth -= 1
+      },
+      beginPath: () => {},
+      rect: () => {},
+      closePath: () => {},
+      clip: () => {
+        clippedAtDepth = saveDepth
+      },
       drawImage: (...args: unknown[]) => {
-        calls.push('drawImage')
+        drewWhileClipped = clippedAtDepth !== null
         drawnArgs = args
       },
-      strokeShape: () => calls.push('strokeShape'),
-      fillStrokeShape: () => calls.push('fillStrokeShape'),
+      strokeShape: () => {
+        strokedOutsideClip = clippedAtDepth === null
+      },
+      fillStrokeShape: () => {},
     } as unknown as Context
     const fakeShape = {
       width: () => 100,
@@ -260,19 +272,9 @@ test.group('zineShapes', () => {
 
     config.sceneFunc(fakeContext, fakeShape)
 
-    assert.deepEqual(calls, [
-      'save',
-      'beginPath',
-      'rect',
-      'closePath',
-      'clip',
-      'drawImage',
-      'restore',
-      'beginPath',
-      'rect',
-      'closePath',
-      'strokeShape',
-    ])
+    assert.equal(saveDepth, 0)
+    assert.isTrue(drewWhileClipped)
+    assert.isTrue(strokedOutsideClip)
     assert.deepEqual(drawnArgs, [fakeImage, -50, 0, 200, 100])
 
     const circle: CircleElement = { ...rect, id: 'c-img', type: 'circle', stroke: NO_PAINT }

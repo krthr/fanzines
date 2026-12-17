@@ -17,7 +17,9 @@ import HouseZinePage, { type HousePageNumber } from '~/components/house_zine_pag
 import LayoutPreview from '~/components/zine/layout_preview.vue'
 import ClientOnly from '~/components/ui/client_only.vue'
 import Icon from '~/components/ui/icon.vue'
-import { getPageLayout, type PageLayoutId } from '~/utils/page_layouts'
+import { buildPageLayoutElements } from '~/utils/page_layouts'
+import { PAGE_IDS } from '~/types/zine'
+import { IMPOSED_PAGE_IDS, IMPOSITION_SLOTS } from '~/utils/zine_layout'
 import { toLines } from '~/utils/text_lines'
 import { HOME_PREVIEW_FONTS_STYLESHEET_HREF, ensureFontStylesheet } from '~/utils/zine_fonts'
 import { getTemplatePageStyles, getZineTemplate, type ZineTemplateId } from '~/utils/zine_templates'
@@ -45,9 +47,15 @@ const STAGES: readonly { id: StageId; num: string }[] = [
   { id: 'leer', num: '04' },
 ]
 
-// Mirrors IMPOSITION_SLOTS in utils/zine_layout.ts (1 = front-cover, 2..7 = p1..p6, 8 = back-cover).
-const TOP_ROW_PAGES: readonly HousePageNumber[] = [7, 6, 5, 4]
-const BOTTOM_ROW_PAGES: readonly HousePageNumber[] = [8, 1, 2, 3]
+const toHousePageNumber = (pageId: (typeof PAGE_IDS)[number]) =>
+  (PAGE_IDS.indexOf(pageId) + 1) as HousePageNumber
+
+const TOP_ROW_PAGES: readonly HousePageNumber[] = IMPOSED_PAGE_IDS.filter(
+  (id) => IMPOSITION_SLOTS[id].row === 0
+).map(toHousePageNumber)
+const BOTTOM_ROW_PAGES: readonly HousePageNumber[] = IMPOSED_PAGE_IDS.filter(
+  (id) => IMPOSITION_SLOTS[id].row === 1
+).map(toHousePageNumber)
 
 const READER_SPREADS: readonly ReaderSpread[] = [
   { id: 'cover', pages: [1], labelKey: 'home.stage.reader.cover' },
@@ -224,13 +232,6 @@ onBeforeUnmount(() => {
   templatesObserver = null
 })
 
-function buildPreviewElements(layoutId: PageLayoutId) {
-  const layout = getPageLayout(layoutId)
-  if (!layout) return []
-
-  return layout.build((key) => t(`editor.layouts.copy.${layoutId}.${key}`, { year: PREVIEW_YEAR }))
-}
-
 const templateCards = computed(() =>
   SHOWCASE_TEMPLATES.map(({ id, categoryKey }) => {
     const template = getZineTemplate(id)!
@@ -241,7 +242,7 @@ const templateCards = computed(() =>
       category: t(categoryKey),
       backgroundColor: coverStyle.backgroundColor,
       texture: coverStyle.texture,
-      elements: buildPreviewElements(template.pages['front-cover']),
+      elements: buildPageLayoutElements(template.pages['front-cover'], t, { year: PREVIEW_YEAR }),
     }
   })
 )
@@ -325,7 +326,6 @@ async function downloadHouseSheet() {
     />
 
     <main :id="t('home.anchors.content')">
-      <!-- Act 1: Interactive Cutting Mat -->
       <section :id="t('home.anchors.how')" class="mat-section" aria-labelledby="hero-title">
         <div class="mat-inner">
           <div class="mat-copy">
@@ -405,7 +405,6 @@ async function downloadHouseSheet() {
 
           <div class="mat-stage">
             <div class="stage-viewport" :data-stage="activeStage">
-              <!-- Stage 01: Full 4x2 A4 Pliego -->
               <div
                 v-if="activeStage === 'pliego'"
                 class="pliego-sheet"
@@ -421,21 +420,18 @@ async function downloadHouseSheet() {
                   </div>
                 </div>
 
-                <!-- Blue dashed fold lines -->
                 <span class="guide-v is-v1" aria-hidden="true" />
                 <span class="guide-v is-v2" aria-hidden="true" />
                 <span class="guide-v is-v3" aria-hidden="true" />
                 <span class="guide-h is-h-left" aria-hidden="true" />
                 <span class="guide-h is-h-right" aria-hidden="true" />
 
-                <!-- Orange dashed center cut line + scissors badge -->
                 <span class="guide-cut" aria-hidden="true" />
                 <span class="cut-badge" aria-hidden="true">
                   <Icon class="cut-badge-icon" name="i-lucide-scissors" />
                 </span>
               </div>
 
-              <!-- Stage 02 & 03: Folded Strip / Cutting -->
               <div
                 v-else-if="activeStage === 'doblar' || activeStage === 'cortar'"
                 class="folded-stage"
@@ -481,7 +477,6 @@ async function downloadHouseSheet() {
                 </div>
               </div>
 
-              <!-- Stage 04: Interactive Booklet Reader -->
               <div v-else class="reader-stage" data-testid="home-reader-stage">
                 <div class="reader-main">
                   <button
@@ -576,7 +571,6 @@ async function downloadHouseSheet() {
         </div>
       </section>
 
-      <!-- Act 2: Templates Showcase -->
       <section ref="templatesBandRef" class="templates-band" aria-labelledby="home-templates-title">
         <div class="band-inner">
           <div class="band-head">
@@ -660,7 +654,6 @@ async function downloadHouseSheet() {
         </div>
       </section>
 
-      <!-- Act 4: Closing Band -->
       <section :id="t('home.anchors.print')" class="closing-band" aria-labelledby="cta-title">
         <div class="band-inner closing-grid">
           <figure class="closing-photo">

@@ -16,26 +16,13 @@ import {
   getPageElements,
 } from '~/utils/zine_layout'
 import {
+  createOffscreenContainer,
   loadRenderAssets,
   renderElementsIntoGroup,
   renderPageBackgroundIntoGroup,
 } from '~/utils/render_zine'
 
 type RenderSheetOptions = { pxPerMm: number; pixelRatio?: number }
-
-export function createOffscreenContainer(width: number, height: number) {
-  const container = document.createElement('div')
-  Object.assign(container.style, {
-    position: 'fixed',
-    left: '-10000px',
-    top: '0',
-    width: `${width}px`,
-    height: `${height}px`,
-    pointerEvents: 'none',
-  })
-  document.body.appendChild(container)
-  return container
-}
 
 export async function renderSheetCanvas(state: ZineState, options: RenderSheetOptions) {
   if (typeof window === 'undefined') return null

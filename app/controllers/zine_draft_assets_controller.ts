@@ -19,10 +19,9 @@ export default class ZineDraftAssetsController {
       .where('sha256', params.sha256)
       .firstOrFail()
 
-    const image = new ZineImage(asset.storageKey, asset.mimeType)
-    response.header('X-Content-Type-Options', 'nosniff')
-    response.header('Content-Security-Policy', "default-src 'none'; sandbox")
-    response.header('Cross-Origin-Resource-Policy', 'same-origin')
-    return image.serve(response, 'private, max-age=31536000, immutable')
+    return new ZineImage(asset.storageKey, asset.mimeType).serveAsset(
+      response,
+      'private, max-age=31536000, immutable'
+    )
   }
 }

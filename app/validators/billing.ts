@@ -1,6 +1,6 @@
 import vine from '@vinejs/vine'
 import { CountryCodes } from 'validator/lib/isISO31661Alpha2.js'
-import billingConfig from '#config/billing'
+import { cloudflareConfig } from '#config/app'
 
 export const proCatalogValidator = vine.create({
   default: vine.object({
@@ -32,7 +32,7 @@ export const createBillingCheckoutValidator = vine.create({
     'cf-ipcountry': vine.string().optional(),
     'cf-connecting-ip': vine
       .union([
-        vine.union.if(() => billingConfig.trustCloudflareHeaders, vine.string().ipAddress()),
+        vine.union.if(() => cloudflareConfig.trustHeaders, vine.string().ipAddress()),
         vine.union.else(vine.string()),
       ])
       .optional(),

@@ -2,7 +2,7 @@ import { test } from '@japa/runner'
 import testUtils from '@adonisjs/core/services/test_utils'
 import { urlFor } from '@adonisjs/core/services/url_builder'
 import limiter from '@adonisjs/limiter/services/main'
-import billingConfig from '#config/billing'
+import { cloudflareConfig } from '#config/app'
 import posthogConfig from '#config/posthog'
 import env from '#start/env'
 import { setupPublishedZine } from '#tests/helpers/zine_fixtures'
@@ -14,7 +14,7 @@ test.group('Cloudflare visitor IP in PostHog proxy', (group) => {
   const capturedHeaders: Headers[] = []
 
   group.each.setup(() => {
-    const originalTrust = billingConfig.trustCloudflareHeaders
+    const originalTrust = cloudflareConfig.trustHeaders
     const originalToken = posthogConfig.projectToken
     const originalHost = posthogConfig.host
     const originalAssetsHost = posthogConfig.assetsHost
@@ -32,7 +32,7 @@ test.group('Cloudflare visitor IP in PostHog proxy', (group) => {
     }
 
     return () => {
-      billingConfig.trustCloudflareHeaders = originalTrust
+      cloudflareConfig.trustHeaders = originalTrust
       posthogConfig.projectToken = originalToken
       posthogConfig.host = originalHost
       posthogConfig.assetsHost = originalAssetsHost
@@ -49,7 +49,7 @@ test.group('Cloudflare visitor IP in PostHog proxy', (group) => {
       { label: 'IPv6', cfConnectingIp: '2001:db8::42', expectedIp: '2001:db8::42' },
     ])
     .run(async ({ assert }, { cfConnectingIp, expectedIp }) => {
-      billingConfig.trustCloudflareHeaders = true
+      cloudflareConfig.trustHeaders = true
 
       const res = await originalFetch(`${baseUrl}/ingest/e/`, {
         method: 'POST',
@@ -68,7 +68,7 @@ test.group('Cloudflare visitor IP in PostHog proxy', (group) => {
     })
 
   test('ignores CF-Connecting-IP when Cloudflare headers are not trusted', async ({ assert }) => {
-    billingConfig.trustCloudflareHeaders = false
+    cloudflareConfig.trustHeaders = false
 
     const res = await originalFetch(`${baseUrl}/ingest/e/`, {
       method: 'POST',
@@ -94,7 +94,7 @@ test.group('Cloudflare visitor IP in PostHog proxy', (group) => {
       { label: 'a list of IPs', cfConnectingIp: '203.0.113.1, 198.51.100.2' },
     ])
     .run(async ({ assert }, { cfConnectingIp }) => {
-      billingConfig.trustCloudflareHeaders = true
+      cloudflareConfig.trustHeaders = true
 
       const headers: Record<string, string> = {
         'content-type': 'application/json',
@@ -121,17 +121,17 @@ test.group('Cloudflare visitor IP in rate limiting', (group) => {
   group.each.setup(() => testUtils.db().truncate())
   group.each.setup(() => () => limiter.clear(['memory']))
   group.each.setup(() => {
-    const originalTrust = billingConfig.trustCloudflareHeaders
+    const originalTrust = cloudflareConfig.trustHeaders
 
     return () => {
-      billingConfig.trustCloudflareHeaders = originalTrust
+      cloudflareConfig.trustHeaders = originalTrust
     }
   })
 
   test('isolates rate-limit buckets by CF-Connecting-IP when Cloudflare headers are trusted', async ({
     assert,
   }) => {
-    billingConfig.trustCloudflareHeaders = true
+    cloudflareConfig.trustHeaders = true
     const { publication } = await setupPublishedZine()
     const readerUrl = `${baseUrl}${urlFor('published_zines.show', { publicId: publication.publicId })}`
 
@@ -168,7 +168,7 @@ test.group('Cloudflare visitor IP in rate limiting', (group) => {
   test('shares the proxy IP rate-limit bucket when Cloudflare headers are not trusted', async ({
     assert,
   }) => {
-    billingConfig.trustCloudflareHeaders = false
+    cloudflareConfig.trustHeaders = false
     const { publication } = await setupPublishedZine()
     const readerUrl = `${baseUrl}${urlFor('published_zines.show', { publicId: publication.publicId })}`
 
@@ -196,7 +196,7 @@ test.group('Cloudflare visitor IP in rate limiting', (group) => {
   test('falls back to the proxy IP rate-limit bucket when CF-Connecting-IP is missing or invalid', async ({
     assert,
   }) => {
-    billingConfig.trustCloudflareHeaders = true
+    cloudflareConfig.trustHeaders = true
     const { publication } = await setupPublishedZine()
     const readerUrl = `${baseUrl}${urlFor('published_zines.show', { publicId: publication.publicId })}`
 

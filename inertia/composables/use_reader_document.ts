@@ -1,16 +1,9 @@
 import { computed, onBeforeMount, watchEffect } from 'vue'
-import type { Data } from '@generated/data'
-import type { ZineDocumentV1 } from '~/types/fanzine_file'
 import { PAGE_IDS, type PageId, type PageStyle, type ZineElement } from '~/types/zine'
+import { hydrateCloudDocument, type CloudDocumentSource } from '~/utils/cloud_asset_urls'
 import { clearCachedHtmlImages, setSignedImageUrls } from '~/utils/zine_image_cache'
-import { hydrateZineDocumentToState } from '~/utils/fanzine_format'
 
-export function useReaderDocument(
-  source: () => Pick<
-    Data.ZinePublication.Variants['forReader'],
-    'document' | 'assetUrls' | 'signedAssetUrls'
-  >
-) {
+export function useReaderDocument(source: () => CloudDocumentSource) {
   onBeforeMount(() => {
     watchEffect((onCleanup) => {
       setSignedImageUrls(source())
@@ -18,18 +11,7 @@ export function useReaderDocument(
     })
   })
 
-  const hydrated = computed(() => {
-    const doc = source().document as ZineDocumentV1
-    const assetUrls = source().assetUrls ?? {}
-    return hydrateZineDocumentToState(doc, (assetId) => {
-      const record = doc.assets?.[assetId]
-      return {
-        src: assetUrls[assetId] ?? '',
-        naturalWidth: record?.naturalWidth,
-        naturalHeight: record?.naturalHeight,
-      }
-    })
-  })
+  const hydrated = computed(() => hydrateCloudDocument(source()))
 
   const elementsByPage = computed(() => {
     const map = {} as Record<PageId, ZineElement[]>

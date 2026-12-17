@@ -47,6 +47,13 @@ export default class UserEntitlement extends UserEntitlementSchema {
     return query.where('userId', userId).first()
   }
 
+  static async forUserOrDefault(
+    userId: number,
+    client?: TransactionClientContract
+  ): Promise<UserEntitlement> {
+    return (await UserEntitlement.forUser(userId, client)) ?? UserEntitlement.defaultFreeFor(userId)
+  }
+
   static defaultFreeFor(userId: number): UserEntitlement {
     return Object.assign(new UserEntitlement(), {
       userId,
@@ -70,9 +77,14 @@ export default class UserEntitlement extends UserEntitlementSchema {
     if (this.billingKind === BillingKind.ANNUAL) {
       return Boolean(this.currentPeriodEnd && this.currentPeriodEnd > at)
     }
+    // Supports manually comped Pro rows without a Polar billing kind.
     return this.currentPeriodEnd
       ? this.currentPeriodEnd > at
       : this.status === EntitlementStatus.ACTIVE
+  }
+
+  isManagedBy(provider: string): boolean {
+    return this.$isPersisted && this.provider === provider
   }
 
   effectivePlan(at: DateTime = DateTime.now()): UserPlan {

@@ -7,10 +7,6 @@ const i18nConfig = defineConfig({
   formatter: formatters.icu(),
 
   loaders: [
-    /**
-     * The fs loader reads translations from the "resources/lang" directory.
-     * Supported locales are inferred automatically from its subdirectories.
-     */
     loaders.fs({
       location: app.languageFilesPath(),
     }),

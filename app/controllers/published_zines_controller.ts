@@ -1,13 +1,13 @@
 import type { HttpContext } from '@adonisjs/core/http'
-import i18nManager from '@adonisjs/i18n/services/main'
+import { urlFor } from '@adonisjs/core/services/url_builder'
 import ZineImage from '#fanzine/zine_image'
+import RequestLocale from '#http/request_locale'
 import UserEntitlement from '#models/user_entitlement'
 import ZinePublication from '#models/zine_publication'
 import ZineAsset from '#models/zine_asset'
 import ZinePolicy from '#policies/zine_policy'
 import env from '#start/env'
 import ZinePublicationTransformer from '#transformers/zine_publication_transformer'
-import { LOCALE_BY_CODE, type AppLocale } from '#values/locales'
 
 export default class PublishedZinesController {
   async show(ctx: HttpContext) {
@@ -27,14 +27,8 @@ export default class PublishedZinesController {
 
     if (!publication.isPubliclyReadable()) inertia.encryptHistory()
 
-    const pubLocaleMeta =
-      publication.locale && publication.locale in LOCALE_BY_CODE
-        ? LOCALE_BY_CODE[publication.locale as AppLocale]
-        : null
-    if (pubLocaleMeta) {
-      ctx.i18n = i18nManager.locale(pubLocaleMeta.code)
-      if ('view' in ctx) ctx.view.share({ i18n: ctx.i18n, locale: pubLocaleMeta })
-    }
+    const pubLocale = RequestLocale.fromOptional(publication.locale)
+    if (pubLocale) pubLocale.applyTo(ctx)
 
     if (!publication.isIndexable()) response.header('X-Robots-Tag', 'noindex, nofollow')
 
@@ -47,10 +41,6 @@ export default class PublishedZinesController {
       (hideBranding
         ? displayTitle
         : ctx.i18n.t('reader.seo.defaultDescription', { title: displayTitle }))
-    const fallbackOgImage =
-      !pubLocaleMeta || pubLocaleMeta.isDefault
-        ? `${baseUrl}/images/og-fanzines.png`
-        : `${baseUrl}/images/og-fanzines-${pubLocaleMeta.code}.png`
 
     return inertia.render(
       'zines/show',
@@ -67,8 +57,8 @@ export default class PublishedZinesController {
           description: ogDescription,
           ogImage: publication.ogImageKey
             ? new ZineImage(publication.ogImageKey).socialCardUrl(publication.publicId, baseUrl)
-            : fallbackOgImage,
-          url: `${baseUrl}/z/${publication.publicId}`,
+            : (pubLocale ?? new RequestLocale()).fallbackOgImageUrl(baseUrl),
+          url: `${baseUrl}${urlFor('published_zines.show', { publicId: publication.publicId })}`,
           robots: publication.isIndexable() ? 'index, follow' : 'noindex, nofollow',
         },
       }

@@ -1,7 +1,12 @@
 import vine from '@vinejs/vine'
 import { LOCALES } from '#values/locales'
 import FanzineDocument from '#fanzine/fanzine_document'
-import { MAX_TITLE_LENGTH } from '#values/zine_limits'
+import {
+  ALLOWED_COVER_EXTENSIONS,
+  MAX_COVER_BYTES,
+  MAX_LOCALE_LENGTH,
+  MAX_TITLE_LENGTH,
+} from '#values/zine_limits'
 
 const fanzineDocumentRule = vine.createRule((value, _options, field) => {
   try {
@@ -12,53 +17,48 @@ const fanzineDocumentRule = vine.createRule((value, _options, field) => {
   }
 })
 
+const localeCodes = LOCALES.map(({ code }) => code)
+const coverFileField = () =>
+  vine
+    .file({
+      size: MAX_COVER_BYTES,
+      extnames: ALLOWED_COVER_EXTENSIONS,
+    })
+    .optional()
+
 export const listZinesValidator = vine.create({
   upgradeId: vine.string().uuid().optional(),
   page: vine.number().positive().withoutDecimals().optional(),
   perPage: vine.number().range([1, 50]).withoutDecimals().optional(),
 })
 
-export const deleteZineValidator = vine.create({
-  locale: vine.enum(LOCALES.map(({ code }) => code)).optional(),
-})
-
-export const duplicateZineValidator = vine.create({
-  locale: vine.enum(LOCALES.map(({ code }) => code)).optional(),
+export const zineLocaleValidator = vine.create({
+  locale: vine.enum(localeCodes).optional(),
 })
 
 export const createZineValidator = vine.create({
   uploadSession: vine.string().uuid().optional(),
   title: vine.string().trim().maxLength(MAX_TITLE_LENGTH).nullable().optional(),
-  locale: vine.string().trim().maxLength(10).nullable().optional(),
+  locale: vine.string().trim().maxLength(MAX_LOCALE_LENGTH).nullable().optional(),
   document: vine
     .any()
     .use(fanzineDocumentRule())
     .transform((value) => value as FanzineDocument),
-  cover: vine
-    .file({
-      size: '2mb',
-      extnames: ['webp', 'png'],
-    })
-    .optional(),
+  cover: coverFileField(),
 })
 
 export const updateZineValidator = vine.create({
   uploadSession: vine.string().uuid().optional(),
   expectedVersion: vine.number().positive().withoutDecimals().optional(),
   title: vine.string().trim().maxLength(MAX_TITLE_LENGTH).nullable().optional(),
-  locale: vine.string().trim().maxLength(10).nullable().optional(),
-  uiLocale: vine.enum(LOCALES.map(({ code }) => code)).optional(),
+  locale: vine.string().trim().maxLength(MAX_LOCALE_LENGTH).nullable().optional(),
+  uiLocale: vine.enum(localeCodes).optional(),
   document: vine
     .any()
     .use(fanzineDocumentRule())
     .transform((value) => value as FanzineDocument)
     .optional(),
-  cover: vine
-    .file({
-      size: '2mb',
-      extnames: ['webp', 'png'],
-    })
-    .optional(),
+  cover: coverFileField(),
 })
 
 export const listAdminZinesValidator = vine.create({

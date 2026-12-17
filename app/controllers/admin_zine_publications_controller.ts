@@ -14,6 +14,7 @@ export default class AdminZinePublicationsController {
     } = await request.validateUsing(listModerationPublicationsValidator)
 
     response.header('X-Robots-Tag', 'noindex, nofollow')
+    response.header('Cache-Control', 'private, no-store')
     inertia.encryptHistory()
 
     return inertia.render('admin/zines/index', {

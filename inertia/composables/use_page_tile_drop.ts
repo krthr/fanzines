@@ -3,13 +3,8 @@ import { useFanzineFile } from '~/composables/use_fanzine_file'
 import { useZineImageImport } from '~/composables/use_zine_image_import'
 import { useZineDragState } from '~/composables/use_zine_drag_state'
 import { usePageLayouts } from '~/composables/use_page_layouts'
+import { isFileDrag, isLeavingElement } from '~/utils/drag'
 
-function isFileDrag(event: DragEvent): boolean {
-  return Boolean(event.dataTransfer?.types.includes('Files'))
-}
-
-// Dropping files on a page miniature starts the batch at that page; dropping a layout
-// card adds that layout to it.
 export function usePageTileDrop() {
   const { openFanzineFile, extractFanzineFile } = useFanzineFile()
   const { processImageFiles } = useZineImageImport()
@@ -24,10 +19,7 @@ export function usePageTileDrop() {
 
   function onTileDragLeave(event: DragEvent, pageId: PageId) {
     if (onLayoutDragLeave(event, pageId) || !isFileDrag(event)) return
-
-    // Moving between the miniature and its label is not leaving the tile.
-    const tile = event.currentTarget as Element | null
-    if (tile && event.relatedTarget instanceof Node && tile.contains(event.relatedTarget)) return
+    if (!isLeavingElement(event)) return
 
     if (dragStartPageId.value === pageId) dragStartPageId.value = null
   }

@@ -989,3 +989,15 @@ export type PageLayoutId = (typeof PAGE_LAYOUTS)[number]['id']
 export function getPageLayout(id: string): PageLayout | undefined {
   return PAGE_LAYOUTS.find((layout) => layout.id === id)
 }
+
+export function buildPageLayoutElements(
+  layoutId: PageLayoutId,
+  translate: (key: string, params?: Record<string, string | number>) => string,
+  params?: Record<string, string | number>
+): ZineElementDraft[] {
+  return (
+    getPageLayout(layoutId)?.build((key) =>
+      translate(`editor.layouts.copy.${layoutId}.${key}`, params)
+    ) ?? []
+  )
+}

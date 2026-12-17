@@ -1,5 +1,5 @@
 import './css/fanzines.css'
-import { client } from '~/client'
+import { client, formatPageTitle } from '~/client'
 import { createInertiaApp, router } from '@inertiajs/vue3'
 import { TuyauProvider } from '@adonisjs/inertia/vue'
 import { createApp, createSSRApp, type DefineComponent, h } from 'vue'
@@ -8,23 +8,16 @@ import {
   initZineAnalytics,
   captureZineException,
   syncZineAnalyticsUser,
-} from '~/composables/use_zine_analytics'
+} from '~/utils/zine_analytics_client'
 import { installEditorHistoryGuard } from '~/composables/use_cloud_navigation'
 import { installDraftSession } from '~/utils/draft_session'
 import { initPwa } from '~/composables/use_pwa'
-
-const appName = import.meta.env.VITE_APP_NAME || 'Fanzines'
 
 initPwa()
 if (typeof window !== 'undefined') installEditorHistoryGuard()
 
 createInertiaApp({
-  title: (title, page) => {
-    if (page?.props?.hideBranding === true) {
-      return title || appName
-    }
-    return title ? `${title} | ${appName}` : appName
-  },
+  title: formatPageTitle,
   resolve: (name) => {
     return resolvePageComponent(
       `./pages/${name}.vue`,

@@ -1,6 +1,5 @@
 <script setup lang="ts">
 import { computed, ref, useId } from 'vue'
-import type { CSSProperties } from 'vue'
 import { useI18n } from '~/composables/use_i18n'
 import {
   FONT_OPTIONS,
@@ -8,15 +7,7 @@ import {
   type PatternKind,
   type ZineElement,
 } from '~/types/zine'
-import {
-  PAGE_H,
-  PAGE_W,
-  formatElementSize,
-  mmToUnits,
-  ptToUnits,
-  unitsToMm,
-  unitsToPt,
-} from '~/utils/zine_layout'
+import { PAGE_H, PAGE_W, mmToUnits, ptToUnits, unitsToMm, unitsToPt } from '~/utils/zine_layout'
 import {
   DEFAULT_STROKE_WIDTH,
   MIN_PATTERN_SPACING,
@@ -29,7 +20,9 @@ import { useZineStore } from '~/composables/use_zine_store'
 import { useZineEditorView, type InspectorTab } from '~/composables/use_zine_editor_view'
 import { useZineImageImport } from '~/composables/use_zine_image_import'
 import { useZinePageLabels } from '~/composables/use_zine_page_labels'
+import { useSelectedElementSummary } from '~/composables/use_selected_element_summary'
 import ColorPicker from '~/components/zine/color_picker.vue'
+import ElementTransformSliders from '~/components/zine/element_transform_sliders.vue'
 import FontPicker from '~/components/zine/font_picker.vue'
 import ImageFilterPicker, { type ImageFilterPatch } from '~/components/zine/image_filter_picker.vue'
 import PageBackgroundPanel from '~/components/zine/page_background_panel.vue'
@@ -51,7 +44,6 @@ const emit = defineEmits<{ 'layout-applied': [] }>()
 
 const MIN_FONT_SIZE = 12
 const MAX_FONT_SIZE = 220
-const MIN_OPACITY = 10
 // Stroke thickness and pattern spacing, in millimetres.
 const MIN_STROKE_MM = 0.1
 const MAX_STROKE_MM = 5
@@ -127,6 +119,7 @@ const pageTabId = `${groupId}-tab-page`
 const layoutsTabId = `${groupId}-tab-layouts`
 const pagePanelId = `${groupId}-panel-page`
 const layoutsPanelId = `${groupId}-panel-layouts`
+const measuresId = `${groupId}-measures`
 const pageTabRef = ref<HTMLButtonElement | null>(null)
 const layoutsTabRef = ref<HTMLButtonElement | null>(null)
 const shapeImageInput = ref<HTMLInputElement | null>(null)
@@ -163,13 +156,8 @@ const isEditingSelectedText = computed(
   () => isEditingText.value && selectedElement.value?.type === 'text'
 )
 
-const selectedElementLabel = computed(() => {
-  const element = selectedElement.value
-  if (!element) return ''
-  if (isEditingSelectedText.value) return t('editor.inspector.editingText')
-  if (element.type === 'image') return t('editor.inspector.image')
-  if (element.type === 'text') return t('editor.inspector.text')
-  return t(`editor.shapes.${element.type}`)
+const { title: selectedElementLabel, sizeLabel } = useSelectedElementSummary({
+  editingText: isEditingSelectedText,
 })
 
 function returnToPage() {
@@ -179,16 +167,6 @@ function returnToPage() {
 function openTemplatesModal() {
   isTemplatesModalOpen.value = true
 }
-
-const sizeLabel = computed(() =>
-  selectedElement.value
-    ? formatElementSize(
-        selectedElement.value.type,
-        selectedElement.value.width,
-        selectedElement.value.height
-      )
-    : ''
-)
 
 // A line has a length and no height.
 const visibleMeasureFields = computed(() =>
@@ -202,17 +180,6 @@ const selectedFillableShape = computed(() =>
     ? selectedElement.value
     : null
 )
-
-const opacityPercent = computed(() => Math.round((selectedElement.value?.opacity ?? 1) * 100))
-const rotationDegrees = computed(() => Math.round(selectedElement.value?.rotation ?? 0))
-
-const opacityFill = computed<CSSProperties>(() => ({
-  '--fill': `${((opacityPercent.value - MIN_OPACITY) / (100 - MIN_OPACITY)) * 100}%`,
-}))
-
-const rotationFill = computed<CSSProperties>(() => ({
-  '--fill': `${((rotationDegrees.value + 180) / 360) * 100}%`,
-}))
 
 function round1(value: number) {
   return Math.round(value * 10) / 10
@@ -279,16 +246,6 @@ function stepFontSize(direction: -1 | 1) {
   const nextPt = direction > 0 ? Math.floor(currentPt) + step : Math.ceil(currentPt) - step
 
   patch({ fontSize: clamp(ptToUnits(nextPt), MIN_FONT_SIZE, MAX_FONT_SIZE) })
-}
-
-function setOpacity(event: Event) {
-  const value = readNumber(event)
-  if (value !== null) patch({ opacity: value / 100 })
-}
-
-function setRotation(event: Event) {
-  const value = readNumber(event)
-  if (value !== null) patch({ rotation: value })
 }
 
 // X and Y are the same in every language; a line's width is its length.
@@ -851,36 +808,13 @@ function strokeLabel(element: ZineElement) {
 
         <!-- Images, shapes and patterns show their sliders up front; text keeps them under
            "Exact measurements". -->
-        <div v-if="selectedElement.type !== 'text'" class="sliders">
-          <label class="slider">
-            <span class="slider-label">{{ t('editor.inspector.opacity') }}</span>
-            <input
-              type="range"
-              class="ed-range"
-              :min="MIN_OPACITY"
-              max="100"
-              step="1"
-              :value="opacityPercent"
-              :style="opacityFill"
-              @input="setOpacity"
-            />
-            <span class="slider-value">{{ opacityPercent }}%</span>
-          </label>
-          <label class="slider">
-            <span class="slider-label">{{ t('editor.inspector.rotation') }}</span>
-            <input
-              type="range"
-              class="ed-range"
-              min="-180"
-              max="180"
-              step="1"
-              :value="rotationDegrees"
-              :style="rotationFill"
-              @input="setRotation"
-            />
-            <span class="slider-value">{{ rotationDegrees }}°</span>
-          </label>
-        </div>
+        <ElementTransformSliders
+          v-if="selectedElement.type !== 'text'"
+          :opacity="selectedElement.opacity"
+          :rotation="selectedElement.rotation"
+          @update:opacity="patch({ opacity: $event })"
+          @update:rotation="patch({ rotation: $event })"
+        />
 
         <!-- Always shown, so the panel doesn't jump when a page-sized element is nudged and
            snapped back; a row that can't move its element is disabled. -->
@@ -964,7 +898,7 @@ function strokeLabel(element: ZineElement) {
             type="button"
             class="measures-toggle"
             :aria-expanded="measuresOpen"
-            aria-controls="ed-measures"
+            :aria-controls="measuresId"
             @click="measuresOpen = !measuresOpen"
           >
             <span class="measures-title">
@@ -978,7 +912,7 @@ function strokeLabel(element: ZineElement) {
             <span class="measures-summary">{{ sizeLabel }}</span>
           </button>
 
-          <div v-if="measuresOpen" id="ed-measures" class="measures-body">
+          <div v-if="measuresOpen" :id="measuresId" class="measures-body">
             <div class="pair is-grid">
               <label v-for="field in visibleMeasureFields" :key="field.key" class="ed-field">
                 <span class="ed-field-label">{{ measureLabel(field.key) }}</span>
@@ -995,36 +929,13 @@ function strokeLabel(element: ZineElement) {
               </label>
             </div>
 
-            <div v-if="selectedElement.type === 'text'" class="sliders">
-              <label class="slider">
-                <span class="slider-label">{{ t('editor.inspector.opacity') }}</span>
-                <input
-                  type="range"
-                  class="ed-range"
-                  :min="MIN_OPACITY"
-                  max="100"
-                  step="1"
-                  :value="opacityPercent"
-                  :style="opacityFill"
-                  @input="setOpacity"
-                />
-                <span class="slider-value">{{ opacityPercent }}%</span>
-              </label>
-              <label class="slider">
-                <span class="slider-label">{{ t('editor.inspector.rotation') }}</span>
-                <input
-                  type="range"
-                  class="ed-range"
-                  min="-180"
-                  max="180"
-                  step="1"
-                  :value="rotationDegrees"
-                  :style="rotationFill"
-                  @input="setRotation"
-                />
-                <span class="slider-value">{{ rotationDegrees }}°</span>
-              </label>
-            </div>
+            <ElementTransformSliders
+              v-if="selectedElement.type === 'text'"
+              :opacity="selectedElement.opacity"
+              :rotation="selectedElement.rotation"
+              @update:opacity="patch({ opacity: $event })"
+              @update:rotation="patch({ rotation: $event })"
+            />
           </div>
         </div>
       </template>
@@ -1262,40 +1173,6 @@ function strokeLabel(element: ZineElement) {
 .fit-action .iconify {
   width: 17px;
   height: 17px;
-}
-
-/* Sliders */
-
-.sliders {
-  display: flex;
-  flex-direction: column;
-  gap: 10px;
-}
-
-.slider {
-  display: flex;
-  align-items: center;
-  gap: 12px;
-  height: 28px;
-}
-
-.slider-label {
-  flex: none;
-  width: 68px;
-  color: var(--mc-muted);
-  font-size: 12.5px;
-  font-weight: 600;
-}
-
-.slider-value {
-  flex: none;
-  width: 44px;
-  color: var(--mc-ink);
-  font-family: var(--mc-font-mono);
-  font-size: 12px;
-  font-weight: 500;
-  text-align: right;
-  font-variant-numeric: tabular-nums;
 }
 
 /* Order and delete */

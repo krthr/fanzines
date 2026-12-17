@@ -1,6 +1,6 @@
 import { test } from '@japa/runner'
 import testUtils from '@adonisjs/core/services/test_utils'
-import drive from '@adonisjs/drive/services/main'
+import { useFakeDisk } from '#tests/helpers/drive'
 import env from '#start/env'
 import { UserFactory } from '#database/factories/user_factory'
 import { addPhoto, saveFile } from '#tests/helpers/mobile_design_toolbar'
@@ -124,8 +124,7 @@ test.group('Canvas history', (group) => {
     route,
     browserContext,
   }) => {
-    // @ts-expect-error The binding disposes the fake disk at the end of the test.
-    using fakeDisk = drive.fake('fs')
+    useFakeDisk()
     await browserContext.initiateSession({ domain: env.get('HOST') })
     await browserContext.loginAs(await UserFactory.create())
     const page = await visit(route('localized.editor', { locale: 'en' }))

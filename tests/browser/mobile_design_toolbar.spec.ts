@@ -1,6 +1,6 @@
 import { test } from '@japa/runner'
 import testUtils from '@adonisjs/core/services/test_utils'
-import drive from '@adonisjs/drive/services/main'
+import { useFakeDisk } from '#tests/helpers/drive'
 import env from '#start/env'
 import { UserFactory } from '#database/factories/user_factory'
 import { addPhoto, saveFile } from '#tests/helpers/mobile_design_toolbar'
@@ -98,8 +98,7 @@ test.group('Mobile design toolbar', (group) => {
     route,
     browserContext,
   }) => {
-    // @ts-expect-error The binding is only needed to dispose the fake disk.
-    using fakeDisk = drive.fake('fs')
+    useFakeDisk()
     // WebKit rejects the default test cookie domain when it includes the port.
     await browserContext.initiateSession({ domain: env.get('HOST') })
     await browserContext.loginAs(await UserFactory.create())

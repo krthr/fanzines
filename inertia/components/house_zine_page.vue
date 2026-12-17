@@ -45,7 +45,6 @@ onMounted(() => {
     ]"
   >
     <span class="hz-grain" :style="grainStyle" aria-hidden="true" />
-    <!-- Page 1: Front Cover -->
     <template v-if="pageNumber === 1">
       <div class="hz-photo-wrap">
         <img
@@ -66,7 +65,6 @@ onMounted(() => {
       </div>
     </template>
 
-    <!-- Page 2: One sheet, eight pages -->
     <template v-else-if="pageNumber === 2">
       <div class="hz-padded">
         <span class="hz-folio">02</span>
@@ -77,7 +75,6 @@ onMounted(() => {
       </div>
     </template>
 
-    <!-- Page 3: Pick a template -->
     <template v-else-if="pageNumber === 3">
       <div class="hz-padded">
         <span class="hz-folio">03</span>
@@ -103,7 +100,6 @@ onMounted(() => {
       </div>
     </template>
 
-    <!-- Page 4: Add photos & text -->
     <template v-else-if="pageNumber === 4">
       <div class="hz-photo-wrap">
         <img
@@ -123,7 +119,6 @@ onMounted(() => {
       </div>
     </template>
 
-    <!-- Page 5: Automatic imposition -->
     <template v-else-if="pageNumber === 5">
       <div class="hz-padded">
         <span class="hz-folio">05</span>
@@ -134,7 +129,6 @@ onMounted(() => {
       </div>
     </template>
 
-    <!-- Page 6: Orange print/fold/cut -->
     <template v-else-if="pageNumber === 6">
       <div class="hz-padded">
         <span class="hz-folio is-dark">06</span>
@@ -157,7 +151,6 @@ onMounted(() => {
       </div>
     </template>
 
-    <!-- Page 7: Leave it at a bar -->
     <template v-else-if="pageNumber === 7">
       <div class="hz-photo-wrap">
         <img
@@ -177,7 +170,6 @@ onMounted(() => {
       </div>
     </template>
 
-    <!-- Page 8: Back cover -->
     <template v-else>
       <div class="hz-padded">
         <span class="hz-folio is-on-dark">08</span>

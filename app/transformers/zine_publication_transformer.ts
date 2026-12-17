@@ -1,4 +1,5 @@
 import ZineImage from '#fanzine/zine_image'
+import RequestLocale from '#http/request_locale'
 import { urlFor } from '@adonisjs/core/services/url_builder'
 import { inject } from '@adonisjs/core'
 import { HttpContext } from '@adonisjs/core/http'
@@ -6,9 +7,6 @@ import { BaseTransformer } from '@adonisjs/core/transformers'
 import type ZinePublication from '#models/zine_publication'
 import env from '#start/env'
 import UserTransformer from '#transformers/user_transformer'
-import { LOCALE_BY_CODE, type AppLocale } from '#values/locales'
-import { ZinePublicationStatusSlug } from '#values/zine_publication_status'
-import { ZineVisibilitySlug } from '#values/zine_visibility'
 
 export default class ZinePublicationTransformer extends BaseTransformer<ZinePublication> {
   constructor(
@@ -21,9 +19,11 @@ export default class ZinePublicationTransformer extends BaseTransformer<ZinePubl
   #sharedUrls() {
     const baseUrl = env.get('APP_URL').replace(/\/+$/, '')
     const { publicId, coverKey, ogImageKey } = this.resource
+    const sharePath = urlFor('published_zines.show', { publicId })
     return {
       baseUrl,
-      shareUrl: `${baseUrl}/z/${publicId}`,
+      sharePath,
+      shareUrl: `${baseUrl}${sharePath}`,
       coverUrl: coverKey ? new ZineImage(coverKey).publishedCoverUrl(publicId) : null,
       ogImageUrl: ogImageKey ? new ZineImage(ogImageKey).socialCardUrl(publicId, baseUrl) : null,
     }
@@ -31,7 +31,7 @@ export default class ZinePublicationTransformer extends BaseTransformer<ZinePubl
 
   @inject()
   toObject({ i18n }: HttpContext) {
-    const { shareUrl, coverUrl, ogImageUrl } = this.#sharedUrls()
+    const { sharePath, shareUrl, coverUrl, ogImageUrl } = this.#sharedUrls()
     return {
       ...this.pick(this.resource, [
         'id',
@@ -47,12 +47,10 @@ export default class ZinePublicationTransformer extends BaseTransformer<ZinePubl
         'allowDownloadFanzine',
         'moderationReason',
       ]),
-      statusSlug: ZinePublicationStatusSlug[this.resource.status],
-      visibilitySlug: ZineVisibilitySlug[this.resource.visibility],
       isPubliclyReadable: this.resource.isPubliclyReadable(),
       isTakenDown: this.resource.isTakenDown(),
       isIndexable: this.resource.isIndexable(),
-      sharePath: `/z/${this.resource.publicId}`,
+      sharePath,
       shareUrl,
       coverUrl,
       ogImageUrl,
@@ -73,14 +71,7 @@ export default class ZinePublicationTransformer extends BaseTransformer<ZinePubl
         urlFor('published_zine_assets.show', { publicId, sha256 }),
       ])
     )
-    const localeMeta =
-      this.resource.locale && this.resource.locale in LOCALE_BY_CODE
-        ? LOCALE_BY_CODE[this.resource.locale as AppLocale]
-        : null
-    const fallbackOgImageUrl =
-      !localeMeta || localeMeta.isDefault
-        ? `${baseUrl}/images/og-fanzines.png`
-        : `${baseUrl}/images/og-fanzines-${localeMeta.code}.png`
+    const fallbackOgImageUrl = new RequestLocale(this.resource.locale).fallbackOgImageUrl(baseUrl)
 
     return {
       ...this.pick(this.resource, [

@@ -4,6 +4,7 @@ import { test } from '@japa/runner'
 import env from '#start/env'
 import posthogConfig from '#config/posthog'
 import { useFakePostHog } from '#tests/helpers/fake_posthog'
+import { extractInertiaPageFromHtml } from '#tests/helpers/entitlement_fixtures'
 
 test.group('PostHog reverse proxy middleware', (group) => {
   const baseUrl = `http://${env.get('HOST')}:${env.get('PORT')}`
@@ -336,12 +337,9 @@ test.group('PostHog reverse proxy middleware', (group) => {
     const res = await originalFetch(`${baseUrl}/`)
     assert.equal(res.status, 200)
 
-    const html = await res.text()
-    const match = html.match(/<script[^>]*data-page="app"[^>]*>([\s\S]*?)<\/script>/)
-    assert.exists(match)
-    const page = JSON.parse(match![1]) as {
-      props: { posthog?: { projectToken: string; host: string; uiHost: string } }
-    }
+    const page = extractInertiaPageFromHtml<{
+      posthog?: { projectToken: string; host: string; uiHost: string; captureTestEvents: boolean }
+    }>(await res.text())
 
     assert.deepEqual(page.props.posthog, {
       projectToken: 'phc_test',

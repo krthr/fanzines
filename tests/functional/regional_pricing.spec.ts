@@ -6,6 +6,7 @@ import { test } from '@japa/runner'
 import testUtils from '@adonisjs/core/services/test_utils'
 import { urlFor } from '@adonisjs/core/services/url_builder'
 import limiter from '@adonisjs/limiter/services/main'
+import { cloudflareConfig } from '#config/app'
 import billingConfig from '#config/billing'
 import PolarGatewayService from '#services/polar_gateway_service'
 import { extractInertiaPageFromHtml, useTestProPricing } from '#tests/helpers/entitlement_fixtures'
@@ -20,10 +21,11 @@ test.group('Regional Pro prices', (group) => {
   group.each.setup(() => testUtils.db().truncate())
   group.each.setup(() => () => limiter.clear(['memory']))
   group.each.setup(() => {
-    const { pricingFile, trustCloudflareHeaders } = billingConfig
+    const { pricingFile } = billingConfig
+    const originalTrust = cloudflareConfig.trustHeaders
     return () => {
       billingConfig.pricingFile = pricingFile
-      billingConfig.trustCloudflareHeaders = trustCloudflareHeaders
+      cloudflareConfig.trustHeaders = originalTrust
     }
   })
 
@@ -50,7 +52,7 @@ test.group('Regional Pro prices', (group) => {
       { country: 'CO', trust: false, currency: 'USD', free: '$0', annual: '$9.99', once: '$29.99' },
     ])
     .run(async ({ assert }, row) => {
-      billingConfig.trustCloudflareHeaders = row.trust
+      cloudflareConfig.trustHeaders = row.trust
       const proUrl = baseOrigin + urlFor('localized.pro_pages.show', { locale: 'en' })
       const response = await fetch(proUrl, { headers: { 'CF-IPCountry': row.country } })
       assert.equal(response.status, 200)
@@ -71,7 +73,7 @@ test.group('Regional Pro prices', (group) => {
       { plan: 'once', trust: false, currency: 'USD', amount: 2999 },
     ])
     .run(async ({ assert, swap }, row) => {
-      billingConfig.trustCloudflareHeaders = row.trust
+      cloudflareConfig.trustHeaders = row.trust
       const polar = new FakePolarGatewayService()
       // Replace the external Polar checkout API.
       swap(PolarGatewayService, polar)

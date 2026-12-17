@@ -12,10 +12,12 @@ import { useZineToast } from '~/composables/use_zine_toast'
 import type { ZineAssetRecord, ZineDocumentV1 } from '~/types/fanzine_file'
 import type { ZineState } from '~/types/zine'
 import {
+  hydrateCloudDocument,
   rewriteCloudAssetUrl,
   rewriteElementsImageSrcs,
   rewriteSyncedAssetUrls,
 } from '~/utils/cloud_asset_urls'
+import { buildJsonHeaders } from '~/utils/http'
 import {
   clearPendingCloudDraft,
   loadPendingCloudDraft,
@@ -31,7 +33,6 @@ import {
 import {
   buildZineDocumentFromState,
   getCanonicalAssetExtension,
-  hydrateZineDocumentToState,
   sanitizeBasename,
   unpackFanzineArchive,
 } from '~/utils/fanzine_format'
@@ -75,14 +76,6 @@ let autosaveTimer: number | null = null
 let activeSavePromise: Promise<boolean> | null = null
 let cloudContextVersion = 0
 let savingHandoff: { guestRevision?: number } | null = null
-
-export function buildJsonHeaders(): Record<string, string> {
-  const headers: Record<string, string> = { Accept: 'application/json' }
-  const match =
-    typeof document !== 'undefined' ? document.cookie.match(/(?:^|;\s*)XSRF-TOKEN=([^;]+)/) : null
-  if (match) headers['X-XSRF-TOKEN'] = decodeURIComponent(match[1])
-  return headers
-}
 
 const computeCoverSignature = (state: ZineState): string =>
   JSON.stringify({
@@ -223,16 +216,7 @@ export function useCloudZine() {
       })
     }
 
-    loadDocument(
-      hydrateZineDocumentToState(doc, (assetId) => {
-        const record = doc.assets?.[assetId]
-        return {
-          src: assetUrls[assetId] ?? '',
-          naturalWidth: record?.naturalWidth,
-          naturalHeight: record?.naturalHeight,
-        }
-      })
-    )
+    loadDocument(hydrateCloudDocument(zine))
     setSignedImageUrls(zine)
     void ensureZineFontsLoaded(Object.values(state.value.elements))
 

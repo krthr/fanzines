@@ -1,4 +1,4 @@
-/* Editor shell and control styles (loaded only by pages/editor.vue). */
+/* Editor and reader shell and control styles. */
 
 :root {
   --ed-focus: var(--mc-ink);
@@ -469,21 +469,13 @@
 .ed-range::-webkit-slider-runnable-track {
   height: 4px;
   border-radius: 999px;
-  background: linear-gradient(
-    to right,
-    var(--mc-ink) var(--fill),
-    var(--mc-line) var(--fill)
-  );
+  background: linear-gradient(to right, var(--mc-ink) var(--fill), var(--mc-line) var(--fill));
 }
 
 .ed-range::-moz-range-track {
   height: 4px;
   border-radius: 999px;
-  background: linear-gradient(
-    to right,
-    var(--mc-ink) var(--fill),
-    var(--mc-line) var(--fill)
-  );
+  background: linear-gradient(to right, var(--mc-ink) var(--fill), var(--mc-line) var(--fill));
 }
 
 .ed-range::-webkit-slider-thumb {

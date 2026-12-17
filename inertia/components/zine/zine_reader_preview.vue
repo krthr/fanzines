@@ -34,7 +34,7 @@ const MAX_PAGE_WIDTH_DESKTOP = 480
 const MAX_PAGE_WIDTH_MOBILE = 260
 
 const { t } = useI18n()
-const { selectTrackedPage } = useTrackedZinePageSelection()
+const selectTrackedPage = props.readonly ? null : useTrackedZinePageSelection().selectTrackedPage
 const { pageName, spreadLabels } = useZinePageLabels()
 
 const stageRef = ref<HTMLElement | null>(null)
@@ -146,9 +146,9 @@ function goNext() {
 }
 
 function choosePage(pageId: PageId) {
-  if (isSwipeClickSuppressed()) return
+  if (props.readonly || isSwipeClickSuppressed()) return
 
-  selectTrackedPage(pageId, { input_method: 'review_reader' })
+  selectTrackedPage?.(pageId, { input_method: 'review_reader' })
   emit('select', pageId)
 }
 </script>

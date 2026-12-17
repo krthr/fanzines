@@ -8,7 +8,7 @@ import {
   createZipArchive,
   readZipArchive,
 } from '../utils/zip.js'
-import { parseStoredZip } from './helpers.js'
+import { parseZipArchive } from './zip_parser.js'
 
 const textEncoder = new TextEncoder()
 
@@ -83,7 +83,7 @@ test.group('zip', () => {
 
   test('creates a valid empty Store-mode ZIP archive', ({ assert }) => {
     const archive = createZipArchive([])
-    const entries = parseStoredZip(archive)
+    const entries = parseZipArchive(archive)
 
     assert.equal(archive.byteLength, 22)
     assert.deepEqual(entries, [])
@@ -107,7 +107,7 @@ test.group('zip', () => {
       ],
       modifiedAt
     )
-    const entries = parseStoredZip(archive)
+    const entries = parseZipArchive(archive)
 
     assert.lengthOf(entries, 3)
 

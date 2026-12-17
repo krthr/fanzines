@@ -1,5 +1,6 @@
 import { Exception } from '@adonisjs/core/exceptions'
 import type { HttpContext } from '@adonisjs/core/http'
+import ClientConnection from '#http/client_connection'
 
 export default class ZineTakenDownException extends Exception {
   static status = 403
@@ -10,7 +11,7 @@ export default class ZineTakenDownException extends Exception {
   }
 
   async handle(_error: this, ctx: HttpContext) {
-    if (!ctx.request.header('x-inertia') && ctx.request.accepts(['html', 'json']) === 'json') {
+    if (new ClientConnection(ctx).expectsJson()) {
       // flow-allow exception-handling.md: non-Inertia useHttp publish calls expect a JSON 403 payload
       return ctx.response.status(ZineTakenDownException.status).send({
         code: ZineTakenDownException.code,

@@ -3,8 +3,8 @@ import { Layer } from 'konva/lib/Layer'
 import { Stage } from 'konva/lib/Stage'
 import type { PageStyle, ZineElement } from '~/types/zine'
 import { PAGE_H, PAGE_W } from '~/utils/zine_layout'
-import { createOffscreenContainer } from '~/utils/render_sheet'
 import {
+  createOffscreenContainer,
   loadRenderAssets,
   renderElementsIntoGroup,
   renderPageBackgroundIntoGroup,

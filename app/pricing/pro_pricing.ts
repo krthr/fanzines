@@ -1,5 +1,6 @@
-import { readFile } from 'node:fs/promises'
+import { readFile, stat } from 'node:fs/promises'
 import type { I18n } from '@adonisjs/i18n'
+import { cloudflareConfig } from '#config/app'
 import billingConfig from '#config/billing'
 import { proCatalogValidator } from '#validators/billing'
 import type { CheckoutPlanChoice, ProMarket, ProPrice } from '../../types/billing.js'
@@ -10,6 +11,14 @@ const ZERO_DECIMAL_CURRENCIES = new Set(
   'BIF CLP DJF GNF JPY KMF KRW MGA PYG RWF VND VUV XAF XOF XPF'.split(' ')
 )
 
+let cachedCatalog: {
+  href: string
+  mtimeNs: bigint
+  size: bigint
+  defaultMarket: ProMarket
+  markets: Map<string, ProMarket>
+} | null = null
+
 export default class ProPricing {
   private constructor(
     private readonly prices: ProMarket,
@@ -17,22 +26,31 @@ export default class ProPricing {
   ) {}
 
   static async forCountry(country?: string) {
-    // Read the same live catalog when displaying prices and when starting checkout.
-    const contents = await readFile(billingConfig.pricingFile, 'utf8')
-    const catalog = await proCatalogValidator.validate(JSON.parse(contents)).catch((cause) => {
-      throw new Error('Invalid Pro pricing catalog', { cause })
-    })
-    const markets = new Map<string, ProMarket>()
-    for (const market of catalog.markets) {
-      for (const code of market.countries) {
-        if (markets.has(code)) throw new Error(`Duplicate Pro pricing country: ${code}`)
-        markets.set(code, market)
+    const href = billingConfig.pricingFile.href
+    const { mtimeNs, size } = await stat(billingConfig.pricingFile, { bigint: true })
+    if (
+      !cachedCatalog ||
+      cachedCatalog.href !== href ||
+      cachedCatalog.mtimeNs !== mtimeNs ||
+      cachedCatalog.size !== size
+    ) {
+      const contents = await readFile(billingConfig.pricingFile, 'utf8')
+      const catalog = await proCatalogValidator.validate(JSON.parse(contents)).catch((cause) => {
+        throw new Error('Invalid Pro pricing catalog', { cause })
+      })
+      const markets = new Map<string, ProMarket>()
+      for (const market of catalog.markets) {
+        for (const code of market.countries) {
+          if (markets.has(code)) throw new Error(`Duplicate Pro pricing country: ${code}`)
+          markets.set(code, market)
+        }
       }
+      cachedCatalog = { href, mtimeNs, size, defaultMarket: catalog.default, markets }
     }
 
     const market =
-      billingConfig.trustCloudflareHeaders && country ? markets.get(country) : undefined
-    return new ProPricing(market ?? catalog.default, catalog.default)
+      cloudflareConfig.trustHeaders && country ? cachedCatalog.markets.get(country) : undefined
+    return new ProPricing(market ?? cachedCatalog.defaultMarket, cachedCatalog.defaultMarket)
   }
 
   price(plan: CheckoutPlanChoice): ProPrice {

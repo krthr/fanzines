@@ -1,6 +1,6 @@
 import app from '@adonisjs/core/services/app'
 import type { HttpContext } from '@adonisjs/core/http'
-import { DEFAULT_LOCALE, LOCALE_BY_CODE, type AppLocale } from '#values/locales'
+import RequestLocale from '#http/request_locale'
 
 export default class SessionsController {
   async create({ i18n, inertia, session }: HttpContext) {
@@ -9,8 +9,7 @@ export default class SessionsController {
   }
 
   async destroy({ auth, i18n, inertia, response, session }: HttpContext) {
-    const locale: AppLocale =
-      i18n.locale in LOCALE_BY_CODE ? (i18n.locale as AppLocale) : DEFAULT_LOCALE
+    const locale = new RequestLocale(i18n.locale)
     const userId = auth.user ? String(auth.user.id) : null
     await auth.use('web').logout()
 
@@ -19,14 +18,12 @@ export default class SessionsController {
       posthog?.capture({
         distinctId: userId,
         event: 'user_logged_out',
-        properties: { app: 'fanzines', surface: 'server', locale },
+        properties: { app: 'fanzines', surface: 'server', locale: locale.code },
       })
     }
 
     inertia.clearHistory()
     session.flash('success', i18n.t('auth.flash.loggedOut'))
-    return locale === DEFAULT_LOCALE
-      ? response.redirect().toRoute('home')
-      : response.redirect().toRoute('localized.home', { locale })
+    return locale.redirect(response, 'home')
   }
 }

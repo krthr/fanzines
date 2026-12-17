@@ -6,6 +6,8 @@ import env from '#start/env'
 import app from '@adonisjs/core/services/app'
 import { defineConfig, services } from '@adonisjs/drive'
 
+export const R2_CACHED_SIGNED_URL_MIN_SECONDS = 15 * 60
+
 const driveConfig = defineConfig({
   default: env.get('DRIVE_DISK'),
   services: {
@@ -31,7 +33,7 @@ const driveConfig = defineConfig({
           const expiresIn = string.seconds.parse(ttl)
           const signingDate = new Date()
           // Reuse the same browser cache key for five minutes. Short redirects always sign now.
-          if (expiresIn >= 15 * 60) {
+          if (expiresIn >= R2_CACHED_SIGNED_URL_MIN_SECONDS) {
             signingDate.setUTCMinutes(Math.floor(signingDate.getUTCMinutes() / 5) * 5, 0, 0)
           }
           return getSignedUrl(client, new GetObjectCommand(input), { expiresIn, signingDate })

@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import '~/css/editor.css'
-import { computed, onMounted, onUnmounted, ref, watch } from 'vue'
+import { computed, onMounted, ref, watch } from 'vue'
 import { Head } from '@inertiajs/vue3'
 import { useRouter } from '@adonisjs/inertia/vue'
 import type { Data } from '@generated/data'
@@ -16,17 +16,14 @@ import { useZineAnalytics } from '~/composables/use_zine_analytics'
 import { useI18n } from '~/composables/use_i18n'
 import { useZineToast } from '~/composables/use_zine_toast'
 import type { ZineState } from '~/types/zine'
+import { useLocalizedRoute } from '~/composables/use_localized_route'
 import { useReaderDocument } from '~/composables/use_reader_document'
+import { useReaderViewport } from '~/composables/use_reader_viewport'
 import { savePendingCloudDraft } from '~/utils/cloud_handoff_idb'
 import { firstCoverImageUrl } from '~/utils/cloud_asset_urls'
 import { exportZinePdf } from '~/utils/export_pdf'
 import { exportZineToFanzineFile, packZineStateToBytes } from '~/utils/fanzine_browser'
 import { buildZineFilename } from '~/utils/fanzine_format'
-import {
-  EDITOR_FONTS_STYLESHEET_HREF,
-  ensureFontStylesheet,
-  ensureZineFontsLoaded,
-} from '~/utils/zine_fonts'
 
 defineOptions({ layout: FanzinesLayout })
 
@@ -35,7 +32,8 @@ const props = defineProps<{
   hideBranding: boolean
 }>()
 
-const { t, locale, currentLocale } = useI18n()
+const { t, locale } = useI18n()
+const { localizedVisit } = useLocalizedRoute()
 const router = useRouter()
 const { trackZineEvent } = useZineAnalytics('reader')
 const toast = useZineToast()
@@ -58,15 +56,14 @@ function trackReaderEvent(
   })
 }
 
-const singlePage = ref(false)
 const controlsHidden = ref(false)
 const actions = ref<HTMLElement | null>(null)
-let phone: MediaQueryList | undefined
-
-function syncLayout() {
-  singlePage.value = Boolean(phone?.matches)
+const { isCompactLayout: singlePage } = useReaderViewport(() =>
+  Object.values(hydrated.value.elements)
+)
+watch(singlePage, () => {
   controlsHidden.value = false
-}
+})
 
 function closeOnAction(event: MouseEvent) {
   if (!singlePage.value || !(event.target instanceof Element)) return
@@ -207,11 +204,7 @@ async function handleRemix() {
       locale: props.publication.locale ?? locale.value,
     })
     await savePendingCloudDraft(packed.bytes, props.publication.canManage ? 'owner_remix' : 'remix')
-    if (currentLocale.value?.isDefault) {
-      router.visit({ route: 'editor' })
-    } else {
-      router.visit({ route: 'localized.editor', routeParams: { locale: locale.value } })
-    }
+    router.visit(localizedVisit('editor'))
   } catch {
     toast.add({ color: 'error', title: t('reader.remixFailed') })
     isRemixing.value = false
@@ -219,15 +212,8 @@ async function handleRemix() {
 }
 
 onMounted(() => {
-  phone = window.matchMedia('(max-width: 700px), (max-width: 960px) and (max-height: 520px)')
-  syncLayout()
   trackReaderEvent('zine_reader_opened')
-  phone.addEventListener('change', syncLayout)
-  ensureFontStylesheet(EDITOR_FONTS_STYLESHEET_HREF, 'editor')
-  void ensureZineFontsLoaded(Object.values(hydrated.value.elements))
 })
-
-onUnmounted(() => phone?.removeEventListener('change', syncLayout))
 </script>
 
 <template>

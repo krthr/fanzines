@@ -1,12 +1,10 @@
 <script setup lang="ts">
-import { computed } from 'vue'
 import { useI18n } from '~/composables/use_i18n'
 import type { ShapeKind } from '~/types/zine'
-import { PANEL_SIZE_LABEL, formatElementSize } from '~/utils/zine_layout'
 import { useZineStore } from '~/composables/use_zine_store'
 import { canFitToPage, useZineElementActions } from '~/composables/use_zine_element_actions'
 import { useZineEditorView } from '~/composables/use_zine_editor_view'
-import { useZinePageLabels } from '~/composables/use_zine_page_labels'
+import { useSelectedElementSummary } from '~/composables/use_selected_element_summary'
 import AddShapeMenu from '~/components/zine/add_shape_menu.vue'
 import Icon from '~/components/ui/icon.vue'
 
@@ -25,28 +23,10 @@ const emit = defineEmits<{
 }>()
 
 const { t } = useI18n()
-const { state, selectedElement } = useZineStore()
+const { selectedElement } = useZineStore()
 const { isEditingText } = useZineEditorView()
-const { pageLabel } = useZinePageLabels()
 const { coverPage, containPage, removeSelected } = useZineElementActions()
-
-const title = computed(() => {
-  const element = selectedElement.value
-  if (!element) return pageLabel(state.value.selectedPageId)
-  if (element.type === 'image') return t('editor.inspector.image')
-  if (element.type === 'text') return t('editor.inspector.text')
-  return t(`editor.shapes.${element.type}`)
-})
-
-const sizeLabel = computed(() =>
-  selectedElement.value
-    ? formatElementSize(
-        selectedElement.value.type,
-        selectedElement.value.width,
-        selectedElement.value.height
-      )
-    : PANEL_SIZE_LABEL
-)
+const { title, sizeLabel } = useSelectedElementSummary({ fallbackToPage: true })
 </script>
 
 <template>

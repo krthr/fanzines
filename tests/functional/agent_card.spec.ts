@@ -50,36 +50,36 @@ test.group('A2A Agent Card', () => {
     const expectedOrigin = env.get('APP_URL').replace(/\/+$/, '')
 
     assert.equal(card.name, 'Fanzines')
-    assert.isString(card.version)
-    assert.isNotEmpty(card.version)
-    assert.isString(card.description)
-    assert.isNotEmpty(card.description)
-    assert.equal(card.provider.url, expectedOrigin)
+    assert.equal(card.version, '1.0.0')
+    assert.include(card.description, '8-page A4 zine')
+    assert.deepEqual(card.provider, { organization: 'Fanzines', url: expectedOrigin })
     assert.equal(card.documentationUrl, `${expectedOrigin}/llms.txt`)
+    assert.equal(card.iconUrl, `${expectedOrigin}/icons/icon-512.png`)
 
-    assert.isArray(card.supportedInterfaces)
-    assert.isAtLeast(card.supportedInterfaces.length, 1)
-    assert.deepEqual(card.supportedInterfaces[0], {
-      url: expectedOrigin,
-      protocolBinding: 'HTTP+JSON',
-      protocolVersion: '1.0',
+    assert.deepEqual(card.supportedInterfaces, [
+      {
+        url: expectedOrigin,
+        protocolBinding: 'HTTP+JSON',
+        protocolVersion: '1.0',
+      },
+    ])
+
+    assert.deepEqual(card.capabilities, {
+      streaming: false,
+      pushNotifications: false,
+      stateTransitionHistory: false,
     })
+    assert.deepEqual(card.defaultInputModes, ['text/plain', 'application/json'])
+    assert.deepEqual(card.defaultOutputModes, ['application/json', 'text/html', 'application/pdf'])
 
-    assert.isBoolean(card.capabilities.streaming)
-    assert.isBoolean(card.capabilities.pushNotifications)
-    assert.isBoolean(card.capabilities.stateTransitionHistory)
-
-    assert.isArray(card.skills)
-    assert.isAtLeast(card.skills.length, 1)
-    for (const skill of card.skills) {
-      assert.isString(skill.id)
-      assert.isNotEmpty(skill.id)
-      assert.isString(skill.name)
-      assert.isNotEmpty(skill.name)
-      assert.isString(skill.description)
-      assert.isNotEmpty(skill.description)
-      assert.isArray(skill.tags)
-      assert.isAtLeast(skill.tags.length, 1)
-    }
+    assert.deepEqual(
+      card.skills.map((skill) => skill.id),
+      [
+        'design-a4-zine',
+        'export-print-a4-pdf',
+        'export-digital-and-social',
+        'publish-shareable-zine',
+      ]
+    )
   })
 })

@@ -1,10 +1,8 @@
-import { readFile } from 'node:fs/promises'
-import vm from 'node:vm'
 import { test } from '@japa/runner'
-import app from '@adonisjs/core/services/app'
+import { bootServiceWorker } from '#tests/helpers/service_worker'
 
-test.group('Service worker route allowlist', () => {
-  test('matches public localized pages and excludes auth or system paths')
+test.group('Service worker', () => {
+  test('caches public localized navigation pages and skips auth or system paths')
     .with([
       { path: '/', cacheable: true },
       { path: '/en/', cacheable: true },
@@ -17,96 +15,43 @@ test.group('Service worker route allowlist', () => {
       { path: '/es', cacheable: false },
     ])
     .run(async ({ assert }, { path, cacheable }) => {
-      const source = await readFile(app.publicPath('sw.js'), 'utf8')
-      const sandbox: Record<string, unknown> = {
-        URL,
-        Response,
-        caches: { open: async () => ({}) },
-        fetch: async () => new Response(''),
-        self: {
-          location: { origin: 'https://fanzines.app' },
-          addEventListener: () => {},
-        },
-      }
-      const script = `${source}\n;globalThis.__testExports = { CACHEABLE_PAGE_PATH }`
-      vm.runInNewContext(script, sandbox)
+      const sw = await bootServiceWorker()
 
-      const exports = sandbox.__testExports as { CACHEABLE_PAGE_PATH: RegExp }
-      assert.equal(
-        exports.CACHEABLE_PAGE_PATH.test(path),
-        cacheable,
-        `Unexpected match for ${path}`
-      )
+      await sw.dispatchFetch(path)
+
+      const cachedPages = sw.cachedKeysMatching('pages-')
+      if (cacheable) {
+        const expected =
+          path.length > 1 && path.endsWith('/')
+            ? `https://fanzines.app${path.slice(0, -1)}`
+            : `https://fanzines.app${path}`
+        assert.deepEqual(cachedPages, [expected])
+      } else {
+        assert.isEmpty(cachedPages)
+      }
     })
 
-  test('warms same-origin build assets into ASSETS_CACHE and images into STATIC_CACHE', async ({
+  test('warms same-origin build assets and images into separate caches on WARM_ASSETS', async ({
     assert,
   }) => {
-    const source = await readFile(app.publicPath('sw.js'), 'utf8')
-    const stores = new Map<string, Map<string, unknown>>()
-    const fetchedUrls: string[] = []
+    const sw = await bootServiceWorker()
 
-    const sandbox: Record<string, unknown> = {
-      URL,
-      Response,
-      caches: {
-        open: async (name: string) => {
-          let store = stores.get(name)
-          if (!store) {
-            store = new Map<string, unknown>()
-            stores.set(name, store)
-          }
-          return {
-            match: async (key: string) => store.get(key),
-            put: async (key: string, value: unknown) => {
-              store.set(key, value)
-            },
-            keys: async () => Array.from(store.keys()),
-            delete: async (key: string) => store.delete(key),
-          }
-        },
-      },
-      fetch: async (url: string) => {
-        fetchedUrls.push(url)
-        return {
-          ok: true,
-          status: 200,
-          type: 'basic',
-          clone() {
-            return this
-          },
-        }
-      },
-      self: {
-        location: { origin: 'https://fanzines.app' },
-        addEventListener: () => {},
-      },
-    }
+    await sw.dispatchMessage({
+      type: 'WARM_ASSETS',
+      urls: [
+        '/assets/home-abc.js',
+        '/images/house/cover-240.webp',
+        '/images/house/cover-240.webp',
+        'https://cdn.example.com/images/house/cover-240.webp',
+        '/login',
+      ],
+    })
 
-    const script = `${source}\n;globalThis.__testExports = { ASSETS_CACHE, STATIC_CACHE, warmAssets }`
-    vm.runInNewContext(script, sandbox)
-
-    const { ASSETS_CACHE, STATIC_CACHE, warmAssets } = sandbox.__testExports as {
-      ASSETS_CACHE: string
-      STATIC_CACHE: string
-      warmAssets: (urls: string[]) => Promise<void>
-    }
-
-    await warmAssets([
-      '/assets/home-abc.js',
-      '/images/house/cover-240.webp',
-      '/images/house/cover-240.webp',
-      'https://cdn.example.com/images/house/cover-240.webp',
-      '/login',
-    ])
-
-    assert.deepEqual(Array.from(stores.get(ASSETS_CACHE)?.keys() ?? []), [
-      'https://fanzines.app/assets/home-abc.js',
-    ])
-    assert.deepEqual(Array.from(stores.get(STATIC_CACHE)?.keys() ?? []), [
+    assert.deepEqual(sw.cachedKeysMatching('assets-'), ['https://fanzines.app/assets/home-abc.js'])
+    assert.deepEqual(sw.cachedKeysMatching('static-'), [
       'https://fanzines.app/images/house/cover-240.webp',
     ])
-    assert.deepEqual(fetchedUrls, [
+    assert.deepEqual(sw.fetchedUrls, [
       'https://fanzines.app/assets/home-abc.js',
       'https://fanzines.app/images/house/cover-240.webp',
     ])

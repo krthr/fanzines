@@ -14,7 +14,7 @@ import LayoutPreview from '~/components/zine/layout_preview.vue'
 import Icon from '~/components/ui/icon.vue'
 import { PAGE_IDS, type PageId, type PageTexture } from '~/types/zine'
 import { PAPER_COLOR_NAMES } from '~/utils/page_background'
-import { getPageLayout, type PageLayoutId } from '~/utils/page_layouts'
+import { buildPageLayoutElements } from '~/utils/page_layouts'
 import { toLines } from '~/utils/text_lines'
 import { EDITOR_FONTS_STYLESHEET_HREF, ensureFontStylesheet } from '~/utils/zine_fonts'
 import {
@@ -90,13 +90,6 @@ function setSpreadFor(templateId: ZineTemplateId, view: SpreadView) {
   }
 }
 
-function buildPreviewElements(layoutId: PageLayoutId) {
-  const layout = getPageLayout(layoutId)
-  if (!layout) return []
-
-  return layout.build((key) => t(`editor.layouts.copy.${layoutId}.${key}`, { year: PREVIEW_YEAR }))
-}
-
 function describePaper(backgroundColor: string, texture: PageTexture): string {
   const colorKey =
     PAPER_COLOR_NAMES[backgroundColor.toLowerCase() as keyof typeof PAPER_COLOR_NAMES]
@@ -135,8 +128,10 @@ const starterCards = computed(() =>
       spreadView,
       leftPageLabel: pageLabel(leftPageId),
       rightPageLabel: pageLabel(rightPageId),
-      leftElements: buildPreviewElements(template.pages[leftPageId]),
-      rightElements: buildPreviewElements(template.pages[rightPageId]),
+      leftElements: buildPageLayoutElements(template.pages[leftPageId], t, { year: PREVIEW_YEAR }),
+      rightElements: buildPageLayoutElements(template.pages[rightPageId], t, {
+        year: PREVIEW_YEAR,
+      }),
     }
   })
 )
@@ -210,7 +205,6 @@ async function downloadBlankTemplate() {
     <SiteHeader active="templates" :how-href="`#${t('templates.anchors.printable')}`" />
 
     <main :id="t('templates.anchors.content')">
-      <!-- Page Head + Filter Bar -->
       <section class="page-head">
         <div class="band-inner">
           <div class="head-row">
@@ -246,7 +240,6 @@ async function downloadBlankTemplate() {
         </div>
       </section>
 
-      <!-- Featured Cutting-Mat Banner -->
       <section
         v-if="activeCategory === 'all'"
         class="featured-band"
@@ -283,22 +276,13 @@ async function downloadBlankTemplate() {
         </div>
       </section>
 
-      <!-- Gallery Grid -->
       <section
         :id="t('templates.anchors.gallery')"
         class="gallery-band"
         :aria-label="t('templates.gallery.eyebrow')"
       >
         <div class="band-inner">
-          <div v-if="starterCards.length === 0" class="empty-state">
-            <p class="empty-text">{{ t('templates.filters.empty') }}</p>
-            <button type="button" class="btn btn-outline-ink" @click="activeCategory = 'all'">
-              {{ t('templates.filters.showAll') }}
-            </button>
-          </div>
-
-          <div v-else class="templates-grid">
-            <!-- Start from blank sheet card -->
+          <div class="templates-grid">
             <LocalizedLink
               v-if="activeCategory === 'all'"
               to="editor"
@@ -317,7 +301,6 @@ async function downloadBlankTemplate() {
               <p class="card-description">{{ t('templates.blankCard.description') }}</p>
             </LocalizedLink>
 
-            <!-- Starter Template Cards -->
             <article
               v-for="starter in starterCards"
               :key="starter.id"
@@ -399,7 +382,6 @@ async function downloadBlankTemplate() {
         </div>
       </section>
 
-      <!-- Printable Blank A4 Template Band -->
       <section
         :id="t('templates.anchors.printable')"
         class="printable-band"
@@ -783,23 +765,6 @@ async function downloadBlankTemplate() {
 
 .gallery-band {
   padding-block: 56px 96px;
-}
-
-.empty-state {
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  gap: 16px;
-  padding: 56px 24px;
-  border: 1px dashed var(--mc-line);
-  border-radius: 6px;
-  text-align: center;
-}
-
-.empty-text {
-  margin: 0;
-  color: var(--mc-muted);
-  font-size: 16px;
 }
 
 .templates-grid {

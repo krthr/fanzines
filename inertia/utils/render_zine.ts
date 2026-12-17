@@ -51,7 +51,21 @@ async function loadShapeFillImageSource(
   return getFilteredImageSource(await loadCachedHtmlImage(src), src, filter, risographColor)
 }
 
-export async function createElementNode(element: ZineElement) {
+export function createOffscreenContainer(width: number, height: number) {
+  const container = document.createElement('div')
+  Object.assign(container.style, {
+    position: 'fixed',
+    left: '-10000px',
+    top: '0',
+    width: `${width}px`,
+    height: `${height}px`,
+    pointerEvents: 'none',
+  })
+  document.body.appendChild(container)
+  return container
+}
+
+async function createElementNode(element: ZineElement) {
   switch (element.type) {
     case 'image': {
       const image = await loadCachedHtmlImage(element.src)

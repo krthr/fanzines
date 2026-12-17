@@ -13,6 +13,7 @@ import QuotaMeter from '~/components/zine/quota_meter.vue'
 import LifetimeUpgradeTerms from '~/components/lifetime_upgrade_terms.vue'
 import Icon from '~/components/ui/icon.vue'
 import Modal from '~/components/ui/modal.vue'
+import { useBillingPortal } from '~/composables/use_billing_portal'
 import { useZineAnalytics } from '~/composables/use_zine_analytics'
 import { useI18n } from '~/composables/use_i18n'
 import { useZineToast } from '~/composables/use_zine_toast'
@@ -26,8 +27,9 @@ const props = defineProps<{
   quota: Data.LibraryQuota
 }>()
 
-const { t, locale, currentLocale } = useI18n()
+const { t, locale } = useI18n()
 const router = useRouter()
+const { openingPortal: isOpeningPortal, openBillingPortal } = useBillingPortal()
 const { trackZineEvent } = useZineAnalytics('zines')
 const toast = useZineToast()
 
@@ -38,7 +40,6 @@ function retryCover(image: unknown, fallback: string | null) {
   if (image.getAttribute('src') !== fallback) image.src = fallback
 }
 
-const isDefaultLocale = computed(() => currentLocale.value?.isDefault ?? true)
 const checkout = new URL(usePage().url, import.meta.url).searchParams.get('checkout')
 const checkoutReturn = ref(
   checkout === 'success' || checkout === 'lifetime-upgrade' ? checkout : null
@@ -62,7 +63,6 @@ const checkoutTitle = computed(() => {
 const showCheckoutBilling = computed(() => isLifetimeUpgrade.value && props.plan.canManageBilling)
 const planAccount = useTemplateRef('planAccount')
 const isRefreshingPlan = ref(false)
-const isOpeningPortal = ref(false)
 const checkoutRetryTimers: Array<ReturnType<typeof setTimeout>> = []
 
 function clearCheckoutRetryTimers() {
@@ -120,27 +120,6 @@ function dismissCheckoutBanner() {
   checkoutReturn.value = null
   clearCheckoutRetryTimers()
   planAccount.value?.focus()
-}
-
-function openBillingPortal() {
-  if (isOpeningPortal.value) return
-  isOpeningPortal.value = true
-  const target = isDefaultLocale.value
-    ? { route: 'billing_portal_sessions.store' as const }
-    : {
-        route: 'localized.billing_portal_sessions.store' as const,
-        routeParams: { locale: locale.value },
-      }
-  router.post(
-    target,
-    {},
-    {
-      preserveScroll: true,
-      onFinish: () => {
-        isOpeningPortal.value = false
-      },
-    }
-  )
 }
 
 let stopCheckoutListener: (() => void) | undefined

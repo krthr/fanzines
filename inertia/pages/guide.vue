@@ -38,7 +38,6 @@ const { t } = useI18n()
     <SiteHeader active="guide" />
 
     <main :id="t('guide.anchors.content')">
-      <!-- Hero on Cutting Mat -->
       <section class="guide-hero" aria-labelledby="guide-title">
         <div class="band-inner guide-hero-grid">
           <div class="guide-hero-copy">
@@ -73,7 +72,6 @@ const { t } = useI18n()
         </div>
       </section>
 
-      <!-- Editorial Body -->
       <section class="guide-body">
         <div class="band-inner guide-body-grid">
           <aside class="guide-aside">
@@ -102,7 +100,6 @@ const { t } = useI18n()
           </aside>
 
           <article class="guide-article">
-            <!-- 01: What is an 8-page A4 zine -->
             <section :id="t('guide.anchors.what')" class="guide-section">
               <div class="section-head">
                 <span class="section-num" aria-hidden="true">01</span>
@@ -114,7 +111,6 @@ const { t } = useI18n()
               </div>
             </section>
 
-            <!-- 02: Page imposition -->
             <section :id="t('guide.anchors.imposition')" class="guide-section">
               <div class="section-head">
                 <span class="section-num" aria-hidden="true">02</span>
@@ -137,7 +133,6 @@ const { t } = useI18n()
               </div>
             </section>
 
-            <!-- 03: Digital vs analog workflow -->
             <section :id="t('guide.anchors.design')" class="guide-section">
               <div class="section-head">
                 <span class="section-num" aria-hidden="true">03</span>
@@ -168,7 +163,6 @@ const { t } = useI18n()
               </div>
             </section>
 
-            <!-- 04: Step-by-step print, cut, fold -->
             <section :id="t('guide.anchors.steps')" class="guide-section">
               <div class="section-head">
                 <span class="section-num" aria-hidden="true">04</span>
@@ -202,7 +196,6 @@ const { t } = useI18n()
               </div>
             </section>
 
-            <!-- 05: Paper and printer tips -->
             <section :id="t('guide.anchors.paper')" class="guide-section">
               <div class="section-head">
                 <span class="section-num" aria-hidden="true">05</span>
@@ -220,7 +213,6 @@ const { t } = useI18n()
               </div>
             </section>
 
-            <!-- 06: FAQ -->
             <section :id="t('guide.anchors.faq')" class="guide-section">
               <div class="section-head">
                 <span class="section-num" aria-hidden="true">06</span>
@@ -243,7 +235,6 @@ const { t } = useI18n()
         </div>
       </section>
 
-      <!-- Closing CTA Band -->
       <section class="guide-closing" aria-labelledby="guide-closing-title">
         <div class="band-inner guide-closing-inner">
           <div class="guide-closing-copy">

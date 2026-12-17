@@ -5,8 +5,9 @@ import i18nManager from '@adonisjs/i18n/services/main'
 import BaseInertiaMiddleware from '@adonisjs/inertia/inertia_middleware'
 import UserTransformer from '#transformers/user_transformer'
 import posthogConfig from '#config/posthog'
+import RequestLocale from '#http/request_locale'
 import { permissions, type PermissionKey } from '#start/permissions'
-import { DEFAULT_LOCALE, LOCALES, LOCALE_BY_CODE, type AppLocale } from '#values/locales'
+import { LOCALES } from '#values/locales'
 import type { CheckoutPlanChoice } from '../../types/billing.js'
 
 const SCOPED_TRANSLATIONS: ReadonlyArray<[string, ReadonlySet<string>]> = [
@@ -31,8 +32,7 @@ export default class InertiaMiddleware extends BaseInertiaMiddleware {
     // Pages like 404 can render before session middleware hydrates HttpContext.
     const { auth, i18n, request, route } = ctx as Partial<HttpContext>
     const activeI18n = i18n ?? i18nManager.locale()
-    const locale: AppLocale =
-      activeI18n.locale in LOCALE_BY_CODE ? (activeI18n.locale as AppLocale) : DEFAULT_LOCALE
+    const locale = new RequestLocale(activeI18n.locale).code
     const routeName = typeof route?.name === 'string' ? route.name : ''
     const excludedPrefixes = SCOPED_TRANSLATIONS.filter(([, routes]) => !routes.has(routeName)).map(
       ([prefix]) => prefix
@@ -56,7 +56,7 @@ export default class InertiaMiddleware extends BaseInertiaMiddleware {
       locale: ctx.inertia.always(locale),
       locales: ctx.inertia.once(() => [...LOCALES]),
       posthog: ctx.inertia.once(() =>
-        posthogConfig.projectToken && posthogConfig.host
+        posthogConfig.isEnabled()
           ? {
               projectToken: posthogConfig.projectToken,
               ...(app.inTest ? { captureTestEvents: true } : {}),

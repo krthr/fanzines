@@ -1,7 +1,7 @@
 import { inject } from '@adonisjs/core'
 import { HttpContext } from '@adonisjs/core/http'
 import { BaseTransformer } from '@adonisjs/core/transformers'
-import type ProPricing from '../pricing/pro_pricing.js'
+import type ProPricing from '#pricing/pro_pricing'
 
 export default class ProPricingTransformer extends BaseTransformer<ProPricing> {
   @inject()

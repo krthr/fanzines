@@ -1,7 +1,7 @@
 import type { HttpContext } from '@adonisjs/core/http'
 import type { NextFn } from '@adonisjs/core/types/http'
 import posthogConfig from '#config/posthog'
-import ClientConnection from '../http/client_connection.js'
+import ClientConnection from '#http/client_connection'
 
 const ALLOWED_METHODS = new Set(['GET', 'POST', 'HEAD'])
 const ALLOW_HEADER_VALUE = 'GET, POST, HEAD, OPTIONS'
@@ -31,7 +31,7 @@ export default class PosthogProxyMiddleware {
     const pathname = ctx.request.url(false)
     const prefix = posthogConfig.proxyPath
     if (pathname !== prefix && !pathname.startsWith(`${prefix}/`)) return next()
-    if (!posthogConfig.projectToken || !posthogConfig.host) return next()
+    if (!posthogConfig.isEnabled()) return next()
 
     const method = ctx.request.method().toUpperCase()
     if (method === 'OPTIONS' || !ALLOWED_METHODS.has(method)) {

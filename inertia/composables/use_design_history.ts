@@ -3,8 +3,8 @@ import {
   registerImageSrcRewrite,
   retainSnapshotObjectUrls,
   useZineStore,
-  type ZineSnapshot,
 } from '~/composables/use_zine_store'
+import type { ZineSnapshot } from '~/types/zine'
 import { rewriteElementsImageSrcs } from '~/utils/cloud_asset_urls'
 
 const MAX_EDITS = 30

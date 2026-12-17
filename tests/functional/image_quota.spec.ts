@@ -7,6 +7,7 @@ import { test } from '@japa/runner'
 import { urlFor } from '@adonisjs/core/services/url_builder'
 import testUtils from '@adonisjs/core/services/test_utils'
 import drive from '@adonisjs/drive/services/main'
+import { useFakeDisk } from '#tests/helpers/drive'
 import limiter from '@adonisjs/limiter/services/main'
 import {
   FREE_MAX_ASSET_BYTES_PER_USER as limit,
@@ -33,8 +34,7 @@ test.group('Image quota recovery', (group) => {
   test('only the final project frees shared images, independently of other owners', async ({
     assert,
   }) => {
-    using fake = drive.fake('fs')
-    assert.exists(fake)
+    useFakeDisk()
     const owner = await library()
     const { hash, bytes, id } = await owner.createImageDraft()
     const other = await library('other@example.com')
@@ -60,8 +60,7 @@ test.group('Image quota recovery', (group) => {
   })
 
   test('keeps snapshot-only bytes until republishing the edited draft', async ({ assert }) => {
-    using fake = drive.fake('fs')
-    assert.exists(fake)
+    useFakeDisk()
     const owner = await library()
     const { id, bytes, hash } = await owner.createImageDraft()
     const published = await owner.publish(id)
@@ -84,8 +83,7 @@ test.group('Image quota recovery', (group) => {
   test('counts uploads from a failed save and rejects cached or duplicate reuse over the limit', async ({
     assert,
   }) => {
-    using fake = drive.fake('fs')
-    assert.exists(fake)
+    useFakeDisk()
     const owner = await library()
     const { id, hash } = await owner.createImageDraft()
     assert.equal(await status(owner.save(undefined, id)), 200)
@@ -110,8 +108,7 @@ test.group('Image quota recovery', (group) => {
   test('a failed duplicate save retains space across deletion and other editor saves', async ({
     assert,
   }) => {
-    using fake = drive.fake('fs')
-    assert.exists(fake)
+    useFakeDisk()
     const owner = await library()
     const { id, hash, bytes } = await owner.createImageDraft()
     const editor = string.uuid()
@@ -131,8 +128,7 @@ test.group('Image quota recovery', (group) => {
   })
 
   test('releases snapshot-only bytes when deleting an unpublished project', async ({ assert }) => {
-    using fake = drive.fake('fs')
-    assert.exists(fake)
+    useFakeDisk()
     const owner = await library()
     const { id, bytes } = await owner.createImageDraft()
     assert.equal(await status(owner.publish(id)), 200)
@@ -151,8 +147,7 @@ test.group('Image quota recovery', (group) => {
       { references: 2, expected: 422 },
     ])
     .run(async ({ assert }, { references, expected }) => {
-      using fake = drive.fake('fs')
-      assert.exists(fake)
+      useFakeDisk()
       const owner = await library()
       const bytes = 10 * 1024 * 1024
       // A lapsed Pro account returns to exactly the Free cap after deleting one project.
@@ -175,8 +170,7 @@ test.group('Image quota recovery', (group) => {
   test('rejects a stale {$self} after the draft releases its last image')
     .with(['duplicate', 'publish'] as const)
     .run(async ({ assert }, operation) => {
-      using fake = drive.fake('fs')
-      assert.exists(fake)
+      useFakeDisk()
       const owner = await library()
       const { id, hash } = await owner.createImageDraft()
       const cover = new Blob([TINY_PNG_BYTES], { type: 'image/png' })
@@ -210,7 +204,7 @@ test.group('Image quota recovery', (group) => {
   test('concurrent identical uploads keep one readable image and one upload event', async ({
     assert,
   }) => {
-    using fake = drive.fake('fs')
+    const fake = useFakeDisk()
     const analytics = useFakePostHog()
     const owner = await library()
     const disk = drive.use()
@@ -243,7 +237,7 @@ test.group('Image quota recovery', (group) => {
   })
 
   test('starts the pruning grace period on release even for old uploads', async ({ assert }) => {
-    using fake = drive.fake('fs')
+    const fake = useFakeDisk()
     const owner = await library()
     const { id, hash } = await owner.createImageDraft()
     const asset = await owner.user.related('zineAssets').query().where('sha256', hash).firstOrFail()
@@ -271,8 +265,7 @@ test.group('Image quota recovery', (group) => {
   test('rechecks remaining capacity after a competing upload finishes during storage I/O', async ({
     assert,
   }) => {
-    using fake = drive.fake('fs')
-    assert.exists(fake)
+    useFakeDisk()
     const owner = await library()
     await seedAssetsSummingToBytes(owner.user, limit - TINY_PNG_BYTES.length)
     const disk = drive.use()
@@ -297,8 +290,7 @@ test.group('Image quota recovery', (group) => {
   })
 
   test('a fresh upload of a pruned hash survives deletion of the old file', async ({ assert }) => {
-    using fake = drive.fake('fs')
-    assert.exists(fake)
+    useFakeDisk()
     const owner = await library()
     const { id, hash, bytes } = await owner.createImageDraft()
     assert.equal(await status(owner.destroy(id)), 302)
@@ -329,8 +321,7 @@ test.group('Image quota recovery', (group) => {
   })
 
   test('releases the draft slot separately from pending image storage', async ({ assert }) => {
-    using fake = drive.fake('fs')
-    assert.exists(fake)
+    useFakeDisk()
     const owner = await library()
     const created = await owner.save()
     const { data } = (await created.json()) as { data: { id: number } }

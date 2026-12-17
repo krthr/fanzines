@@ -4,6 +4,7 @@ import type { ModelQueryBuilderContract } from '@adonisjs/lucid/types/model'
 import type { BelongsTo, HasOne } from '@adonisjs/lucid/types/relations'
 import { ZineSchema } from '#database/schema'
 import ZineConflictException from '#exceptions/zine_conflict_exception'
+import FanzineDocument from '#fanzine/fanzine_document'
 import User from '#models/user'
 import ZinePublication from '#models/zine_publication'
 import { ZinePublicationStatus } from '#values/zine_publication_status'
@@ -16,12 +17,7 @@ const PUBLICATION_STATUS_FILTER = {
 } as const
 
 export default class Zine extends ZineSchema {
-  @column({
-    consume: (value: unknown): ZineDocumentV1 =>
-      typeof value === 'string' ? (JSON.parse(value) as ZineDocumentV1) : (value as ZineDocumentV1),
-    prepare: (value: unknown): string =>
-      typeof value === 'string' ? value : JSON.stringify(value),
-  })
+  @column(FanzineDocument.columnCodec)
   declare document: ZineDocumentV1
 
   @belongsTo(() => User)

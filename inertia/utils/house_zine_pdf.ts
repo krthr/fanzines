@@ -7,7 +7,7 @@ import {
   type ZineElementDraft,
   type ZineState,
 } from '../types/zine.js'
-import { PAGE_H, PAGE_W, SAFE_MARGIN, mapPages } from './zine_layout.js'
+import { A4_H_MM, A4_W_MM, PAGE_H, PAGE_W, SAFE_MARGIN, mapPages } from './zine_layout.js'
 
 export const HOUSE_ZINE_TEMPLATE_ID = 'house' as const
 
@@ -291,7 +291,7 @@ export function createHouseZineDrafts(copy: HouseZineCopy): {
     fontSize: 36,
     lineHeight: 1.45,
   })
-  const gridH = Math.round((innerW * 210) / 297)
+  const gridH = Math.round((innerW * A4_H_MM) / A4_W_MM)
   const cellW = Math.floor(innerW / 4)
   const cellH = Math.floor(gridH / 2)
   const gridY = PAGE_H - pad - cellH * 2

@@ -1,5 +1,6 @@
 import { Exception } from '@adonisjs/core/exceptions'
 import type { HttpContext } from '@adonisjs/core/http'
+import ClientConnection from '#http/client_connection'
 
 export default class BillingUnavailableException extends Exception {
   static status = 503
@@ -11,7 +12,7 @@ export default class BillingUnavailableException extends Exception {
 
   async handle(_error: this, ctx: HttpContext) {
     const localizedMessage = ctx.i18n.t('billing.errors.unavailable')
-    if (!ctx.request.header('x-inertia') && ctx.request.accepts(['html', 'json']) === 'json') {
+    if (new ClientConnection(ctx).expectsJson()) {
       // flow-allow exception-handling.md: JSON API callers expect a structured error payload
       return ctx.response.status(BillingUnavailableException.status).send({
         code: BillingUnavailableException.code,

@@ -1,16 +1,13 @@
-import string from '@adonisjs/core/helpers/string'
 import type { HttpContext } from '@adonisjs/core/http'
 import app from '@adonisjs/core/services/app'
-import i18nManager from '@adonisjs/i18n/services/main'
-import drive from '@adonisjs/drive/services/main'
 import db from '@adonisjs/lucid/services/db'
 import FanzineDocument from '#fanzine/fanzine_document'
 import ZineImage from '#fanzine/zine_image'
+import RequestLocale from '#http/request_locale'
 import ZineQuotaExceededException from '#exceptions/zine_quota_exceeded_exception'
 import Zine from '#models/zine'
 import ZinePolicy from '#policies/zine_policy'
-import { duplicateZineValidator } from '#validators/zine'
-import { LOCALE_BY_CODE, type AppLocale } from '#values/locales'
+import { zineLocaleValidator } from '#validators/zine'
 import { MAX_TITLE_LENGTH } from '#values/zine_limits'
 
 export default class ZineDuplicatesController {
@@ -21,20 +18,18 @@ export default class ZineDuplicatesController {
     await bouncer.with(ZinePolicy).authorize('view', source)
     await bouncer.with(ZinePolicy).authorize('create')
 
-    const { locale } = await request.validateUsing(duplicateZineValidator)
-    const uiI18n = locale ? i18nManager.locale(locale) : i18n
+    const { locale } = await request.validateUsing(zineLocaleValidator)
+    const uiI18n = locale ? new RequestLocale(locale).i18n() : i18n
 
     const [currentCount, limits] = await Promise.all([Zine.countForUser(user.id), user.limits()])
     if (currentCount >= limits.maxZines) {
       throw new ZineQuotaExceededException(
-        uiI18n.t('zines.errors.maxZinesReached', { max: limits.maxZines })
+        uiI18n.t('zines.errors.maxZinesReached', { max: limits.maxZines }),
+        !limits.isPro
       )
     }
 
-    const copyI18n =
-      source.locale && source.locale in LOCALE_BY_CODE
-        ? i18nManager.locale(source.locale as AppLocale)
-        : uiI18n
+    const copyI18n = RequestLocale.fromOptional(source.locale)?.i18n() ?? uiI18n
     const baseTitle = source.title.trim() || copyI18n.t('zines.untitled')
     const copyTitle = copyI18n
       .t('zines.copyTitle', { title: baseTitle })
@@ -42,12 +37,9 @@ export default class ZineDuplicatesController {
       .slice(0, MAX_TITLE_LENGTH)
     const clonedDoc = FanzineDocument.parse(source.document).withTitle(copyTitle)
 
-    let copiedCoverKey: string | null = null
-    if (source.coverKey && (await drive.use().exists(source.coverKey))) {
-      const ext = source.coverKey.split('.').pop() || 'webp'
-      copiedCoverKey = `zine-covers/${user.id}/${string.uuid()}.${ext}`
-      await drive.use().copy(source.coverKey, copiedCoverKey)
-    }
+    const copiedCoverKey = source.coverKey
+      ? await new ZineImage(source.coverKey).copyForCover(user.id)
+      : null
 
     await db.transaction(async (trx) => {
       if (copiedCoverKey) {
@@ -61,7 +53,8 @@ export default class ZineDuplicatesController {
       const trxLimits = await user.limits(trx)
       if ((await Zine.countForUser(user.id, trx)) >= trxLimits.maxZines) {
         throw new ZineQuotaExceededException(
-          uiI18n.t('zines.errors.maxZinesReached', { max: trxLimits.maxZines })
+          uiI18n.t('zines.errors.maxZinesReached', { max: trxLimits.maxZines }),
+          !trxLimits.isPro
         )
       }
 

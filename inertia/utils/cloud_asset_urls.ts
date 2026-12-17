@@ -1,13 +1,22 @@
 import { isFillableShapeElement, type ZineElement } from '../types/zine.js'
+import type { ZineDocumentV1 } from '../types/fanzine_file.js'
+import type { ZineDocumentV1 as SharedZineDocumentV1 } from '../../types/fanzine.js'
 import { ZINE_ASSET_REF_PATTERN } from '../../shared/fanzine/document.js'
-import type { Data } from '@generated/data'
+import { hydrateZineDocumentToState } from './fanzine_format.js'
+
+export type SignedAssetSource = {
+  assetUrls: Record<string, string>
+  signedAssetUrls?: Record<string, string>
+}
+
+export type CloudDocumentSource = SignedAssetSource & {
+  document: SharedZineDocumentV1
+}
 
 const DRAFT_ASSET_URL_RE = /^\/zines\/(\d+)\/assets\/([^/?#]+)$/
 
 // Give the browser a head start on the opening page without preloading the whole zine.
-export function firstCoverImageUrl(
-  zine: Pick<Data.Zine.Variants['forEditor'], 'document' | 'assetUrls' | 'signedAssetUrls'>
-) {
+export function firstCoverImageUrl(zine: CloudDocumentSource) {
   const cover = zine.document.pages.find((page) => page.id === 'front-cover')
   for (const element of cover?.elements ?? []) {
     const src =
@@ -21,6 +30,19 @@ export function firstCoverImageUrl(
     if (id && zine.assetUrls[id]) return zine.signedAssetUrls?.[id] ?? zine.assetUrls[id]
   }
   return null
+}
+
+export function hydrateCloudDocument(source: CloudDocumentSource) {
+  const doc = source.document as ZineDocumentV1
+  const assetUrls = source.assetUrls ?? {}
+  return hydrateZineDocumentToState(doc, (assetId) => {
+    const record = doc.assets?.[assetId]
+    return {
+      src: assetUrls[assetId] ?? '',
+      naturalWidth: record?.naturalWidth,
+      naturalHeight: record?.naturalHeight,
+    }
+  })
 }
 
 export function rewriteCloudAssetUrl(

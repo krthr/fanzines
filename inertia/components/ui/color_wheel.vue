@@ -167,10 +167,9 @@ function endTrackDrag(event: PointerEvent) {
 
 <template>
   <div class="ui-color-picker">
-    <div data-slot="picker" class="ui-cp-picker">
+    <div class="ui-cp-picker">
       <div
         ref="selectorRef"
-        data-slot="selector"
         class="ui-cp-selector"
         :style="{ backgroundColor: pureHueColor }"
         @pointerdown="startSelectorDrag"
@@ -178,20 +177,19 @@ function endTrackDrag(event: PointerEvent) {
         @pointerup="endSelectorDrag"
         @pointercancel="endSelectorDrag"
       >
-        <div data-slot="selectorBackground" class="ui-cp-selector-bg" />
-        <div data-slot="selectorThumb" class="ui-cp-selector-thumb" :style="selectorThumbStyle" />
+        <div class="ui-cp-selector-bg" />
+        <div class="ui-cp-selector-thumb" :style="selectorThumbStyle" />
       </div>
 
       <div
         ref="trackRef"
-        data-slot="track"
         class="ui-cp-track"
         @pointerdown="startTrackDrag"
         @pointermove="moveTrackDrag"
         @pointerup="endTrackDrag"
         @pointercancel="endTrackDrag"
       >
-        <div data-slot="trackThumb" class="ui-cp-track-thumb" :style="trackThumbStyle" />
+        <div class="ui-cp-track-thumb" :style="trackThumbStyle" />
       </div>
     </div>
   </div>
@@ -205,31 +203,46 @@ function endTrackDrag(event: PointerEvent) {
   touch-action: none;
 }
 
-.ui-cp-selector {
+.ui-cp-selector,
+.ui-cp-track {
   position: relative;
-  flex: 1;
   height: 160px;
+  border: 1px solid var(--mc-line);
+  border-radius: 4px;
+  background-clip: padding-box;
   cursor: pointer;
+}
+
+.ui-cp-selector {
+  flex: 1;
 }
 
 .ui-cp-selector-bg {
   position: absolute;
   inset: 0;
+  border-radius: 3px;
   background:
     linear-gradient(to top, #000, transparent), linear-gradient(to right, #fff, transparent);
 }
 
-.ui-cp-selector-thumb {
+.ui-cp-selector-thumb,
+.ui-cp-track-thumb {
   position: absolute;
-  transform: translate(-50%, -50%);
+  width: 16px;
+  height: 16px;
+  border: 2px solid var(--mc-ink);
+  border-radius: 50%;
+  box-shadow: 0 0 0 2px #ffffff;
   pointer-events: none;
 }
 
+.ui-cp-selector-thumb {
+  transform: translate(-50%, -50%);
+}
+
 .ui-cp-track {
-  position: relative;
   flex: none;
   width: 18px;
-  height: 160px;
   background: linear-gradient(
     to bottom,
     #ff0000 0%,
@@ -240,13 +253,10 @@ function endTrackDrag(event: PointerEvent) {
     #ff00ff 83%,
     #ff0000 100%
   );
-  cursor: pointer;
 }
 
 .ui-cp-track-thumb {
-  position: absolute;
-  left: -1px;
+  left: 0;
   transform: translateY(-50%);
-  pointer-events: none;
 }
 </style>
