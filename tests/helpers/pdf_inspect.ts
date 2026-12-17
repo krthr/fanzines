@@ -83,7 +83,7 @@ function parsePdfObjects(buffer: Buffer): Map<number, PdfObject> {
   return objects
 }
 
-function sampleImageCenterHex(imageObj: PdfObject): string {
+function inspectImage(imageObj: PdfObject) {
   if (!imageObj.stream) {
     throw new Error(`PDF image object ${imageObj.id} has no stream`)
   }
@@ -103,10 +103,9 @@ function sampleImageCenterHex(imageObj: PdfObject): string {
     : imageObj.stream
 
   const pixels = predictor >= 10 ? unfilterPngRows(inflated, width, height, channels) : inflated
-  const centerX = Math.floor(width / 2)
-  const centerY = Math.floor(height / 2)
-
-  return pixelHexAt(pixels, width, height, channels, centerX, centerY)
+  const sample = (x: number, y: number) =>
+    pixelHexAt(pixels, width, height, channels, Math.floor(width * x), Math.floor(height * y))
+  return { width, height, sample, centerHex: sample(0.5, 0.5) }
 }
 
 function extractXObjectMap(resourcesDict: string): Map<string, number> {
@@ -193,7 +192,7 @@ export function inspectPdf(filePath: string): PdfDocumentInfo {
         heightPt: Number(match[2]),
         xPt: Number(match[3]),
         yPt: Number(match[4]),
-        centerHex: sampleImageCenterHex(imageObj),
+        ...inspectImage(imageObj),
       })
     }
 

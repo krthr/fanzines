@@ -1,4 +1,7 @@
 export type PdfImagePlacement = {
+  width: number
+  height: number
+  sample: (xFraction: number, yFraction: number) => string
   name: string
   xPt: number
   yPt: number

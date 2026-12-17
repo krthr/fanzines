@@ -5,6 +5,7 @@ import posthogConfig from '#config/posthog'
 import { UserFactory } from '#database/factories/user_factory'
 import { openFailedDraft } from '#tests/helpers/cloud_editor'
 import { openFailedBlankDownload } from '#tests/helpers/export_failures'
+import { useFakeGoogleOAuth } from '#tests/helpers/fake_google_oauth'
 import { interceptPosthogSupport } from '#tests/helpers/posthog_support'
 
 test.group('Support page', (group) => {
@@ -98,6 +99,26 @@ test.group('Support page', (group) => {
     await page.assertPath(route('localized.support_messages.create', { locale: 'fr' }))
     assert.equal(new URL(page.url()).search, '?topic=export&from=editor')
     assert.equal(await page.getByLabel(/Sujet/).inputValue(), 'export')
+  })
+
+  test('shows validation on the support form after cancelling Google sign-in', async ({
+    visit,
+    route,
+  }) => {
+    useFakeGoogleOAuth({ accessDenied: true })
+    interceptPosthogSupport()
+    const login = await visit(route('localized.sessions.create', { locale: 'en' }))
+    await login.getByRole('button', { name: 'Continue with Google', exact: true }).click()
+    await login.assertVisible(login.getByText('You cancelled the Google sign-in.', { exact: true }))
+
+    const support = route('localized.support_messages.create', { locale: 'en' })
+    const page = await visit(support + '?topic=bug')
+    await page.getByLabel(/Your email/).fill('reader@example.test')
+    // Meets the browser's minimum length, but becomes too short when trimmed.
+    await page.getByLabel(/Message/).fill('    help    ')
+    await page.getByRole('button', { name: 'Send message', exact: true }).click()
+    await page.assertVisible(page.getByRole('alert').filter({ hasText: /10/ }))
+    await page.assertPath(support)
   })
 
   test('submits a guest support message to PostHog Support and shows email reply confirmation', async ({

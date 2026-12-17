@@ -70,6 +70,7 @@ export default class SocialAuthController {
         ? ([name, {}] as const)
         : ([`localized.${name}`, { locale: authLocale }] as const)
     const failLogin = (errorKey: string) => {
+      session.forget('redirect.previousUrl')
       session.flash('error', activeI18n.t(errorKey))
       return response
         .redirect()
@@ -77,11 +78,13 @@ export default class SocialAuthController {
         .toRoute(...routeFor('sessions.create'))
     }
 
-    if (auth.user)
+    if (auth.user) {
+      session.forget('redirect.previousUrl')
       return response
         .redirect()
         .withQs(false)
         .toRoute(...routeFor('home'))
+    }
 
     const social = ally.use(provider)
     if (social.accessDenied()) {
@@ -127,6 +130,8 @@ export default class SocialAuthController {
       return failLogin('auth.errors.emailCollision')
     }
 
+    // Only callback errors need the pre-OAuth referrer. Leaving it overrides the next redirect().back().
+    session.forget('redirect.previousUrl')
     await auth.use('web').login(result.user)
     if (editorIntent) session.flash('editorSignIn', true)
     response.cookie('last_login_method', provider, { maxAge: '90d' })

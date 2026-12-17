@@ -9,10 +9,29 @@ import string from '@adonisjs/core/helpers/string'
 import { chromium, firefox, webkit, type Browser, type BrowserType } from 'playwright'
 import { startGoogle, GoogleSessions } from '../tests/helpers/e2e_google.ts'
 import { browsers, profiles } from '../tests/helpers/e2e_profiles.ts'
+import { portableDraft, rotate } from '../tests/helpers/e2e_guest.ts'
+import { continueDraft, freeLimit, manageProCopy } from '../tests/helpers/e2e_creator.ts'
+import { publish } from '../tests/helpers/e2e_publishing.ts'
+import { exportArtwork } from '../tests/helpers/e2e_exports.ts'
+import { missions } from '../tests/helpers/e2e_missions.ts'
 
+const journeys = {
+  publishing: ['publish', 'exports'],
+  creator: ['cloud', 'limits', 'dashboard'],
+  guest: ['backup', 'rotation', 'template'],
+}
+const suites = new Map(
+  Object.entries({
+    ...journeys,
+    journeys: Object.values(journeys).flat(),
+    explore: missions.map((mission) => mission.name),
+    all: ['oauth', 'touch', 'matrix', 'agent'],
+  })
+)
 const mode = process.argv[2] ?? 'all'
-if (!['all', 'matrix', 'agent', 'touch', 'oauth'].includes(mode))
-  throw new Error('Expected matrix, agent, touch or oauth')
+const selected = suites.get(mode) ?? [mode]
+if (!suites.has(mode) && ![...suites.values()].flat().includes(mode))
+  throw new Error('Unknown suite or journey: ' + mode)
 const host = '127.0.0.1'
 const root = mkdtempSync(join(tmpdir(), 'fanzines-'))
 const output = resolve('.e2e', string.uuid())
@@ -164,7 +183,11 @@ try {
   if (ready?.environment !== 'web' || ready.port !== address.port)
     throw new Error('Unexpected app startup')
   console.log('App', url)
-  if (mode === 'all' || mode === 'oauth') {
+  if (
+    selected.includes('oauth') ||
+    selected.includes('publish') ||
+    journeys.creator.some((name) => selected.includes(name))
+  ) {
     const sessions = new GoogleSessions(url, emulator.port)
     await using browser = await processes.launch(chromium)
     await sessions.signUp(browser)
@@ -173,9 +196,25 @@ try {
     await processes.check(
       processes.start('ace.js', ['db:seed', '--files=database/seeders/personas.ts'], env)
     )
-    await sessions.verify(browser, output)
+    if (selected.includes('oauth')) await sessions.verify(browser, output)
+    if (selected.includes('cloud')) {
+      await continueDraft(browser, sessions, url, 'http://127.0.0.1:' + emulator.port)
+      console.log('Cloud passed')
+    }
+    if (selected.includes('publish')) {
+      await publish(browser, sessions, url)
+      console.log('Publish passed')
+    }
+    if (selected.includes('limits')) {
+      await freeLimit(browser, sessions)
+      console.log('Limits passed')
+    }
+    if (selected.includes('dashboard')) {
+      await manageProCopy(browser, sessions)
+      console.log('Dashboard passed')
+    }
   }
-  if (mode === 'all' || mode === 'touch') {
+  if (selected.includes('touch')) {
     for (const name of browsers) {
       await using browser = await processes.launch({ chromium, firefox, webkit }[name])
       for (const device of ['phone', 'landscape', 'tablet'] as const) {
@@ -202,27 +241,54 @@ try {
       }
     }
   }
-  for (const suite of ['matrix', 'agent']) {
-    if (mode !== 'all' && mode !== suite) continue
-    const args =
-      suite === 'matrix'
-        ? ['--grep', 'inserts a shape']
-        : ['--target', 'chromium-desktop', '--grep', 'ChatGPT']
-    await processes.check(
-      processes.start(
-        'node_modules/e2e/dist/cli/bin.js',
-        ['run', ...args],
-        {
-          ...browserEnv,
-          XDG_CONFIG_HOME: process.env.XDG_CONFIG_HOME,
-          XDG_CACHE_HOME: process.env.XDG_CACHE_HOME,
-          PLAYWRIGHT_BROWSERS_PATH: process.env.PLAYWRIGHT_BROWSERS_PATH,
-          FANZINES_URL: url,
-          FANZINES_OUTPUT: join(output, suite),
-        },
-        process.cwd()
+  if (selected.includes('exports')) {
+    await using browser = await processes.launch(chromium)
+    await exportArtwork(browser, url)
+    console.log('Exports passed')
+  }
+  if (selected.includes('backup')) {
+    await using browser = await processes.launch(chromium)
+    await portableDraft(browser, url, output)
+    console.log('Backup passed')
+  }
+  if (selected.includes('rotation')) {
+    for (const name of browsers) {
+      await using browser = await processes.launch({ chromium, firefox, webkit }[name])
+      await rotate(browser, url)
+      console.log('Rotation passed', name)
+    }
+  }
+  const runs = [
+    { name: 'matrix', grep: 'inserts a shape', device: null },
+    { name: 'agent', grep: 'ChatGPT', device: 'desktop' },
+    { name: 'template', grep: 'keeps a starter', device: 'desktop' },
+    ...missions.map(({ name, device }) => ({ name, device, grep: 'Explore ' + name })),
+  ]
+  for (const { name: suite, grep, device } of runs) {
+    if (!selected.includes(suite)) continue
+    const args = ['--grep', grep]
+    if (device) args.push('--target', 'chromium-' + device)
+    await processes
+      .check(
+        processes.start(
+          'node_modules/e2e/dist/cli/bin.js',
+          ['run', ...args],
+          {
+            ...browserEnv,
+            XDG_CONFIG_HOME: process.env.XDG_CONFIG_HOME,
+            XDG_CACHE_HOME: process.env.XDG_CACHE_HOME,
+            PLAYWRIGHT_BROWSERS_PATH: process.env.PLAYWRIGHT_BROWSERS_PATH,
+            FANZINES_URL: url,
+            FANZINES_OUTPUT: join(output, suite),
+          },
+          process.cwd()
+        )
       )
-    )
+      .catch((error) => {
+        if (mode !== 'explore') throw error
+        console.error('Mission execution failed', suite)
+        process.exitCode = 1
+      })
   }
 } finally {
   await processes.close()
