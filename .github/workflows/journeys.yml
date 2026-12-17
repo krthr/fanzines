@@ -120,7 +120,7 @@ jobs:
         id: run
         timeout-minutes: 32
         env:
-          E2E_OPENAI_API_KEY: ${{ github.event_name != 'pull_request' && matrix.ai && secrets.E2E_OPENAI_API_KEY || '' }}
+          E2E_OPENAI_API_KEY: ${{ github.ref == 'refs/heads/main' && github.event_name != 'pull_request' && matrix.ai && secrets.OPENAI_API_KEY || '' }}
         run: npm run e2e -- "$SUITE" > "$RUNNER_TEMP/journeys.log" 2>&1
       - name: Summarize sanitized evidence
         if: always()
