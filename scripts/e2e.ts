@@ -13,7 +13,11 @@ import { portableDraft, rotate } from '../tests/e2e/guest.ts'
 
 import { continueDraft, planLimits } from '../tests/e2e/creator.ts'
 
+import { publish } from '../tests/e2e/publishing.ts'
+import { exportArtwork } from '../tests/e2e/exports.ts'
+
 const groups: Record<string, string[]> = {
+  publishing: ['publish', 'exports'],
   creator: ['cloud', 'limits'],
   guest: ['backup', 'rotation', 'template'],
 }
@@ -188,6 +192,7 @@ try {
   if (
     mode === 'all' ||
     mode === 'oauth' ||
+    selected.includes('publish') ||
     groups.creator.some((name) => selected.includes(name))
   ) {
     const sessions = new GoogleSessions(url, emulator.port)
@@ -202,6 +207,10 @@ try {
     if (selected.includes('cloud')) {
       await continueDraft(browser, sessions, url, 'http://127.0.0.1:' + emulator.port)
       console.log('Cloud passed')
+    }
+    if (selected.includes('publish')) {
+      await publish(browser, sessions, url)
+      console.log('Publish passed')
     }
     if (selected.includes('limits')) {
       await planLimits(browser, sessions)
@@ -234,6 +243,11 @@ try {
         console.log('Touch passed', name, device)
       }
     }
+  }
+  if (selected.includes('exports')) {
+    await using browser = await processes.launch(chromium)
+    await exportArtwork(browser, url)
+    console.log('Exports passed')
   }
   if (selected.includes('backup')) {
     await using browser = await processes.launch(chromium)

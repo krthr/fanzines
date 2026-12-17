@@ -55,3 +55,12 @@ export async function cardAction(page: Page, title: string, name: string) {
     .click()
   await page.getByRole('menuitem', { name, exact: true }).click()
 }
+
+export async function exportFile(page: Page, name: string) {
+  const [download] = await Promise.all([page.waitForEvent('download'), button(page, name).click()])
+  const dialog = page.getByRole('dialog')
+  await dialog.waitFor()
+  await page.keyboard.press('Escape')
+  await dialog.waitFor({ state: 'hidden' })
+  return download.path()
+}
