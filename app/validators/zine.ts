@@ -18,13 +18,6 @@ const fanzineDocumentRule = vine.createRule((value, _options, field) => {
 })
 
 const localeCodes = LOCALES.map(({ code }) => code)
-const coverFileField = () =>
-  vine
-    .file({
-      size: MAX_COVER_BYTES,
-      extnames: ALLOWED_COVER_EXTENSIONS,
-    })
-    .optional()
 
 export const listZinesValidator = vine.create({
   upgradeId: vine.string().uuid().optional(),
@@ -44,7 +37,12 @@ export const createZineValidator = vine.create({
     .any()
     .use(fanzineDocumentRule())
     .transform((value) => value as FanzineDocument),
-  cover: coverFileField(),
+  cover: vine
+    .file({
+      size: MAX_COVER_BYTES,
+      extnames: ALLOWED_COVER_EXTENSIONS,
+    })
+    .optional(),
 })
 
 export const updateZineValidator = vine.create({
@@ -58,7 +56,12 @@ export const updateZineValidator = vine.create({
     .use(fanzineDocumentRule())
     .transform((value) => value as FanzineDocument)
     .optional(),
-  cover: coverFileField(),
+  cover: vine
+    .file({
+      size: MAX_COVER_BYTES,
+      extnames: ALLOWED_COVER_EXTENSIONS,
+    })
+    .optional(),
 })
 
 export const listAdminZinesValidator = vine.create({

@@ -29,12 +29,14 @@ const rotationFill = computed<CSSProperties>(() => ({
 
 function onOpacityInput(event: Event) {
   const value = Number.parseFloat((event.target as HTMLInputElement).value)
-  if (!Number.isNaN(value)) emit('update:opacity', value / 100)
+  if (Number.isNaN(value)) return
+  emit('update:opacity', value / 100)
 }
 
 function onRotationInput(event: Event) {
   const value = Number.parseFloat((event.target as HTMLInputElement).value)
-  if (!Number.isNaN(value)) emit('update:rotation', value)
+  if (Number.isNaN(value)) return
+  emit('update:rotation', value)
 }
 </script>
 

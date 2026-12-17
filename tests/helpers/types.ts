@@ -159,19 +159,3 @@ export type PublishedZineReaderTestProps = {
   }
   hideBranding: boolean
 } & Record<string, unknown>
-
-export type SwFetchEvent = {
-  request: {
-    url: string
-    method: string
-    mode: string
-    headers: Headers
-  }
-  respondWith: (promise: Promise<unknown>) => void
-  waitUntil: (promise: Promise<unknown>) => void
-}
-
-export type SwMessageEvent = {
-  data: unknown
-  waitUntil: (promise: Promise<unknown>) => void
-}

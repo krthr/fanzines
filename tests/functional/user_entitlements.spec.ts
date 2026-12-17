@@ -76,8 +76,9 @@ test.group('User entitlements and per-user zine quotas', (group) => {
     )
 
     assert.equal(res.status, 422)
-    const body = (await res.json()) as { code: string }
+    const body = (await res.json()) as { canUpgrade: boolean; code: string }
     assert.equal(body.code, 'E_ZINE_QUOTA_EXCEEDED')
+    assert.isTrue(body.canUpgrade)
     assert.equal(await Zine.countForUser(user.id), FREE_ZINES_LIMIT)
   })
 
@@ -155,6 +156,31 @@ test.group('User entitlements and per-user zine quotas', (group) => {
         document: JSON.stringify(createSampleZineDocument({ title: 'Pro Issue #201' })),
       }),
     })
+
+    assert.equal(res.status, 422)
+    const body = (await res.json()) as { canUpgrade: boolean; code: string; message: string }
+    assert.equal(body.code, 'E_ZINE_QUOTA_EXCEEDED')
+    assert.isFalse(body.canUpgrade)
+    assert.include(body.message, '200')
+    assert.equal(await Zine.countForUser(user.id), PRO_ZINES_LIMIT)
+  })
+
+  test('blocks a Pro user from duplicating a zine once at the 200-zine cap with canUpgrade false', async ({
+    assert,
+  }) => {
+    useFakeDisk()
+    const { user, headers } = await signInTestUser(baseOrigin, 'pro-200-dup@example.com')
+    await grantProAnnual(user)
+    const source = await createDraftZineForUser(user, 'Pro Origin')
+    await seedDraftZinesForUser(user, PRO_ZINES_LIMIT - 1, 'Pro Issue')
+
+    const res = await fetch(
+      `${baseOrigin}${urlFor.post('zine_duplicates.store', { id: source.id }).url}`,
+      {
+        method: 'POST',
+        headers,
+      }
+    )
 
     assert.equal(res.status, 422)
     const body = (await res.json()) as { canUpgrade: boolean; code: string; message: string }
