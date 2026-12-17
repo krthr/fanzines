@@ -39,3 +39,11 @@ test('ChatGPT edits the canvas', async ({ agent, app, screen }) => {
   await app.screenshot('agent-circle')
   await agent.assert('A circle is visible on the first page of the canvas', { vision: true })
 })
+
+test('keeps a starter after a reload', async ({ browser, screen }) => {
+  await screen.getByRole('button', { name: 'Use a template', exact: true }).click()
+  await screen.getByRole('button', { name: 'Start with Mini-comic', exact: true }).click()
+  await expect(screen.getByText('Saved in this browser', { exact: true })).toBeVisible()
+  await browser.reload()
+  await expect(screen.getByText('8 of 8 pages', { exact: true })).toBeVisible()
+})

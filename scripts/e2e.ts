@@ -9,10 +9,28 @@ import string from '@adonisjs/core/helpers/string'
 import { chromium, firefox, webkit, type Browser, type BrowserType } from 'playwright'
 import { startGoogle, GoogleSessions } from '../tests/helpers/e2e_google.ts'
 import { browsers, profiles } from '../tests/helpers/e2e_profiles.ts'
+import { portableDraft, rotate } from '../tests/e2e/guest.ts'
 
+const groups: Record<string, string[]> = {
+  guest: ['backup', 'rotation', 'template'],
+}
 const mode = process.argv[2] ?? 'all'
-if (!['all', 'matrix', 'agent', 'touch', 'oauth'].includes(mode))
-  throw new Error('Expected matrix, agent, touch or oauth')
+const journeys = Object.values(groups).flat()
+const selected =
+  mode === 'journeys' ? journeys : Object.hasOwn(groups, mode) ? groups[mode] : [mode]
+if (
+  ![
+    'all',
+    'matrix',
+    'agent',
+    'touch',
+    'oauth',
+    'journeys',
+    ...Object.keys(groups),
+    ...journeys,
+  ].includes(mode)
+)
+  throw new Error('Unknown suite or journey: ' + mode)
 const host = '127.0.0.1'
 const root = mkdtempSync(join(tmpdir(), 'fanzines-'))
 const output = resolve('.e2e', string.uuid())
@@ -202,12 +220,29 @@ try {
       }
     }
   }
-  for (const suite of ['matrix', 'agent']) {
-    if (mode !== 'all' && mode !== suite) continue
+  if (selected.includes('backup')) {
+    await using browser = await processes.launch(chromium)
+    await portableDraft(browser, url, output)
+    console.log('Backup passed')
+  }
+  if (selected.includes('rotation')) {
+    for (const name of browsers) {
+      await using browser = await processes.launch({ chromium, firefox, webkit }[name])
+      await rotate(browser, url)
+      console.log('Rotation passed', name)
+    }
+  }
+  for (const suite of ['matrix', 'agent', 'template']) {
+    if (!selected.includes(suite) && !(mode === 'all' && suite !== 'template')) continue
     const args =
       suite === 'matrix'
         ? ['--grep', 'inserts a shape']
-        : ['--target', 'chromium-desktop', '--grep', 'ChatGPT']
+        : [
+            '--target',
+            'chromium-desktop',
+            '--grep',
+            suite === 'template' ? 'keeps a starter' : 'ChatGPT',
+          ]
     await processes.check(
       processes.start(
         'node_modules/e2e/dist/cli/bin.js',

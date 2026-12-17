@@ -17,7 +17,7 @@
     "og:generate": "node scripts/generate_og_images.mjs",
     "typecheck": "tsc --noEmit && vue-tsc --noEmit --project inertia/tsconfig.json",
     "skills:sync": "skills sync -y --agent \"*\" && flow install --yes",
-    "e2e": "node scripts/e2e.ts"
+    "e2e": "node --import @poppinss/ts-exec scripts/e2e.ts"
   },
   "imports": {
     "#controllers/*": "./app/controllers/*.js",
