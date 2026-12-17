@@ -35,23 +35,12 @@ export type DecodedPngImage = {
   pixels: Uint8Array
 }
 
-export type ZipArchiveEntry = {
-  name: string
-  flags: number
-  compressionMethod: number
-  crc32: number
-  compressedSize: number
-  uncompressedSize: number
-  data: Uint8Array
-}
-
 export type ZipPngEntryInfo = {
   name: string
   width: number
   height: number
   size: number
   crcValid: boolean
-  hasPngSignature: boolean
   samplePixel: (x: number, y: number) => string
 }
 
@@ -147,7 +136,6 @@ export type SupportPageTestProps = {
   translations: Record<string, string>
   initialTopic: string | null
   source: string | null
-  supportAvailable: boolean
 }
 
 export type CapturedSupportTicket = {

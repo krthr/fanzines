@@ -9,6 +9,7 @@ import SiteFooter from '~/components/site_footer.vue'
 import LocalizedLink from '~/components/localized_link.vue'
 import Icon from '~/components/ui/icon.vue'
 import { useI18n } from '~/composables/use_i18n'
+import { useLocalizedRoute } from '~/composables/use_localized_route'
 import { toLines } from '~/utils/text_lines'
 
 defineOptions({ layout: FanzinesLayout })
@@ -28,12 +29,12 @@ const props = defineProps<{
   supportAvailable: boolean
 }>()
 
-const { t, locale, currentLocale } = useI18n()
+const { t } = useI18n()
+const { localizedForm } = useLocalizedRoute()
 const page = usePage()
 
 const user = computed(() => page.props.user)
 const isSignedIn = computed(() => Boolean(user.value))
-const isDefaultLocale = computed(() => currentLocale.value?.isDefault ?? true)
 
 const topic = ref<SupportTopic | ''>(props.initialTopic ?? '')
 const email = ref(user.value?.email ?? '')
@@ -79,14 +80,7 @@ watch(
   }
 )
 
-const formAction = computed(() =>
-  isDefaultLocale.value
-    ? { route: 'support_messages.store' as const }
-    : {
-        route: 'localized.support_messages.store' as const,
-        params: { locale: locale.value },
-      }
-)
+const formAction = computed(() => localizedForm('support_messages.store'))
 
 const showUnavailableBanner = computed(() => serverUnavailable.value || clientNetworkError.value)
 
@@ -164,7 +158,6 @@ onUnmounted(() => {
     <SiteHeader active="support" />
 
     <main id="support-content">
-      <!-- Hero on Cutting Mat -->
       <section class="support-hero" aria-labelledby="support-title">
         <div class="band-inner support-hero-grid">
           <div class="support-hero-copy">
@@ -194,7 +187,6 @@ onUnmounted(() => {
         </div>
       </section>
 
-      <!-- Troubleshooting FAQ Band -->
       <section class="support-faq-band" aria-labelledby="support-faq-title">
         <div class="band-inner">
           <div class="section-head">
@@ -258,7 +250,6 @@ onUnmounted(() => {
         </div>
       </section>
 
-      <!-- Inline Contact Form Band -->
       <section class="support-contact-band" aria-labelledby="support-form-title">
         <div class="band-inner support-contact-grid">
           <div class="support-form-column">
@@ -268,7 +259,6 @@ onUnmounted(() => {
               <p class="section-lede">{{ t('support.form.lede') }}</p>
             </div>
 
-            <!-- Sent confirmation -->
             <div
               v-if="showSuccess"
               class="status-card is-success"
@@ -285,7 +275,6 @@ onUnmounted(() => {
               </button>
             </div>
 
-            <!-- Support unconfigured fallback -->
             <div
               v-else-if="!props.supportAvailable"
               class="status-card is-fallback"
@@ -303,7 +292,6 @@ onUnmounted(() => {
               </a>
             </div>
 
-            <!-- Native inline form -->
             <Form
               v-else
               v-slot="{ errors, processing }"

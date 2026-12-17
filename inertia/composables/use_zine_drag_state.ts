@@ -1,4 +1,5 @@
 import { ref } from 'vue'
+import { registerZineSessionReset } from '~/composables/use_zine_store'
 import { FANZINE_MIME_TYPE } from '~/types/fanzine_file'
 import type { PageId } from '~/types/zine'
 
@@ -21,6 +22,17 @@ const dragStartPageId = ref<PageId | null>(null)
 // The fillable shape under the pointer when dragging a single image over the canvas.
 const shapeDropTargetId = ref<string | null>(null)
 let dragDepth = 0
+
+function resetDrag() {
+  dragDepth = 0
+  isDragActive.value = false
+  dragKind.value = 'none'
+  dragFileCount.value = null
+  dragStartPageId.value = null
+  shapeDropTargetId.value = null
+}
+
+registerZineSessionReset(resetDrag)
 
 function inspectDraggedFiles(event: DragEvent): { kind: DragFileKind; imageCount: number | null } {
   const items = Array.from(event.dataTransfer?.items ?? [])
@@ -74,15 +86,6 @@ export function useZineDragState() {
     if (dragDepth === 0) {
       resetDrag()
     }
-  }
-
-  function resetDrag() {
-    dragDepth = 0
-    isDragActive.value = false
-    dragKind.value = 'none'
-    dragFileCount.value = null
-    dragStartPageId.value = null
-    shapeDropTargetId.value = null
   }
 
   function isShapeImageDrag(hasFillableShapes: boolean): boolean {

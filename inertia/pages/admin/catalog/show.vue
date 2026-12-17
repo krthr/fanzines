@@ -1,6 +1,5 @@
 <script setup lang="ts">
 import '~/css/editor.css'
-import { ref, onMounted, onUnmounted } from 'vue'
 import { Head } from '@inertiajs/vue3'
 import { Link } from '@adonisjs/inertia/vue'
 import type { Data } from '@generated/data'
@@ -10,31 +9,15 @@ import Icon from '~/components/ui/icon.vue'
 import ZineReaderPreview from '~/components/zine/zine_reader_preview.vue'
 import { useI18n } from '~/composables/use_i18n'
 import { useReaderDocument } from '~/composables/use_reader_document'
-import {
-  EDITOR_FONTS_STYLESHEET_HREF,
-  ensureFontStylesheet,
-  ensureZineFontsLoaded,
-} from '~/utils/zine_fonts'
+import { useReaderViewport } from '~/composables/use_reader_viewport'
 
 defineOptions({ layout: FanzinesLayout, inheritAttrs: false })
 const props = defineProps<{ zine: Data.Zine.Variants['forAdminReader'] }>()
 const { t } = useI18n()
 const { hydrated, elementsByPage, pageStyles } = useReaderDocument(() => props.zine)
-const singlePage = ref(false)
-let phone: MediaQueryList | undefined
-
-function syncLayout() {
-  singlePage.value = Boolean(phone?.matches)
-}
-
-onMounted(() => {
-  phone = window.matchMedia('(max-width: 700px), (max-width: 960px) and (max-height: 520px)')
-  syncLayout()
-  phone.addEventListener('change', syncLayout)
-  ensureFontStylesheet(EDITOR_FONTS_STYLESHEET_HREF, 'editor')
-  void ensureZineFontsLoaded(Object.values(hydrated.value.elements))
-})
-onUnmounted(() => phone?.removeEventListener('change', syncLayout))
+const { isCompactLayout: singlePage } = useReaderViewport(() =>
+  Object.values(hydrated.value.elements)
+)
 </script>
 
 <template>

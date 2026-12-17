@@ -1,15 +1,14 @@
 import { ref } from 'vue'
 import { useI18n } from '~/composables/use_i18n'
 import { usePageLayouts } from '~/composables/use_page_layouts'
+import { useReplaceUndo } from '~/composables/use_replace_undo'
 import { useZineAnalytics } from '~/composables/use_zine_analytics'
 import { useZinePageLabels } from '~/composables/use_zine_page_labels'
 import {
   clearActiveReplaceUndo,
-  setActiveReplaceUndoCleanup,
+  registerZineSessionReset,
   useZineStore,
-  type ZineSnapshot,
 } from '~/composables/use_zine_store'
-import { useZineToast } from '~/composables/use_zine_toast'
 import { PAGE_IDS, type PageId, type PageStyle, type ZineElementDraft } from '~/types/zine'
 import {
   buildHouseZineCopy,
@@ -28,27 +27,23 @@ export function resolveStarterTemplateId(id: string | null | undefined): Starter
   return getZineTemplate(id)?.id ?? null
 }
 
-type TemplateUndoEntry = { templateId: StarterTemplateId; snapshot: ZineSnapshot; toastId: number }
-
-const UNDO_TOAST_DURATION_MS = 8000
 const pendingTemplateId = ref<StarterTemplateId | null>(null)
 let pendingTemplateInputMethod: TemplateInputMethod = 'picker'
-let activeUndo: TemplateUndoEntry | null = null
+
+function cancelPendingTemplate() {
+  pendingTemplateId.value = null
+  pendingTemplateInputMethod = 'picker'
+}
+
+registerZineSessionReset(cancelPendingTemplate)
 
 export function useZineTemplates() {
-  const {
-    elementCount,
-    hasDraft,
-    captureSnapshot,
-    replaceZine,
-    restoreSnapshot,
-    revokeSnapshotObjectUrls,
-  } = useZineStore()
+  const { elementCount, hasDraft, captureSnapshot, replaceZine } = useZineStore()
   const { buildLayout, fitTextHeights, refitTextHeightsAfterFontLoad, forgetLayouts } =
     usePageLayouts()
+  const { offerUndo } = useReplaceUndo()
   const { t } = useI18n()
   const { pageShortLabel } = useZinePageLabels()
-  const toast = useZineToast()
   const { trackZineEvent } = useZineAnalytics()
 
   const templateName = (id: StarterTemplateId) =>
@@ -56,26 +51,6 @@ export function useZineTemplates() {
       ? t('home.houseZine.p1Title')
       : t(`editor.starters.items.${id}.name`)
   const templateTagline = (id: ZineTemplateId) => t(`editor.starters.items.${id}.tagline`)
-
-  function forgetTemplateUndo() {
-    if (!activeUndo) return
-    const entry = activeUndo
-    activeUndo = null
-    toast.remove(entry.toastId)
-    revokeSnapshotObjectUrls(entry.snapshot)
-  }
-
-  function undoTemplate(entry: TemplateUndoEntry) {
-    if (activeUndo !== entry) return
-    activeUndo = null
-    setActiveReplaceUndoCleanup(null)
-    restoreSnapshot(entry.snapshot)
-    forgetLayouts()
-    trackZineEvent('zine_template_undone', {
-      template_id: entry.templateId,
-      element_count: elementCount.value,
-    })
-  }
 
   function buildStarterContent(
     id: StarterTemplateId
@@ -116,27 +91,16 @@ export function useZineTemplates() {
       element_count: elementCount.value,
     })
 
-    const entry: TemplateUndoEntry = { templateId: id, snapshot: previousSnapshot, toastId: 0 }
-    entry.toastId = toast.add({
+    offerUndo({
+      snapshot: previousSnapshot,
       title: t('editor.starters.applied', { template: templateName(id) }),
       description: t('editor.starters.appliedDescription'),
-      duration: UNDO_TOAST_DURATION_MS,
-      actions: [
-        {
-          label: t('editor.starters.undo'),
-          icon: 'i-lucide-undo-2',
-          onClick: () => undoTemplate(entry),
-        },
-      ],
-      onDismiss: () => {
-        if (activeUndo !== entry) return
-        activeUndo = null
-        setActiveReplaceUndoCleanup(null)
-        revokeSnapshotObjectUrls(entry.snapshot)
-      },
-    }).id
-    activeUndo = entry
-    setActiveReplaceUndoCleanup(forgetTemplateUndo)
+      onUndo: () =>
+        trackZineEvent('zine_template_undone', {
+          template_id: id,
+          element_count: elementCount.value,
+        }),
+    })
   }
 
   function requestTemplate(
@@ -161,11 +125,6 @@ export function useZineTemplates() {
     applyTemplate(id, inputMethod)
   }
 
-  function cancelPendingTemplate() {
-    pendingTemplateId.value = null
-    pendingTemplateInputMethod = 'picker'
-  }
-
   return {
     pendingTemplateId,
     templateName,
@@ -174,6 +133,5 @@ export function useZineTemplates() {
     confirmPendingTemplate,
     cancelPendingTemplate,
     applyTemplate,
-    forgetTemplateUndo,
   }
 }

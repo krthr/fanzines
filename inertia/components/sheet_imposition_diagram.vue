@@ -2,6 +2,8 @@
 import { computed } from 'vue'
 import { useZinePageLabels } from '~/composables/use_zine_page_labels'
 import Icon from '~/components/ui/icon.vue'
+import { getPageNumber } from '~/types/zine'
+import { IMPOSED_PAGE_IDS, IMPOSITION_SLOTS } from '~/utils/zine_layout'
 
 withDefaults(
   defineProps<{
@@ -16,17 +18,17 @@ withDefaults(
 
 const { pageShortLabel } = useZinePageLabels()
 
-// Mirrors IMPOSITION_SLOTS in utils/zine_layout.ts: top row prints upside down.
-const panels = computed(() => [
-  { label: '6', flipped: true },
-  { label: '5', flipped: true },
-  { label: '4', flipped: true },
-  { label: '3', flipped: true },
-  { label: pageShortLabel('back-cover'), word: true },
-  { label: pageShortLabel('front-cover'), word: true, cover: true },
-  { label: '1' },
-  { label: '2' },
-])
+const panels = computed(() =>
+  IMPOSED_PAGE_IDS.map((pageId) => {
+    const num = getPageNumber(pageId)
+    return {
+      label: num === null ? pageShortLabel(pageId) : String(num),
+      flipped: IMPOSITION_SLOTS[pageId].rotation === 180,
+      word: num === null,
+      cover: pageId === 'front-cover',
+    }
+  })
+)
 </script>
 
 <template>

@@ -1,17 +1,26 @@
-export type AllowedAssetMimeType =
-  'image/png' | 'image/jpeg' | 'image/webp' | 'image/gif' | 'image/avif'
+import type { ALLOWED_ASSET_MIME_TYPES } from '../shared/fanzine/image_mime.js'
+import type {
+  ZINE_FORMATS,
+  ZINE_IMAGE_FILTERS,
+  ZINE_PAGE_IDS,
+  ZINE_PAGE_TEXTURES,
+  ZINE_PAPER_SIZES,
+  ZINE_PATTERN_KINDS,
+} from '../shared/fanzine/document.js'
 
-export type ZineFormat = 'mini-8'
+export type AllowedAssetMimeType = (typeof ALLOWED_ASSET_MIME_TYPES)[number]
 
-export type ZinePaperSize = 'a4'
+export type ZineFormat = (typeof ZINE_FORMATS)[number]
 
-export type ZinePageId = 'front-cover' | 'p1' | 'p2' | 'p3' | 'p4' | 'p5' | 'p6' | 'back-cover'
+export type ZinePaperSize = (typeof ZINE_PAPER_SIZES)[number]
 
-export type ZinePageTexture = 'none' | 'paper-grain' | 'newsprint' | 'kraft'
+export type ZinePageId = (typeof ZINE_PAGE_IDS)[number]
 
-export type ZineImageFilter = 'none' | 'bw' | 'high-contrast' | 'halftone' | 'risograph'
+export type ZinePageTexture = (typeof ZINE_PAGE_TEXTURES)[number]
 
-export type ZinePatternKind = 'lined' | 'dot-grid' | 'square-grid'
+export type ZineImageFilter = (typeof ZINE_IMAGE_FILTERS)[number]
+
+export type ZinePatternKind = (typeof ZINE_PATTERN_KINDS)[number]
 
 export type ZinePageStyle = {
   backgroundColor: string

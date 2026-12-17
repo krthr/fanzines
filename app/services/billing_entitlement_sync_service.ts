@@ -237,7 +237,7 @@ export default class BillingEntitlementSyncService {
       constraint?: unknown
       message?: unknown
     }
-    if (code !== 'SQLITE_CONSTRAINT_UNIQUE' && code !== '23505') return false
+    if (code !== 'SQLITE_CONSTRAINT_UNIQUE') return false
     return (
       constraint === 'billing_webhook_events_provider_event_unique' ||
       String(message ?? '').includes('billing_webhook_events')

@@ -6,7 +6,6 @@ import { HttpContext } from '@adonisjs/core/http'
 import { BaseTransformer } from '@adonisjs/core/transformers'
 import type Zine from '#models/zine'
 import ZineImage from '#fanzine/zine_image'
-import ZinePolicy from '#policies/zine_policy'
 import ZinePublicationTransformer from '#transformers/zine_publication_transformer'
 
 export default class ZineTransformer extends BaseTransformer<Zine> {
@@ -47,8 +46,7 @@ export default class ZineTransformer extends BaseTransformer<Zine> {
   }
 
   @inject()
-  async toObject({ i18n, bouncer }: HttpContext) {
-    const policy = bouncer.with(ZinePolicy)
+  toObject({ i18n }: HttpContext) {
     const publication = this.whenLoaded(this.resource.publication)
 
     return {
@@ -70,25 +68,20 @@ export default class ZineTransformer extends BaseTransformer<Zine> {
       },
       updatedAt: this.#updatedAt(i18n),
       publication: publication ? ZinePublicationTransformer.transform(publication) : null,
-      permissions: {
-        update: await policy.allows('update', this.resource),
-        delete: await policy.allows('delete', this.resource),
-        publish: await policy.allows('publish', this.resource),
-      },
     }
   }
 
   @inject()
   async forLibrary(ctx: HttpContext) {
-    const base = await this.toObject(ctx)
+    const base = this.toObject(ctx)
     const key = this.resource.coverKey
     return { ...base, signedCoverUrl: key ? await new ZineImage(key).signedUrl() : null }
   }
 
   @inject()
-  async forEditor(ctx: HttpContext) {
+  forEditor(ctx: HttpContext) {
     return {
-      ...(await this.toObject(ctx)),
+      ...this.toObject(ctx),
       displayTitle: this.#displayTitle(ctx.i18n),
       document: this.resource.document,
       assetUrls: this.#assetUrls('zine_draft_assets.show'),

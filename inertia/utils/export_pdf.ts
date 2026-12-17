@@ -11,17 +11,14 @@ import {
   PRINT_PDF_FILENAME,
   PX_PER_MM,
   READING_SPREADS,
+  SAFE_MARGIN_MM,
   getPageElements,
   type DigitalPdfLayout,
 } from './zine_layout.js'
 
-const PDF_SAFE_MARGIN_MM = 5
-
-export { DIGITAL_PDF_FILENAMES, PRINT_PDF_FILENAME, type DigitalPdfLayout }
-
 export const DIGITAL_PAGE_W_MM = PANEL_W_MM * 2
 export const DIGITAL_PAGE_H_MM = PANEL_H_MM * 2
-export const DIGITAL_EXPORT_PIXEL_RATIO = 2
+const DIGITAL_EXPORT_PIXEL_RATIO = 2
 
 export type DigitalPdfPageSpec = {
   pageIds: readonly PageId[]
@@ -58,8 +55,8 @@ function getPdfSheetPlacement(useSafeMargins: boolean): PdfSheetPlacement {
   if (!useSafeMargins) return { x: 0, y: 0, width: A4_W_MM, height: A4_H_MM, scale: 1 }
 
   const scale = Math.min(
-    (A4_W_MM - PDF_SAFE_MARGIN_MM * 2) / A4_W_MM,
-    (A4_H_MM - PDF_SAFE_MARGIN_MM * 2) / A4_H_MM
+    (A4_W_MM - SAFE_MARGIN_MM * 2) / A4_W_MM,
+    (A4_H_MM - SAFE_MARGIN_MM * 2) / A4_H_MM
   )
   const width = A4_W_MM * scale
   const height = A4_H_MM * scale

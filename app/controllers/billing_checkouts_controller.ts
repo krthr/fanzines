@@ -3,17 +3,17 @@ import string from '@adonisjs/core/helpers/string'
 import type { HttpContext } from '@adonisjs/core/http'
 import app from '@adonisjs/core/services/app'
 import logger from '@adonisjs/core/services/logger'
-import { urlFor } from '@adonisjs/core/services/url_builder'
+import { cloudflareConfig } from '#config/app'
 import billingConfig from '#config/billing'
 import BillingUnavailableException from '#exceptions/billing_unavailable_exception'
+import RequestLocale from '#http/request_locale'
 import UserEntitlement from '#models/user_entitlement'
+import ProPricing from '#pricing/pro_pricing'
 import PolarGatewayService from '#services/polar_gateway_service'
 import env from '#start/env'
 import { createBillingCheckoutValidator } from '#validators/billing'
 import { BillingKind } from '#values/billing_kind'
 import { EntitlementStatus } from '#values/entitlement_status'
-import { DEFAULT_LOCALE, LOCALE_BY_CODE, type AppLocale } from '#values/locales'
-import ProPricing from '../pricing/pro_pricing.js'
 
 export default class BillingCheckoutsController {
   @inject()
@@ -47,8 +47,7 @@ export default class BillingCheckoutsController {
     const pricing = await ProPricing.forCountry(headers['cf-ipcountry'])
     const prices = pricing.checkoutPrices(plan)
     const [price] = prices
-    const locale: AppLocale =
-      i18n.locale in LOCALE_BY_CODE ? (i18n.locale as AppLocale) : DEFAULT_LOCALE
+    const locale = new RequestLocale(i18n.locale)
     if (
       !expectedPrice ||
       price.currency !== expectedPrice.currency ||
@@ -67,17 +66,12 @@ export default class BillingCheckoutsController {
         'Rejected billing checkout due to price mismatch'
       )
       session.flash('error', i18n.t('billing.errors.priceChanged'))
-      return locale === DEFAULT_LOCALE
-        ? response.redirect().toRoute('pro_pages.show')
-        : response.redirect().toRoute('localized.pro_pages.show', { locale })
+      return locale.redirect(response, 'pro_pages.show')
     }
 
     const upgradeId = hasAnnual ? string.uuid() : null
     const qs = upgradeId ? { checkout: 'lifetime-upgrade', upgradeId } : { checkout: 'success' }
-    const zinesPath =
-      locale === DEFAULT_LOCALE
-        ? urlFor('zines.index', [], { qs })
-        : urlFor('localized.zines.index', { locale }, { qs })
+    const zinesPath = locale.url('zines.index', { qs })
 
     const checkout = await polarGateway.createCheckout({
       userId: user.id,
@@ -85,11 +79,9 @@ export default class BillingCheckoutsController {
       name: user.fullName,
       productId,
       prices,
-      customerIpAddress: billingConfig.trustCloudflareHeaders
-        ? headers['cf-connecting-ip']
-        : undefined,
+      customerIpAddress: cloudflareConfig.trustHeaders ? headers['cf-connecting-ip'] : undefined,
       successUrl: new URL(zinesPath, env.get('APP_URL')).toString(),
-      locale: LOCALE_BY_CODE[locale].language,
+      locale: locale.meta().language,
     })
 
     // The paid webhook replaces the annual entitlement. Keep only the latest

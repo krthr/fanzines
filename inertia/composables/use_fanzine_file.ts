@@ -1,14 +1,14 @@
 import { ref } from 'vue'
 import { useI18n } from '~/composables/use_i18n'
 import { usePageLayouts } from '~/composables/use_page_layouts'
+import { useReplaceUndo } from '~/composables/use_replace_undo'
 import { useZineAnalytics } from '~/composables/use_zine_analytics'
 import { useZineEditorView } from '~/composables/use_zine_editor_view'
 import {
   clearActiveReplaceUndo,
+  registerZineSessionReset,
   retainSnapshotObjectUrls,
-  setActiveReplaceUndoCleanup,
   useZineStore,
-  type ZineSnapshot,
 } from '~/composables/use_zine_store'
 import { useZineToast } from '~/composables/use_zine_toast'
 import type {
@@ -37,10 +37,8 @@ export type PendingFanzineImport = {
   inputMethod: FanzineImportInputMethod
 }
 
-type FileImportUndoEntry = { fileName: string; snapshot: ZineSnapshot; toastId: number }
 type BeforeExportHook = () => void | (() => void)
 
-const UNDO_TOAST_DURATION_MS = 8000
 const ERROR_MESSAGE_KEYS: Record<FanzineFileErrorCode, string> = {
   FILE_TOO_LARGE: 'editor.file.errors.tooLarge',
   ARCHIVE_LIMIT_EXCEEDED: 'editor.file.errors.tooLarge',
@@ -59,7 +57,6 @@ const ERROR_MESSAGE_KEYS: Record<FanzineFileErrorCode, string> = {
 const isExportingFile = ref(false)
 const isImportingFile = ref(false)
 const pendingImport = ref<PendingFanzineImport | null>(null)
-let activeUndo: FileImportUndoEntry | null = null
 let beforeExportHook: BeforeExportHook | null = null
 
 export function registerBeforeFanzineExport(hook: BeforeExportHook | null) {
@@ -72,40 +69,24 @@ function revokePendingPreviewUrl(pending: PendingFanzineImport | null) {
   }
 }
 
+function resetPendingImport() {
+  revokePendingPreviewUrl(pendingImport.value)
+  pendingImport.value = null
+}
+
+registerZineSessionReset(resetPendingImport)
+
 const getDisplayName = (fileName: string, title: string) => title.trim() || fileName
 
 export function useFanzineFile() {
-  const {
-    state,
-    elementCount,
-    hasDraft,
-    captureSnapshot,
-    loadDocument,
-    restoreSnapshot,
-    revokeSnapshotObjectUrls,
-  } = useZineStore()
+  const { state, elementCount, hasDraft, captureSnapshot, loadDocument, revokeSnapshotObjectUrls } =
+    useZineStore()
   const { mode, isPdfReadyOpen, isTemplatesModalOpen } = useZineEditorView()
   const { forgetLayouts } = usePageLayouts()
+  const { offerUndo } = useReplaceUndo()
   const { t, locale } = useI18n()
   const toast = useZineToast()
   const { trackZineEvent, trackZineException } = useZineAnalytics()
-
-  function forgetFileImportUndo() {
-    if (!activeUndo) return
-    const entry = activeUndo
-    activeUndo = null
-    toast.remove(entry.toastId)
-    revokeSnapshotObjectUrls(entry.snapshot)
-  }
-
-  function undoFileImport(entry: FileImportUndoEntry) {
-    if (activeUndo !== entry) return
-    activeUndo = null
-    setActiveReplaceUndoCleanup(null)
-    restoreSnapshot(entry.snapshot)
-    forgetLayouts()
-    trackZineEvent('zine_file_import_undone', { element_count: elementCount.value })
-  }
 
   function showImportError(error: unknown, inputMethod: FanzineImportInputMethod) {
     const code: FanzineFileErrorCode =
@@ -162,31 +143,13 @@ export function useFanzineFile() {
 
       const displayName = getDisplayName(fileName, unpacked.document.metadata.title)
       if (previousSnapshot) {
-        const entry: FileImportUndoEntry = {
-          fileName: displayName,
+        offerUndo({
           snapshot: previousSnapshot,
-          toastId: 0,
-        }
-        entry.toastId = toast.add({
           title: t('editor.file.importSuccess', { name: displayName }),
           description: t('editor.file.importSuccessUndoDescription'),
-          duration: UNDO_TOAST_DURATION_MS,
-          actions: [
-            {
-              label: t('editor.starters.undo'),
-              icon: 'i-lucide-undo-2',
-              onClick: () => undoFileImport(entry),
-            },
-          ],
-          onDismiss: () => {
-            if (activeUndo !== entry) return
-            activeUndo = null
-            setActiveReplaceUndoCleanup(null)
-            revokeSnapshotObjectUrls(entry.snapshot)
-          },
-        }).id
-        activeUndo = entry
-        setActiveReplaceUndoCleanup(forgetFileImportUndo)
+          onUndo: () =>
+            trackZineEvent('zine_file_import_undone', { element_count: elementCount.value }),
+        })
       } else {
         toast.add({
           title: t('editor.file.importSuccess', { name: displayName }),
@@ -329,7 +292,6 @@ export function useFanzineFile() {
     openFanzineFile,
     confirmPendingImport,
     cancelPendingImport,
-    forgetFileImportUndo,
     extractFanzineFile: (files: readonly File[]): File | null =>
       files.find((file) => isFanzineFile(file)) ?? null,
   }

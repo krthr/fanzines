@@ -13,9 +13,9 @@ export default class ZineCoversController {
       return response.status(404)
     }
 
-    const image = new ZineImage(zine.coverKey)
-    response.header('X-Content-Type-Options', 'nosniff')
-    response.header('Cross-Origin-Resource-Policy', 'same-origin')
-    return image.serve(response, 'private, max-age=31536000, immutable')
+    return new ZineImage(zine.coverKey).servePrivateCover(
+      response,
+      'private, max-age=31536000, immutable'
+    )
   }
 }

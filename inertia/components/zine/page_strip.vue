@@ -1,51 +1,30 @@
 <script setup lang="ts">
 import { computed } from 'vue'
 import { useI18n } from '~/composables/use_i18n'
-import type { PageId } from '~/types/zine'
-import { READING_SPREADS } from '~/utils/zine_layout'
-import { useZineStore } from '~/composables/use_zine_store'
-import { useZineEditorView } from '~/composables/use_zine_editor_view'
-import { useTrackedZinePageSelection } from '~/composables/use_tracked_zine_page_selection'
-import { usePageTileDrop } from '~/composables/use_page_tile_drop'
-import { useLayoutDragState } from '~/composables/use_page_layouts'
+import { usePageSpreadNavigator } from '~/composables/use_page_spread_navigator'
 import { useZinePageLabels } from '~/composables/use_zine_page_labels'
 import PageMini from '~/components/zine/page_mini.vue'
 
-// The mobile page navigator: the same reading spreads as the sidebar, in one row.
 const MINI_WIDTH = 34
 
 const { t } = useI18n()
-const { state } = useZineStore()
 const { pageLabel, pageShortLabel } = useZinePageLabels()
-const { mode, dropTargetPageIds } = useZineEditorView()
-const { selectTrackedPage } = useTrackedZinePageSelection()
-const { onTileDragOver, onTileDragLeave, onTileDrop } = usePageTileDrop()
-const { layoutDropPageId } = useLayoutDragState()
+const {
+  spreadPageGroups,
+  isActive,
+  isDropTarget,
+  choosePage,
+  onTileDragOver,
+  onTileDragLeave,
+  onTileDrop,
+} = usePageSpreadNavigator(true)
 
 const groups = computed(() =>
-  READING_SPREADS.map((spread) => {
-    const pageIds = spread.filter((pageId): pageId is PageId => pageId !== null)
-
-    return {
-      pageIds,
-      label: pageIds.map(pageShortLabel).join(' · '),
-    }
-  })
+  spreadPageGroups.value.map((pageIds) => ({
+    pageIds,
+    label: pageIds.map(pageShortLabel).join(' · '),
+  }))
 )
-
-function isActive(pageId: PageId) {
-  return mode.value === 'design' && state.value.selectedPageId === pageId
-}
-
-function choosePage(pageId: PageId) {
-  if (mode.value === 'review') {
-    mode.value = 'design'
-    selectTrackedPage(pageId, { compact: true, input_method: 'review_thumbnail' })
-    return
-  }
-
-  selectTrackedPage(pageId, { compact: true, input_method: 'page_selector_compact' })
-}
 </script>
 
 <template>
@@ -74,7 +53,7 @@ function choosePage(pageId: PageId) {
             :page-id="pageId"
             :width="MINI_WIDTH"
             :active="isActive(pageId)"
-            :drop-target="dropTargetPageIds.includes(pageId) || layoutDropPageId === pageId"
+            :drop-target="isDropTarget(pageId)"
           />
         </button>
       </div>

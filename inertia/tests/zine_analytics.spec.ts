@@ -18,6 +18,10 @@ interface FakeBrowserPostHog {
   captureException: (error: unknown, properties?: Record<string, unknown>) => void
 }
 
+function flushAsync() {
+  return new Promise<void>((resolve) => setImmediate(resolve))
+}
+
 function createFakeBrowserPostHog(): FakeBrowserPostHog {
   const calls: Array<{ method: string; args: unknown[] }> = []
   let distinctId = 'anonymous'
@@ -83,8 +87,7 @@ test.group('zineAnalyticsClient', (group) => {
       initialUserId: null,
       loadClient: async () => fake as unknown as PostHog,
     })
-    await Promise.resolve()
-    await Promise.resolve()
+    await flushAsync()
 
     syncZineAnalyticsUser(null)
 
@@ -108,9 +111,9 @@ test.group('zineAnalyticsClient', (group) => {
       host: 'https://us.i.posthog.com',
       loadClient: async () => fake as unknown as PostHog,
     })
-    await Promise.resolve()
+    await flushAsync()
     syncZineAnalyticsUser('10')
-    await Promise.resolve()
+    await flushAsync()
     assert.isEmpty(fake.calls)
   })
 
@@ -125,8 +128,7 @@ test.group('zineAnalyticsClient', (group) => {
       initialUserId: null,
       loadClient: async () => fake as unknown as PostHog,
     })
-    await Promise.resolve()
-    await Promise.resolve()
+    await flushAsync()
 
     syncZineAnalyticsUser('10')
     syncZineAnalyticsUser('10')
@@ -156,8 +158,7 @@ test.group('zineAnalyticsClient', (group) => {
 
     syncZineAnalyticsUser(null)
     resolveLoad(fake as unknown as PostHog)
-    await Promise.resolve()
-    await Promise.resolve()
+    await flushAsync()
 
     assert.lengthOf(fake.calls, 1)
     assert.equal(fake.calls[0].method, 'init')
@@ -183,8 +184,7 @@ test.group('zineAnalyticsClient', (group) => {
 
     syncZineAnalyticsUser('99')
     resolveLoad(fake as unknown as PostHog)
-    await Promise.resolve()
-    await Promise.resolve()
+    await flushAsync()
 
     assert.equal(fake.get_distinct_id(), '99')
   })
@@ -199,8 +199,7 @@ test.group('zineAnalyticsClient', (group) => {
       host: '/ingest',
       loadClient: async () => fake as unknown as PostHog,
     })
-    await Promise.resolve()
-    await Promise.resolve()
+    await flushAsync()
 
     captureZineException(new Error('Global client failure'))
     captureZineException(new Error('Editor failure'), { surface: 'zine_editor' })
@@ -221,16 +220,14 @@ test.group('zineAnalyticsClient', (group) => {
         throw new Error('ChunkLoadError')
       },
     })
-    await Promise.resolve()
-    await Promise.resolve()
+    await flushAsync()
 
     initZineAnalytics({
       projectToken: 'phc_test_token',
       host: '/ingest',
       loadClient: async () => fake as unknown as PostHog,
     })
-    await Promise.resolve()
-    await Promise.resolve()
+    await flushAsync()
 
     assert.lengthOf(fake.calls, 1)
     assert.equal(fake.calls[0].method, 'init')

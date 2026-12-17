@@ -59,7 +59,6 @@ const { t } = useI18n()
       <div class="mc-footer-language">
         <h2>{{ t('app.languageLabel') }}</h2>
         <ClientOnly>
-          <!-- LocaleSwitch forwards side to its DropdownMenu root. -->
           <LocaleSwitch side="top" />
           <!-- Keep localized destinations available to crawlers and visitors without JavaScript. -->
           <template #fallback>

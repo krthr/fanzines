@@ -16,11 +16,7 @@ export default class AdminZineAssetsController {
       .where('sha256', params.sha256)
       .firstOrFail()
 
-    const image = new ZineImage(asset.storageKey, asset.mimeType)
     response.header('X-Robots-Tag', 'noindex, nofollow')
-    response.header('X-Content-Type-Options', 'nosniff')
-    response.header('Content-Security-Policy', "default-src 'none'; sandbox")
-    response.header('Cross-Origin-Resource-Policy', 'same-origin')
-    return image.serve(response, 'private, no-store')
+    return new ZineImage(asset.storageKey, asset.mimeType).serveAsset(response, 'private, no-store')
   }
 }

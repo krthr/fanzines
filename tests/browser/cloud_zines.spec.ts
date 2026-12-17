@@ -6,6 +6,7 @@ import app from '@adonisjs/core/services/app'
 import testUtils from '@adonisjs/core/services/test_utils'
 import { urlFor } from '@adonisjs/core/services/url_builder'
 import drive from '@adonisjs/drive/services/main'
+import { useFakeDisk } from '#tests/helpers/drive'
 import limiter from '@adonisjs/limiter/services/main'
 import PruneZineAssets from '#commands/prune_zine_assets'
 import { UserFactory } from '#database/factories/user_factory'
@@ -1180,8 +1181,7 @@ test.group('Cloud drafts and shareable digital zines', (group) => {
     route,
     browserContext,
   }) => {
-    // @ts-ignore
-    using fakeDisk = drive.fake('fs')
+    useFakeDisk()
     const author = await UserFactory.create()
     await browserContext.loginAs(author)
 
@@ -1248,8 +1248,7 @@ test.group('Cloud drafts and shareable digital zines', (group) => {
     route,
     browserContext,
   }) => {
-    // @ts-ignore
-    using fakeDisk = drive.fake('fs')
+    useFakeDisk()
     const author = await UserFactory.create()
     await browserContext.loginAs(author)
 
@@ -1285,8 +1284,7 @@ test.group('Cloud drafts and shareable digital zines', (group) => {
     assert,
     db,
   }) => {
-    // @ts-ignore
-    using fakeDisk = drive.fake('fs')
+    useFakeDisk()
     const author = await UserFactory.create()
     await browserContext.loginAs(author)
 
@@ -1427,8 +1425,7 @@ test.group('Cloud drafts and shareable digital zines', (group) => {
     db,
     assert,
   }) => {
-    // @ts-ignore
-    using fakeDisk = drive.fake('fs')
+    useFakeDisk()
     const author = await UserFactory.create()
     await browserContext.loginAs(author)
 
@@ -1513,8 +1510,7 @@ test.group('Cloud drafts and shareable digital zines', (group) => {
     db,
     assert,
   }) => {
-    // @ts-ignore
-    using fakeDisk = drive.fake('fs')
+    useFakeDisk()
     const author = await UserFactory.create()
     await browserContext.loginAs(author)
 

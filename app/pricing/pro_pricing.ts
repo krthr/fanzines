@@ -1,5 +1,6 @@
 import { readFile } from 'node:fs/promises'
 import type { I18n } from '@adonisjs/i18n'
+import { cloudflareConfig } from '#config/app'
 import billingConfig from '#config/billing'
 import { proCatalogValidator } from '#validators/billing'
 import type { CheckoutPlanChoice, ProMarket, ProPrice } from '../../types/billing.js'
@@ -17,11 +18,11 @@ export default class ProPricing {
   ) {}
 
   static async forCountry(country?: string) {
-    // Read the same live catalog when displaying prices and when starting checkout.
     const contents = await readFile(billingConfig.pricingFile, 'utf8')
     const catalog = await proCatalogValidator.validate(JSON.parse(contents)).catch((cause) => {
       throw new Error('Invalid Pro pricing catalog', { cause })
     })
+
     const markets = new Map<string, ProMarket>()
     for (const market of catalog.markets) {
       for (const code of market.countries) {
@@ -30,8 +31,7 @@ export default class ProPricing {
       }
     }
 
-    const market =
-      billingConfig.trustCloudflareHeaders && country ? markets.get(country) : undefined
+    const market = cloudflareConfig.trustHeaders && country ? markets.get(country) : undefined
     return new ProPricing(market ?? catalog.default, catalog.default)
   }
 

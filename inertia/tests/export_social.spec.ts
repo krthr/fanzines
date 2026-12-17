@@ -1,7 +1,6 @@
 import { test } from '@japa/runner'
 import { PAGE_IDS } from '../types/zine.js'
 import { getSocialCarouselSlides } from '../utils/export_social.js'
-import { PAGE_H, PAGE_W } from '../utils/zine_layout.js'
 
 test.group('exportSocial', () => {
   test('plans 5 ordered carousel slides with exact filenames and reading-order pages', ({
@@ -26,7 +25,7 @@ test.group('exportSocial', () => {
     )
   })
 
-  test('centers every slide cleanly with breathing room and exact panel ratio ({aspect})')
+  test('centers every slide cleanly with breathing room and exact A7 panel ratio ({aspect})')
     .with([
       { aspect: '4:5' as const, expectedWidth: 1080, expectedHeight: 1350 },
       { aspect: '1:1' as const, expectedWidth: 1080, expectedHeight: 1080 },
@@ -34,7 +33,7 @@ test.group('exportSocial', () => {
     ])
     .run(({ assert }, { aspect, expectedWidth, expectedHeight }) => {
       const slides = getSocialCarouselSlides(aspect)
-      const panelRatio = PAGE_W / PAGE_H
+      const a7PanelRatio = 74.25 / 105
 
       for (const slide of slides) {
         const totalWidth = slide.pageWidth * slide.pageIds.length
@@ -43,7 +42,7 @@ test.group('exportSocial', () => {
 
         assert.equal(slide.width, expectedWidth)
         assert.equal(slide.height, expectedHeight)
-        assert.closeTo(slide.pageWidth / slide.pageHeight, panelRatio, 1e-8)
+        assert.closeTo(slide.pageWidth / slide.pageHeight, a7PanelRatio, 1e-8)
         assert.closeTo(slide.x, (expectedWidth - totalWidth) / 2, 1e-6)
         assert.closeTo(slide.y, (expectedHeight - slide.pageHeight) / 2, 1e-6)
         assert.isAtLeast(slide.x, minPadX)

@@ -7,6 +7,7 @@ import {
   reactive,
   ref,
   shallowReactive,
+  useId,
   watch,
 } from 'vue'
 import type { CSSProperties } from 'vue'
@@ -72,6 +73,7 @@ import {
   getNonAsciiSignature,
   isWebFont,
 } from '~/utils/zine_fonts'
+import { isFileDrag } from '~/utils/drag'
 import { loadCachedHtmlImage } from '~/utils/zine_image_cache'
 import { getFilteredImageSource } from '~/utils/image_filters'
 import ZinePageRender from '~/components/zine/zine_page_render.vue'
@@ -161,6 +163,7 @@ const { selectTrackedPage } = useTrackedZinePageSelection()
 // A layout card can be dropped on the open page, or on the facing one in "Spread".
 const { layoutDropPageId, onLayoutDragOver, onLayoutDragLeave, onLayoutDrop } = usePageLayouts()
 const { t } = useI18n()
+const templatePagesId = useId()
 const { pageLabel, pageName } = useZinePageLabels()
 
 const containerRef = ref<HTMLElement | null>(null)
@@ -689,10 +692,6 @@ function handleStagePointer(event: KonvaEvent) {
 function selectFacingPage() {
   if (!facingId.value) return
   selectTrackedPage(facingId.value, { input_method: 'facing_page' })
-}
-
-function isFileDrag(event: DragEvent): boolean {
-  return Boolean(event.dataTransfer?.types.includes('Files'))
 }
 
 function pagePointFromDragEvent(event: DragEvent) {
@@ -1432,24 +1431,7 @@ defineExpose({
     @mouseleave="handleCanvasMouseLeave"
   >
     <div class="wrap">
-      <div class="spread">
-        <button
-          v-if="facingId && activeSide === 'right'"
-          ref="facingPageRef"
-          type="button"
-          class="page page-facing"
-          :class="{ 'is-layout-target': layoutDropPageId === facingId }"
-          :style="pageStyle"
-          :aria-label="t('editor.canvas.editPage', { page: pageName(facingId) })"
-          data-testid="facing-page"
-          @click="selectFacingPage"
-          @dragover="onLayoutDragOver($event, facingId)"
-          @dragleave="onLayoutDragLeave($event, facingId)"
-          @drop="onLayoutDrop($event, facingId, 'facing_page')"
-        >
-          <ZinePageRender :page-id="facingId" :width="pageWidth" />
-        </button>
-
+      <div class="spread" :class="{ 'is-reversed': activeSide === 'right' }">
         <div
           ref="activePageRef"
           class="page page-active"
@@ -1520,12 +1502,12 @@ defineExpose({
               type="button"
               class="ed-btn-line"
               :aria-label="t('editor.empty.useTemplate')"
-              aria-describedby="template-pages"
+              :aria-describedby="templatePagesId"
               @click="emit('open-templates')"
             >
               <Icon name="i-lucide-layout-template" aria-hidden="true" />
               {{ t('editor.empty.useTemplate') }}
-              <small id="template-pages">{{ t('editor.empty.templatePages') }}</small>
+              <small :id="templatePagesId">{{ t('editor.empty.templatePages') }}</small>
             </button>
             <button type="button" class="ed-btn-line" @click="emit('start-blank')">
               <Icon name="i-lucide-file" aria-hidden="true" />
@@ -1621,7 +1603,7 @@ defineExpose({
         </div>
 
         <button
-          v-if="facingId && activeSide === 'left'"
+          v-if="facingId"
           ref="facingPageRef"
           type="button"
           class="page page-facing"
@@ -1677,6 +1659,10 @@ defineExpose({
   box-shadow:
     0 22px 54px rgb(7 18 15 / 42%),
     0 2px 6px rgb(7 18 15 / 22%);
+}
+
+.spread.is-reversed {
+  flex-direction: row-reverse;
 }
 
 .canvas.is-compact .spread {

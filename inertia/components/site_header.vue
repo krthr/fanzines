@@ -1,8 +1,9 @@
 <script setup lang="ts">
-import { computed, useTemplateRef } from 'vue'
+import { computed } from 'vue'
 import { usePage } from '@inertiajs/vue3'
 import { Form, Link } from '@adonisjs/inertia/vue'
 import { useI18n } from '~/composables/use_i18n'
+import { useLocalizedRoute } from '~/composables/use_localized_route'
 import LocalizedLink from '~/components/localized_link.vue'
 import LocaleSwitch from '~/components/locale_switch.vue'
 import DropdownMenu from '~/components/ui/dropdown_menu.vue'
@@ -39,15 +40,11 @@ const emit = defineEmits<{
   howClick: [event: MouseEvent]
 }>()
 
-const { t, locale, currentLocale } = useI18n()
+const { t } = useI18n()
+const { localizedForm } = useLocalizedRoute()
 const page = usePage()
 const showAccount = computed(() => props.showAuth && !!page.props.user)
-const logout = computed(() =>
-  currentLocale.value?.isDefault
-    ? { route: 'sessions.destroy' as const }
-    : { route: 'localized.sessions.destroy' as const, params: { locale: locale.value } }
-)
-const accountTrigger = useTemplateRef('accountTrigger')
+const logout = computed(() => localizedForm('sessions.destroy'))
 const showEditor = computed(() => !['home', 'templates', 'pro', 'zines'].includes(props.active))
 </script>
 
@@ -107,13 +104,12 @@ const showEditor = computed(() => !['home', 'templates', 'pro', 'zines'].include
           </LocalizedLink>
 
           <DropdownMenu :menu-label="t('auth.nav.account')">
-            <button ref="accountTrigger" type="button" class="mc-nav-link mc-account">
+            <button type="button" class="mc-nav-link mc-account">
               {{ t('auth.nav.account') }}
               <Icon name="i-lucide-chevron-down" class="mc-caret" aria-hidden="true" />
             </button>
             <template #menu="{ close }">
-              <!-- Tab should continue from the trigger, even though the menu is teleported. -->
-              <div class="mc-account-items" @keydown.tab="accountTrigger?.focus()">
+              <div class="mc-account-items">
                 <LocalizedLink
                   to="pro"
                   class="ui-dropdown-item"

@@ -1,8 +1,7 @@
 import type { HttpContext } from '@adonisjs/core/http'
 import type { NextFn } from '@adonisjs/core/types/http'
 import type { Authenticators } from '@adonisjs/auth/types'
-import { urlFor } from '@adonisjs/core/services/url_builder'
-import { DEFAULT_LOCALE, LOCALE_BY_CODE, type AppLocale } from '#values/locales'
+import RequestLocale from '#http/request_locale'
 
 export default class AuthMiddleware {
   async handle(
@@ -12,13 +11,7 @@ export default class AuthMiddleware {
       guards?: (keyof Authenticators)[]
     } = {}
   ) {
-    const locale =
-      ctx.i18n.locale in LOCALE_BY_CODE ? (ctx.i18n.locale as AppLocale) : DEFAULT_LOCALE
-    const loginRoute =
-      locale === DEFAULT_LOCALE
-        ? urlFor('sessions.create')
-        : urlFor('localized.sessions.create', { locale })
-
+    const loginRoute = RequestLocale.fromContext(ctx).url('sessions.create')
     await ctx.auth.authenticateUsing(options.guards, { loginRoute })
     return next()
   }

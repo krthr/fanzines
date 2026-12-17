@@ -1,6 +1,7 @@
 <script setup lang="ts">
-import { nextTick, onBeforeUnmount, onMounted, ref, watch, type CSSProperties } from 'vue'
+import { onMounted, ref, watch, type CSSProperties } from 'vue'
 import Icon from '~/components/ui/icon.vue'
+import { useFloatingMenu } from '~/composables/use_floating_menu'
 
 export type DropdownItem = {
   label: string
@@ -24,7 +25,6 @@ const props = withDefaults(
 const VIEWPORT_PAD = 8
 const OFFSET = 8
 
-const open = ref(false)
 const triggerRef = ref<HTMLElement | null>(null)
 const menuRef = ref<HTMLElement | null>(null)
 const menuStyle = ref<CSSProperties>({})
@@ -63,34 +63,20 @@ function updatePosition() {
   menuStyle.value = { left: `${Math.round(left)}px`, top: `${Math.round(top)}px` }
 }
 
-function toggle() {
-  open.value = !open.value
-}
+const { open, toggle, close } = useFloatingMenu({
+  triggerRef,
+  menuRef,
+  getTrigger: getTriggerElement,
+  updatePosition,
+  onOpen: () => getMenuItems()[0]?.focus(),
+})
 
-function close(restoreFocus = false) {
-  if (!open.value) return
-  open.value = false
-  if (!restoreFocus) return
-  getTriggerElement()?.focus()
-}
+watch(open, syncTriggerAria)
+onMounted(syncTriggerAria)
 
 function selectItem(item: DropdownItem) {
   close(true)
   item.onSelect()
-}
-
-function handleDocumentPointerDown(event: PointerEvent) {
-  if (!open.value) return
-  const target = event.target as Node | null
-  if (target && (triggerRef.value?.contains(target) || menuRef.value?.contains(target))) return
-  close()
-}
-
-function handleWindowKeydown(event: KeyboardEvent) {
-  if (!open.value || event.key !== 'Escape') return
-  event.preventDefault()
-  event.stopPropagation()
-  close(true)
 }
 
 function handleMenuKeydown(event: KeyboardEvent) {
@@ -112,42 +98,7 @@ function handleMenuKeydown(event: KeyboardEvent) {
   next?.focus()
 }
 
-function handleViewportChange() {
-  if (!open.value) return
-  updatePosition()
-}
-
-watch(open, async (isOpen) => {
-  syncTriggerAria()
-  if (typeof window === 'undefined') return
-
-  if (!isOpen) {
-    window.removeEventListener('keydown', handleWindowKeydown, true)
-    window.removeEventListener('resize', handleViewportChange)
-    window.removeEventListener('scroll', handleViewportChange, true)
-    return
-  }
-
-  window.addEventListener('keydown', handleWindowKeydown, true)
-  window.addEventListener('resize', handleViewportChange)
-  window.addEventListener('scroll', handleViewportChange, true)
-  await nextTick()
-  updatePosition()
-  getMenuItems()[0]?.focus()
-})
-
-onMounted(() => {
-  syncTriggerAria()
-  document.addEventListener('pointerdown', handleDocumentPointerDown)
-})
-
-onBeforeUnmount(() => {
-  document.removeEventListener('pointerdown', handleDocumentPointerDown)
-  if (typeof window === 'undefined') return
-  window.removeEventListener('keydown', handleWindowKeydown, true)
-  window.removeEventListener('resize', handleViewportChange)
-  window.removeEventListener('scroll', handleViewportChange, true)
-})
+defineExpose({ close })
 </script>
 
 <template>

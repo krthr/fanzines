@@ -1,6 +1,7 @@
 <script setup lang="ts">
-import { computed, nextTick, onBeforeUnmount, onMounted, ref, useId, watch } from 'vue'
+import { computed, ref, useId } from 'vue'
 import type { CSSProperties } from 'vue'
+import { useFloatingMenu } from '~/composables/use_floating_menu'
 import { useI18n } from '~/composables/use_i18n'
 import { FONT_OPTIONS, type FontOption } from '~/types/zine'
 import { ZINE_FONTS, ZINE_FONT_GROUPS, getFontCssStack } from '~/utils/zine_fonts'
@@ -20,7 +21,6 @@ const { t } = useI18n()
 const id = useId()
 const listboxId = `${id}-listbox`
 
-const open = ref(false)
 const triggerRef = ref<HTMLButtonElement | null>(null)
 const menuRef = ref<HTMLElement | null>(null)
 const activeIndex = ref(0)
@@ -72,24 +72,6 @@ function updatePosition() {
   }
 }
 
-function toggle() {
-  open.value = !open.value
-}
-
-function close(restoreFocus = false) {
-  if (!open.value) return
-  open.value = false
-  if (!restoreFocus) return
-  triggerRef.value?.focus()
-}
-
-function selectFont(family: FontOption) {
-  if (family !== model.value) {
-    model.value = family
-  }
-  close(true)
-}
-
 function focusOption(index: number) {
   const options = getOptionElements()
   if (options.length === 0) return
@@ -99,6 +81,24 @@ function focusOption(index: number) {
   const option = options[clamped]
   option?.focus()
   option?.scrollIntoView({ block: 'nearest' })
+}
+
+const { open, toggle, close } = useFloatingMenu({
+  triggerRef,
+  menuRef,
+  updatePosition,
+  onOpen: () => {
+    const selectedIndex = FONT_OPTIONS.indexOf(model.value)
+    activeIndex.value = selectedIndex >= 0 ? selectedIndex : 0
+    focusOption(activeIndex.value)
+  },
+})
+
+function selectFont(family: FontOption) {
+  if (family !== model.value) {
+    model.value = family
+  }
+  close(true)
 }
 
 function handleTriggerKeydown(event: KeyboardEvent) {
@@ -138,57 +138,6 @@ function handleMenuKeydown(event: KeyboardEvent) {
     close()
   }
 }
-
-function handleDocumentPointerDown(event: PointerEvent) {
-  if (!open.value) return
-  const target = event.target as Node | null
-  if (target && (triggerRef.value?.contains(target) || menuRef.value?.contains(target))) return
-  close()
-}
-
-function handleWindowKeydown(event: KeyboardEvent) {
-  if (!open.value || event.key !== 'Escape') return
-  event.preventDefault()
-  event.stopPropagation()
-  close(true)
-}
-
-function handleViewportChange() {
-  if (!open.value) return
-  updatePosition()
-}
-
-watch(open, async (isOpen) => {
-  if (typeof window === 'undefined') return
-
-  if (!isOpen) {
-    window.removeEventListener('keydown', handleWindowKeydown, true)
-    window.removeEventListener('resize', handleViewportChange)
-    window.removeEventListener('scroll', handleViewportChange, true)
-    return
-  }
-
-  const selectedIndex = FONT_OPTIONS.indexOf(model.value)
-  activeIndex.value = selectedIndex >= 0 ? selectedIndex : 0
-  window.addEventListener('keydown', handleWindowKeydown, true)
-  window.addEventListener('resize', handleViewportChange)
-  window.addEventListener('scroll', handleViewportChange, true)
-  await nextTick()
-  updatePosition()
-  focusOption(activeIndex.value)
-})
-
-onMounted(() => {
-  document.addEventListener('pointerdown', handleDocumentPointerDown)
-})
-
-onBeforeUnmount(() => {
-  document.removeEventListener('pointerdown', handleDocumentPointerDown)
-  if (typeof window === 'undefined') return
-  window.removeEventListener('keydown', handleWindowKeydown, true)
-  window.removeEventListener('resize', handleViewportChange)
-  window.removeEventListener('scroll', handleViewportChange, true)
-})
 </script>
 
 <template>

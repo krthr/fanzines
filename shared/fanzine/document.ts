@@ -50,29 +50,29 @@ export const ZINE_A4_W_MM = 297
 export const ZINE_A4_H_MM = 210
 export const ZINE_PAGE_W = 1000
 export const ZINE_PAGE_H = ZINE_PAGE_W * (ZINE_A4_H_MM / 2 / (ZINE_A4_W_MM / 4))
-export const ZINE_PAGE_UNITS_TOLERANCE = 1
+const ZINE_PAGE_UNITS_TOLERANCE = 1
 
-export const ZINE_ASSET_REF_PREFIX = 'asset://'
+const ZINE_ASSET_REF_PREFIX = 'asset://'
 export const ZINE_ASSET_REF_PATTERN = /^asset:\/\/([0-9a-f]{64})$/
 export const ZINE_ASSET_PATH_PATTERN = /^assets\/([0-9a-f]{64})\.(png|jpg|jpeg|webp|gif|avif)$/
 
 export const MAX_ZINE_TITLE_LENGTH = 200
 export const MAX_ZINE_LOCALE_LENGTH = 10
-export const MAX_ZINE_ELEMENT_ID_LENGTH = 128
-export const MAX_ZINE_FONT_FAMILY_LENGTH = 120
-export const MAX_ZINE_TEXT_LENGTH = 50_000
-export const MAX_ZINE_FILENAME_LENGTH = 255
-export const MAX_ZINE_ELEMENT_COORD = 100_000
-export const MAX_ZINE_ELEMENT_SIZE = 20_000
-export const MAX_ZINE_PATTERN_SIZE = 5_000
-export const MAX_ZINE_PATTERN_SPACING = 5_000
-export const MAX_ZINE_FONT_SIZE = 2_000
-export const MAX_ZINE_LINE_HEIGHT = 20
-export const MAX_ZINE_STROKE_WIDTH = 1_000
+const MAX_ZINE_ELEMENT_ID_LENGTH = 128
+const MAX_ZINE_FONT_FAMILY_LENGTH = 120
+const MAX_ZINE_TEXT_LENGTH = 50_000
+const MAX_ZINE_FILENAME_LENGTH = 255
+const MAX_ZINE_ELEMENT_COORD = 100_000
+const MAX_ZINE_ELEMENT_SIZE = 20_000
+const MAX_ZINE_PATTERN_SIZE = 5_000
+const MAX_ZINE_PATTERN_SPACING = 5_000
+const MAX_ZINE_FONT_SIZE = 2_000
+const MAX_ZINE_LINE_HEIGHT = 20
+const MAX_ZINE_STROKE_WIDTH = 1_000
 export const MAX_ZINE_DOCUMENT_ELEMENT_COUNT = 1000
 
 const HEX_COLOR_PATTERN = /^#(?:[0-9a-f]{3}|[0-9a-f]{6})$/i
-const SHA256_HEX_PATTERN = /^[0-9a-f]{64}$/
+export const SHA256_HEX_PATTERN = /^[0-9a-f]{64}$/
 
 const ZINE_FORMAT_SET = new Set<string>(ZINE_FORMATS)
 const ZINE_PAPER_SIZE_SET = new Set<string>(ZINE_PAPER_SIZES)
@@ -97,6 +97,12 @@ export class ZineDocumentParser<TFont extends string = string> {
 
   constructor(options: ParseZineDocumentOptions<TFont> = {}) {
     this.#options = options
+  }
+
+  static isPlainRecord(value: unknown): value is Record<string, unknown> {
+    if (!value || typeof value !== 'object' || Array.isArray(value)) return false
+    const proto = Object.getPrototypeOf(value)
+    return proto === Object.prototype || proto === null
   }
 
   static formatAssetRef(assetId: string): string {
@@ -225,7 +231,6 @@ export class ZineDocumentParser<TFont extends string = string> {
       parsedPagesById.set(pageId, { id: pageId, style, elements })
     }
 
-    // Canonicalize pages in reading order, defaulting any omitted page to an empty default page.
     const pages: ZineDocumentPage<TFont>[] = ZINE_PAGE_IDS.map(
       (pageId) =>
         parsedPagesById.get(pageId) ?? {
@@ -260,9 +265,7 @@ export class ZineDocumentParser<TFont extends string = string> {
   }
 
   #isPlainRecord(value: unknown): value is Record<string, unknown> {
-    if (!value || typeof value !== 'object' || Array.isArray(value)) return false
-    const proto = Object.getPrototypeOf(value)
-    return proto === Object.prototype || proto === null
+    return ZineDocumentParser.isPlainRecord(value)
   }
 
   #isFiniteNumber(value: unknown): value is number {

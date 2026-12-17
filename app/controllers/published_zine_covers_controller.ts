@@ -21,9 +21,7 @@ export default class PublishedZineCoversController {
 
     const image = new ZineImage(publication.coverKey)
     const versionMatch = String(request.input('v', '')) === image.cacheToken()
-    response.header('X-Content-Type-Options', 'nosniff')
-    response.header('Cross-Origin-Resource-Policy', 'cross-origin')
-    return image.serve(
+    return image.servePublishedCover(
       response,
       publication.isPubliclyReadable()
         ? versionMatch

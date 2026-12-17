@@ -64,13 +64,11 @@ export default class ImagePayload {
       maxBytes?: number
       allowedMimeTypes?: readonly string[]
       maxEdgePx?: number
-      maxPixels?: number
     } = {}
   ): ImagePayload {
     const maxBytes = options.maxBytes ?? MAX_SINGLE_ASSET_BYTES
     const allowedMimeTypes = options.allowedMimeTypes ?? ALLOWED_ASSET_MIME_TYPES
     const maxEdgePx = options.maxEdgePx ?? MAX_IMAGE_EDGE_PX
-    const maxPixels = options.maxPixels ?? MAX_IMAGE_PIXELS
 
     if (rawBytes.byteLength === 0 || rawBytes.byteLength > maxBytes) {
       throw new InvalidZinePayloadException('Image exceeds the allowed size limit or is empty')
@@ -88,7 +86,7 @@ export default class ImagePayload {
       dimensions.height <= 0 ||
       dimensions.width > maxEdgePx ||
       dimensions.height > maxEdgePx ||
-      dimensions.width * dimensions.height > maxPixels
+      dimensions.width * dimensions.height > MAX_IMAGE_PIXELS
     ) {
       throw new InvalidZinePayloadException(
         dimensions ? 'Image dimensions exceed safe limits' : 'Could not verify image dimensions'

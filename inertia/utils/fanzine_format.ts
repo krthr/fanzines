@@ -386,12 +386,6 @@ export async function packFanzineArchive(
   return createCompressedZipArchive(entries, modifiedAt)
 }
 
-function isPlainRecord(value: unknown): value is Record<string, unknown> {
-  if (!value || typeof value !== 'object' || Array.isArray(value)) return false
-  const proto = Object.getPrototypeOf(value)
-  return proto === Object.prototype || proto === null
-}
-
 function parseJsonBytes(
   bytes: Uint8Array,
   errorCode: FanzineFileErrorCode,
@@ -405,7 +399,7 @@ function parseJsonBytes(
 }
 
 function parseManifest(raw: unknown): FanzineManifestV1 {
-  if (!isPlainRecord(raw)) {
+  if (!ZineDocumentParser.isPlainRecord(raw)) {
     throw new FanzineFileError('INVALID_MANIFEST', 'manifest.json must be a JSON object')
   }
 

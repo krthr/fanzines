@@ -206,17 +206,15 @@ test.group('zineFonts', (group) => {
 
     await ensureFontLoaded('Bangers', 'normal', {
       fontSet,
-      timeoutMs: 15,
+      timeoutMs: 0,
       waitForStylesheets: async () => false,
     })
     await ensureFontLoaded('Bangers', 'normal', {
       fontSet,
-      timeoutMs: 15,
       waitForStylesheets: async () => false,
     })
     await ensureFontLoaded('Bangers', 'normal', {
       fontSet,
-      timeoutMs: 15,
       waitForStylesheets: async () => false,
     })
 

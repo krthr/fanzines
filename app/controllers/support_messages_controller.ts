@@ -1,18 +1,16 @@
 import { inject } from '@adonisjs/core'
 import type { HttpContext } from '@adonisjs/core/http'
 import encryption from '@adonisjs/core/services/encryption'
-import limiter from '@adonisjs/limiter/services/main'
+import RequestLocale from '#http/request_locale'
 import PosthogSupportService from '#services/posthog_support_service'
+import { supportRecipientLimiter } from '#start/limiter'
 import { createSupportMessageValidator } from '#validators/support_message'
-import { DEFAULT_LOCALE, LOCALE_BY_CODE, type AppLocale } from '#values/locales'
 import {
   SUPPORT_SOURCE_SET,
   SUPPORT_TOPIC_SET,
   type SupportSource,
   type SupportTopic,
 } from '#values/support'
-
-const recipientLimiter = limiter.use({ requests: 5, duration: '15 minutes' })
 
 @inject()
 export default class SupportMessagesController {
@@ -41,26 +39,23 @@ export default class SupportMessagesController {
 
   async store({ auth, i18n, request, response, session }: HttpContext) {
     const payload = await request.validateUsing(createSupportMessageValidator)
-    const locale: AppLocale =
-      i18n.locale in LOCALE_BY_CODE ? (i18n.locale as AppLocale) : DEFAULT_LOCALE
+    const locale = new RequestLocale(i18n.locale)
     const redirectSubmitted = () => {
       session.flash('supportSubmitted', true)
-      return locale === DEFAULT_LOCALE
-        ? response.redirect().toRoute('support_messages.create')
-        : response.redirect().toRoute('localized.support_messages.create', { locale })
+      return locale.redirect(response, 'support_messages.create')
     }
 
     if (payload.website?.trim()) return redirectSubmitted()
 
     const recipient = encryption.blindIndex(payload.email.toLowerCase(), 'support-recipient')
-    await recipientLimiter.consume(`support_recipient_${recipient}`)
+    await supportRecipientLimiter.consume(`support_recipient_${recipient}`)
 
     const ticket = await this.support.submitMessage({
       topic: payload.topic,
       email: payload.email,
       name: payload.name || undefined,
       message: payload.message,
-      locale,
+      locale: locale.code,
       source: payload.from,
       userId: auth.user?.id,
       subject: i18n.t('support.mailto.subject', {

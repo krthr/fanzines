@@ -1,12 +1,12 @@
 import { DateTime } from 'luxon'
-import string from '@adonisjs/core/helpers/string'
 import type { HttpContext } from '@adonisjs/core/http'
 import app from '@adonisjs/core/services/app'
-import i18nManager from '@adonisjs/i18n/services/main'
 import db from '@adonisjs/lucid/services/db'
 import FanzineDocument from '#fanzine/fanzine_document'
 import ImagePayload from '#fanzine/image_payload'
 import ZineImage from '#fanzine/zine_image'
+import ClientConnection from '#http/client_connection'
+import RequestLocale from '#http/request_locale'
 import ZineConflictException from '#exceptions/zine_conflict_exception'
 import ZineQuotaExceededException from '#exceptions/zine_quota_exceeded_exception'
 import UserEntitlement from '#models/user_entitlement'
@@ -18,11 +18,10 @@ import UserPlanTransformer from '#transformers/user_plan_transformer'
 import ZineTransformer from '#transformers/zine_transformer'
 import {
   createZineValidator,
-  deleteZineValidator,
   listZinesValidator,
   updateZineValidator,
+  zineLocaleValidator,
 } from '#validators/zine'
-import { DEFAULT_LOCALE, LOCALE_BY_CODE, type AppLocale } from '#values/locales'
 
 export default class ZinesController {
   async index({ auth, inertia, request, response, session }: HttpContext) {
@@ -55,8 +54,7 @@ export default class ZinesController {
         )
       },
       plan: async () => {
-        const entitlement =
-          (await UserEntitlement.forUser(user.id)) ?? UserEntitlement.defaultFreeFor(user.id)
+        const entitlement = await UserEntitlement.forUserOrDefault(user.id)
         return UserPlanTransformer.transform(entitlement)
       },
       quota: async () => {
@@ -68,6 +66,12 @@ export default class ZinesController {
         return LibraryQuotaTransformer.transform({ usedZines, usedBytes, storage })
       },
     })
+  }
+
+  async create({ auth, inertia }: HttpContext) {
+    // Logout clears the history key. Back must not restore a signed-in local draft.
+    if (auth.user) inertia.encryptHistory()
+    return inertia.render('editor', {})
   }
 
   async edit({ auth, bouncer, inertia, params, response }: HttpContext) {
@@ -93,7 +97,8 @@ export default class ZinesController {
     })
   }
 
-  async store({ auth, bouncer, i18n, request, response, serialize, session }: HttpContext) {
+  async store(ctx: HttpContext) {
+    const { auth, bouncer, i18n, request, response, serialize, session } = ctx
     const user = auth.getUserOrFail()
     await bouncer.with(ZinePolicy).authorize('create')
 
@@ -114,8 +119,7 @@ export default class ZinesController {
     let uploadedCover: ZineImage | null = null
     if (payload.cover?.tmpPath) {
       const cover = await ImagePayload.fromCoverFile(payload.cover.tmpPath)
-      const key = `zine-covers/${user.id}/${string.uuid()}.${cover.extension()}`
-      uploadedCover = await new ZineImage(key, cover.mimeType()).store(cover)
+      uploadedCover = await ZineImage.forCover(user.id, cover).store(cover)
     }
 
     const zine = await db.transaction(async (trx) => {
@@ -180,28 +184,19 @@ export default class ZinesController {
       },
     })
 
-    if (!request.header('x-inertia') && request.accepts(['html', 'json']) === 'json') {
+    if (new ClientConnection(ctx).expectsJson()) {
       return serialize(ZineTransformer.transform(zine).useVariant('forSaveResult'))
     }
 
     session.flash('success', i18n.t('zines.flash.created'))
-    const locale: AppLocale =
-      i18n.locale in LOCALE_BY_CODE ? (i18n.locale as AppLocale) : DEFAULT_LOCALE
-    return locale === DEFAULT_LOCALE
+    const locale = RequestLocale.fromContext(ctx)
+    return locale.isDefault()
       ? response.redirect().toRoute('zines.edit', { id: zine.id })
-      : response.redirect().toRoute('localized.zines.edit', { locale, id: zine.id })
+      : response.redirect().toRoute('localized.zines.edit', { locale: locale.code, id: zine.id })
   }
 
-  async update({
-    auth,
-    bouncer,
-    i18n,
-    params,
-    request,
-    response,
-    serialize,
-    session,
-  }: HttpContext) {
+  async update(ctx: HttpContext) {
+    const { auth, bouncer, i18n, params, request, response, serialize, session } = ctx
     const user = auth.getUserOrFail()
     const zine = await user
       .related('zines')
@@ -213,7 +208,7 @@ export default class ZinesController {
     await bouncer.with(ZinePolicy).authorize('update', zine)
 
     const payload = await request.validateUsing(updateZineValidator)
-    const activeI18n = payload.uiLocale ? i18nManager.locale(payload.uiLocale) : i18n
+    const activeI18n = payload.uiLocale ? new RequestLocale(payload.uiLocale).i18n() : i18n
 
     if (payload.expectedVersion !== undefined && payload.expectedVersion !== zine.version) {
       throw new ZineConflictException(zine.version, zine.updatedAt.toISO()!)
@@ -226,8 +221,7 @@ export default class ZinesController {
     let uploadedCover: ZineImage | null = null
     if (payload.cover?.tmpPath) {
       const cover = await ImagePayload.fromCoverFile(payload.cover.tmpPath)
-      const key = `zine-covers/${user.id}/${string.uuid()}.${cover.extension()}`
-      uploadedCover = await new ZineImage(key, cover.mimeType()).store(cover)
+      uploadedCover = await ZineImage.forCover(user.id, cover).store(cover)
     }
 
     const nextCoverKey = uploadedCover?.key ?? previousCoverKey
@@ -302,7 +296,7 @@ export default class ZinesController {
       updatedAt: now,
     })
 
-    if (!request.header('x-inertia') && request.accepts(['html', 'json']) === 'json') {
+    if (new ClientConnection(ctx).expectsJson()) {
       return serialize(ZineTransformer.transform(zine).useVariant('forSaveResult'))
     }
 
@@ -311,7 +305,8 @@ export default class ZinesController {
   }
 
   async destroy({ auth, bouncer, params, request, response, session }: HttpContext) {
-    const { locale = DEFAULT_LOCALE } = await request.validateUsing(deleteZineValidator)
+    const { locale: requestedLocale } = await request.validateUsing(zineLocaleValidator)
+    const locale = new RequestLocale(requestedLocale)
     const user = auth.getUserOrFail()
     const zine = await db.transaction(async (trx) => {
       const current = await Zine.query({ client: trx })
@@ -359,9 +354,7 @@ export default class ZinesController {
       },
     })
 
-    session.flash('success', i18nManager.locale(locale).t('zines.flash.deleted'))
-    return locale === DEFAULT_LOCALE
-      ? response.redirect().toRoute('zines.index')
-      : response.redirect().toRoute('localized.zines.index', { locale })
+    session.flash('success', locale.i18n().t('zines.flash.deleted'))
+    return locale.redirect(response, 'zines.index')
   }
 }

@@ -37,7 +37,7 @@ export const LOCALE_BY_CODE = Object.fromEntries(
   LOCALES.map((item) => [item.code, item])
 ) as Record<AppLocale, LocaleMeta>
 
-export const PREFIXED_LOCALES: readonly AppLocale[] = LOCALES.filter((item) => !item.isDefault).map(
+const PREFIXED_LOCALES: readonly AppLocale[] = LOCALES.filter((item) => !item.isDefault).map(
   (item) => item.code
 )
 

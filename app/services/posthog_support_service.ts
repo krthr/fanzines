@@ -68,8 +68,8 @@ export default class PosthogSupportService {
         return null
       }
       return { id: body.id, is_private: body.is_private }
-    } catch {
-      logger.warn({ path }, 'PostHog Support request failed')
+    } catch (error) {
+      logger.warn({ err: error, path }, 'PostHog Support request failed')
       return null
     }
   }

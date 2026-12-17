@@ -1,21 +1,13 @@
 import { usePage } from '@inertiajs/vue3'
 import { useI18n } from '~/composables/use_i18n'
-import { PAGE_IDS, type PageId } from '~/types/zine'
-import type { ZineSnapshot } from '~/composables/use_zine_store'
+import { PAGE_IDS, type PageId, type ZineSnapshot } from '~/types/zine'
 import {
-  captureZineException,
   cleanAnalyticsProperties,
   hasPostHogConfig,
-  initZineAnalytics,
   normalizeAnalyticsException,
-  syncZineAnalyticsUser,
   withPostHog,
-  type PostHogClientConfig,
   type ZineAnalyticsProperties,
 } from '~/utils/zine_analytics_client'
-
-export type { PostHogClientConfig }
-export { captureZineException, initZineAnalytics, syncZineAnalyticsUser }
 
 export type ZineAnalyticsEvent =
   | 'zine_intro_viewed'

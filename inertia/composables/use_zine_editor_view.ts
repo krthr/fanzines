@@ -1,6 +1,6 @@
 import { computed, ref } from 'vue'
 import { PAGE_IDS, type PageId } from '~/types/zine'
-import { useZineStore } from '~/composables/use_zine_store'
+import { registerZineSessionReset, useZineStore } from '~/composables/use_zine_store'
 import { useZineDragState } from '~/composables/use_zine_drag_state'
 import {
   getFacingPageId,
@@ -29,6 +29,22 @@ const isTemplatesModalOpen = ref(false)
 const isPdfReadyOpen = ref(false)
 const isEditingText = ref(false)
 
+function resetView() {
+  mode.value = 'design'
+  inspectorTab.value = 'page'
+  showFolded.value = false
+  exportMode.value = 'print'
+  digitalLayout.value = 'pages'
+  socialAspect.value = '4:5'
+  socialBackdrop.value = 'studio'
+  socialSlideIndex.value = 0
+  isTemplatesModalOpen.value = false
+  isPdfReadyOpen.value = false
+  isEditingText.value = false
+}
+
+registerZineSessionReset(resetView)
+
 export function useZineEditorView() {
   const { state, pageHasContent } = useZineStore()
   const { isDragActive, dragFileCount, dragStartPageId } = useZineDragState()
@@ -55,20 +71,6 @@ export function useZineEditorView() {
   function selectExportMode(next: ExportMode) {
     exportMode.value = next
     showFolded.value = false
-  }
-
-  function resetView() {
-    mode.value = 'design'
-    inspectorTab.value = 'page'
-    showFolded.value = false
-    exportMode.value = 'print'
-    digitalLayout.value = 'pages'
-    socialAspect.value = '4:5'
-    socialBackdrop.value = 'studio'
-    socialSlideIndex.value = 0
-    isTemplatesModalOpen.value = false
-    isPdfReadyOpen.value = false
-    isEditingText.value = false
   }
 
   return {

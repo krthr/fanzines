@@ -357,52 +357,10 @@ function closeCustom(event: KeyboardEvent) {
   height: 15px;
 }
 
-/* Custom colour */
-
 .custom {
   display: flex;
   flex-direction: column;
   gap: 10px;
-}
-
-.picker :deep([data-slot='picker']) {
-  gap: 10px;
-}
-
-.picker :deep([data-slot='selector']),
-.picker :deep([data-slot='track']) {
-  height: 160px;
-  border: 1px solid var(--mc-line);
-  border-radius: 4px;
-  background-clip: padding-box;
-  cursor: pointer;
-}
-
-.picker :deep([data-slot='selector']) {
-  flex: 1;
-  width: auto;
-}
-
-.picker :deep([data-slot='selectorBackground']) {
-  border-radius: 3px;
-}
-
-.picker :deep([data-slot='track']) {
-  flex: none;
-  width: 18px;
-}
-
-.picker :deep([data-slot='selectorThumb']),
-.picker :deep([data-slot='trackThumb']) {
-  width: 16px;
-  height: 16px;
-  border: 2px solid var(--mc-ink);
-  border-radius: 50%;
-  box-shadow: 0 0 0 2px #ffffff;
-}
-
-.picker :deep([data-slot='trackThumb']) {
-  left: 0;
 }
 
 .custom .ed-field input {

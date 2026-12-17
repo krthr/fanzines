@@ -85,6 +85,50 @@ test.group('Fanzines PWA and offline support', (group) => {
     )
   })
 
+  test('caches visited public routes and images offline without caching visited login pages', async ({
+    visit,
+    route,
+    browserContext,
+    assert,
+  }) => {
+    const page = await visit(route('localized.privacy', { locale: 'en' }))
+    await waitForAppServiceWorker(page)
+
+    await page.reload()
+    await page.assertVisible(page.getByRole('heading', { level: 1 }))
+
+    await page.goto(route('localized.sessions.create', { locale: 'en' }))
+    await page.assertVisible(
+      page.getByRole('button', { name: 'Continue with Google', exact: true })
+    )
+
+    await page.goto(route('localized.editor', { locale: 'en' }))
+    await page.assertVisible(page.getByRole('heading', { name: 'Zine editor', exact: true }))
+
+    await browserContext.setOffline(true)
+
+    const guideImageStatus = await page.evaluate(async () => {
+      const response = await fetch('/images/fold-guide-en.webp')
+      return response.status
+    })
+    assert.equal(guideImageStatus, 200)
+
+    await page.goto(route('localized.editor', { locale: 'en' }), {
+      waitUntil: 'domcontentloaded',
+    })
+    await page.assertVisible(page.getByRole('heading', { name: 'Zine editor', exact: true }))
+
+    await page.goto(route('localized.privacy', { locale: 'en' }), {
+      waitUntil: 'domcontentloaded',
+    })
+    await page.assertVisible(page.getByRole('heading', { level: 1 }))
+
+    await page.goto(route('localized.sessions.create', { locale: 'en' }), {
+      waitUntil: 'domcontentloaded',
+    })
+    await page.assertVisible(page.getByRole('heading', { name: "You're offline", exact: true }))
+  })
+
   test('clears cached authenticated pages on logout so stale signed-in content does not appear offline', async ({
     visit,
     route,

@@ -33,11 +33,10 @@ export default class User extends compose(
   declare zinePublications: HasMany<typeof ZinePublication>
 
   async limits(client?: TransactionClientContract) {
-    const entitlement =
+    const active =
       !client && this.$preloaded.entitlement !== undefined
-        ? this.entitlement
-        : await UserEntitlement.forUser(this.id, client)
-    const active = entitlement ?? UserEntitlement.defaultFreeFor(this.id)
+        ? (this.entitlement ?? UserEntitlement.defaultFreeFor(this.id))
+        : await UserEntitlement.forUserOrDefault(this.id, client)
 
     return {
       plan: active.effectivePlan(),
@@ -45,15 +44,6 @@ export default class User extends compose(
       maxZines: active.maxZines(),
       maxAssetBytes: active.maxAssetBytes(),
     }
-  }
-
-  get initials() {
-    const [first, last] = this.fullName ? this.fullName.split(' ') : this.email.split('@')
-    if (first && last) {
-      return `${first.charAt(0)}${last.charAt(0)}`.toUpperCase()
-    }
-
-    return `${first.slice(0, 2)}`.toUpperCase()
   }
 
   async isAdmin() {

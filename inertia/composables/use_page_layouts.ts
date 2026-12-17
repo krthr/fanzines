@@ -1,17 +1,18 @@
 import { computed, ref, watch } from 'vue'
 import { useI18n } from '~/composables/use_i18n'
 import type { PageId, ZineElementDraft } from '~/types/zine'
-import { getPageLayout, type PageLayoutCopy, type PageLayoutId } from '~/utils/page_layouts'
+import { buildPageLayoutElements, getPageLayout, type PageLayoutId } from '~/utils/page_layouts'
 import { fitTextHeight } from '~/utils/render_zine'
 import { ensureZineFontsLoaded, isWebFont } from '~/utils/zine_fonts'
 import { registerZineSessionReset, useZineStore } from '~/composables/use_zine_store'
 import { useZineAnalytics } from '~/composables/use_zine_analytics'
 import { useZinePageLabels } from '~/composables/use_zine_page_labels'
 import { useZineToast } from '~/composables/use_zine_toast'
+import { isLeavingElement } from '~/utils/drag'
 
 // A layout card being dragged carries its id under this type, so the editor never takes
 // it for a photo being dropped (those carry 'Files').
-export const PAGE_LAYOUT_MIME = 'application/x-fanzines-page-layout'
+const PAGE_LAYOUT_MIME = 'application/x-fanzines-page-layout'
 
 export type LayoutInputMethod = 'click' | 'drag_drop'
 export type LayoutDropTarget = 'canvas' | 'facing_page' | 'page_tile'
@@ -49,7 +50,6 @@ function forgetLayouts() {
 
 registerZineSessionReset(forgetLayouts)
 
-// What the page miniatures need while a card is dragged, without the rest.
 export function useLayoutDragState() {
   return { draggedLayoutId, layoutDropPageId }
 }
@@ -74,11 +74,9 @@ export function usePageLayouts() {
     return t(`editor.layouts.names.${layoutId}`)
   }
 
-  // Texts are written in the editor's language when the layout is added; the year and
-  // the month are today's.
-  function layoutCopy(layoutId: PageLayoutId): PageLayoutCopy {
+  function buildLayout(layoutId: PageLayoutId): ZineElementDraft[] {
     const now = new Date()
-    const params = {
+    return buildPageLayoutElements(layoutId, t, {
       year: now.getFullYear(),
       month: new Intl.DateTimeFormat(currentLocale.value?.language ?? locale.value, {
         month: 'short',
@@ -86,13 +84,7 @@ export function usePageLayouts() {
       })
         .format(now)
         .toUpperCase(),
-    }
-
-    return (key) => t(`editor.layouts.copy.${layoutId}.${key}`, params)
-  }
-
-  function buildLayout(layoutId: PageLayoutId): ZineElementDraft[] {
-    return getPageLayout(layoutId)?.build(layoutCopy(layoutId)) ?? []
+    })
   }
 
   // A text box only draws the lines that fit it, so one that wraps more in this
@@ -224,8 +216,6 @@ export function usePageLayouts() {
     return null
   })
 
-  // ── Drag and drop ─────────────────────────────────────────────────────────
-
   function startLayoutDrag(event: DragEvent, layoutId: PageLayoutId) {
     if (!event.dataTransfer) return
 
@@ -251,12 +241,7 @@ export function usePageLayouts() {
 
   function onLayoutDragLeave(event: DragEvent, pageId: PageId) {
     if (!isLayoutDrag(event)) return false
-
-    // Moving onto a child of the target is not leaving it.
-    const target = event.currentTarget as Element | null
-    if (target && event.relatedTarget instanceof Node && target.contains(event.relatedTarget)) {
-      return true
-    }
+    if (!isLeavingElement(event)) return true
 
     if (layoutDropPageId.value === pageId) layoutDropPageId.value = null
     return true

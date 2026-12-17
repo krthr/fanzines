@@ -1,4 +1,3 @@
-import string from '@adonisjs/core/helpers/string'
 import type { HttpContext } from '@adonisjs/core/http'
 import app from '@adonisjs/core/services/app'
 import db from '@adonisjs/lucid/services/db'
@@ -29,8 +28,8 @@ export default class ZineAssetsController {
     if (existing) return serialize(ZineAssetTransformer.transform(existing))
 
     // Pruning or rolling back another upload of this hash must never delete this file.
-    const storageKey = `zine-assets/${user.id}/${string.uuid()}.${image.extension()}`
-    const uploaded = await new ZineImage(storageKey, image.mimeType()).store(image)
+    const uploaded = await ZineImage.forAsset(user.id, image).store(image)
+    const storageKey = uploaded.key
 
     const dims = image.dimensions()
     const { asset, created } = await db.transaction(async (trx) => {

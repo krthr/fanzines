@@ -3,7 +3,7 @@ import { test } from '@japa/runner'
 import string from '@adonisjs/core/helpers/string'
 import testUtils from '@adonisjs/core/services/test_utils'
 import { urlFor } from '@adonisjs/core/services/url_builder'
-import drive from '@adonisjs/drive/services/main'
+import { useFakeDisk } from '#tests/helpers/drive'
 import limiter from '@adonisjs/limiter/services/main'
 import Zine from '#models/zine'
 import ZineAsset from '#models/zine_asset'
@@ -40,8 +40,7 @@ test.group('User entitlements and per-user zine quotas', (group) => {
   test('blocks a free user from creating an 11th cloud zine and leaves count unchanged', async ({
     assert,
   }) => {
-    using fakeDisk = drive.fake('fs')
-    assert.exists(fakeDisk)
+    useFakeDisk()
     const { user, headers } = await signInTestUser(baseOrigin, 'free-cap@example.com')
     await seedDraftZinesForUser(user, FREE_ZINES_LIMIT, 'Free Zine')
 
@@ -63,8 +62,7 @@ test.group('User entitlements and per-user zine quotas', (group) => {
   })
 
   test('blocks a free user from duplicating a zine once at the 10-zine cap', async ({ assert }) => {
-    using fakeDisk = drive.fake('fs')
-    assert.exists(fakeDisk)
+    useFakeDisk()
     const { user, headers } = await signInTestUser(baseOrigin, 'free-dup@example.com')
     const first = await createDraftZineForUser(user, 'First Zine')
     await seedDraftZinesForUser(user, FREE_ZINES_LIMIT - 1, 'Other Zine')
@@ -78,16 +76,16 @@ test.group('User entitlements and per-user zine quotas', (group) => {
     )
 
     assert.equal(res.status, 422)
-    const body = (await res.json()) as { code: string }
+    const body = (await res.json()) as { canUpgrade: boolean; code: string }
     assert.equal(body.code, 'E_ZINE_QUOTA_EXCEEDED')
+    assert.isTrue(body.canUpgrade)
     assert.equal(await Zine.countForUser(user.id), FREE_ZINES_LIMIT)
   })
 
   test('allows an active Pro Annual user to create beyond the 10-zine free cap', async ({
     assert,
   }) => {
-    using fakeDisk = drive.fake('fs')
-    assert.exists(fakeDisk)
+    useFakeDisk()
     const { user, headers } = await signInTestUser(baseOrigin, 'pro-annual@example.com')
     await grantProAnnual(user)
     await seedDraftZinesForUser(user, FREE_ZINES_LIMIT, 'Pro Zine')
@@ -111,8 +109,7 @@ test.group('User entitlements and per-user zine quotas', (group) => {
   test('allows a Pro Lifetime user to duplicate beyond the 10-zine free cap and persists the copy', async ({
     assert,
   }) => {
-    using fakeDisk = drive.fake('fs')
-    assert.exists(fakeDisk)
+    useFakeDisk()
     const { user, headers } = await signInTestUser(baseOrigin, 'pro-lifetime@example.com')
     await grantProLifetime(user)
     const source = await createDraftZineForUser(user, 'Lifetime Origin')
@@ -145,8 +142,7 @@ test.group('User entitlements and per-user zine quotas', (group) => {
   test('blocks a Pro user from creating a 201st cloud zine and leaves count unchanged', async ({
     assert,
   }) => {
-    using fakeDisk = drive.fake('fs')
-    assert.exists(fakeDisk)
+    useFakeDisk()
     const { user, headers } = await signInTestUser(baseOrigin, 'pro-200-cap@example.com')
     await grantProAnnual(user)
     await seedDraftZinesForUser(user, PRO_ZINES_LIMIT, 'Pro Issue')
@@ -169,11 +165,35 @@ test.group('User entitlements and per-user zine quotas', (group) => {
     assert.equal(await Zine.countForUser(user.id), PRO_ZINES_LIMIT)
   })
 
+  test('blocks a Pro user from duplicating a zine once at the 200-zine cap with canUpgrade false', async ({
+    assert,
+  }) => {
+    useFakeDisk()
+    const { user, headers } = await signInTestUser(baseOrigin, 'pro-200-dup@example.com')
+    await grantProAnnual(user)
+    const source = await createDraftZineForUser(user, 'Pro Origin')
+    await seedDraftZinesForUser(user, PRO_ZINES_LIMIT - 1, 'Pro Issue')
+
+    const res = await fetch(
+      `${baseOrigin}${urlFor.post('zine_duplicates.store', { id: source.id }).url}`,
+      {
+        method: 'POST',
+        headers,
+      }
+    )
+
+    assert.equal(res.status, 422)
+    const body = (await res.json()) as { canUpgrade: boolean; code: string; message: string }
+    assert.equal(body.code, 'E_ZINE_QUOTA_EXCEEDED')
+    assert.isFalse(body.canUpgrade)
+    assert.include(body.message, '200')
+    assert.equal(await Zine.countForUser(user.id), PRO_ZINES_LIMIT)
+  })
+
   test('isolates Pro entitlements to the paying account when multiple users exist', async ({
     assert,
   }) => {
-    using fakeDisk = drive.fake('fs')
-    assert.exists(fakeDisk)
+    useFakeDisk()
     const proSession = await signInTestUser(baseOrigin, 'isolated-pro@example.com')
     const freeSession = await signInTestUser(baseOrigin, 'isolated-free@example.com')
     await grantProAnnual(proSession.user)
@@ -207,8 +227,7 @@ test.group('User entitlements and per-user zine quotas', (group) => {
   test('enforces the 50 MiB asset quota across aggregated uploads for free users', async ({
     assert,
   }) => {
-    using fakeDisk = drive.fake('fs')
-    assert.exists(fakeDisk)
+    useFakeDisk()
     const { user, headers } = await signInTestUser(baseOrigin, 'free-storage@example.com')
     const seededBytes = FREE_BYTES_LIMIT - 10
     await seedAssetsSummingToBytes(user, seededBytes)
@@ -230,8 +249,7 @@ test.group('User entitlements and per-user zine quotas', (group) => {
   })
 
   test('allows a Pro user to upload assets past the 50 MiB free cap', async ({ assert }) => {
-    using fakeDisk = drive.fake('fs')
-    assert.exists(fakeDisk)
+    useFakeDisk()
     const { user, headers } = await signInTestUser(baseOrigin, 'pro-storage@example.com')
     await grantProAnnual(user)
     await seedAssetsSummingToBytes(user, FREE_BYTES_LIMIT)
@@ -252,8 +270,7 @@ test.group('User entitlements and per-user zine quotas', (group) => {
   test('blocks a Pro user from uploading past the 1 GiB asset cap and leaves usage unchanged', async ({
     assert,
   }) => {
-    using fakeDisk = drive.fake('fs')
-    assert.exists(fakeDisk)
+    useFakeDisk()
     const { user, headers } = await signInTestUser(baseOrigin, 'pro-1gb-cap@example.com')
     await grantProAnnual(user)
     const seededBytes = PRO_BYTES_LIMIT - 10
@@ -275,8 +292,7 @@ test.group('User entitlements and per-user zine quotas', (group) => {
   })
 
   test('blocks new drafts for a lapsed Pro user above the free cap', async ({ assert }) => {
-    using fakeDisk = drive.fake('fs')
-    assert.exists(fakeDisk)
+    useFakeDisk()
     const { user, headers } = await signInTestUser(baseOrigin, 'lapsed-block@example.com')
     await grantLapsedProAnnual(user)
     await seedDraftZinesForUser(user, FREE_ZINES_LIMIT + 1, 'Existing Zine')
@@ -300,8 +316,7 @@ test.group('User entitlements and per-user zine quotas', (group) => {
   test('allows a lapsed Pro user above the free cap to edit and persist an existing zine', async ({
     assert,
   }) => {
-    using fakeDisk = drive.fake('fs')
-    assert.exists(fakeDisk)
+    useFakeDisk()
     const { user, headers } = await signInTestUser(baseOrigin, 'lapsed-edit@example.com')
     await grantLapsedProAnnual(user)
     const target = await createDraftZineForUser(user, 'Original Archived Title')
@@ -328,8 +343,7 @@ test.group('User entitlements and per-user zine quotas', (group) => {
   test('keeps published share links readable after a Pro subscription lapses', async ({
     assert,
   }) => {
-    using fakeDisk = drive.fake('fs')
-    assert.exists(fakeDisk)
+    useFakeDisk()
     const { user } = await signInTestUser(baseOrigin, 'lapsed-reader@example.com')
     await grantLapsedProAnnual(user)
     const target = await createDraftZineForUser(user, 'Published After Lapse')
@@ -362,8 +376,7 @@ test.group('User entitlements and per-user zine quotas', (group) => {
   test('allows a lapsed Pro user above the free cap to delete an existing zine', async ({
     assert,
   }) => {
-    using fakeDisk = drive.fake('fs')
-    assert.exists(fakeDisk)
+    useFakeDisk()
     const { user, headers } = await signInTestUser(baseOrigin, 'lapsed-delete@example.com')
     await grantLapsedProAnnual(user)
     const target = await createDraftZineForUser(user, 'Removable Zine')

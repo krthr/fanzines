@@ -1,23 +1,26 @@
 <script setup lang="ts">
-import { computed } from 'vue'
+import { computed, useTemplateRef, watch } from 'vue'
 import { usePage } from '@inertiajs/vue3'
 import { useI18n } from '~/composables/use_i18n'
 import { useAuthPlan } from '~/composables/use_auth_plan'
+import { COMPONENT_TO_LOCALIZED_TARGET } from '~/composables/use_localized_route'
 import DropdownMenu from '~/components/ui/dropdown_menu.vue'
 import LocalizedLink from '~/components/localized_link.vue'
 import Icon from '~/components/ui/icon.vue'
 
 const props = withDefaults(
   defineProps<{
-    // The short language code ("ES") instead of its full name, for bars that are short of room.
     short?: boolean
     zineId?: number
     disabled?: boolean
+    side?: 'top' | 'bottom'
     variant?: 'dropdown' | 'inline' | 'menu'
   }>(),
   {
     short: false,
     zineId: undefined,
+    disabled: false,
+    side: 'bottom',
     variant: 'dropdown',
   }
 )
@@ -26,21 +29,21 @@ const emit = defineEmits<{ select: [] }>()
 const { locale, locales, currentLocale, t } = useI18n()
 const page = usePage()
 const authPlan = useAuthPlan()
+const dropdownRef = useTemplateRef('dropdownRef')
+
+watch(
+  () => props.disabled,
+  (isDisabled) => {
+    if (isDisabled) dropdownRef.value?.close()
+  }
+)
 
 const currentTarget = computed(() => {
-  if (page.component === 'home') return 'home'
   if (page.component === 'editor') return props.zineId === undefined ? 'editor' : 'zineEdit'
-  if (page.component === 'zines/index') return 'zines'
-  if (page.component === 'templates') return 'templates'
-  if (page.component === 'guide') return 'guide'
-  if (page.component === 'pro') return 'pro'
-  if (page.component === 'support') return 'support'
-  if (page.component === 'auth/login') return 'login'
-  if (page.component === 'auth/signup') return 'signup'
-  if (page.component === 'legal/privacy') return 'privacy'
-  if (page.component === 'legal/terms') return 'terms'
-  // Admin and error pages have no equivalent localized route.
-  return null
+  return (
+    COMPONENT_TO_LOCALIZED_TARGET[page.component as keyof typeof COMPONENT_TO_LOCALIZED_TARGET] ??
+    null
+  )
 })
 
 const currentQuery = computed(() => {
@@ -95,25 +98,42 @@ function linkAttrs(item: { code: string; language: string }) {
     :aria-label="t('app.languageLabel')"
   >
     <p v-if="variant === 'menu'" class="locale-label">{{ t('app.languageLabel') }}</p>
-    <LocalizedLink
-      v-for="item in locales"
-      :key="item.code"
-      :to="currentTarget"
-      :zine-id="zineId"
-      :qs="currentQuery"
-      :locale="item.code"
-      :class="[
-        variant === 'menu' ? 'ui-dropdown-item' : 'locale-inline-link',
-        { 'is-active': item.code === locale },
-      ]"
-      v-bind="linkAttrs(item)"
-      @click="emit('select')"
-    >
-      {{ props.short ? item.shortName : item.name }}
-    </LocalizedLink>
+    <template v-for="item in locales" :key="item.code">
+      <button
+        v-if="variant === 'menu' && disabled"
+        type="button"
+        class="ui-dropdown-item"
+        disabled
+        role="menuitem"
+        :lang="item.language"
+      >
+        {{ props.short ? item.shortName : item.name }}
+      </button>
+      <LocalizedLink
+        v-else
+        :to="currentTarget"
+        :zine-id="zineId"
+        :qs="currentQuery"
+        :locale="item.code"
+        :class="[
+          variant === 'menu' ? 'ui-dropdown-item' : 'locale-inline-link',
+          { 'is-active': item.code === locale },
+        ]"
+        v-bind="linkAttrs(item)"
+        @click="emit('select')"
+      >
+        <span>{{ props.short ? item.shortName : item.name }}</span>
+        <Icon
+          v-if="variant === 'menu' && item.code === locale"
+          name="i-lucide-check"
+          class="ui-dropdown-check"
+          aria-hidden="true"
+        />
+      </LocalizedLink>
+    </template>
   </component>
 
-  <DropdownMenu v-else-if="currentLocale && currentTarget">
+  <DropdownMenu v-else-if="currentLocale && currentTarget" ref="dropdownRef" :side="side">
     <button
       type="button"
       class="locale-trigger"

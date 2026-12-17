@@ -1,14 +1,6 @@
-/*
-|--------------------------------------------------------------------------
-| Define HTTP limiters
-|--------------------------------------------------------------------------
-|
-| The "limiter.define" method creates an HTTP middleware to apply rate
-| limits on a route or a group of routes.
-|
-*/
-
 import limiter from '@adonisjs/limiter/services/main'
+
+export const supportRecipientLimiter = limiter.use({ requests: 5, duration: '15 minutes' })
 
 export const zineWriteThrottle = limiter.define('zine_write', (ctx) => {
   const user = ctx.auth.user

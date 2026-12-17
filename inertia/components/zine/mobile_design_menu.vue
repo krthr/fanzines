@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { ref } from 'vue'
+import LocaleSwitch from '~/components/locale_switch.vue'
 import LocalizedLink from '~/components/localized_link.vue'
 import Drawer from '~/components/ui/drawer.vue'
 import DropdownMenu, { type DropdownItem } from '~/components/ui/dropdown_menu.vue'
@@ -11,7 +12,7 @@ const title = defineModel<string>('title', { required: true })
 const renaming = defineModel<boolean>('renaming', { required: true })
 const draft = ref('')
 const trigger = ref<HTMLButtonElement>()
-const { t, locale, locales } = useI18n()
+const { t } = useI18n()
 
 function rename(close: () => void) {
   close()
@@ -75,41 +76,12 @@ function saveName() {
           <span>{{ t('editor.file.help') }}</span>
           <Icon name="i-lucide-external-link" class="ui-dropdown-external" aria-hidden="true" />
         </LocalizedLink>
-        <div role="group" :aria-label="t('app.languageLabel')">
-          <p class="language">{{ t('app.languageLabel') }}</p>
-          <template v-for="item in locales" :key="item.code">
-            <button
-              v-if="!canChangeLanguage"
-              type="button"
-              class="ui-dropdown-item"
-              disabled
-              role="menuitem"
-              :lang="item.language"
-            >
-              {{ item.name }}
-            </button>
-            <LocalizedLink
-              v-else
-              :to="cloudZineId ? 'zineEdit' : 'editor'"
-              :zine-id="cloudZineId ?? undefined"
-              :locale="item.code"
-              :lang="item.language"
-              :hreflang="item.language"
-              :aria-current="item.code === locale ? 'page' : undefined"
-              role="menuitem"
-              class="ui-dropdown-item"
-              @click="close"
-            >
-              {{ item.name }}
-              <Icon
-                v-if="item.code === locale"
-                name="i-lucide-check"
-                class="ui-dropdown-check"
-                aria-hidden="true"
-              />
-            </LocalizedLink>
-          </template>
-        </div>
+        <LocaleSwitch
+          variant="menu"
+          :zine-id="cloudZineId ?? undefined"
+          :disabled="!canChangeLanguage"
+          @select="close"
+        />
       </div>
     </template>
   </DropdownMenu>
@@ -161,11 +133,11 @@ function saveName() {
   overscroll-behavior: contain;
 }
 
-.options .ui-dropdown-item {
+.options :deep(.ui-dropdown-item) {
   min-height: 44px;
 }
 
-.options button:disabled {
+.options :deep(button:disabled) {
   opacity: 0.5;
   cursor: default;
 }
@@ -180,14 +152,6 @@ function saveName() {
   color: var(--mc-muted);
   text-overflow: ellipsis;
   white-space: nowrap;
-}
-
-.language {
-  margin: 4px 0 0;
-  padding: 12px 10px 0;
-  border-top: 1px solid var(--mc-line);
-  color: var(--mc-muted);
-  font-size: 13px;
 }
 
 form {

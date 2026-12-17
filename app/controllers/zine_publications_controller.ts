@@ -2,6 +2,7 @@ import { inject } from '@adonisjs/core'
 import type { HttpContext } from '@adonisjs/core/http'
 import app from '@adonisjs/core/services/app'
 import ImagePayload from '#fanzine/image_payload'
+import ClientConnection from '#http/client_connection'
 import ZinePolicy from '#policies/zine_policy'
 import ZinePublishingService from '#services/zine_publishing_service'
 import ZinePublicationTransformer from '#transformers/zine_publication_transformer'
@@ -52,16 +53,8 @@ export default class ZinePublicationsController {
     return serialize(ZinePublicationTransformer.transform(publication))
   }
 
-  async destroy({
-    auth,
-    bouncer,
-    i18n,
-    params,
-    request,
-    response,
-    serialize,
-    session,
-  }: HttpContext) {
+  async destroy(ctx: HttpContext) {
+    const { auth, bouncer, i18n, params, response, serialize, session } = ctx
     const user = auth.getUserOrFail()
     const zine = await user.related('zines').query().where('id', params.zine_id).firstOrFail()
     await bouncer.with(ZinePolicy).authorize('publish', zine)
@@ -82,7 +75,7 @@ export default class ZinePublicationsController {
       }
     }
 
-    if (!request.header('x-inertia') && request.accepts(['html', 'json']) === 'json') {
+    if (new ClientConnection(ctx).expectsJson()) {
       return serialize(ZinePublicationTransformer.transform(publication))
     }
 

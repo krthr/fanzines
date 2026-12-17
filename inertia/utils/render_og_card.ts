@@ -1,10 +1,11 @@
 import type { ZineState } from '~/types/zine'
-import { getPageElements } from '~/utils/zine_layout'
+import { canvasToBytes } from '~/utils/canvas_bytes'
+import { PAGE_H, PAGE_W, getPageElements } from '~/utils/zine_layout'
 
 const OG_WIDTH = 1200
 const OG_HEIGHT = 630
 const COVER_DRAW_WIDTH = 340
-const COVER_DRAW_HEIGHT = Math.round(COVER_DRAW_WIDTH * (742 / 525))
+const COVER_DRAW_HEIGHT = Math.round(COVER_DRAW_WIDTH * (PAGE_H / PAGE_W))
 
 function wrapTextLines(
   ctx: CanvasRenderingContext2D,
@@ -118,15 +119,7 @@ export async function renderOgCardPng(
     ctx.font = '700 24px "Bricolage Grotesque", system-ui, sans-serif'
     ctx.fillText('fanzines.app', textX, OG_HEIGHT - 84)
 
-    return await new Promise<Uint8Array<ArrayBuffer> | null>((resolve) => {
-      canvas!.toBlob((blob) => {
-        if (!blob) return resolve(null)
-        void blob.arrayBuffer().then(
-          (buf) => resolve(new Uint8Array(buf)),
-          () => resolve(null)
-        )
-      }, 'image/png')
-    })
+    return await canvasToBytes(canvas, 'image/png')
   } catch {
     return null
   } finally {

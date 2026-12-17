@@ -3,7 +3,7 @@ import app from '@adonisjs/core/services/app'
 import { type HttpContext, ExceptionHandler } from '@adonisjs/core/http'
 import type { StatusPageRange, StatusPageRenderer } from '@adonisjs/core/types/http'
 import { getCurrentSpan } from '@adonisjs/otel/helpers'
-import ClientConnection from '../http/client_connection.js'
+import ClientConnection from '#http/client_connection'
 
 export default class HttpExceptionHandler extends ExceptionHandler {
   protected debug = !app.inProduction
@@ -46,10 +46,7 @@ export default class HttpExceptionHandler extends ExceptionHandler {
     const posthog = await app.container.make('posthog')
     if (!posthog) return
 
-    const userId = ctx.auth?.user ? String(ctx.auth.user.id) : undefined
-    const headerDistinctId = ctx.request.header('x-posthog-distinct-id')?.trim() || undefined
-    const headerSessionId = ctx.request.header('x-posthog-session-id')?.trim() || undefined
-    const distinctId = userId ?? headerDistinctId
+    const { userId, distinctId, sessionId } = new ClientConnection(ctx).posthogIdentity()
     const spanContext = getCurrentSpan()?.spanContext()
     const hasValidSpanContext = Boolean(
       spanContext?.traceId &&
@@ -68,7 +65,7 @@ export default class HttpExceptionHandler extends ExceptionHandler {
         http_method: ctx.request.method(),
         route_path: ctx.request.url(false),
         status_code: httpError.status,
-        ...(headerSessionId ? { $session_id: headerSessionId } : {}),
+        ...(sessionId ? { $session_id: sessionId } : {}),
         ...(hasValidSpanContext
           ? { $trace_id: spanContext!.traceId, $span_id: spanContext!.spanId }
           : {}),

@@ -1,6 +1,10 @@
 import { computed, ref } from 'vue'
 import { useI18n } from '~/composables/use_i18n'
-import { retainSnapshotObjectUrls, useZineStore } from '~/composables/use_zine_store'
+import {
+  registerZineSessionReset,
+  retainSnapshotObjectUrls,
+  useZineStore,
+} from '~/composables/use_zine_store'
 import { useZineAnalytics } from '~/composables/use_zine_analytics'
 import { exportSocialCarouselZip } from '~/utils/export_social'
 import {
@@ -47,6 +51,8 @@ function resetExportFeedback() {
   exportContext.value++
   failureKey.value = ''
 }
+
+registerZineSessionReset(resetExportFeedback)
 
 export function useZineExport() {
   const { state, elementCount, captureSnapshot } = useZineStore()

@@ -1,11 +1,12 @@
 import { HttpContext } from '@adonisjs/core/http'
 import { defineConfig, destinations } from '@adonisjs/otel'
 import posthogConfig from '#config/posthog'
+import ClientConnection from '#http/client_connection'
 import env from '#start/env'
 
 const posthogToken = posthogConfig.projectToken
 const posthogHost = posthogConfig.host
-const hasPostHog = Boolean(posthogToken && posthogHost)
+const hasPostHog = posthogConfig.isEnabled()
 const hasCustomOtlp = Boolean(env.get('OTEL_EXPORTER_OTLP_ENDPOINT')?.trim())
 const metricsEnabled = Boolean(env.get('OTEL_POSTHOG_METRICS_ENABLED'))
 
@@ -61,7 +62,7 @@ export default defineConfig({
     : {}),
   instrumentations: {
     '@opentelemetry/instrumentation-http': {
-      ignoredUrls: ['/ingest/*'],
+      ignoredUrls: [`${posthogConfig.proxyPath}/*`],
       mergeIgnoredUrls: true,
     },
     '@opentelemetry/instrumentation-undici': {
@@ -74,14 +75,10 @@ export default defineConfig({
           return
         }
 
-        const distinctId = ctx.auth?.user
-          ? String(ctx.auth.user.id)
-          : ctx.request.header('x-posthog-distinct-id')?.trim()
+        const { distinctId, sessionId } = new ClientConnection(ctx).posthogIdentity()
         if (distinctId) {
           record.posthogDistinctId = distinctId
         }
-
-        const sessionId = ctx.request.header('x-posthog-session-id')?.trim()
         if (sessionId) {
           record.sessionId = sessionId
         }

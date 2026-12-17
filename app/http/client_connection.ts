@@ -10,6 +10,23 @@ const CLIENT_ABORT_ERROR_CODES = new Set([
 export default class ClientConnection {
   constructor(private readonly ctx: HttpContext) {}
 
+  expectsJson(): boolean {
+    return (
+      !this.ctx.request.header('x-inertia') && this.ctx.request.accepts(['html', 'json']) === 'json'
+    )
+  }
+
+  posthogIdentity() {
+    const userId = this.ctx.auth?.user ? String(this.ctx.auth.user.id) : undefined
+    const headerDistinctId = this.ctx.request.header('x-posthog-distinct-id')?.trim() || undefined
+    const sessionId = this.ctx.request.header('x-posthog-session-id')?.trim() || undefined
+    return {
+      userId,
+      distinctId: userId ?? headerDistinctId,
+      sessionId,
+    }
+  }
+
   isDisconnected(): boolean {
     const incoming = this.ctx.request.request
     return (

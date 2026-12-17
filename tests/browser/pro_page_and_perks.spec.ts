@@ -1,6 +1,6 @@
 import { test } from '@japa/runner'
 import testUtils from '@adonisjs/core/services/test_utils'
-import drive from '@adonisjs/drive/services/main'
+import { useFakeDisk } from '#tests/helpers/drive'
 import limiter from '@adonisjs/limiter/services/main'
 import PolarGatewayService from '#services/polar_gateway_service'
 import { FakePolarGatewayService } from '#tests/helpers/fake_polar_gateway'
@@ -228,7 +228,7 @@ test.group('Pro page, checkout return, and unbranded reader UI', (group) => {
     route,
     browserContext,
   }) => {
-    using fakeDisk = drive.fake('fs')
+    useFakeDisk()
     const user = await UserFactory.create()
     await seedDraftZinesForUser(user, 10, 'Free Cap Zine')
     await browserContext.loginAs(user)
@@ -257,6 +257,5 @@ test.group('Pro page, checkout return, and unbranded reader UI', (group) => {
     await pro.close()
     await page.assertPath(route('localized.editor', { locale: 'en' }))
     await page.assertVisible(page.getByRole('button', { name: 'Retry cloud save', exact: true }))
-    fakeDisk.assertMissing('nonexistent')
   })
 })

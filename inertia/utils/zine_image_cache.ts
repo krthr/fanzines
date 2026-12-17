@@ -1,5 +1,4 @@
-import type { Data } from '@generated/data'
-import { rewriteSyncedAssetUrls } from './cloud_asset_urls.js'
+import { rewriteSyncedAssetUrls, type SignedAssetSource } from './cloud_asset_urls.js'
 import { clearFilteredImages, forgetFilteredImages } from './image_filters.js'
 import { fetchWithoutTracing } from './zine_analytics_client.js'
 
@@ -10,9 +9,7 @@ const imageCache = new Map<string, CachedImage>()
 // Temporary links only live alongside the current document's decoded images.
 const signedUrls = new Map<string, string>()
 
-export function setSignedImageUrls(
-  source: Pick<Data.Zine.Variants['forEditor'], 'assetUrls' | 'signedAssetUrls'>
-) {
+export function setSignedImageUrls(source: SignedAssetSource) {
   signedUrls.clear()
   for (const [hash, signed] of Object.entries(source.signedAssetUrls ?? {})) {
     const path = source.assetUrls[hash]

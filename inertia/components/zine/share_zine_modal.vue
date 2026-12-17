@@ -1,11 +1,12 @@
 <script setup lang="ts">
-import { computed, ref, watch } from 'vue'
+import { computed, onBeforeUnmount, ref, watch } from 'vue'
 import { usePage } from '@inertiajs/vue3'
 import type { Data } from '@generated/data'
 import Icon from '~/components/ui/icon.vue'
 import Modal from '~/components/ui/modal.vue'
 import ZineToggle from '~/components/zine/zine_toggle.vue'
-import { buildJsonHeaders, useCloudZine } from '~/composables/use_cloud_zine'
+import { useCloudZine } from '~/composables/use_cloud_zine'
+import { buildJsonHeaders } from '~/utils/http'
 import { useZineAnalytics } from '~/composables/use_zine_analytics'
 import { useI18n } from '~/composables/use_i18n'
 import { useZineStore } from '~/composables/use_zine_store'
@@ -152,6 +153,12 @@ async function handleUnpublish() {
   }
 }
 
+let copiedTimer: number | null = null
+
+onBeforeUnmount(() => {
+  if (copiedTimer !== null) window.clearTimeout(copiedTimer)
+})
+
 async function copyLink() {
   const publication = cloudPublication.value
   if (!publication?.shareUrl) return
@@ -160,8 +167,10 @@ async function copyLink() {
     trackZineEvent('zine_share_link_copied', { zine_id: publication.zineId })
     copied.value = true
     toast.add({ title: t('zines.share.linkCopied') })
-    window.setTimeout(() => {
+    if (copiedTimer !== null) window.clearTimeout(copiedTimer)
+    copiedTimer = window.setTimeout(() => {
       copied.value = false
+      copiedTimer = null
     }, 2000)
   } catch {
     toast.add({ color: 'error', title: t('zines.share.copyFailed') })

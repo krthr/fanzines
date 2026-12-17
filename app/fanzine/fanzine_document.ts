@@ -2,7 +2,6 @@ import InvalidZinePayloadException from '#exceptions/invalid_zine_payload_except
 import {
   ALLOWED_ASSET_MIME_TYPES,
   MAX_TITLE_LENGTH,
-  MAX_ZINE_ELEMENT_COUNT,
   MAX_ZINE_JSON_BYTES,
   type AllowedAssetMimeType,
 } from '#values/zine_limits'
@@ -13,6 +12,13 @@ import type { ZineAssetRecord, ZineDocumentV1 } from '../../types/fanzine.js'
 const ALLOWED_MIME_SET = new Set<string>(ALLOWED_ASSET_MIME_TYPES)
 
 export default class FanzineDocument {
+  static readonly columnCodec = {
+    consume: (value: unknown): ZineDocumentV1 =>
+      typeof value === 'string' ? (JSON.parse(value) as ZineDocumentV1) : (value as ZineDocumentV1),
+    prepare: (value: unknown): string =>
+      typeof value === 'string' ? value : JSON.stringify(value),
+  }
+
   private constructor(
     private readonly value: ZineDocumentV1,
     private readonly assetIds: readonly string[],
@@ -41,7 +47,7 @@ export default class FanzineDocument {
     }
 
     try {
-      const parsed = ZineDocumentParser.parse(raw, { maxElementCount: MAX_ZINE_ELEMENT_COUNT })
+      const parsed = ZineDocumentParser.parse(raw)
       return new FanzineDocument(
         parsed.document,
         Array.from(parsed.referencedAssetIds).sort(),

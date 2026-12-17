@@ -1,7 +1,11 @@
 import vine from '@vinejs/vine'
 import {
+  ALLOWED_COVER_EXTENSIONS,
+  ALLOWED_OG_EXTENSIONS,
   MAX_AUTHOR_NAME_LENGTH,
+  MAX_COVER_BYTES,
   MAX_DESCRIPTION_LENGTH,
+  MAX_OG_IMAGE_BYTES,
   MAX_TITLE_LENGTH,
 } from '#values/zine_limits'
 
@@ -12,14 +16,14 @@ export const publishZineValidator = vine.create({
   allowDownloadFanzine: vine.boolean().optional(),
   cover: vine
     .file({
-      size: '2mb',
-      extnames: ['webp', 'png'],
+      size: MAX_COVER_BYTES,
+      extnames: ALLOWED_COVER_EXTENSIONS,
     })
     .optional(),
   ogImage: vine
     .file({
-      size: '2mb',
-      extnames: ['png', 'jpg', 'jpeg'],
+      size: MAX_OG_IMAGE_BYTES,
+      extnames: ALLOWED_OG_EXTENSIONS,
     })
     .optional(),
 })

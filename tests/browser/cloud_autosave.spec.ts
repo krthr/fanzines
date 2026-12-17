@@ -1,7 +1,7 @@
 import { test } from '@japa/runner'
 import app from '@adonisjs/core/services/app'
 import testUtils from '@adonisjs/core/services/test_utils'
-import drive from '@adonisjs/drive/services/main'
+import { useFakeDisk } from '#tests/helpers/drive'
 import limiter from '@adonisjs/limiter/services/main'
 import { UserFactory } from '#database/factories/user_factory'
 import {
@@ -128,8 +128,7 @@ test.group('Cloud autosave recovery', (group) => {
   })
 
   test('protects typed text before the canvas editor loses focus', async (ctx) => {
-    // @ts-ignore
-    using fakeDisk = drive.fake('fs')
+    useFakeDisk()
     const { page, status, editorPath } = await openSavedDraft(ctx)
     await page.getByRole('button', { name: 'Text', exact: true }).click()
     const text = page.getByLabel('Edit the zine text', { exact: true })
@@ -198,8 +197,7 @@ test.group('Cloud autosave recovery', (group) => {
   })
 
   test('saves a dropped HEIC as a JPEG and restores the photo from the cloud', async (ctx) => {
-    // @ts-ignore -- the fake is scoped to this test.
-    using fakeDisk = drive.fake('fs')
+    useFakeDisk()
     const { page, status } = await openSavedDraft(ctx)
     const uploaded = page.waitForResponse('**/zine-assets')
     await page
@@ -217,8 +215,7 @@ test.group('Cloud autosave recovery', (group) => {
   })
 
   test('finishes saving when a queued local image is deleted during upload', async (ctx) => {
-    // @ts-ignore
-    using fakeDisk = drive.fake('fs')
+    useFakeDisk()
     const { page, status } = await openSavedDraft(ctx)
     const release = Promise.withResolvers<void>()
     const started = Promise.withResolvers<void>()
@@ -281,8 +278,7 @@ test.group('Cloud autosave recovery', (group) => {
     route,
     browserContext,
   }) => {
-    // @ts-ignore
-    using fakeDisk = drive.fake('fs')
+    useFakeDisk()
     const user = await UserFactory.create()
     await seedDraftZinesForUser(user, 1)
     await browserContext.loginAs(user)
@@ -320,8 +316,7 @@ test.group('Cloud autosave recovery', (group) => {
   })
 
   test('does not replay a failed sign-in draft after retry succeeds', async ({ visit, route }) => {
-    // @ts-ignore
-    using fakeDisk = drive.fake('fs')
+    useFakeDisk()
     useFakeGoogleOAuth()
     const page = await visit(route('localized.editor', { locale: 'en' }))
     await page.setViewportSize({ width: 1280, height: 800 })
@@ -458,8 +453,7 @@ test.group('Cloud autosave recovery', (group) => {
     browserContext,
     assert,
   }) => {
-    // @ts-ignore
-    using fakeDisk = drive.fake('fs')
+    useFakeDisk()
     const { events, received } = await captureBrowserAnalytics(browserContext)
     const user = await UserFactory.create()
     await seedDraftZinesForUser(user, 1)

@@ -98,3 +98,28 @@ const { t } = useI18n()
     </table>
   </AdminDirectory>
 </template>
+
+<style scoped>
+.user-directory th:first-child {
+  width: 29%;
+}
+.user-directory th:nth-child(2) {
+  width: 9%;
+}
+.user-directory th:nth-child(5) {
+  width: 18%;
+}
+.user-directory th:last-child {
+  width: 20%;
+}
+
+@media (max-width: 760px) {
+  .user-directory td:first-child,
+  .user-directory .user-quota {
+    grid-column: 1 / -1;
+  }
+  .user-directory td:last-child {
+    grid-row: 2 / 4;
+  }
+}
+</style>

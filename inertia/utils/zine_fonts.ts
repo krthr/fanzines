@@ -1,52 +1,10 @@
-import {
-  FONT_OPTIONS,
-  type FontOption,
-  type TextElement,
-  type ZineElement,
-  type ZineElementDraft,
-} from '../types/zine.js'
+import type { TextElement, ZineElement, ZineElementDraft } from '../types/zine.js'
 
 export const FONT_CATEGORIES = ['display', 'serif', 'mono', 'handwritten', 'sans'] as const
 
 export type FontCategory = (typeof FONT_CATEGORIES)[number]
 
-export type ZineFontMeta = {
-  family: FontOption
-  category: FontCategory
-  isWebFont: boolean
-  fallback: string
-}
-
-export type ZineFontGroup = {
-  category: FontCategory
-  fonts: readonly ZineFontMeta[]
-}
-
-export const DEFAULT_TEXT_FONT: FontOption = 'Outfit'
-export const FONT_LOAD_TIMEOUT_MS = 2500
-
-export const HOME_PREVIEW_FONTS_STYLESHEET_HREF =
-  'https://fonts.googleapis.com/css2?family=Anton&family=Instrument+Serif&display=swap'
-
-export const EDITOR_FONTS_STYLESHEET_HREF =
-  'https://fonts.googleapis.com/css2?family=Anton&family=Archivo:ital,wght@0,400;0,700;1,400&family=Archivo+Black&family=Bangers&family=Bricolage+Grotesque:wght@400;700&family=Caveat:wght@400;700&family=Coming+Soon&family=EB+Garamond:ital,wght@0,400;0,700;1,400&family=Henny+Penny&family=IBM+Plex+Mono:ital,wght@0,400;0,700;1,400&family=Instrument+Sans:ital,wght@0,400;0,700;1,400&family=Instrument+Serif:ital@0;1&family=Mountains+of+Christmas:wght@400;700&family=Newsreader:ital,wght@0,400;0,700;1,400&family=Outfit:wght@400;700&family=Permanent+Marker&family=Playfair+Display:ital,wght@0,400;0,700;1,400&family=Space+Grotesk:wght@400;700&family=Special+Elite&family=Syne:wght@400;700&family=Syne+Mono&family=Work+Sans:ital,wght@0,400;0,700;1,400&display=swap'
-
-export function ensureFontStylesheet(href: string, key: string): void {
-  if (typeof document === 'undefined' || !document.head) return
-  if (document.head.querySelector(`link[data-zine-fonts="${key}"]`)) return
-
-  const link = document.createElement('link')
-  link.rel = 'stylesheet'
-  link.href = href
-  link.dataset.zineFonts = key
-  link.addEventListener('error', () => link.remove(), { once: true })
-
-  // Insert before local stylesheets so self-hosted @font-face rules win for Latin UI text.
-  const firstSheet = document.head.querySelector('link[rel="stylesheet"], style')
-  document.head.insertBefore(link, firstSheet)
-}
-
-const FONT_DEFINITIONS: ReadonlyArray<[FontOption, FontCategory, boolean, string]> = [
+const FONT_DEFINITIONS = [
   ['Anton', 'display', true, "Impact, 'Arial Narrow Bold', sans-serif"],
   ['Archivo Black', 'display', true, "'Arial Black', Impact, sans-serif"],
   ['Syne', 'display', true, 'Arial, sans-serif'],
@@ -73,7 +31,47 @@ const FONT_DEFINITIONS: ReadonlyArray<[FontOption, FontCategory, boolean, string
   ['Work Sans', 'sans', true, 'Arial, sans-serif'],
   ['Archivo', 'sans', true, 'Arial, sans-serif'],
   ['Arial', 'sans', false, 'Helvetica, sans-serif'],
-]
+] as const satisfies ReadonlyArray<readonly [string, FontCategory, boolean, string]>
+
+export type FontOption = (typeof FONT_DEFINITIONS)[number][0]
+
+export const FONT_OPTIONS = FONT_DEFINITIONS.map(([family]) => family) as readonly FontOption[]
+
+export type ZineFontMeta = {
+  family: FontOption
+  category: FontCategory
+  isWebFont: boolean
+  fallback: string
+}
+
+export type ZineFontGroup = {
+  category: FontCategory
+  fonts: readonly ZineFontMeta[]
+}
+
+export const DEFAULT_TEXT_FONT: FontOption = 'Outfit'
+const FONT_LOAD_TIMEOUT_MS = 2500
+
+export const HOME_PREVIEW_FONTS_STYLESHEET_HREF =
+  'https://fonts.googleapis.com/css2?family=Anton&family=Instrument+Serif&display=swap'
+
+export const EDITOR_FONTS_STYLESHEET_HREF =
+  'https://fonts.googleapis.com/css2?family=Anton&family=Archivo:ital,wght@0,400;0,700;1,400&family=Archivo+Black&family=Bangers&family=Bricolage+Grotesque:wght@400;700&family=Caveat:wght@400;700&family=Coming+Soon&family=EB+Garamond:ital,wght@0,400;0,700;1,400&family=Henny+Penny&family=IBM+Plex+Mono:ital,wght@0,400;0,700;1,400&family=Instrument+Sans:ital,wght@0,400;0,700;1,400&family=Instrument+Serif:ital@0;1&family=Mountains+of+Christmas:wght@400;700&family=Newsreader:ital,wght@0,400;0,700;1,400&family=Outfit:wght@400;700&family=Permanent+Marker&family=Playfair+Display:ital,wght@0,400;0,700;1,400&family=Space+Grotesk:wght@400;700&family=Special+Elite&family=Syne:wght@400;700&family=Syne+Mono&family=Work+Sans:ital,wght@0,400;0,700;1,400&display=swap'
+
+export function ensureFontStylesheet(href: string, key: string): void {
+  if (typeof document === 'undefined' || !document.head) return
+  if (document.head.querySelector(`link[data-zine-fonts="${key}"]`)) return
+
+  const link = document.createElement('link')
+  link.rel = 'stylesheet'
+  link.href = href
+  link.dataset.zineFonts = key
+  link.addEventListener('error', () => link.remove(), { once: true })
+
+  // Insert before local stylesheets so self-hosted @font-face rules win for Latin UI text.
+  const firstSheet = document.head.querySelector('link[rel="stylesheet"], style')
+  document.head.insertBefore(link, firstSheet)
+}
 
 export const ZINE_FONTS = Object.fromEntries(
   FONT_DEFINITIONS.map(([family, category, webFont, fallback]) => [

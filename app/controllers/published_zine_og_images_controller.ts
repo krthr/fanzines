@@ -20,9 +20,7 @@ export default class PublishedZineOgImagesController {
 
     const image = new ZineImage(publication.ogImageKey)
     const versionMatch = String(request.input('v', '')) === image.cacheToken()
-    response.header('X-Content-Type-Options', 'nosniff')
-    response.header('Cross-Origin-Resource-Policy', 'cross-origin')
-    return image.serve(
+    return image.servePublishedCover(
       response,
       versionMatch
         ? 'public, max-age=31536000, immutable'

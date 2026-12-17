@@ -32,10 +32,11 @@ export default class ZinePublishingService {
     const uploaded: ZineImage[] = []
     const upload = async (prefix: 'cover' | 'og', payload?: ImagePayload) => {
       if (!payload) return null
-      const key = `zine-published/${publicId}/${prefix}-v${zine.version}-${string.random(6)}.${payload.extension()}`
-      const image = await new ZineImage(key, payload.mimeType()).store(payload)
+      const image = await ZineImage.forPublished(publicId, prefix, zine.version, payload).store(
+        payload
+      )
       uploaded.push(image)
-      return key
+      return image.key
     }
 
     let uploadedCoverKey: string | null

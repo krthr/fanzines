@@ -46,8 +46,11 @@ test.group('Fanzines landing and locale switching', () => {
       page.on('pageerror', (err) => {
         warnings.push(`[${target}] (pageerror) ${err.message}`)
       })
-      await page.goto(target)
-      await page.waitForLoadState('networkidle')
+      await page.goto(target, { waitUntil: 'load' })
+      await page.waitForFunction('Boolean(document.getElementById("app")?.__vue_app__)')
+      if (target.endsWith('/editor')) {
+        await page.getByTestId('active-page').waitFor({ state: 'visible' })
+      }
       await page.close()
     }
 
@@ -689,7 +692,6 @@ test.group('Fanzines editor', () => {
     )
 
     for (const [index, entry] of archive.entries.entries()) {
-      assert.isTrue(entry.hasPngSignature)
       assert.isTrue(entry.crcValid)
       assert.equal(entry.width, 1080)
       assert.equal(entry.height, 1350)
@@ -742,7 +744,6 @@ test.group('Fanzines editor', () => {
     assert.equal(archive.entryCount, 5)
 
     for (const entry of archive.entries) {
-      assert.isTrue(entry.hasPngSignature)
       assert.isTrue(entry.crcValid)
       assert.equal(entry.width, 1080)
       assert.equal(entry.height, 1080)

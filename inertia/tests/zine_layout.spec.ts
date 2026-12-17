@@ -23,23 +23,26 @@ import {
 
 test.group('zineLayout', () => {
   test('defines an 8-panel A4 landscape grid matching the physical fold', ({ assert }) => {
-    assert.closeTo(PANEL_W_MM, A4_W_MM / 4, 1e-6)
-    assert.closeTo(PANEL_H_MM, A4_H_MM / 2, 1e-6)
-    assert.closeTo(PAGE_H / PAGE_W, PANEL_H_MM / PANEL_W_MM, 1e-6)
+    assert.equal(A4_W_MM, 297)
+    assert.equal(A4_H_MM, 210)
+    assert.closeTo(PANEL_W_MM, 74.25, 1e-6)
+    assert.closeTo(PANEL_H_MM, 105, 1e-6)
+    assert.closeTo(PAGE_H / PAGE_W, 105 / 74.25, 1e-6)
 
-    assert.lengthOf(IMPOSED_PAGE_IDS, PAGE_IDS.length)
+    assert.lengthOf(IMPOSED_PAGE_IDS, 8)
     assert.deepEqual(new Set(IMPOSED_PAGE_IDS), new Set(PAGE_IDS))
 
-    assert.deepEqual(IMPOSITION_SLOTS, {
-      'p6': { col: 0, row: 0, rotation: 180 },
-      'p5': { col: 1, row: 0, rotation: 180 },
-      'p4': { col: 2, row: 0, rotation: 180 },
-      'p3': { col: 3, row: 0, rotation: 180 },
-      'back-cover': { col: 0, row: 1, rotation: 0 },
-      'front-cover': { col: 1, row: 1, rotation: 0 },
-      'p1': { col: 2, row: 1, rotation: 0 },
-      'p2': { col: 3, row: 1, rotation: 0 },
-    })
+    // Top row is printed upside down in reverse order (p6..p3); bottom row is upright (back, cover, p1, p2).
+    const topRow = IMPOSED_PAGE_IDS.filter((id) => IMPOSITION_SLOTS[id].row === 0).sort(
+      (a, b) => IMPOSITION_SLOTS[a].col - IMPOSITION_SLOTS[b].col
+    )
+    const bottomRow = IMPOSED_PAGE_IDS.filter((id) => IMPOSITION_SLOTS[id].row === 1).sort(
+      (a, b) => IMPOSITION_SLOTS[a].col - IMPOSITION_SLOTS[b].col
+    )
+    assert.deepEqual(topRow, ['p6', 'p5', 'p4', 'p3'])
+    assert.deepEqual(bottomRow, ['back-cover', 'front-cover', 'p1', 'p2'])
+    for (const id of topRow) assert.equal(IMPOSITION_SLOTS[id].rotation, 180)
+    for (const id of bottomRow) assert.equal(IMPOSITION_SLOTS[id].rotation, 0)
   })
 
   test('maps every panel onto its exact A4 grid cell without gaps or overlap', ({ assert }) => {
@@ -49,15 +52,15 @@ test.group('zineLayout', () => {
       const bounds = getRotatedBounds({
         x: transform.x,
         y: transform.y,
-        width: PANEL_W_MM,
-        height: PANEL_H_MM,
+        width: 74.25,
+        height: 105,
         rotation: transform.rotation,
       })
 
-      assert.closeTo(bounds.left, slot.col * PANEL_W_MM, 1e-8)
-      assert.closeTo(bounds.right, (slot.col + 1) * PANEL_W_MM, 1e-8)
-      assert.closeTo(bounds.top, slot.row * PANEL_H_MM, 1e-8)
-      assert.closeTo(bounds.bottom, (slot.row + 1) * PANEL_H_MM, 1e-8)
+      assert.closeTo(bounds.left, slot.col * 74.25, 1e-8)
+      assert.closeTo(bounds.right, (slot.col + 1) * 74.25, 1e-8)
+      assert.closeTo(bounds.top, slot.row * 105, 1e-8)
+      assert.closeTo(bounds.bottom, (slot.row + 1) * 105, 1e-8)
     }
   })
 
@@ -88,11 +91,14 @@ test.group('zineLayout', () => {
     assert.equal(clampToPage(Number.NaN, 1000), 0)
   })
 
-  test('round-trips between page units, millimetres, and typographic points', ({ assert }) => {
-    assert.closeTo(unitsToMm(PAGE_W), PANEL_W_MM, 1e-10)
-    assert.closeTo(unitsToMm(PAGE_H), PANEL_H_MM, 1e-10)
+  test('converts consistently between page units, millimetres, and typographic points', ({
+    assert,
+  }) => {
+    assert.closeTo(unitsToMm(PAGE_W), 74.25, 1e-10)
+    assert.closeTo(unitsToMm(PAGE_H), 105, 1e-10)
+    assert.closeTo(mmToUnits(74.25), PAGE_W, 1e-10)
+    assert.closeTo(mmToUnits(25.4), ptToUnits(72), 1e-10)
     assert.closeTo(unitsToPt(mmToUnits(25.4)), 72, 1e-10)
-    assert.closeTo(unitsToPt(ptToUnits(26)), 26, 1e-10)
   })
 
   test('maps reading spreads, facing pages, and page sides', ({ assert }) => {

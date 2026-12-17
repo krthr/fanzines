@@ -1,7 +1,7 @@
 import { test } from '@japa/runner'
 import app from '@adonisjs/core/services/app'
 import testUtils from '@adonisjs/core/services/test_utils'
-import drive from '@adonisjs/drive/services/main'
+import { useFakeDisk } from '#tests/helpers/drive'
 import limiter from '@adonisjs/limiter/services/main'
 import { useFakeGoogleOAuth } from '#tests/helpers/fake_google_oauth'
 import { seedDraftZinesForUser } from '#tests/helpers/entitlement_fixtures'
@@ -153,8 +153,7 @@ test.group('Local draft recovery', (group) => {
     visit,
     route,
   }) => {
-    // @ts-expect-error The binding disposes the fake disk at the end of the test.
-    using fakeDisk = drive.fake('fs')
+    useFakeDisk()
     useFakeGoogleOAuth()
     const page = await visit(route('localized.sessions.create', { locale: 'en' }))
     await page.setViewportSize({ width: 1440, height: 900 })
@@ -214,8 +213,7 @@ test.group('Local draft recovery', (group) => {
     route,
     assert,
   }) => {
-    // @ts-expect-error The binding disposes the fake disk at the end of the test.
-    using fakeDisk = drive.fake('fs')
+    useFakeDisk()
     useFakeGoogleOAuth()
     const page = await visit(`${route('localized.editor', { locale: 'en' })}?template=photo-zine`)
     await page.setViewportSize({ width: 1440, height: 900 })

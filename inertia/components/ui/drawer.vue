@@ -32,7 +32,7 @@ const { id } = useDialog(open, contentRef)
         <div class="ui-drawer-handle" aria-hidden="true" />
         <h2 :id="`${id}-title`" class="sr-only">{{ title }}</h2>
         <p v-if="description" :id="`${id}-desc`" class="sr-only">{{ description }}</p>
-        <div class="ui-drawer-body ed-scroll">
+        <div class="ui-drawer-body">
           <slot />
         </div>
       </div>
@@ -76,5 +76,7 @@ const { id } = useDialog(open, contentRef)
 .ui-drawer-body {
   overflow-y: auto;
   padding: 12px 16px 24px;
+  scrollbar-width: thin;
+  scrollbar-color: rgb(21 23 22 / 22%) transparent;
 }
 </style>

@@ -1,6 +1,6 @@
 import type { AllowedAssetMimeType } from '../../types/fanzine.js'
 
-export const ALLOWED_ASSET_MIME_TYPES: readonly AllowedAssetMimeType[] = [
+export const ALLOWED_ASSET_MIME_TYPES = [
   'image/png',
   'image/jpeg',
   'image/webp',
@@ -24,6 +24,8 @@ export const ASSET_EXT_TO_MIME: Record<string, AllowedAssetMimeType> = {
   gif: 'image/gif',
   avif: 'image/avif',
 }
+
+export const ALLOWED_ASSET_EXTENSIONS = Object.keys(ASSET_EXT_TO_MIME)
 
 // Sniffs binary magic bytes so MIME type never trusts filenames or HTTP headers.
 export class ImageMimeSniffer {

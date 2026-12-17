@@ -12,6 +12,7 @@ import LifetimeUpgradeTerms from '~/components/lifetime_upgrade_terms.vue'
 import Icon from '~/components/ui/icon.vue'
 import { useZineAnalytics } from '~/composables/use_zine_analytics'
 import { useI18n } from '~/composables/use_i18n'
+import { useLocalizedRoute } from '~/composables/use_localized_route'
 
 defineOptions({ layout: FanzinesLayout })
 
@@ -30,7 +31,8 @@ const FAQ_KEYS = [
   'openSource',
 ] as const
 
-const { t, locale, currentLocale } = useI18n()
+const { t } = useI18n()
+const { localizedVisit } = useLocalizedRoute()
 const router = useRouter()
 const { trackZineEvent } = useZineAnalytics('pro')
 
@@ -53,7 +55,6 @@ const annualStatus = computed(() => {
     { date: plan.currentPeriodEnd.formatted }
   )
 })
-const isDefaultLocale = computed(() => currentLocale.value?.isDefault ?? true)
 const pendingAction = ref<'annual' | 'once' | 'portal' | null>(null)
 const page = usePage()
 const selectedPlan = computed(() =>
@@ -81,14 +82,8 @@ function startCheckout(plan: 'annual' | 'once') {
   if (pendingAction.value !== null) return
   trackZineEvent('pro_plan_selected', { plan })
   pendingAction.value = plan
-  const target = isDefaultLocale.value
-    ? { route: 'billing_checkouts.store' as const }
-    : {
-        route: 'localized.billing_checkouts.store' as const,
-        routeParams: { locale: locale.value },
-      }
   router.post(
-    target,
+    localizedVisit('billing_checkouts.store'),
     { plan, expectedPrice: props.prices[plan].raw },
     {
       preserveScroll: true,
@@ -102,14 +97,8 @@ function startCheckout(plan: 'annual' | 'once') {
 function openBillingPortal() {
   if (pendingAction.value !== null) return
   pendingAction.value = 'portal'
-  const target = isDefaultLocale.value
-    ? { route: 'billing_portal_sessions.store' as const }
-    : {
-        route: 'localized.billing_portal_sessions.store' as const,
-        routeParams: { locale: locale.value },
-      }
   router.post(
-    target,
+    localizedVisit('billing_portal_sessions.store'),
     {},
     {
       preserveScroll: true,
@@ -189,7 +178,6 @@ const upgradeLabel = computed(() =>
       <section class="pro-plans-band">
         <div class="band-inner">
           <div v-if="!isProLifetime" class="plans-grid" :class="{ 'is-upgrade': isPro }">
-            <!-- Free -->
             <article v-if="!isPro" class="plan-card" data-testid="plan-card-free">
               <div class="plan-card-top">
                 <h2 class="plan-name">{{ t('pro.tiers.free.name') }}</h2>
@@ -210,7 +198,6 @@ const upgradeLabel = computed(() =>
               </div>
             </article>
 
-            <!-- Pro Annual -->
             <article
               v-if="!isPro"
               ref="annualCard"
@@ -262,7 +249,6 @@ const upgradeLabel = computed(() =>
               </div>
             </article>
 
-            <!-- Pro Once (Lifetime) -->
             <article
               ref="onceCard"
               class="plan-card is-featured"
@@ -344,7 +330,6 @@ const upgradeLabel = computed(() =>
         </div>
       </section>
 
-      <!-- Zero lock-in promise -->
       <section class="pro-promise-band" aria-labelledby="pro-promise-title">
         <div class="band-inner">
           <div class="promise-head">
@@ -365,7 +350,6 @@ const upgradeLabel = computed(() =>
         </div>
       </section>
 
-      <!-- FAQ -->
       <section class="pro-faq-band" aria-labelledby="pro-faq-title">
         <div class="band-inner faq-grid">
           <div class="faq-intro">

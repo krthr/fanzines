@@ -1,11 +1,10 @@
 import app from '@adonisjs/core/services/app'
 import logger from '@adonisjs/core/services/logger'
 import type { HttpContext } from '@adonisjs/core/http'
-import i18nManager from '@adonisjs/i18n/services/main'
-import { urlFor } from '@adonisjs/core/services/url_builder'
+import RequestLocale from '#http/request_locale'
 import User from '#models/user'
 import { redirectSocialAuthValidator } from '#validators/social_auth'
-import { DEFAULT_LOCALE, LOCALE_BY_CODE, type AppLocale } from '#values/locales'
+import type { AppLocale } from '#values/locales'
 import type { SocialProvider } from '#values/social_providers'
 import type { CheckoutPlanChoice } from '../../types/billing.js'
 
@@ -15,35 +14,22 @@ export default class SocialAuthController {
     // A new sign-in replaces any abandoned Google round-trip.
     session.forget('auth_pro_intent')
     session.forget('auth_editor_intent')
-    const locale: AppLocale =
-      i18n.locale in LOCALE_BY_CODE ? (i18n.locale as AppLocale) : DEFAULT_LOCALE
+    const locale = new RequestLocale(i18n.locale)
 
     if (auth.user) {
-      const target =
-        locale === DEFAULT_LOCALE
-          ? (['home', {}] as const)
-          : (['localized.home', { locale }] as const)
-      return response
-        .redirect()
-        .withQs(false)
-        .toRoute(...target)
+      return locale.redirect(response, 'home', { forwardQs: false })
     }
 
     const payload = await request.validateUsing(redirectSocialAuthValidator)
-    const targetLocale: AppLocale =
-      payload.locale && payload.locale in LOCALE_BY_CODE ? payload.locale : locale
-    const localizedUrl = (name: 'editor' | 'zines.index') =>
-      targetLocale === DEFAULT_LOCALE
-        ? urlFor(name)
-        : urlFor(`localized.${name}`, { locale: targetLocale })
+    const targetLocale = RequestLocale.fromOptional(payload.locale) ?? locale
 
     if (payload.next === 'editor' || payload.next === 'zines') {
       if (payload.next === 'editor') session.put('auth_editor_intent', true)
-      session.put('auth_locale', targetLocale)
-      session.setIntendedUrl(localizedUrl(payload.next === 'editor' ? 'editor' : 'zines.index'))
+      session.put('auth_locale', targetLocale.code)
+      session.setIntendedUrl(targetLocale.url(payload.next === 'editor' ? 'editor' : 'zines.index'))
     } else if (payload.plan) {
       session.clearIntendedUrl()
-      session.put('auth_pro_intent', { plan: payload.plan, locale: targetLocale })
+      session.put('auth_pro_intent', { plan: payload.plan, locale: targetLocale.code })
     }
 
     const provider = params.provider as SocialProvider
@@ -59,31 +45,18 @@ export default class SocialAuthController {
     // Login and signup pages in other tabs can change the default auth locale.
     const fallbackLocale = session.pull('auth_locale')
     const storedLocale = proIntent?.locale ?? fallbackLocale
-    const authLocale: AppLocale =
-      typeof storedLocale === 'string' && storedLocale in LOCALE_BY_CODE
-        ? (storedLocale as AppLocale)
-        : DEFAULT_LOCALE
-    const activeI18n = i18nManager.locale(authLocale)
+    const authLocale = new RequestLocale(typeof storedLocale === 'string' ? storedLocale : null)
+    const activeI18n = authLocale.i18n()
 
-    const routeFor = (name: 'sessions.create' | 'home' | 'pro_pages.show') =>
-      authLocale === DEFAULT_LOCALE
-        ? ([name, {}] as const)
-        : ([`localized.${name}`, { locale: authLocale }] as const)
     const failLogin = (errorKey: string) => {
       session.forget('redirect.previousUrl')
       session.flash('error', activeI18n.t(errorKey))
-      return response
-        .redirect()
-        .withQs(false)
-        .toRoute(...routeFor('sessions.create'))
+      return authLocale.redirect(response, 'sessions.create', { forwardQs: false })
     }
 
     if (auth.user) {
       session.forget('redirect.previousUrl')
-      return response
-        .redirect()
-        .withQs(false)
-        .toRoute(...routeFor('home'))
+      return authLocale.redirect(response, 'home', { forwardQs: false })
     }
 
     const social = ally.use(provider)
@@ -139,22 +112,15 @@ export default class SocialAuthController {
     posthog?.capture({
       distinctId: String(result.user.id),
       event: result.status === 'signup' ? 'user_signed_up' : 'user_logged_in',
-      properties: { app: 'fanzines', surface: 'server', provider, locale: authLocale },
+      properties: { app: 'fanzines', surface: 'server', provider, locale: authLocale.code },
       options: { process_person_profile: true },
     })
 
     if (proIntent) {
       session.flash('selectedProPlan', proIntent.plan)
-      return response
-        .redirect()
-        .withQs(false)
-        .toRoute(...routeFor('pro_pages.show'))
+      return authLocale.redirect(response, 'pro_pages.show', { forwardQs: false })
     }
 
-    const homeUrl =
-      authLocale === DEFAULT_LOCALE
-        ? urlFor('home')
-        : urlFor('localized.home', { locale: authLocale })
-    return response.redirect().withQs(false).toIntended(homeUrl)
+    return response.redirect().withQs(false).toIntended(authLocale.url('home'))
   }
 }

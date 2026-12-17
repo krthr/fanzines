@@ -16,6 +16,7 @@ import {
   type ZineDocumentMeta,
   type ZineElement,
   type ZineElementDraft,
+  type ZineSnapshot,
   type ZineState,
 } from '../types/zine.js'
 import type { HydratedZineDocument } from '../types/fanzine_file.js'
@@ -28,25 +29,20 @@ import {
   rewriteCachedImageUrls,
 } from '../utils/zine_image_cache.js'
 import { rewriteElementsImageSrcs } from '../utils/cloud_asset_urls.js'
-import { PAGE_H, PAGE_W, getPageElements, mapPages } from '../utils/zine_layout.js'
+import {
+  MAX_IMAGE_LONG_EDGE,
+  PAGE_H,
+  PAGE_W,
+  getPageElements,
+  mapPages,
+} from '../utils/zine_layout.js'
 import { DEFAULT_STROKE_WIDTH, createShapeDraft, hasPaint } from '../utils/zine_shapes.js'
 
 const MAX_WARN_SIZE = 8 * 1024 * 1024
-const MAX_IMAGE_LONG_EDGE = 2400
 
 export type ShapeImageFillResult =
   | { ok: true; largeFile: boolean }
   | { ok: false; reason: 'browser-only' | 'not-image' | 'load-error' | 'not-found' | 'superseded' }
-
-export type ZineSnapshot = {
-  elements: Record<string, ZineElement>
-  pageElementIds: Record<PageId, string[]>
-  pageStyles: Record<PageId, PageStyle>
-  selectedPageId: PageId
-  exportGuides: boolean
-  exportSafeMargins: boolean
-  documentMeta: ZineDocumentMeta
-}
 
 const cloneElement = (element: ZineElement): ZineElement =>
   isFillableShapeElement(element) && element.fillImage

@@ -8,18 +8,16 @@ import type {
   FakePostHogContext,
 } from '#tests/helpers/types'
 
-export class FakePostHog {
+class FakePostHog {
   #storage = new AsyncLocalStorage<FakePostHogContext>()
   events: CapturedPostHogEvent[] = []
   exceptions: CapturedPostHogException[] = []
-  contexts: FakePostHogContext[] = []
 
   get currentContext() {
     return this.#storage.getStore()
   }
 
   withContext<T>(data: FakePostHogContext, fn: () => T): T {
-    this.contexts.push(data)
     return this.#storage.run(data, fn)
   }
 
@@ -58,10 +56,6 @@ export class FakePostHog {
   }
 }
 
-/**
- * Swaps the external PostHog server SDK binding with an in-memory fake for
- * the active test and restores the container binding on cleanup.
- */
 export function useFakePostHog() {
   const test = getActiveTest()
   if (!test) {

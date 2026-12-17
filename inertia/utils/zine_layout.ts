@@ -1,3 +1,9 @@
+import {
+  ZINE_A4_H_MM,
+  ZINE_A4_W_MM,
+  ZINE_PAGE_H,
+  ZINE_PAGE_W,
+} from '../../shared/fanzine/document.js'
 import { PAGE_IDS, type PageId, type ZineElement, type ZineState } from '../types/zine.js'
 
 export function mapPages<T>(build: (pageId: PageId) => T): Record<PageId, T> {
@@ -10,26 +16,27 @@ export function getPageElements(state: ZineState, pageId: PageId): ZineElement[]
     .filter((element): element is ZineElement => Boolean(element))
 }
 
-export const A4_W_MM = 297
-export const A4_H_MM = 210
+export const A4_W_MM = ZINE_A4_W_MM
+export const A4_H_MM = ZINE_A4_H_MM
 
 export const PANEL_W_MM = A4_W_MM / 4
 export const PANEL_H_MM = A4_H_MM / 2
 
-export const PAGE_W = 1000
-export const PAGE_H = PAGE_W * (PANEL_H_MM / PANEL_W_MM)
+export const PAGE_W = ZINE_PAGE_W
+export const PAGE_H = ZINE_PAGE_H
 
 // The store works in page units (PAGE_W = 1000). Everything shown to the user is in mm,
 // and type sizes in points.
-export const MM_PER_UNIT = PANEL_W_MM / PAGE_W
-export const PT_PER_UNIT = MM_PER_UNIT * (72 / 25.4)
+const MM_PER_UNIT = PANEL_W_MM / PAGE_W
+const PT_PER_UNIT = MM_PER_UNIT * (72 / 25.4)
 
 export const SAFE_MARGIN_MM = 5
 export const SAFE_MARGIN = SAFE_MARGIN_MM / MM_PER_UNIT
 
 export const PX_PER_MM = 96 / 25.4
-export const EXPORT_DPI = 300
+const EXPORT_DPI = 300
 export const EXPORT_PIXEL_RATIO = EXPORT_DPI / 96
+export const MAX_IMAGE_LONG_EDGE = 2400
 
 export type DigitalPdfLayout = 'pages' | 'spreads'
 export type SocialCarouselAspect = '4:5' | '1:1' | '9:16'

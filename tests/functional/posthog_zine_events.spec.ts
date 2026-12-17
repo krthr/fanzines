@@ -1,7 +1,7 @@
 import { test } from '@japa/runner'
 import testUtils from '@adonisjs/core/services/test_utils'
 import { urlFor } from '@adonisjs/core/services/url_builder'
-import drive from '@adonisjs/drive/services/main'
+import { useFakeDisk } from '#tests/helpers/drive'
 import limiter from '@adonisjs/limiter/services/main'
 import ZinePublication from '#models/zine_publication'
 import { ZinePublicationStatus } from '#values/zine_publication_status'
@@ -24,8 +24,7 @@ test.group('PostHog zine and publishing server events', (group) => {
   test('captures zine_cloud_created with bounded non-PII metadata when creating a cloud zine', async ({
     assert,
   }) => {
-    using fakeDisk = drive.fake('fs')
-    assert.exists(fakeDisk)
+    useFakeDisk()
     const fakePostHog = useFakePostHog()
     const { user, headers } = await signInTestUser(baseOrigin, 'create@example.com')
     fakePostHog.events = []
@@ -61,8 +60,7 @@ test.group('PostHog zine and publishing server events', (group) => {
   })
 
   test('does not capture a PostHog event on autosave zine updates', async ({ assert }) => {
-    using fakeDisk = drive.fake('fs')
-    assert.exists(fakeDisk)
+    useFakeDisk()
     const fakePostHog = useFakePostHog()
     const { user, headers } = await signInTestUser(baseOrigin, 'update@example.com')
     const zine = await createDraftZineForUser(user, 'Draft One')
@@ -84,8 +82,7 @@ test.group('PostHog zine and publishing server events', (group) => {
   test('captures zine_cloud_deleted with was_published true for a live published zine', async ({
     assert,
   }) => {
-    using fakeDisk = drive.fake('fs')
-    assert.exists(fakeDisk)
+    useFakeDisk()
     const fakePostHog = useFakePostHog()
     const { user, headers } = await signInTestUser(baseOrigin, 'delete-published@example.com')
 
@@ -116,8 +113,7 @@ test.group('PostHog zine and publishing server events', (group) => {
   test('captures zine_cloud_deleted with was_published false for an already-unpublished zine', async ({
     assert,
   }) => {
-    using fakeDisk = drive.fake('fs')
-    assert.exists(fakeDisk)
+    useFakeDisk()
     const fakePostHog = useFakePostHog()
     const { user, headers } = await signInTestUser(baseOrigin, 'delete-unpublished@example.com')
 
@@ -144,8 +140,7 @@ test.group('PostHog zine and publishing server events', (group) => {
   test('captures zine_cloud_asset_uploaded once for a new asset and skips deduplicated re-uploads', async ({
     assert,
   }) => {
-    using fakeDisk = drive.fake('fs')
-    assert.exists(fakeDisk)
+    useFakeDisk()
     const fakePostHog = useFakePostHog()
     const { user, headers } = await signInTestUser(baseOrigin, 'asset@example.com')
     fakePostHog.events = []
@@ -183,8 +178,7 @@ test.group('PostHog zine and publishing server events', (group) => {
   })
 
   test('captures zine_published when publishing a zine', async ({ assert }) => {
-    using fakeDisk = drive.fake('fs')
-    assert.exists(fakeDisk)
+    useFakeDisk()
     const fakePostHog = useFakePostHog()
     const { user, headers } = await signInTestUser(baseOrigin, 'publish@example.com')
     const zine = await createDraftZineForUser(user, 'Public Zine')
@@ -217,8 +211,7 @@ test.group('PostHog zine and publishing server events', (group) => {
   })
 
   test('captures zine_unpublished when unpublishing a live publication', async ({ assert }) => {
-    using fakeDisk = drive.fake('fs')
-    assert.exists(fakeDisk)
+    useFakeDisk()
     const fakePostHog = useFakePostHog()
     const { user, headers } = await signInTestUser(baseOrigin, 'unpublish@example.com')
 
@@ -247,8 +240,7 @@ test.group('PostHog zine and publishing server events', (group) => {
   test('skips zine_unpublished when deleting an already-unpublished publication', async ({
     assert,
   }) => {
-    using fakeDisk = drive.fake('fs')
-    assert.exists(fakeDisk)
+    useFakeDisk()
     const fakePostHog = useFakePostHog()
     const { user, headers } = await signInTestUser(baseOrigin, 'already-unpublished@example.com')
 
@@ -270,8 +262,7 @@ test.group('PostHog zine and publishing server events', (group) => {
   })
 
   test('skips zine_unpublished when deleting a taken-down publication', async ({ assert }) => {
-    using fakeDisk = drive.fake('fs')
-    assert.exists(fakeDisk)
+    useFakeDisk()
     const fakePostHog = useFakePostHog()
     const { user, headers } = await signInTestUser(baseOrigin, 'taken-down@example.com')
 

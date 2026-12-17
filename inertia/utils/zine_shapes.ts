@@ -18,8 +18,8 @@ import { PAGE_H, PAGE_W, mmToUnits } from './zine_layout.js'
 export const SHAPE_INK = '#0b0a09'
 export const RULE_GREY = '#b8b3aa'
 export const FAINT_GREY = '#dedad2'
-export const DOT_GREY = '#9c968b'
-export const GRID_GREY = '#d6d2ca'
+const DOT_GREY = '#9c968b'
+const GRID_GREY = '#d6d2ca'
 export const DEFAULT_STROKE_WIDTH = mmToUnits(0.5)
 
 export type ShapeImageSource = HTMLImageElement | HTMLCanvasElement

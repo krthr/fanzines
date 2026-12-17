@@ -33,8 +33,7 @@ export default class UserPlanTransformer extends BaseTransformer<UserEntitlement
         raw: maxAssetBytes,
         formatted: string.bytes.format(maxAssetBytes) ?? '50 MB',
       },
-      canManageBilling:
-        this.resource.$isPersisted && this.resource.provider === billingConfig.provider,
+      canManageBilling: this.resource.isManagedBy(billingConfig.provider),
     }
   }
 }

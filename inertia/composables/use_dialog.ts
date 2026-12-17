@@ -76,6 +76,7 @@ export function useDialog(open: Ref<boolean>, contentRef: Ref<HTMLElement | null
         lockBodyScroll()
         window.addEventListener('keydown', handleKeydown)
         await nextTick()
+        if (!open.value) return
         contentRef.value?.focus()
         return
       }

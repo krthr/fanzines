@@ -1,13 +1,17 @@
-import type { PageId, PageStyle, ZineDocumentMeta, ZineElement } from './zine.js'
+import type { FontOption, PageId, PageStyle, ZineDocumentMeta, ZineElement } from './zine.js'
 import type {
   AllowedAssetMimeType,
   ZineAssetRecord,
+  ZineDocumentElement as SharedZineDocumentElement,
+  ZineDocumentPage as SharedZineDocumentPage,
+  ZineDocumentV1 as SharedZineDocumentV1,
   ZineFormat,
   ZinePaperSize,
 } from '../../types/fanzine.js'
 import { ALLOWED_ASSET_MIME_TYPES } from '../../shared/fanzine/image_mime.js'
 import {
   FANZINE_SCHEMA_VERSION,
+  MAX_ZINE_DOCUMENT_ELEMENT_COUNT,
   ZINE_FORMATS,
   ZINE_PAPER_SIZES,
 } from '../../shared/fanzine/document.js'
@@ -34,7 +38,7 @@ export const MAX_FANZINE_ENTRY_COUNT = 256
 export const MAX_FANZINE_ASSET_BYTES = 30 * 1024 * 1024
 export const MAX_FANZINE_JSON_BYTES = 2 * 1024 * 1024
 export const MAX_FANZINE_PREVIEW_BYTES = 5 * 1024 * 1024
-export const MAX_FANZINE_ELEMENT_COUNT = 1000
+export const MAX_FANZINE_ELEMENT_COUNT = MAX_ZINE_DOCUMENT_ELEMENT_COUNT
 
 export type FanzineManifestV1 = {
   containerVersion: 1
@@ -55,41 +59,9 @@ export type FanzineManifestV1 = {
   updatedAt: string
 }
 
-type DistributiveOmit<T, K extends PropertyKey> = T extends unknown ? Omit<T, K> : never
-
-export type ZineDocumentElement = DistributiveOmit<ZineElement, 'pageId'>
-
-export type ZineDocumentPage = {
-  id: PageId
-  style: PageStyle
-  elements: ZineDocumentElement[]
-}
-
-export type ZineDocumentMetadata = {
-  title: string
-  createdAt: string
-  updatedAt: string
-  locale?: string
-}
-
-export type ZinePrintSettings = {
-  guides: boolean
-  safeMargins: boolean
-}
-
-export type ZineDocumentV1 = {
-  schemaVersion: 1
-  format: ZineFormat
-  paperSize: ZinePaperSize
-  pageUnits: {
-    width: number
-    height: number
-  }
-  metadata: ZineDocumentMetadata
-  print: ZinePrintSettings
-  pages: ZineDocumentPage[]
-  assets: Record<string, ZineAssetRecord>
-}
+export type ZineDocumentElement = SharedZineDocumentElement<FontOption>
+export type ZineDocumentPage = SharedZineDocumentPage<FontOption>
+export type ZineDocumentV1 = SharedZineDocumentV1<FontOption>
 
 export type FanzineAssetData = {
   id: string
@@ -104,11 +76,8 @@ export type FanzinePreviewData = {
   bytes: Uint8Array<ArrayBuffer>
 }
 
-export type FanzineImportWarningCode =
-  'UNKNOWN_FONT' | 'UNKNOWN_TEXTURE' | 'UNKNOWN_FILTER' | 'UNKNOWN_LINE_DASH'
-
 export type FanzineImportWarning = {
-  code: FanzineImportWarningCode
+  code: 'UNKNOWN_FONT' | 'UNKNOWN_TEXTURE' | 'UNKNOWN_FILTER' | 'UNKNOWN_LINE_DASH'
   value: string
 }
 

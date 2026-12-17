@@ -1,6 +1,7 @@
 import { createHash } from 'node:crypto'
 import { readFileSync } from 'node:fs'
 import { crc32, inflateRawSync } from 'node:zlib'
+import { createZipArchive } from '../../inertia/utils/zip.js'
 import { parseZipArchive } from '#tests/helpers/zip_inspect'
 import type { InspectedFanzineArchive } from '#tests/helpers/types'
 
@@ -133,76 +134,5 @@ export function createMinimalFanzineArchiveBytes(options: {
       : []),
   ]
 
-  const prepared = files.reduce<
-    Array<{
-      nameBytes: Uint8Array
-      data: Uint8Array
-      crc: number
-      localOffset: number
-      cdOffsetDelta: number
-    }>
-  >((acc, file) => {
-    const prev = acc[acc.length - 1]
-    const localOffset = prev
-      ? prev.localOffset + 30 + prev.nameBytes.byteLength + prev.data.byteLength
-      : 0
-    const cdOffsetDelta = prev ? prev.cdOffsetDelta + 46 + prev.nameBytes.byteLength : 0
-    const nameBytes = encoder.encode(file.name)
-    acc.push({
-      nameBytes,
-      data: file.data,
-      crc: crc32(file.data),
-      localOffset,
-      cdOffsetDelta,
-    })
-    return acc
-  }, [])
-
-  const localSize = prepared.reduce(
-    (sum, item) => sum + 30 + item.nameBytes.byteLength + item.data.byteLength,
-    0
-  )
-  const cdSize = prepared.reduce((sum, item) => sum + 46 + item.nameBytes.byteLength, 0)
-
-  const buffer = new ArrayBuffer(localSize + cdSize + 22)
-  const bytes = new Uint8Array(buffer)
-  const view = new DataView(buffer)
-
-  for (const item of prepared) {
-    const offset = item.localOffset
-    view.setUint32(offset, 0x04034b50, true)
-    view.setUint16(offset + 4, 20, true)
-    view.setUint16(offset + 6, 0x0800, true)
-    view.setUint16(offset + 8, 0, true)
-    view.setUint32(offset + 14, item.crc, true)
-    view.setUint32(offset + 18, item.data.byteLength, true)
-    view.setUint32(offset + 22, item.data.byteLength, true)
-    view.setUint16(offset + 26, item.nameBytes.byteLength, true)
-    bytes.set(item.nameBytes, offset + 30)
-    bytes.set(item.data, offset + 30 + item.nameBytes.byteLength)
-  }
-
-  for (const item of prepared) {
-    const offset = localSize + item.cdOffsetDelta
-    view.setUint32(offset, 0x02014b50, true)
-    view.setUint16(offset + 4, 20, true)
-    view.setUint16(offset + 6, 20, true)
-    view.setUint16(offset + 8, 0x0800, true)
-    view.setUint16(offset + 10, 0, true)
-    view.setUint32(offset + 16, item.crc, true)
-    view.setUint32(offset + 20, item.data.byteLength, true)
-    view.setUint32(offset + 24, item.data.byteLength, true)
-    view.setUint16(offset + 28, item.nameBytes.byteLength, true)
-    view.setUint32(offset + 42, item.localOffset, true)
-    bytes.set(item.nameBytes, offset + 46)
-  }
-
-  const eocdOffset = localSize + cdSize
-  view.setUint32(eocdOffset, 0x06054b50, true)
-  view.setUint16(eocdOffset + 8, prepared.length, true)
-  view.setUint16(eocdOffset + 10, prepared.length, true)
-  view.setUint32(eocdOffset + 12, cdSize, true)
-  view.setUint32(eocdOffset + 16, localSize, true)
-
-  return Array.from(bytes)
+  return Array.from(createZipArchive(files))
 }

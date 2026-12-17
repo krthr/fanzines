@@ -6,6 +6,7 @@ import {
   type HydratedZineDocument,
   type UnpackedFanzine,
 } from '~/types/fanzine_file'
+import { canvasToBytes } from '~/utils/canvas_bytes'
 import { triggerBlobDownload } from '~/utils/download'
 import {
   FanzineFileError,
@@ -19,11 +20,10 @@ import {
   type HydratedAssetInfo,
 } from '~/utils/fanzine_format'
 import { loadCachedHtmlImage, readZineImage } from '~/utils/zine_image_cache'
-import { getPageElements } from '~/utils/zine_layout'
+import { MAX_IMAGE_LONG_EDGE, getPageElements } from '~/utils/zine_layout'
 
 const COVER_PREVIEW_WIDTH_PX = 480
 const COVER_PREVIEW_WEBP_QUALITY = 0.82
-const MAX_RASTERIZED_LONG_EDGE = 2400
 
 function decodeDataUrl(dataUrl: string): Uint8Array<ArrayBuffer> {
   const commaIndex = dataUrl.indexOf(',')
@@ -38,24 +38,16 @@ function decodeDataUrl(dataUrl: string): Uint8Array<ArrayBuffer> {
   return bytes
 }
 
-function canvasToImageBytes(
+async function canvasToImageBytes(
   canvas: HTMLCanvasElement,
   mimeType: 'image/png' | 'image/jpeg',
   quality?: number
 ): Promise<Uint8Array<ArrayBuffer>> {
-  return new Promise((resolve, reject) => {
-    canvas.toBlob(
-      (blob) => {
-        if (!blob) {
-          reject(new FanzineFileError('INVALID_ASSET', 'Could not rasterize image asset'))
-          return
-        }
-        void blob.arrayBuffer().then((buffer) => resolve(new Uint8Array(buffer)), reject)
-      },
-      mimeType,
-      quality
-    )
-  })
+  const bytes = await canvasToBytes(canvas, mimeType, quality)
+  if (!bytes) {
+    throw new FanzineFileError('INVALID_ASSET', 'Could not rasterize image asset')
+  }
+  return bytes
 }
 
 async function rasterizeImageSrc(
@@ -70,7 +62,7 @@ async function rasterizeImageSrc(
     throw new FanzineFileError('INVALID_ASSET', 'Image has invalid dimensions')
   }
 
-  const scale = Math.min(1, MAX_RASTERIZED_LONG_EDGE / Math.max(sourceWidth, sourceHeight))
+  const scale = Math.min(1, MAX_IMAGE_LONG_EDGE / Math.max(sourceWidth, sourceHeight))
   const canvas = document.createElement('canvas')
   canvas.width = Math.max(1, Math.round(sourceWidth * scale))
   canvas.height = Math.max(1, Math.round(sourceHeight * scale))
