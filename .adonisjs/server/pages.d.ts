@@ -15,6 +15,7 @@ declare module '@adonisjs/inertia/types' {
     'admin/zines/index': ExtractProps<(typeof import('../../inertia/pages/admin/zines/index.vue'))['default']>
     'auth/login': ExtractProps<(typeof import('../../inertia/pages/auth/login.vue'))['default']>
     'auth/signup': ExtractProps<(typeof import('../../inertia/pages/auth/signup.vue'))['default']>
+    'comparison': ExtractProps<(typeof import('../../inertia/pages/comparison.vue'))['default']>
     'editor': ExtractProps<(typeof import('../../inertia/pages/editor.vue'))['default']>
     'errors/not_found': ExtractProps<(typeof import('../../inertia/pages/errors/not_found.vue'))['default']>
     'errors/server_error': ExtractProps<(typeof import('../../inertia/pages/errors/server_error.vue'))['default']>

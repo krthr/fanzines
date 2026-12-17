@@ -121,21 +121,9 @@ export function interpolateSampleCopy(message: string) {
 }
 
 export function loadFlattenedLocale(locale: string): Record<string, string> {
-  const sections = [
-    'admin',
-    'app',
-    'auth',
-    'editor',
-    'editorPage',
-    'error',
-    'guide',
-    'home',
-    'legal',
-    'pages',
-    'reader',
-    'templates',
-    'zines',
-  ] as const
+  const sections = readdirSync(new URL(`../../resources/lang/${locale}/`, import.meta.url))
+    .filter((name) => name.endsWith('.json'))
+    .map((name) => name.slice(0, -5))
   const result: Record<string, string> = {}
 
   const flatten = (obj: Record<string, unknown>, prefix: string) => {

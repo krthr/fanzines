@@ -34,6 +34,32 @@ export interface Registry {
       rawResponse: ExtractRawResponse<Awaited<ReturnType<import('#controllers/show_agent_card_controller').default['handle']>>>
     }
   }
+  'show_llm_index': {
+    methods: ["GET","HEAD"]
+    pattern: '/llms.txt'
+    types: {
+      body: {}
+      paramsTuple: []
+      params: {}
+      query: {}
+      response: ExtractResponse<Awaited<ReturnType<import('#controllers/show_llm_index_controller').default['handle']>>>
+      errorResponse: ExtractErrorResponse<Awaited<ReturnType<import('#controllers/show_llm_index_controller').default['handle']>>>
+      rawResponse: ExtractRawResponse<Awaited<ReturnType<import('#controllers/show_llm_index_controller').default['handle']>>>
+    }
+  }
+  'show_pricing': {
+    methods: ["GET","HEAD"]
+    pattern: '/pricing.md'
+    types: {
+      body: {}
+      paramsTuple: []
+      params: {}
+      query: {}
+      response: ExtractResponse<Awaited<ReturnType<import('#controllers/show_pricing_controller').default['handle']>>>
+      errorResponse: ExtractErrorResponse<Awaited<ReturnType<import('#controllers/show_pricing_controller').default['handle']>>>
+      rawResponse: ExtractRawResponse<Awaited<ReturnType<import('#controllers/show_pricing_controller').default['handle']>>>
+    }
+  }
   'home': {
     methods: ["GET","HEAD"]
     pattern: '/'
@@ -76,6 +102,19 @@ export interface Registry {
   'guide': {
     methods: ["GET","HEAD"]
     pattern: '/guide'
+    types: {
+      body: {}
+      paramsTuple: []
+      params: {}
+      query: {}
+      response: unknown
+      errorResponse: unknown
+      rawResponse: ExtractRawResponse<unknown>
+    }
+  }
+  'comparison': {
+    methods: ["GET","HEAD"]
+    pattern: '/electric-zine-maker-alternative'
     types: {
       body: {}
       paramsTuple: []
@@ -570,6 +609,19 @@ export interface Registry {
   'localized.guide': {
     methods: ["GET","HEAD"]
     pattern: '/:locale/guide'
+    types: {
+      body: {}
+      paramsTuple: [ParamValue]
+      params: { locale: ParamValue }
+      query: {}
+      response: unknown
+      errorResponse: unknown
+      rawResponse: ExtractRawResponse<unknown>
+    }
+  }
+  'localized.comparison': {
+    methods: ["GET","HEAD"]
+    pattern: '/:locale/electric-zine-maker-alternative'
     types: {
       body: {}
       paramsTuple: [ParamValue]

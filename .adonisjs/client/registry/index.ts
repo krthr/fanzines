@@ -20,6 +20,18 @@ const routes = {
     tokens: [[0,".well-known"],[0,"agent-card.json"]],
     types: placeholder as Registry['show_agent_card']['types'],
   },
+  'show_llm_index': {
+    methods: ["GET","HEAD"],
+    pattern: '/llms.txt',
+    tokens: [[0,"llms.txt"]],
+    types: placeholder as Registry['show_llm_index']['types'],
+  },
+  'show_pricing': {
+    methods: ["GET","HEAD"],
+    pattern: '/pricing.md',
+    tokens: [[0,"pricing.md"]],
+    types: placeholder as Registry['show_pricing']['types'],
+  },
   'home': {
     methods: ["GET","HEAD"],
     pattern: '/',
@@ -43,6 +55,12 @@ const routes = {
     pattern: '/guide',
     tokens: [[0,"guide"]],
     types: placeholder as Registry['guide']['types'],
+  },
+  'comparison': {
+    methods: ["GET","HEAD"],
+    pattern: '/electric-zine-maker-alternative',
+    tokens: [[0,"electric-zine-maker-alternative"]],
+    types: placeholder as Registry['comparison']['types'],
   },
   'privacy': {
     methods: ["GET","HEAD"],
@@ -271,6 +289,12 @@ const routes = {
     pattern: '/:locale/guide',
     tokens: [[1,"locale"],[0,"guide"]],
     types: placeholder as Registry['localized.guide']['types'],
+  },
+  'localized.comparison': {
+    methods: ["GET","HEAD"],
+    pattern: '/:locale/electric-zine-maker-alternative',
+    tokens: [[1,"locale"],[0,"electric-zine-maker-alternative"]],
+    types: placeholder as Registry['localized.comparison']['types'],
   },
   'localized.privacy': {
     methods: ["GET","HEAD"],

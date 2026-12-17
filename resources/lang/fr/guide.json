@@ -1,7 +1,7 @@
 {
   "seo": {
-    "title": "Comment faire et plier un fanzine de 8 pages sur une feuille A4",
-    "description": "Guide étape par étape pour concevoir, imposer, imprimer à 100 %, couper et plier un fanzine de 8 pages sur une seule feuille A4 sans agrafes ni colle.",
+    "title": "Comment plier un mini-zine de 8 pages sur une feuille A4",
+    "description": "Avec Fanzines, créez un fanzine pliable de 8 pages. Suivez les schémas pour imprimer à 100 %, couper et plier une feuille A4 sans agrafes ni colle.",
     "socialDescription": "Apprenez à créer un fanzine pliable de 8 pages sur une feuille A4 : imposition des pages, impression à 100 %, entaille centrale et pliage en accordéon.",
     "imageAlt": "Guide illustré montrant comment couper et plier un fanzine de 8 pages à partir d'une seule feuille A4"
   },
@@ -16,8 +16,8 @@
   },
   "hero": {
     "eyebrow": "GUIDE PRATIQUE · 1 FEUILLE A4 · 8 PAGES",
-    "title": "Comment faire et plier\nun fanzine de 8 pages\nsur une feuille A4.",
-    "lede": "Tout ce qu'il faut pour transformer une feuille A4 à plat en livret de poche : pourquoi la moitié des pages s'imprime à l'envers, comment imprimer à 100 % sans décalage et l'ordre exact des plis et de l'entaille centrale.",
+    "title": "Comment plier un mini-zine\nde 8 pages sur\nune feuille A4",
+    "lede": "Fanzines est un éditeur gratuit qui dispose huit pages sur une feuille A4 dans votre navigateur. Découvrez pourquoi la moitié des pages s’impriment à l’envers et comment une découpe et trois plis suffisent pour obtenir un mini-zine.",
     "primaryCta": "Ouvrir l'éditeur gratuit",
     "secondaryCta": "Voir les 9 modèles A4"
   },
@@ -67,12 +67,12 @@
     },
     "steps": {
       "title": "Étape par étape : imprimer, couper et plier le fanzine",
-      "intro": "Suivez ces cinq étapes avec votre feuille A4 imprimée. Aucune agrafe ni colle n'est nécessaire.",
+      "intro": "Partez du PDF A4 prêt à imprimer de Fanzines, l’éditeur gratuit en ligne. Il vous suffit de papier et de ciseaux, sans agrafes ni colle.",
       "diagramCaption": "Guide visuel de pliage et d'entaille centrale sur feuille A4",
       "items": {
         "print": {
           "title": "Imprimez en A4 paysage à 100 % (taille réelle)",
-          "text": "Ouvrez le PDF et choisissez papier A4, orientation paysage, recto seul et échelle 100 % ou « Taille réelle ». Désactivez « Ajuster à la page » : réduire la feuille décale les repères de pliage."
+          "text": "Ouvrez le PDF exporté depuis Fanzines et choisissez papier A4, orientation paysage, recto seul et échelle 100 % ou « Taille réelle ». Désactivez « Ajuster à la page » : réduire la feuille décale les repères de pliage."
         },
         "foldLengthwise": {
           "title": "Pliez la feuille en deux dans la longueur",
@@ -119,7 +119,7 @@
       "items": {
         "paperSize": {
           "question": "Peut-on utiliser du papier Letter à la place du A4 ?",
-          "answer": "Fanzines est calibré pour le A4 (297 × 210 mm), mais le même pliage en 8 pages fonctionne sur papier Letter en imprimant centré. Sur A4, les proportions et les repères tombent au millimètre près."
+          "answer": "Le pliage fonctionne aussi sur papier US Letter (8,5 × 11 pouces). Le PDF de Fanzines est au format A4. Sur papier Letter, ajustez le contenu à la zone imprimable, centrez-le et découpez le surplus de papier avant de plier. Pour conserver les dimensions exactes, imprimez en A4 à 100 %."
         },
         "scale": {
           "question": "Pourquoi mes plis ne tombent-ils pas sur les repères ?",

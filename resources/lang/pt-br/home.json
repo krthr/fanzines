@@ -1,7 +1,7 @@
 {
   "seo": {
-    "title": "Criar fanzine online grátis em folha A4 (PDF)",
-    "description": "Crie um fanzine de 8 páginas online, grátis e sem cadastro. Exporte em PDF A4 para dobrar, PDF digital, carrossel social ou link de leitura compartilhável.",
+    "title": "Criar fanzine de 8 páginas em uma folha A4 grátis",
+    "description": "Monte seu fanzine online sem cadastro. Baixe o PDF de 8 páginas para imprimir e dobrar em uma folha A4 ou compartilhe um link de leitura.",
     "socialDescription": "Crie um fanzine de 8 páginas online sem cadastro: exporte em PDF A4 para dobrar, PDF digital, carrossel social ou link compartilhável.",
     "imageAlt": "Folha A4 de um fanzine de 8 páginas com guias de dobra e corte sobre a base de corte do Fanzines"
   },
@@ -37,7 +37,7 @@
     "steps": {
       "pliego": {
         "label": "Folha",
-        "title": "Crie seu fanzine A4 online grátis.",
+        "title": "Crie um fanzine de 8 páginas em uma folha A4.",
         "body": "Monte um fanzine de 8 páginas online, grátis e sem cadastro. Esta folha A4 sai assim da impressora: avance o passo para dobrar, ou imprima e dobre em casa.",
         "caption": "A4 · 297 × 210 mm · impressão frente única",
         "cue": "Ver como dobrar →"
@@ -153,12 +153,12 @@
   },
   "faq": {
     "title": "Antes de\ncomeçar.",
-    "sticker": "7 dúvidas, 7 respostas",
+    "sticker": "8 dúvidas, 8 respostas",
     "guideLink": "Ler o guia completo de impressão e dobra",
     "items": {
       "need": {
         "question": "Do que eu preciso?",
-        "answer": "Para ler ou compartilhar no digital, só o navegador. Para a versão em papel: uma impressora A4 (em casa ou na gráfica), uma folha de papel e uma tesoura."
+        "answer": "Basta um navegador. O Fanzines tem código aberto. A edição e a exportação acontecem inteiramente no seu dispositivo. Depois de carregar, o aplicativo web (PWA) funciona offline. Para imprimir, você precisa de papel A4, impressora e tesoura."
       },
       "formats": {
         "question": "Em quais formatos posso exportar ou compartilhar meu fanzine?",
@@ -178,11 +178,16 @@
       },
       "fold": {
         "question": "Como dobrar?",
-        "answer": "O PDF vem com guias de corte e dobra. Dobre no sentido do comprimento, corte a linha central e feche como um livro."
+        "answer": "Imprima o PDF A4 (297 × 210 mm) em tamanho real. Marque as dobras, faça o corte central e feche o livrinho. Cada página fica com cerca de 74 × 105 mm, o tamanho A7."
       },
       "origin": {
         "question": "De onde vem essa dobra?",
         "answer": "É uma dobra tradicional de folha única usada por criadores de fanzines há décadas. O {pocketmod} popularizou esse formato na web anos atrás, e o {bookbinder} também o inclui entre outros formatos. Para que as páginas fiquem na ordem certa depois de dobradas, metade delas precisa ir de cabeça para baixo na folha (chamado de imposição), e o Fanzines faz isso automaticamente."
+      },
+      "plans": {
+        "question": "O que é grátis e o que muda com o Fanzines Pro?",
+        "answer": "Você pode editar e exportar grátis, sem cadastro nem marca-d’água. A conta gratuita inclui 10 fanzines na nuvem e 50 MB de imagens. Os planos pagos Pro anual e Pro vitalício aumentam os limites para 200 fanzines e 1 GB e removem a marca do leitor.",
+        "link": "Ver preços para o seu país"
       }
     }
   },
@@ -203,6 +208,7 @@
     "pro": "Fanzines Pro",
     "support": "Suporte",
     "privacy": "Privacidade",
-    "terms": "Condições de uso"
+    "terms": "Condições de uso",
+    "comparison": "Comparar com o Electric Zine Maker"
   }
 }

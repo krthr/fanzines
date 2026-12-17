@@ -144,7 +144,7 @@ onUnmounted(() => {
 
 <template>
   <SeoHead
-    path="/support"
+    route="support_messages.create"
     :title="t('support.seo.title')"
     :social-title="`${t('support.seo.title')} | Fanzines`"
     :description="t('support.seo.description')"

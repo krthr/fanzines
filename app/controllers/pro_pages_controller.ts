@@ -12,13 +12,17 @@ export default class ProPagesController {
     if (user) inertia.encryptHistory()
     response.header('Cache-Control', 'private, no-store')
 
-    return inertia.render('pro', {
-      prices: async () =>
-        ProPricingTransformer.transform(await ProPricing.forCountry(headers['cf-ipcountry'])),
-      plan: async () => {
-        if (!user) return null
-        return UserPlanTransformer.transform(await UserEntitlement.forUserOrDefault(user.id))
+    const pricing = await ProPricing.forCountry(headers['cf-ipcountry'])
+    return inertia.render(
+      'pro',
+      {
+        prices: () => ProPricingTransformer.transform(pricing),
+        plan: async () => {
+          if (!user) return null
+          return UserPlanTransformer.transform(await UserEntitlement.forUserOrDefault(user.id))
+        },
       },
-    })
+      { pricing }
+    )
   }
 }

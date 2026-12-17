@@ -5,6 +5,7 @@ import i18nManager from '@adonisjs/i18n/services/main'
 import BaseInertiaMiddleware from '@adonisjs/inertia/inertia_middleware'
 import UserTransformer from '#transformers/user_transformer'
 import posthogConfig from '#config/posthog'
+import ProPricing from '#pricing/pro_pricing'
 import RequestLocale from '#http/request_locale'
 import { permissions, type PermissionKey } from '#start/permissions'
 import { LOCALES } from '#values/locales'
@@ -13,6 +14,7 @@ import type { CheckoutPlanChoice } from '../../types/billing.js'
 const SCOPED_TRANSLATIONS: ReadonlyArray<[string, ReadonlySet<string>]> = [
   ['legal.', new Set(['privacy', 'terms', 'localized.privacy', 'localized.terms'])],
   ['templates.', new Set(['templates', 'localized.templates'])],
+  ['comparison.', new Set(['comparison', 'localized.comparison'])],
   ['guide.', new Set(['guide', 'localized.guide'])],
   ['pro.', new Set(['pro_pages.show', 'localized.pro_pages.show'])],
   ['support.', new Set(['support_messages.create', 'localized.support_messages.create'])],
@@ -93,8 +95,22 @@ export default class InertiaMiddleware extends BaseInertiaMiddleware {
 
   async handle(ctx: HttpContext, next: NextFn) {
     await this.init(ctx)
-    if ('view' in ctx) ctx.view.share({ serviceWorkerUrl: app.inDev ? null : '/sw.js' })
+    if ('view' in ctx) {
+      ctx.view.share({
+        // A catalog error should block purchases, but the free editor must still render.
+        defaultPricing: () =>
+          ProPricing.forCountry().catch((err) => {
+            ctx.logger.error({ err }, 'Unable to publish Pro offers')
+            return null
+          }),
+        serviceWorkerUrl: app.inDev ? null : '/sw.js',
+      })
+    }
     const output = await next()
+    // Session and CSRF middleware set cookies even on cacheable public documents.
+    if (['show_pricing', 'show_llm_index', 'show_agent_card'].includes(ctx.route?.name ?? '')) {
+      ctx.response.removeHeader('Set-Cookie')
+    }
     this.dispose(ctx)
     return output
   }

@@ -1,7 +1,7 @@
 {
   "seo": {
     "title": "Como fazer e dobrar um fanzine de 8 páginas em uma folha A4",
-    "description": "Guia passo a passo para diagramar, impor, imprimir em escala 100%, cortar e dobrar um fanzine de 8 páginas em uma única folha A4 sem grampos nem cola.",
+    "description": "Crie um fanzine de 8 páginas no Fanzines. Veja como imprimir em tamanho real, fazer o corte central e dobrar uma folha A4 sem grampos nem cola.",
     "socialDescription": "Aprenda a fazer um fanzine dobrável de 8 páginas em uma folha A4: imposição de páginas, impressão em 100%, corte central e dobra sanfona.",
     "imageAlt": "Guia ilustrado mostrando como cortar e dobrar um fanzine de 8 páginas em uma única folha A4"
   },
@@ -17,7 +17,7 @@
   "hero": {
     "eyebrow": "GUIA PRÁTICO · 1 FOLHA A4 · 8 PÁGINAS",
     "title": "Como fazer e dobrar\num fanzine de 8 páginas\nem uma folha A4.",
-    "lede": "Tudo o que você precisa para transformar uma folha A4 aberta em um livrinho de bolso: por que metade das páginas sai de cabeça para baixo, como imprimir em 100% sem cortes e a ordem exata das dobras e do corte central.",
+    "lede": "O Fanzines é um editor gratuito que organiza oito páginas em uma folha A4 no navegador. Veja por que metade das páginas sai de cabeça para baixo e como transformar a folha em um fanzine de bolso com um corte e três dobras.",
     "primaryCta": "Abrir o editor grátis",
     "secondaryCta": "Ver os 9 modelos A4"
   },
@@ -67,12 +67,12 @@
     },
     "steps": {
       "title": "Passo a passo: como imprimir, cortar e dobrar o fanzine",
-      "intro": "Siga estes cinco passos com a folha A4 impressa. Não precisa de grampos nem cola.",
+      "intro": "Comece com o PDF A4 para impressão do Fanzines, o editor gratuito para navegador. Você só precisa de papel e tesoura, sem grampos nem cola.",
       "diagramCaption": "Guia visual de dobra e corte central em uma folha A4",
       "items": {
         "print": {
           "title": "Imprima em A4 horizontal em escala 100% (tamanho real)",
-          "text": "Abra o PDF e selecione papel A4, orientação paisagem, frente única e escala 100% ou «Tamanho real». Desative «Ajustar à página» — reduzir a folha desloca as marcas de dobra."
+          "text": "Abra o PDF exportado pelo Fanzines e selecione papel A4, orientação paisagem, frente única e escala 100% ou «Tamanho real». Desative «Ajustar à página» — reduzir a folha desloca as marcas de dobra."
         },
         "foldLengthwise": {
           "title": "Dobre a folha ao comprido pela metade",
@@ -119,7 +119,7 @@
       "items": {
         "paperSize": {
           "question": "Posso usar papel Carta (Letter) em vez de A4?",
-          "answer": "O Fanzines usa o formato A4 (297 × 210 mm), mas a mesma dobra de 8 páginas funciona em papel Carta se você imprimir centralizado. No A4, cada quadro e guia encaixa com precisão."
+          "answer": "A dobra também funciona em papel Carta (US Letter, 8,5 × 11 polegadas). Como o PDF do Fanzines é A4, ajuste o conteúdo à área de impressão, centralize e recorte as sobras de papel antes de dobrar. Para manter as medidas exatas, imprima em A4 em tamanho real."
         },
         "scale": {
           "question": "Por que minhas dobras não batem com as marcas?",

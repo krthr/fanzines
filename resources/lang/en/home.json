@@ -153,12 +153,12 @@
   },
   "faq": {
     "title": "Before\nyou start.",
-    "sticker": "7 questions, 7 answers",
+    "sticker": "8 questions, 8 answers",
     "guideLink": "Read the full printing & folding guide",
     "items": {
       "need": {
         "question": "What do I need?",
-        "answer": "For digital reading and sharing, just a browser. For paper copies: an A4 printer (at home or a print shop), a sheet of paper, and a pair of scissors."
+        "answer": "Just a browser. Fanzines is open source. Editing and exports run 100% client-side. Once loaded, the web app (PWA) works offline. For paper copies, add an A4 printer, paper and scissors."
       },
       "formats": {
         "question": "What formats can I export or share?",
@@ -178,11 +178,16 @@
       },
       "fold": {
         "question": "How do I fold it?",
-        "answer": "The PDF comes with cut and fold guides. Fold it lengthwise, cut the center line and close it like a book."
+        "answer": "Print the A4 PDF (297 × 210 mm) at 100%. Follow the fold guides, cut the center slit and close the booklet. Each page is about A7 (74 × 105 mm)."
       },
       "origin": {
         "question": "Where does this fold come from?",
         "answer": "It's a traditional single-sheet fold that zine makers have used for decades. {pocketmod} brought it to the web years ago, and {bookbinder} includes it alongside other formats. To make the pages read in order after folding, half of them have to be placed upside down on the sheet (called imposition), which Fanzines handles automatically."
+      },
+      "plans": {
+        "question": "What’s free and what does Fanzines Pro add?",
+        "answer": "Editing and exports are free without sign-up or watermarks. A free account includes 10 cloud zines and 50 MB of images. Both paid plans, Pro Annual and Pro Lifetime, raise the limits to 200 zines and 1 GB and remove reader branding.",
+        "link": "See prices for your country"
       }
     }
   },
@@ -203,6 +208,7 @@
     "pro": "Fanzines Pro",
     "support": "Support",
     "privacy": "Privacy",
-    "terms": "Terms of use"
+    "terms": "Terms of use",
+    "comparison": "Compare with Electric Zine Maker"
   }
 }

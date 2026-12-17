@@ -26,6 +26,7 @@ createInertiaApp({
   },
   setup({ el, App, props, plugin }) {
     installDraftSession(props.initialPage.props.user?.id)
+    const initialPath = window.location.pathname
     let currentLocale = props.initialPage.props.locale
     let currentComponent = props.initialPage.component
 
@@ -38,6 +39,11 @@ createInertiaApp({
 
     router.on('navigate', (event) => {
       const pageProps = event.detail.page.props
+      // Edge renders structured data only on full loads. Don't retain a previous page's offers or FAQs.
+      if (window.location.pathname !== initialPath) {
+        document.getElementById('fanzines-jsonld')?.remove()
+        document.getElementById('fanzines-graph-jsonld')?.remove()
+      }
       currentLocale = pageProps.locale
       currentComponent = event.detail.page.component
       const active = pageProps.locales?.find((item) => item.code === currentLocale)

@@ -17,7 +17,7 @@
   "hero": {
     "eyebrow": "PRACTICAL GUIDE · 1 A4 SHEET · 8 PAGES",
     "title": "How to make and fold\nan 8-page A4 zine\nfrom a single sheet.",
-    "lede": "Everything you need to turn one flat A4 sheet into a pocket booklet: why half the panels print upside down, how to print at 100% scale without clipping, and the exact order of folds and the single center cut.",
+    "lede": "Fanzines is a free browser editor that arranges eight pages on one A4 sheet. This guide shows why half the pages print upside down and how one cut and three folds turn the sheet into a pocket zine.",
     "primaryCta": "Open the free editor",
     "secondaryCta": "Browse 9 A4 templates"
   },
@@ -67,12 +67,12 @@
     },
     "steps": {
       "title": "Step-by-step: how to print, cut, and fold your zine",
-      "intro": "Follow these five steps with your printed A4 sheet. You won't need staples or glue.",
+      "intro": "Start with the print-ready A4 PDF from Fanzines, the free browser editor. You’ll need paper and scissors, with no staples or glue.",
       "diagramCaption": "Visual folding and center-cut guide for a single A4 sheet",
       "items": {
         "print": {
           "title": "Print landscape A4 at 100% scale (Actual Size)",
-          "text": "Open the PDF and choose A4 paper, landscape orientation, single-sided, and 100% scale (Actual Size). Turn off \"Fit to page\" or \"Shrink to fit\"—shrinking the sheet shifts the fold guides off center."
+          "text": "Open the PDF exported from Fanzines and choose A4 paper, landscape orientation, single-sided, and 100% scale (Actual Size). Turn off \"Fit to page\" or \"Shrink to fit\"—shrinking the sheet shifts the fold guides off center."
         },
         "foldLengthwise": {
           "title": "Fold lengthwise in half",
@@ -119,7 +119,7 @@
       "items": {
         "paperSize": {
           "question": "Can I use US Letter paper instead of A4?",
-          "answer": "Fanzines is sized for A4 (297 × 210 mm), but the exact same 8-page fold works on US Letter (8.5 × 11 in) if you print centered. On A4, every panel and guide aligns to the millimeter."
+          "answer": "The fold works on US Letter (8.5 × 11 in), but the Fanzines PDF is A4. For Letter, fit the whole sheet to the printable area, center it and trim the extra paper around the scaled layout before folding. For exact dimensions, print on A4 at 100%."
         },
         "scale": {
           "question": "Why don't my folds line up with the printed guides?",

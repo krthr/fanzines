@@ -16,6 +16,22 @@ import {
 } from '#tests/helpers/zip_inspect'
 
 test.group('Fanzines landing and locale switching', () => {
+  test('drops homepage structured data when navigating to Pro', async ({
+    visit,
+    route,
+    assert,
+  }) => {
+    const page = await visit(route('localized.home', { locale: 'en' }))
+    const metadata = page.locator('#fanzines-jsonld, #fanzines-graph-jsonld')
+    assert.equal(await metadata.count(), 2)
+    await page
+      .getByRole('contentinfo')
+      .getByRole('link', { name: 'Fanzines Pro', exact: true })
+      .click()
+    await page.assertPath(route('localized.pro_pages.show', { locale: 'en' }))
+    await page.assertNotExists(metadata)
+  })
+
   test('hydrates core pages without Vue hydration mismatches', async ({
     browserContext,
     route,

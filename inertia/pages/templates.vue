@@ -191,7 +191,7 @@ async function downloadBlankTemplate() {
 
 <template>
   <SeoHead
-    path="/templates"
+    route="templates"
     :title="t('templates.seo.title')"
     :social-title="`${t('templates.seo.title')} | Fanzines`"
     :description="t('templates.seo.description')"

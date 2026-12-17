@@ -6,10 +6,13 @@ export type ScannedRoutes = {
   ALL: {
     'health': { paramsTuple?: []; params?: {} }
     'show_agent_card': { paramsTuple?: []; params?: {} }
+    'show_llm_index': { paramsTuple?: []; params?: {} }
+    'show_pricing': { paramsTuple?: []; params?: {} }
     'home': { paramsTuple?: []; params?: {} }
     'editor': { paramsTuple?: []; params?: {} }
     'templates': { paramsTuple?: []; params?: {} }
     'guide': { paramsTuple?: []; params?: {} }
+    'comparison': { paramsTuple?: []; params?: {} }
     'privacy': { paramsTuple?: []; params?: {} }
     'terms': { paramsTuple?: []; params?: {} }
     'pro_pages.show': { paramsTuple?: []; params?: {} }
@@ -48,6 +51,7 @@ export type ScannedRoutes = {
     'localized.editor': { paramsTuple: [ParamValue]; params: {'locale': ParamValue} }
     'localized.templates': { paramsTuple: [ParamValue]; params: {'locale': ParamValue} }
     'localized.guide': { paramsTuple: [ParamValue]; params: {'locale': ParamValue} }
+    'localized.comparison': { paramsTuple: [ParamValue]; params: {'locale': ParamValue} }
     'localized.privacy': { paramsTuple: [ParamValue]; params: {'locale': ParamValue} }
     'localized.terms': { paramsTuple: [ParamValue]; params: {'locale': ParamValue} }
     'localized.pro_pages.show': { paramsTuple: [ParamValue]; params: {'locale': ParamValue} }
@@ -64,10 +68,13 @@ export type ScannedRoutes = {
   GET: {
     'health': { paramsTuple?: []; params?: {} }
     'show_agent_card': { paramsTuple?: []; params?: {} }
+    'show_llm_index': { paramsTuple?: []; params?: {} }
+    'show_pricing': { paramsTuple?: []; params?: {} }
     'home': { paramsTuple?: []; params?: {} }
     'editor': { paramsTuple?: []; params?: {} }
     'templates': { paramsTuple?: []; params?: {} }
     'guide': { paramsTuple?: []; params?: {} }
+    'comparison': { paramsTuple?: []; params?: {} }
     'privacy': { paramsTuple?: []; params?: {} }
     'terms': { paramsTuple?: []; params?: {} }
     'pro_pages.show': { paramsTuple?: []; params?: {} }
@@ -92,6 +99,7 @@ export type ScannedRoutes = {
     'localized.editor': { paramsTuple: [ParamValue]; params: {'locale': ParamValue} }
     'localized.templates': { paramsTuple: [ParamValue]; params: {'locale': ParamValue} }
     'localized.guide': { paramsTuple: [ParamValue]; params: {'locale': ParamValue} }
+    'localized.comparison': { paramsTuple: [ParamValue]; params: {'locale': ParamValue} }
     'localized.privacy': { paramsTuple: [ParamValue]; params: {'locale': ParamValue} }
     'localized.terms': { paramsTuple: [ParamValue]; params: {'locale': ParamValue} }
     'localized.pro_pages.show': { paramsTuple: [ParamValue]; params: {'locale': ParamValue} }
@@ -104,10 +112,13 @@ export type ScannedRoutes = {
   HEAD: {
     'health': { paramsTuple?: []; params?: {} }
     'show_agent_card': { paramsTuple?: []; params?: {} }
+    'show_llm_index': { paramsTuple?: []; params?: {} }
+    'show_pricing': { paramsTuple?: []; params?: {} }
     'home': { paramsTuple?: []; params?: {} }
     'editor': { paramsTuple?: []; params?: {} }
     'templates': { paramsTuple?: []; params?: {} }
     'guide': { paramsTuple?: []; params?: {} }
+    'comparison': { paramsTuple?: []; params?: {} }
     'privacy': { paramsTuple?: []; params?: {} }
     'terms': { paramsTuple?: []; params?: {} }
     'pro_pages.show': { paramsTuple?: []; params?: {} }
@@ -132,6 +143,7 @@ export type ScannedRoutes = {
     'localized.editor': { paramsTuple: [ParamValue]; params: {'locale': ParamValue} }
     'localized.templates': { paramsTuple: [ParamValue]; params: {'locale': ParamValue} }
     'localized.guide': { paramsTuple: [ParamValue]; params: {'locale': ParamValue} }
+    'localized.comparison': { paramsTuple: [ParamValue]; params: {'locale': ParamValue} }
     'localized.privacy': { paramsTuple: [ParamValue]; params: {'locale': ParamValue} }
     'localized.terms': { paramsTuple: [ParamValue]; params: {'locale': ParamValue} }
     'localized.pro_pages.show': { paramsTuple: [ParamValue]; params: {'locale': ParamValue} }

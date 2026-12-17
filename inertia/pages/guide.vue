@@ -23,7 +23,7 @@ const { t } = useI18n()
 
 <template>
   <SeoHead
-    path="/guide"
+    route="guide"
     og-type="article"
     :title="t('guide.seo.title')"
     :social-title="`${t('guide.seo.title')} | Fanzines`"

@@ -17,6 +17,7 @@ const props = withDefaults(
       | 'zines'
       | 'templates'
       | 'guide'
+      | 'comparison'
       | 'pro'
       | 'support'
       | 'legal'

@@ -18,6 +18,8 @@ test.group('A2A Agent Card', () => {
     assert.equal(response.headers.get('access-control-allow-origin'), '*')
     assert.include(response.headers.get('cache-control') ?? '', 'public')
 
+    assert.isFalse(response.headers.has('set-cookie'))
+
     const card = (await response.json()) as {
       name: string
       version: string
