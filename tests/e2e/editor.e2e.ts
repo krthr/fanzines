@@ -12,6 +12,7 @@ test.beforeEach(async ({ app, browser, screen }) => {
   await expect(screen.getByRole('button', { name: /^(?:\+ )?Shape$/ })).toBeVisible()
 })
 
+// flow-allow flow-design-tests: verify insertion and undo together so each target proves the same edit is reversible in one session.
 test('inserts a shape and undoes the edit', async ({ app, screen }) => {
   const download = screen.getByRole('button', { name: 'Download .fanzine', exact: true })
   const mobile = await download.isVisible()

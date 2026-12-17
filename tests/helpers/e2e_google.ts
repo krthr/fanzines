@@ -42,7 +42,7 @@ export class GoogleSessions {
   async #dashboard(page: Page, name: string) {
     await page.waitForURL(this.#url + '/en/zines')
     await page.getByRole('heading', { name: 'My fanzines', exact: true }).waitFor()
-    // The dashboard sends the signed-in email in its Inertia HTML response.
+    // flow-allow testing.md: the dashboard hides the email, so check the Inertia response to catch a session restored for the wrong user.
     const payload = await page.locator('script[data-page="app"]').textContent()
     assert.ok(payload)
     assert.equal(JSON.parse(payload).props.user.email, `${name}@example.test`)

@@ -26,8 +26,11 @@ class Processes {
   #stopping = false
 
   stop = () => {
+    if (this.#stopping) return
     this.#stopping = true
-    void this.#browser?.close()
+    void this.#browser?.close().catch((error) => {
+      console.error('Failed to close the test browser', error)
+    })
     for (const child of this.#children) child.kill('SIGTERM')
   }
 
@@ -61,7 +64,9 @@ class Processes {
 
   async check(child: ChildProcess) {
     const [code, signal] = await once(child, 'exit')
-    if (code !== 0) throw new Error(`${child.spawnargs[1]} exited with ${signal ?? code}`)
+    if (code !== 0) {
+      throw new Error(`${child.spawnargs.slice(1).join(' ')} exited with ${signal ?? code}`)
+    }
   }
 
   async close() {
