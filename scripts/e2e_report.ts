@@ -70,8 +70,8 @@ for (const suite of suites) {
         )
     }
     if (!MEDIA_RECIPIENT || process.env.FANZINES_PREVIEW) continue
-    for (const result of report.run.results) {
-      for (const file of result.attempts.flatMap((attempt) => attempt.artifacts)) {
+    for (const test of report.run.results) {
+      for (const file of test.attempts.flatMap((attempt) => attempt.artifacts)) {
         const screenshot =
           file.kind === 'screenshot' &&
           file.redaction === 'complete' &&
