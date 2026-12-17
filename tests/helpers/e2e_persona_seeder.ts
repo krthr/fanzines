@@ -8,7 +8,9 @@ export default class extends BaseSeeder {
   static environment = ['test']
 
   async run() {
-    await grantManualCompPro(await User.findByOrFail('email', 'pro@example.test'))
+    const pro = await User.findByOrFail('email', 'pro@example.test')
+    await grantManualCompPro(pro)
+    await seedDraftZinesForUser(pro, 10, 'Studio')
     await seedDraftZinesForUser(await User.findByOrFail('email', 'quota@example.test'), 10)
     const admin = await User.findByOrFail('email', 'admin@example.test')
     await admin.assignRole(await Role.ensureAdmin())

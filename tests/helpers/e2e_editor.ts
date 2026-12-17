@@ -43,3 +43,15 @@ export async function backup(page: Page) {
   assert.ok(archive.allHashesValid && archive.allCrcsValid)
   return { file, archive }
 }
+
+export function heading(page: Page, name: string) {
+  return page.getByRole('heading', { name, exact: true })
+}
+export async function cardAction(page: Page, title: string, name: string) {
+  await page
+    .getByRole('article')
+    .filter({ has: heading(page, title) })
+    .getByRole('button', { name: 'More options', exact: true })
+    .click()
+  await page.getByRole('menuitem', { name, exact: true }).click()
+}

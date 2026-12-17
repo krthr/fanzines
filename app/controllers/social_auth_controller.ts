@@ -127,6 +127,8 @@ export default class SocialAuthController {
       return failLogin('auth.errors.emailCollision')
     }
 
+    // Only callback errors need the pre-OAuth referrer. Leaving it overrides the next redirect().back().
+    session.forget('redirect.previousUrl')
     await auth.use('web').login(result.user)
     if (editorIntent) session.flash('editorSignIn', true)
     response.cookie('last_login_method', provider, { maxAge: '90d' })

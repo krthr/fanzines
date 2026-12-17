@@ -11,7 +11,10 @@ import { startGoogle, GoogleSessions } from '../tests/helpers/e2e_google.ts'
 import { browsers, profiles } from '../tests/helpers/e2e_profiles.ts'
 import { portableDraft, rotate } from '../tests/e2e/guest.ts'
 
+import { continueDraft, planLimits } from '../tests/e2e/creator.ts'
+
 const groups: Record<string, string[]> = {
+  creator: ['cloud', 'limits'],
   guest: ['backup', 'rotation', 'template'],
 }
 const mode = process.argv[2] ?? 'all'
@@ -182,7 +185,11 @@ try {
   if (ready?.environment !== 'web' || ready.port !== address.port)
     throw new Error('Unexpected app startup')
   console.log('App', url)
-  if (mode === 'all' || mode === 'oauth') {
+  if (
+    mode === 'all' ||
+    mode === 'oauth' ||
+    groups.creator.some((name) => selected.includes(name))
+  ) {
     const sessions = new GoogleSessions(url, emulator.port)
     await using browser = await processes.launch(chromium)
     await sessions.signUp(browser)
@@ -191,7 +198,15 @@ try {
     await processes.check(
       processes.start('ace.js', ['db:seed', '--files=database/seeders/personas.ts'], env)
     )
-    await sessions.verify(browser, output)
+    if (mode === 'all' || mode === 'oauth') await sessions.verify(browser, output)
+    if (selected.includes('cloud')) {
+      await continueDraft(browser, sessions, url, 'http://127.0.0.1:' + emulator.port)
+      console.log('Cloud passed')
+    }
+    if (selected.includes('limits')) {
+      await planLimits(browser, sessions)
+      console.log('Limits passed')
+    }
   }
   if (mode === 'all' || mode === 'touch') {
     for (const name of browsers) {
