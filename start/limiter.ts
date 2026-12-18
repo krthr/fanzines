@@ -14,7 +14,10 @@ export const zineWriteThrottle = limiter.define('zine_write', (ctx) => {
 export const zineAssetUploadThrottle = limiter.define('zine_asset_upload', (ctx) => {
   const user = ctx.auth.user
   if (user) {
-    return limiter.allowRequests(30).every('1 minute').usingKey(`zine_asset_upload_user_${user.id}`)
+    return limiter
+      .allowRequests(120)
+      .every('1 minute')
+      .usingKey(`zine_asset_upload_user_${user.id}`)
   }
 
   return limiter
