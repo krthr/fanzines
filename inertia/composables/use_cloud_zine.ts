@@ -472,9 +472,13 @@ export function useCloudZine() {
       try {
         if (cloudZineId.value && needsVerification && asCopy) {
           // A copy needs the original owner, even if the original was deleted elsewhere.
-          const userId = await verifyPrivateTab()
+          const session = await verifyPrivateTab(signal)
           if (contextVersion !== cloudContextVersion) return false
-          if (!userId || userId !== cloudOwnerId) throw new Error('Cannot verify cloud owner')
+          signal?.throwIfAborted()
+          if (session?.error) throw await CloudRequestError.fromResponse(session.error, 'drafts')
+          if (!session?.userId || session.userId !== cloudOwnerId) {
+            throw new Error('Cannot verify cloud owner')
+          }
         } else if (cloudZineId.value && needsVerification) {
           // flow-allow frontend.md: use the same AbortSignal for uncached verification, asset uploads and the guarded PATCH.
           const response = await fetch(client.urlFor('zines.show', { id: cloudZineId.value }), {
@@ -505,6 +509,8 @@ export function useCloudZine() {
             saveStatus.value = 'conflict'
             return false
           }
+          // A delayed PATCH may still reach the unchanged base. Save Undo with
+          // the original version guard so the delayed write cannot overwrite it.
           if (!unconfirmedUpdate && computeDocumentSignature(state.value) === lastSavedSignature) {
             saveStatus.value = 'saved'
             return true

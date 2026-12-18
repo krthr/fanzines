@@ -5,9 +5,14 @@ import limiter from '@adonisjs/limiter/services/main'
 import { UserFactory } from '#database/factories/user_factory'
 import { useFakeDisk } from '#tests/helpers/drive'
 import { grantProLifetime } from '#tests/helpers/entitlement_fixtures'
-import { openSavedDraft, dropCommittedUpdateResponse } from '#tests/helpers/cloud_editor'
+import {
+  openSavedDraft,
+  openFailedDraft,
+  dropCommittedUpdateResponse,
+} from '#tests/helpers/cloud_editor'
 import { createDraftZineForUser } from '#tests/helpers/zine_fixtures'
 import { useFakeGoogleOAuth } from '#tests/helpers/fake_google_oauth'
+import { waitForAppServiceWorker } from '#tests/helpers/pwa'
 import {
   createMinimalFanzineArchiveBytes,
   inspectFanzineArchive,
@@ -144,6 +149,28 @@ test.group('Cloud fanzine reconnect', (group) => {
     await page.assertInputValue(title, 'Edited offline')
   })
 
+  test('protects Undo if the interrupted update reaches the server after Retry', async (ctx) => {
+    const { page, status } = await openSavedDraft(ctx)
+    const delayed = page.waitForRequest((request) => request.method() === 'PATCH')
+    await page.route('**/zines/*', (request) => request.abort('connectionclosed'), { times: 1 })
+    await page.getByTestId('page-tile-p1').click()
+    await page.getByRole('button', { name: 'Shape', exact: true }).click()
+    await page.getByRole('menuitem', { name: 'Circle', exact: true }).click()
+    await page.assertVisible(page.getByText('2 of 8 pages', { exact: true }))
+    await page.keyboard.press('Control+s')
+    await page.assertText(status, 'Save failed')
+    await page.getByRole('button', { name: 'Undo', exact: true }).click()
+    await page.assertVisible(page.getByText('1 of 8 pages', { exact: true }))
+    await page.getByRole('button', { name: 'Retry cloud save', exact: true }).click()
+    await page.assertText(status, 'Saved')
+
+    // Deliver the original request only after the editor has confirmed Undo.
+    const late = await ctx.browserContext.request.fetch(await delayed)
+    ctx.assert.equal(late.status(), 409)
+    await page.reload()
+    await page.assertVisible(page.getByText('1 of 8 pages', { exact: true }))
+  })
+
   test('saves Undo against a committed update whose response was lost', async (ctx) => {
     useFakeDisk()
     const { page, status, editorPath } = await openSavedDraft(ctx)
@@ -202,11 +229,14 @@ test.group('Cloud fanzine reconnect', (group) => {
   })
 
   test('locks the open editor and library after logout elsewhere and keeps them locked for another account', async (ctx) => {
+    // Logout must reach the other tabs even when a service worker controls the redirect.
+    await ctx.browserContext.unroute('**/sw.js*')
     useFakeGoogleOAuth()
     const { page, title } = await openSavedDraft(ctx)
     const libraryPath = ctx.route('localized.zines.index', { locale: 'en' })
     const privateList = await ctx.visit(libraryPath)
     const other = await ctx.visit(ctx.route('localized.home', { locale: 'en' }))
+    await waitForAppServiceWorker(other)
     await title.fill('Still private')
     await other.getByRole('button', { name: 'Account', exact: true }).click()
     await other.getByRole('menuitem', { name: 'Log out', exact: true }).click()
@@ -234,6 +264,16 @@ test.group('Cloud fanzine reconnect', (group) => {
     await newList.assertVisible(newList.getByRole('heading', { name: 'My fanzines', exact: true }))
     await newList.assertNotVisible(newList.getByText('Still private', { exact: true }))
     await newList.assertNotVisible(newList.getByText('Saved draft', { exact: true }))
+  })
+
+  test('offers login when the session expires before saving a recovery copy', async (ctx) => {
+    const { page, title, status } = await openFailedDraft(ctx)
+    await ctx.browserContext.clearCookies()
+    await page.getByTestId('editor-file-menu').click()
+    await page.getByRole('menuitem', { name: 'Save as new copy', exact: true }).click()
+    await page.assertText(status, 'Session expired · Changes only in this tab')
+    await page.assertVisible(page.getByRole('link', { name: 'Log in', exact: true }))
+    await page.assertInputValue(title, 'Keep this title')
   })
 
   test('preserves pending work through an expired session until the same owner signs back in', async (ctx) => {

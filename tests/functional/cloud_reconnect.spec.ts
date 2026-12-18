@@ -13,15 +13,32 @@ import {
 import { library, status } from '#tests/helpers/image_quota'
 
 test.group('Cloud fanzine verification', (group) => {
+  const origin = `http://${process.env.HOST}:${process.env.PORT}`
+
   group.each.setup(() => testUtils.db().truncate())
   group.each.teardown(() => limiter.clear(['memory']))
+
+  test('rejects a guest checking a private tab’s session', async ({ assert, route }) => {
+    const response = await fetch(origin + route('sessions.show'), {
+      headers: { Accept: 'application/json' },
+      redirect: 'manual',
+    })
+    assert.equal(response.status, 401)
+  })
+
+  test('returns only the current account ID without caching it', async ({ assert, route }) => {
+    const { user, headers } = await signInTestUser(origin, 'owner@example.com')
+    const response = await fetch(origin + route('sessions.show'), { headers, redirect: 'manual' })
+    assert.equal(response.status, 200)
+    assert.equal(response.headers.get('cache-control'), 'private, no-store')
+    assert.deepEqual(await response.json(), { userId: user.id })
+  })
 
   test('an account switch cannot send the previous owner’s {$self} to the new account')
     .with(['image', 'copy'] as const)
     .run(async ({ assert }, resource) => {
       useFakeDisk()
       const original = await library('first@example.com')
-      const origin = `http://${process.env.HOST}:${process.env.PORT}`
       const { headers } = await signInTestUser(origin, 'second@example.com')
       const body = new FormData()
       body.append('expectedUserId', String(original.user.id))

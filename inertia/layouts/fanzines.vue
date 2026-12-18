@@ -145,7 +145,7 @@ onUnmounted(() => {
       <LocalizedLink to="login" target="_blank" rel="noopener">{{
         t('auth.nav.login')
       }}</LocalizedLink>
-      <button type="button" :disabled="checkingPrivateTab" @click="verifyPrivateTab">
+      <button type="button" :disabled="checkingPrivateTab" @click="verifyPrivateTab()">
         {{ t('zines.recovery.retry') }}
       </button>
     </main>

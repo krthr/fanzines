@@ -24,7 +24,7 @@ function lockPrivateTab() {
   privateTabLocked.value = true
 }
 
-export async function verifyPrivateTab() {
+export async function verifyPrivateTab(signal?: AbortSignal) {
   if (!navigator.onLine || owner === 'guest') return
   const attempt = ++verification
   checkingPrivateTab.value = true
@@ -33,19 +33,21 @@ export async function verifyPrivateTab() {
     const response = await fetch(client.urlFor('sessions.show'), {
       headers: { Accept: 'application/json' },
       cache: 'no-store',
+      signal,
     })
-    if (!response.ok) return
+    if (!response.ok) return { error: response }
     const { userId } = (await response.json()) as Registry['sessions.show']['types']['response']
     if (attempt !== verification) return
     if (draftOwner(userId) !== owner) {
       lockPrivateTab()
       return
     }
-    if (!privateTabLocked.value) return userId
-    document.title = privateTitle
-    document.documentElement.removeAttribute('data-private-locked')
-    privateTabLocked.value = false
-    return userId
+    if (privateTabLocked.value) {
+      document.title = privateTitle
+      document.documentElement.removeAttribute('data-private-locked')
+      privateTabLocked.value = false
+    }
+    return { userId }
   } catch {
     // Network failure is not proof of identity. The next online event or Retry checks again.
   } finally {

@@ -141,12 +141,6 @@ async function warmAssets(urls) {
   await trimCache(ASSETS_CACHE, MAX_ASSETS_ENTRIES)
 }
 
-async function handleAuthMutation(request) {
-  const response = await fetch(request)
-  await clearDynamicCaches()
-  return response
-}
-
 async function handleCacheFirst(request, cacheName, maxEntries) {
   const cache = await caches.open(cacheName)
   const cached = await cache.match(request)
@@ -319,7 +313,9 @@ self.addEventListener('fetch', (event) => {
   }
 
   if (url.origin === self.location.origin && AUTH_MUTATION_PATH.test(url.pathname)) {
-    event.respondWith(handleAuthMutation(request))
+    // Let the browser follow the redirect. Firefox can reject a redirected
+    // service worker response after the server has already ended the session.
+    event.waitUntil(clearDynamicCaches())
     return
   }
 
