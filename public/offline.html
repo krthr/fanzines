@@ -167,14 +167,7 @@
         var copyByLocale = window.offlineMessages
         if (!copyByLocale) return
 
-        function detectLocale() {
-          var segment = ((window.location.pathname || '').split('/')[1] || '').toLowerCase()
-          if (segment === 'en' || segment === 'fr' || segment === 'pt-br') return segment
-          return 'es'
-        }
-
-        var copy = copyByLocale[detectLocale()] || copyByLocale.es
-        document.documentElement.lang = copy.lang
+        var copy = copyByLocale[document.documentElement.lang.toLowerCase()] || copyByLocale.es
         document.title = copy.title + ' | Fanzines'
         document.getElementById('offline-title').textContent = copy.title
         var editor = /\/editor\/?$/.test(window.location.pathname)

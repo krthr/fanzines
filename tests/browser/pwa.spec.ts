@@ -116,6 +116,31 @@ test.group('Fanzines PWA and offline support', (group) => {
     )
   })
 
+  test('keeps the installed app language when a prepared starter image is evicted', async (ctx) => {
+    await evictStarter(ctx)
+    const fresh = await ctx.visit(ctx.route('editor', [], { qs: { source: 'pwa-file' } }))
+    await fresh.assertVisible(fresh.getByRole('button', { name: 'Try again', exact: true }))
+  })
+
+  test('explains a missing editor in French after the browser evicts all cached files', async (ctx) => {
+    const page = await prepareEnglishEditor(ctx)
+    await ctx.browserContext.setOffline(true)
+    await page.evaluate(async () => {
+      const { caches } = globalThis as unknown as {
+        caches: { keys(): Promise<string[]>; delete(name: string): Promise<boolean> }
+      }
+      const keys = await caches.keys()
+      await Promise.all(keys.map((key) => caches.delete(key)))
+    })
+    const fresh = await ctx.visit(ctx.route('localized.editor', { locale: 'fr' }))
+    await fresh.assertVisible(
+      fresh.getByText(
+        'L’éditeur a besoin d’une connexion pour la première utilisation ou pour récupérer les fichiers supprimés par le navigateur.',
+        { exact: true }
+      )
+    )
+  })
+
   test('withdraws readiness in the open tab after eviction', async (ctx) => {
     const page = await evictStarter(ctx)
     await page.getByTestId('editor-file-menu').click()

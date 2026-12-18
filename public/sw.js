@@ -113,10 +113,8 @@ self.addEventListener('message', (event) => {
   )
 })
 
-function editorResponse(manifest, url, requestedLocale) {
+function editorResponse(manifest, url, locale) {
   const { locales, translations, styles, script } = manifest
-  const installed = ['pwa', 'pwa-file', 'pwa-shortcut'].includes(url.searchParams.get('source'))
-  const locale = requestedLocale || (installed ? manifest.locale : undefined)
   const selected =
     locales.find(({ code }) => code === locale) || locales.find((item) => item.isDefault)
   const page = JSON.stringify({
@@ -196,19 +194,27 @@ async function navigation(request, url) {
     }
   }
   const editor = EDITOR_PATH.exec(url.pathname)
+  let locale = url.pathname.split('/')[1]
   if (editor) {
     const { manifest, complete } = await cachedEditor()
-    if (complete) return editorResponse(manifest, url, editor[1])
+    const installed = ['pwa', 'pwa-file', 'pwa-shortcut'].includes(url.searchParams.get('source'))
+    locale = editor[1] || (installed && manifest?.locale) || 'es'
+    if (complete) return editorResponse(manifest, url, locale)
   }
   if (PUBLIC_PATH.test(url.pathname)) {
     const page = await caches.match(url.pathname, { cacheName: PUBLIC })
     if (page) return page
   }
-  const fallback = await caches.match('/offline.html', { cacheName: STATIC })
-  if (fallback) return fallback
-  // Storage eviction can remove the fallback page along with the editor.
-  const locale = editor?.[1] || url.pathname.split('/')[1]
   const copy = self.offlineMessages?.[locale] || self.offlineMessages?.es
+  const fallback = await caches.match('/offline.html', { cacheName: STATIC })
+  if (fallback) {
+    if (!copy?.lang || copy.lang === 'es') return fallback
+    const html = await fallback.text()
+    return new Response(html.replace('lang="es"', `lang="${copy.lang}"`), {
+      headers: { 'Content-Type': 'text/html; charset=utf-8', 'Cache-Control': 'no-store' },
+    })
+  }
+  // Storage eviction can remove the fallback page along with the editor.
   return new Response(copy?.missing || 'Offline', {
     status: 503,
     headers: { 'Content-Type': 'text/plain; charset=utf-8' },
