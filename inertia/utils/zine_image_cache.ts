@@ -2,8 +2,10 @@ import { rewriteSyncedAssetUrls, type SignedAssetSource } from './cloud_asset_ur
 import { clearFilteredImages, forgetFilteredImages } from './image_filters.js'
 import { fetchWithoutTracing } from './zine_analytics_client.js'
 
-type CachedImage = { image: Promise<HTMLImageElement>; original?: Promise<Blob | null> }
-const imageCache = new Map<string, CachedImage>()
+const imageCache = new Map<string, Promise<HTMLImageElement>>()
+// A removed photo can return via Undo while offline. Retain its original
+// until the document closes, even when releasing the decoded pixels.
+const originals = new Map<string, Promise<Blob | null>>()
 
 // The document, undo history and save-as-copy logic always use stable app paths.
 // Temporary links only live alongside the current document's decoded images.
@@ -21,11 +23,12 @@ export function rewriteCachedImageUrls(transform: (src: string) => string) {
   // Save as new copy changes the owning draft path but keeps the same asset hashes.
   rewriteSyncedAssetUrls(signedUrls, transform)
   rewriteSyncedAssetUrls(imageCache, transform)
+  rewriteSyncedAssetUrls(originals, transform)
 }
 
 export async function readZineImage(src: string, signal?: AbortSignal): Promise<Blob | null> {
   signal?.throwIfAborted()
-  const original = imageCache.get(src)?.original
+  const original = originals.get(src)
   if (original) return original
 
   const signed = signedUrls.get(src)
@@ -80,18 +83,23 @@ async function loadDraftImage(blob: Blob | null) {
 
 export function loadCachedHtmlImage(src: string): Promise<HTMLImageElement> {
   const cached = imageCache.get(src)
-  if (cached) return cached.image
+  if (cached) return cached
 
   // Share the original bytes with editable exports, even while the draft is loading.
-  const original = src.startsWith('/zines/') ? readZineImage(src) : undefined
+  const original = src.startsWith('/zines/')
+    ? (originals.get(src) ?? readZineImage(src))
+    : undefined
+  if (original) originals.set(src, original)
   const image = (original ? original.then(loadDraftImage) : loadImage(src)).catch((error) => {
     // The draft may have been copied while the request was in flight.
     for (const [key, entry] of imageCache) {
-      if (entry.image === image) imageCache.delete(key)
+      if (entry !== image) continue
+      imageCache.delete(key)
+      originals.delete(key)
     }
     throw error
   })
-  imageCache.set(src, { image, original })
+  imageCache.set(src, image)
   return image
 }
 
@@ -102,6 +110,7 @@ export function forgetCachedHtmlImage(src: string) {
 
 export function clearCachedHtmlImages() {
   signedUrls.clear()
+  originals.clear()
   imageCache.clear()
   clearFilteredImages()
 }

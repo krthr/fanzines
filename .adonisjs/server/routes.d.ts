@@ -20,11 +20,13 @@ export type ScannedRoutes = {
     'support_messages.store': { paramsTuple?: []; params?: {} }
     'sessions.create': { paramsTuple?: []; params?: {} }
     'accounts.create': { paramsTuple?: []; params?: {} }
+    'sessions.show': { paramsTuple?: []; params?: {} }
     'sessions.destroy': { paramsTuple?: []; params?: {} }
     'social_auth.redirect': { paramsTuple: [ParamValue]; params: {'provider': ParamValue} }
     'social_auth.callback': { paramsTuple: [ParamValue]; params: {'provider': ParamValue} }
     'zines.index': { paramsTuple?: []; params?: {} }
     'zines.store': { paramsTuple?: []; params?: {} }
+    'zines.show': { paramsTuple: [ParamValue]; params: {'id': ParamValue} }
     'zines.edit': { paramsTuple: [ParamValue]; params: {'id': ParamValue} }
     'zines.update': { paramsTuple: [ParamValue]; params: {'id': ParamValue} }
     'zines.destroy': { paramsTuple: [ParamValue]; params: {'id': ParamValue} }
@@ -82,8 +84,10 @@ export type ScannedRoutes = {
     'support_messages.create': { paramsTuple?: []; params?: {} }
     'sessions.create': { paramsTuple?: []; params?: {} }
     'accounts.create': { paramsTuple?: []; params?: {} }
+    'sessions.show': { paramsTuple?: []; params?: {} }
     'social_auth.callback': { paramsTuple: [ParamValue]; params: {'provider': ParamValue} }
     'zines.index': { paramsTuple?: []; params?: {} }
+    'zines.show': { paramsTuple: [ParamValue]; params: {'id': ParamValue} }
     'zines.edit': { paramsTuple: [ParamValue]; params: {'id': ParamValue} }
     'zine_covers.show': { paramsTuple: [ParamValue]; params: {'id': ParamValue} }
     'zine_creations.show': { paramsTuple: [ParamValue]; params: {'key': ParamValue} }
@@ -127,8 +131,10 @@ export type ScannedRoutes = {
     'support_messages.create': { paramsTuple?: []; params?: {} }
     'sessions.create': { paramsTuple?: []; params?: {} }
     'accounts.create': { paramsTuple?: []; params?: {} }
+    'sessions.show': { paramsTuple?: []; params?: {} }
     'social_auth.callback': { paramsTuple: [ParamValue]; params: {'provider': ParamValue} }
     'zines.index': { paramsTuple?: []; params?: {} }
+    'zines.show': { paramsTuple: [ParamValue]; params: {'id': ParamValue} }
     'zines.edit': { paramsTuple: [ParamValue]; params: {'id': ParamValue} }
     'zine_covers.show': { paramsTuple: [ParamValue]; params: {'id': ParamValue} }
     'zine_creations.show': { paramsTuple: [ParamValue]; params: {'key': ParamValue} }

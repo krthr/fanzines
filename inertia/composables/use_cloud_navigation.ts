@@ -1,7 +1,16 @@
 import { onBeforeUnmount, onMounted, ref, shallowRef, type Ref } from 'vue'
 import { useRouter } from '@adonisjs/inertia/vue'
+import { isPrivatePage } from '~/utils/draft_session'
 import { useI18n } from '~/composables/use_i18n'
 import { useZineToast } from '~/composables/use_zine_toast'
+
+let refreshDistance = 0
+let restoringHistory = false
+
+function restorePosition(distance: number) {
+  restoringHistory = true
+  window.history.go(distance)
+}
 
 let guardHistory: ((event: PopStateEvent, distance: number) => void) | undefined
 
@@ -35,13 +44,41 @@ export function installEditorHistoryGuard() {
     ? () => window.navigation.currentEntry!.index
     : trackHistoryPosition()
   let previous = position()
+  // Keep private pages out of Inertia's history snapshots. An entry without
+  // page data makes Inertia fetch it through the authenticated route on return.
+  function forgetPrivatePage() {
+    if (!isPrivatePage()) return
+    window.history.replaceState({ refreshCloudDraft: true }, '')
+  }
+  forgetPrivatePage()
+  document.addEventListener('inertia:clientVisit', forgetPrivatePage)
+  document.addEventListener('inertia:success', () => {
+    refreshDistance = 0
+    forgetPrivatePage()
+  })
+  document.addEventListener('inertia:finish', (event) => {
+    if (event.detail.visit.prefetch || !refreshDistance) return
+    // A failed private visit leaves the previous page mounted. Keep its URL
+    // and both history directions intact for another attempt.
+    if (window.history.state?.refreshCloudDraft) restorePosition(refreshDistance)
+    refreshDistance = 0
+  })
   document.addEventListener('inertia:navigate', () => {
     previous = position()
+    refreshDistance = 0
+    forgetPrivatePage()
   })
   window.addEventListener('popstate', (event) => {
     const current = position()
-    guardHistory?.(event, previous - current)
+    const distance = previous - current
     previous = current
+    if (restoringHistory) {
+      restoringHistory = false
+      event.stopImmediatePropagation()
+      return
+    }
+    refreshDistance = event.state?.refreshCloudDraft ? distance : 0
+    guardHistory?.(event, distance)
   })
 }
 
@@ -56,8 +93,6 @@ export function useCloudNavigation(
   const pendingLeave = shallowRef<(() => void) | null>(null)
   let approvedVisit = false
   let approvedDistance = 0
-  let restoringHistory = false
-  let refreshDistance = 0
 
   function runApprovedVisit(visit: () => void) {
     approvedVisit = true
@@ -81,7 +116,7 @@ export function useCloudNavigation(
   }
 
   function handleBeforeVisit(event: DocumentEventMap['inertia:before']) {
-    if (event.detail.visit.prefetch) return
+    if (event.defaultPrevented || event.detail.visit.prefetch) return
     // A marked history entry triggers a replacement visit after the popstate guard.
     const { replace, url } = event.detail.visit
     if (refreshDistance && replace && url.href === window.location.href) {
@@ -112,40 +147,23 @@ export function useCloudNavigation(
   function handleVisitFinish(event: DocumentEventMap['inertia:finish']) {
     if (event.detail.visit.prefetch) return
     isLeaving.value = false
-    // A successful visit replaces the marker. On failure return to the draft
-    // whose editor is still mounted, keeping the failed Back available to retry.
-    if (refreshDistance && window.history.state?.refreshCloudDraft) {
-      restorePosition(refreshDistance)
-    }
-    refreshDistance = 0
-  }
-
-  function restorePosition(distance: number) {
-    restoringHistory = true
-    window.history.go(distance)
   }
 
   // Inertia restores Back/Forward entries without firing its cancelable before event.
   function handlePopState(event: PopStateEvent, distance: number) {
-    if (restoringHistory) {
-      restoringHistory = false
-      event.stopImmediatePropagation()
-      return
-    }
     if (!distance) return
     const approved = approvedDistance === distance
     approvedDistance = 0
     if (!approved && hasUnsavedChanges.value) {
       event.stopImmediatePropagation()
       // Restore first, without pushing an entry that destroys Forward history.
+      refreshDistance = 0
       restorePosition(distance)
       pendingLeave.value ??= () => {
         approvedDistance = distance
         window.history.go(-distance)
       }
-      return
     }
-    refreshDistance = event.state?.refreshCloudDraft ? distance : 0
   }
 
   onMounted(() => {

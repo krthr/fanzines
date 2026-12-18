@@ -41,6 +41,7 @@ import { useLocalDraft } from '~/composables/use_local_draft'
 import { useCloudNavigation } from '~/composables/use_cloud_navigation'
 import { useCloudZine } from '~/composables/use_cloud_zine'
 import { PAGE_IDS, isFillableShapeElement, type ShapeKind, type ZineSnapshot } from '~/types/zine'
+import { privateTabLocked } from '~/utils/draft_session'
 import { clearPendingCloudDraft } from '~/utils/cloud_handoff_idb'
 import { getSocialSlideSize } from '~/utils/export_social'
 import { PANEL_SIZE_LABEL, READING_SPREADS } from '~/utils/zine_layout'
@@ -117,10 +118,11 @@ const {
   isStartingHandoff,
   hasPendingHandoff,
   hydrateCloudZine,
-  detachPendingCopy,
+  detachCloudDraft,
   resetCloudContext,
   setTitle,
   markDirtyAndScheduleAutosave,
+  connectionChanged,
   saveToCloud,
   prepareGuestSignInHandoff,
   consumePendingHandoff,
@@ -138,7 +140,8 @@ const zineTitle = computed({
   set: (value: string) => setTitle(value),
 })
 const localizedImage = useLocalizedImage()
-const { canInstall, promptInstall, updateBlocked } = usePwa()
+const { canInstall, promptInstall, isOffline, updateBlocked } = usePwa()
+watch([isOffline, privateTabLocked], ([offline, locked]) => connectionChanged(offline || locked))
 const { pageLabel, pagePlace } = useZinePageLabels()
 const { trackZineEvent } = useZineAnalytics()
 const { processImageFiles } = useZineImageImport()
@@ -469,12 +472,14 @@ onBeforeUnmount(() => {
 })
 
 const cloudStatusLabel = computed(() => {
+  if (isCloudDraft.value && isOffline.value) return t('zines.saveStatus.offline')
   switch (visibleSaveStatus.value) {
     case 'saving':
       return t('zines.saveStatus.saving')
     case 'dirty':
       return t('zines.saveStatus.unsaved')
     case 'error':
+      if (failedSave.value?.expired) return t('zines.saveStatus.expired')
       if (failedSave.value?.accountChanged) return t('zines.recovery.accountChanged')
       if (failedSave.value?.quota === 'drafts') return t('zines.recovery.draftLimit')
       if (failedSave.value?.quota === 'images') return t('zines.recovery.imageLimit')
@@ -861,6 +866,7 @@ function startNewFanzine() {
 }
 
 function handleKeydown(event: KeyboardEvent) {
+  if (privateTabLocked.value) return
   if (isLeaving.value || isStartingHandoff.value || event.defaultPrevented || event.isComposing)
     return
   const target = event.target as HTMLElement | null
@@ -971,9 +977,9 @@ watch(
     downloadRevision.value = undefined
     // Even an empty imported file starts a different undo history.
     forgetDiscardedDraft()
-    if (!ready.value) return
+    if (!ready.value || disposed) return
     if (isCloudDraft.value) {
-      detachPendingCopy()
+      detachCloudDraft()
       return
     }
     const wasHandoff = hasPendingHandoff.value

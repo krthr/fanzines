@@ -79,6 +79,13 @@ export default class ZineTransformer extends BaseTransformer<Zine> {
     return { ...base, signedCoverUrl: key ? await new ZineImage(key).signedUrl() : null }
   }
 
+  forRecovery() {
+    return {
+      ...this.pick(this.resource, ['id', 'version', 'document']),
+      updatedAt: this.resource.updatedAt.toISO()!,
+    }
+  }
+
   @inject()
   forEditor(ctx: HttpContext) {
     return {

@@ -21,6 +21,7 @@ import {
   rewriteElementsImageSrcs,
   rewriteSyncedAssetUrls,
 } from '~/utils/cloud_asset_urls'
+import { privateTabLocked, verifyPrivateTab } from '~/utils/draft_session'
 import { buildJsonHeaders } from '~/utils/http'
 import {
   clearPendingCloudDraft,
@@ -84,20 +85,29 @@ const AUTOSAVE_DELAY_MS = 2500
 const MAX_CONCURRENT_UPLOADS = 4
 
 const cloudZineId = ref<number | null>(null)
+export const isCloudDraft = computed(() => cloudZineId.value !== null)
 const cloudVersion = ref<number>(1)
 const cloudPublication = ref<Data.ZinePublication | null>(null)
 const saveStatus = ref<CloudSaveStatus>('idle')
-const failedSave = ref<PendingCloudDraftFailure | null>(null)
+const failedSave = ref<(PendingCloudDraftFailure & { expired?: boolean }) | null>(null)
 const conflictInfo = ref<CloudConflictInfo | null>(null)
 const isSaving = ref(false)
 const isStartingHandoff = ref(false)
 const hasPendingHandoff = ref(false)
 
 const syncedSrcToAsset = new Map<string, UploadedAssetInfo>()
+let cloudOwnerId: number | undefined
+let needsVerification = false
+let unconfirmedUpdate: {
+  document: ZineDocumentV1
+  signature: string
+  coverSignature: string
+} | null = null
 let uploadSession: string | undefined
 let lastSavedSignature = ''
 let lastSavedCoverSignature = ''
 let autosaveTimer: number | null = null
+let activeUpdate: AbortController | undefined
 let activeSavePromise: Promise<boolean> | null = null
 let cloudContextVersion = 0
 let savingHandoff: ActiveHandoff | null = null
@@ -110,7 +120,10 @@ function savedContent(input: NonNullable<SaveResult['document']>) {
   return JSON.stringify([metadata.title, metadata.locale, print, pages])
 }
 
-async function lookupCreation({ key, userId }: Creation): Promise<SaveResult | null> {
+async function lookupCreation(
+  { key, userId }: Creation,
+  signal?: AbortSignal
+): Promise<SaveResult | null> {
   // flow-allow frontend.md: use fetch for an uncached 204 check that must reject redirects to login.
   const response = await fetch(
     client.urlFor('zine_creations.show', { key }, { qs: { expectedUserId: userId } }),
@@ -118,6 +131,7 @@ async function lookupCreation({ key, userId }: Creation): Promise<SaveResult | n
       headers: buildJsonHeaders(),
       cache: 'no-store',
       redirect: 'error',
+      signal,
     }
   )
   if (response.status === 204) return null
@@ -186,6 +200,7 @@ async function postLocalAsset(
 
   const response = await fetch('/zine-assets', {
     method: 'POST',
+    signal: activeUpdate?.signal,
     credentials: 'same-origin',
     headers: buildJsonHeaders(),
     body: form,
@@ -243,7 +258,7 @@ async function uploadPendingAssets(
       const src = pendingSrcs[nextIndex++]
 
       try {
-        const rawBytes = await resolveBrowserAssetBytes(src)
+        const rawBytes = await resolveBrowserAssetBytes(src, activeUpdate?.signal)
         if (hasError || contextVersion !== cloudContextVersion) return
 
         const hash = await computeAssetHash(rawBytes)
@@ -290,13 +305,25 @@ function discardPendingHandoff() {
   void clearPendingCloudDraft(false, key)
 }
 
+// A verified follow-up PATCH completes the first save even if its response was lost.
+function finishCreation() {
+  creation = null
+  const guestRevision = savingHandoff?.guestRevision
+  discardPendingHandoff()
+  if (guestRevision) void writeLocalDraft('guest', guestRevision).catch(() => {})
+}
+
 function resetCloudContext() {
   cloudContextVersion += 1
+  cloudOwnerId = undefined
+  needsVerification = false
+  unconfirmedUpdate = null
   creation = null
   savingHandoff = null
   hasPendingHandoff.value = false
   isStartingHandoff.value = false
   clearAutosaveTimer()
+  activeUpdate = undefined
   activeSavePromise = null
   isSaving.value = false
   cloudZineId.value = null
@@ -322,7 +349,6 @@ export function useCloudZine() {
   const inertiaRouter = useRouter()
   const { trackZineEvent, trackZineException } = useZineAnalytics()
 
-  const isCloudDraft = computed(() => cloudZineId.value !== null)
   const hasUnpublishedChanges = computed(
     () =>
       Boolean(cloudPublication.value?.isPubliclyReadable) &&
@@ -330,15 +356,8 @@ export function useCloudZine() {
   )
 
   function hydrateCloudZine(zine: Data.Zine.Variants['forEditor']) {
-    cloudContextVersion += 1
-    creation = null
-    savingHandoff = null
-    hasPendingHandoff.value = false
-    clearAutosaveTimer()
-    activeSavePromise = null
-    isSaving.value = false
-    syncedSrcToAsset.clear()
-    uploadSession = undefined
+    resetCloudContext()
+    cloudOwnerId = editorUserId
 
     const doc = zine.document as ZineDocumentV1
     const assetUrls = zine.assetUrls ?? {}
@@ -383,6 +402,7 @@ export function useCloudZine() {
       return
     }
     saveStatus.value = 'dirty'
+    if (!navigator.onLine) return
     if (typeof window !== 'undefined') {
       autosaveTimer = window.setTimeout(() => {
         autosaveTimer = null
@@ -422,8 +442,7 @@ export function useCloudZine() {
     return document
   }
 
-  function detachPendingCopy() {
-    if (!creation) return
+  function detachCloudDraft() {
     discardPendingHandoff()
     resetCloudContext()
     const editor = currentLocale.value?.isDefault
@@ -442,6 +461,25 @@ export function useCloudZine() {
     window.history.replaceState({ refreshCloudDraft: true }, '', targetPath)
   }
 
+  async function connectionChanged(offline: boolean) {
+    if (!isCloudDraft.value) return
+    clearAutosaveTimer()
+    needsVerification = true
+    if (offline || privateTabLocked.value) {
+      activeUpdate?.abort()
+      return
+    }
+    const context = cloudContextVersion
+    if (activeSavePromise) await activeSavePromise
+    if (context !== cloudContextVersion) return
+    if (failedSave.value?.asCopy || failedSave.value?.quota || conflictInfo.value) {
+      // Recheck identity without replaying a creation or a rejected save.
+      await verifyPrivateTab()
+      return
+    }
+    await saveToCloud({ silent: true })
+  }
+
   async function saveToCloud(
     options: { silent?: boolean; forceNew?: boolean; mode?: CloudSaveMode } = {}
   ): Promise<boolean> {
@@ -455,6 +493,12 @@ export function useCloudZine() {
     }
 
     const asCopy = options.forceNew === true
+    if (privateTabLocked.value) return false
+    if (isCloudDraft.value && !navigator.onLine) {
+      if (options.silent || asCopy) return false
+      // Retry can probe the server even when the browser still reports offline.
+      needsVerification = true
+    }
     if (conflictInfo.value && !asCopy) return false
 
     clearAutosaveTimer()
@@ -463,6 +507,8 @@ export function useCloudZine() {
     if (mode !== 'auto' && !savingHandoff) trackZineEvent('zine_cloud_save_requested', { mode })
 
     const run = async (): Promise<boolean> => {
+      if (isCloudDraft.value) activeUpdate = new AbortController()
+      const signal = activeUpdate?.signal
       const retryingFailedHandoff = failedSave.value !== null
       isSaving.value = true
       saveStatus.value = 'saving'
@@ -470,6 +516,54 @@ export function useCloudZine() {
 
       let releaseImages: (() => void) | undefined
       try {
+        if (cloudZineId.value && needsVerification && asCopy) {
+          // A copy needs the original owner, even if the original was deleted elsewhere.
+          const session = await verifyPrivateTab(signal)
+          if (contextVersion !== cloudContextVersion) return false
+          signal?.throwIfAborted()
+          if (session?.error) throw await CloudRequestError.fromResponse(session.error, 'drafts')
+          if (!session?.userId || session.userId !== cloudOwnerId) {
+            throw new Error('Cannot verify cloud owner')
+          }
+        } else if (cloudZineId.value && needsVerification) {
+          // flow-allow frontend.md: use the same AbortSignal for uncached verification, asset uploads and the guarded PATCH.
+          const response = await fetch(client.urlFor('zines.show', { id: cloudZineId.value }), {
+            headers: buildJsonHeaders(),
+            cache: 'no-store',
+            signal,
+          })
+          if (!response.ok) throw await CloudRequestError.fromResponse(response, 'drafts')
+          const { data } = (await response.json()) as { data: Data.Zine.Variants['forRecovery'] }
+          if (contextVersion !== cloudContextVersion) return false
+          signal?.throwIfAborted()
+          if (data.id !== cloudZineId.value) throw new Error('Unexpected cloud fanzine')
+          needsVerification = false
+          // Undo can return the canvas to the old signature even though the
+          // dropped PATCH committed. Establish the base before checking the canvas.
+          if (
+            unconfirmedUpdate &&
+            data.version === cloudVersion.value + 1 &&
+            savedContent(data.document) === savedContent(unconfirmedUpdate.document)
+          ) {
+            cloudVersion.value = data.version
+            lastSavedSignature = unconfirmedUpdate.signature
+            lastSavedCoverSignature = unconfirmedUpdate.coverSignature
+            unconfirmedUpdate = null
+          }
+          if (data.version !== cloudVersion.value) {
+            conflictInfo.value = { currentVersion: data.version, updatedAt: data.updatedAt }
+            saveStatus.value = 'conflict'
+            return false
+          }
+          // A delayed PATCH may still reach the unchanged base. Save Undo with
+          // the original version guard so the delayed write cannot overwrite it.
+          if (!unconfirmedUpdate && computeDocumentSignature(state.value) === lastSavedSignature) {
+            finishCreation()
+            saveStatus.value = 'saved'
+            return true
+          }
+        }
+
         const snapshot = { ...state.value, ...captureSnapshot() }
         releaseImages = retainSnapshotObjectUrls(snapshot)
         let snapshotSig = computeDocumentSignature(snapshot)
@@ -478,11 +572,12 @@ export function useCloudZine() {
         const targetZineId = cloudZineId.value
         const expectedVersion = cloudVersion.value
         const needsCover = creatingNew || coverSig !== lastSavedCoverSignature
-        if (!editorUserId) throw new Error('Missing cloud editor account')
+        const ownerId = cloudOwnerId ?? editorUserId
+        if (!ownerId) throw new Error('Missing cloud editor account')
         if (creatingNew && (!creation || creation.attached)) {
           // flow-allow cryptography.md: browser UUIDs must be available before the first network request.
           const key = (targetZineId === null && savingHandoff?.key) || crypto.randomUUID()
-          creation = { key, userId: savingHandoff?.userId ?? editorUserId, attached: false }
+          creation = { key, userId: savingHandoff?.userId ?? ownerId, attached: false }
           // A conflicting save may already have reserved the copy's cached images.
           uploadSession ??= key
         }
@@ -499,19 +594,16 @@ export function useCloudZine() {
           if (contextVersion !== cloudContextVersion) return false
         }
 
-        const committed = attempt ? await lookupCreation(attempt) : null
+        const committed = attempt ? await lookupCreation(attempt, signal) : null
         if (contextVersion !== cloudContextVersion) return false
+        signal?.throwIfAborted()
         const priorContent = attempt?.submitted
         // New images belong in the version-checked follow-up, never in a stale retry.
         const deferUploads =
           committed && priorContent && collectPendingAssetSrcs(snapshot).length > 0
         const doc = deferUploads
           ? null
-          : await buildCloudDocumentPayload(
-              snapshot,
-              contextVersion,
-              attempt?.userId ?? editorUserId
-            )
+          : await buildCloudDocumentPayload(snapshot, contextVersion, attempt?.userId ?? ownerId)
         if (contextVersion !== cloudContextVersion) return false
 
         let result = committed
@@ -522,6 +614,7 @@ export function useCloudZine() {
           const preview = needsCover ? await renderCoverPreview(snapshot) : null
           if (contextVersion !== cloudContextVersion) return false
 
+          signal?.throwIfAborted()
           const form = new FormData()
           if (uploadSession) form.append('uploadSession', uploadSession)
           if (attempt) {
@@ -542,14 +635,21 @@ export function useCloudZine() {
             )
           }
 
+          if (!creatingNew) {
+            unconfirmedUpdate = { document: doc, signature: snapshotSig, coverSignature: coverSig }
+          }
           const response = await fetch(creatingNew ? '/zines' : `/zines/${targetZineId}`, {
             method: creatingNew ? 'POST' : 'PATCH',
+            signal,
             credentials: 'same-origin',
             headers: buildJsonHeaders(),
             body: form,
           })
           if (contextVersion !== cloudContextVersion) return false
 
+          if (!creatingNew && response.status >= 400 && response.status < 500) {
+            unconfirmedUpdate = null
+          }
           if (response.status === 409) {
             const conflictBody = (await response.json().catch(() => null)) as {
               currentVersion?: number
@@ -571,7 +671,7 @@ export function useCloudZine() {
           result = json.data
         }
 
-        const handoff = savingHandoff
+        unconfirmedUpdate = null
         const replay = result.created === false
         if (replay && !result.document) throw new Error('Missing committed cloud document')
         const remoteContent = result.document && savedContent(result.document)
@@ -580,6 +680,8 @@ export function useCloudZine() {
           // Restoring the previous project here would autosave it over this new copy.
           clearActiveReplaceUndo()
           attempt.attached = true
+          cloudOwnerId = attempt.userId
+          needsVerification = false
           cloudZineId.value = result.id
           cloudPublication.value = result.publication ?? null
           updateBrowserUrlToDraft(result.id)
@@ -599,7 +701,7 @@ export function useCloudZine() {
           trackZineEvent('zine_cloud_save_succeeded', {
             mode,
             created: creatingNew,
-            handoff: Boolean(handoff),
+            handoff: Boolean(savingHandoff),
           })
         }
         cloudVersion.value = result.version
@@ -625,16 +727,8 @@ export function useCloudZine() {
         }
 
         const editedDuringSave = computeDocumentSignature(state.value) !== lastSavedSignature
-        if (!editedDuringSave) creation = null
+        if (!editedDuringSave) finishCreation()
         saveStatus.value = editedDuringSave ? 'dirty' : 'saved'
-        if (!editedDuringSave && handoff) {
-          savingHandoff = null
-          hasPendingHandoff.value = false
-          void clearPendingCloudDraft(false, handoff.key)
-          if (handoff.guestRevision) {
-            void writeLocalDraft('guest', handoff.guestRevision).catch(() => {})
-          }
-        }
         if (!options.silent && !editedDuringSave) {
           toast.add({ title: creatingNew ? t('zines.toast.savedNew') : t('zines.toast.saved') })
         }
@@ -657,11 +751,26 @@ export function useCloudZine() {
           })
           if (contextVersion !== cloudContextVersion) return false
         }
-        failedSave.value = nextFailure
+        if (isCloudDraft.value) needsVerification = true
+        if (
+          isCloudDraft.value &&
+          error instanceof CloudRequestError &&
+          [403, 404].includes(error.status)
+        ) {
+          await verifyPrivateTab()
+          if (contextVersion !== cloudContextVersion) return false
+        }
+        failedSave.value = {
+          ...nextFailure,
+          expired:
+            isCloudDraft.value &&
+            error instanceof CloudRequestError &&
+            [401, 419].includes(error.status),
+        }
         trackZineEvent('zine_cloud_save_failed', { mode, reason: quota ? 'quota' : 'other' })
         if (quota) {
           trackZineEvent('quota_reached', { quota, can_upgrade: canUpgrade })
-        } else {
+        } else if (!signal?.aborted && !failedSave.value.expired) {
           trackZineException(error, {
             error_source: 'cloud_save',
             mode,
@@ -676,6 +785,7 @@ export function useCloudZine() {
         releaseImages?.()
         if (contextVersion === cloudContextVersion) {
           isSaving.value = false
+          activeUpdate = undefined
           activeSavePromise = null
         }
       }
@@ -868,10 +978,11 @@ export function useCloudZine() {
     isStartingHandoff,
     hasPendingHandoff,
     hydrateCloudZine,
-    detachPendingCopy,
+    detachCloudDraft,
     resetCloudContext,
     setTitle,
     markDirtyAndScheduleAutosave,
+    connectionChanged,
     saveToCloud,
     prepareGuestSignInHandoff,
     consumePendingHandoff,

@@ -217,10 +217,8 @@ test.group('Start a separate fanzine', (group) => {
     await page.assertNotDisabled(undo)
     await undo.click()
     await page.assertInputValue(title, 'Keep this issue')
-    await page.assertText(
-      page.getByTestId('local-save-status'),
-      'Changes saved only in this browser.'
-    )
+    await page.assertText(page.getByTestId('local-save-status'), 'Saved in this browser')
+    await page.assertNotExists(page.getByTestId('cloud-save-status'))
     await page.reload()
     await page.assertInputValue(title, 'Keep this issue')
   })

@@ -58,6 +58,8 @@
     "only": "Changes saved only in this browser."
   },
   "saveStatus": {
+    "expired": "Session expired · Changes only in this tab",
+    "offline": "Offline · Changes only in this tab",
     "saved": "Saved",
     "saving": "Saving…",
     "unsaved": "Unsaved",
@@ -67,6 +69,10 @@
     "copy": "Cloud copy"
   },
   "recovery": {
+    "missingOriginals": "Some original images may be unavailable. Reconnect and try downloading again.",
+    "locked": "Private tab locked",
+    "unlock": "Go online and log in to the original account in another tab to continue.",
+    "retry": "Retry",
     "accountChanged": "Sign back in to the original account to retry.",
     "paused": "Autosave paused",
     "imageLimit": "Image storage full. Remove new images or free up space, then retry.",

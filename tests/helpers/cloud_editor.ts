@@ -16,6 +16,7 @@ export async function openSavedDraft({ browserContext, visit, route }: TestConte
   await page.assertText(status, 'Saved')
   return {
     page,
+    id: draft.id,
     status,
     title: page.getByTestId('editor-title-input'),
     editorPath: route('localized.zines.edit', { locale: 'en', id: draft.id }),
@@ -57,4 +58,18 @@ export async function openReplacementFile(page: Page) {
   })
   await page.getByRole('button', { name: 'Open fanzine', exact: true }).click()
   await page.assertInputValue(title, 'From file')
+}
+
+// Send the real PATCH through middleware and persistence, then lose only the response.
+export async function dropCommittedUpdateResponse(page: Page) {
+  await page.route(
+    '**/zines/*',
+    async (request) => {
+      if (request.request().method() !== 'PATCH') return request.continue()
+      const result = await request.fetch()
+      if (!result.ok()) return request.fulfill({ response: result })
+      await request.abort('connectionclosed')
+    },
+    { times: 1 }
+  )
 }

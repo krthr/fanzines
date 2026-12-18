@@ -74,6 +74,18 @@ export default class ZinesController {
     return inertia.render('editor', {})
   }
 
+  async show({ auth, bouncer, params, response, serialize }: HttpContext) {
+    response.header('Cache-Control', 'private, no-store')
+    const zine = await auth
+      .getUserOrFail()
+      .related('zines')
+      .query()
+      .where('id', params.id)
+      .firstOrFail()
+    await bouncer.with(ZinePolicy).authorize('view', zine)
+    return serialize(ZineTransformer.transform(zine).useVariant('forRecovery'))
+  }
+
   async edit({ auth, bouncer, inertia, params, response }: HttpContext) {
     const user = auth.getUserOrFail()
     const zine = await user

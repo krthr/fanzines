@@ -1,6 +1,8 @@
 <script setup lang="ts">
 import { onMounted, onUnmounted, watch } from 'vue'
 import { router, usePage } from '@inertiajs/vue3'
+import { checkingPrivateTab, privateTabLocked, verifyPrivateTab } from '~/utils/draft_session'
+import LocalizedLink from '~/components/localized_link.vue'
 import PwaInstallModal from '~/components/pwa_install_modal.vue'
 import ZineToaster from '~/components/zine/zine_toaster.vue'
 import { useI18n } from '~/composables/use_i18n'
@@ -131,4 +133,37 @@ onUnmounted(() => {
   <slot />
   <PwaInstallModal />
   <ZineToaster />
+  <Teleport v-if="privateTabLocked" to="body">
+    <main class="private-tab">
+      <h1>{{ t('zines.recovery.locked') }}</h1>
+      <p>{{ t('zines.recovery.unlock') }}</p>
+      <LocalizedLink to="login" target="_blank" rel="noopener">{{
+        t('auth.nav.login')
+      }}</LocalizedLink>
+      <button type="button" :disabled="checkingPrivateTab" @click="verifyPrivateTab()">
+        {{ t('zines.recovery.retry') }}
+      </button>
+    </main>
+  </Teleport>
 </template>
+
+<style>
+html[data-private-locked] body > :not(.private-tab) {
+  display: none !important;
+}
+
+.private-tab {
+  max-width: 32rem;
+  margin: 15vh auto;
+  padding: 24px;
+  line-height: 1.5;
+}
+.private-tab a {
+  text-decoration: underline;
+}
+.private-tab button {
+  margin: 16px;
+  padding: 8px 16px;
+  cursor: pointer;
+}
+</style>
