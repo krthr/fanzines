@@ -113,6 +113,11 @@ export type ZineDocumentPage<TFont extends string = string> = {
   elements: ZineDocumentElement<TFont>[]
 }
 
+export type ImagePruningCutoffs = {
+  cutoff: string
+  reservationCutoff: string
+}
+
 export type ZineAssetRecord = {
   id: string
   path: string

@@ -349,7 +349,7 @@ export default class ZinesController {
       const removed = Object.keys(zine.document.assets).filter(
         (hash) => !Object.hasOwn(parsed.toValue().assets, hash)
       )
-      await ZineAsset.releaseUnused(user.id, removed, trx)
+      await ZineAsset.releaseUnused(zine, removed, trx)
       // An undo can replace an exclusive image at the cap. Charge only the final document.
       if (reactivated) {
         await ZineAsset.checkSpace(user, 0, activeI18n.t('zines.errors.storageQuotaExceeded'), trx)
@@ -402,7 +402,7 @@ export default class ZinesController {
         ...Object.keys(current.publication?.document.assets ?? {}),
       ]
       await current.delete()
-      await ZineAsset.releaseUnused(user.id, hashes, trx)
+      await ZineAsset.releaseUnused(current, hashes, trx)
 
       if (keysToDelete.length > 0) {
         trx.after('commit', async () => {

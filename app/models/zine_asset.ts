@@ -4,6 +4,7 @@ import db from '@adonisjs/lucid/services/db'
 import type { TransactionClientContract } from '@adonisjs/lucid/types/database'
 import type { BelongsTo } from '@adonisjs/lucid/types/relations'
 import { ZineAssetSchema } from '#database/schema'
+import type { ImagePruningCutoffs } from '../../types/fanzine.js'
 import User from '#models/user'
 import type Zine from '#models/zine'
 import ZinePublication from '#models/zine_publication'
@@ -26,7 +27,8 @@ const UNUSED_FILES = `
   SELECT f.id, f.storage_key, a.bytes
   FROM zine_asset_files f
   JOIN zine_assets a ON a.user_id = f.user_id AND a.sha256 = f.sha256
-  WHERE f.created_at < :cutoff AND (a.released_at IS NULL OR a.released_at < :cutoff)
+  WHERE COALESCE(f.updated_at, f.created_at) < :cutoff
+    AND (a.released_at IS NULL OR a.released_at < :cutoff)
     AND NOT EXISTS (
       SELECT 1 FROM zine_asset_reservations r WHERE r.asset_id = a.id AND r.created_at >= :reservationCutoff
     )
@@ -119,8 +121,19 @@ export default class ZineAsset extends ZineAssetSchema {
     return rows
   }
 
-  static async releaseUnused(userId: number, removed: string[], trx: TransactionClientContract) {
+  static async releaseUnused(zine: Zine, removed: string[], trx: TransactionClientContract) {
     if (!removed.length) return
+    const userId = zine.userId
+    const now = DateTime.now().toSQL()
+
+    // Restart this file's undo window on every removal. A sibling may keep the
+    // account original charged, and pruning rechecks both versions before deletion.
+    await trx
+      .from('zine_asset_files')
+      .where('user_id', userId)
+      .where('zine_id', zine.id)
+      .whereIn('sha256', removed)
+      .update({ updated_at: now })
 
     // Only the references just removed can release space. Unrelated pending uploads stay charged.
     await ZineAsset.query({ client: trx })
@@ -130,7 +143,7 @@ export default class ZineAsset extends ZineAssetSchema {
         query.from('zine_asset_reservations').whereColumn('asset_id', 'zine_assets.id')
       )
       .whereRaw(`sha256 NOT IN (SELECT sha256 FROM (${PROJECT_IMAGES}))`, [userId, userId])
-      .update({ releasedAt: DateTime.now().toSQL() })
+      .update({ releasedAt: now })
   }
 
   static async totalBytesForUser(
@@ -254,7 +267,7 @@ export default class ZineAsset extends ZineAssetSchema {
     return { verified, reactivated: released.length > 0 }
   }
 
-  static async summarizeOrphansBefore(cutoff: DateTime, reservationCutoff: DateTime) {
+  static async summarizeOrphansBefore(cutoffs: ImagePruningCutoffs) {
     // Maintenance spans all users. Match both the owner and the hash in either kind of document.
     const [row] = await db.rawQuery(
       `WITH referenced AS MATERIALIZED (
@@ -274,25 +287,33 @@ export default class ZineAsset extends ZineAssetSchema {
           )
           AND NOT EXISTS (
             SELECT 1 FROM zine_asset_files f
-            WHERE f.user_id = a.user_id AND f.sha256 = a.sha256 AND f.created_at >= :cutoff
+            WHERE f.user_id = a.user_id AND f.sha256 = a.sha256
+              AND COALESCE(f.updated_at, f.created_at) >= :cutoff
           )
       )`,
-      { cutoff: cutoff.toSQL()!, reservationCutoff: reservationCutoff.toSQL()! }
+      cutoffs
     )
     return { count: Number(row.total_count), totalBytes: Number(row.total_bytes) }
   }
 
-  static async pruneOwnedFiles(cutoff: DateTime, reservationCutoff: DateTime, limit: number) {
+  static async pruneOwnedFiles(cutoffs: ImagePruningCutoffs, limit: number) {
     let afterId = 0
     while (true) {
-      // Global maintenance. Hold the SQLite write lock across the reference check,
-      // queue insert and removal so a concurrent save cannot lose a referenced file.
-      const lastId = await ZineAsset.writeTransaction(async (trx) => {
+      // Global maintenance. Find potential orphans outside the SQLite writer lock.
+      const candidates: { id: number }[] = await db.rawQuery(
+        `SELECT id FROM (${UNUSED_FILES} AND f.id > :afterId ORDER BY f.id LIMIT :limit)`,
+        { ...cutoffs, afterId, limit }
+      )
+      if (!candidates.length) return
+      afterId = candidates.at(-1)!.id
+
+      // Recheck only this batch under the lock in case an editor restored a file.
+      await ZineAsset.writeTransaction(async (trx) => {
         const files: { id: number; storage_key: string; bytes: number }[] = await trx.rawQuery(
-          `${UNUSED_FILES} AND f.id > :afterId ORDER BY f.id LIMIT :limit`,
-          { cutoff: cutoff.toSQL()!, reservationCutoff: reservationCutoff.toSQL()!, afterId, limit }
+          `${UNUSED_FILES} AND f.id IN (SELECT value FROM json_each(:ids))`,
+          { ...cutoffs, ids: JSON.stringify(candidates.map(({ id }) => id)) }
         )
-        if (!files.length) return null
+        if (!files.length) return
         await trx
           .table('zine_asset_deletions')
           .multiInsert(files.map(({ storage_key, bytes }) => ({ storage_key, bytes })))
@@ -300,13 +321,10 @@ export default class ZineAsset extends ZineAssetSchema {
           .from('zine_asset_files')
           .whereIn(
             'id',
-            files.map((file) => file.id)
+            files.map(({ id }) => id)
           )
           .delete()
-        return files.at(-1)!.id
       })
-      if (!lastId) return
-      afterId = lastId
     }
   }
 

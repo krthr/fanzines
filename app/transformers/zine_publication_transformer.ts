@@ -66,11 +66,10 @@ export default class ZinePublicationTransformer extends BaseTransformer<ZinePubl
   async forReader(ctx: HttpContext) {
     const { baseUrl, shareUrl, coverUrl, ogImageUrl } = this.#sharedUrls()
     const publicId = this.resource.publicId
+    const document = this.resource.document
+    const hashes = FanzineDocument.storedAssetIds(document)
     const assetUrls = Object.fromEntries(
-      FanzineDocument.storedAssetIds(this.resource.document).map((sha256) => [
-        sha256,
-        urlFor('published_zine_assets.show', { publicId, sha256 }),
-      ])
+      hashes.map((sha256) => [sha256, urlFor('published_zine_assets.show', { publicId, sha256 })])
     )
     const fallbackOgImageUrl = new RequestLocale(this.resource.locale).fallbackOgImageUrl(baseUrl)
 
@@ -90,7 +89,10 @@ export default class ZinePublicationTransformer extends BaseTransformer<ZinePubl
       shareUrl,
       coverUrl,
       ogImageUrl: ogImageUrl ?? fallbackOgImageUrl,
-      document: this.resource.document,
+      document: {
+        ...document,
+        assets: Object.fromEntries(hashes.map((id) => [id, document.assets[id]])),
+      },
       assetUrls,
       signedAssetUrls: this.signedAssetUrls,
       signedCoverUrl: this.resource.coverKey

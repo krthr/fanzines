@@ -17,6 +17,7 @@ export default class extends BaseSchema {
       table.string('sha256', 64).notNullable()
       table.string('storage_key', 255).notNullable().unique()
       table.timestamp('created_at').notNullable()
+      table.timestamp('updated_at').nullable()
 
       // The existing account asset still holds the metadata, original and single charge.
       table

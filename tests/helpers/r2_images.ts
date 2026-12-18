@@ -24,7 +24,7 @@ export async function setupImageDraft(disk: ReturnType<typeof drive.fake>) {
   return { owner, id, hash, bytes, storageKey: image.storageKey }
 }
 
-// Model a completed file migration. Uploads and the account meter still use the shared record.
+// flow-allow flow-design-tests: migration fixtures must supply owned files before the new uploader is enabled.
 export async function setupOwnedImage(owner: Awaited<ReturnType<typeof library>>) {
   const { id, hash, bytes } = await owner.createImageDraft()
   const storageKey = `zine-assets/${owner.user.id}/owned-${id}.png`

@@ -1,6 +1,7 @@
 import { DateTime } from 'luxon'
 import string from '@adonisjs/core/helpers/string'
 import db from '@adonisjs/lucid/services/db'
+import FanzineDocument from '#fanzine/fanzine_document'
 import type ImagePayload from '#fanzine/image_payload'
 import ZineImage from '#fanzine/zine_image'
 import ZineTakenDownException from '#exceptions/zine_taken_down_exception'
@@ -28,6 +29,7 @@ export default class ZinePublishingService {
     const existing = await zine.related('publication').query().first()
     if (existing?.isTakenDown()) throw new ZineTakenDownException()
 
+    const draftImages = new Set(FanzineDocument.storedAssetIds(zine.document))
     const publicId = existing?.publicId ?? string.random(22)
     const uploaded: ZineImage[] = []
     const upload = async (prefix: 'cover' | 'og', payload?: ImagePayload) => {
@@ -88,9 +90,9 @@ export default class ZinePublishingService {
           if (affected === 0) throw new ZineTakenDownException()
 
           const removed = Object.keys(current.document.assets).filter(
-            (hash) => !zine.referencesAsset(hash)
+            (hash) => !draftImages.has(hash)
           )
-          await ZineAsset.releaseUnused(zine.userId, removed, trx)
+          await ZineAsset.releaseUnused(zine, removed, trx)
           publication = await ZinePublication.query({ client: trx })
             .where('id', current.id)
             .firstOrFail()

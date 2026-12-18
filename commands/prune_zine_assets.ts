@@ -33,18 +33,19 @@ export default class PruneZineAssets extends BaseCommand {
     const cutoff = now.minus({ hours: graceHours })
     // A shorter file grace period must not cancel an in-flight editor's reservation.
     const reservationCutoff = now.minus({ hours: Math.max(graceHours, DEFAULT_ORPHAN_GRACE_HOURS) })
+    const cutoffs = { cutoff: cutoff.toSQL()!, reservationCutoff: reservationCutoff.toSQL()! }
     let orphanCount = 0
     let deletedCount = 0
     let reclaimedBytes = 0
     let failedCount = 0
 
     if (this.dryRun) {
-      const totals = await ZineAsset.summarizeOrphansBefore(cutoff, reservationCutoff)
+      const totals = await ZineAsset.summarizeOrphansBefore(cutoffs)
       orphanCount = totals.count
       reclaimedBytes = totals.totalBytes
     } else {
       await ZineAsset.expireReservationsBefore(reservationCutoff)
-      await ZineAsset.pruneOwnedFiles(cutoff, reservationCutoff, PRUNE_BATCH_SIZE)
+      await ZineAsset.pruneOwnedFiles(cutoffs, PRUNE_BATCH_SIZE)
       for (
         let lastId: number | null = 0;
         (lastId = await ZineAsset.pruneBatch(cutoff, lastId, PRUNE_BATCH_SIZE));

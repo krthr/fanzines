@@ -80,8 +80,9 @@ export default class FanzineDocument {
     const ids = new Set<string>()
     for (const page of document.pages) {
       for (const element of page.elements) {
-        const image =
-          element.type === 'image' ? element : 'fillImage' in element ? element.fillImage : null
+        if (element.type !== 'image' && element.type !== 'rect' && element.type !== 'circle')
+          continue
+        const image = element.type === 'image' ? element : element.fillImage
         if (!image) continue
         const id = ZineDocumentParser.parseAssetRef(image.src)
         if (id && document.assets?.[id]?.id === id) ids.add(id)

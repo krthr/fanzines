@@ -154,7 +154,7 @@ export class ZineAssetDeletionSchema extends BaseModel {
 }
 
 export class ZineAssetFileSchema extends BaseModel {
-  static $columns = ['createdAt', 'id', 'sha256', 'storageKey', 'userId', 'zineId'] as const
+  static $columns = ['createdAt', 'id', 'sha256', 'storageKey', 'updatedAt', 'userId', 'zineId'] as const
   $columns = ZineAssetFileSchema.$columns
   @column.dateTime({ autoCreate: true })
   declare createdAt: DateTime
@@ -164,6 +164,8 @@ export class ZineAssetFileSchema extends BaseModel {
   declare sha256: string
   @column()
   declare storageKey: string
+  @column.dateTime({ autoCreate: true, autoUpdate: true })
+  declare updatedAt: DateTime | null
   @column()
   declare userId: number
   @column()
