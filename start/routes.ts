@@ -54,8 +54,12 @@ router
   })
   .use(middleware.guest())
 
-router.get('/session', [controllers.Sessions, 'show']).use(middleware.auth())
-router.delete('/logout', [controllers.Sessions, 'destroy']).use(middleware.auth())
+router
+  .group(() => {
+    router.get('/session', [controllers.Sessions, 'show'])
+    router.delete('/logout', [controllers.Sessions, 'destroy'])
+  })
+  .use(middleware.auth())
 
 router
   .group(() => {

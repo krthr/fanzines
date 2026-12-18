@@ -1,3 +1,4 @@
+import { chromium } from 'playwright'
 import { test } from '@japa/runner'
 import testUtils from '@adonisjs/core/services/test_utils'
 import { createDraftZineForUser } from '#tests/helpers/zine_fixtures'
@@ -7,6 +8,40 @@ import { waitForAppServiceWorker } from '#tests/helpers/pwa'
 
 test.group('Fanzines PWA and offline support', (group) => {
   group.each.setup(() => testUtils.db().truncate())
+
+  test('keeps a page-cache restoration masked offline until the owner is verified', async (ctx) => {
+    await ctx.browserContext.initiateSession({ domain: process.env.HOST })
+    await ctx.browserContext.loginAs(await UserFactory.create())
+    // The default headless shell disables bfcache. Use a disposable full Chromium
+    // profile and block the service worker so only a live document can return offline.
+    const session = await chromium.launchPersistentContext('', {
+      baseURL: `http://${process.env.HOST}:${process.env.PORT}`,
+      channel: 'chromium',
+      args: ['--enable-features=BackForwardCache'],
+      ignoreDefaultArgs: ['--disable-back-forward-cache'],
+      serviceWorkers: 'block',
+    })
+    ctx.cleanup(() => session.close())
+    await session.addCookies(await ctx.browserContext.cookies())
+    const page = await session.newPage()
+    // A live development server socket prevents browser page caching.
+    await page.routeWebSocket(/.*/, () => {})
+    // flow-allow testing.md: visit uses the default browser. Navigate in the bfcache-enabled profile.
+    await page.goto(ctx.route('localized.editor', { locale: 'en' }))
+    const title = page.getByTestId('editor-title-input')
+    await title.fill('Private in memory')
+    await page.getByTestId('editor-cloud-save-btn').click()
+    await page.getByText('Saved', { exact: true }).waitFor()
+    // flow-allow testing.md: a full navigation in this tab is required to exercise bfcache.
+    await page.goto('/offline.html')
+    await session.setOffline(true)
+    await page.goBack({ waitUntil: 'commit' })
+    await page.getByText('Private tab locked', { exact: true }).waitFor()
+    ctx.assert.isFalse(await title.isVisible())
+    await session.setOffline(false)
+    await title.waitFor()
+    ctx.assert.equal(await title.inputValue(), 'Private in memory')
+  })
 
   test('cannot reopen a visited cloud fanzine or library offline', async ({
     visit,

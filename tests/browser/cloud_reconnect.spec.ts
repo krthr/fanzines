@@ -4,7 +4,8 @@ import testUtils from '@adonisjs/core/services/test_utils'
 import limiter from '@adonisjs/limiter/services/main'
 import { UserFactory } from '#database/factories/user_factory'
 import { useFakeDisk } from '#tests/helpers/drive'
-import { openSavedDraft } from '#tests/helpers/cloud_editor'
+import { grantProLifetime } from '#tests/helpers/entitlement_fixtures'
+import { openSavedDraft, dropCommittedUpdateResponse } from '#tests/helpers/cloud_editor'
 import { createDraftZineForUser } from '#tests/helpers/zine_fixtures'
 import { useFakeGoogleOAuth } from '#tests/helpers/fake_google_oauth'
 import {
@@ -90,6 +91,46 @@ test.group('Cloud fanzine reconnect', (group) => {
     await page.assertNotVisible(title)
   })
 
+  test('lets the owner save a separate copy after the original disappears during an outage', async (ctx) => {
+    useFakeDisk()
+    const { page, title, status } = await openSavedDraft(ctx)
+    const list = await ctx.visit(ctx.route('localized.zines.index', { locale: 'en' }))
+    const card = list.getByRole('article').filter({ hasText: 'Saved draft' })
+    await card.getByRole('button', { name: 'More options', exact: true }).click()
+    await list.getByRole('menuitem', { name: 'Delete', exact: true }).click()
+    await list.getByRole('button', { name: 'Delete fanzine', exact: true }).click()
+    await list.assertVisible(
+      list.getByRole('heading', { name: 'No saved fanzines yet', exact: true })
+    )
+    await ctx.browserContext.setOffline(true)
+    await title.fill('Recovered pages')
+    await ctx.browserContext.setOffline(false)
+    await page.assertText(status, 'Save failed')
+    await page.getByTestId('editor-file-menu').click()
+    await page.getByRole('menuitem', { name: 'Save as new copy', exact: true }).click()
+    await page.assertText(status, 'Saved')
+    await list.reload()
+    await list.assertVisible(list.getByRole('heading', { name: 'Recovered pages', exact: true }))
+  })
+
+  test('does not reopen the private library offline after cleaning a checkout return URL', async (ctx) => {
+    const owner = await UserFactory.create()
+    await grantProLifetime(owner)
+    await createDraftZineForUser(owner, 'After checkout')
+    await ctx.browserContext.loginAs(owner)
+    const list = ctx.route('localized.zines.index', { locale: 'en' })
+    const page = await ctx.visit(`${list}?checkout=success`)
+    await page.waitForURL((url) => url.pathname === list && !url.search)
+    await page.getByRole('link', { name: 'Fanzines home', exact: true }).click()
+    await page.assertPath(ctx.route('localized.home', { locale: 'en' }))
+    await ctx.browserContext.setOffline(true)
+    await page.goBack()
+    await page.assertVisible(
+      page.getByText("This page isn't available offline yet.", { exact: true })
+    )
+    await page.assertNotVisible(page.getByRole('heading', { name: 'After checkout', exact: true }))
+  })
+
   test('keeps offline changes in this tab and saves them on return', async (ctx) => {
     const { page, title, status } = await openSavedDraft(ctx)
     await ctx.browserContext.setOffline(true)
@@ -106,15 +147,7 @@ test.group('Cloud fanzine reconnect', (group) => {
   test('saves Undo against a committed update whose response was lost', async (ctx) => {
     useFakeDisk()
     const { page, status, editorPath } = await openSavedDraft(ctx)
-    await page.route(
-      '**/zines/*',
-      async (request) => {
-        const committed = await request.fetch()
-        ctx.assert.equal(committed.status(), 200)
-        await request.abort('connectionclosed')
-      },
-      { times: 1 }
-    )
+    await dropCommittedUpdateResponse(page)
     await page.getByTestId('page-tile-p1').click()
     await page
       .getByTestId('image-file-input')
@@ -187,7 +220,14 @@ test.group('Cloud fanzine reconnect', (group) => {
     await other.getByRole('link', { name: 'Log in', exact: true }).click()
     await other.getByRole('button', { name: 'Continue with Google', exact: true }).click()
     await other.assertVisible(other.getByRole('button', { name: 'Account', exact: true }))
-    await page.getByRole('button', { name: 'Retry', exact: true }).click()
+    const retry = page.getByRole('button', { name: 'Retry', exact: true })
+    await Promise.all([
+      page.waitForResponse(
+        (response) => new URL(response.url()).pathname === ctx.route('sessions.show')
+      ),
+      retry.click(),
+    ])
+    await page.assertNotDisabled(retry)
     await page.assertVisible(page.getByText('Private tab locked', { exact: true }))
     await page.assertNotVisible(title)
     const newList = await ctx.visit(libraryPath)
@@ -290,6 +330,9 @@ test.group('Cloud fanzine reconnect', (group) => {
     })
     await page.getByRole('button', { name: 'Open fanzine', exact: true }).click()
     await page.assertInputValue(title, 'Separate file')
+    await page.assertNotVisible(
+      page.getByRole('status').getByRole('button', { name: 'Undo', exact: true })
+    )
     await ctx.browserContext.setOffline(false)
     await page.assertPath(ctx.route('localized.editor', { locale: 'en' }))
     await page.assertNotExists(page.getByTestId('cloud-save-status'))
@@ -300,14 +343,7 @@ test.group('Cloud fanzine reconnect', (group) => {
   test('keeps both versions when a second tab edits after a lost response', async (ctx) => {
     useFakeDisk()
     const { page, editorPath, title, status } = await openSavedDraft(ctx)
-    await page.route(
-      '**/zines/*',
-      async (request) => {
-        await request.fetch()
-        await request.abort('connectionclosed')
-      },
-      { times: 1 }
-    )
+    await dropCommittedUpdateResponse(page)
     await title.fill('Initial update')
     await title.press('Control+s')
     await page.assertText(status, 'Save failed')
@@ -333,14 +369,7 @@ test.group('Cloud fanzine reconnect', (group) => {
 
   test('confirms a matching update without advancing the cloud version again', async (ctx) => {
     const { page, title, status, id } = await openSavedDraft(ctx)
-    await page.route(
-      '**/zines/*',
-      async (request) => {
-        await request.fetch()
-        await request.abort('connectionclosed')
-      },
-      { times: 1 }
-    )
+    await dropCommittedUpdateResponse(page)
     await title.fill('Already saved')
     await title.press('Control+s')
     await page.assertText(status, 'Save failed')

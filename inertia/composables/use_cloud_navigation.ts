@@ -50,6 +50,7 @@ export function installEditorHistoryGuard() {
     window.history.replaceState({ refreshCloudDraft: true }, '')
   }
   forgetPrivatePage()
+  document.addEventListener('inertia:clientVisit', forgetPrivatePage)
   document.addEventListener('inertia:success', () => {
     refreshDistance = 0
     forgetPrivatePage()

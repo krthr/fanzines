@@ -1,8 +1,10 @@
 import { router } from '@inertiajs/vue3'
 import { ref } from 'vue'
+import type { Registry } from '@generated/registry/schema'
 import { client } from '~/client'
 
 export const privateTabLocked = ref(false)
+export const checkingPrivateTab = ref(false)
 let privateTitle = ''
 let verification = 0
 let owner = 'guest'
@@ -13,6 +15,7 @@ export function isPrivatePage() {
 
 function lockPrivateTab() {
   verification++
+  checkingPrivateTab.value = false
   if (privateTabLocked.value) return
   // Hide the app and any teleported dialogs synchronously, before a bfcache snapshot.
   document.documentElement.setAttribute('data-private-locked', '')
@@ -24,24 +27,29 @@ function lockPrivateTab() {
 export async function verifyPrivateTab() {
   if (!navigator.onLine || owner === 'guest') return
   const attempt = ++verification
+  checkingPrivateTab.value = true
   try {
+    // flow-allow frontend.md: session checks run outside Vue setup and require an uncached response without an Inertia visit.
     const response = await fetch(client.urlFor('sessions.show'), {
       headers: { Accept: 'application/json' },
       cache: 'no-store',
     })
     if (!response.ok) return
-    const { userId } = (await response.json()) as { userId: number }
+    const { userId } = (await response.json()) as Registry['sessions.show']['types']['response']
     if (attempt !== verification) return
     if (draftOwner(userId) !== owner) {
       lockPrivateTab()
       return
     }
-    if (!privateTabLocked.value) return
+    if (!privateTabLocked.value) return userId
     document.title = privateTitle
     document.documentElement.removeAttribute('data-private-locked')
     privateTabLocked.value = false
+    return userId
   } catch {
     // Network failure is not proof of identity. The next online event or Retry checks again.
+  } finally {
+    if (attempt === verification) checkingPrivateTab.value = false
   }
 }
 
@@ -65,6 +73,7 @@ export function canAccessDraft(draft: string) {
 export function installDraftSession(userId?: number) {
   function remember(next: string) {
     verification++
+    checkingPrivateTab.value = false
     owner = next
     if (!navigator.onLine) return
     try {

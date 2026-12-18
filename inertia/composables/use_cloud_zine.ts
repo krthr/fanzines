@@ -75,6 +75,7 @@ const AUTOSAVE_DELAY_MS = 2500
 const MAX_CONCURRENT_UPLOADS = 4
 
 const cloudZineId = ref<number | null>(null)
+export const isCloudDraft = computed(() => cloudZineId.value !== null)
 const cloudVersion = ref<number>(1)
 const cloudPublication = ref<Data.ZinePublication | null>(null)
 const saveStatus = ref<CloudSaveStatus>('idle')
@@ -312,7 +313,6 @@ export function useCloudZine() {
   const page = usePage()
   const { trackZineEvent, trackZineException } = useZineAnalytics()
 
-  const isCloudDraft = computed(() => cloudZineId.value !== null)
   const hasUnpublishedChanges = computed(
     () =>
       Boolean(cloudPublication.value?.isPubliclyReadable) &&
@@ -320,18 +320,8 @@ export function useCloudZine() {
   )
 
   function hydrateCloudZine(zine: Data.Zine.Variants['forEditor']) {
-    cloudContextVersion += 1
+    resetCloudContext()
     cloudOwnerId = page.props.user?.id
-    needsVerification = false
-    unconfirmedUpdate = null
-    savingHandoff = null
-    hasPendingHandoff.value = false
-    clearAutosaveTimer()
-    activeUpdate = undefined
-    activeSavePromise = null
-    isSaving.value = false
-    syncedSrcToAsset.clear()
-    uploadSession = undefined
 
     const doc = zine.document as ZineDocumentV1
     const assetUrls = zine.assetUrls ?? {}
@@ -480,7 +470,13 @@ export function useCloudZine() {
 
       let releaseImages: (() => void) | undefined
       try {
-        if (cloudZineId.value && needsVerification) {
+        if (cloudZineId.value && needsVerification && asCopy) {
+          // A copy needs the original owner, even if the original was deleted elsewhere.
+          const userId = await verifyPrivateTab()
+          if (contextVersion !== cloudContextVersion) return false
+          if (!userId || userId !== cloudOwnerId) throw new Error('Cannot verify cloud owner')
+        } else if (cloudZineId.value && needsVerification) {
+          // flow-allow frontend.md: use the same AbortSignal for uncached verification, asset uploads and the guarded PATCH.
           const response = await fetch(client.urlFor('zines.show', { id: cloudZineId.value }), {
             headers: buildJsonHeaders(),
             cache: 'no-store',
@@ -504,16 +500,12 @@ export function useCloudZine() {
             lastSavedCoverSignature = unconfirmedUpdate.coverSignature
             unconfirmedUpdate = null
           }
-          if (!asCopy && data.version !== cloudVersion.value) {
+          if (data.version !== cloudVersion.value) {
             conflictInfo.value = { currentVersion: data.version, updatedAt: data.updatedAt }
             saveStatus.value = 'conflict'
             return false
           }
-          if (
-            !asCopy &&
-            !unconfirmedUpdate &&
-            computeDocumentSignature(state.value) === lastSavedSignature
-          ) {
+          if (!unconfirmedUpdate && computeDocumentSignature(state.value) === lastSavedSignature) {
             saveStatus.value = 'saved'
             return true
           }
@@ -607,6 +599,7 @@ export function useCloudZine() {
         cloudOwnerId ??= page.props.user?.id
         cloudZineId.value = json.data.id
         if (creatingNew) {
+          needsVerification = false
           cloudPublication.value = null
           updateBrowserUrlToDraft(json.data.id)
         }

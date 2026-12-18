@@ -1,4 +1,5 @@
 import { ref } from 'vue'
+import { isCloudDraft } from '~/composables/use_cloud_zine'
 import { useI18n } from '~/composables/use_i18n'
 import { usePageLayouts } from '~/composables/use_page_layouts'
 import { useReplaceUndo } from '~/composables/use_replace_undo'
@@ -77,9 +78,11 @@ export function useZineTemplates() {
     clearActiveReplaceUndo()
     forgetLayouts()
 
-    const previousSnapshot = captureSnapshot()
+    const previousSnapshot = isCloudDraft.value ? null : captureSnapshot()
     const { pages, pageStyles } = content
-    const elementIds = replaceZine(pages, pageStyles, { preserveObjectUrls: true })
+    const elementIds = replaceZine(pages, pageStyles, {
+      preserveObjectUrls: Boolean(previousSnapshot),
+    })
     refitTextHeightsAfterFontLoad(
       PAGE_IDS.flatMap((pageId) => pages[pageId]),
       elementIds
@@ -91,6 +94,7 @@ export function useZineTemplates() {
       element_count: elementCount.value,
     })
 
+    if (!previousSnapshot) return
     offerUndo({
       snapshot: previousSnapshot,
       title: t('editor.starters.applied', { template: templateName(id) }),

@@ -1,3 +1,4 @@
+import type { Page } from 'playwright'
 import type { TestContext } from '@japa/runner/core'
 import { UserFactory } from '#database/factories/user_factory'
 import { createDraftZineForUser } from '#tests/helpers/zine_fixtures'
@@ -28,4 +29,18 @@ export async function openFailedDraft(ctx: TestContext) {
   await title.press('Control+s')
   await page.assertText(status, 'Save failed')
   return editor
+}
+
+// Send the real PATCH through middleware and persistence, then lose only the response.
+export async function dropCommittedUpdateResponse(page: Page) {
+  await page.route(
+    '**/zines/*',
+    async (request) => {
+      if (request.request().method() !== 'PATCH') return request.continue()
+      const result = await request.fetch()
+      if (!result.ok()) return request.fulfill({ response: result })
+      await request.abort('connectionclosed')
+    },
+    { times: 1 }
+  )
 }

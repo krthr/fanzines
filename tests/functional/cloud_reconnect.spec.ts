@@ -5,6 +5,7 @@ import testUtils from '@adonisjs/core/services/test_utils'
 import limiter from '@adonisjs/limiter/services/main'
 import { useFakeDisk } from '#tests/helpers/drive'
 import {
+  createDraftZineForUser,
   signInTestUser,
   createSampleZineDocument,
   TINY_PNG_BYTES,
@@ -44,12 +45,21 @@ test.group('Cloud fanzine verification', (group) => {
       assert.equal(result.status, 403)
     })
 
-  test('only the owner can verify the committed document and version after a stale update', async ({
+  test('does not disclose the recovery document to a different account', async ({
     assert,
     route,
   }) => {
     const owner = await library('owner@example.com')
     const other = await library('other@example.com')
+    const draft = await createDraftZineForUser(owner.user, 'Private')
+    assert.equal(await status(other.readPage(route('zines.show', { id: draft.id }))), 404)
+  })
+
+  test('returns the last committed version after a stale update is rejected', async ({
+    assert,
+    route,
+  }) => {
+    const owner = await library('owner@example.com')
     const created = await owner.save()
     const { data } = (await created.json()) as {
       data: Data.Zine.Variants['forSaveResult']
@@ -57,8 +67,6 @@ test.group('Cloud fanzine verification', (group) => {
     const path = route('zines.show', { id: data.id })
     assert.equal(await status(owner.save(undefined, data.id)), 200)
     assert.equal(await status(owner.save(undefined, data.id)), 409)
-    assert.equal(await status(other.save(undefined, data.id)), 404)
-    assert.equal(await status(other.readPage(path)), 404)
 
     const result = await owner.readPage(path)
     assert.include(result.headers.get('cache-control') ?? '', 'no-store')

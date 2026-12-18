@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { onMounted, onUnmounted, watch } from 'vue'
 import { router, usePage } from '@inertiajs/vue3'
-import { privateTabLocked, verifyPrivateTab } from '~/utils/draft_session'
+import { checkingPrivateTab, privateTabLocked, verifyPrivateTab } from '~/utils/draft_session'
 import LocalizedLink from '~/components/localized_link.vue'
 import PwaInstallModal from '~/components/pwa_install_modal.vue'
 import ZineToaster from '~/components/zine/zine_toaster.vue'
@@ -145,7 +145,9 @@ onUnmounted(() => {
       <LocalizedLink to="login" target="_blank" rel="noopener">{{
         t('auth.nav.login')
       }}</LocalizedLink>
-      <button type="button" @click="verifyPrivateTab">{{ t('zines.recovery.retry') }}</button>
+      <button type="button" :disabled="checkingPrivateTab" @click="verifyPrivateTab">
+        {{ t('zines.recovery.retry') }}
+      </button>
     </main>
   </Teleport>
 </template>

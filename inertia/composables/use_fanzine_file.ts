@@ -1,4 +1,5 @@
 import { ref } from 'vue'
+import { isCloudDraft } from '~/composables/use_cloud_zine'
 import { useI18n } from '~/composables/use_i18n'
 import { usePageLayouts } from '~/composables/use_page_layouts'
 import { useReplaceUndo } from '~/composables/use_replace_undo'
@@ -126,7 +127,7 @@ export function useFanzineFile() {
       clearActiveReplaceUndo()
       forgetLayouts()
 
-      const previousSnapshot = hadExistingContent ? captureSnapshot() : null
+      const previousSnapshot = hadExistingContent && !isCloudDraft.value ? captureSnapshot() : null
       loadDocument(hydrated, { preserveObjectUrls: Boolean(previousSnapshot) })
       mode.value = 'design'
       isPdfReadyOpen.value = false
