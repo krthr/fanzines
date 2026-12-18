@@ -7,6 +7,28 @@ import { waitForAppServiceWorker } from '#tests/helpers/pwa'
 test.group('Fanzines PWA and offline support', (group) => {
   group.each.setup(() => testUtils.db().truncate())
 
+  test('defers an app update while only the title is edited', async ({
+    browserContext,
+    visit,
+    route,
+  }) => {
+    // The browser reports an installed update waiting for the current tab.
+    await browserContext.addInitScript(() => {
+      const registration = Object.assign(new EventTarget(), { waiting: new EventTarget() })
+      Object.defineProperty(navigator, 'serviceWorker', {
+        value: Object.assign(new EventTarget(), {
+          controller: new EventTarget(),
+          register: async () => registration,
+        }),
+      })
+    })
+    const page = await visit(route('localized.editor', { locale: 'en' }))
+    const reload = page.getByRole('button', { name: 'Reload', exact: true })
+    await page.assertVisible(reload)
+    await page.getByLabel('Fanzine title', { exact: true }).fill('Not yet downloaded')
+    await page.assertNotVisible(reload)
+  })
+
   test('serves the service worker with no-cache headers and root scope', async ({
     browserContext,
     assert,

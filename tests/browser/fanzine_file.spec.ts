@@ -1,5 +1,5 @@
 import { createHash } from 'node:crypto'
-import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
+import { mkdtempSync, readFileSync, rmSync, truncateSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { test } from '@japa/runner'
@@ -12,6 +12,243 @@ import {
 import { inspectPdf } from '#tests/helpers/pdf_inspect'
 
 test.group('Fanzines .fanzine export and import', () => {
+  test('keeps the active title when a file exceeds 100 MiB', async ({ visit, route, cleanup }) => {
+    const dir = mkdtempSync(join(tmpdir(), 'fanzine-limit-'))
+    cleanup(() => rmSync(dir, { recursive: true, force: true }))
+    const incoming = join(dir, 'too-large.fanzine')
+    writeFileSync(incoming, '')
+    truncateSync(incoming, 100 * 1024 * 1024 + 1)
+    const page = await visit(route('localized.editor', { locale: 'en' }))
+    const title = page.getByLabel('Fanzine title', { exact: true })
+    await title.fill('Keep the original')
+    await page.getByTestId('fanzine-file-input').setInputFiles(incoming)
+    await page.assertVisible(
+      page.getByText('This file exceeds the maximum supported archive size.', { exact: true })
+    )
+    await page.assertInputValue(title, 'Keep the original')
+  })
+
+  test('can download again before switching files and still cancel the switch', async ({
+    visit,
+    route,
+    assert,
+  }) => {
+    const page = await visit(route('localized.editor', { locale: 'en' }))
+    const title = page.getByLabel('Fanzine title', { exact: true })
+    await title.fill('Keep this edition')
+    await Promise.all([page.waitForEvent('download'), title.press('Control+s')])
+    await page.getByTestId('fanzine-file-input').setInputFiles({
+      name: 'other.fanzine',
+      mimeType: 'application/zip',
+      buffer: Buffer.from(
+        createMinimalFanzineArchiveBytes({ title: 'Other', coverText: 'Other cover' })
+      ),
+    })
+    const dialog = page.getByRole('dialog', { name: 'Replace your zine with Other?', exact: true })
+    const again = dialog.getByRole('button', { name: 'Download again', exact: true })
+    await page.assertVisible(again)
+    const [backup] = await Promise.all([page.waitForEvent('download'), again.click()])
+    assert.equal(inspectFanzineArchive(await backup.path()).manifest.title, 'Keep this edition')
+    await dialog.getByRole('button', { name: 'Keep my zine', exact: true }).click()
+    await page.assertInputValue(title, 'Keep this edition')
+  })
+
+  test('reopens the complete editable file in a fresh {device} browser')
+    .with([
+      { device: 'desktop', width: 1440 },
+      { device: 'phone', width: 390 },
+    ])
+    .run(async ({ browser, visit, route, assert, cleanup }, { width }) => {
+      const editor = route('localized.editor', { locale: 'en' })
+      const page = await visit(`${editor}?template=photo-zine`)
+      const viewport = { width, height: 844 }
+      await page.setViewportSize(viewport)
+      await page.assertText(page.getByTestId('local-save-status'), 'Saved in this browser')
+      if (width === 390) {
+        await page.getByTestId('editor-file-menu').click()
+        await page
+          .getByRole('menuitem', { name: 'Rename fanzine Untitled fanzine', exact: true })
+          .click()
+      }
+      await page.getByLabel('Fanzine title', { exact: true }).fill('Morning light')
+      if (width === 390) await page.getByRole('button', { name: 'Save name', exact: true }).click()
+      const photo = app.makePath('tests/fixtures/blue-600x300.png')
+      await page.getByTestId('image-file-input').setInputFiles(photo)
+      if (width === 390) {
+        await page.assertVisible(page.getByRole('button', { name: 'Delete', exact: true }))
+        await page.keyboard.press('Escape')
+      } else {
+        await page.assertVisible(page.getByText('blue-600x300.png', { exact: true }))
+      }
+      await page.getByRole('button', { name: 'Review', exact: true }).click()
+      await page.getByRole('switch', { name: 'Cut and fold guides', exact: true }).click()
+      await page.getByRole('button', { name: 'Back to editing', exact: true }).click()
+      await page
+        .getByRole('button', { name: width === 390 ? '+ Text' : 'Text', exact: true })
+        .click()
+      const text = page.getByLabel('Edit the zine text', { exact: true })
+      await text.fill('Written just before download')
+      const [download] = await Promise.all([page.waitForEvent('download'), text.press('Control+s')])
+      const fresh = await browser.newContext({
+        baseURL: `http://${process.env.HOST}:${process.env.PORT}`,
+        viewport,
+      })
+      cleanup(() => fresh.close())
+      const reopened = await fresh.visit(editor)
+      await reopened.getByTestId('fanzine-file-input').setInputFiles({
+        name: download.suggestedFilename(),
+        mimeType: 'application/zip',
+        buffer: readFileSync(await download.path()),
+      })
+      await reopened.assertVisible(reopened.getByText('Opened Morning light', { exact: true }))
+      await reopened.getByRole('button', { name: 'Review', exact: true }).click()
+      assert.isFalse(
+        await reopened.getByRole('switch', { name: 'Cut and fold guides', exact: true }).isChecked()
+      )
+      const [second] = await Promise.all([
+        reopened.waitForEvent('download'),
+        reopened.getByRole('button', { name: 'Save editable .fanzine', exact: true }).click(),
+      ])
+      const archive = inspectFanzineArchive(await second.path())
+      assert.equal(archive.manifest.title, 'Morning light')
+      assert.include(JSON.stringify(archive.document.pages), 'Written just before download')
+      assert.deepEqual(archive.document.pages[7].style, {
+        backgroundColor: '#1d3f36',
+        texture: 'paper-grain',
+      })
+      assert.include(
+        archive.assetPaths,
+        `assets/${createHash('sha256').update(readFileSync(photo)).digest('hex')}.png`
+      )
+      assert.isAbove(archive.assetPaths.length, 1)
+      assert.isTrue(archive.allHashesValid)
+    })
+
+  test('requires a new file after an edit during export', async ({
+    browserContext,
+    visit,
+    route,
+    assert,
+  }) => {
+    await browserContext.route('**/sw.js*', (request) => request.abort())
+    const page = await visit(`${route('localized.editor', { locale: 'en' })}?template=photo-zine`)
+    const title = page.getByLabel('Fanzine title', { exact: true })
+    await title.fill('First edition')
+    await page.assertText(page.getByTestId('local-save-status'), 'Saved in this browser')
+    const cover = '**/images/templates/photo-sunlit.webp'
+    const release = Promise.withResolvers<void>()
+    await page.route(
+      cover,
+      async (request) => {
+        await release.promise
+        await request.continue()
+      },
+      { times: 1 }
+    )
+    const first = page.waitForEvent('download')
+    try {
+      await Promise.all([page.waitForRequest(cover), title.press('Control+s')])
+      await title.fill('Latest edition')
+    } finally {
+      release.resolve()
+    }
+    const original = await first
+    assert.equal(original.suggestedFilename(), 'first-edition.fanzine')
+    await page.getByRole('link', { name: 'Fanzines home', exact: true }).click()
+    const dialog = page.getByRole('dialog', { name: 'Leave the editor?', exact: true })
+    await page.assertTextContains(dialog, 'The file doesn’t include your latest changes.')
+    await page.assertNotExists(dialog.getByRole('button', { name: 'I have the file', exact: true }))
+    const [latest] = await Promise.all([
+      page.waitForEvent('download'),
+      dialog.getByRole('button', { name: 'Download .fanzine backup', exact: true }).click(),
+    ])
+    assert.equal(inspectFanzineArchive(await latest.path()).manifest.title, 'Latest edition')
+    await dialog.getByRole('button', { name: 'I have the file', exact: true }).click()
+    await page.assertPath(route('localized.home', { locale: 'en' }))
+  })
+
+  test('can stay after the browser cancels an editable download on {device}')
+    .with([
+      { device: 'desktop', width: 1440 },
+      { device: 'phone', width: 390 },
+    ])
+    .run(async ({ browser, cleanup, route, assert }, { width }) => {
+      const context = await browser.newContext({
+        baseURL: `http://${process.env.HOST}:${process.env.PORT}`,
+        viewport: { width, height: 844 },
+        acceptDownloads: false,
+      })
+      cleanup(() => context.close())
+      const page = await context.visit(route('localized.editor', { locale: 'en' }))
+      await page
+        .getByRole('button', { name: width === 390 ? '+ Text' : 'Text', exact: true })
+        .click()
+      const text = page.getByLabel('Edit the zine text', { exact: true })
+      await text.fill('Unconfirmed edition')
+      const [download] = await Promise.all([page.waitForEvent('download'), text.press('Control+s')])
+      assert.isNotNull(await download.failure())
+      await page.assertVisible(
+        page.getByText('Download started · Check your files', { exact: true })
+      )
+      await page.getByRole('link', { name: 'Fanzines home', exact: true }).click()
+      const dialog = page.getByRole('dialog', { name: 'Leave the editor?', exact: true })
+      await page.assertVisible(dialog.getByRole('button', { name: 'I have the file', exact: true }))
+      await page.assertVisible(dialog.getByRole('button', { name: 'Discard changes', exact: true }))
+      await dialog.getByRole('button', { name: 'Stay', exact: true }).click()
+      await page.assertPath(route('localized.editor', { locale: 'en' }))
+      await page.assertNotExists(dialog)
+      await page.assertVisible(page.getByTestId('active-page'))
+    })
+
+  test('keeps the photo zine open when an original is {problem}')
+    .with([
+      { problem: 'missing', status: 404, size: 0 },
+      { problem: 'undecodable', status: 200, size: 24 },
+      { problem: 'over 30 MiB', status: 200, size: 30 * 1024 * 1024 + 1 },
+    ])
+    .run(async ({ browserContext, visit, route, assert }, { size, status }) => {
+      await browserContext.route('**/sw.js*', (request) => request.abort())
+      const page = await visit(`${route('localized.editor', { locale: 'en' })}?template=photo-zine`)
+      await page.assertText(page.getByTestId('local-save-status'), 'Saved in this browser')
+      const body = Buffer.alloc(size)
+      readFileSync(app.makePath('tests/fixtures/blue-600x300.png')).copy(body)
+      await page.route('**/images/templates/photo-sunlit.webp', (request) =>
+        request.fulfill({ status, body, contentType: 'image/png' })
+      )
+      const downloads: string[] = []
+      page.on('download', (file) => downloads.push(file.suggestedFilename()))
+      await page.keyboard.press('Control+s')
+      const reason =
+        size > 30 * 1024 * 1024
+          ? 'Each image can be up to 30 MiB. The .fanzine file can be up to 100 MiB.'
+          : 'An original image is missing or unreadable. Reconnect or replace the image and try again.'
+      await page.assertVisible(page.getByText(reason, { exact: true }))
+      await page.assertVisible(page.getByText('8 of 8 pages', { exact: true }))
+      assert.isEmpty(downloads)
+    })
+
+  test('keeps unopenable text on the canvas instead of downloading a broken file', async ({
+    visit,
+    route,
+    assert,
+  }) => {
+    const page = await visit(route('localized.editor', { locale: 'en' }))
+    await page.getByRole('button', { name: 'Text', exact: true }).click()
+    const text = page.getByLabel('Edit the zine text', { exact: true })
+    await text.fill('Line\n'.repeat(300))
+    const downloads: string[] = []
+    page.on('download', (file) => downloads.push(file.suggestedFilename()))
+    await text.press('Control+s')
+    await page.assertVisible(
+      page.getByText(
+        'This copy couldn’t reopen. Check the text and page content, then try again.',
+        { exact: true }
+      )
+    )
+    await page.assertVisible(page.getByText('1 of 8 pages', { exact: true }))
+    assert.isEmpty(downloads)
+  })
+
   test('exports the original photo after the selected file disappears', async ({
     visit,
     route,

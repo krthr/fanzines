@@ -16,7 +16,9 @@ const props = withDefaults(
     confirmLabel: string
     previewUrl?: string | null
     previewAlt?: string
-    backup?: () => Promise<boolean>
+    backup?: () => Promise<string | null>
+    currentDownload?: boolean
+    outdatedDownload?: boolean
     busy?: boolean
     waitingForSave?: boolean
     destructive?: boolean
@@ -25,6 +27,8 @@ const props = withDefaults(
     previewUrl: null,
     previewAlt: '',
     backup: undefined,
+    currentDownload: false,
+    outdatedDownload: false,
     busy: false,
     waitingForSave: false,
     destructive: false,
@@ -38,7 +42,7 @@ const emit = defineEmits<{
 
 const { t } = useI18n()
 
-const backupResult = ref<boolean>()
+const backupResult = ref<string | null>()
 watch(open, () => {
   backupResult.value = undefined
 })
@@ -88,6 +92,8 @@ function cancel() {
           <p class="body">
             {{ props.body }}
           </p>
+          <p v-if="props.outdatedDownload" class="body">{{ t('editor.file.leave.outdated') }}</p>
+          <p v-else-if="props.currentDownload" class="body">{{ t('zines.local.checkDownload') }}</p>
         </div>
       </div>
 
@@ -96,7 +102,7 @@ function cancel() {
         <button
           v-if="props.backup"
           type="button"
-          class="ed-btn-primary backup"
+          :class="props.currentDownload ? 'ed-btn-line backup' : 'ed-btn-primary backup'"
           :aria-busy="props.busy"
           :aria-disabled="props.busy"
           @click="downloadBackup"
@@ -106,18 +112,30 @@ function cancel() {
             :class="{ 'ed-spinning': props.busy }"
             aria-hidden="true"
           />
-          {{ t('zines.local.download') }}
+          {{ t(props.currentDownload ? 'editor.file.leave.again' : 'zines.local.download') }}
         </button>
         <p
           v-if="props.backup"
           role="status"
           class="backup-status body"
-          :class="{ 'sr-only': backupResult === undefined, 'is-error': backupResult === false }"
+          :class="{ 'sr-only': backupResult === undefined, 'is-error': Boolean(backupResult) }"
         >
           <template v-if="backupResult !== undefined">
-            {{ t(backupResult ? 'zines.local.checkDownload' : 'zines.local.backupFailed') }}
+            <template v-if="backupResult"
+              >{{ t('zines.local.backupFailed') }} {{ backupResult }}</template
+            >
+            <template v-else>{{ t('editor.file.exportSuccess') }}</template>
           </template>
         </p>
+        <button
+          v-if="props.currentDownload"
+          type="button"
+          class="ed-btn-primary backup"
+          :disabled="props.busy || props.waitingForSave"
+          @click="emit('confirm')"
+        >
+          {{ t('editor.file.leave.confirm') }}
+        </button>
         <button type="button" class="ed-btn-line" :disabled="props.busy" @click="cancel">
           {{ props.cancelLabel }}
         </button>

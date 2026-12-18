@@ -14,6 +14,30 @@ test.group('Language switching', (group) => {
   })
   group.each.teardown(() => limiter.clear(['memory']))
 
+  test('requires a new download for print changes before switching languages', async ({
+    visit,
+    route,
+    assert,
+  }) => {
+    const page = await visit(route('localized.editor', { locale: 'en' }))
+    const title = page.getByLabel('Fanzine title', { exact: true })
+    await title.fill('Fold lines')
+    await Promise.all([page.waitForEvent('download'), title.press('Control+s')])
+    await page.getByRole('button', { name: 'Review', exact: true }).click()
+    const guides = page.getByRole('switch', { name: 'Cut and fold guides', exact: true })
+    await guides.click()
+    await page.getByRole('button', { name: 'Back to editing', exact: true }).click()
+    await page.getByRole('button', { name: 'Language: English', exact: true }).click()
+    await page.getByRole('menuitem', { name: 'Français', exact: true }).click()
+    const dialog = page.getByRole('dialog', { name: 'Leave the editor?', exact: true })
+    await page.assertVisible(dialog)
+    await page.assertNotExists(dialog.getByRole('button', { name: 'I have the file', exact: true }))
+    await dialog.getByRole('button', { name: 'Stay', exact: true }).click()
+    await page.assertPath(route('localized.editor', { locale: 'en' }))
+    await page.getByRole('button', { name: 'Review', exact: true }).click()
+    assert.isFalse(await guides.isChecked())
+  })
+
   test('keeps the saved document when switching language from the mobile editor menu', async ({
     browserContext,
     visit,
@@ -127,6 +151,7 @@ test.group('Language switching', (group) => {
     await page.assertText(page.getByTestId('local-save-status'), 'Saved in this browser')
     await page.getByRole('button', { name: 'Language: English', exact: true }).click()
     await page.getByRole('menuitem', { name: 'Français', exact: true }).click()
+    await page.getByRole('button', { name: 'Discard changes', exact: true }).click()
     await page.assertPath(route('localized.editor', { locale: 'fr' }))
     await page.assertInputValue(title, 'Guest edition')
     await page.assertNotExists(page.getByRole('dialog'))

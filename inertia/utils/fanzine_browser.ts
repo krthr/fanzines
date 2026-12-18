@@ -171,7 +171,7 @@ export type ExportFanzineResult = {
   hasPreview: boolean
 }
 
-export async function packZineStateToBytes(
+async function buildArchive(
   state: ZineState,
   options: { locale?: string; signal?: AbortSignal } = {}
 ): Promise<Omit<ExportFanzineResult, 'bytes'> & { bytes: Uint8Array<ArrayBuffer> }> {
@@ -183,7 +183,14 @@ export async function packZineStateToBytes(
   options.signal?.throwIfAborted()
   const pkg = await serializeZineStateToDocument(
     state,
-    (src) => resolveBrowserAssetBytes(src, options.signal),
+    async (src) => {
+      try {
+        return await resolveBrowserAssetBytes(src, options.signal)
+      } catch {
+        options.signal?.throwIfAborted()
+        throw new FanzineFileError('MISSING_ASSET', 'Could not read the original image')
+      }
+    },
     {
       title: state.documentMeta?.title,
       createdAt: state.documentMeta?.createdAt,
@@ -201,7 +208,33 @@ export async function packZineStateToBytes(
   }
 }
 
-async function prepareDraftBackup(state: ZineState, locale?: string) {
+export function exportErrorKey(error: unknown) {
+  if (!(error instanceof FanzineFileError)) return 'editor.file.errors.exportFailed'
+  if (error.code === 'FILE_TOO_LARGE' || error.code === 'ARCHIVE_LIMIT_EXCEEDED') {
+    return 'editor.file.errors.exportLimit'
+  }
+  if (error.code === 'INVALID_ASSET' || error.code === 'MISSING_ASSET') {
+    return 'editor.file.errors.originalUnavailable'
+  }
+  return 'editor.file.errors.cannotReopen'
+}
+
+export async function validateEditableArchive(bytes: Uint8Array, signal?: AbortSignal) {
+  const unpacked = await unpackFanzineArchive(bytes)
+  // A valid header and hash do not guarantee that the browser can decode the image.
+  // Check one at a time without retaining a second set of images alongside the canvas.
+  for (const asset of unpacked.assets.values()) {
+    signal?.throwIfAborted()
+    const url = URL.createObjectURL(new Blob([asset.bytes], { type: asset.mimeType }))
+    try {
+      await verifyDecodableImage(url)
+    } finally {
+      URL.revokeObjectURL(url)
+    }
+  }
+}
+
+export async function packZineStateToBytes(state: ZineState, options: { locale?: string } = {}) {
   const controller = new AbortController()
   let timer: number | undefined
   const timeout = new Promise<never>((_, reject) => {
@@ -212,11 +245,10 @@ async function prepareDraftBackup(state: ZineState, locale?: string) {
   })
   try {
     const packed = await Promise.race([
-      packZineStateToBytes(state, { locale, signal: controller.signal }),
+      buildArchive(state, { locale: options.locale, signal: controller.signal }),
       timeout,
     ])
-    // Check the actual bytes against the importer's document and archive limits before discard.
-    await Promise.race([unpackFanzineArchive(packed.bytes), timeout])
+    await Promise.race([validateEditableArchive(packed.bytes, controller.signal), timeout])
     return packed
   } finally {
     window.clearTimeout(timer)
@@ -225,11 +257,9 @@ async function prepareDraftBackup(state: ZineState, locale?: string) {
 
 export async function exportZineToFanzineFile(
   state: ZineState,
-  options: { locale?: string; filename?: string; beforeDiscard?: boolean } = {}
+  options: { locale?: string; filename?: string } = {}
 ): Promise<ExportFanzineResult> {
-  const packed = options.beforeDiscard
-    ? await prepareDraftBackup(state, options.locale)
-    : await packZineStateToBytes(state, { locale: options.locale })
+  const packed = await packZineStateToBytes(state, options)
   const filename = options.filename ?? packed.filename
   triggerBlobDownload(new Blob([packed.bytes], { type: FANZINE_MIME_TYPE }), filename)
   return {

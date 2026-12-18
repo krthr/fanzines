@@ -4,6 +4,32 @@ import { inspectFanzineArchive } from '#tests/helpers/fanzine_inspect'
 import { addPhoto } from '#tests/helpers/mobile_design_toolbar'
 
 test.group('New fanzine backup', () => {
+  test('includes a phone rename still in progress when backing up before Back', async ({
+    visit,
+    route,
+    assert,
+  }) => {
+    const page = await visit(route('localized.home', { locale: 'en' }))
+    await page.setViewportSize({ width: 390, height: 844 })
+    await page.getByRole('link', { name: 'Make my zine', exact: true }).click()
+    await page.getByTestId('editor-file-menu').click()
+    await page
+      .getByRole('menuitem', { name: 'Rename fanzine Untitled fanzine', exact: true })
+      .click()
+    const title = page.getByLabel('Fanzine title', { exact: true })
+    await title.fill('Still naming')
+    await page.goBack()
+    const dialog = page.getByRole('dialog', { name: 'Leave the editor?', exact: true })
+    await page.assertVisible(dialog)
+    const [download] = await Promise.all([
+      page.waitForEvent('download'),
+      dialog.getByRole('button', { name: 'Download .fanzine backup', exact: true }).click(),
+    ])
+    assert.equal(inspectFanzineArchive(await download.path()).manifest.title, 'Still naming')
+    await dialog.getByRole('button', { name: 'Stay', exact: true }).click()
+    await page.assertInputValue(title, 'Still naming')
+  })
+
   test('downloads the recovered title, text and photo from Home on a phone', async ({
     visit,
     route,
@@ -22,6 +48,7 @@ test.group('New fanzine backup', () => {
     await page.assertNotVisible(text)
     await page.assertText(page.getByTestId('local-save-status'), 'Saved in this browser')
     await page.getByRole('link', { name: 'Fanzines home', exact: true }).click()
+    await page.getByRole('button', { name: 'Discard changes', exact: true }).click()
     await page.getByRole('link', { name: 'New fanzine', exact: true }).click()
 
     const dialog = page.getByRole('dialog', { name: 'New fanzine', exact: true })
@@ -48,7 +75,7 @@ test.group('New fanzine backup', () => {
     const archive = inspectFanzineArchive(await download.path())
     ctx.assert.isAbove(archive.assetPaths.length, 0)
     ctx.assert.isTrue(archive.allHashesValid)
-    await page.assertTextContains(dialog.getByRole('status'), 'Check that the .fanzine file')
+    await page.assertTextContains(dialog.getByRole('status'), 'Download started · Check your files')
   })
 
   test('only discards a backed-up draft on explicit confirmation', async ({ visit, route }) => {

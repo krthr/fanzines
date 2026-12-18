@@ -679,7 +679,7 @@
     "save": "Guardar .fanzine",
     "saveEditable": "Guardar .fanzine editable",
     "help": "Ayuda y comentarios",
-    "exportSuccess": "Descarga iniciada",
+    "exportSuccess": "Descarga iniciada · Revisa tus archivos",
     "exportSuccessDescription": "Busca {filename} en tus descargas. Ábrelo para seguir editando.",
     "importSuccess": "Se abrió {name}",
     "importSuccessDescription": "Las 8 páginas están listas para editar.",
@@ -696,6 +696,9 @@
     },
     "errors": {
       "exportTitle": "No se pudo guardar .fanzine",
+      "originalUnavailable": "Falta una imagen original o no se puede leer. Vuelve a conectarte o reemplaza la imagen e inténtalo de nuevo.",
+      "exportLimit": "Cada imagen puede ocupar hasta 30 MiB y el archivo .fanzine hasta 100 MiB.",
+      "cannotReopen": "No se pudo volver a abrir la copia. Revisa el texto y las páginas e inténtalo de nuevo.",
       "exportFailed": "No se pudo generar el archivo editable. Revisa tus imágenes e inténtalo de nuevo.",
       "importTitle": "No se pudo abrir .fanzine",
       "tooLarge": "Este archivo supera el tamaño máximo permitido.",
@@ -703,6 +706,16 @@
       "unsupportedFormat": "Este formato de fanzine o tamaño de papel aún no es compatible.",
       "invalidAsset": "Falta alguna imagen incrustada en este archivo o está dañada.",
       "corrupt": "Este archivo no es un paquete .fanzine válido o está dañado."
+    },
+    "leave": {
+      "title": "¿Salir del editor?",
+      "badge": "Cambios sin guardar",
+      "risk": "Si cierras o recargas esta pestaña, puedes perder los cambios. El navegador también puede cerrarla para liberar memoria.",
+      "stay": "Quedarme",
+      "discard": "Descartar cambios",
+      "confirm": "Tengo el archivo",
+      "again": "Volver a descargar",
+      "outdated": "El archivo no incluye los últimos cambios. Descarga una nueva copia."
     }
   }
 }

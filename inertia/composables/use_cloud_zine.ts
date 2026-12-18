@@ -26,12 +26,15 @@ import {
   type PendingCloudDraftFailure,
 } from '~/utils/cloud_handoff_idb'
 import {
+  exportErrorKey,
   hydrateUnpackedFanzineInBrowser,
+  validateEditableArchive,
   packZineStateToBytes,
   renderCoverPreview,
   resolveBrowserAssetBytes,
 } from '~/utils/fanzine_browser'
 import {
+  FanzineFileError,
   buildZineDocumentFromState,
   getCanonicalAssetExtension,
   sanitizeBasename,
@@ -636,7 +639,11 @@ export function useCloudZine() {
     } catch (error) {
       isStartingHandoff.value = false
       trackZineException(error, { error_source: 'guest_handoff_prepare', intent })
-      toast.add({ color: 'error', title: t('zines.errors.handoffFailed') })
+      toast.add({
+        color: 'error',
+        title: t('zines.errors.handoffFailed'),
+        description: error instanceof FanzineFileError ? t(exportErrorKey(error)) : undefined,
+      })
     }
   }
 
@@ -650,12 +657,31 @@ export function useCloudZine() {
 
     // The old fixed key has no originating tab or account. Never auto-upload it.
     if (pending.legacy) {
-      if (window.confirm(t('zines.local.legacy'))) {
+      if (!window.confirm(t('zines.local.legacy'))) return null
+      try {
+        await validateEditableArchive(pending.bytes)
+        if (contextVersion !== cloudContextVersion) return null
         triggerBlobDownload(
           new Blob([pending.bytes], { type: 'application/vnd.fanzines+zip' }),
           'recovery.fanzine'
         )
-        await clearPendingCloudDraft(true)
+        // A canceled download must leave this recovery copy available until expiry.
+        toast.add({
+          title: t('editor.file.exportSuccess'),
+          description: t('zines.local.checkDownload'),
+          actions: [
+            {
+              label: t('editor.file.leave.confirm'),
+              onClick: () => void clearPendingCloudDraft(true),
+            },
+          ],
+        })
+      } catch (error) {
+        toast.add({
+          color: 'error',
+          title: t('editor.file.errors.exportTitle'),
+          description: t(exportErrorKey(error)),
+        })
       }
       return null
     }

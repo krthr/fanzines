@@ -17,6 +17,7 @@ import type {
   UnpackedFanzine,
 } from '~/types/fanzine_file'
 import {
+  exportErrorKey,
   exportZineToFanzineFile,
   hydrateUnpackedFanzineInBrowser,
   readFanzineFromFile,
@@ -37,7 +38,7 @@ export type PendingFanzineImport = {
   inputMethod: FanzineImportInputMethod
 }
 
-type BeforeExportHook = () => void | (() => void)
+type BeforeExportHook = () => Promise<() => void>
 
 const ERROR_MESSAGE_KEYS: Record<FanzineFileErrorCode, string> = {
   FILE_TOO_LARGE: 'editor.file.errors.tooLarge',
@@ -230,23 +231,23 @@ export function useFanzineFile() {
 
   async function exportFanzine(
     inputMethod: FanzineExportInputMethod,
-    options: { beforeDiscard?: boolean } = {}
-  ): Promise<boolean> {
-    if (isExportingFile.value) return false
+    options: { beforeDiscard?: boolean; pendingTitle?: string } = {}
+  ): Promise<string | null> {
+    if (isExportingFile.value) return t('editor.file.errors.exportFailed')
     isExportingFile.value = true
     const startedAt = performance.now()
     let releaseImages: (() => void) | undefined
 
     try {
-      const onSaved = beforeExportHook?.()
+      const onStarted = await beforeExportHook?.()
       const snapshot = { ...state.value, ...captureSnapshot() }
+      if (options.pendingTitle !== undefined) snapshot.documentMeta.title = options.pendingTitle
       releaseImages = retainSnapshotObjectUrls(snapshot)
       const result = await exportZineToFanzineFile(snapshot, {
         locale: locale.value,
-        beforeDiscard: options.beforeDiscard,
       })
 
-      if (inputMethod !== 'cloud_recovery' && inputMethod !== 'local_recovery') onSaved?.()
+      onStarted?.()
       trackZineEvent('zine_file_exported', {
         input_method: inputMethod,
         element_count: result.elementCount,
@@ -262,7 +263,7 @@ export function useFanzineFile() {
           description: t('editor.file.exportSuccessDescription', { filename: result.filename }),
         })
       }
-      return true
+      return null
     } catch (error) {
       trackZineEvent('zine_file_export_failed', {
         input_method: inputMethod,
@@ -270,14 +271,15 @@ export function useFanzineFile() {
         duration_ms: Math.round(performance.now() - startedAt),
       })
       trackZineException(error, { error_source: 'fanzine_file_export', input_method: inputMethod })
+      const description = t(exportErrorKey(error))
       if (!options.beforeDiscard) {
         toast.add({
           color: 'error',
           title: t('editor.file.errors.exportTitle'),
-          description: t('editor.file.errors.exportFailed'),
+          description,
         })
       }
-      return false
+      return description
     } finally {
       releaseImages?.()
       isExportingFile.value = false

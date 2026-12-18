@@ -136,7 +136,7 @@ const zineTitle = computed({
   set: (value: string) => setTitle(value),
 })
 const localizedImage = useLocalizedImage()
-const { canInstall, promptInstall } = usePwa()
+const { canInstall, promptInstall, updateBlocked } = usePwa()
 const { pageLabel, pagePlace } = useZinePageLabels()
 const { trackZineEvent } = useZineAnalytics()
 const { processImageFiles } = useZineImageImport()
@@ -200,6 +200,12 @@ const local = useLocalDraft(() => pageCanvasRef.value?.pendingTextEdit)
 const { status: localStatus } = local
 const ready = ref(false)
 const confirmNew = ref(false)
+const downloadRevision = ref<number>()
+const revision = ref(0)
+const currentDownload = computed(() => downloadRevision.value === revision.value)
+const outdatedDownload = computed(
+  () => downloadRevision.value !== undefined && !currentDownload.value
+)
 let disposed = false
 
 // This choice belongs to the editor session. Clearing the last element should
@@ -224,6 +230,11 @@ const isDesktopLayout = ref(
   typeof window !== 'undefined' ? window.matchMedia('(min-width: 1024px)').matches : false
 )
 const isRenaming = ref(false)
+const renameDraft = ref('')
+const pendingTitle = computed(() =>
+  isRenaming.value && renameDraft.value !== zineTitle.value ? renameDraft.value : undefined
+)
+watch(pendingTitle, () => revision.value++)
 const hasBlockingDialog = computed(
   () =>
     mobileToolsOpen.value ||
@@ -233,6 +244,7 @@ const hasBlockingDialog = computed(
     isBlankExportOpen.value ||
     isShareModalOpen.value ||
     isConflictModalOpen.value ||
+    pendingLeave.value !== null ||
     confirmNew.value ||
     pendingTemplateId.value !== null ||
     pendingImport.value !== null
@@ -420,13 +432,24 @@ const visibleSaveStatus = computed(() => {
   return saveStatus.value
 })
 const hasUnsavedCloudChanges = computed(() => !['idle', 'saved'].includes(visibleSaveStatus.value))
-const hasUnpersistedDraft = computed(
-  () => ready.value && !local.active.value && !isCloudDraft.value && hasDraft.value
-)
 const hasUnsavedChanges = computed(
   () =>
-    local.hasUnsavedLocalChanges.value || hasUnsavedCloudChanges.value || hasUnpersistedDraft.value
+    pendingTitle.value !== undefined ||
+    local.hasUnsavedLocalChanges.value ||
+    hasUnsavedCloudChanges.value ||
+    (ready.value && !isCloudDraft.value && hasDraft.value)
 )
+
+watch(
+  hasUnsavedChanges,
+  (dirty) => {
+    updateBlocked.value = dirty
+  },
+  { flush: 'sync' }
+)
+onBeforeUnmount(() => {
+  updateBlocked.value = false
+})
 
 const cloudStatusLabel = computed(() => {
   switch (visibleSaveStatus.value) {
@@ -477,8 +500,8 @@ async function handleShareButton() {
 function reloadLatestCloudVersion() {
   if (!cloudZineId.value) return
   // Reload is the explicit discard choice in the conflict dialog.
-  allowConflictReload()
-  router.visit(localizedZineEditVisit(cloudZineId.value))
+  const target = localizedZineEditVisit(cloudZineId.value)
+  reloadConflict(() => router.visit(target))
 }
 
 async function saveConflictAsCopy() {
@@ -778,6 +801,7 @@ function preventDefaultFileDrop(event: DragEvent) {
 function downloadDraftBackup() {
   return exportFanzine(isCloudDraft.value ? 'cloud_recovery' : 'local_recovery', {
     beforeDiscard: true,
+    pendingTitle: pendingTitle.value,
   })
 }
 
@@ -907,6 +931,7 @@ watch(
     state.value.documentMeta?.title,
   ],
   () => {
+    revision.value++
     if (local.active.value) local.save()
     markDirtyAndScheduleAutosave()
   },
@@ -915,13 +940,17 @@ watch(
 
 watch(
   () => pageCanvasRef.value?.pendingTextEdit,
-  () => local.save()
+  () => {
+    revision.value++
+    local.save()
+  }
 )
 
 // A confirmed replacement must detach any in-flight cloud creation or handoff for the old document.
 watch(
   documentGeneration,
   () => {
+    downloadRevision.value = undefined
     // Even an empty imported file starts a different undo history.
     forgetDiscardedDraft()
     if (!ready.value || isCloudDraft.value) return
@@ -944,10 +973,8 @@ watch(visibleSaveStatus, (status) => {
   if (isCloudDraft.value && status === 'saved') void local.promoteToCloud()
 })
 
-const { allowConflictReload, refreshCloudOnBack, isLeaving } = useCloudNavigation(
-  hasUnsavedChanges,
-  local.hasUnsavedLocalChanges
-)
+const { reloadConflict, refreshCloudOnBack, isLeaving, pendingLeave, confirmLeave } =
+  useCloudNavigation(hasUnsavedChanges, isStartingHandoff)
 
 function handleVisibilityChange() {
   if (document.visibilityState === 'hidden' && isCloudDraft.value && saveStatus.value === 'dirty') {
@@ -1043,12 +1070,16 @@ onMounted(async () => {
     element_count: elementCount.value,
   })
 
-  registerBeforeFanzineExport(() => {
+  registerBeforeFanzineExport(async () => {
     pageCanvasRef.value?.commitTextEdit()
-    const previous = discarded.value
-    if (!previous) return
+    // Flush the edit watchers before associating the file with this revision.
+    await nextTick()
+    const exporting = revision.value
+    const generation = documentGeneration.value
     return () => {
-      if (previous === discarded.value) forgetDiscardedDraft()
+      if (disposed || generation !== documentGeneration.value) return
+      downloadRevision.value = exporting
+      if (exporting === revision.value) forgetDiscardedDraft()
     }
   })
 
@@ -1213,6 +1244,7 @@ onBeforeUnmount(() => {
             </button>
             <MobileDesignMenu
               v-model:title="zineTitle"
+              v-model:draft="renameDraft"
               v-model:renaming="isRenaming"
               :items="fileMenuItems"
               :can-change-language="!hasUnsavedCloudChanges"
@@ -1722,6 +1754,22 @@ onBeforeUnmount(() => {
     </Modal>
 
     <ReplaceConfirmModal
+      :open="pendingLeave !== null"
+      :badge="t('editor.file.leave.badge')"
+      :title="t('editor.file.leave.title')"
+      :body="t('editor.file.leave.risk')"
+      :cancel-label="t('editor.file.leave.stay')"
+      :confirm-label="t('editor.file.leave.discard')"
+      :backup="downloadDraftBackup"
+      :current-download="currentDownload"
+      :outdated-download="outdatedDownload"
+      :busy="isExportingFile"
+      destructive
+      @cancel="pendingLeave = null"
+      @confirm="confirmLeave"
+    />
+
+    <ReplaceConfirmModal
       :open="confirmNew"
       :badge="t(isCloudDraft ? 'zines.saveStatus.cloud' : 'editor.starters.confirmBadge')"
       :title="t('zines.actions.newFanzine')"
@@ -1732,6 +1780,8 @@ onBeforeUnmount(() => {
       :destructive="!isCloudDraft"
       :backup="downloadDraftBackup"
       :busy="isExportingFile"
+      :current-download="!isCloudDraft && currentDownload"
+      :outdated-download="!isCloudDraft && outdatedDownload"
       @cancel="confirmNew = false"
       @confirm="startNewFanzine"
     />
@@ -1743,6 +1793,11 @@ onBeforeUnmount(() => {
       :body="t('editor.starters.confirmBody', { template: pendingTemplateName })"
       :cancel-label="t('editor.starters.confirmCancel')"
       :confirm-label="t('editor.starters.confirmReplace')"
+      :backup="hasUnsavedChanges ? downloadDraftBackup : undefined"
+      :current-download="hasUnsavedChanges && currentDownload"
+      :outdated-download="hasUnsavedChanges && outdatedDownload"
+      :destructive="hasUnsavedChanges"
+      :busy="isExportingFile"
       @cancel="cancelPendingTemplate"
       @confirm="confirmPendingTemplate"
     />
@@ -1756,7 +1811,11 @@ onBeforeUnmount(() => {
       :confirm-label="t('editor.file.confirmReplace')"
       :preview-url="pendingImport?.previewUrl"
       :preview-alt="pendingImportName"
-      :busy="isImportingFile"
+      :backup="hasUnsavedChanges ? downloadDraftBackup : undefined"
+      :current-download="hasUnsavedChanges && currentDownload"
+      :outdated-download="hasUnsavedChanges && outdatedDownload"
+      :destructive="hasUnsavedChanges"
+      :busy="isImportingFile || isExportingFile"
       @cancel="cancelPendingImport"
       @confirm="confirmPendingImport"
     />

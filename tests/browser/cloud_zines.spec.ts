@@ -1230,6 +1230,7 @@ test.group('Cloud drafts and shareable digital zines', (group) => {
 
     await page.getByTestId('editor-file-menu').click()
     await page.getByRole('menuitem', { name: 'My fanzines', exact: true }).click()
+    await page.getByRole('button', { name: 'Discard changes', exact: true }).click()
     await page.assertPath(route('localized.zines.index', { locale: 'en' }))
 
     await page.getByRole('button', { name: 'Account', exact: true }).click()
@@ -1344,9 +1345,9 @@ test.group('Cloud drafts and shareable digital zines', (group) => {
     await patchIntercepted
     await page.assertText(page.getByTestId('cloud-save-status'), 'Saving…')
 
-    page.once('dialog', (dialog) => dialog.accept())
     await page.getByTestId('editor-file-menu').click()
     await page.getByRole('menuitem', { name: 'My fanzines', exact: true }).click()
+    await page.getByRole('button', { name: 'Discard changes', exact: true }).click()
     await page.assertPath(route('localized.zines.index', { locale: 'en' }))
 
     await page.getByRole('link', { name: 'New fanzine', exact: true }).click()

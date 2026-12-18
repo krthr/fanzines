@@ -309,8 +309,8 @@ export async function serializeZineStateToDocument(
       if (existing) return existing
 
       const rawBytes = await resolveAssetBytes(src)
-      if (rawBytes.byteLength === 0 || rawBytes.byteLength > MAX_FANZINE_ASSET_BYTES) {
-        throw new FanzineFileError('INVALID_ASSET', 'Image asset exceeds allowed size or is empty')
+      if (rawBytes.byteLength > MAX_FANZINE_ASSET_BYTES) {
+        throw new FanzineFileError('FILE_TOO_LARGE', 'Image asset exceeds allowed size')
       }
 
       const mimeType = detectImageMime(rawBytes)

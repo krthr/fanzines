@@ -141,6 +141,7 @@ test.group('Local draft recovery', (group) => {
     await title.fill('Private local edition')
     await page.assertText(page.getByTestId('local-save-status'), 'Saved in this browser')
     await page.getByRole('link', { name: 'Fanzines home', exact: true }).click()
+    await page.getByRole('button', { name: 'Discard changes', exact: true }).click()
     await page.getByRole('button', { name: 'Account', exact: true }).click()
     await page.getByRole('menuitem', { name: 'Log out', exact: true }).click()
     await page.assertVisible(page.getByRole('link', { name: 'Log in', exact: true }))
@@ -165,6 +166,7 @@ test.group('Local draft recovery', (group) => {
     await page.assertText(page.getByTestId('local-save-status'), 'Saved in this browser')
     const home = page.getByRole('link', { name: 'Fanzines home', exact: true })
     await home.click()
+    await page.getByRole('button', { name: 'Discard changes', exact: true }).click()
     await page.getByRole('button', { name: 'Account', exact: true }).click()
     await page.getByRole('menuitem', { name: 'Log out', exact: true }).click()
     await page.assertVisible(page.getByRole('link', { name: 'Log in', exact: true }))
@@ -184,7 +186,6 @@ test.group('Local draft recovery', (group) => {
     visit,
     route,
     browserContext,
-    assert,
   }) => {
     // Simulate a browser that denies access to IndexedDB.
     await browserContext.addInitScript(() => {
@@ -200,11 +201,8 @@ test.group('Local draft recovery', (group) => {
       'Local storage unavailable'
     )
     await page.getByLabel('Fanzine title', { exact: true }).fill('Still here')
-    const warning = page.waitForEvent('dialog')
-    page.once('dialog', (dialog) => dialog.dismiss())
     await page.getByRole('link', { name: 'Fanzines home', exact: true }).click()
-    const dialog = await warning
-    assert.include(dialog.message(), 'saved in this browser')
+    await page.getByRole('button', { name: 'Stay', exact: true }).click()
     await page.assertInputValue(page.getByTestId('editor-title-input'), 'Still here')
   })
 
@@ -384,7 +382,6 @@ test.group('Local draft recovery', (group) => {
     visit,
     route,
     browserContext,
-    assert,
   }) => {
     // Delay the browser's first commit notification without changing the saved data.
     const release = Promise.withResolvers<void>()
@@ -407,11 +404,8 @@ test.group('Local draft recovery', (group) => {
     const status = page.getByTestId('local-save-status')
     await page.assertText(status, 'Saving in this browser…')
     await title.fill('Latest edit')
-    const warning = page.waitForEvent('dialog')
-    page.once('dialog', (dialog) => dialog.dismiss())
     await page.getByRole('link', { name: 'Fanzines home', exact: true }).click()
-    const dialog = await warning
-    assert.include(dialog.message(), 'saved in this browser')
+    await page.getByRole('button', { name: 'Stay', exact: true }).click()
     release.resolve()
     await page.assertText(status, 'Saved in this browser')
     await page.reload()
@@ -429,6 +423,7 @@ test.group('Local draft recovery', (group) => {
     await title.fill('For my eyes only')
     await page.assertText(page.getByTestId('local-save-status'), 'Saved in this browser')
     await page.getByRole('link', { name: 'Fanzines home', exact: true }).click()
+    await page.getByRole('button', { name: 'Discard changes', exact: true }).click()
     await page.assertVisible(page.getByRole('link', { name: 'Continue draft', exact: true }))
     const second = await visit(route('localized.home', { locale: 'en' }))
     await second.getByRole('button', { name: 'Account', exact: true }).click()
@@ -511,6 +506,8 @@ test.group('Local draft recovery', (group) => {
     await page.getByRole('link', { name: 'Make my zine', exact: true }).click()
     const file = await downloaded
     assert.equal(inspectFanzineArchive(await file.path()).manifest.title, 'Before update')
+    await page.assertVisible(page.getByText('Download started · Check your files', { exact: true }))
+    await page.getByRole('button', { name: 'I have the file', exact: true }).click()
     await page.assertInputValue(page.getByTestId('editor-title-input'), '')
     await db.assertEmpty('zines')
   })
@@ -532,6 +529,7 @@ test.group('Local draft recovery', (group) => {
     await page.assertText(page.getByTestId('local-save-status'), 'Saved in this browser')
     const home = page.getByRole('link', { name: 'Fanzines home', exact: true })
     await home.click()
+    await page.getByRole('button', { name: 'Discard changes', exact: true }).click()
     await page.getByRole('button', { name: 'Account', exact: true }).click()
     await page.getByRole('menuitem', { name: 'Log out', exact: true }).click()
     await page.assertVisible(page.getByRole('link', { name: 'Log in', exact: true }))
@@ -857,8 +855,8 @@ test.group('Local draft recovery', (group) => {
     await page.getByTestId('editor-cloud-save-btn').click()
     await page.assertText(page.getByTestId('cloud-save-status'), 'Save failed')
 
-    page.once('dialog', (dialog) => dialog.accept())
     await page.getByRole('link', { name: 'Fanzines home', exact: true }).click()
+    await page.getByRole('button', { name: 'Discard changes', exact: true }).click()
     await page.getByRole('link', { name: 'Make my zine', exact: true }).click()
 
     await page.assertInputValue(title, '')
