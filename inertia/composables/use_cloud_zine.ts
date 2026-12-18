@@ -7,6 +7,7 @@ import type { Data } from '@generated/data'
 import { useZineAnalytics } from '~/composables/use_zine_analytics'
 import { useI18n } from '~/composables/use_i18n'
 import {
+  clearActiveReplaceUndo,
   registerZineSessionReset,
   retainSnapshotObjectUrls,
   useZineStore,
@@ -83,12 +84,7 @@ const cloudZineId = ref<number | null>(null)
 const cloudVersion = ref<number>(1)
 const cloudPublication = ref<Data.ZinePublication | null>(null)
 const saveStatus = ref<CloudSaveStatus>('idle')
-const failedSave = ref<{
-  quota: 'images' | 'drafts' | null
-  canUpgrade: boolean
-  asCopy: boolean
-  accountChanged?: boolean
-} | null>(null)
+const failedSave = ref<PendingCloudDraftFailure | null>(null)
 const conflictInfo = ref<CloudConflictInfo | null>(null)
 const isSaving = ref(false)
 const isStartingHandoff = ref(false)
@@ -112,6 +108,7 @@ function savedContent(input: NonNullable<SaveResult['document']>) {
 }
 
 async function lookupCreation({ key, userId }: Creation): Promise<SaveResult | null> {
+  // flow-allow frontend.md: use fetch for an uncached 204 check that must reject redirects to login.
   const response = await fetch(
     client.urlFor('zine_creations.show', { key }, { qs: { expectedUserId: userId } }),
     {
@@ -482,7 +479,8 @@ export function useCloudZine() {
           // flow-allow cryptography.md: browser UUIDs must be available before the first network request.
           const key = (targetZineId === null && savingHandoff?.key) || crypto.randomUUID()
           creation = { key, userId: savingHandoff?.userId ?? editorUserId, attached: false }
-          uploadSession = key
+          // A conflicting save may already have reserved the copy's cached images.
+          uploadSession ??= key
         }
         // Saving to the original abandons a failed copy. A follow-up PATCH
         // still belongs to the creation until it confirms the latest edits.
@@ -575,6 +573,8 @@ export function useCloudZine() {
         const remoteContent = result.document && savedContent(result.document)
         const matchesSnapshot = !replay || (doc && savedContent(doc) === remoteContent)
         if (attempt) {
+          // Restoring the previous project here would autosave it over this new copy.
+          clearActiveReplaceUndo()
           attempt.attached = true
           cloudZineId.value = result.id
           cloudPublication.value = result.publication ?? null

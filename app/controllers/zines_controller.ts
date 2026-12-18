@@ -100,6 +100,7 @@ export default class ZinesController {
   async store(ctx: HttpContext) {
     const { auth, bouncer, i18n, request, response, serialize, session } = ctx
     const user = auth.getUserOrFail()
+    // flow-allow authorization.md: the create policy needs the validated account ID to reject a switched session.
     const payload = await request.validateUsing(createZineValidator)
     await bouncer.with(ZinePolicy).authorize('create', payload.expectedUserId)
 

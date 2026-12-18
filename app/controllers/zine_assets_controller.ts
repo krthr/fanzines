@@ -11,6 +11,7 @@ import { uploadZineAssetValidator } from '#validators/zine_asset'
 export default class ZineAssetsController {
   async store({ auth, bouncer, i18n, request, serialize }: HttpContext) {
     const user = auth.getUserOrFail()
+    // flow-allow authorization.md: the create policy needs the validated account ID to reject a switched session.
     const { file, uploadSession, expectedUserId } =
       await request.validateUsing(uploadZineAssetValidator)
     await bouncer.with(ZinePolicy).authorize('create', expectedUserId)

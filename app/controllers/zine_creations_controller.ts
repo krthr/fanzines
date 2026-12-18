@@ -7,6 +7,7 @@ export default class ZineCreationsController {
   async show({ auth, bouncer, params, request, response, serialize }: HttpContext) {
     response.header('Cache-Control', 'private, no-store')
     const user = auth.getUserOrFail()
+    // flow-allow authorization.md: the create policy needs the validated account ID to reject a switched session.
     const { expectedUserId } = await request.validateUsing(showZineCreationValidator)
     await bouncer.with(ZinePolicy).authorize('create', expectedUserId)
 

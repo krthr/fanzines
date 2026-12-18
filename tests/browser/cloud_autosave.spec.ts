@@ -10,14 +10,16 @@ import {
   seedAssetsSummingToBytes,
   seedDraftZinesForUser,
 } from '#tests/helpers/entitlement_fixtures'
-import { openSavedDraft, openFailedDraft } from '#tests/helpers/cloud_editor'
+import {
+  openSavedDraft,
+  openFailedDraft,
+  loseNextCreationResponse,
+  openReplacementFile,
+} from '#tests/helpers/cloud_editor'
 import { createSolidPngBytes, getXsrfHeader } from '#tests/helpers/zine_fixtures'
 import { captureBrowserAnalytics } from '#tests/helpers/browser_analytics'
 import { useFakeGoogleOAuth } from '#tests/helpers/fake_google_oauth'
-import {
-  inspectFanzineArchive,
-  createMinimalFanzineArchiveBytes,
-} from '#tests/helpers/fanzine_inspect'
+import { inspectFanzineArchive } from '#tests/helpers/fanzine_inspect'
 import { FREE_MAX_ZINES_PER_USER, PRO_MAX_ASSET_BYTES_PER_USER } from '#values/zine_limits'
 
 test.group('Cloud autosave recovery', (group) => {
@@ -274,14 +276,7 @@ test.group('Cloud autosave recovery', (group) => {
       },
       { times: 1 }
     )
-    await page.route(
-      '**/zines',
-      async (request) => {
-        await request.fetch()
-        await request.abort('connectionfailed')
-      },
-      { times: 1 }
-    )
+    await loseNextCreationResponse(page)
     try {
       await Promise.all([
         page.waitForRequest('**/zine-assets'),
@@ -296,11 +291,18 @@ test.group('Cloud autosave recovery', (group) => {
     await page.assertVisible(
       page.getByRole('button', { name: 'Download .fanzine backup', exact: true })
     )
+    await page.getByTestId('page-tile-p1').click()
+    await page.getByTestId('image-file-input').setInputFiles({
+      name: 'second.png',
+      mimeType: 'image/png',
+      buffer: createSolidPngBytes(34, 96, 182),
+    })
+    await page.assertVisible(page.getByText('2 of 8 pages', { exact: true }))
     await page.getByRole('button', { name: 'Retry cloud save', exact: true }).click()
     await page.assertText(status, 'Saved')
     await page.reload()
     await page.assertInputValue(title, 'Revised edition')
-    await page.assertVisible(page.getByText('1 of 8 pages', { exact: true }))
+    await page.assertVisible(page.getByText('2 of 8 pages', { exact: true }))
 
     const library = await visit(route('localized.zines.index', { locale: 'en' }))
     await library.assertVisible(
@@ -362,14 +364,7 @@ test.group('Cloud autosave recovery', (group) => {
       const release = Promise.withResolvers<void>()
       const delayed = followUp ? '**/zines/*' : '**/zines'
       if (followUp) {
-        await page.route(
-          '**/zines',
-          async (request) => {
-            await request.fetch()
-            await request.abort('connectionfailed')
-          },
-          { times: 1 }
-        )
+        await loseNextCreationResponse(page)
       }
       await page.route(
         delayed,
@@ -413,14 +408,7 @@ test.group('Cloud autosave recovery', (group) => {
     const { page, title, status } = await openSavedDraft(ctx)
     const menu = page.getByTestId('editor-file-menu')
     const copy = page.getByRole('menuitem', { name: 'Save as new copy', exact: true })
-    await page.route(
-      '**/zines',
-      async (request) => {
-        await request.fetch()
-        await request.abort('connectionfailed')
-      },
-      { times: 1 }
-    )
+    await loseNextCreationResponse(page)
     await menu.click()
     await copy.click()
     await page.assertText(status, 'Save failed')
@@ -456,24 +444,8 @@ test.group('Cloud autosave recovery', (group) => {
     const page = await visit(route('localized.editor', { locale: 'en' }))
     await page.setViewportSize({ width: 1440, height: 900 })
     const title = page.getByLabel('Fanzine title', { exact: true })
-    await title.fill('First project')
-    await page.getByTestId('fanzine-file-input').setInputFiles({
-      name: 'other.fanzine',
-      mimeType: 'application/vnd.fanzines+zip',
-      buffer: Buffer.from(
-        createMinimalFanzineArchiveBytes({ title: 'From file', coverText: 'Other pages' })
-      ),
-    })
-    await page.getByRole('button', { name: 'Open fanzine', exact: true }).click()
-    await page.assertInputValue(title, 'From file')
-    await page.route(
-      '**/zines',
-      async (request) => {
-        await request.fetch()
-        await request.abort('connectionfailed')
-      },
-      { times: 1 }
-    )
+    await openReplacementFile(page)
+    await loseNextCreationResponse(page)
     const save = page.getByTestId('editor-cloud-save-btn')
     await save.click()
     await page.assertText(page.getByTestId('cloud-save-status'), 'Save failed')
@@ -487,6 +459,51 @@ test.group('Cloud autosave recovery', (group) => {
       library.getByRole('heading', { name: 'First project', exact: true })
     )
     await library.assertVisible(library.getByRole('heading', { name: 'From file', exact: true }))
+  })
+
+  test('ends replacement Undo once the new cloud fanzine is confirmed', async ({
+    browserContext,
+    visit,
+    route,
+  }) => {
+    useFakeDisk()
+    await browserContext.loginAs(await UserFactory.create())
+    const page = await visit(route('localized.editor', { locale: 'en' }))
+    await page.setViewportSize({ width: 1440, height: 900 })
+    await openReplacementFile(page)
+    const undo = page.getByRole('status').getByRole('button', { name: 'Undo', exact: true })
+    await page.assertVisible(undo)
+    await page.getByTestId('editor-cloud-save-btn').click()
+    await page.assertText(page.getByTestId('cloud-save-status'), 'Saved')
+    await page.assertNotExists(undo)
+  })
+
+  test('claims the pending photo when a conflict is saved as a new copy', async (ctx) => {
+    useFakeDisk()
+    const { page, editorPath } = await openSavedDraft(ctx)
+    const other = await ctx.visit(editorPath)
+    const title = other.getByLabel('Fanzine title', { exact: true })
+    await title.fill('Changed elsewhere')
+    await title.press('Control+s')
+    await other.assertText(other.getByTestId('cloud-save-status'), 'Saved')
+
+    await page
+      .getByTestId('image-file-input')
+      .setInputFiles(app.makePath('tests/fixtures/blue-600x300.png'))
+    await page.assertVisible(page.getByText('1 of 8 pages', { exact: true }))
+    await page.keyboard.press('Control+s')
+    await page.getByRole('button', { name: 'Save my edits as a copy', exact: true }).click()
+    await page.assertText(page.getByTestId('cloud-save-status'), 'Saved')
+    const library = await ctx.visit(ctx.route('localized.zines.index', { locale: 'en' }))
+    const copy = library.getByRole('article').filter({ hasText: 'Saved draft' })
+    await library.assertVisible(copy.getByText('Deleting frees', { exact: false }))
+    await copy.getByRole('button', { name: 'More options', exact: true, expanded: false }).click()
+    await library.getByRole('menuitem', { name: 'Delete', exact: true }).click()
+    await library.getByRole('button', { name: 'Delete fanzine', exact: true }).click()
+    await library.assertTextContains(
+      library.getByRole('meter', { name: 'Storage', exact: true }),
+      '0B / 50MB'
+    )
   })
 
   test('updates the original after a copy hits the draft cap', async (ctx) => {
