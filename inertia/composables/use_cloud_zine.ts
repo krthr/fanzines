@@ -43,6 +43,7 @@ import { ensureZineFontsLoaded } from '~/utils/zine_fonts'
 import { getPageElements } from '~/utils/zine_layout'
 
 export type CloudSaveStatus = 'idle' | 'dirty' | 'saving' | 'saved' | 'error' | 'conflict'
+export type CloudSaveMode = 'auto' | 'manual' | 'copy' | 'share' | 'publish'
 export type CloudConflictInfo = { currentVersion: number; updatedAt: string }
 
 type UploadedAssetInfo = {
@@ -286,7 +287,7 @@ export function useCloudZine() {
   }
 
   async function saveToCloud(
-    options: { silent?: boolean; forceNew?: boolean } = {}
+    options: { silent?: boolean; forceNew?: boolean; mode?: CloudSaveMode } = {}
   ): Promise<boolean> {
     const contextVersion = cloudContextVersion
     while (activeSavePromise) {
@@ -301,8 +302,9 @@ export function useCloudZine() {
     if (conflictInfo.value && !asCopy) return false
 
     clearAutosaveTimer()
-    const mode = asCopy ? 'copy' : options.silent ? 'auto' : 'manual'
-    if (!options.silent && !savingHandoff) trackZineEvent('zine_cloud_save_requested', { mode })
+    const mode: CloudSaveMode =
+      options.mode ?? (asCopy ? 'copy' : options.silent ? 'auto' : 'manual')
+    if (mode !== 'auto' && !savingHandoff) trackZineEvent('zine_cloud_save_requested', { mode })
 
     const run = async (): Promise<boolean> => {
       isSaving.value = true
@@ -367,7 +369,7 @@ export function useCloudZine() {
         const json = (await response.json()) as { data: Data.Zine.Variants['forSaveResult'] }
         if (contextVersion !== cloudContextVersion) return false
 
-        if (creatingNew || !options.silent) {
+        if (creatingNew || mode !== 'auto') {
           trackZineEvent('zine_cloud_save_succeeded', {
             mode,
             created: creatingNew,
