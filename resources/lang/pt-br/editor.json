@@ -679,7 +679,7 @@
     "save": "Salvar .fanzine",
     "saveEditable": "Salvar .fanzine editável",
     "help": "Ajuda e feedback",
-    "exportSuccess": "Download iniciado",
+    "exportSuccess": "Download iniciado · Confira seus arquivos",
     "exportSuccessDescription": "Procure {filename} nos downloads. Abra o arquivo para continuar editando.",
     "importSuccess": "{name} aberto",
     "importSuccessDescription": "Todas as 8 páginas estão prontas para editar.",
@@ -696,6 +696,11 @@
     },
     "errors": {
       "exportTitle": "Não foi possível salvar .fanzine",
+      "imagesLoading": "Aguarde o carregamento das imagens e tente novamente.",
+      "complexityLimit": "O arquivo excede um limite do formato. Reduza o número de imagens ou o conteúdo das páginas.",
+      "originalUnavailable": "Uma imagem original está ausente ou ilegível. Reconecte-se ou substitua a imagem e tente de novo.",
+      "exportLimit": "Cada imagem pode ter até 30 MiB e o arquivo .fanzine até 100 MiB.",
+      "cannotReopen": "Não foi possível reabrir a cópia. Confira o texto e as páginas e tente novamente.",
       "exportFailed": "Não foi possível gerar o arquivo editável. Verifique suas imagens e tente novamente.",
       "importTitle": "Não foi possível abrir .fanzine",
       "tooLarge": "Este arquivo excede o tamanho máximo suportado.",
@@ -703,6 +708,17 @@
       "unsupportedFormat": "Este formato de fanzine ou tamanho de papel ainda não é suportado.",
       "invalidAsset": "Uma ou mais imagens incorporadas neste arquivo estão ausentes ou corrompidas.",
       "corrupt": "Este arquivo não é um pacote .fanzine válido ou íntegro."
+    },
+    "leave": {
+      "title": "Sair do editor?",
+      "badge": "Alterações não salvas",
+      "risk": "Se fechar ou recarregar esta aba, você pode perder as alterações. O navegador também pode fechá-la para liberar memória.",
+      "stay": "Ficar",
+      "keepDraft": "Manter o rascunho no navegador e sair",
+      "discard": "Descartar alterações",
+      "confirm": "Já tenho o arquivo",
+      "again": "Baixar novamente",
+      "outdated": "O arquivo não inclui as últimas alterações. Baixe uma nova cópia."
     }
   }
 }

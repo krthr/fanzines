@@ -10,7 +10,7 @@ import { useI18n } from '~/composables/use_i18n'
 defineProps<{ items: DropdownItem[]; cloudZineId: number | null; canChangeLanguage: boolean }>()
 const title = defineModel<string>('title', { required: true })
 const renaming = defineModel<boolean>('renaming', { required: true })
-const draft = ref('')
+const draft = defineModel<string>('draft', { required: true })
 const trigger = ref<HTMLButtonElement>()
 const { t } = useI18n()
 

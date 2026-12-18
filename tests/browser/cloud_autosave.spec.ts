@@ -26,6 +26,86 @@ test.group('Cloud autosave recovery', (group) => {
   })
   group.each.teardown(() => limiter.clear(['memory']))
 
+  test('continues a pending exit once the cloud confirms the latest edits', async (ctx) => {
+    const { page, title, status } = await openSavedDraft(ctx)
+    const release = Promise.withResolvers<void>()
+    await page.route(
+      '**/zines/*',
+      async (request) => {
+        await release.promise
+        await request.continue()
+      },
+      { times: 1 }
+    )
+    try {
+      await title.fill('Leaving after save')
+      await title.press('Control+s')
+      await page.assertText(status, 'Saving…')
+      await page.getByRole('link', { name: 'Fanzines home', exact: true }).click()
+      await page.assertVisible(page.getByRole('dialog', { name: 'Leave the editor?', exact: true }))
+    } finally {
+      release.resolve()
+    }
+    await page.assertPath(ctx.route('localized.home', { locale: 'en' }))
+  })
+
+  test('protects a selected photo while the browser is still reading it', async (ctx) => {
+    const release = Promise.withResolvers<void>()
+    await ctx.browserContext.exposeFunction('allowFileRead', () => release.promise)
+    // Hold the browser's read of the selected file, leaving image decoding and insertion intact.
+    await ctx.browserContext.addInitScript(`
+      const read = File.prototype.arrayBuffer
+      File.prototype.arrayBuffer = async function () {
+        await globalThis.allowFileRead()
+        return read.call(this)
+      }
+    `)
+    const { page, status } = await openSavedDraft(ctx)
+    try {
+      await page
+        .getByTestId('image-file-input')
+        .setInputFiles(app.makePath('tests/fixtures/blue-600x300.png'))
+      await page.assertText(status, 'Unsaved')
+      await page.getByRole('link', { name: 'Fanzines home', exact: true }).click()
+      const dialog = page.getByRole('dialog', { name: 'Leave the editor?', exact: true })
+      await dialog.getByRole('button', { name: 'Download .fanzine backup', exact: true }).click()
+      await page.assertTextContains(dialog.getByRole('status'), 'Wait for the images to load')
+      await dialog.getByRole('button', { name: 'Stay', exact: true }).click()
+    } finally {
+      release.resolve()
+    }
+    await page.assertVisible(page.getByText('blue-600x300.png', { exact: true }))
+  })
+
+  test('leaves a fully saved cloud fanzine directly after an editable download', async (ctx) => {
+    const { page } = await openSavedDraft(ctx)
+    await page.getByTestId('editor-file-menu').click()
+    await Promise.all([
+      page.waitForEvent('download'),
+      page.getByRole('menuitem', { name: 'Save .fanzine', exact: true }).click(),
+    ])
+    await page.getByRole('link', { name: 'Fanzines home', exact: true }).click()
+    await page.assertPath(ctx.route('localized.home', { locale: 'en' }))
+  })
+
+  test('rejects a recovery download with text that cannot reopen', async (ctx) => {
+    const { page, status } = await openFailedDraft(ctx)
+    await page.getByRole('button', { name: 'Text', exact: true }).click()
+    const text = page.getByLabel('Edit the zine text', { exact: true })
+    await text.fill('Line\n'.repeat(300))
+    const downloads: string[] = []
+    page.on('download', (file) => downloads.push(file.suggestedFilename()))
+    await page.getByRole('button', { name: 'Download .fanzine backup', exact: true }).click()
+    await page.assertVisible(
+      page.getByText(
+        'This copy couldn’t reopen. Check the text and page content, then try again.',
+        { exact: true }
+      )
+    )
+    await page.assertText(status, 'Save failed')
+    ctx.assert.isEmpty(downloads)
+  })
+
   test('downloads an editable copy after a failed phone autosave', async (ctx) => {
     const { page, status, title } = await openSavedDraft(ctx)
     await page.setViewportSize({ width: 390, height: 844 })
@@ -79,11 +159,8 @@ test.group('Cloud autosave recovery', (group) => {
 
   test('keeps unsaved changes when canceling an in-app link', async (ctx) => {
     const { page, title, editorPath } = await openFailedDraft(ctx)
-    const warning = page.waitForEvent('dialog')
-    page.once('dialog', (dialog) => dialog.dismiss())
     await page.getByRole('link', { name: 'Fanzines home', exact: true }).click()
-    const dialog = await warning
-    ctx.assert.equal(dialog.type(), 'confirm')
+    await page.getByRole('button', { name: 'Stay', exact: true }).click()
     await page.assertPath(editorPath)
     await page.assertInputValue(title, 'Keep this title')
   })
@@ -99,15 +176,12 @@ test.group('Cloud autosave recovery', (group) => {
     await title.fill('Keep this title')
     await title.press('Control+s')
     await page.assertText(status, 'Save failed')
-    page.once('dialog', (dialog) => dialog.dismiss())
     await page.goBack()
+    await page.getByRole('button', { name: 'Stay', exact: true }).click()
     await page.assertPath(editorPath)
     await page.assertInputValue(title, 'Keep this title')
-    const warning = page.waitForEvent('dialog', { timeout: 5000 })
-    page.once('dialog', (dialog) => dialog.dismiss())
     await page.goForward()
-    const dialog = await warning
-    ctx.assert.equal(dialog.type(), 'confirm')
+    await page.getByRole('button', { name: 'Stay', exact: true }).click()
     await page.assertPath(editorPath)
     await page.assertInputValue(title, 'Keep this title')
     await page.getByRole('button', { name: 'Retry cloud save', exact: true }).click()
@@ -140,9 +214,10 @@ test.group('Cloud autosave recovery', (group) => {
     await page.keyboard.press('Enter')
     await text.fill('Still typing')
     await page.assertText(status, 'Unsaved')
-    page.once('dialog', (dialog) => dialog.dismiss())
     await page.goBack()
+    await page.getByRole('button', { name: 'Stay', exact: true }).click()
     await page.assertPath(editorPath)
+    await page.keyboard.press('Enter')
     await page.assertInputValue(text, 'Still typing')
   })
 

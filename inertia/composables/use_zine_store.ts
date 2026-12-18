@@ -1,4 +1,4 @@
-import { computed, ref } from 'vue'
+import { computed, ref, shallowReactive } from 'vue'
 import {
   DEFAULT_PAGE_STYLE,
   NO_PAINT,
@@ -94,6 +94,8 @@ const createInitialZineState = (): ZineState => ({
 
 const zineState = ref<ZineState>(createInitialZineState())
 const documentGeneration = ref(0)
+const pendingImages = shallowReactive(new Set<Promise<unknown>>())
+const hasPendingImages = computed(() => pendingImages.size > 0)
 const shapeFillVersions = new Map<string, number>()
 const sessionResetCallbacks = new Set<() => void>()
 const imageSrcRewriteCallbacks = new Set<(transform: (src: string) => string) => void>()
@@ -190,7 +192,13 @@ async function loadLocalImage(blob: Blob) {
   }
 }
 
-async function prepareImageFile(file: File) {
+function prepareImageFile(file: File) {
+  const reading = readImageFile(file)
+  pendingImages.add(reading)
+  return reading.finally(() => pendingImages.delete(reading))
+}
+
+async function readImageFile(file: File) {
   const heic = isHeicFile(file)
   const original = await loadLocalImage(file).catch((error) => {
     if (!heic) throw error
@@ -592,6 +600,7 @@ export function useZineStore() {
   })
 
   function clearCurrentImages(preserveObjectUrls?: boolean) {
+    pendingImages.clear()
     shapeFillVersions.clear()
     if (preserveObjectUrls) return
     Object.values(state.value.elements).forEach(revokeIfObjectUrl)
@@ -658,6 +667,7 @@ export function useZineStore() {
   }
 
   function restoreSnapshot(snapshot: ZineSnapshot) {
+    pendingImages.clear()
     shapeFillVersions.clear()
     const keptSrcs = collectImageSrcs(snapshot.elements)
     for (const src of keptSrcs) {
@@ -703,6 +713,7 @@ export function useZineStore() {
     elementCount,
     hasContent,
     hasDraft,
+    hasPendingImages,
     pageHasContent,
     selectPage,
     selectElement,

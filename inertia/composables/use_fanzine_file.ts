@@ -17,6 +17,7 @@ import type {
   UnpackedFanzine,
 } from '~/types/fanzine_file'
 import {
+  exportErrorKey,
   exportZineToFanzineFile,
   hydrateUnpackedFanzineInBrowser,
   readFanzineFromFile,
@@ -37,7 +38,7 @@ export type PendingFanzineImport = {
   inputMethod: FanzineImportInputMethod
 }
 
-type BeforeExportHook = () => void | (() => void)
+type BeforeExportHook = () => Promise<() => void>
 
 const ERROR_MESSAGE_KEYS: Record<FanzineFileErrorCode, string> = {
   FILE_TOO_LARGE: 'editor.file.errors.tooLarge',
@@ -79,8 +80,15 @@ registerZineSessionReset(resetPendingImport)
 const getDisplayName = (fileName: string, title: string) => title.trim() || fileName
 
 export function useFanzineFile() {
-  const { state, elementCount, hasDraft, captureSnapshot, loadDocument, revokeSnapshotObjectUrls } =
-    useZineStore()
+  const {
+    state,
+    elementCount,
+    hasDraft,
+    hasPendingImages,
+    captureSnapshot,
+    loadDocument,
+    revokeSnapshotObjectUrls,
+  } = useZineStore()
   const { mode, isPdfReadyOpen, isTemplatesModalOpen } = useZineEditorView()
   const { forgetLayouts } = usePageLayouts()
   const { offerUndo } = useReplaceUndo()
@@ -119,7 +127,10 @@ export function useFanzineFile() {
     const target = state.value.elements
     try {
       const hydrated = await hydrateUnpackedFanzineInBrowser(unpacked)
-      if (target !== state.value.elements || (!hadExistingContent && hasDraft.value)) {
+      if (
+        target !== state.value.elements ||
+        (!hadExistingContent && (hasDraft.value || hasPendingImages.value))
+      ) {
         revokeSnapshotObjectUrls({ ...captureSnapshot(), ...hydrated })
         return false
       }
@@ -197,7 +208,8 @@ export function useFanzineFile() {
     }
 
     if (target !== state.value.elements) return false
-    if (!hasDraft.value) return applyUnpackedFanzine(file.name, unpacked, inputMethod, false)
+    if (!hasDraft.value && !hasPendingImages.value)
+      return applyUnpackedFanzine(file.name, unpacked, inputMethod, false)
 
     revokePendingPreviewUrl(pendingImport.value)
     pendingImport.value = {
@@ -217,10 +229,18 @@ export function useFanzineFile() {
 
   async function confirmPendingImport(): Promise<boolean> {
     const pending = pendingImport.value
-    if (!pending) return false
-    pendingImport.value = null
-    revokePendingPreviewUrl(pending)
-    return applyUnpackedFanzine(pending.fileName, pending.unpacked, pending.inputMethod, true)
+    if (!pending || isImportingFile.value) return false
+    // Keep the original covered until incoming images have decoded or failed.
+    try {
+      return await applyUnpackedFanzine(
+        pending.fileName,
+        pending.unpacked,
+        pending.inputMethod,
+        true
+      )
+    } finally {
+      if (pendingImport.value === pending) resetPendingImport()
+    }
   }
 
   function cancelPendingImport() {
@@ -230,23 +250,28 @@ export function useFanzineFile() {
 
   async function exportFanzine(
     inputMethod: FanzineExportInputMethod,
-    options: { beforeDiscard?: boolean } = {}
-  ): Promise<boolean> {
-    if (isExportingFile.value) return false
+    options: { beforeDiscard?: boolean; pendingTitle?: string } = {}
+  ): Promise<string | null> {
+    if (isExportingFile.value) return t('editor.file.errors.exportFailed')
+    if (hasPendingImages.value) {
+      const message = t('editor.file.errors.imagesLoading')
+      if (!options.beforeDiscard) toast.add({ color: 'warning', title: message })
+      return message
+    }
     isExportingFile.value = true
     const startedAt = performance.now()
     let releaseImages: (() => void) | undefined
 
     try {
-      const onSaved = beforeExportHook?.()
+      const onStarted = await beforeExportHook?.()
       const snapshot = { ...state.value, ...captureSnapshot() }
+      if (options.pendingTitle !== undefined) snapshot.documentMeta.title = options.pendingTitle
       releaseImages = retainSnapshotObjectUrls(snapshot)
       const result = await exportZineToFanzineFile(snapshot, {
         locale: locale.value,
-        beforeDiscard: options.beforeDiscard,
       })
 
-      if (inputMethod !== 'cloud_recovery' && inputMethod !== 'local_recovery') onSaved?.()
+      onStarted?.()
       trackZineEvent('zine_file_exported', {
         input_method: inputMethod,
         element_count: result.elementCount,
@@ -262,7 +287,7 @@ export function useFanzineFile() {
           description: t('editor.file.exportSuccessDescription', { filename: result.filename }),
         })
       }
-      return true
+      return null
     } catch (error) {
       trackZineEvent('zine_file_export_failed', {
         input_method: inputMethod,
@@ -270,14 +295,15 @@ export function useFanzineFile() {
         duration_ms: Math.round(performance.now() - startedAt),
       })
       trackZineException(error, { error_source: 'fanzine_file_export', input_method: inputMethod })
+      const description = t(exportErrorKey(error))
       if (!options.beforeDiscard) {
         toast.add({
           color: 'error',
           title: t('editor.file.errors.exportTitle'),
-          description: t('editor.file.errors.exportFailed'),
+          description,
         })
       }
-      return false
+      return description
     } finally {
       releaseImages?.()
       isExportingFile.value = false

@@ -38,7 +38,7 @@ function cancelPendingTemplate() {
 registerZineSessionReset(cancelPendingTemplate)
 
 export function useZineTemplates() {
-  const { elementCount, hasDraft, captureSnapshot, replaceZine } = useZineStore()
+  const { elementCount, hasDraft, hasPendingImages, captureSnapshot, replaceZine } = useZineStore()
   const { buildLayout, fitTextHeights, refitTextHeightsAfterFontLoad, forgetLayouts } =
     usePageLayouts()
   const { offerUndo } = useReplaceUndo()
@@ -108,7 +108,7 @@ export function useZineTemplates() {
     inputMethod: TemplateInputMethod = 'picker'
   ): boolean {
     if (!resolveStarterTemplateId(id)) return false
-    if (!hasDraft.value) {
+    if (!hasDraft.value && !hasPendingImages.value) {
       applyTemplate(id, inputMethod)
       return true
     }

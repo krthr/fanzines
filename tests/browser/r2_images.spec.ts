@@ -207,6 +207,9 @@ test.group('R2 images', (group) => {
         page.waitForEvent('download', { timeout: 15000 }),
         page.getByTestId('reader-download-fanzine-btn').click(),
       ])
+      await page.assertVisible(
+        page.getByText('Download started · Check your files', { exact: true })
+      )
       const archive = inspectFanzineArchive(await download.path())
       assert.lengthOf(archive.assetPaths, 1)
       assert.isTrue(archive.allHashesValid)

@@ -1392,9 +1392,9 @@ test.group('Fanzines templates landing page', () => {
       .click()
     await page.assertVisible(page.getByText('8 of 8 pages', { exact: true }))
 
-    // Back warns about leaving while the starter images are still being saved.
     await page.assertText(page.getByTestId('local-save-status'), 'Saved in this browser')
     await page.goBack()
+    await page.getByRole('button', { name: 'Keep browser draft and leave', exact: true }).click()
     await page.assertPath(route('localized.templates', { locale: 'en' }))
 
     await page

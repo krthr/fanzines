@@ -1,4 +1,5 @@
-import { onBeforeUnmount, onMounted, ref, type Ref } from 'vue'
+import { onBeforeUnmount, onMounted, ref, shallowRef, type Ref } from 'vue'
+import { useRouter } from '@adonisjs/inertia/vue'
 import { useI18n } from '~/composables/use_i18n'
 import { useZineToast } from '~/composables/use_zine_toast'
 
@@ -44,20 +45,37 @@ export function installEditorHistoryGuard() {
   })
 }
 
-export function useCloudNavigation(hasUnsavedChanges: Ref<boolean>, localChanges: Ref<boolean>) {
+export function useCloudNavigation(
+  hasUnsavedChanges: Ref<boolean>,
+  isStartingHandoff: Ref<boolean>
+) {
   const { t } = useI18n()
   const toast = useZineToast()
   const isLeaving = ref(false)
-  let isReloadingConflict = false
+  const router = useRouter()
+  const pendingLeave = shallowRef<(() => void) | null>(null)
+  let approvedVisit = false
+  let approvedDistance = 0
   let restoringHistory = false
   let refreshDistance = 0
 
+  function runApprovedVisit(visit: () => void) {
+    approvedVisit = true
+    try {
+      visit()
+    } finally {
+      approvedVisit = false
+    }
+  }
+
   function confirmLeave() {
-    return window.confirm(t(localChanges.value ? 'zines.local.leave' : 'zines.recovery.leave'))
+    const resume = pendingLeave.value
+    pendingLeave.value = null
+    resume?.()
   }
 
   function handleBeforeUnload(event: BeforeUnloadEvent) {
-    if (!hasUnsavedChanges.value) return
+    if (!hasUnsavedChanges.value || (isStartingHandoff.value && isLeaving.value)) return
     event.preventDefault()
     event.returnValue = ''
   }
@@ -66,14 +84,18 @@ export function useCloudNavigation(hasUnsavedChanges: Ref<boolean>, localChanges
     if (event.detail.visit.prefetch) return
     // A marked history entry triggers a replacement visit after the popstate guard.
     const { replace, url } = event.detail.visit
-    if (refreshDistance && replace && url.href === window.location.href) return
-    if (isReloadingConflict) {
-      isReloadingConflict = false
+    if (refreshDistance && replace && url.href === window.location.href) {
+      // Inertia preserves state for missing history entries by default. Even the
+      // same cloud ID and version must replace changes we just chose to discard.
+      event.detail.visit.preserveState = false
       return
     }
-    if (hasUnsavedChanges.value && !confirmLeave()) {
-      event.preventDefault()
-    }
+    if (approvedVisit || !hasUnsavedChanges.value) return
+    const { visit } = event.detail
+    // The editor only starts this redirect after storing its validated handoff.
+    if (isStartingHandoff.value && visit.method === 'post') return
+    event.preventDefault()
+    pendingLeave.value ??= () => runApprovedVisit(() => router.visit({ href: url.href }, visit))
   }
 
   function handleVisitStart(event: DocumentEventMap['inertia:start']) {
@@ -111,9 +133,16 @@ export function useCloudNavigation(hasUnsavedChanges: Ref<boolean>, localChanges
       return
     }
     if (!distance) return
-    if (hasUnsavedChanges.value && !confirmLeave()) {
+    const approved = approvedDistance === distance
+    approvedDistance = 0
+    if (!approved && hasUnsavedChanges.value) {
       event.stopImmediatePropagation()
+      // Restore first, without pushing an entry that destroys Forward history.
       restorePosition(distance)
+      pendingLeave.value ??= () => {
+        approvedDistance = distance
+        window.history.go(-distance)
+      }
       return
     }
     refreshDistance = event.state?.refreshCloudDraft ? distance : 0
@@ -142,8 +171,8 @@ export function useCloudNavigation(hasUnsavedChanges: Ref<boolean>, localChanges
       // The cached Inertia props predate autosaves. Back must fetch the saved version.
       window.history.replaceState({ refreshCloudDraft: true }, '')
     },
-    allowConflictReload() {
-      isReloadingConflict = true
-    },
+    pendingLeave,
+    confirmLeave,
+    reloadConflict: runApprovedVisit,
   }
 }

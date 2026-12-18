@@ -12,7 +12,7 @@ import { clearPendingCloudDraft } from '~/utils/cloud_handoff_idb'
 const page = usePage()
 const { t } = useI18n()
 const { add, remove } = useZineToast()
-const { hasContent, resetSession } = useZineStore()
+const { resetSession } = useZineStore()
 const { isOffline, hasUpdate, applyUpdate } = usePwa()
 
 let stopFlashWatcher: (() => void) | undefined
@@ -59,9 +59,9 @@ onMounted(() => {
   })
 
   stopUpdateWatcher = watch(
-    [hasUpdate, hasContent],
-    ([available, dirty]) => {
-      if (!available || dirty) {
+    hasUpdate,
+    (available) => {
+      if (!available) {
         if (updateToastId !== null) {
           remove(updateToastId)
           updateToastId = null
@@ -81,12 +81,7 @@ onMounted(() => {
           {
             label: t('app.pwa.updateAction'),
             icon: 'i-lucide-refresh-cw',
-            onClick: () => {
-              if (hasContent.value) {
-                return
-              }
-              applyUpdate()
-            },
+            onClick: applyUpdate,
           },
         ],
         onDismiss: () => {

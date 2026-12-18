@@ -90,6 +90,7 @@ const {
   documentGeneration,
   hasContent,
   hasDraft,
+  hasPendingImages,
   currentPageElements,
   elementCount,
   selectedElement,
@@ -136,7 +137,7 @@ const zineTitle = computed({
   set: (value: string) => setTitle(value),
 })
 const localizedImage = useLocalizedImage()
-const { canInstall, promptInstall } = usePwa()
+const { canInstall, promptInstall, updateBlocked } = usePwa()
 const { pageLabel, pagePlace } = useZinePageLabels()
 const { trackZineEvent } = useZineAnalytics()
 const { processImageFiles } = useZineImageImport()
@@ -200,6 +201,14 @@ const local = useLocalDraft(() => pageCanvasRef.value?.pendingTextEdit)
 const { status: localStatus } = local
 const ready = ref(false)
 const confirmNew = ref(false)
+const downloadRevision = ref<number>()
+const revision = ref(0)
+const downloadState = computed(() => {
+  if (downloadRevision.value === undefined || !hasUnsavedChanges.value) return
+  return downloadRevision.value === revision.value && !hasPendingImages.value
+    ? 'current'
+    : 'outdated'
+})
 let disposed = false
 
 // This choice belongs to the editor session. Clearing the last element should
@@ -224,6 +233,11 @@ const isDesktopLayout = ref(
   typeof window !== 'undefined' ? window.matchMedia('(min-width: 1024px)').matches : false
 )
 const isRenaming = ref(false)
+const renameDraft = ref('')
+const pendingTitle = computed(() =>
+  isRenaming.value && renameDraft.value !== zineTitle.value ? renameDraft.value : undefined
+)
+watch(pendingTitle, () => revision.value++)
 const hasBlockingDialog = computed(
   () =>
     mobileToolsOpen.value ||
@@ -233,6 +247,7 @@ const hasBlockingDialog = computed(
     isBlankExportOpen.value ||
     isShareModalOpen.value ||
     isConflictModalOpen.value ||
+    pendingLeave.value !== null ||
     confirmNew.value ||
     pendingTemplateId.value !== null ||
     pendingImport.value !== null
@@ -416,17 +431,41 @@ const fileMenuItems = computed<DropdownItem[]>(() => {
 })
 
 const visibleSaveStatus = computed(() => {
-  if (saveStatus.value === 'saved' && pageCanvasRef.value?.hasPendingText) return 'dirty'
+  if (
+    saveStatus.value === 'saved' &&
+    (pageCanvasRef.value?.hasPendingText || hasPendingImages.value)
+  )
+    return 'dirty'
   return saveStatus.value
 })
 const hasUnsavedCloudChanges = computed(() => !['idle', 'saved'].includes(visibleSaveStatus.value))
-const hasUnpersistedDraft = computed(
-  () => ready.value && !local.active.value && !isCloudDraft.value && hasDraft.value
-)
 const hasUnsavedChanges = computed(
   () =>
-    local.hasUnsavedLocalChanges.value || hasUnsavedCloudChanges.value || hasUnpersistedDraft.value
+    hasPendingImages.value ||
+    pendingTitle.value !== undefined ||
+    local.hasUnsavedLocalChanges.value ||
+    hasUnsavedCloudChanges.value ||
+    (ready.value && !isCloudDraft.value && hasDraft.value)
 )
+
+const hasBrowserCopy = computed(
+  () =>
+    local.active.value &&
+    localStatus.value === 'saved' &&
+    !hasPendingImages.value &&
+    pendingTitle.value === undefined
+)
+
+watch(
+  hasUnsavedChanges,
+  (dirty) => {
+    updateBlocked.value = dirty
+  },
+  { flush: 'sync' }
+)
+onBeforeUnmount(() => {
+  updateBlocked.value = false
+})
 
 const cloudStatusLabel = computed(() => {
   switch (visibleSaveStatus.value) {
@@ -477,8 +516,8 @@ async function handleShareButton() {
 function reloadLatestCloudVersion() {
   if (!cloudZineId.value) return
   // Reload is the explicit discard choice in the conflict dialog.
-  allowConflictReload()
-  router.visit(localizedZineEditVisit(cloudZineId.value))
+  const target = localizedZineEditVisit(cloudZineId.value)
+  reloadConflict(() => router.visit(target))
 }
 
 async function saveConflictAsCopy() {
@@ -778,6 +817,7 @@ function preventDefaultFileDrop(event: DragEvent) {
 function downloadDraftBackup() {
   return exportFanzine(isCloudDraft.value ? 'cloud_recovery' : 'local_recovery', {
     beforeDiscard: true,
+    pendingTitle: pendingTitle.value,
   })
 }
 
@@ -907,6 +947,7 @@ watch(
     state.value.documentMeta?.title,
   ],
   () => {
+    revision.value++
     if (local.active.value) local.save()
     markDirtyAndScheduleAutosave()
   },
@@ -915,13 +956,17 @@ watch(
 
 watch(
   () => pageCanvasRef.value?.pendingTextEdit,
-  () => local.save()
+  () => {
+    revision.value++
+    local.save()
+  }
 )
 
 // A confirmed replacement must detach any in-flight cloud creation or handoff for the old document.
 watch(
   documentGeneration,
   () => {
+    downloadRevision.value = undefined
     // Even an empty imported file starts a different undo history.
     forgetDiscardedDraft()
     if (!ready.value || isCloudDraft.value) return
@@ -944,10 +989,14 @@ watch(visibleSaveStatus, (status) => {
   if (isCloudDraft.value && status === 'saved') void local.promoteToCloud()
 })
 
-const { allowConflictReload, refreshCloudOnBack, isLeaving } = useCloudNavigation(
-  hasUnsavedChanges,
-  local.hasUnsavedLocalChanges
-)
+const { reloadConflict, refreshCloudOnBack, isLeaving, pendingLeave, confirmLeave } =
+  useCloudNavigation(hasUnsavedChanges, isStartingHandoff)
+
+watch([saveStatus, isExportingFile], ([status, exporting]) => {
+  // A requested exit can become safe while the creator is deciding.
+  if (status === 'saved' && !hasUnsavedChanges.value && !exporting && pendingLeave.value)
+    confirmLeave()
+})
 
 function handleVisibilityChange() {
   if (document.visibilityState === 'hidden' && isCloudDraft.value && saveStatus.value === 'dirty') {
@@ -1043,12 +1092,16 @@ onMounted(async () => {
     element_count: elementCount.value,
   })
 
-  registerBeforeFanzineExport(() => {
+  registerBeforeFanzineExport(async () => {
     pageCanvasRef.value?.commitTextEdit()
-    const previous = discarded.value
-    if (!previous) return
+    // Flush the edit watchers before associating the file with this revision.
+    await nextTick()
+    const exporting = revision.value
+    const generation = documentGeneration.value
     return () => {
-      if (previous === discarded.value) forgetDiscardedDraft()
+      if (disposed || generation !== documentGeneration.value) return
+      downloadRevision.value = exporting
+      if (exporting === revision.value) forgetDiscardedDraft()
     }
   })
 
@@ -1090,7 +1143,7 @@ onBeforeUnmount(() => {
   <div
     v-else
     class="ed-shell"
-    :inert="isLeaving || isStartingHandoff"
+    :inert="isLeaving || isStartingHandoff || isImportingFile"
     :class="[isDesktopLayout ? 'is-desktop' : 'is-mobile', `is-${mode}`]"
     @dragenter="handleShellDragEnter"
     @dragover="handleShellDragOver"
@@ -1213,6 +1266,7 @@ onBeforeUnmount(() => {
             </button>
             <MobileDesignMenu
               v-model:title="zineTitle"
+              v-model:draft="renameDraft"
               v-model:renaming="isRenaming"
               :items="fileMenuItems"
               :can-change-language="!hasUnsavedCloudChanges"
@@ -1722,6 +1776,23 @@ onBeforeUnmount(() => {
     </Modal>
 
     <ReplaceConfirmModal
+      :open="pendingLeave !== null"
+      :badge="t(hasBrowserCopy ? 'zines.local.saved' : 'editor.file.leave.badge')"
+      :title="t('editor.file.leave.title')"
+      :body="t('editor.file.leave.risk')"
+      :cancel-label="t('editor.file.leave.stay')"
+      :confirm-label="
+        t(hasBrowserCopy ? 'editor.file.leave.keepDraft' : 'editor.file.leave.discard')
+      "
+      :backup="downloadDraftBackup"
+      :download-state="downloadState"
+      :busy="isExportingFile"
+      :destructive="!hasBrowserCopy"
+      @cancel="pendingLeave = null"
+      @confirm="confirmLeave"
+    />
+
+    <ReplaceConfirmModal
       :open="confirmNew"
       :badge="t(isCloudDraft ? 'zines.saveStatus.cloud' : 'editor.starters.confirmBadge')"
       :title="t('zines.actions.newFanzine')"
@@ -1732,6 +1803,7 @@ onBeforeUnmount(() => {
       :destructive="!isCloudDraft"
       :backup="downloadDraftBackup"
       :busy="isExportingFile"
+      :download-state="isCloudDraft ? undefined : downloadState"
       @cancel="confirmNew = false"
       @confirm="startNewFanzine"
     />
@@ -1743,6 +1815,10 @@ onBeforeUnmount(() => {
       :body="t('editor.starters.confirmBody', { template: pendingTemplateName })"
       :cancel-label="t('editor.starters.confirmCancel')"
       :confirm-label="t('editor.starters.confirmReplace')"
+      :backup="hasUnsavedChanges ? downloadDraftBackup : undefined"
+      :download-state="downloadState"
+      :destructive="hasUnsavedChanges"
+      :busy="isExportingFile"
       @cancel="cancelPendingTemplate"
       @confirm="confirmPendingTemplate"
     />
@@ -1756,7 +1832,10 @@ onBeforeUnmount(() => {
       :confirm-label="t('editor.file.confirmReplace')"
       :preview-url="pendingImport?.previewUrl"
       :preview-alt="pendingImportName"
-      :busy="isImportingFile"
+      :backup="hasUnsavedChanges ? downloadDraftBackup : undefined"
+      :download-state="downloadState"
+      :destructive="hasUnsavedChanges"
+      :busy="isImportingFile || isExportingFile"
       @cancel="cancelPendingImport"
       @confirm="confirmPendingImport"
     />
