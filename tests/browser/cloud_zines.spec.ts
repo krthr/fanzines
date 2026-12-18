@@ -116,6 +116,7 @@ test.group('Cloud drafts and shareable digital zines', (group) => {
     await page.getByTestId(`zine-menu-${created.data.id}`).click()
     await page.getByRole('menuitem', { name: 'Delete', exact: true }).click()
     await page.getByRole('button', { name: 'Delete fanzine', exact: true }).click()
+    await page.assertNotExists(page.getByTestId(`zine-menu-${created.data.id}`))
     await db.assertCount('zines', 1)
   })
 
