@@ -84,6 +84,14 @@ test.group('PostHog persistence', (group) => {
     await browserContext.route('**/ingest/static/**/lazy-recorder.js*', (request) =>
       request.fulfill({ path: app.makePath('node_modules/posthog-js/dist/lazy-recorder.js') })
     )
+    // The recorder holds uploads until it observes an interaction after loading.
+    const [, page] = await Promise.all([
+      browserContext.waitForEvent('requestfinished', {
+        predicate: (request) => new URL(request.url()).pathname.endsWith('/lazy-recorder.js'),
+        timeout: 15000,
+      }),
+      visit(route('localized.home', { locale: 'en' })),
+    ])
     const snapshot = browserContext.waitForEvent('response', {
       predicate(response) {
         if (new URL(response.url()).pathname !== '/ingest/s/') return false
@@ -96,7 +104,6 @@ test.group('PostHog persistence', (group) => {
       },
       timeout: 15000,
     })
-    const page = await visit(route('localized.home', { locale: 'en' }))
     await page.getByRole('link', { name: 'Log in', exact: true }).first().hover()
     const response = await snapshot
     assert.isTrue(response.ok())
