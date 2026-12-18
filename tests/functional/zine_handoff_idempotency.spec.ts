@@ -49,6 +49,19 @@ test.group('Zine handoff idempotency', (group) => {
     assert.equal(quota.usedBytes.raw, 0)
   })
 
+  test('rejects a creation lookup after the signed-in account changes', async ({ assert }) => {
+    const original = await library('original@example.com')
+    const switched = await library('switched@example.com')
+    const lookup = urlFor(
+      'zine_creations.show',
+      { key: randomUUID() },
+      { qs: { expectedUserId: original.user.id } }
+    )
+
+    const response = await switched.request(lookup, 'GET')
+    assert.equal(response.status, 403)
+  })
+
   test('recovers the committed document and version by creation key in the owner’s session', async ({
     assert,
   }) => {
