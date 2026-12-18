@@ -67,6 +67,7 @@
     "copy": "Cópia na nuvem"
   },
   "recovery": {
+    "accountChanged": "Entre novamente na conta original para tentar de novo.",
     "paused": "Salvamento automático em pausa",
     "imageLimit": "Sem espaço para imagens. Remova as novas imagens ou libere espaço e tente de novo.",
     "draftLimit": "Limite de rascunhos atingido. Libere espaço e tente de novo.",

@@ -11,9 +11,9 @@ import { uploadZineAssetValidator } from '#validators/zine_asset'
 export default class ZineAssetsController {
   async store({ auth, bouncer, i18n, request, serialize }: HttpContext) {
     const user = auth.getUserOrFail()
-    await bouncer.with(ZinePolicy).authorize('create')
-
-    const { file, uploadSession } = await request.validateUsing(uploadZineAssetValidator)
+    const { file, uploadSession, expectedUserId } =
+      await request.validateUsing(uploadZineAssetValidator)
+    await bouncer.with(ZinePolicy).authorize('create', expectedUserId)
     if (!file.tmpPath) {
       throw new InvalidZinePayloadException(i18n.t('zines.errors.uploadFailed'))
     }

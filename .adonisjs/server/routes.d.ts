@@ -30,6 +30,7 @@ export type ScannedRoutes = {
     'zines.destroy': { paramsTuple: [ParamValue]; params: {'id': ParamValue} }
     'zine_duplicates.store': { paramsTuple: [ParamValue]; params: {'id': ParamValue} }
     'zine_covers.show': { paramsTuple: [ParamValue]; params: {'id': ParamValue} }
+    'zine_creations.show': { paramsTuple: [ParamValue]; params: {'key': ParamValue} }
     'zine_assets.store': { paramsTuple?: []; params?: {} }
     'zine_draft_assets.show': { paramsTuple: [ParamValue,ParamValue]; params: {'zine_id': ParamValue,'sha256': ParamValue} }
     'zine_publications.store': { paramsTuple: [ParamValue]; params: {'zine_id': ParamValue} }
@@ -85,6 +86,7 @@ export type ScannedRoutes = {
     'zines.index': { paramsTuple?: []; params?: {} }
     'zines.edit': { paramsTuple: [ParamValue]; params: {'id': ParamValue} }
     'zine_covers.show': { paramsTuple: [ParamValue]; params: {'id': ParamValue} }
+    'zine_creations.show': { paramsTuple: [ParamValue]; params: {'key': ParamValue} }
     'zine_draft_assets.show': { paramsTuple: [ParamValue,ParamValue]; params: {'zine_id': ParamValue,'sha256': ParamValue} }
     'published_zines.show': { paramsTuple: [ParamValue]; params: {'publicId': ParamValue} }
     'published_zine_assets.show': { paramsTuple: [ParamValue,ParamValue]; params: {'publicId': ParamValue,'sha256': ParamValue} }
@@ -129,6 +131,7 @@ export type ScannedRoutes = {
     'zines.index': { paramsTuple?: []; params?: {} }
     'zines.edit': { paramsTuple: [ParamValue]; params: {'id': ParamValue} }
     'zine_covers.show': { paramsTuple: [ParamValue]; params: {'id': ParamValue} }
+    'zine_creations.show': { paramsTuple: [ParamValue]; params: {'key': ParamValue} }
     'zine_draft_assets.show': { paramsTuple: [ParamValue,ParamValue]; params: {'zine_id': ParamValue,'sha256': ParamValue} }
     'published_zines.show': { paramsTuple: [ParamValue]; params: {'publicId': ParamValue} }
     'published_zine_assets.show': { paramsTuple: [ParamValue,ParamValue]; params: {'publicId': ParamValue,'sha256': ParamValue} }

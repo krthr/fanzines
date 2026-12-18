@@ -678,6 +678,12 @@ export function useZineStore() {
     })
   }
 
+  // Whole-project Undo changes the save destination. Canvas Undo stays in this project.
+  function restoreProject(snapshot: ZineSnapshot) {
+    restoreSnapshot(snapshot)
+    documentGeneration.value += 1
+  }
+
   function revokeSnapshotObjectUrls(snapshot: ZineSnapshot) {
     revokeUnkeptImages(snapshot.elements, collectImageSrcs(state.value.elements))
   }
@@ -727,6 +733,7 @@ export function useZineStore() {
     loadDocument,
     replaceZine,
     restoreSnapshot,
+    restoreProject,
     revokeSnapshotObjectUrls,
     resetZine,
     resetSession,

@@ -29,7 +29,12 @@ export const zineLocaleValidator = vine.create({
   locale: vine.enum(localeCodes).optional(),
 })
 
+export const showZineCreationValidator = vine.create({
+  expectedUserId: vine.number().positive().withoutDecimals(),
+})
+
 export const createZineValidator = vine.create({
+  expectedUserId: vine.number().positive().withoutDecimals().optional(),
   uploadSession: vine.string().uuid().optional(),
   handoffKey: vine.string().uuid().optional(),
   title: vine.string().trim().maxLength(MAX_TITLE_LENGTH).nullable().optional(),

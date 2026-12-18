@@ -1,4 +1,6 @@
 import { randomUUID } from 'node:crypto'
+import { urlFor } from '@adonisjs/core/services/url_builder'
+import { createSampleZineDocument, TINY_PNG_BYTES } from '#tests/helpers/zine_fixtures'
 import { test } from '@japa/runner'
 import db from '@adonisjs/lucid/services/db'
 import testUtils from '@adonisjs/core/services/test_utils'
@@ -7,12 +9,115 @@ import { FREE_MAX_ZINES_PER_USER } from '#values/zine_limits'
 import { useFakeDisk } from '#tests/helpers/drive'
 import { seedDraftZinesForUser } from '#tests/helpers/entitlement_fixtures'
 import { useFakePostHog } from '#tests/helpers/fake_posthog'
-import { library } from '#tests/helpers/image_quota'
+import { library, status } from '#tests/helpers/image_quota'
 import type { Data } from '../../.adonisjs/client/data.js'
 
 test.group('Zine handoff idempotency', (group) => {
   group.each.setup(() => testUtils.db().truncate())
   group.each.setup(() => () => limiter.clear(['memory']))
+
+  test('rejects a first save after the signed-in account changes', async ({ assert }) => {
+    const original = await library('original@example.com')
+    const switched = await library('switched@example.com')
+    const form = new FormData()
+    form.append('expectedUserId', String(original.user.id))
+    form.append('handoffKey', randomUUID())
+    form.append('document', JSON.stringify(createSampleZineDocument({ title: 'Private pages' })))
+
+    const response = await switched.request(urlFor.post('zines.store').url, 'POST', form)
+    assert.equal(response.status, 403)
+    const quota = await switched.quota()
+    assert.equal(quota.usedZines, 0)
+  })
+
+  test('rejects image reservations for a different signed-in account', async ({ assert }) => {
+    useFakeDisk()
+    const original = await library('original@example.com')
+    const switched = await library('switched@example.com')
+    const form = new FormData()
+    form.append('expectedUserId', String(original.user.id))
+    form.append('uploadSession', randomUUID())
+    form.append(
+      'file',
+      new Blob([new Uint8Array(TINY_PNG_BYTES)], { type: 'image/png' }),
+      'dot.png'
+    )
+
+    const response = await switched.request(urlFor.post('zine_assets.store').url, 'POST', form)
+    assert.equal(response.status, 403)
+    const quota = await switched.quota()
+    assert.equal(quota.usedBytes.raw, 0)
+  })
+
+  test('recovers the committed document and version by creation key in the owner’s session', async ({
+    assert,
+  }) => {
+    const owner = await library()
+    const other = await library('other@example.com')
+    const key = randomUUID()
+    const lookup = (account: typeof owner) =>
+      account.request(
+        urlFor('zine_creations.show', { key }, { qs: { expectedUserId: account.user.id } }),
+        'GET'
+      )
+
+    assert.equal(await status(lookup(owner)), 204)
+    const save = await owner.save(undefined, undefined, 1, key, undefined, key)
+    const { data: draft } = (await save.json()) as { data: { id: number } }
+    const edit = new FormData()
+    edit.append('title', 'Edited in another tab')
+    edit.append('expectedVersion', '1')
+    const update = await owner.request(
+      urlFor.patch('zines.update', { id: draft.id }).url,
+      'PATCH',
+      edit
+    )
+    assert.equal(update.status, 200)
+
+    const result = await lookup(owner)
+    assert.equal(result.status, 200)
+    assert.include(result.headers.get('cache-control'), 'no-store')
+    const { data } = (await result.json()) as { data: Data.Zine.Variants['forSaveResult'] }
+    assert.equal(data.id, draft.id)
+    assert.equal(data.version, 2)
+    assert.equal(data.document?.metadata.title, 'Edited in another tab')
+    assert.equal(await status(lookup(other)), 204)
+  })
+
+  test('charges each pending image once across retries and two intended creations', async ({
+    assert,
+  }) => {
+    useFakeDisk()
+    const owner = await library()
+    const first = randomUUID()
+    const second = randomUUID()
+    const png = await owner.upload('png', first)
+    const jpeg = await owner.upload('jpeg', second)
+    const { data: photo } = (await png.json()) as { data: Data.ZineAsset }
+    const { data: portrait } = (await jpeg.json()) as { data: Data.ZineAsset }
+    const total = photo.bytes.raw + portrait.bytes.raw
+
+    assert.equal(await status(owner.upload('png', first)), 200)
+    const pending = await owner.quota()
+    assert.equal(pending.pending?.raw, total)
+    const create = (hash: string, key: string) =>
+      owner.save(hash, undefined, 1, key, undefined, key)
+    const [saved, retried] = await Promise.all([
+      create(photo.sha256, first),
+      create(photo.sha256, first),
+    ])
+    assert.equal(saved.status, 200)
+    assert.equal(retried.status, 200)
+    const partial = await owner.quota()
+    assert.equal(partial.usedZines, 1)
+    assert.equal(partial.pending?.raw, portrait.bytes.raw)
+
+    assert.equal(await status(create(portrait.sha256, second)), 200)
+    const complete = await owner.quota()
+    assert.equal(complete.usedZines, 2)
+    assert.equal(complete.usedBytes.raw, total)
+    assert.isNull(complete.pending)
+  })
 
   test('reuses the existing zine for a repeated handoffKey and clears retry upload reservations', async ({
     assert,

@@ -67,6 +67,7 @@
     "copy": "Cloud copy"
   },
   "recovery": {
+    "accountChanged": "Sign back in to the original account to retry.",
     "paused": "Autosave paused",
     "imageLimit": "Image storage full. Remove new images or free up space, then retry.",
     "draftLimit": "Draft limit reached. Free up a slot, then retry.",
