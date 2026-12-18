@@ -138,6 +138,7 @@ class Processes {
       'package.json',
       'tsconfig.json',
       'vite.config.ts',
+      'scripts/offline_editor.ts',
     ]) {
       cpSync(path, join(root, path), { recursive: true, filter: (src) => src !== 'public/assets' })
     }

@@ -68,6 +68,30 @@ export const offlineEditor: Plugin = {
       translations[code] = flatten(messages)
     }
 
+    // Import the small fallback catalog with the worker so it survives even
+    // when the browser evicts all Cache Storage entries.
+    const fallback = Object.fromEntries(
+      LOCALES.map(({ code, language, isDefault }) => {
+        const copy = translations[code]
+        return [
+          code,
+          {
+            lang: language,
+            title: copy['app.pwa.offlineTitle'],
+            body: copy['app.pwa.offlinePage'],
+            missing: copy['app.pwa.offlineMissing'],
+            retry: copy['app.pwa.offlineRetry'],
+            editor: copy['app.pwa.offlineOpen'],
+            editorHref: isDefault ? '/editor' : `/${code}/editor`,
+          },
+        ]
+      })
+    )
+    await writeFile(
+      join(dir, 'offline-messages.js'),
+      `self.offlineMessages = ${JSON.stringify(fallback)}`
+    )
+
     const resources: Record<string, string> = {}
     for (const file of [...files, ...styles]) {
       resources['/assets/' + file] =

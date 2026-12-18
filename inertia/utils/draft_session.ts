@@ -98,7 +98,7 @@ export function installDraftSession(userId?: number) {
 
   // An offline launch says nothing about the account in other tabs, even
   // when the device still reports an active network connection.
-  if (!document.documentElement.hasAttribute('data-offline-editor')) remember(draftOwner(userId))
+  if (!document.documentElement.hasAttribute('data-offline-launch')) remember(draftOwner(userId))
   router.on('before', (event) => {
     // Inertia otherwise tries to refill a missing history snapshot on pageshow,
     // replacing a live canvas before the returning owner can recover it.

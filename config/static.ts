@@ -24,7 +24,8 @@ const staticServerConfig = defineConfig({
     const normalized = filePath.replaceAll('\\', '/')
     if (
       normalized.endsWith('/preview-revision.txt') ||
-      normalized.endsWith('/assets/offline.json')
+      normalized.endsWith('/assets/offline.json') ||
+      normalized.endsWith('/assets/offline-messages.js')
     ) {
       return { 'Cache-Control': 'no-store' }
     }

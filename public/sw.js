@@ -6,6 +6,12 @@ const STATIC = `fanzines-static-${CACHE_VERSION}`
 const EDITOR = 'fanzines-editor-v5'
 const PUBLIC = `fanzines-public-${CACHE_VERSION}`
 const MANIFEST = '/assets/offline.json'
+const MESSAGES = '/assets/offline-messages.js'
+try {
+  self.importScripts(MESSAGES)
+} catch {
+  // The unbuilt test server can run without production assets.
+}
 const EDITOR_PATH = /^\/(?:(en|fr|pt-br)\/)?editor\/?$/
 const PUBLIC_PATH =
   /^(?:\/|\/(?:en|fr|pt-br)\/?|(?:\/(?:en|fr|pt-br))?\/(?:templates|guide|privacy|terms)\/?)$/
@@ -35,10 +41,25 @@ async function clearOldCaches() {
   )
 }
 
+async function install() {
+  const cache = await caches.open(STATIC)
+  await cache.addAll(STATIC_URLS.map((url) => anonymous(url)))
+  if (!self.registration.active) return
+
+  // During an upgrade the old worker may not understand PREPARE_EDITOR.
+  // Finish preparing before this worker waits for the old tabs to close.
+  const clients = await self.clients.matchAll({ type: 'window', includeUncontrolled: true })
+  for (const client of clients) {
+    const path = new URL(client.url).pathname
+    const editor = /^\/(?:(en|fr|pt-br)\/)?(?:editor|zines\/\d+\/edit)\/?$/.exec(path)
+    if (!editor) continue
+    await prepareEditor(editor[1] || 'es').catch(() => false)
+    return
+  }
+}
+
 self.addEventListener('install', (event) => {
-  event.waitUntil(
-    caches.open(STATIC).then((cache) => cache.addAll(STATIC_URLS.map((url) => anonymous(url))))
-  )
+  event.waitUntil(install())
 })
 
 self.addEventListener('activate', (event) => {
@@ -67,10 +88,13 @@ async function prepareEditor(locale, checkOnly) {
     .map(([url, integrity]) => anonymous(url, integrity))
   if (missing.length) await cache.addAll(missing)
   await cache.put(MANIFEST, Response.json({ ...next, locale }))
-  // Keep the previous build for tabs that still need to load a lazy export.
-  for (const url of available) {
-    if (url === MANIFEST || next.resources[url] || manifest?.resources[url]) continue
-    await cache.delete(url)
+  // Only prune when the release changes. Reopening this release must not
+  // remove the previous one while an older tab may still need a lazy export.
+  if (manifest && manifest.script !== next.script) {
+    for (const url of available) {
+      if (url === MANIFEST || next.resources[url] || manifest.resources[url]) continue
+      await cache.delete(url)
+    }
   }
   return Boolean((await cachedEditor()).complete)
 }
@@ -91,8 +115,10 @@ self.addEventListener('message', (event) => {
 
 function editorResponse(manifest, url, requestedLocale) {
   const { locales, translations, styles, script } = manifest
+  const installed = ['pwa', 'pwa-file', 'pwa-shortcut'].includes(url.searchParams.get('source'))
+  const locale = requestedLocale || (installed ? manifest.locale : undefined)
   const selected =
-    locales.find(({ code }) => code === (requestedLocale || manifest.locale)) || locales[0]
+    locales.find(({ code }) => code === locale) || locales.find((item) => item.isDefault)
   const page = JSON.stringify({
     component: 'editor',
     version: 'offline-' + script,
@@ -109,7 +135,7 @@ function editorResponse(manifest, url, requestedLocale) {
   }).replaceAll('<', '\\u003c')
   return new Response(
     `<!doctype html>
-<html lang="${selected.language}" data-offline-editor>
+<html lang="${selected.language}" data-offline-launch>
 <head>
 <meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="service-worker" content="/sw.js">
@@ -131,7 +157,13 @@ async function preparePublicPage(path) {
   const response = await fetch(path, { credentials: 'omit', cache: 'no-store', redirect: 'error' })
   if (!response.ok || response.headers.has('X-Inertia')) return
   if (response.headers.get('Content-Type')?.includes('text/html')) {
-    await cache.put(path, response)
+    const html = await response.text()
+    await cache.put(
+      path,
+      new Response(html.replace('<html ', '<html data-offline-launch '), {
+        headers: { 'Content-Type': 'text/html; charset=utf-8', 'Cache-Control': 'no-store' },
+      })
+    )
   }
 }
 
@@ -156,35 +188,31 @@ async function staticAsset(request) {
 }
 
 async function navigation(request, url) {
-  try {
-    return await fetch(request)
-  } catch {
-    const editor = EDITOR_PATH.exec(url.pathname)
-    if (editor) {
-      const { manifest, complete } = await cachedEditor()
-      if (complete) return editorResponse(manifest, url, editor[1])
+  if (self.navigator.onLine) {
+    try {
+      return await fetch(request)
+    } catch {
+      // A connection to the network does not guarantee access to the site.
     }
-    if (PUBLIC_PATH.test(url.pathname)) {
-      const page = await caches.match(url.pathname, { cacheName: PUBLIC })
-      if (page) return page
-    }
-    const fallback = await caches.match('/offline.html', { cacheName: STATIC })
-    if (fallback) return fallback
-    // Storage eviction can remove the fallback page along with the editor.
-    const guidance = {
-      'en': 'Reconnect and open the editor to prepare it for offline use again.',
-      'fr': 'Reconnectez-vous et rouvrez l’éditeur pour le préparer à une utilisation hors ligne.',
-      'pt-br': 'Conecte-se e abra o editor novamente para usar o modo offline.',
-    }
-    const locale = url.pathname.split('/')[1]
-    return new Response(
-      guidance[locale] || 'Conéctate y vuelve a abrir el editor para usarlo sin conexión.',
-      {
-        status: 503,
-        headers: { 'Content-Type': 'text/plain; charset=utf-8' },
-      }
-    )
   }
+  const editor = EDITOR_PATH.exec(url.pathname)
+  if (editor) {
+    const { manifest, complete } = await cachedEditor()
+    if (complete) return editorResponse(manifest, url, editor[1])
+  }
+  if (PUBLIC_PATH.test(url.pathname)) {
+    const page = await caches.match(url.pathname, { cacheName: PUBLIC })
+    if (page) return page
+  }
+  const fallback = await caches.match('/offline.html', { cacheName: STATIC })
+  if (fallback) return fallback
+  // Storage eviction can remove the fallback page along with the editor.
+  const locale = editor?.[1] || url.pathname.split('/')[1]
+  const copy = self.offlineMessages?.[locale] || self.offlineMessages?.es
+  return new Response(copy?.missing || 'Offline', {
+    status: 503,
+    headers: { 'Content-Type': 'text/plain; charset=utf-8' },
+  })
 }
 
 self.addEventListener('fetch', (event) => {
@@ -219,6 +247,14 @@ self.addEventListener('fetch', (event) => {
     return
   }
   if (url.search) return
+  if (url.pathname === MESSAGES && self.offlineMessages) {
+    event.respondWith(
+      new Response(`self.offlineMessages = ${JSON.stringify(self.offlineMessages)}`, {
+        headers: { 'Content-Type': 'text/javascript; charset=utf-8' },
+      })
+    )
+    return
+  }
   if (
     STATIC_URLS.includes(url.pathname) ||
     /^\/assets\/[\w.-]+\.(?:js|css|woff2)$/.test(url.pathname) ||

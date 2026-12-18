@@ -94,6 +94,8 @@ function markUpdateReady(worker: ServiceWorker | null) {
   if (!worker) return
   waitingWorker = worker
   hasUpdate.value = true
+  // The old controller may predate offline preparation entirely.
+  if (preparation && editorReady.value === undefined) void prepareOfflineEditor()
 }
 
 function watchRegistration(registration: ServiceWorkerRegistration) {
@@ -116,7 +118,8 @@ const resolveServiceWorkerUrl = (): string | null =>
     ? null
     : document.querySelector<HTMLMetaElement>('meta[name="service-worker"]')?.content || null
 
-const editorReady = ref<boolean>()
+const editorReady = ref<boolean | 'waiting'>()
+let preparation = 0
 
 export async function prepareOfflineEditor(checkOnly = false) {
   if (!resolveServiceWorkerUrl() || !('serviceWorker' in navigator)) {
@@ -124,19 +127,24 @@ export async function prepareOfflineEditor(checkOnly = false) {
     return
   }
   editorReady.value = undefined
+  const attempt = ++preparation
   const channel = new MessageChannel()
-  const finish = (ready: boolean) => {
+  const finish = (ready: boolean | 'waiting') => {
     clearTimeout(timeout)
     channel.port1.close()
-    editorReady.value = ready
+    if (attempt === preparation) editorReady.value = ready
   }
   // An older worker can still control this tab while an update waits.
   const timeout = setTimeout(() => finish(false), 30000)
   try {
-    const { active } = await navigator.serviceWorker.ready
-    if (!active) return finish(false)
-    channel.port1.onmessage = ({ data }) => finish(data === true)
-    active.postMessage(
+    const registration = await navigator.serviceWorker.ready
+    const worker = registration.waiting ?? registration.active
+    if (!worker) return finish(false)
+    channel.port1.onmessage = ({ data }) => {
+      if (data !== true) return finish(false)
+      finish(worker === registration.active ? true : 'waiting')
+    }
+    worker.postMessage(
       { type: 'PREPARE_EDITOR', checkOnly, locale: document.documentElement.lang.toLowerCase() },
       [channel.port2]
     )

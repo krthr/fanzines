@@ -7,20 +7,17 @@ const { editorReady } = usePwa()
 const { t } = useI18n()
 
 onMounted(() => {
-  if (editorReady.value !== undefined) void prepareOfflineEditor(editorReady.value)
+  if (editorReady.value !== undefined) void prepareOfflineEditor(editorReady.value !== false)
 })
 </script>
 
 <template>
-  <small role="status">{{
-    t(
-      editorReady === undefined
-        ? 'app.pwa.offlinePreparing'
-        : editorReady
-          ? 'app.pwa.offlineReady'
-          : 'app.pwa.offlineUnavailable'
-    )
-  }}</small>
+  <small role="status">
+    <template v-if="editorReady === undefined">{{ t('app.pwa.offlinePreparing') }}</template>
+    <template v-else-if="editorReady === 'waiting'">{{ t('app.pwa.offlineWaiting') }}</template>
+    <template v-else-if="editorReady">{{ t('app.pwa.offlineReady') }}</template>
+    <template v-else>{{ t('app.pwa.offlineUnavailable') }}</template>
+  </small>
 </template>
 
 <style scoped>

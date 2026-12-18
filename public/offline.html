@@ -153,10 +153,7 @@
           <span>Fanzines</span>
         </div>
         <h1 id="offline-title">Sin conexión</h1>
-        <p id="offline-body">
-          Conéctate para abrir esta página. Si preparaste el editor sin conexión, puedes abrirlo
-          ahora.
-        </p>
+        <p id="offline-body"></p>
         <div class="actions">
           <button id="retry-btn" type="button" class="btn-primary">Reintentar</button>
           <a id="editor-link" href="/editor" class="btn-secondary">Abrir editor</a>
@@ -164,50 +161,11 @@
       </section>
     </main>
 
+    <script src="/assets/offline-messages.js"></script>
     <script>
       ;(function () {
-        var copyByLocale = {
-          'es': {
-            lang: 'es',
-            title: 'Sin conexión',
-            body: 'Conéctate para abrir esta página. Si preparaste el editor sin conexión, puedes abrirlo ahora.',
-            missing:
-              'El editor necesita conexión para prepararse la primera vez o recuperar archivos que el navegador eliminó.',
-            retry: 'Reintentar',
-            editor: 'Abrir editor',
-            editorHref: '/editor',
-          },
-          'en': {
-            lang: 'en',
-            title: "You're offline",
-            body: 'Reconnect to open this page. If you prepared the editor for offline use, you can open it now.',
-            missing:
-              'The editor needs an internet connection to prepare for first use or replace files your browser removed.',
-            retry: 'Try again',
-            editor: 'Open editor',
-            editorHref: '/en/editor',
-          },
-          'fr': {
-            lang: 'fr',
-            title: 'Hors ligne',
-            body: 'Reconnectez-vous pour ouvrir cette page. Si vous avez préparé l’éditeur hors ligne, vous pouvez l’ouvrir maintenant.',
-            missing:
-              'L’éditeur a besoin d’une connexion pour la première utilisation ou pour récupérer les fichiers supprimés par le navigateur.',
-            retry: 'Réessayer',
-            editor: "Ouvrir l'éditeur",
-            editorHref: '/fr/editor',
-          },
-          'pt-br': {
-            lang: 'pt-BR',
-            title: 'Sem conexão',
-            body: 'Conecte-se para abrir esta página. Se você já preparou o editor para uso offline, pode abri-lo agora.',
-            missing:
-              'O editor precisa de conexão para preparar o primeiro uso ou recuperar arquivos removidos pelo navegador.',
-            retry: 'Tentar novamente',
-            editor: 'Abrir editor',
-            editorHref: '/pt-br/editor',
-          },
-        }
+        var copyByLocale = window.offlineMessages
+        if (!copyByLocale) return
 
         function detectLocale() {
           var segment = ((window.location.pathname || '').split('/')[1] || '').toLowerCase()

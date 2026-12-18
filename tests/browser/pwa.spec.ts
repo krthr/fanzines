@@ -3,7 +3,6 @@ import { inspectPdf } from '#tests/helpers/pdf_inspect'
 import { inspectZipPngArchive } from '#tests/helpers/zip_inspect'
 import drive from '@adonisjs/drive/services/main'
 import { setupImageDraft } from '#tests/helpers/r2_images'
-import { build } from 'vite'
 import { chromium } from 'playwright'
 import { test } from '@japa/runner'
 import testUtils from '@adonisjs/core/services/test_utils'
@@ -13,31 +12,28 @@ import {
   createMinimalFanzineArchiveBytes,
   inspectFanzineArchive,
 } from '#tests/helpers/fanzine_inspect'
-import { prepareEnglishEditor, waitForAppServiceWorker } from '#tests/helpers/pwa'
+import {
+  prepareEnglishEditor,
+  prepareCloudEditor,
+  disconnectEditor,
+  evictStarter,
+  serveOfflineBuild,
+  waitForAppServiceWorker,
+} from '#tests/helpers/pwa'
 
 test.group('Fanzines PWA and offline support', (group) => {
-  // The live test server serves development modules. A fresh offline tab needs
-  // the production client graph, including lazy dependencies and hashed CSS.
-  group.setup(async () => {
-    await build({ mode: 'test', logLevel: 'error', build: { emptyOutDir: false } })
-  })
+  group.setup(() => serveOfflineBuild())
   group.each.setup(() => testUtils.db().truncate())
 
   test('prepares an anonymous offline editor from a cloud fanzine alone', async (ctx) => {
-    const owner = await UserFactory.create()
-    const draft = await createDraftZineForUser(owner, 'Private cover')
-    await ctx.browserContext.loginAs(owner)
-    const cloud = await ctx.visit(ctx.route('localized.zines.edit', { locale: 'en', id: draft.id }))
-    await waitForAppServiceWorker(cloud)
-    await cloud.getByTestId('editor-file-menu').click()
-    await cloud.assertVisible(cloud.getByText('Ready for offline editing', { exact: true }))
+    const cloud = await prepareCloudEditor(ctx)
 
-    await ctx.browserContext.setOffline(true)
+    const reconnect = await disconnectEditor(ctx)
     const fresh = await ctx.visit(ctx.route('editor', [], { qs: { source: 'pwa' } }))
     const title = fresh.getByTestId('editor-title-input')
     await fresh.assertInputValue(title, '')
     await title.fill('Independent copy')
-    await ctx.browserContext.setOffline(false)
+    await reconnect()
     await fresh.getByTestId('editor-file-menu').click()
     await fresh.assertVisible(
       fresh.getByRole('menuitem', { name: 'Sign in to save to cloud', exact: true })
@@ -48,7 +44,7 @@ test.group('Fanzines PWA and offline support', (group) => {
 
   test('reopens an edited offline starter with its photos in another fresh tab', async (ctx) => {
     await prepareEnglishEditor(ctx)
-    await ctx.browserContext.setOffline(true)
+    await disconnectEditor(ctx)
     const page = await ctx.visit(
       ctx.route('localized.editor', { locale: 'en' }, { qs: { template: 'photo-zine' } })
     )
@@ -73,6 +69,13 @@ test.group('Fanzines PWA and offline support', (group) => {
     await reopened.assertVisible(reopened.getByText('8 of 8 pages', { exact: true }))
   })
 
+  test('keeps Spanish starter links in Spanish after preparing in English', async (ctx) => {
+    await prepareEnglishEditor(ctx)
+    await ctx.browserContext.setOffline(true)
+    const page = await ctx.visit(ctx.route('editor', [], { qs: { template: 'photo-zine' } }))
+    await page.assertVisible(page.getByText('8 de 8 páginas', { exact: true }))
+  })
+
   test('labels the page thumbnails in the requested language offline', async (ctx) => {
     await prepareEnglishEditor(ctx)
     await ctx.browserContext.setOffline(true)
@@ -85,44 +88,23 @@ test.group('Fanzines PWA and offline support', (group) => {
   test('loads the chosen web fonts for a French starter offline', async (ctx) => {
     await prepareEnglishEditor(ctx)
     await ctx.browserContext.setOffline(true)
-    const page = await ctx.visit(
-      ctx.route('localized.editor', { locale: 'fr' }, { qs: { template: 'house' } })
-    )
+    const [font, page] = await Promise.all([
+      ctx.browserContext.waitForEvent('response', {
+        predicate: (response) =>
+          response.request().resourceType() === 'font' && response.url().includes('/anton-latin-'),
+        timeout: 10000,
+      }),
+      ctx.visit(
+        ctx.route('localized.editor', { locale: 'fr' }, { qs: { template: 'collage-punk' } })
+      ),
+    ])
     await page.assertVisible(page.getByText('8 sur 8 pages', { exact: true }))
-    const loaded = await page.evaluate(async () => {
-      const fonts = (
-        globalThis as unknown as {
-          document: { fonts: { load: (font: string, text: string) => Promise<unknown[]> } }
-        }
-      ).document.fonts
-      const faces = await Promise.all(
-        ['Anton', 'Instrument Serif', 'Outfit'].map((family) =>
-          fonts.load(`16px "${family}"`, 'Été')
-        )
-      )
-      return faces.every((matches) => matches.length > 0)
-    })
-    ctx.assert.isTrue(loaded)
+    ctx.assert.equal(font.status(), 200)
+    ctx.assert.isTrue(font.fromServiceWorker())
   })
 
   test('explains an evicted starter image instead of opening a broken editor', async (ctx) => {
-    const page = await prepareEnglishEditor(ctx)
-    await ctx.browserContext.setOffline(true)
-    // Simulate the browser evicting an individual response while the worker remains installed.
-    await page.evaluate(async () => {
-      const storage = (
-        globalThis as unknown as {
-          caches: {
-            keys(): Promise<string[]>
-            open(name: string): Promise<{ delete(path: string): Promise<boolean> }>
-          }
-        }
-      ).caches
-      for (const name of await storage.keys()) {
-        const cache = await storage.open(name)
-        await cache.delete('/images/templates/photo-sunlit.webp')
-      }
-    })
+    await evictStarter(ctx)
     const fresh = await ctx.visit(
       ctx.route('localized.editor', { locale: 'en' }, { qs: { template: 'photo-zine' } })
     )
@@ -132,6 +114,10 @@ test.group('Fanzines PWA and offline support', (group) => {
         { exact: true }
       )
     )
+  })
+
+  test('withdraws readiness in the open tab after eviction', async (ctx) => {
+    const page = await evictStarter(ctx)
     await page.getByTestId('editor-file-menu').click()
     await page.assertVisible(
       page.getByText('Connect and reopen the editor to prepare it for offline use.', {
@@ -255,16 +241,14 @@ test.group('Fanzines PWA and offline support', (group) => {
   })
 
   test('a network failure with an online signal does not sign the cloud tab out', async (ctx) => {
-    const owner = await UserFactory.create()
-    const { id } = await createDraftZineForUser(owner, 'Private cover')
-    await ctx.browserContext.loginAs(owner)
-    const cloud = await ctx.visit(ctx.route('localized.zines.edit', { locale: 'en', id }))
-    await waitForAppServiceWorker(cloud)
-    await cloud.getByTestId('editor-file-menu').click()
-    await cloud.assertVisible(cloud.getByText('Ready for offline editing', { exact: true }))
+    const cloud = await prepareCloudEditor(ctx)
     // The device is still connected to Wi-Fi but the editor request cannot reach the server.
-    await ctx.browserContext.route('**/session', (network) => network.abort('connectionfailed'))
-    await ctx.browserContext.route('**/en/editor', (network) => network.abort('connectionfailed'))
+    await ctx.browserContext.route(ctx.route('sessions.show'), (network) =>
+      network.abort('connectionfailed')
+    )
+    await ctx.browserContext.route(ctx.route('localized.editor', { locale: 'en' }), (network) =>
+      network.abort('connectionfailed')
+    )
     const page = await ctx.visit(ctx.route('localized.editor', { locale: 'en' }))
     const title = page.getByTestId('editor-title-input')
     await title.fill('Offline copy', { timeout: 5000 })
@@ -276,6 +260,22 @@ test.group('Fanzines PWA and offline support', (group) => {
       'Offline · Changes only in this tab'
     )
     await cloud.assertInputValue(cloud.getByTestId('editor-title-input'), 'Private cover')
+  })
+
+  test('a cached public page cannot sign an open cloud editor out during an outage', async (ctx) => {
+    const cloud = await prepareCloudEditor(ctx)
+    const home = ctx.route('localized.home', { locale: 'en' })
+    const page = await ctx.visit(home)
+    await page.assertVisible(page.getByRole('button', { name: 'Account', exact: true }))
+    await ctx.browserContext.route(ctx.route('sessions.show'), (network) =>
+      network.abort('connectionfailed')
+    )
+    await ctx.browserContext.route(home, (network) => network.abort('connectionfailed'))
+    await page.reload()
+    await page.assertVisible(page.getByRole('link', { name: 'Log in', exact: true }))
+    await ctx.browserContext.setOffline(true)
+    await page.assertVisible(page.getByText("You're offline", { exact: true }))
+    await cloud.assertVisible(cloud.getByTestId('editor-title-input'))
   })
 
   test('withholds readiness if the network returns a sign-in page instead of a starter image', async (ctx) => {
@@ -291,6 +291,80 @@ test.group('Fanzines PWA and offline support', (group) => {
         exact: true,
       })
     )
+  })
+
+  test('prepares from a cloud-only editor visit with a {state} worker')
+    .with([{ state: 'newly installing' }, { state: 'previously waiting' }])
+    .run(async (ctx, { state }) => {
+      const owner = await UserFactory.create()
+      const { id } = await createDraftZineForUser(owner, 'Private cover')
+      await ctx.browserContext.initiateSession({ domain: process.env.HOST })
+      await ctx.browserContext.loginAs(owner)
+      // An older installed worker has no offline editor protocol.
+      await ctx.browserContext.route('**/sw.js?previous', (network) =>
+        network.fulfill({
+          contentType: 'application/javascript',
+          body: 'self.addEventListener("fetch", () => {})',
+        })
+      )
+      const old = await ctx.visit('/offline.html')
+      await old.evaluate(async () => {
+        const worker = (
+          globalThis.navigator as unknown as {
+            serviceWorker: { register(url: string): Promise<unknown>; ready: Promise<unknown> }
+          }
+        ).serviceWorker
+        await worker.register('/sw.js?previous')
+        await worker.ready
+      })
+      await old.close()
+      const home =
+        state === 'previously waiting'
+          ? await ctx.visit(ctx.route('localized.home', { locale: 'en' }))
+          : null
+      if (home) await home.assertVisible(home.getByRole('button', { name: 'Reload', exact: true }))
+      const cloud = await ctx.visit(ctx.route('localized.zines.edit', { locale: 'en', id }))
+      await cloud.assertVisible(cloud.getByRole('button', { name: 'Reload', exact: true }))
+      await home?.close()
+      await cloud.getByTestId('editor-file-menu').click()
+      await cloud.assertVisible(
+        cloud.getByText(
+          'Save your work, then close all Fanzines tabs to finish the offline update.',
+          {
+            exact: true,
+          }
+        )
+      )
+      await cloud.close()
+      await ctx.browserContext.setOffline(true)
+      const page = await ctx.visit(ctx.route('editor', [], { qs: { source: 'pwa' } }))
+      await page.assertVisible(page.getByLabel('Fanzine title', { exact: true }))
+    })
+
+  test('a second preparation of an update keeps an older tab able to export', async (ctx) => {
+    await prepareEnglishEditor(ctx)
+    await ctx.browserContext.setOffline(true)
+    const page = await ctx.visit(ctx.route('localized.editor', { locale: 'en' }))
+    await page.getByTestId('editor-title-input').fill('Before update')
+    await ctx.browserContext.setOffline(false)
+    ctx.cleanup(await serveOfflineBuild('updated'))
+    await prepareEnglishEditor(ctx)
+    await prepareEnglishEditor(ctx)
+    await ctx.browserContext.setOffline(true)
+    await page.getByRole('button', { name: 'Text', exact: true }).first().click()
+    await page.getByLabel('Edit the zine text', { exact: true }).fill('Old tab')
+    await page.getByRole('button', { name: 'Review', exact: true }).click()
+    const result = Promise.race([
+      page.waitForEvent('download'),
+      page
+        .getByRole('alert')
+        .waitFor()
+        .then(() => null),
+    ])
+    await page.getByRole('button', { name: 'Download A4 PDF', exact: true }).click()
+    const download = await result
+    ctx.assert.exists(download)
+    ctx.assert.equal(inspectPdf(await download!.path()).pageCount, 1)
   })
 
   test('keeps a page-cache restoration masked offline until the owner is verified', async (ctx) => {
