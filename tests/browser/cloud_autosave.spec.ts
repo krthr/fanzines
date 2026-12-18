@@ -13,7 +13,7 @@ import { openSavedDraft, openFailedDraft } from '#tests/helpers/cloud_editor'
 import { captureBrowserAnalytics } from '#tests/helpers/browser_analytics'
 import { useFakeGoogleOAuth } from '#tests/helpers/fake_google_oauth'
 import { inspectFanzineArchive } from '#tests/helpers/fanzine_inspect'
-import { PRO_MAX_ASSET_BYTES_PER_USER } from '#values/zine_limits'
+import { FREE_MAX_ZINES_PER_USER, PRO_MAX_ASSET_BYTES_PER_USER } from '#values/zine_limits'
 
 test.group('Cloud autosave recovery', (group) => {
   group.each.setup(() => testUtils.db().truncate())
@@ -492,5 +492,95 @@ test.group('Cloud autosave recovery', (group) => {
       events.filter((item) => item.event === '$exception'),
       0
     )
+  })
+
+  test('tracks share-initiated cloud saves with mode "share" without showing a save toast', async ({
+    visit,
+    route,
+    browserContext,
+    assert,
+  }) => {
+    useFakeDisk()
+    const { events, received } = await captureBrowserAnalytics(browserContext)
+    const user = await UserFactory.create()
+    await browserContext.loginAs(user)
+
+    const page = await visit(route('localized.editor', { locale: 'en' }))
+    await page.setViewportSize({ width: 1280, height: 800 })
+    await page.getByRole('button', { name: 'Text', exact: true }).click()
+    await page.getByLabel('Edit the zine text', { exact: true }).fill('Ready to share')
+    events.length = 0
+
+    await page.getByTestId('editor-share-btn').click()
+    await page.assertVisible(
+      page.getByRole('dialog', { name: 'Share digital fanzine', exact: true })
+    )
+    await page.assertNotExists(page.getByText('Cloud version created', { exact: true }))
+
+    const requested = await received('zine_cloud_save_requested')
+    const succeeded = await received('zine_cloud_save_succeeded')
+    const opened = await received('zine_share_opened')
+    assert.equal(requested.mode, 'share')
+    assert.equal(succeeded.mode, 'share')
+    assert.isTrue(succeeded.created)
+    assert.isFalse(succeeded.handoff)
+    assert.isFalse(opened.published)
+  })
+
+  test('tracks failed share-initiated cloud saves with mode "share"', async ({
+    visit,
+    route,
+    browserContext,
+    assert,
+  }) => {
+    useFakeDisk()
+    const { events, received } = await captureBrowserAnalytics(browserContext)
+    const user = await UserFactory.create()
+    await seedDraftZinesForUser(user, FREE_MAX_ZINES_PER_USER)
+    await browserContext.loginAs(user)
+
+    const page = await visit(route('localized.editor', { locale: 'en' }))
+    await page.setViewportSize({ width: 1280, height: 800 })
+    await page.getByRole('button', { name: 'Text', exact: true }).click()
+    await page.getByLabel('Edit the zine text', { exact: true }).fill('Over draft cap')
+    events.length = 0
+
+    await page.getByTestId('editor-share-btn').click()
+    await page.assertVisible(
+      page.getByRole('status').filter({ hasText: 'Cloud · Draft limit reached' })
+    )
+    await page.assertNotExists(
+      page.getByRole('dialog', { name: 'Share digital fanzine', exact: true })
+    )
+
+    const requested = await received('zine_cloud_save_requested')
+    const failed = await received('zine_cloud_save_failed')
+    assert.equal(requested.mode, 'share')
+    assert.equal(failed.mode, 'share')
+    assert.equal(failed.reason, 'quota')
+    assert.isFalse(events.some((item) => item.event === 'zine_cloud_save_succeeded'))
+  })
+
+  test('tracks publish-initiated cloud saves with mode "publish" without showing a save toast', async (ctx) => {
+    useFakeDisk()
+    const { events, received } = await captureBrowserAnalytics(ctx.browserContext)
+    const { page } = await openFailedDraft(ctx)
+    await Promise.all([received('zine_cloud_save_requested'), received('zine_cloud_save_failed')])
+    events.length = 0
+
+    await page.getByTestId('editor-share-btn').click()
+    await page.assertVisible(
+      page.getByRole('dialog', { name: 'Share digital fanzine', exact: true })
+    )
+    await page.getByTestId('publish-zine-btn').click()
+    await page.assertVisible(page.getByTestId('share-link-box'))
+    await page.assertNotExists(page.getByText('Cloud version updated', { exact: true }))
+
+    const requested = await received('zine_cloud_save_requested')
+    const succeeded = await received('zine_cloud_save_succeeded')
+    ctx.assert.equal(requested.mode, 'publish')
+    ctx.assert.equal(succeeded.mode, 'publish')
+    ctx.assert.isFalse(succeeded.created)
+    ctx.assert.isFalse(succeeded.handoff)
   })
 })
