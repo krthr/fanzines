@@ -10,7 +10,7 @@
   "devices": {
     "label": "Dónde trabajar",
     "electric": "Descarga la aplicación para Windows o macOS y trabaja sin conexión.",
-    "fanzines": "Funciona en el móvil, Chromebook u ordenador sin instalar nada. La aplicación web (PWA) también funciona sin conexión tras cargar el editor."
+    "fanzines": "Funciona en el móvil, Chromebook u ordenador sin instalar nada. Para usarlo sin conexión, abre el editor con internet y espera a que aparezca «Listo para editar sin conexión»."
   },
   "art": {
     "label": "Diseño",

@@ -22,7 +22,10 @@ const staticServerConfig = defineConfig({
   maxAge: '1d',
   headers(filePath) {
     const normalized = filePath.replaceAll('\\', '/')
-    if (normalized.endsWith('/preview-revision.txt')) {
+    if (
+      normalized.endsWith('/preview-revision.txt') ||
+      normalized.endsWith('/assets/offline.json')
+    ) {
       return { 'Cache-Control': 'no-store' }
     }
     if (normalized.includes('/assets/')) {

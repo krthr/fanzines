@@ -15,6 +15,7 @@ import { EDITOR_FONTS_STYLESHEET_HREF, ensureFontStylesheet } from '~/utils/zine
 defineOptions({ layout: FanzinesLayout })
 
 const props = defineProps<{
+  offlineStart?: boolean
   zine?: Data.Zine.Variants['forEditor']
 }>()
 
@@ -25,6 +26,7 @@ const { t } = useI18n()
 const page = usePage()
 
 onMounted(() => {
+  if (props.offlineStart) return
   ensureFontStylesheet(EDITOR_FONTS_STYLESHEET_HREF, 'editor')
 })
 </script>
@@ -52,6 +54,7 @@ onMounted(() => {
             : `local:${page.props.user?.id ?? 'guest'}`
         "
         :initial-zine="props.zine"
+        :offline-start="props.offlineStart"
       />
       <template #fallback>
         <div>

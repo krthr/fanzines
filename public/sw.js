@@ -1,15 +1,16 @@
-const CACHE_PREFIX = 'fanzines-'
-const CACHE_VERSION = 'v4'
-
-const STATIC_CACHE = `${CACHE_PREFIX}static-${CACHE_VERSION}`
-const ASSETS_CACHE = `${CACHE_PREFIX}assets-${CACHE_VERSION}`
-const PAGES_CACHE = `${CACHE_PREFIX}pages-${CACHE_VERSION}`
-const INERTIA_CACHE = `${CACHE_PREFIX}inertia-${CACHE_VERSION}`
-const FONTS_CACHE = `${CACHE_PREFIX}fonts-${CACHE_VERSION}`
-
-const ACTIVE_CACHES = new Set([STATIC_CACHE, ASSETS_CACHE, PAGES_CACHE, INERTIA_CACHE, FONTS_CACHE])
-
-const PRECACHE_URLS = [
+// Stamped by the Adonis buildFinished hook.
+const CACHE_VERSION = 'v5'
+const STATIC = `fanzines-static-${CACHE_VERSION}`
+// Preserve the last complete anonymous bundle across updates until a new
+// editor has prepared successfully. This cache never contains server pages.
+const EDITOR = 'fanzines-editor-v5'
+const PUBLIC = `fanzines-public-${CACHE_VERSION}`
+const MANIFEST = '/assets/offline.json'
+const EDITOR_PATH = /^\/(?:(en|fr|pt-br)\/)?editor\/?$/
+const PUBLIC_PATH =
+  /^(?:\/|\/(?:en|fr|pt-br)\/?|(?:\/(?:en|fr|pt-br))?\/(?:templates|guide|privacy|terms)\/?)$/
+const AUTH_PATH = /^(?:\/(?:en|fr|pt-br))?\/logout\/?$|^\/oauth\//
+const STATIC_URLS = [
   '/offline.html',
   '/manifest.webmanifest',
   '/favicon.svg',
@@ -21,346 +22,208 @@ const PRECACHE_URLS = [
   '/images/fold-guide-en.webp',
 ]
 
-const MAX_ASSETS_ENTRIES = 120
-const MAX_FONTS_ENTRIES = 60
-
-const CACHEABLE_PAGE_PATH =
-  /^(?:\/|\/(?:en|fr|pt-br)\/?|(?:\/(?:en|fr|pt-br))?\/(?:editor|templates|guide|privacy|terms)\/?)$/
-const EDITOR_PAGE_PATH = /^(?:\/(?:en|fr|pt-br))?\/editor\/?$/
-const EDITOR_FALLBACK_PATHS = ['/editor', '/en/editor', '/fr/editor', '/pt-br/editor']
-const AUTH_MUTATION_PATH = /^(?:\/(?:en|fr|pt-br))?\/logout\/?$|^\/oauth\//
-const STATIC_ASSET_PATH =
-  /^\/(?:images|icons)\/|\/(?:favicon\.ico|favicon\.svg|apple-touch-icon\.png|manifest\.webmanifest)$/
-const DEV_BYPASS_PREFIXES = ['/@vite', '/@fs', '/@id', '/node_modules', '/__vite_ping', '/inertia/']
-
-function normalizePageKey(url) {
-  const pathname =
-    url.pathname.length > 1 && url.pathname.endsWith('/') ? url.pathname.slice(0, -1) : url.pathname
-  return `${url.origin}${pathname}`
+function anonymous(url, integrity = '') {
+  return new Request(url, { credentials: 'omit', redirect: 'error', cache: 'no-cache', integrity })
 }
 
-function isDevRequestPath(pathname) {
-  return DEV_BYPASS_PREFIXES.some((prefix) => pathname.startsWith(prefix))
-}
-
-function isBasicOkResponse(response) {
-  return Boolean(response && response.ok && response.status === 200 && response.type === 'basic')
-}
-
-async function trimCache(cacheName, maxEntries) {
-  const cache = await caches.open(cacheName)
-  const keys = await cache.keys()
-  if (keys.length <= maxEntries) {
-    return
-  }
-
-  const excess = keys.length - maxEntries
-  await Promise.all(keys.slice(0, excess).map((key) => cache.delete(key)))
-}
-
-async function clearDynamicCaches() {
-  await Promise.all([caches.delete(PAGES_CACHE), caches.delete(INERTIA_CACHE)])
-}
-
-async function hasInertiaFlash(response) {
-  try {
-    const payload = await response.clone().json()
-    return Boolean(payload?.flash?.success || payload?.flash?.error)
-  } catch {
-    return false
-  }
-}
-
-async function warmHtmlRoute(pathname) {
-  if (!CACHEABLE_PAGE_PATH.test(pathname)) {
-    return
-  }
-
-  const pageUrl = new URL(pathname, self.location.origin)
-  const cacheKey = normalizePageKey(pageUrl)
-  const cache = await caches.open(PAGES_CACHE)
-
-  try {
-    const response = await fetch(pageUrl.href, {
-      headers: { Accept: 'text/html' },
-      credentials: 'same-origin',
-    })
-    const contentType = response.headers.get('content-type') || ''
-    if (!isBasicOkResponse(response) || response.redirected || !contentType.includes('text/html')) {
-      return
-    }
-
-    await cache.put(cacheKey, response.clone())
-  } catch {
-    // Ignore background warm failures when offline or on flaky networks.
-  }
-}
-
-async function warmAssets(urls) {
-  const assetsCache = await caches.open(ASSETS_CACHE)
-  const staticCache = await caches.open(STATIC_CACHE)
-
-  for (const rawUrl of urls.slice(0, MAX_ASSETS_ENTRIES)) {
-    if (typeof rawUrl !== 'string') {
-      continue
-    }
-
-    let assetUrl
-    try {
-      assetUrl = new URL(rawUrl, self.location.origin)
-    } catch {
-      continue
-    }
-
-    if (assetUrl.origin !== self.location.origin) {
-      continue
-    }
-
-    const isBuildAsset = assetUrl.pathname.startsWith('/assets/')
-    const isImageAsset = assetUrl.pathname.startsWith('/images/')
-    if (!isBuildAsset && !isImageAsset) {
-      continue
-    }
-
-    const cache = isBuildAsset ? assetsCache : staticCache
-    const existing = await cache.match(assetUrl.href)
-    if (existing) {
-      continue
-    }
-
-    try {
-      const response = await fetch(assetUrl.href, { credentials: 'same-origin' })
-      if (isBasicOkResponse(response)) {
-        await cache.put(assetUrl.href, response.clone())
-      }
-    } catch {
-      // Ignore asset warm failures when offline.
-    }
-  }
-
-  await trimCache(ASSETS_CACHE, MAX_ASSETS_ENTRIES)
-}
-
-async function handleCacheFirst(request, cacheName, maxEntries) {
-  const cache = await caches.open(cacheName)
-  const cached = await cache.match(request)
-  if (cached) {
-    return cached
-  }
-
-  const response = await fetch(request)
-  if (response && (response.ok || response.type === 'opaque')) {
-    await cache.put(request, response.clone())
-    if (maxEntries) {
-      void trimCache(cacheName, maxEntries)
-    }
-  }
-
-  return response
-}
-
-async function handleStaleWhileRevalidate(request, cacheName, event, maxEntries) {
-  const cache = await caches.open(cacheName)
-  const cached = await cache.match(request)
-
-  const networkPromise = fetch(request)
-    .then(async (response) => {
-      if (response && (response.ok || response.type === 'opaque')) {
-        await cache.put(request, response.clone())
-        if (maxEntries) {
-          void trimCache(cacheName, maxEntries)
-        }
-      }
-      return response
-    })
-    .catch(() => null)
-
-  if (cached) {
-    event.waitUntil(networkPromise)
-    return cached
-  }
-
-  const networkResponse = await networkPromise
-  if (networkResponse) {
-    return networkResponse
-  }
-
-  return new Response('', { status: 503, statusText: 'Offline' })
-}
-
-async function handleNavigation(request, url) {
-  const cache = await caches.open(PAGES_CACHE)
-  const isCacheablePage = CACHEABLE_PAGE_PATH.test(url.pathname)
-  const pageKey = normalizePageKey(url)
-
-  try {
-    const response = await fetch(request)
-    const contentType = response.headers.get('content-type') || ''
-
-    if (
-      isCacheablePage &&
-      isBasicOkResponse(response) &&
-      !response.redirected &&
-      contentType.includes('text/html')
-    ) {
-      await cache.put(pageKey, response.clone())
-    }
-
-    return response
-  } catch {
-    if (isCacheablePage) {
-      const cachedPage = await cache.match(pageKey)
-      if (cachedPage) {
-        return cachedPage
-      }
-
-      if (EDITOR_PAGE_PATH.test(url.pathname)) {
-        for (const fallbackPath of EDITOR_FALLBACK_PATHS) {
-          const fallbackMatch = await cache.match(`${url.origin}${fallbackPath}`)
-          if (fallbackMatch) {
-            return fallbackMatch
-          }
-        }
-      }
-    }
-
-    const staticCache = await caches.open(STATIC_CACHE)
-    const offlinePage = await staticCache.match('/offline.html')
-    if (offlinePage) {
-      return offlinePage
-    }
-
-    return new Response('Offline', {
-      status: 503,
-      headers: { 'Content-Type': 'text/plain; charset=utf-8' },
-    })
-  }
-}
-
-async function handleInertiaVisit(request, url, event) {
-  const cache = await caches.open(INERTIA_CACHE)
-  const pageKey = normalizePageKey(url)
-
-  try {
-    const response = await fetch(request)
-
-    if (isBasicOkResponse(response) && response.headers.get('X-Inertia') === 'true') {
-      const hasFlash = await hasInertiaFlash(response)
-      if (!hasFlash) {
-        await cache.put(pageKey, response.clone())
-        event.waitUntil(warmHtmlRoute(url.pathname))
-      }
-    }
-
-    return response
-  } catch (error) {
-    const cached = await cache.match(pageKey)
-    if (cached) {
-      return cached
-    }
-
-    throw error
-  }
+async function clearOldCaches() {
+  const keys = await caches.keys()
+  await Promise.all(
+    keys
+      .filter((key) => key.startsWith('fanzines-') && ![STATIC, EDITOR, PUBLIC].includes(key))
+      .map((key) => caches.delete(key))
+  )
 }
 
 self.addEventListener('install', (event) => {
   event.waitUntil(
-    caches.open(STATIC_CACHE).then((cache) => {
-      return cache.addAll(PRECACHE_URLS)
-    })
+    caches.open(STATIC).then((cache) => cache.addAll(STATIC_URLS.map((url) => anonymous(url))))
   )
 })
 
 self.addEventListener('activate', (event) => {
-  event.waitUntil(
-    caches
-      .keys()
-      .then((keys) => {
-        const stale = keys.filter((key) => key.startsWith(CACHE_PREFIX) && !ACTIVE_CACHES.has(key))
-        return Promise.all(stale.map((key) => caches.delete(key)))
-      })
-      .then(() => self.clients.claim())
-  )
+  event.waitUntil(clearOldCaches().then(() => self.clients.claim()))
 })
+
+async function cachedEditor() {
+  const cache = await caches.open(EDITOR)
+  const saved = await cache.match(MANIFEST)
+  const manifest = saved && (await saved.json())
+  const available = new Set((await cache.keys()).map((request) => new URL(request.url).pathname))
+  const complete = manifest && Object.keys(manifest.resources).every((url) => available.has(url))
+  return { cache, manifest, available, complete }
+}
+
+async function prepareEditor(locale, checkOnly) {
+  const { cache, manifest, available, complete } = await cachedEditor()
+  if (checkOnly || !self.navigator.onLine) return Boolean(complete)
+  const response = await fetch(anonymous(MANIFEST))
+  if (!response.ok) return false
+  const next = await response.json()
+  // Cache.addAll commits the batch atomically. Integrity also rejects a 200
+  // sign-in page from a captive portal, or bytes from a different release.
+  const missing = Object.entries(next.resources)
+    .filter(([url, integrity]) => !available.has(url) || manifest?.resources[url] !== integrity)
+    .map(([url, integrity]) => anonymous(url, integrity))
+  if (missing.length) await cache.addAll(missing)
+  await cache.put(MANIFEST, Response.json({ ...next, locale }))
+  // Keep the previous build for tabs that still need to load a lazy export.
+  for (const url of available) {
+    if (url === MANIFEST || next.resources[url] || manifest?.resources[url]) continue
+    await cache.delete(url)
+  }
+  return Boolean((await cachedEditor()).complete)
+}
 
 self.addEventListener('message', (event) => {
   const data = event.data
-  if (!data || typeof data !== 'object') {
+  if (data?.type === 'SKIP_WAITING') {
+    event.waitUntil(self.skipWaiting())
     return
   }
-
-  if (data.type === 'SKIP_WAITING') {
-    self.skipWaiting()
-    return
-  }
-
-  if (data.type === 'WARM_ROUTE' && typeof data.path === 'string') {
-    event.waitUntil(warmHtmlRoute(data.path))
-    return
-  }
-
-  if (data.type === 'WARM_ASSETS' && Array.isArray(data.urls)) {
-    event.waitUntil(warmAssets(data.urls))
-  }
+  if (data?.type !== 'PREPARE_EDITOR') return
+  event.waitUntil(
+    prepareEditor(data.locale, data.checkOnly)
+      .catch(() => false)
+      .then((ready) => event.ports[0].postMessage(ready))
+  )
 })
+
+function editorResponse(manifest, url, requestedLocale) {
+  const { locales, translations, styles, script } = manifest
+  const selected =
+    locales.find(({ code }) => code === (requestedLocale || manifest.locale)) || locales[0]
+  const page = JSON.stringify({
+    component: 'editor',
+    version: 'offline-' + script,
+    url: url.pathname + url.search,
+    props: {
+      offlineStart: true,
+      locale: selected.code,
+      locales,
+      translations: translations[selected.code],
+      userPermissions: [],
+      errors: {},
+    },
+    flash: {},
+  }).replaceAll('<', '\\u003c')
+  return new Response(
+    `<!doctype html>
+<html lang="${selected.language}" data-offline-editor>
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="service-worker" content="/sw.js">
+<link rel="manifest" href="/manifest.webmanifest">
+${styles.map((file) => `<link rel="stylesheet" href="/assets/${file}">`).join('')}
+<script type="module" src="/assets/${script}"></script>
+</head>
+<body><script type="application/json" data-page="app">${page}</script><div id="app"></div></body></html>`,
+    {
+      headers: { 'Content-Type': 'text/html; charset=utf-8', 'Cache-Control': 'no-store' },
+    }
+  )
+}
+
+// A visited public page keeps its anonymous, server-rendered fallback. Never
+// store the navigation response, cookies, query string or a partial Inertia visit.
+async function preparePublicPage(path) {
+  const cache = await caches.open(PUBLIC)
+  const response = await fetch(path, { credentials: 'omit', cache: 'no-store', redirect: 'error' })
+  if (!response.ok || response.headers.has('X-Inertia')) return
+  if (response.headers.get('Content-Type')?.includes('text/html')) {
+    await cache.put(path, response)
+  }
+}
+
+async function staticAsset(request) {
+  for (const cacheName of [EDITOR, STATIC, PUBLIC]) {
+    const cached = await caches.match(request, { cacheName })
+    if (cached) return cached
+  }
+  const asset = anonymous(request.url)
+  const response = await fetch(asset)
+  if (
+    response.ok &&
+    !response.headers.has('X-Inertia') &&
+    !response.headers.get('Content-Type')?.includes('text/html')
+  ) {
+    const cache = await caches.open(PUBLIC)
+    await cache.put(asset, response.clone()).catch(() => {})
+    const keys = await cache.keys()
+    if (keys.length > 120) await cache.delete(keys[0])
+  }
+  return response
+}
+
+async function navigation(request, url) {
+  try {
+    return await fetch(request)
+  } catch {
+    const editor = EDITOR_PATH.exec(url.pathname)
+    if (editor) {
+      const { manifest, complete } = await cachedEditor()
+      if (complete) return editorResponse(manifest, url, editor[1])
+    }
+    if (PUBLIC_PATH.test(url.pathname)) {
+      const page = await caches.match(url.pathname, { cacheName: PUBLIC })
+      if (page) return page
+    }
+    const fallback = await caches.match('/offline.html', { cacheName: STATIC })
+    if (fallback) return fallback
+    // Storage eviction can remove the fallback page along with the editor.
+    const guidance = {
+      'en': 'Reconnect and open the editor to prepare it for offline use again.',
+      'fr': 'Reconnectez-vous et rouvrez l’éditeur pour le préparer à une utilisation hors ligne.',
+      'pt-br': 'Conecte-se e abra o editor novamente para usar o modo offline.',
+    }
+    const locale = url.pathname.split('/')[1]
+    return new Response(
+      guidance[locale] || 'Conéctate y vuelve a abrir el editor para usarlo sin conexión.',
+      {
+        status: 503,
+        headers: { 'Content-Type': 'text/plain; charset=utf-8' },
+      }
+    )
+  }
+}
 
 self.addEventListener('fetch', (event) => {
   const { request } = event
   const url = new URL(request.url)
-
-  if (url.protocol !== 'http:' && url.protocol !== 'https:') {
+  if (url.origin !== self.location.origin) return
+  if (AUTH_PATH.test(url.pathname)) {
+    event.waitUntil(Promise.all([clearOldCaches(), caches.delete(PUBLIC)]))
     return
   }
-
-  if (url.origin === self.location.origin && AUTH_MUTATION_PATH.test(url.pathname)) {
-    // Let the browser follow the redirect. Firefox can reject a redirected
-    // service worker response after the server has already ended the session.
-    event.waitUntil(clearDynamicCaches())
-    return
-  }
-
-  if (request.method !== 'GET') {
-    return
-  }
-
-  if (url.origin !== self.location.origin) {
-    if (url.hostname === 'fonts.googleapis.com') {
-      event.respondWith(handleStaleWhileRevalidate(request, FONTS_CACHE, event, MAX_FONTS_ENTRIES))
-      return
+  if (request.method !== 'GET') return
+  if (request.headers.has('X-Inertia')) {
+    if (EDITOR_PATH.test(url.pathname) && !request.headers.has('X-Inertia-Partial-Data')) {
+      // A full document launch keeps the guest editor out of the signed-in Vue session.
+      event.respondWith(
+        fetch(request).catch(
+          () =>
+            new Response(null, {
+              status: 409,
+              headers: { 'X-Inertia-Location': request.url },
+            })
+        )
+      )
     }
-
-    if (url.hostname === 'fonts.gstatic.com') {
-      event.respondWith(handleCacheFirst(request, FONTS_CACHE, MAX_FONTS_ENTRIES))
-      return
-    }
-
     return
   }
-
-  if (url.pathname === '/sw.js' || isDevRequestPath(url.pathname)) {
-    return
-  }
-
-  if (url.pathname.startsWith('/assets/')) {
-    event.respondWith(handleCacheFirst(request, ASSETS_CACHE, MAX_ASSETS_ENTRIES))
-    return
-  }
-
-  if (STATIC_ASSET_PATH.test(url.pathname)) {
-    event.respondWith(handleStaleWhileRevalidate(request, STATIC_CACHE, event))
-    return
-  }
-
-  if (request.headers.get('X-Inertia') === 'true') {
-    if (!CACHEABLE_PAGE_PATH.test(url.pathname) || request.headers.get('X-Inertia-Partial-Data')) {
-      return
-    }
-
-    event.respondWith(handleInertiaVisit(request, url, event))
-    return
-  }
-
   if (request.mode === 'navigate') {
-    event.respondWith(handleNavigation(request, url))
+    if (PUBLIC_PATH.test(url.pathname)) {
+      event.waitUntil(preparePublicPage(url.pathname).catch(() => {}))
+    }
+    event.respondWith(navigation(request, url))
+    return
+  }
+  if (url.search) return
+  if (
+    STATIC_URLS.includes(url.pathname) ||
+    /^\/assets\/[\w.-]+\.(?:js|css|woff2)$/.test(url.pathname) ||
+    /^\/images\/(?:house|templates)\/[\w-]+\.webp$/.test(url.pathname)
+  ) {
+    event.respondWith(staticAsset(request))
   }
 })

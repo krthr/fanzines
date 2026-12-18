@@ -1,4 +1,5 @@
 import { getActiveTest } from '@japa/runner'
+import type { TestContext } from '@japa/runner/core'
 import type { Page } from 'playwright'
 
 export async function waitForAppServiceWorker(page: Page) {
@@ -72,4 +73,13 @@ export async function waitForAppServiceWorker(page: Page) {
       sw.addEventListener('controllerchange', () => resolve(), { once: true })
     })
   })
+}
+
+export async function prepareEnglishEditor({ visit, route }: TestContext) {
+  const page = await visit(route('localized.editor', { locale: 'en' }))
+  await waitForAppServiceWorker(page)
+  await page.getByTestId('editor-file-menu').click()
+  await page.assertVisible(page.getByText('Ready for offline editing', { exact: true }))
+  await page.keyboard.press('Escape')
+  return page
 }

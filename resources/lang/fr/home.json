@@ -158,7 +158,7 @@
     "items": {
       "need": {
         "question": "De quoi ai-je besoin ?",
-        "answer": "Un navigateur suffit. Fanzines est un logiciel libre. La création et les exports se font à 100 % sur votre appareil. Une fois chargée, l’application web (PWA) fonctionne hors ligne. Pour imprimer, prévoyez du papier A4, une imprimante et des ciseaux."
+        "answer": "Un navigateur suffit. La création et les exports se font sur votre appareil. Pour créer hors ligne, ouvrez d’abord l’éditeur en ligne. Vérifiez que la mention « Prêt pour la création hors ligne » apparaît dans Fichier ou Plus d’options. Si le navigateur efface les fichiers, rouvrez l’éditeur en ligne. Pour imprimer, prévoyez du papier A4, une imprimante et des ciseaux."
       },
       "formats": {
         "question": "Dans quels formats puis-je exporter ou partager mon fanzine ?",

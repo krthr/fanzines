@@ -10,7 +10,7 @@
   "devices": {
     "label": "Appareils",
     "electric": "Téléchargez l’application pour Windows ou macOS et travaillez hors ligne.",
-    "fanzines": "Sur téléphone, Chromebook ou ordinateur, sans installation. L’application web (PWA) fonctionne aussi hors ligne une fois l’éditeur chargé."
+    "fanzines": "Sur téléphone, Chromebook ou ordinateur, sans installation. Pour créer hors ligne, ouvrez l’éditeur en ligne et attendez la mention « Prêt pour la création hors ligne »."
   },
   "art": {
     "label": "Création",

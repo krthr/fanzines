@@ -10,7 +10,7 @@
   "devices": {
     "label": "Dispositivos",
     "electric": "Baixe o aplicativo para Windows ou macOS e trabalhe offline.",
-    "fanzines": "Use no celular, Chromebook ou computador sem instalar nada. O aplicativo web (PWA) também funciona offline depois que o editor carrega."
+    "fanzines": "Use no celular, Chromebook ou computador sem instalar nada. Para usar offline, abra o editor com internet e aguarde a mensagem “Pronto para editar offline”."
   },
   "art": {
     "label": "Criação",

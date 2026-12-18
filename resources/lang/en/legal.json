@@ -59,7 +59,7 @@
           "posthog": "When analytics are enabled, PostHog sets a cookie whose name follows the pattern ph_*_posthog to recognize this browser across visits. The cookie expires 365 days after it was last set.",
           "googleAnalytics": "When Google Analytics is enabled, it sets first-party cookies such as _ga and _ga_* to distinguish browsers and maintain session state. These cookies can last up to 2 years."
         },
-        "p2": "Local storage records the active account ID or guest status to detect account changes across tabs. PostHog also saves analytics identifiers in local storage when enabled. Local drafts have no fixed expiry. Starting over, replacing a draft or saving it to the cloud can remove the local copy. You can clear site data in your browser. We also cache pages, fonts and files for offline use. A separate IndexedDB copy linked to the tab via session storage lets you resume a save, publication or remix. We discard it if it’s over two hours old when retrieved."
+        "p2": "Local storage records the active account ID or guest status to detect account changes across tabs. PostHog also saves analytics identifiers in local storage when enabled. Local drafts have no fixed expiry. Starting over, replacing a draft or saving it to the cloud can remove the local copy. You can clear site data in your browser. The offline cache holds anonymous public pages, the editor, fonts and starter images. It excludes account data, cloud fanzines and their images. A separate IndexedDB copy linked to the tab via session storage lets you resume a save, publication or remix. We discard it if it’s over two hours old when retrieved."
       },
       "services": {
         "title": "Analytics, errors, and third-party services",
