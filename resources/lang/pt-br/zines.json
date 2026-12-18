@@ -58,6 +58,8 @@
     "only": "Alterações salvas apenas neste navegador."
   },
   "saveStatus": {
+    "expired": "Sessão expirada · Alterações apenas nesta aba",
+    "offline": "Offline · Alterações apenas nesta aba",
     "saved": "Salvo",
     "saving": "Salvando…",
     "unsaved": "Não salvo",
@@ -67,6 +69,10 @@
     "copy": "Cópia na nuvem"
   },
   "recovery": {
+    "missingOriginals": "Algumas imagens originais podem estar indisponíveis. Reconecte-se e tente baixar o arquivo de novo.",
+    "locked": "Aba privada bloqueada",
+    "unlock": "Conecte-se à internet e entre na conta original em outra aba para continuar.",
+    "retry": "Tentar novamente",
     "paused": "Salvamento automático em pausa",
     "imageLimit": "Sem espaço para imagens. Remova as novas imagens ou libere espaço e tente de novo.",
     "draftLimit": "Limite de rascunhos atingido. Libere espaço e tente de novo.",

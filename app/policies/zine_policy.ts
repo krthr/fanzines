@@ -10,6 +10,10 @@ export default class ZinePolicy extends BasePolicy {
     return true
   }
 
+  saveFor(user: User, expectedUserId: number): AuthorizerResponse {
+    return user.id === expectedUserId
+  }
+
   view(user: User, zine: Zine): AuthorizerResponse {
     return user.id === zine.userId
   }

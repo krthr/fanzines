@@ -274,7 +274,11 @@ export function useFanzineFile() {
         toast.add({
           color: 'error',
           title: t('editor.file.errors.exportTitle'),
-          description: t('editor.file.errors.exportFailed'),
+          description: t(
+            inputMethod === 'cloud_recovery' && !navigator.onLine
+              ? 'zines.recovery.missingOriginals'
+              : 'editor.file.errors.exportFailed'
+          ),
         })
       }
       return false

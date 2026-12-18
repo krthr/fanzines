@@ -1,4 +1,7 @@
+import { ZineDocumentParser } from '../../shared/fanzine/document.js'
+import { client } from '~/client'
 import { computed, ref } from 'vue'
+import { usePage } from '@inertiajs/vue3'
 import { useRouter } from '@adonisjs/inertia/vue'
 import type { Data } from '@generated/data'
 import { useZineAnalytics } from '~/composables/use_zine_analytics'
@@ -17,6 +20,7 @@ import {
   rewriteElementsImageSrcs,
   rewriteSyncedAssetUrls,
 } from '~/utils/cloud_asset_urls'
+import { privateTabLocked, verifyPrivateTab } from '~/utils/draft_session'
 import { buildJsonHeaders } from '~/utils/http'
 import {
   clearPendingCloudDraft,
@@ -78,6 +82,7 @@ const failedSave = ref<{
   quota: 'images' | 'drafts' | null
   canUpgrade: boolean
   asCopy: boolean
+  expired?: boolean
 } | null>(null)
 const conflictInfo = ref<CloudConflictInfo | null>(null)
 const isSaving = ref(false)
@@ -85,13 +90,34 @@ const isStartingHandoff = ref(false)
 const hasPendingHandoff = ref(false)
 
 const syncedSrcToAsset = new Map<string, UploadedAssetInfo>()
+let cloudOwnerId: number | undefined
+let needsVerification = false
+let unconfirmedUpdate: {
+  document: ZineDocumentV1
+  signature: string
+  coverSignature: string
+} | null = null
 let uploadSession: string | undefined
 let lastSavedSignature = ''
 let lastSavedCoverSignature = ''
 let autosaveTimer: number | null = null
+let activeUpdate: AbortController | undefined
 let activeSavePromise: Promise<boolean> | null = null
 let cloudContextVersion = 0
 let savingHandoff: ActiveHandoff | null = null
+
+// Compare the serialized edit, including original image hashes, in the same
+// normalized form as the server. The server stamps updatedAt and sorts assets.
+function savedContent(value: unknown) {
+  const { document } = ZineDocumentParser.parse(value)
+  return JSON.stringify({
+    ...document,
+    metadata: { ...document.metadata, updatedAt: undefined },
+    assets: Object.keys(document.assets)
+      .sort()
+      .map((key) => document.assets[key]),
+  })
+}
 
 const computeCoverSignature = (state: ZineState): string =>
   JSON.stringify({
@@ -146,10 +172,12 @@ async function postLocalAsset(
 ): Promise<UploadedAssetInfo> {
   const form = new FormData()
   form.append('file', new Blob([rawBytes]), 'image.png')
+  if (cloudOwnerId) form.append('expectedUserId', String(cloudOwnerId))
   if (activeUploadSession) form.append('uploadSession', activeUploadSession)
 
   const response = await fetch('/zine-assets', {
     method: 'POST',
+    signal: activeUpdate?.signal,
     credentials: 'same-origin',
     headers: buildJsonHeaders(),
     body: form,
@@ -203,7 +231,7 @@ async function uploadPendingAssets(snapshot: ZineState, contextVersion: number):
       const src = pendingSrcs[nextIndex++]
 
       try {
-        const rawBytes = await resolveBrowserAssetBytes(src)
+        const rawBytes = await resolveBrowserAssetBytes(src, activeUpdate?.signal)
         if (hasError || contextVersion !== cloudContextVersion) return
 
         const hash = await computeAssetHash(rawBytes)
@@ -252,10 +280,14 @@ function discardPendingHandoff() {
 
 function resetCloudContext() {
   cloudContextVersion += 1
+  cloudOwnerId = undefined
+  needsVerification = false
+  unconfirmedUpdate = null
   savingHandoff = null
   hasPendingHandoff.value = false
   isStartingHandoff.value = false
   clearAutosaveTimer()
+  activeUpdate = undefined
   activeSavePromise = null
   isSaving.value = false
   cloudZineId.value = null
@@ -277,6 +309,7 @@ export function useCloudZine() {
   const { t, locale, currentLocale } = useI18n()
   const toast = useZineToast()
   const inertiaRouter = useRouter()
+  const page = usePage()
   const { trackZineEvent, trackZineException } = useZineAnalytics()
 
   const isCloudDraft = computed(() => cloudZineId.value !== null)
@@ -288,9 +321,13 @@ export function useCloudZine() {
 
   function hydrateCloudZine(zine: Data.Zine.Variants['forEditor']) {
     cloudContextVersion += 1
+    cloudOwnerId = page.props.user?.id
+    needsVerification = false
+    unconfirmedUpdate = null
     savingHandoff = null
     hasPendingHandoff.value = false
     clearAutosaveTimer()
+    activeUpdate = undefined
     activeSavePromise = null
     isSaving.value = false
     syncedSrcToAsset.clear()
@@ -339,6 +376,7 @@ export function useCloudZine() {
       return
     }
     saveStatus.value = 'dirty'
+    if (!navigator.onLine) return
     if (typeof window !== 'undefined') {
       autosaveTimer = window.setTimeout(() => {
         autosaveTimer = null
@@ -387,6 +425,25 @@ export function useCloudZine() {
     window.history.replaceState({}, '', targetPath)
   }
 
+  async function connectionChanged(offline: boolean) {
+    if (!isCloudDraft.value) return
+    clearAutosaveTimer()
+    needsVerification = true
+    if (offline || privateTabLocked.value) {
+      activeUpdate?.abort()
+      return
+    }
+    const context = cloudContextVersion
+    if (activeSavePromise) await activeSavePromise
+    if (context !== cloudContextVersion) return
+    if (failedSave.value?.asCopy || failedSave.value?.quota || conflictInfo.value) {
+      // Recheck identity without replaying a creation or a rejected save.
+      await verifyPrivateTab()
+      return
+    }
+    await saveToCloud({ silent: true })
+  }
+
   async function saveToCloud(
     options: { silent?: boolean; forceNew?: boolean; mode?: CloudSaveMode } = {}
   ): Promise<boolean> {
@@ -400,6 +457,12 @@ export function useCloudZine() {
     }
 
     const asCopy = options.forceNew === true
+    if (privateTabLocked.value) return false
+    if (isCloudDraft.value && !navigator.onLine) {
+      if (options.silent || asCopy) return false
+      // Retry can probe the server even when the browser still reports offline.
+      needsVerification = true
+    }
     if (conflictInfo.value && !asCopy) return false
 
     clearAutosaveTimer()
@@ -408,6 +471,8 @@ export function useCloudZine() {
     if (mode !== 'auto' && !savingHandoff) trackZineEvent('zine_cloud_save_requested', { mode })
 
     const run = async (): Promise<boolean> => {
+      if (isCloudDraft.value) activeUpdate = new AbortController()
+      const signal = activeUpdate?.signal
       const retryingFailedHandoff = failedSave.value !== null
       isSaving.value = true
       saveStatus.value = 'saving'
@@ -415,6 +480,45 @@ export function useCloudZine() {
 
       let releaseImages: (() => void) | undefined
       try {
+        if (cloudZineId.value && needsVerification) {
+          const response = await fetch(client.urlFor('zines.show', { id: cloudZineId.value }), {
+            headers: buildJsonHeaders(),
+            cache: 'no-store',
+            signal,
+          })
+          if (!response.ok) throw await CloudRequestError.fromResponse(response, 'drafts')
+          const { data } = (await response.json()) as { data: Data.Zine.Variants['forRecovery'] }
+          if (contextVersion !== cloudContextVersion) return false
+          signal?.throwIfAborted()
+          if (data.id !== cloudZineId.value) throw new Error('Unexpected cloud fanzine')
+          needsVerification = false
+          // Undo can return the canvas to the old signature even though the
+          // dropped PATCH committed. Establish the base before checking the canvas.
+          if (
+            unconfirmedUpdate &&
+            data.version === cloudVersion.value + 1 &&
+            savedContent(data.document) === savedContent(unconfirmedUpdate.document)
+          ) {
+            cloudVersion.value = data.version
+            lastSavedSignature = unconfirmedUpdate.signature
+            lastSavedCoverSignature = unconfirmedUpdate.coverSignature
+            unconfirmedUpdate = null
+          }
+          if (!asCopy && data.version !== cloudVersion.value) {
+            conflictInfo.value = { currentVersion: data.version, updatedAt: data.updatedAt }
+            saveStatus.value = 'conflict'
+            return false
+          }
+          if (
+            !asCopy &&
+            !unconfirmedUpdate &&
+            computeDocumentSignature(state.value) === lastSavedSignature
+          ) {
+            saveStatus.value = 'saved'
+            return true
+          }
+        }
+
         const snapshot = { ...state.value, ...captureSnapshot() }
         releaseImages = retainSnapshotObjectUrls(snapshot)
         let snapshotSig = computeDocumentSignature(snapshot)
@@ -437,7 +541,9 @@ export function useCloudZine() {
         const preview = needsCover ? await renderCoverPreview(snapshot) : null
         if (contextVersion !== cloudContextVersion) return false
 
+        signal?.throwIfAborted()
         const form = new FormData()
+        if (asCopy && cloudOwnerId) form.append('expectedUserId', String(cloudOwnerId))
         if (uploadSession) form.append('uploadSession', uploadSession)
         if (creatingNew && savingHandoff?.key) form.append('handoffKey', savingHandoff.key)
         form.append('title', doc.metadata.title)
@@ -453,14 +559,20 @@ export function useCloudZine() {
           )
         }
 
+        if (!creatingNew) {
+          unconfirmedUpdate = { document: doc, signature: snapshotSig, coverSignature: coverSig }
+        }
         const response = await fetch(creatingNew ? '/zines' : `/zines/${targetZineId}`, {
           method: creatingNew ? 'POST' : 'PATCH',
+          signal,
           credentials: 'same-origin',
           headers: buildJsonHeaders(),
           body: form,
         })
         if (contextVersion !== cloudContextVersion) return false
 
+        if (!creatingNew && response.status >= 400 && response.status < 500)
+          unconfirmedUpdate = null
         if (response.status === 409) {
           const conflictBody = (await response.json().catch(() => null)) as {
             currentVersion?: number
@@ -480,6 +592,7 @@ export function useCloudZine() {
         const json = (await response.json()) as { data: Data.Zine.Variants['forSaveResult'] }
         if (contextVersion !== cloudContextVersion) return false
 
+        unconfirmedUpdate = null
         const handoff = savingHandoff
         const reusedExistingHandoff = creatingNew && json.data.created === false
         if (handoff) {
@@ -491,6 +604,7 @@ export function useCloudZine() {
           }
         }
 
+        cloudOwnerId ??= page.props.user?.id
         cloudZineId.value = json.data.id
         if (creatingNew) {
           cloudPublication.value = null
@@ -564,11 +678,26 @@ export function useCloudZine() {
           })
           if (contextVersion !== cloudContextVersion) return false
         }
-        failedSave.value = nextFailure
+        if (isCloudDraft.value) needsVerification = true
+        if (
+          isCloudDraft.value &&
+          error instanceof CloudRequestError &&
+          [403, 404].includes(error.status)
+        ) {
+          await verifyPrivateTab()
+          if (contextVersion !== cloudContextVersion) return false
+        }
+        failedSave.value = {
+          ...nextFailure,
+          expired:
+            isCloudDraft.value &&
+            error instanceof CloudRequestError &&
+            [401, 419].includes(error.status),
+        }
         trackZineEvent('zine_cloud_save_failed', { mode, reason: quota ? 'quota' : 'other' })
         if (quota) {
           trackZineEvent('quota_reached', { quota, can_upgrade: canUpgrade })
-        } else {
+        } else if (!signal?.aborted && !failedSave.value.expired) {
           trackZineException(error, {
             error_source: 'cloud_save',
             mode,
@@ -583,6 +712,7 @@ export function useCloudZine() {
         releaseImages?.()
         if (contextVersion === cloudContextVersion) {
           isSaving.value = false
+          activeUpdate = undefined
           activeSavePromise = null
         }
       }
@@ -752,6 +882,7 @@ export function useCloudZine() {
     resetCloudContext,
     setTitle,
     markDirtyAndScheduleAutosave,
+    connectionChanged,
     saveToCloud,
     prepareGuestSignInHandoff,
     consumePendingHandoff,

@@ -104,6 +104,12 @@ const routes = {
     tokens: [[0,"signup"]],
     types: placeholder as Registry['accounts.create']['types'],
   },
+  'sessions.show': {
+    methods: ["GET","HEAD"],
+    pattern: '/session',
+    tokens: [[0,"session"]],
+    types: placeholder as Registry['sessions.show']['types'],
+  },
   'sessions.destroy': {
     methods: ["DELETE"],
     pattern: '/logout',
@@ -133,6 +139,12 @@ const routes = {
     pattern: '/zines',
     tokens: [[0,"zines"]],
     types: placeholder as Registry['zines.store']['types'],
+  },
+  'zines.show': {
+    methods: ["GET","HEAD"],
+    pattern: '/zines/:id',
+    tokens: [[0,"zines"],[1,"id"]],
+    types: placeholder as Registry['zines.show']['types'],
   },
   'zines.edit': {
     methods: ["GET","HEAD"],

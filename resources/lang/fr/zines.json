@@ -58,6 +58,8 @@
     "only": "Modifications enregistrées uniquement dans ce navigateur."
   },
   "saveStatus": {
+    "expired": "Session expirée · Modifications dans cet onglet uniquement",
+    "offline": "Hors ligne · Modifications dans cet onglet uniquement",
     "saved": "Enregistré",
     "saving": "Enregistrement…",
     "unsaved": "Non enregistré",
@@ -67,6 +69,10 @@
     "copy": "Copie dans le cloud"
   },
   "recovery": {
+    "missingOriginals": "Certaines images originales sont peut-être indisponibles. Reconnectez-vous et relancez le téléchargement.",
+    "locked": "Onglet privé verrouillé",
+    "unlock": "Pour continuer, connectez-vous à Internet et ouvrez le compte d’origine dans un autre onglet.",
+    "retry": "Réessayer",
     "paused": "Enregistrement automatique en pause",
     "imageLimit": "Stockage des images plein. Retirez les nouvelles images ou libérez de la place et réessayez.",
     "draftLimit": "Limite de brouillons atteinte. Libérez de la place et réessayez.",

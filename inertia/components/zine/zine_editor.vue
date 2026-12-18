@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { computed, nextTick, onBeforeUnmount, onMounted, ref, shallowRef, watch } from 'vue'
+import { client } from '~/client'
 import { usePage } from '@inertiajs/vue3'
 import { useRouter } from '@adonisjs/inertia/vue'
 import type { Data } from '@generated/data'
@@ -41,6 +42,7 @@ import { useLocalDraft } from '~/composables/use_local_draft'
 import { useCloudNavigation } from '~/composables/use_cloud_navigation'
 import { useCloudZine } from '~/composables/use_cloud_zine'
 import { PAGE_IDS, isFillableShapeElement, type ShapeKind, type ZineSnapshot } from '~/types/zine'
+import { privateTabLocked } from '~/utils/draft_session'
 import { clearPendingCloudDraft } from '~/utils/cloud_handoff_idb'
 import { getSocialSlideSize } from '~/utils/export_social'
 import { PANEL_SIZE_LABEL, READING_SPREADS } from '~/utils/zine_layout'
@@ -102,7 +104,7 @@ const {
   resetSession,
 } = useZineStore()
 
-const { t } = useI18n()
+const { t, currentLocale, locale } = useI18n()
 const { localizedVisit, localizedZineEditVisit } = useLocalizedRoute()
 const {
   cloudZineId,
@@ -119,6 +121,7 @@ const {
   resetCloudContext,
   setTitle,
   markDirtyAndScheduleAutosave,
+  connectionChanged,
   saveToCloud,
   prepareGuestSignInHandoff,
   consumePendingHandoff,
@@ -136,7 +139,8 @@ const zineTitle = computed({
   set: (value: string) => setTitle(value),
 })
 const localizedImage = useLocalizedImage()
-const { canInstall, promptInstall } = usePwa()
+const { canInstall, promptInstall, isOffline } = usePwa()
+watch([isOffline, privateTabLocked], ([offline, locked]) => connectionChanged(offline || locked))
 const { pageLabel, pagePlace } = useZinePageLabels()
 const { trackZineEvent } = useZineAnalytics()
 const { processImageFiles } = useZineImageImport()
@@ -429,12 +433,14 @@ const hasUnsavedChanges = computed(
 )
 
 const cloudStatusLabel = computed(() => {
+  if (isCloudDraft.value && isOffline.value) return t('zines.saveStatus.offline')
   switch (visibleSaveStatus.value) {
     case 'saving':
       return t('zines.saveStatus.saving')
     case 'dirty':
       return t('zines.saveStatus.unsaved')
     case 'error':
+      if (failedSave.value?.expired) return t('zines.saveStatus.expired')
       if (failedSave.value?.quota === 'drafts') return t('zines.recovery.draftLimit')
       if (failedSave.value?.quota === 'images') return t('zines.recovery.imageLimit')
       return t('zines.saveStatus.error')
@@ -819,6 +825,7 @@ function startNewFanzine() {
 }
 
 function handleKeydown(event: KeyboardEvent) {
+  if (privateTabLocked.value) return
   if (isLeaving.value || isStartingHandoff.value || event.defaultPrevented || event.isComposing)
     return
   const target = event.target as HTMLElement | null
@@ -924,7 +931,17 @@ watch(
   () => {
     // Even an empty imported file starts a different undo history.
     forgetDiscardedDraft()
-    if (!ready.value || isCloudDraft.value) return
+    if (!ready.value || disposed) return
+    if (isCloudDraft.value) {
+      // Opening independent pages must also detach any reconnect or late PATCH
+      // for the previous document. Keep the new project in this tab.
+      resetCloudContext()
+      const path = currentLocale.value?.isDefault
+        ? client.urlFor('editor')
+        : client.urlFor('localized.editor', { locale: locale.value })
+      window.history.replaceState({}, '', path)
+      return
+    }
     if (!local.active.value && !hasPendingHandoff.value) return
     const wasHandoff = hasPendingHandoff.value
     const discardHandoff = wasHandoff || !currentUser.value

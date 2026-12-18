@@ -13,6 +13,7 @@ export async function openSavedDraft({ browserContext, visit, route }: TestConte
   await page.assertText(status, 'Saved')
   return {
     page,
+    id: draft.id,
     status,
     title: page.getByTestId('editor-title-input'),
     editorPath: route('localized.zines.edit', { locale: 'en', id: draft.id }),

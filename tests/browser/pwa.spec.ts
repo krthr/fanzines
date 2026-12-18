@@ -1,11 +1,35 @@
 import { test } from '@japa/runner'
 import testUtils from '@adonisjs/core/services/test_utils'
+import { createDraftZineForUser } from '#tests/helpers/zine_fixtures'
 import { UserFactory } from '#database/factories/user_factory'
 import { createMinimalFanzineArchiveBytes } from '#tests/helpers/fanzine_inspect'
 import { waitForAppServiceWorker } from '#tests/helpers/pwa'
 
 test.group('Fanzines PWA and offline support', (group) => {
   group.each.setup(() => testUtils.db().truncate())
+
+  test('cannot reopen a visited cloud fanzine or library offline', async ({
+    visit,
+    route,
+    browserContext,
+  }) => {
+    const owner = await UserFactory.create()
+    const draft = await createDraftZineForUser(owner, 'Private cover')
+    await browserContext.loginAs(owner)
+    const library = route('localized.zines.index', { locale: 'en' })
+    const editor = route('localized.zines.edit', { locale: 'en', id: draft.id })
+    const page = await visit(library)
+    await waitForAppServiceWorker(page)
+    await page.reload()
+    await page.assertVisible(page.getByRole('heading', { name: 'Private cover', exact: true }))
+    const cloud = await visit(editor)
+    await cloud.assertText(cloud.getByTestId('cloud-save-status'), 'Saved')
+    await browserContext.setOffline(true)
+    await cloud.reload({ waitUntil: 'domcontentloaded' })
+    await cloud.assertVisible(cloud.getByRole('heading', { name: "You're offline", exact: true }))
+    await page.reload({ waitUntil: 'domcontentloaded' })
+    await page.assertVisible(page.getByRole('heading', { name: "You're offline", exact: true }))
+  })
 
   test('serves the service worker with no-cache headers and root scope', async ({
     browserContext,

@@ -54,6 +54,7 @@ router
   })
   .use(middleware.guest())
 
+router.get('/session', [controllers.Sessions, 'show']).use(middleware.auth())
 router.delete('/logout', [controllers.Sessions, 'destroy']).use(middleware.auth())
 
 router
@@ -66,7 +67,7 @@ router
 // Cloud drafts & assets (authenticated, owner-scoped)
 router
   .resource('zines', controllers.Zines)
-  .only(['index', 'edit', 'store', 'update', 'destroy'])
+  .only(['index', 'show', 'edit', 'store', 'update', 'destroy'])
   .where('id', router.matchers.number())
   .use('*', middleware.auth())
   .use(['store', 'update', 'destroy'], zineWriteThrottle)

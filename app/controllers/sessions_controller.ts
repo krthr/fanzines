@@ -3,6 +3,11 @@ import type { HttpContext } from '@adonisjs/core/http'
 import RequestLocale from '#http/request_locale'
 
 export default class SessionsController {
+  async show({ auth, response }: HttpContext) {
+    response.header('Cache-Control', 'private, no-store')
+    return { userId: auth.getUserOrFail().id }
+  }
+
   async create({ i18n, inertia, session }: HttpContext) {
     session.put('auth_locale', i18n.locale)
     return inertia.render('auth/login', {})

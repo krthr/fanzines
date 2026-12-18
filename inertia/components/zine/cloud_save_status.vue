@@ -2,6 +2,7 @@
 import { computed, watch } from 'vue'
 import LocalizedLink from '~/components/localized_link.vue'
 import Icon from '~/components/ui/icon.vue'
+import { usePwa } from '~/composables/use_pwa'
 import { useCloudZine } from '~/composables/use_cloud_zine'
 import { useFanzineFile } from '~/composables/use_fanzine_file'
 import { useZineAnalytics } from '~/composables/use_zine_analytics'
@@ -14,11 +15,21 @@ const { t } = useI18n()
 const { trackZineEvent } = useZineAnalytics()
 const { failedSave, conflictInfo, isCloudDraft, isSaving } = useCloudZine()
 const { exportFanzine, isExportingFile } = useFanzineFile()
+const { isOffline } = usePwa()
+const offline = computed(() => isCloudDraft.value && isOffline.value)
+const downloadLabel = computed(() =>
+  t(offline.value ? 'reader.actions.downloadFanzine' : 'zines.local.download')
+)
 const localRecovery = computed(() =>
   ['error', 'unavailable', 'conflict'].includes(props.local ?? '')
 )
 const needsAttention = computed(() =>
-  Boolean(localRecovery.value || failedSave.value || (conflictInfo.value && !isSaving.value))
+  Boolean(
+    offline.value ||
+    localRecovery.value ||
+    failedSave.value ||
+    (conflictInfo.value && !isSaving.value)
+  )
 )
 const showActions = computed(
   () => needsAttention.value && (!props.hasToolbarDownload || props.local === 'error')
@@ -65,14 +76,18 @@ watch(
         v-if="!hasToolbarDownload"
         type="button"
         :class="backupFirst ? 'ed-btn-primary' : 'ed-btn-outline'"
-        :aria-label="t('zines.local.download')"
+        :aria-label="downloadLabel"
         :disabled="isExportingFile"
         @click="exportFanzine(cloud ? 'cloud_recovery' : 'local_recovery')"
       >
         <Icon name="i-lucide-file-down" aria-hidden="true" />
         <span v-if="failedSave?.quota" class="short-label">.fanzine</span>
-        <span>{{ t('zines.local.download') }}</span>
+        <span>{{ downloadLabel }}</span>
       </button>
+      <LocalizedLink v-if="failedSave?.expired" to="login" target="_blank" rel="noopener">
+        {{ t('auth.nav.login') }}
+        <Icon name="i-lucide-external-link" aria-hidden="true" />
+      </LocalizedLink>
       <template v-if="failedSave?.quota">
         <LocalizedLink to="zines" target="_blank" rel="noopener">
           {{ t('zines.recovery.manage') }}
@@ -98,12 +113,21 @@ watch(
         {{ t('zines.local.retry') }}
       </button>
       <button
-        v-if="failedSave"
+        v-if="failedSave || (offline && !conflictInfo)"
+        :disabled="isSaving"
         :class="backupFirst ? 'ed-btn-outline' : 'ed-btn-primary'"
         type="button"
         @click="$emit('retry')"
       >
-        {{ t(copyFailed ? 'zines.actions.retryCopy' : 'zines.actions.retrySave') }}
+        {{
+          t(
+            offline
+              ? 'zines.recovery.retry'
+              : copyFailed
+                ? 'zines.actions.retryCopy'
+                : 'zines.actions.retrySave'
+          )
+        }}
       </button>
       <button v-if="conflictInfo" class="ed-btn-primary" type="button" @click="$emit('resolve')">
         {{ t('zines.recovery.resolve') }}

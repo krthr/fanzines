@@ -22,6 +22,7 @@ export interface ApiDefinition {
   }
   sessions: {
     create: typeof routes['sessions.create']
+    show: typeof routes['sessions.show']
     destroy: typeof routes['sessions.destroy']
   }
   accounts: {
@@ -34,6 +35,7 @@ export interface ApiDefinition {
   zines: {
     index: typeof routes['zines.index']
     store: typeof routes['zines.store']
+    show: typeof routes['zines.show']
     edit: typeof routes['zines.edit']
     update: typeof routes['zines.update']
     destroy: typeof routes['zines.destroy']
