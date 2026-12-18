@@ -75,7 +75,7 @@ test.group('Image quota recovery', (group) => {
         urlFor('published_zine_assets.show', { publicId: publication.publicId, sha256: hash })
     )
     assert.equal(image.status, 200)
-    assert.equal(await status(owner.publish(id)), 200)
+    assert.equal(await status(owner.publish(id, undefined, 2, publication.revision)), 200)
     const republished = await owner.quota()
     assert.equal(republished.usedBytes.raw, 0)
   })
@@ -194,7 +194,7 @@ test.group('Image quota recovery', (group) => {
         }
         const form = new FormData()
         form.append('cover', cover, 'cover.png')
-        assert.equal(await status(owner.publish(id, form)), 409)
+        assert.equal(await status(owner.publish(id, form, 2)), 409)
       }
       const after = await owner.quota()
       assert.equal(after.usedBytes.raw, 0)

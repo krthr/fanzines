@@ -1030,6 +1030,7 @@ test.group('Cloud autosave recovery', (group) => {
       page.getByRole('dialog', { name: 'Share digital fanzine', exact: true })
     )
     await page.getByTestId('publish-zine-btn').click()
+    await page.getByRole('button', { name: 'Confirm publication', exact: true }).click()
     await page.assertVisible(page.getByTestId('share-link-box'))
     await page.assertNotExists(page.getByText('Cloud version updated', { exact: true }))
 

@@ -92,10 +92,20 @@ export async function library(email = 'quota@example.com') {
     readImage: (id: number, sha256: string) =>
       request(urlFor('zine_draft_assets.show', { zine_id: id, sha256 }), 'GET'),
     destroy: (id: number) => request(urlFor.delete('zines.destroy', { id }).url, 'DELETE'),
-    publish: (id: number, body?: FormData) =>
-      request(urlFor.post('zine_publications.store', { zine_id: id }).url, 'POST', body),
-    unpublish: (id: number) =>
-      request(urlFor.delete('zine_publications.destroy', { zine_id: id }).url, 'DELETE'),
+    publish: (id: number, body = new FormData(), expectedVersion = 1, expectedRevision = 0) => {
+      body.set('expectedVersion', String(expectedVersion))
+      body.set('expectedRevision', String(expectedRevision))
+      return request(urlFor.post('zine_publications.store', { zine_id: id }).url, 'POST', body)
+    },
+    unpublish: (id: number, expectedRevision = 1) => {
+      const body = new FormData()
+      body.set('expectedRevision', String(expectedRevision))
+      return request(
+        urlFor.delete('zine_publications.destroy', { zine_id: id }).url,
+        'DELETE',
+        body
+      )
+    },
     duplicate: (id: number) => request(urlFor.post('zine_duplicates.store', { id }).url, 'POST'),
   }
 }

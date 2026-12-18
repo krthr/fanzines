@@ -192,7 +192,7 @@ export class ZineAssetSchema extends BaseModel {
 }
 
 export class ZinePublicationSchema extends BaseModel {
-  static $columns = ['allowDownloadFanzine', 'authorName', 'coverKey', 'createdAt', 'description', 'document', 'id', 'locale', 'moderatedAt', 'moderatedByUserId', 'moderationReason', 'ogImageKey', 'publicId', 'publishedAt', 'publishedVersion', 'status', 'title', 'updatedAt', 'userId', 'visibility', 'zineId'] as const
+  static $columns = ['allowDownloadFanzine', 'authorName', 'coverKey', 'createdAt', 'description', 'document', 'id', 'locale', 'moderatedAt', 'moderatedByUserId', 'moderationReason', 'ogImageKey', 'publicId', 'publishedAt', 'publishedVersion', 'revision', 'status', 'title', 'updatedAt', 'userId', 'visibility', 'zineId'] as const
   $columns = ZinePublicationSchema.$columns
   @column()
   declare allowDownloadFanzine: boolean
@@ -224,6 +224,8 @@ export class ZinePublicationSchema extends BaseModel {
   declare publishedAt: DateTime
   @column()
   declare publishedVersion: number
+  @column()
+  declare revision: number
   @column()
   declare status: ZinePublicationStatus
   @column()

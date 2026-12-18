@@ -1,14 +1,18 @@
 <script setup lang="ts">
 import { computed, onBeforeUnmount, ref, watch } from 'vue'
 import { usePage } from '@inertiajs/vue3'
+import { useRouter } from '@adonisjs/inertia/vue'
+import { client } from '~/client'
 import type { Data } from '@generated/data'
 import Icon from '~/components/ui/icon.vue'
 import Modal from '~/components/ui/modal.vue'
+import ReplaceConfirmModal from '~/components/zine/replace_confirm_modal.vue'
 import ZineToggle from '~/components/zine/zine_toggle.vue'
 import { useCloudZine } from '~/composables/use_cloud_zine'
 import { buildJsonHeaders } from '~/utils/http'
 import { useZineAnalytics } from '~/composables/use_zine_analytics'
 import { useI18n } from '~/composables/use_i18n'
+import { useLocalizedRoute } from '~/composables/use_localized_route'
 import { useZineStore } from '~/composables/use_zine_store'
 import { useZineToast } from '~/composables/use_zine_toast'
 import { renderCoverPreview } from '~/utils/fanzine_browser'
@@ -17,17 +21,18 @@ import { renderOgCardPng } from '~/utils/render_og_card'
 const emit = defineEmits<{ published: [] }>()
 const open = defineModel<boolean>('open', { required: true })
 
-const { state } = useZineStore()
+const { state, captureSnapshot, hasPendingImages } = useZineStore()
 const {
   cloudZineId,
   cloudPublication,
-  isCloudDraft,
+  cloudVersion,
   hasUnpublishedChanges,
   saveStatus,
-  saveToCloud,
   setPublication,
 } = useCloudZine()
 const { t } = useI18n()
+const router = useRouter()
+const { localizedZineEditVisit } = useLocalizedRoute()
 const toast = useZineToast()
 const page = usePage()
 const { trackZineEvent, trackZineException } = useZineAnalytics()
@@ -40,12 +45,18 @@ const isPublishing = ref(false)
 const isUnpublishing = ref(false)
 const errorMessage = ref<string | null>(null)
 const copied = ref(false)
+const confirming = ref(false)
+const staleReview = ref(false)
+const reviewedVersion = ref(0)
 
 const isLive = computed(() => Boolean(cloudPublication.value?.isPubliclyReadable))
 const isTakenDown = computed(() => Boolean(cloudPublication.value?.isTakenDown))
 
 watch(open, (isOpen) => {
+  confirming.value = false
   if (!isOpen) return
+  staleReview.value = false
+  reviewedVersion.value = cloudVersion.value
   trackZineEvent('zine_share_opened', { published: isLive.value })
   errorMessage.value = null
   copied.value = false
@@ -55,35 +66,54 @@ watch(open, (isOpen) => {
   allowDownload.value = cloudPublication.value?.allowDownloadFanzine ?? false
 })
 
+function reviewCurrentVersion() {
+  if (!cloudZineId.value) return
+  open.value = false
+  router.visit(localizedZineEditVisit(cloudZineId.value))
+}
+
+function reviewIsCurrent() {
+  return (
+    saveStatus.value === 'saved' &&
+    !hasPendingImages.value &&
+    cloudVersion.value === reviewedVersion.value
+  )
+}
+
 async function handlePublish() {
-  if (isPublishing.value || isTakenDown.value) return
+  const id = cloudZineId.value
+  if (!id || !confirming.value || isPublishing.value || isUnpublishing.value || isTakenDown.value)
+    return
   isPublishing.value = true
   errorMessage.value = null
 
   try {
-    // Ensure latest edits are saved to the cloud draft before snapshotting.
-    if (!isCloudDraft.value || saveStatus.value !== 'saved') {
-      const saved = await saveToCloud({ mode: 'publish', silent: true })
-      if (!saved || !cloudZineId.value || saveStatus.value !== 'saved') {
-        errorMessage.value = t('zines.errors.saveFailed')
-        return
-      }
+    if (!reviewIsCurrent()) {
+      staleReview.value = true
+      return
     }
 
+    const form = new FormData()
+    form.append('expectedVersion', String(reviewedVersion.value))
+    form.append('expectedRevision', String(cloudPublication.value?.revision ?? 0))
+    form.append('title', titleInput.value.trim())
+    form.append('description', descriptionInput.value.trim())
+    form.append('authorName', authorInput.value.trim())
+    form.append('allowDownloadFanzine', allowDownload.value ? 'true' : 'false')
+    const snapshot = { ...state.value, ...captureSnapshot() }
     const [cover, ogPng] = await Promise.all([
-      renderCoverPreview(state.value),
-      renderOgCardPng(state.value, {
+      renderCoverPreview(snapshot),
+      renderOgCardPng(snapshot, {
         title: titleInput.value.trim() || state.value.documentMeta?.title || t('zines.untitled'),
         authorName: authorInput.value.trim() || null,
         badgeText: t('reader.ogBadge'),
       }),
     ])
 
-    const form = new FormData()
-    form.append('title', titleInput.value.trim())
-    form.append('description', descriptionInput.value.trim())
-    form.append('authorName', authorInput.value.trim())
-    form.append('allowDownloadFanzine', allowDownload.value ? 'true' : 'false')
+    if (cloudZineId.value !== id || !reviewIsCurrent()) {
+      staleReview.value = true
+      return
+    }
     if (cover) {
       const ext = cover.mimeType === 'image/png' ? 'png' : 'webp'
       form.append('cover', new Blob([cover.bytes], { type: cover.mimeType }), `cover.${ext}`)
@@ -92,21 +122,27 @@ async function handlePublish() {
       form.append('ogImage', new Blob([ogPng], { type: 'image/png' }), 'og.png')
     }
 
-    const response = await fetch(`/zines/${cloudZineId.value}/publication`, {
+    const response = await fetch(client.urlFor('zine_publications.store', { zine_id: id }), {
       method: 'POST',
       credentials: 'same-origin',
       headers: buildJsonHeaders(),
       body: form,
     })
 
+    if (response.status === 409) {
+      staleReview.value = true
+      return
+    }
     if (!response.ok) {
-      const body = (await response.json().catch(() => null)) as { message?: string } | null
-      errorMessage.value = body?.message || t('zines.share.publishFailed')
+      errorMessage.value = t(
+        response.status === 403 ? 'zines.share.takenDownBody' : 'zines.share.publishFailed'
+      )
       return
     }
 
     const wasLive = isLive.value
     const json = (await response.json()) as { data: Data.ZinePublication }
+    if (cloudZineId.value !== id) return
     setPublication(json.data)
     if (!wasLive && json.data.isPubliclyReadable) emit('published')
     toast.add({
@@ -120,29 +156,38 @@ async function handlePublish() {
     errorMessage.value = t('zines.share.publishFailed')
   } finally {
     isPublishing.value = false
+    confirming.value = false
   }
 }
 
 async function handleUnpublish() {
-  if (isUnpublishing.value || !cloudZineId.value) return
+  const id = cloudZineId.value
+  const publication = cloudPublication.value
+  if (isPublishing.value || isUnpublishing.value || !id || !publication?.isPubliclyReadable) return
   isUnpublishing.value = true
   errorMessage.value = null
 
   try {
-    const response = await fetch(`/zines/${cloudZineId.value}/publication`, {
+    const response = await fetch(client.urlFor('zine_publications.destroy', { zine_id: id }), {
       method: 'DELETE',
       credentials: 'same-origin',
-      headers: buildJsonHeaders(),
+      headers: { ...buildJsonHeaders(), 'Content-Type': 'application/json' },
+      body: JSON.stringify({ expectedRevision: publication.revision }),
     })
 
+    if (response.status === 409) {
+      staleReview.value = true
+      return
+    }
     if (!response.ok) {
       errorMessage.value = t('zines.share.unpublishFailed')
       return
     }
 
     const json = (await response.json()) as { data: Data.ZinePublication }
+    if (cloudZineId.value !== id) return
     setPublication(json.data)
-    toast.add({ title: t('zines.share.unpublishedToast') })
+    if (!json.data.isTakenDown) toast.add({ title: t('zines.share.unpublishedToast') })
   } catch (error) {
     trackZineException(error, {
       error_source: 'zine_unpublish',
@@ -207,6 +252,15 @@ async function copyLink() {
         <p>{{ cloudPublication?.moderationReason || t('zines.share.takenDownBody') }}</p>
       </div>
     </div>
+
+    <template v-else-if="staleReview">
+      <p class="share-error" role="alert">{{ t('zines.share.staleReview') }}</p>
+      <div class="share-actions">
+        <button type="button" class="ed-btn-primary" @click="reviewCurrentVersion">
+          {{ t('zines.share.reviewCurrent') }}
+        </button>
+      </div>
+    </template>
 
     <template v-else>
       <div v-if="isLive && cloudPublication" class="share-link-box" data-testid="share-link-box">
@@ -311,9 +365,9 @@ async function copyLink() {
         <button
           type="button"
           class="ed-btn-primary"
-          :disabled="isPublishing"
+          :disabled="isPublishing || isUnpublishing"
           data-testid="publish-zine-btn"
-          @click="handlePublish"
+          @click="confirming = true"
         >
           <Icon
             :name="isPublishing ? 'i-lucide-loader-circle' : 'i-lucide-globe'"
@@ -333,6 +387,34 @@ async function copyLink() {
       </div>
     </template>
   </Modal>
+
+  <ReplaceConfirmModal
+    :open="confirming"
+    :badge="t('zines.share.unlistedBadge')"
+    :title="
+      t(isLive ? 'zines.share.updateReview' : 'zines.share.publishReview', {
+        version: reviewedVersion,
+      })
+    "
+    :body="
+      t(isLive ? 'zines.share.updateBody' : 'zines.share.publishBody', {
+        title: titleInput.trim() || t('zines.untitled'),
+      })
+    "
+    :cancel-label="t('zines.actions.cancel')"
+    :confirm-label="
+      t(
+        isPublishing
+          ? 'zines.share.publishing'
+          : isLive
+            ? 'zines.share.confirmUpdate'
+            : 'zines.share.confirmPublish'
+      )
+    "
+    :busy="isPublishing"
+    @cancel="confirming = false"
+    @confirm="handlePublish"
+  />
 </template>
 
 <style scoped>
@@ -511,6 +593,7 @@ async function copyLink() {
 
 .share-actions {
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
   justify-content: flex-end;
   gap: 10px;

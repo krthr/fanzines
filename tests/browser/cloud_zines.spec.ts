@@ -266,6 +266,7 @@ test.group('Cloud drafts and shareable digital zines', (group) => {
     await editorPage.assertVisible(editorPage.getByTestId('editor-share-btn'))
     await editorPage.getByTestId('editor-share-btn').click()
     await editorPage.getByTestId('publish-zine-btn').click()
+    await editorPage.getByRole('button', { name: 'Confirm publication', exact: true }).click()
     await editorPage.assertVisible(editorPage.getByTestId('share-link-box'))
 
     const publication = await ZinePublication.findByOrFail('zineId', created.data.id)
@@ -361,7 +362,7 @@ test.group('Cloud drafts and shareable digital zines', (group) => {
       urlFor.post('zine_publications.store', { zine_id: created.data.id }).url,
       {
         headers: authorHeadersAfter,
-        data: { title: 'Trying to bypass' },
+        data: { expectedVersion: 2, expectedRevision: 1, title: 'Trying to bypass' },
       }
     )
     assert.equal(republishRes.status(), 403)
@@ -399,7 +400,12 @@ test.group('Cloud drafts and shareable digital zines', (group) => {
       urlFor.post('zine_publications.store', { zine_id: created.data.id }).url,
       {
         headers,
-        data: { title: 'Remixable Zine', allowDownloadFanzine: true },
+        data: {
+          expectedVersion: 1,
+          expectedRevision: 0,
+          title: 'Remixable Zine',
+          allowDownloadFanzine: true,
+        },
       }
     )
     assert.equal(publishRes.status(), 200)
@@ -671,6 +677,8 @@ test.group('Cloud drafts and shareable digital zines', (group) => {
       {
         headers,
         multipart: {
+          expectedVersion: 1,
+          expectedRevision: 0,
           title: 'Asset Scoped Zine',
           cover: { name: 'cover.png', mimeType: 'image/png', buffer: TINY_PNG_BYTES },
         },
@@ -751,13 +759,16 @@ test.group('Cloud drafts and shareable digital zines', (group) => {
 
     const publishRes = await browserContext.request.post(
       urlFor.post('zine_publications.store', { zine_id: created.data.id }).url,
-      { headers: authorHeaders, data: { title: 'Toggle Live Zine' } }
+      {
+        headers: authorHeaders,
+        data: { expectedVersion: 1, expectedRevision: 0, title: 'Toggle Live Zine' },
+      }
     )
     const pub = (await publishRes.json()) as { data: { id: number; publicId: string } }
 
     const unpublishRes = await browserContext.request.delete(
       urlFor.delete('zine_publications.destroy', { zine_id: created.data.id }).url,
-      { headers: authorHeaders }
+      { headers: authorHeaders, data: { expectedRevision: 1 } }
     )
     assert.equal(unpublishRes.status(), 200)
 
@@ -767,10 +778,15 @@ test.group('Cloud drafts and shareable digital zines', (group) => {
     assert.equal(guestAfterUnpublish.status, 404)
 
     // Republish, admin takes down, then admin restores -> restored publication stays unpublished (404 to guests)
-    await browserContext.request.post(
+    const republished = await browserContext.request.post(
       urlFor.post('zine_publications.store', { zine_id: created.data.id }).url,
-      { headers: authorHeaders, data: { title: 'Toggle Live Zine' } }
+      {
+        headers: authorHeaders,
+        data: { expectedVersion: 1, expectedRevision: 2, title: 'Toggle Live Zine' },
+      }
     )
+    assert.equal(republished.status(), 200)
+    const { data: reviewed } = (await republished.json()) as { data: { revision: number } }
 
     await browserContext.loginAs(admin)
     await visit(route('admin_zine_publications.index'))
@@ -783,6 +799,18 @@ test.group('Cloud drafts and shareable digital zines', (group) => {
       urlFor.post('zine_moderations.store', { id: pub.data.id }).url,
       { headers: adminHeaders, data: { action: 'restore' } }
     )
+
+    // An Update reviewed before the takedown must not reactivate the restored link.
+    await browserContext.loginAs(author)
+    await visit(route('localized.zines.index', { locale: 'en' }))
+    const stale = await browserContext.request.post(
+      urlFor.post('zine_publications.store', { zine_id: created.data.id }).url,
+      {
+        headers: await getXsrfHeader(browserContext),
+        data: { expectedVersion: 1, expectedRevision: reviewed.revision },
+      }
+    )
+    assert.equal(stale.status(), 409)
 
     const guestAfterRestore = await fetch(
       `${baseOrigin}${route('published_zines.show', { publicId: pub.data.publicId })}`
@@ -837,7 +865,7 @@ test.group('Cloud drafts and shareable digital zines', (group) => {
 
     const pub1Res = await browserContext.request.post(
       urlFor.post('zine_publications.store', { zine_id: created.data.id }).url,
-      { headers, data: { title: 'Republish Zine v1' } }
+      { headers, data: { expectedVersion: 1, expectedRevision: 0, title: 'Republish Zine v1' } }
     )
     const pub1 = (await pub1Res.json()) as { data: { publicId: string } }
 
@@ -854,7 +882,7 @@ test.group('Cloud drafts and shareable digital zines', (group) => {
 
     const pub2Res = await browserContext.request.post(
       urlFor.post('zine_publications.store', { zine_id: created.data.id }).url,
-      { headers, data: { title: 'Republish Zine v2' } }
+      { headers, data: { expectedVersion: 2, expectedRevision: 1, title: 'Republish Zine v2' } }
     )
     assert.equal(pub2Res.status(), 200)
 
@@ -906,6 +934,8 @@ test.group('Cloud drafts and shareable digital zines', (group) => {
       {
         headers,
         multipart: {
+          expectedVersion: 1,
+          expectedRevision: 0,
           title: 'Cache Token Zine',
           cover: { name: 'cover1.png', mimeType: 'image/png', buffer: TINY_PNG_BYTES },
           ogImage: { name: 'og1.png', mimeType: 'image/png', buffer: TINY_PNG_BYTES },
@@ -921,6 +951,8 @@ test.group('Cloud drafts and shareable digital zines', (group) => {
       {
         headers,
         multipart: {
+          expectedVersion: 1,
+          expectedRevision: 1,
           title: 'Cache Token Zine Renamed',
           cover: { name: 'cover2.png', mimeType: 'image/png', buffer: secondPng },
           ogImage: { name: 'og2.png', mimeType: 'image/png', buffer: secondPng },
@@ -1040,7 +1072,7 @@ test.group('Cloud drafts and shareable digital zines', (group) => {
       const created = (await createdRes.json()) as { data: { id: number } }
       const pubRes = await browserContext.request.post(
         urlFor.post('zine_publications.store', { zine_id: created.data.id }).url,
-        { headers: authorHeaders, data: { title } }
+        { headers: authorHeaders, data: { expectedVersion: 1, expectedRevision: 0, title } }
       )
       return ((await pubRes.json()) as { data: { publicId: string } }).data.publicId
     }

@@ -1,4 +1,6 @@
 import { belongsTo, column } from '@adonisjs/lucid/orm'
+import { DateTime } from 'luxon'
+import PublicationConflictException from '#exceptions/publication_conflict_exception'
 import type { BelongsTo } from '@adonisjs/lucid/types/relations'
 import { ZinePublicationSchema } from '#database/schema'
 import FanzineDocument from '#fanzine/fanzine_document'
@@ -25,6 +27,28 @@ export default class ZinePublication extends ZinePublicationSchema {
 
   isPubliclyReadable(): boolean {
     return this.status === ZinePublicationStatus.ACTIVE
+  }
+
+  async unpublish(this: ZinePublication, expectedRevision: number) {
+    if (this.revision !== expectedRevision) throw new PublicationConflictException()
+    if (!this.isPubliclyReadable()) return false
+
+    const changes = {
+      status: ZinePublicationStatus.UNPUBLISHED,
+      revision: expectedRevision + 1,
+      updatedAt: DateTime.now(),
+    }
+    const [affected] = await ZinePublication.query()
+      .where('userId', this.userId)
+      .where('zineId', this.zineId)
+      .where('id', this.id)
+      .where('revision', expectedRevision)
+      .where('status', ZinePublicationStatus.ACTIVE)
+      .update({ ...changes, updatedAt: changes.updatedAt.toSQL() })
+    if (!affected) throw new PublicationConflictException()
+
+    this.merge(changes)
+    return true
   }
 
   isTakenDown(): boolean {

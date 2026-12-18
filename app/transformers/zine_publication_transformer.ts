@@ -40,6 +40,7 @@ export default class ZinePublicationTransformer extends BaseTransformer<ZinePubl
         'status',
         'visibility',
         'publishedVersion',
+        'revision',
         'title',
         'description',
         'authorName',

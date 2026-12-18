@@ -1,6 +1,7 @@
 import { DateTime } from 'luxon'
 import type { HttpContext } from '@adonisjs/core/http'
 import logger from '@adonisjs/core/services/logger'
+import db from '@adonisjs/lucid/services/db'
 import ZinePublication from '#models/zine_publication'
 import ZinePolicy from '#policies/zine_policy'
 import { moderateZineValidator } from '#validators/zine_moderation'
@@ -16,13 +17,19 @@ export default class ZineModerationsController {
     const payload = await request.validateUsing(moderateZineValidator)
     const takingDown = payload.action === 'take_down'
 
-    Object.assign(publication, {
-      status: takingDown ? ZinePublicationStatus.TAKEN_DOWN : ZinePublicationStatus.UNPUBLISHED,
-      moderatedAt: takingDown ? DateTime.now() : null,
-      moderatedByUserId: takingDown ? moderator.id : null,
-      moderationReason: takingDown ? (payload.reason ?? null) : null,
-    })
-    await publication.save()
+    // Invalidate reviews made before a takedown, including after restoration.
+    const now = DateTime.now().toSQL()
+    await ZinePublication.query()
+      .where('id', publication.id)
+      .where('userId', publication.userId)
+      .update({
+        status: takingDown ? ZinePublicationStatus.TAKEN_DOWN : ZinePublicationStatus.UNPUBLISHED,
+        moderatedAt: takingDown ? now : null,
+        moderatedByUserId: takingDown ? moderator.id : null,
+        moderationReason: takingDown ? (payload.reason ?? null) : null,
+        revision: db.raw('revision + 1'),
+        updatedAt: now,
+      })
 
     logger.info(
       {

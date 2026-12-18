@@ -513,10 +513,19 @@ async function handleShareButton() {
     await prepareGuestSignInHandoff('publish', local.savedRevision)
     return
   }
-  if (!isCloudDraft.value) {
-    const saved = await saveToCloud({ mode: 'share', silent: true })
+  await nextTick()
+  if (hasPendingImages.value) {
+    toast.add({ color: 'warning', title: t('editor.file.errors.imagesLoading') })
+    return
+  }
+  if (!isCloudDraft.value || saveStatus.value !== 'saved') {
+    const saved = await saveToCloud({
+      mode: isCloudDraft.value ? 'publish' : 'share',
+      silent: true,
+    })
     if (!saved) return
   }
+  if (disposed || visibleSaveStatus.value !== 'saved') return
   isShareModalOpen.value = true
 }
 
