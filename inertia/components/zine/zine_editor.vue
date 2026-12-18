@@ -122,6 +122,7 @@ const {
   saveToCloud,
   prepareGuestSignInHandoff,
   consumePendingHandoff,
+  discardPendingHandoff,
 } = useCloudZine()
 const toast = useZineToast()
 const isBlankExportOpen = ref(false)
@@ -419,8 +420,12 @@ const visibleSaveStatus = computed(() => {
   return saveStatus.value
 })
 const hasUnsavedCloudChanges = computed(() => !['idle', 'saved'].includes(visibleSaveStatus.value))
+const hasUnpersistedDraft = computed(
+  () => ready.value && !local.active.value && !isCloudDraft.value && hasDraft.value
+)
 const hasUnsavedChanges = computed(
-  () => local.hasUnsavedLocalChanges.value || hasUnsavedCloudChanges.value
+  () =>
+    local.hasUnsavedLocalChanges.value || hasUnsavedCloudChanges.value || hasUnpersistedDraft.value
 )
 
 const cloudStatusLabel = computed(() => {
@@ -921,9 +926,14 @@ watch(
     forgetDiscardedDraft()
     if (!ready.value || isCloudDraft.value) return
     if (!local.active.value && !hasPendingHandoff.value) return
-    const discardHandoff = hasPendingHandoff.value || !currentUser.value
+    const wasHandoff = hasPendingHandoff.value
+    const discardHandoff = wasHandoff || !currentUser.value
     resetCloudContext()
     if (discardHandoff) void clearPendingCloudDraft()
+    if (wasHandoff && localStatus.value === 'idle') {
+      local.active.value = true
+      local.save()
+    }
   },
   { flush: 'sync' }
 )
@@ -1070,6 +1080,7 @@ onBeforeUnmount(() => {
   cancelPendingImport()
   clearActiveReplaceUndo()
   resetDrag()
+  discardPendingHandoff()
   resetSession()
 })
 </script>

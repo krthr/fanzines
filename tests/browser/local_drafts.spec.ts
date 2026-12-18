@@ -751,4 +751,162 @@ test.group('Local draft recovery', (group) => {
     await page.assertNotExists(page.getByTestId('cloud-save-status'))
     await db.assertEmpty('zines')
   })
+
+  test('saves edits made after a committed handoff response was lost before retry', async ({
+    visit,
+    route,
+    db,
+  }) => {
+    useFakeDisk()
+    useFakeGoogleOAuth()
+    const page = await visit(route('localized.editor', { locale: 'en' }))
+    await page.setViewportSize({ width: 1440, height: 900 })
+    const title = page.getByLabel('Fanzine title', { exact: true })
+    await title.fill('Original handoff')
+    await page.assertText(page.getByTestId('local-save-status'), 'Saved in this browser')
+
+    await page.route(
+      '**/zines',
+      async (request) => {
+        if (request.request().method() !== 'POST') return request.continue()
+        await request.fetch()
+        await request.abort('connectionfailed')
+      },
+      { times: 1 }
+    )
+
+    await page.getByTestId('editor-cloud-save-btn').click()
+    await page.assertText(page.getByTestId('cloud-save-status'), 'Save failed')
+    await db.assertCount('zines', 1)
+
+    await title.fill('Edited before retry')
+    await page.getByRole('button', { name: 'Retry cloud save', exact: true }).click()
+    await page.assertPathMatches(/^\/en\/zines\/\d+\/edit$/)
+    await page.assertText(page.getByTestId('cloud-save-status'), 'Saved')
+    await db.assertCount('zines', 1)
+
+    await page.reload()
+    await page.assertInputValue(title, 'Edited before retry')
+  })
+
+  test('detects a conflict when retrying a committed handoff edited in another tab', async ({
+    visit,
+    route,
+    db,
+  }) => {
+    useFakeDisk()
+    useFakeGoogleOAuth()
+    const page = await visit(route('localized.editor', { locale: 'en' }))
+    await page.setViewportSize({ width: 1440, height: 900 })
+    const title = page.getByLabel('Fanzine title', { exact: true })
+    await title.fill('Handoff v1')
+    await page.assertText(page.getByTestId('local-save-status'), 'Saved in this browser')
+
+    await page.route(
+      '**/zines',
+      async (request) => {
+        if (request.request().method() !== 'POST') return request.continue()
+        await request.fetch()
+        await request.abort('connectionfailed')
+      },
+      { times: 1 }
+    )
+
+    await page.getByTestId('editor-cloud-save-btn').click()
+    await page.assertText(page.getByTestId('cloud-save-status'), 'Save failed')
+    await db.assertCount('zines', 1)
+
+    const other = await visit(route('localized.zines.index', { locale: 'en' }))
+    await other.setViewportSize({ width: 1280, height: 800 })
+    await other.getByRole('heading', { name: 'Handoff v1', exact: true }).getByRole('link').click()
+    const otherTitle = other.getByTestId('editor-title-input')
+    await otherTitle.fill('Tab two v2')
+    await otherTitle.press('Control+s')
+    await other.assertText(other.getByTestId('cloud-save-status'), 'Saved')
+
+    await page.getByRole('button', { name: 'Retry cloud save', exact: true }).click()
+    await page.assertVisible(page.getByTestId('cloud-conflict-modal'))
+  })
+
+  test('clears an abandoned sign-in handoff after confirming an in-app navigation', async ({
+    visit,
+    route,
+    db,
+  }) => {
+    useFakeDisk()
+    useFakeGoogleOAuth()
+    const page = await visit(route('localized.editor', { locale: 'en' }))
+    await page.setViewportSize({ width: 1440, height: 900 })
+    const title = page.getByLabel('Fanzine title', { exact: true })
+    await title.fill('Abandoned handoff')
+    await page.assertText(page.getByTestId('local-save-status'), 'Saved in this browser')
+
+    await page.route(
+      '**/zines',
+      async (request) => {
+        if (request.request().method() !== 'POST') return request.continue()
+        await request.fulfill({
+          status: 500,
+          contentType: 'application/json',
+          body: JSON.stringify({ message: 'Temporary failure' }),
+        })
+      },
+      { times: 1 }
+    )
+
+    await page.getByTestId('editor-cloud-save-btn').click()
+    await page.assertText(page.getByTestId('cloud-save-status'), 'Save failed')
+
+    page.once('dialog', (dialog) => dialog.accept())
+    await page.getByRole('link', { name: 'Fanzines home', exact: true }).click()
+    await page.getByRole('link', { name: 'Make my zine', exact: true }).click()
+
+    await page.assertInputValue(title, '')
+    await page.assertNotExists(page.getByTestId('cloud-save-status'))
+    await db.assertEmpty('zines')
+  })
+
+  test('re-enables local saving when replacing a pending handoff with a template', async ({
+    visit,
+    route,
+    db,
+  }) => {
+    useFakeDisk()
+    useFakeGoogleOAuth()
+    const page = await visit(route('localized.editor', { locale: 'en' }))
+    await page.setViewportSize({ width: 1440, height: 900 })
+    const title = page.getByLabel('Fanzine title', { exact: true })
+    await title.fill('Replaced handoff')
+    await page.assertText(page.getByTestId('local-save-status'), 'Saved in this browser')
+
+    await page.route(
+      '**/zines',
+      async (request) => {
+        if (request.request().method() !== 'POST') return request.continue()
+        await request.fulfill({
+          status: 500,
+          contentType: 'application/json',
+          body: JSON.stringify({ message: 'Temporary failure' }),
+        })
+      },
+      { times: 1 }
+    )
+
+    await page.getByTestId('editor-cloud-save-btn').click()
+    await page.assertText(page.getByTestId('cloud-save-status'), 'Save failed')
+    await page.assertNotExists(page.getByTestId('local-save-status'))
+
+    await page.getByRole('button', { name: 'Templates', exact: true }).click()
+    await page.getByRole('button', { name: 'Start with Photo zine', exact: true }).click()
+    await page.getByRole('button', { name: 'Replace zine', exact: true }).click()
+
+    await page.assertNotExists(page.getByTestId('cloud-save-status'))
+    await page.assertText(page.getByTestId('local-save-status'), 'Saved in this browser')
+    await title.fill('New template draft')
+    await page.assertText(page.getByTestId('local-save-status'), 'Saved in this browser')
+
+    await page.reload()
+    await page.assertInputValue(title, 'New template draft')
+    await db.assertEmpty('zines')
+  })
 })
