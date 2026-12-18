@@ -1,7 +1,9 @@
 import { once } from 'node:events'
+import { DateTime } from 'luxon'
+import db from '@adonisjs/lucid/services/db'
 import { createServer } from 'node:http'
 import type { Disk } from '@adonisjs/drive'
-import type drive from '@adonisjs/drive/services/main'
+import drive from '@adonisjs/drive/services/main'
 import { library } from '#tests/helpers/image_quota'
 import { getActiveTest } from '@japa/runner'
 import env from '#start/env'
@@ -16,10 +18,30 @@ export function useR2ImageSigning() {
 
 export async function setupImageDraft(disk: ReturnType<typeof drive.fake>) {
   const owner = await library()
-  const { id, hash } = await owner.createImageDraft()
+  const { id, hash, bytes } = await owner.createImageDraft()
   const image = await owner.user.related('zineAssets').query().where('sha256', hash).firstOrFail()
   disk.assertExists(image.storageKey)
-  return { owner, id, hash, storageKey: image.storageKey }
+  return { owner, id, hash, bytes, storageKey: image.storageKey }
+}
+
+// Model a completed file migration. Uploads and the account meter still use the shared record.
+export async function setupOwnedImage(owner: Awaited<ReturnType<typeof library>>) {
+  const { id, hash, bytes } = await owner.createImageDraft()
+  const storageKey = `zine-assets/${owner.user.id}/owned-${id}.png`
+  await drive.use().put(storageKey, TINY_PNG_BYTES)
+  await db.table('zine_asset_files').insert({
+    user_id: owner.user.id,
+    zine_id: id,
+    sha256: hash,
+    storage_key: storageKey,
+    created_at: DateTime.now().toSQL(),
+  })
+  await owner.user
+    .related('zines')
+    .query()
+    .where('id', id)
+    .update({ ownedImagesAt: DateTime.now().toSQL() })
+  return { id, hash, bytes, storageKey }
 }
 
 // A separate origin exercises browser CORS, including redirects after expiration.

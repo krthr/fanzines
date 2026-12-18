@@ -1,21 +1,232 @@
 import { mock } from 'node:test'
+import { DateTime } from 'luxon'
 import { test } from '@japa/runner'
 import testUtils from '@adonisjs/core/services/test_utils'
 import { urlFor } from '@adonisjs/core/services/url_builder'
 import drive from '@adonisjs/drive/services/main'
 import limiter from '@adonisjs/limiter/services/main'
+import Role from '#models/role'
 import { extractInertiaPageFromHtml } from '#tests/helpers/entitlement_fixtures'
 import type { Data } from '../../.adonisjs/client/data.js'
 import { setupPublishedZine, TINY_PNG_BYTES } from '#tests/helpers/zine_fixtures'
 import { ZinePublicationStatus } from '#values/zine_publication_status'
-import { setupImageDraft, useR2ImageSigning } from '#tests/helpers/r2_images'
-import { library } from '#tests/helpers/image_quota'
+import { setupImageDraft, setupOwnedImage, useR2ImageSigning } from '#tests/helpers/r2_images'
+import { library, status as responseStatus } from '#tests/helpers/image_quota'
 
 const origin = `http://${process.env.HOST}:${process.env.PORT}`
 
 test.group('Zine images', (group) => {
   group.each.setup(() => testUtils.db().truncate())
   group.each.setup(() => () => limiter.clear(['memory']))
+
+  test('only authorized viewers can renew an independent image after the reader link is disabled', async ({
+    assert,
+  }) => {
+    using disk = drive.fake('fs')
+    const { owner } = await setupImageDraft(disk)
+    const { id, hash, storageKey } = await setupOwnedImage(owner)
+    const published = await owner.publish(id)
+    const {
+      data: { publicId },
+    } = (await published.json()) as { data: Data.ZinePublication }
+    assert.equal(await responseStatus(owner.unpublish(id)), 200)
+    const other = await library('other@example.com')
+    await setupOwnedImage(other)
+    const moderator = await library('moderator@example.com')
+    await moderator.user.assignRole(await Role.ensureAdmin())
+    const imagePath = urlFor('published_zine_assets.show', { publicId, sha256: hash })
+    useR2ImageSigning()
+    assert.equal(await responseStatus(other.readImage(id, hash)), 404)
+    assert.equal(
+      await responseStatus(
+        other.request(urlFor('admin_zine_assets.show', { zine_id: id, sha256: hash }), 'GET')
+      ),
+      403
+    )
+    assert.equal(await responseStatus(other.request(imagePath, 'GET')), 404)
+    const denied = await fetch(origin + imagePath, { redirect: 'manual' })
+    assert.equal(denied.status, 404)
+    assert.isNull(denied.headers.get('location'))
+    const renewed = await moderator.request(imagePath, 'GET')
+    assert.equal(renewed.status, 302)
+    assert.equal(new URL(renewed.headers.get('location')!).pathname, '/test-images/' + storageKey)
+    const page = await owner.readPage(urlFor('published_zines.show', { publicId }))
+    const { props } = extractInertiaPageFromHtml<{
+      publication: Data.ZinePublication.Variants['forReader']
+    }>(await page.text())
+    assert.equal(
+      new URL(props.publication.signedAssetUrls[hash]).pathname,
+      '/test-images/' + storageKey
+    )
+  })
+
+  test('a missing owned file never falls back to a matching sibling or shared original', async ({
+    assert,
+  }) => {
+    using disk = drive.fake('fs')
+    const { owner, hash } = await setupImageDraft(disk)
+    const sibling = await setupOwnedImage(owner)
+    const { id } = await owner.createImageDraft()
+    const published = await owner.publish(id)
+    const {
+      data: { publicId },
+    } = (await published.json()) as { data: Data.ZinePublication }
+    // The fanzine has switched to independent storage, but its file record is missing.
+    await owner.user
+      .related('zines')
+      .query()
+      .where('id', id)
+      .update({ ownedImagesAt: DateTime.now().toSQL() })
+    const readerUrl = origin + urlFor('published_zine_assets.show', { publicId, sha256: hash })
+    assert.equal(await responseStatus(owner.readImage(id, hash)), 404)
+    assert.equal(await responseStatus(fetch(readerUrl)), 404)
+    await disk.delete(sibling.storageKey)
+    assert.equal(await responseStatus(owner.readImage(sibling.id, hash)), 404)
+    useR2ImageSigning()
+    const reader = await fetch(origin + urlFor('published_zines.show', { publicId }))
+    const { props } = extractInertiaPageFromHtml<{
+      publication: Data.ZinePublication.Variants['forReader']
+    }>(await reader.text())
+    assert.notProperty(props.publication.signedAssetUrls, hash)
+    const renewed = await fetch(readerUrl, { redirect: 'manual' })
+    assert.equal(renewed.status, 404)
+    assert.isNull(renewed.headers.get('location'))
+  })
+
+  test('the original {surface} URL requires a fresh access check')
+    .with([{ surface: 'editor' }, { surface: 'library cover' }, { surface: 'reader' }])
+    .run(async ({ assert }, { surface }) => {
+      using disk = drive.fake('fs')
+      const { owner, hash } = await setupImageDraft(disk)
+      const cover = new Blob([TINY_PNG_BYTES], { type: 'image/png' })
+      const saved = await owner.save(hash, undefined, 1, undefined, cover)
+      const {
+        data: { id, coverUrl },
+      } = (await saved.json()) as { data: Data.Zine.Variants['forSaveResult'] }
+      const published = await owner.publish(id)
+      const {
+        data: { publicId },
+      } = (await published.json()) as { data: Data.ZinePublication }
+      const image = await (surface === 'reader'
+        ? fetch(origin + urlFor('published_zine_assets.show', { publicId, sha256: hash }))
+        : surface === 'library cover'
+          ? owner.request(coverUrl!, 'GET')
+          : owner.readImage(id, hash))
+      assert.equal(image.status, 200)
+      assert.include(image.headers.get('cache-control') ?? '', 'no-store')
+    })
+
+  test('an owned fanzine cannot attach an image that only another fanzine has', async ({
+    assert,
+  }) => {
+    using disk = drive.fake('fs')
+    const { owner } = await setupImageDraft(disk)
+    const { id, hash } = await setupOwnedImage(owner)
+    const uploaded = await owner.upload('jpeg')
+    const { data: image } = (await uploaded.json()) as { data: Data.ZineAsset }
+    const sibling = await owner.save(image.sha256)
+    assert.equal(sibling.status, 200)
+    const update = await owner.save(image.sha256, id)
+    assert.equal(update.status, 422)
+    const error = (await update.json()) as { message: string }
+    assert.include(error.message, 'Una imagen no está disponible para este fanzine.')
+    const original = await owner.readImage(id, hash)
+    assert.deepEqual(Buffer.from(await original.arrayBuffer()), TINY_PNG_BYTES)
+    assert.equal(await responseStatus(owner.readImage(id, image.sha256)), 404)
+  })
+
+  test('a legacy asset entry left outside the published pages grants no reader access', async ({
+    assert,
+  }) => {
+    using disk = drive.fake('fs')
+    const { owner, id, hash } = await setupImageDraft(disk)
+    await owner.publish(id)
+    const snapshot = await owner.user
+      .related('zinePublications')
+      .query()
+      .where('zineId', id)
+      .firstOrFail()
+    const { publicId } = snapshot
+    // Simulate an asset left in the saved index after its last placement disappeared.
+    const document = structuredClone(snapshot.document)
+    document.pages[0].elements = []
+    await snapshot.merge({ document }).save()
+    useR2ImageSigning()
+    const reader = await fetch(origin + urlFor('published_zines.show', { publicId }))
+    const { props } = extractInertiaPageFromHtml<{
+      publication: Data.ZinePublication.Variants['forReader']
+    }>(await reader.text())
+    assert.notProperty(props.publication.signedAssetUrls, hash)
+    assert.notProperty(props.publication.assetUrls, hash)
+    const image = await fetch(
+      origin + urlFor('published_zine_assets.show', { publicId, sha256: hash }),
+      { redirect: 'manual' }
+    )
+    assert.equal(image.status, 404)
+    assert.isNull(image.headers.get('location'))
+  })
+
+  test('serves and renews only the owned original for the {surface}')
+    .with([{ surface: 'editor' }, { surface: 'admin preview' }, { surface: 'reader' }])
+    .run(async ({ assert }, { surface }) => {
+      using disk = drive.fake('fs')
+      const { owner, storageKey: sharedKey } = await setupImageDraft(disk)
+      const { id, hash, storageKey } = await setupOwnedImage(owner)
+      // Only the independent file is available. The shared record still exists.
+      await disk.delete(sharedKey)
+      const published = await owner.publish(id)
+      const {
+        data: { publicId },
+      } = (await published.json()) as { data: Data.ZinePublication }
+      const admin = await library('admin@example.com')
+      await admin.user.assignRole(await Role.ensureAdmin())
+      const path = {
+        'editor': urlFor('zine_draft_assets.show', { zine_id: id, sha256: hash }),
+        'admin preview': urlFor('admin_zine_assets.show', { zine_id: id, sha256: hash }),
+        'reader': urlFor('published_zine_assets.show', { publicId, sha256: hash }),
+      }[surface]!
+      const read = () =>
+        surface === 'reader'
+          ? fetch(origin + path, { redirect: 'manual' })
+          : (surface === 'editor' ? owner : admin).request(path, 'GET')
+      const original = await read()
+      assert.equal(original.status, 200)
+      assert.deepEqual(Buffer.from(await original.arrayBuffer()), TINY_PNG_BYTES)
+      useR2ImageSigning()
+      const renewed = await read()
+      assert.equal(renewed.status, 302)
+      const signed = new URL(renewed.headers.get('location')!)
+      assert.equal(signed.pathname, '/test-images/' + storageKey)
+      assert.equal(signed.searchParams.get('X-Amz-Expires'), '60')
+    })
+
+  test('signs the correct original in a mixed library without changing image usage', async ({
+    assert,
+  }) => {
+    using disk = drive.fake('fs')
+    const shared = await setupImageDraft(disk)
+    const { owner, hash } = shared
+    const before = await owner.quota()
+    const owned = await setupOwnedImage(owner)
+    const sibling = await setupOwnedImage(owner)
+    const other = await library('another@example.com')
+    const foreign = await setupOwnedImage(other)
+    useR2ImageSigning()
+
+    const signedPath = async (viewer: typeof owner, id: number) => {
+      const page = await viewer.readPage(urlFor('zines.edit', { id }))
+      const { props } = extractInertiaPageFromHtml<{ zine: Data.Zine.Variants['forEditor'] }>(
+        await page.text()
+      )
+      return new URL(props.zine.signedAssetUrls[hash]).pathname
+    }
+    assert.equal(await signedPath(owner, shared.id), '/test-images/' + shared.storageKey)
+    assert.equal(await signedPath(owner, owned.id), '/test-images/' + owned.storageKey)
+    assert.equal(await signedPath(owner, sibling.id), '/test-images/' + sibling.storageKey)
+    assert.equal(await signedPath(other, foreign.id), '/test-images/' + foreign.storageKey)
+    const after = await owner.quota()
+    assert.deepEqual(after.usedBytes, before.usedBytes)
+  })
 
   test('preloads the first cover image in the initial {surface} HTML on {storage}')
     .with([

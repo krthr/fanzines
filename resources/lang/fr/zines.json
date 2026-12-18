@@ -169,6 +169,7 @@
     "saveTitle": "Impossible d'enregistrer",
     "saveFailed": "Impossible d'enregistrer votre brouillon pour le moment.",
     "handoffFailed": "Impossible de préparer votre brouillon avant la connexion.",
+    "missingImage": "Une image est indisponible pour ce fanzine. Vos modifications n’ont pas été enregistrées.",
     "uploadFailed": "Impossible d'envoyer l'image.",
     "maxZinesReached": "Vous avez atteint la limite de {max} fanzines enregistrés.",
     "storageQuotaExceeded": "Vous avez atteint votre limite de stockage cloud."

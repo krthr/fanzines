@@ -7,16 +7,10 @@ export default class AdminZineAssetsController {
   async show({ params, response }: HttpContext) {
     // Global preview is gated by admin.access. Only serve assets of this draft's owner.
     const zine = await Zine.findOrFail(params.zine_id)
-    if (!zine.referencesAsset(params.sha256)) {
-      return response.status(404)
-    }
-
-    const asset = await ZineAsset.query()
-      .where('userId', zine.userId)
-      .where('sha256', params.sha256)
-      .firstOrFail()
+    const asset = await ZineAsset.referencedFile(zine, params.sha256)
+    if (!asset) return response.status(404)
 
     response.header('X-Robots-Tag', 'noindex, nofollow')
-    return new ZineImage(asset.storageKey, asset.mimeType).serveAsset(response, 'private, no-store')
+    return new ZineImage(asset.storageKey, asset.mimeType).serveAsset(response)
   }
 }

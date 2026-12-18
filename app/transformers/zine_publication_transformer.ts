@@ -1,4 +1,5 @@
 import ZineImage from '#fanzine/zine_image'
+import FanzineDocument from '#fanzine/fanzine_document'
 import RequestLocale from '#http/request_locale'
 import { urlFor } from '@adonisjs/core/services/url_builder'
 import { inject } from '@adonisjs/core'
@@ -66,7 +67,7 @@ export default class ZinePublicationTransformer extends BaseTransformer<ZinePubl
     const { baseUrl, shareUrl, coverUrl, ogImageUrl } = this.#sharedUrls()
     const publicId = this.resource.publicId
     const assetUrls = Object.fromEntries(
-      Object.keys(this.resource.document?.assets ?? {}).map((sha256) => [
+      FanzineDocument.storedAssetIds(this.resource.document).map((sha256) => [
         sha256,
         urlFor('published_zine_assets.show', { publicId, sha256 }),
       ])

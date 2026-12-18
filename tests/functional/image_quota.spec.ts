@@ -3,7 +3,7 @@ import { useFakePostHog } from '#tests/helpers/fake_posthog'
 import { DateTime } from 'luxon'
 import ace from '@adonisjs/core/services/ace'
 import PruneZineAssets from '#commands/prune_zine_assets'
-import { test } from '@japa/runner'
+import { test, timeTravel } from '@japa/runner'
 import { urlFor } from '@adonisjs/core/services/url_builder'
 import testUtils from '@adonisjs/core/services/test_utils'
 import drive from '@adonisjs/drive/services/main'
@@ -19,6 +19,7 @@ import {
 } from '#tests/helpers/entitlement_fixtures'
 import { TINY_PNG_BYTES } from '#tests/helpers/zine_fixtures'
 import { library, status } from '#tests/helpers/image_quota'
+import { setupImageDraft, setupOwnedImage, useR2ImageSigning } from '#tests/helpers/r2_images'
 import type { Data } from '../../.adonisjs/client/data.js'
 
 const origin = `http://${process.env.HOST}:${process.env.PORT}`
@@ -26,9 +27,90 @@ const origin = `http://${process.env.HOST}:${process.env.PORT}`
 test.group('Image quota recovery', (group) => {
   group.each.setup(() => testUtils.db().truncate())
   group.each.setup(() => () => limiter.clear(['memory']))
+
   group.setup(() => {
     ace.ui.switchMode('raw')
     return () => ace.ui.switchMode('normal')
+  })
+
+  test('a live upload still saves after deleting the matching fanzine and pruning immediately', async ({
+    assert,
+  }) => {
+    using disk = drive.fake('fs')
+    const { owner, id, hash, bytes } = await setupImageDraft(disk)
+    const editor = string.uuid()
+    assert.equal(await status(owner.upload('png', editor)), 200)
+    assert.equal(await status(owner.destroy(id)), 302)
+    timeTravel(new Date(Date.now() + 60_000))
+    const preview = await ace.create(PruneZineAssets, ['--grace-hours=0', '--dry-run', '--json'])
+    await preview.exec()
+    preview.assertSucceeded()
+    preview.assertLog(
+      JSON.stringify({
+        dryRun: true,
+        graceHours: 0,
+        orphanCount: 0,
+        deletedCount: 0,
+        reclaimedBytes: 0,
+        failedCount: 0,
+      })
+    )
+    const prune = await ace.create(PruneZineAssets, ['--grace-hours=0', '--json'])
+    await prune.exec()
+    prune.assertSucceeded()
+    const quota = await owner.quota()
+    assert.equal(quota.pending?.raw, bytes)
+    const retry = await owner.save(hash, undefined, 1, editor)
+    assert.equal(retry.status, 200)
+    const { data: saved } = (await retry.json()) as { data: { id: number } }
+    const image = await owner.readImage(saved.id, hash)
+    assert.deepEqual(Buffer.from(await image.arrayBuffer()), TINY_PNG_BYTES)
+  })
+
+  test('pruning a deleted independent file leaves each matching original readable at its own link', async ({
+    assert,
+  }) => {
+    using disk = drive.fake('fs')
+    const shared = await setupImageDraft(disk)
+    const { owner, hash } = shared
+    const deleted = await setupOwnedImage(owner)
+    const sibling = await setupOwnedImage(owner)
+    const other = await library('other@example.com')
+    const foreign = await setupOwnedImage(other)
+    const published = await owner.publish(sibling.id)
+    const {
+      data: { publicId },
+    } = (await published.json()) as { data: Data.ZinePublication }
+    const link = urlFor('published_zine_assets.show', { publicId, sha256: hash })
+    assert.equal(await status(owner.save(undefined, sibling.id)), 200)
+    assert.equal(await status(owner.destroy(deleted.id)), 302)
+    timeTravel(new Date(Date.now() + 70 * 60_000))
+    const prune = await ace.create(PruneZineAssets, ['--grace-hours=1', '--json'])
+    await prune.exec()
+    prune.assertSucceeded()
+    disk.assertMissing(deleted.storageKey)
+    assert.equal(await status(owner.readImage(deleted.id, hash)), 404)
+    assert.equal(await status(owner.readImage(sibling.id, hash)), 404)
+    const reader = await fetch(origin + link)
+    assert.deepEqual(Buffer.from(await reader.arrayBuffer()), TINY_PNG_BYTES)
+    assert.equal(await status(owner.readImage(shared.id, hash)), 200)
+    assert.equal(await status(other.readImage(foreign.id, hash)), 200)
+    useR2ImageSigning()
+    const publication = await fetch(origin + link, { redirect: 'manual' })
+    assert.equal(
+      new URL(publication.headers.get('location')!).pathname,
+      '/test-images/' + sibling.storageKey
+    )
+    const legacy = await owner.readImage(shared.id, hash)
+    assert.equal(
+      new URL(legacy.headers.get('location')!).pathname,
+      '/test-images/' + shared.storageKey
+    )
+    const independent = await other.readImage(foreign.id, hash)
+    assert.equal(
+      new URL(independent.headers.get('location')!).pathname,
+      '/test-images/' + foreign.storageKey
+    )
   })
 
   test('only the final project frees shared images, independently of other owners', async ({

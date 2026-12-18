@@ -169,6 +169,7 @@
     "saveTitle": "Não foi possível salvar",
     "saveFailed": "Não foi possível salvar seu rascunho agora. Tente novamente.",
     "handoffFailed": "Não foi possível preparar seu rascunho antes do login.",
+    "missingImage": "Uma imagem não está disponível para este fanzine. Suas alterações não foram salvas.",
     "uploadFailed": "Não foi possível enviar a imagem.",
     "maxZinesReached": "Você atingiu o limite de {max} fanzines salvos.",
     "storageQuotaExceeded": "Você atingiu seu limite de armazenamento de imagens na nuvem."

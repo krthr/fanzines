@@ -6,10 +6,9 @@ import type { BelongsTo } from '@adonisjs/lucid/types/relations'
 import { ZineAssetSchema } from '#database/schema'
 import User from '#models/user'
 import type Zine from '#models/zine'
-import type ZinePublication from '#models/zine_publication'
+import ZinePublication from '#models/zine_publication'
 import ZineImage from '#fanzine/zine_image'
-import type { ZineDocumentV1 } from '../../types/fanzine.js'
-import type FanzineDocument from '#fanzine/fanzine_document'
+import FanzineDocument from '#fanzine/fanzine_document'
 import ZineQuotaExceededException from '#exceptions/zine_quota_exceeded_exception'
 
 // UNION counts a draft and its retained snapshot as one project, even after unpublishing.
@@ -19,6 +18,26 @@ const PROJECT_IMAGES = `
   UNION
   SELECT p.zine_id, image.key AS sha256
   FROM zine_publications p, json_each(p.document, '$.assets') image WHERE p.user_id = ?
+`
+
+// Maintenance spans all owners. The shared asset still carries the charge and upload
+// reservations. Its individual files live only as long as their own fanzine needs them.
+const UNUSED_FILES = `
+  SELECT f.id, f.storage_key, a.bytes
+  FROM zine_asset_files f
+  JOIN zine_assets a ON a.user_id = f.user_id AND a.sha256 = f.sha256
+  WHERE f.created_at < :cutoff AND (a.released_at IS NULL OR a.released_at < :cutoff)
+    AND NOT EXISTS (
+      SELECT 1 FROM zine_asset_reservations r WHERE r.asset_id = a.id AND r.created_at >= :reservationCutoff
+    )
+    AND NOT EXISTS (
+      SELECT 1 FROM zines z, json_each(z.document, '$.assets') image
+      WHERE z.id = f.zine_id AND z.user_id = f.user_id AND image.key = f.sha256
+    )
+    AND NOT EXISTS (
+      SELECT 1 FROM zine_publications p, json_each(p.document, '$.assets') image
+      WHERE p.zine_id = f.zine_id AND p.user_id = f.user_id AND image.key = f.sha256
+    )
 `
 
 export default class ZineAsset extends ZineAssetSchema {
@@ -36,18 +55,42 @@ export default class ZineAsset extends ZineAssetSchema {
   @belongsTo(() => User)
   declare user: BelongsTo<typeof User>
 
-  // The caller has authorized this draft or published snapshot. Only sign its owner's images.
+  // The caller authorizes the draft or snapshot. A missing owned file must never
+  // resolve to the account original, even if a sibling has the same image.
+  static #filesFor(source: Zine | ZinePublication, client?: TransactionClientContract) {
+    const zineId = source instanceof ZinePublication ? source.zineId : source.id
+    return ZineAsset.query({ client })
+      .join('zines as z', 'z.user_id', 'zine_assets.user_id')
+      .leftJoin('zine_asset_files as f', (join) => {
+        join
+          .on('f.zine_id', 'z.id')
+          .on('f.user_id', 'zine_assets.user_id')
+          .on('f.sha256', 'zine_assets.sha256')
+      })
+      .where('z.id', zineId)
+      .where('zine_assets.user_id', source.userId)
+      .where((scope) => scope.whereNull('z.owned_images_at').orWhereNotNull('f.id'))
+      .select('zine_assets.sha256', 'zine_assets.mime_type')
+      .select(
+        (client ?? db).raw(
+          'CASE WHEN z.owned_images_at IS NULL THEN zine_assets.storage_key ELSE f.storage_key END AS storage_key'
+        )
+      )
+  }
+
+  static async referencedFile(source: Zine | ZinePublication, sha256: string) {
+    if (!source.referencesAsset(sha256)) return null
+    return ZineAsset.#filesFor(source).where('zine_assets.sha256', sha256).first()
+  }
+
   static async signedUrlsFor(source: Zine | ZinePublication) {
     const urls: Record<string, string> = {}
     if (!ZineImage.usesR2) return urls
 
-    const hashes = Object.keys(source.document?.assets ?? {})
+    const hashes = FanzineDocument.storedAssetIds(source.document)
     if (!hashes.length) return urls
 
-    const assets = await ZineAsset.query()
-      .select('sha256', 'storageKey', 'mimeType')
-      .where('userId', source.userId)
-      .whereIn('sha256', hashes)
+    const assets = await ZineAsset.#filesFor(source).whereIn('zine_assets.sha256', hashes)
     await Promise.all(
       assets.map(async (asset) => {
         const url = await new ZineImage(asset.storageKey, asset.mimeType).signedUrl()
@@ -168,17 +211,25 @@ export default class ZineAsset extends ZineAssetSchema {
     user: User,
     document: FanzineDocument,
     client: TransactionClientContract,
+    missingImageMessage: string,
     editor?: string,
-    previous?: ZineDocumentV1
+    previous?: Zine
   ) {
     const hashes = [...document.referencedAssetIds()]
-    const assets = hashes.length
-      ? await ZineAsset.query({ client }).where('userId', user.id).whereIn('sha256', hashes)
-      : []
-    const verified = document.withVerifiedAssets(assets)
+    const query = previous
+      ? ZineAsset.#filesFor(previous, client).select(
+          'zine_assets.id',
+          'zine_assets.bytes',
+          'zine_assets.natural_width',
+          'zine_assets.natural_height',
+          'zine_assets.released_at'
+        )
+      : ZineAsset.query({ client }).where('userId', user.id)
+    const assets = hashes.length ? await query.whereIn('zine_assets.sha256', hashes) : []
+    const verified = document.withVerifiedAssets(assets, missingImageMessage)
     // An unrelated legacy rename must not claim a pending duplicate in another draft.
     const claimed = assets.filter(
-      (asset) => editor || !Object.hasOwn(previous?.assets ?? {}, asset.sha256)
+      (asset) => editor || !Object.hasOwn(previous?.document.assets ?? {}, asset.sha256)
     )
     if (claimed.length) {
       await client
@@ -203,7 +254,7 @@ export default class ZineAsset extends ZineAssetSchema {
     return { verified, reactivated: released.length > 0 }
   }
 
-  static async summarizeOrphansBefore(cutoff: DateTime) {
+  static async summarizeOrphansBefore(cutoff: DateTime, reservationCutoff: DateTime) {
     // Maintenance spans all users. Match both the owner and the hash in either kind of document.
     const [row] = await db.rawQuery(
       `WITH referenced AS MATERIALIZED (
@@ -211,13 +262,52 @@ export default class ZineAsset extends ZineAssetSchema {
         UNION
         SELECT p.user_id, image.key FROM zine_publications p, json_each(p.document, '$.assets') image
       )
-      SELECT COUNT(*) + (SELECT COUNT(*) FROM zine_asset_deletions) AS total_count,
-        COALESCE(SUM(a.bytes), 0) + (SELECT COALESCE(SUM(bytes), 0) FROM zine_asset_deletions) AS total_bytes
-      FROM zine_assets a LEFT JOIN referenced r ON r.user_id = a.user_id AND r.sha256 = a.sha256
-      WHERE COALESCE(a.released_at, a.created_at) < ? AND r.sha256 IS NULL`,
-      [cutoff.toSQL()!]
+      SELECT COUNT(*) AS total_count, COALESCE(SUM(bytes), 0) AS total_bytes FROM (
+        SELECT bytes FROM zine_asset_deletions
+        UNION ALL SELECT bytes FROM (${UNUSED_FILES})
+        UNION ALL
+        SELECT a.bytes
+        FROM zine_assets a LEFT JOIN referenced r ON r.user_id = a.user_id AND r.sha256 = a.sha256
+        WHERE COALESCE(a.released_at, a.created_at) < :cutoff AND r.sha256 IS NULL
+          AND NOT EXISTS (
+            SELECT 1 FROM zine_asset_reservations r WHERE r.asset_id = a.id AND r.created_at >= :reservationCutoff
+          )
+          AND NOT EXISTS (
+            SELECT 1 FROM zine_asset_files f
+            WHERE f.user_id = a.user_id AND f.sha256 = a.sha256 AND f.created_at >= :cutoff
+          )
+      )`,
+      { cutoff: cutoff.toSQL()!, reservationCutoff: reservationCutoff.toSQL()! }
     )
     return { count: Number(row.total_count), totalBytes: Number(row.total_bytes) }
+  }
+
+  static async pruneOwnedFiles(cutoff: DateTime, reservationCutoff: DateTime, limit: number) {
+    let afterId = 0
+    while (true) {
+      // Global maintenance. Hold the SQLite write lock across the reference check,
+      // queue insert and removal so a concurrent save cannot lose a referenced file.
+      const lastId = await ZineAsset.writeTransaction(async (trx) => {
+        const files: { id: number; storage_key: string; bytes: number }[] = await trx.rawQuery(
+          `${UNUSED_FILES} AND f.id > :afterId ORDER BY f.id LIMIT :limit`,
+          { cutoff: cutoff.toSQL()!, reservationCutoff: reservationCutoff.toSQL()!, afterId, limit }
+        )
+        if (!files.length) return null
+        await trx
+          .table('zine_asset_deletions')
+          .multiInsert(files.map(({ storage_key, bytes }) => ({ storage_key, bytes })))
+        await trx
+          .from('zine_asset_files')
+          .whereIn(
+            'id',
+            files.map((file) => file.id)
+          )
+          .delete()
+        return files.at(-1)!.id
+      })
+      if (!lastId) return
+      afterId = lastId
+    }
   }
 
   static async pruneBatch(cutoff: DateTime, afterId: number, limit: number) {
@@ -248,6 +338,11 @@ export default class ZineAsset extends ZineAssetSchema {
         )
         DELETE FROM zine_assets
         WHERE id IN candidates AND COALESCE(released_at, created_at) < ?
+          AND NOT EXISTS (SELECT 1 FROM zine_asset_reservations WHERE asset_id = zine_assets.id)
+          AND NOT EXISTS (
+            SELECT 1 FROM zine_asset_files f
+            WHERE f.user_id = zine_assets.user_id AND f.sha256 = zine_assets.sha256
+          )
           AND (user_id, sha256) NOT IN referenced
         RETURNING storage_key, bytes`,
         [JSON.stringify(ids), cutoff.toSQL()!]
@@ -260,7 +355,7 @@ export default class ZineAsset extends ZineAssetSchema {
   }
 
   static async expireReservationsBefore(cutoff: DateTime) {
-    // Abandoned editor reservations expire for all accounts at the same cutoff as uploads.
+    // Abandoned editor reservations expire for all accounts.
     await db.from('zine_asset_reservations').where('created_at', '<', cutoff.toSQL()!).delete()
   }
 

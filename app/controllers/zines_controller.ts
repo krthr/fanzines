@@ -191,6 +191,7 @@ export default class ZinesController {
             user,
             parsed,
             trx,
+            i18n.t('zines.errors.missingImage'),
             payload.uploadSession
           )
           parsed = verified
@@ -314,8 +315,9 @@ export default class ZinesController {
         user,
         parsed,
         trx,
+        activeI18n.t('zines.errors.missingImage'),
         payload.uploadSession,
-        zine.document
+        zine
       )
       parsed = verified
 

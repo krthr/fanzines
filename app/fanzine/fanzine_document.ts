@@ -74,6 +74,22 @@ export default class FanzineDocument {
     return this.assetIds
   }
 
+  // Saved versions can predate today's importer. Grant access only where a placement
+  // and its saved asset entry agree, without revalidating unrelated page settings.
+  static storedAssetIds(document: ZineDocumentV1) {
+    const ids = new Set<string>()
+    for (const page of document.pages) {
+      for (const element of page.elements) {
+        const image =
+          element.type === 'image' ? element : 'fillImage' in element ? element.fillImage : null
+        if (!image) continue
+        const id = ZineDocumentParser.parseAssetRef(image.src)
+        if (id && document.assets?.[id]?.id === id) ids.add(id)
+      }
+    }
+    return [...ids]
+  }
+
   title(): string {
     return this.value.metadata.title
   }
@@ -113,7 +129,8 @@ export default class FanzineDocument {
       bytes: number
       naturalWidth: number | null
       naturalHeight: number | null
-    }>
+    }>,
+    missingImageMessage: string
   ): FanzineDocument {
     const ownedByHash = new Map(ownedAssets.map((asset) => [asset.sha256, asset]))
     const assets: Record<string, ZineAssetRecord> = {}
@@ -121,7 +138,7 @@ export default class FanzineDocument {
     for (const sha256 of this.assetIds) {
       const owned = ownedByHash.get(sha256)
       if (!owned || !ALLOWED_MIME_SET.has(owned.mimeType)) {
-        throw new InvalidZinePayloadException('One or more referenced image assets do not exist')
+        throw new InvalidZinePayloadException(missingImageMessage)
       }
       const mimeType = owned.mimeType as AllowedAssetMimeType
       const fileName = this.value.assets[sha256]?.fileName

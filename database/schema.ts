@@ -153,6 +153,23 @@ export class ZineAssetDeletionSchema extends BaseModel {
   declare storageKey: string
 }
 
+export class ZineAssetFileSchema extends BaseModel {
+  static $columns = ['createdAt', 'id', 'sha256', 'storageKey', 'userId', 'zineId'] as const
+  $columns = ZineAssetFileSchema.$columns
+  @column.dateTime({ autoCreate: true })
+  declare createdAt: DateTime
+  @column({ isPrimary: true })
+  declare id: number
+  @column({ columnName: 'sha256' })
+  declare sha256: string
+  @column()
+  declare storageKey: string
+  @column()
+  declare userId: number
+  @column()
+  declare zineId: number | null
+}
+
 export class ZineAssetReservationSchema extends BaseModel {
   static $columns = ['assetId', 'createdAt', 'editor', 'id'] as const
   $columns = ZineAssetReservationSchema.$columns
@@ -239,7 +256,7 @@ export class ZinePublicationSchema extends BaseModel {
 }
 
 export class ZineSchema extends BaseModel {
-  static $columns = ['coverKey', 'createdAt', 'document', 'elementCount', 'filledPageCount', 'format', 'handoffKey', 'id', 'locale', 'paperSize', 'schemaVersion', 'title', 'updatedAt', 'userId', 'version'] as const
+  static $columns = ['coverKey', 'createdAt', 'document', 'elementCount', 'filledPageCount', 'format', 'handoffKey', 'id', 'locale', 'ownedImagesAt', 'paperSize', 'schemaVersion', 'title', 'updatedAt', 'userId', 'version'] as const
   $columns = ZineSchema.$columns
   @column()
   declare coverKey: string | null
@@ -259,6 +276,8 @@ export class ZineSchema extends BaseModel {
   declare id: number
   @column()
   declare locale: string | null
+  @column.dateTime()
+  declare ownedImagesAt: DateTime | null
   @column()
   declare paperSize: string
   @column()
