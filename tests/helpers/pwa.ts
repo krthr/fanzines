@@ -115,7 +115,7 @@ export async function prepareCloudEditor(ctx: TestContext) {
 
 export async function evictStarter(ctx: TestContext) {
   const page = await prepareEnglishEditor(ctx)
-  await ctx.browserContext.setOffline(true)
+  await disconnectEditor(ctx)
   // Simulate the browser evicting an individual response while the worker remains installed.
   await page.evaluate(async () => {
     const storage = (

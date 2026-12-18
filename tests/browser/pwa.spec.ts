@@ -42,6 +42,33 @@ test.group('Fanzines PWA and offline support', (group) => {
     await fresh.assertInputValue(title, 'Independent copy')
   })
 
+  test('saves a separate cloud copy on explicit {action} after an offline launch')
+    .with([{ action: 'Sign in to save to cloud' }, { action: 'Share' }])
+    .run(async (ctx, { action }) => {
+      using disk = drive.fake('fs')
+      const original = await prepareCloudEditor(ctx)
+      const reconnect = await disconnectEditor(ctx)
+      const fresh = await ctx.visit(ctx.route('editor', [], { qs: { source: 'pwa' } }))
+      const title = fresh.getByTestId('editor-title-input')
+      await title.fill('Independent copy')
+      await fresh.getByRole('button', { name: 'Text', exact: true }).first().click()
+      await fresh.getByLabel('Edit the zine text', { exact: true }).fill('Created offline')
+      await reconnect()
+      await fresh.getByTestId('editor-file-menu').click()
+      await fresh.getByRole('menuitem', { name: action, exact: true }).click()
+      await fresh.assertPathMatches(/^\/en\/zines\/\d+\/edit$/)
+      ctx.assert.notEqual(fresh.url(), original.url())
+      if (action === 'Share') {
+        await fresh.assertVisible(
+          fresh.getByRole('dialog', { name: 'Share digital fanzine', exact: true })
+        )
+      }
+      await fresh.reload()
+      await fresh.assertInputValue(title, 'Independent copy')
+      await original.reload()
+      await original.assertInputValue(original.getByTestId('editor-title-input'), 'Private cover')
+    })
+
   test('reopens an edited offline starter with its photos in another fresh tab', async (ctx) => {
     await prepareEnglishEditor(ctx)
     await disconnectEditor(ctx)
@@ -124,7 +151,7 @@ test.group('Fanzines PWA and offline support', (group) => {
 
   test('explains a missing editor in French after the browser evicts all cached files', async (ctx) => {
     const page = await prepareEnglishEditor(ctx)
-    await ctx.browserContext.setOffline(true)
+    await disconnectEditor(ctx)
     await page.evaluate(async () => {
       const { caches } = globalThis as unknown as {
         caches: { keys(): Promise<string[]>; delete(name: string): Promise<boolean> }
