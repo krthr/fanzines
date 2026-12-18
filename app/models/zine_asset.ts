@@ -25,21 +25,31 @@ const PROJECT_IMAGES = `
 // reservations. Its individual files live only as long as their own fanzine needs them.
 const UNUSED_FILES = `
   SELECT f.id, f.storage_key, a.bytes
-  FROM zine_asset_files f
+  FROM files f
   JOIN zine_assets a ON a.user_id = f.user_id AND a.sha256 = f.sha256
-  WHERE COALESCE(f.updated_at, f.created_at) < :cutoff
+  LEFT JOIN referenced r ON r.user_id = f.user_id AND r.zine_id = f.zine_id AND r.sha256 = f.sha256
+  WHERE r.zine_id IS NULL AND COALESCE(f.updated_at, f.created_at) < :cutoff
     AND (a.released_at IS NULL OR a.released_at < :cutoff)
     AND NOT EXISTS (
-      SELECT 1 FROM zine_asset_reservations r WHERE r.asset_id = a.id AND r.created_at >= :reservationCutoff
+      SELECT 1 FROM zine_asset_reservations
+      WHERE asset_id = a.id AND created_at >= :reservationCutoff
     )
-    AND NOT EXISTS (
-      SELECT 1 FROM zines z, json_each(z.document, '$.assets') image
-      WHERE z.id = f.zine_id AND z.user_id = f.user_id AND image.key = f.sha256
-    )
-    AND NOT EXISTS (
-      SELECT 1 FROM zine_publications p, json_each(p.document, '$.assets') image
-      WHERE p.zine_id = f.zine_id AND p.user_id = f.user_id AND image.key = f.sha256
-    )
+`
+
+// Read each document once per batch, even when hundreds of its files are candidates.
+const UNUSED_FILE_BATCH = `
+  WITH files AS MATERIALIZED (
+    SELECT * FROM zine_asset_files WHERE id IN (SELECT value FROM json_each(:ids))
+  ), referenced AS MATERIALIZED (
+    SELECT z.user_id, z.id AS zine_id, image.key AS sha256
+    FROM zines z, json_each(z.document, '$.assets') image
+    WHERE z.id IN (SELECT zine_id FROM files)
+    UNION ALL
+    SELECT p.user_id, p.zine_id, image.key
+    FROM zine_publications p, json_each(p.document, '$.assets') image
+    WHERE p.zine_id IN (SELECT zine_id FROM files)
+  )
+  ${UNUSED_FILES}
 `
 
 export default class ZineAsset extends ZineAssetSchema {
@@ -271,10 +281,10 @@ export default class ZineAsset extends ZineAssetSchema {
   static async summarizeOrphansBefore(cutoffs: ImagePruningCutoffs) {
     // Maintenance spans all users. Match both the owner and the hash in either kind of document.
     const [row] = await db.rawQuery(
-      `WITH referenced AS MATERIALIZED (
-        SELECT z.user_id, image.key AS sha256 FROM zines z, json_each(z.document, '$.assets') image
-        UNION
-        SELECT p.user_id, image.key FROM zine_publications p, json_each(p.document, '$.assets') image
+      `WITH files AS (SELECT * FROM zine_asset_files), referenced AS MATERIALIZED (
+        SELECT z.user_id, z.id AS zine_id, image.key AS sha256 FROM zines z, json_each(z.document, '$.assets') image
+        UNION ALL
+        SELECT p.user_id, p.zine_id, image.key FROM zine_publications p, json_each(p.document, '$.assets') image
       )
       SELECT COUNT(*) AS total_count, COALESCE(SUM(bytes), 0) AS total_bytes FROM (
         SELECT bytes FROM zine_asset_deletions
@@ -300,19 +310,27 @@ export default class ZineAsset extends ZineAssetSchema {
   static async pruneOwnedFiles(cutoffs: ImagePruningCutoffs, limit: number) {
     let afterId = 0
     while (true) {
-      // Global maintenance. Find potential orphans outside the SQLite writer lock.
-      const candidates: { id: number }[] = await db.rawQuery(
-        `SELECT id FROM (${UNUSED_FILES} AND f.id > :afterId ORDER BY f.id LIMIT :limit)`,
-        { ...cutoffs, afterId, limit }
-      )
+      // Global maintenance. Bound the reference scan, including batches with no orphans.
+      const candidates = await db
+        .from('zine_asset_files')
+        .select('id')
+        .where('id', '>', afterId)
+        .where('created_at', '<', cutoffs.cutoff)
+        .orderBy('id')
+        .limit(limit)
       if (!candidates.length) return
       afterId = candidates.at(-1)!.id
+      const unused: { id: number }[] = await db.rawQuery(UNUSED_FILE_BATCH, {
+        ...cutoffs,
+        ids: JSON.stringify(candidates.map(({ id }) => id)),
+      })
+      if (!unused.length) continue
 
       // Recheck only this batch under the lock in case an editor restored a file.
       await ZineAsset.writeTransaction(async (trx) => {
         const files: { id: number; storage_key: string; bytes: number }[] = await trx.rawQuery(
-          `${UNUSED_FILES} AND f.id IN (SELECT value FROM json_each(:ids))`,
-          { ...cutoffs, ids: JSON.stringify(candidates.map(({ id }) => id)) }
+          UNUSED_FILE_BATCH,
+          { ...cutoffs, ids: JSON.stringify(unused.map(({ id }) => id)) }
         )
         if (!files.length) return
         await trx

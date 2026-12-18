@@ -8,6 +8,7 @@ import { library } from '#tests/helpers/image_quota'
 import { getActiveTest } from '@japa/runner'
 import env from '#start/env'
 import { TINY_PNG_BYTES } from '#tests/helpers/zine_fixtures'
+import { seedDraftZinesForUser } from '#tests/helpers/entitlement_fixtures'
 
 // Drive's default disk stays on the test filesystem. Enable only the offline R2 signer.
 export function useR2ImageSigning() {
@@ -42,6 +43,32 @@ export async function setupOwnedImage(owner: Awaited<ReturnType<typeof library>>
     .where('id', id)
     .update({ ownedImagesAt: DateTime.now().toSQL() })
   return { id, hash, bytes, storageKey }
+}
+
+// flow-allow flow-design-tests: seed a migrated library spanning the cleanup batch boundary.
+export async function setupOwnedFileBatch() {
+  const owner = await library()
+  const { id, hash } = await owner.createImageDraft()
+  const zines = owner.user.related('zines')
+  const draft = await zines.query().where('id', id).firstOrFail()
+  await seedDraftZinesForUser(owner.user, 99)
+  const old = DateTime.now().minus({ hours: 48 }).toSQL()
+  await zines.query().update({ document: JSON.stringify(draft.document), ownedImagesAt: old })
+  const drafts = await zines.query().select('id')
+  const files = drafts.map((zine) => ({
+    user_id: owner.user.id,
+    zine_id: zine.id,
+    sha256: hash,
+    storage_key: `zine-assets/${owner.user.id}/owned-${zine.id}.png`,
+    created_at: old,
+  }))
+  const orphanKey = `zine-assets/${owner.user.id}/orphan.png`
+  await db
+    .table('zine_asset_files')
+    .multiInsert([...files, { ...files[0], zine_id: null, storage_key: orphanKey }])
+  await drive.use().put(orphanKey, TINY_PNG_BYTES)
+  await drive.use().put(`zine-assets/${owner.user.id}/owned-${id}.png`, TINY_PNG_BYTES)
+  return { owner, hash, id, orphanKey }
 }
 
 // A separate origin exercises browser CORS, including redirects after expiration.
