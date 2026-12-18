@@ -565,7 +565,7 @@ test.group('Cloud autosave recovery', (group) => {
     useFakeDisk()
     const { events, received } = await captureBrowserAnalytics(ctx.browserContext)
     const { page } = await openFailedDraft(ctx)
-    await received('zine_cloud_save_failed')
+    await Promise.all([received('zine_cloud_save_requested'), received('zine_cloud_save_failed')])
     events.length = 0
 
     await page.getByTestId('editor-share-btn').click()
