@@ -64,6 +64,93 @@ test.group('Image quota recovery', (group) => {
     disk.assertExists(storageKey)
   })
 
+  test('republishing restarts the grace period for the image removed from the reader', async ({
+    assert,
+  }) => {
+    using disk = drive.fake('fs')
+    const shared = await setupImageDraft(disk)
+    const { owner } = shared
+    const { id, hash, storageKey } = await setupOwnedImage(owner)
+    const published = await owner.publish(id)
+    const { data } = (await published.json()) as { data: Data.ZinePublication }
+    const path = urlFor('published_zine_assets.show', { publicId: data.publicId, sha256: hash })
+    assert.equal(await status(owner.save(undefined, id)), 200)
+
+    timeTravel('70m')
+    assert.equal(await status(fetch(origin + path)), 200)
+    assert.equal(await status(owner.publish(id)), 200)
+    assert.equal(await status(fetch(origin + path)), 404)
+    const immediate = await ace.create(PruneZineAssets, ['--grace-hours=1', '--json'])
+    await immediate.exec()
+    immediate.assertSucceeded()
+    disk.assertExists(storageKey)
+
+    timeTravel('70m')
+    const later = await ace.create(PruneZineAssets, ['--grace-hours=1', '--json'])
+    await later.exec()
+    later.assertSucceeded()
+    disk.assertMissing(storageKey)
+    disk.assertExists(shared.storageKey)
+  })
+
+  test('a {mode} protects the last independent file and its original until grace expires')
+    .with([
+      { mode: 'dry run', dryRun: true },
+      { mode: 'cleanup', dryRun: false },
+    ])
+    .run(async ({ assert }, { dryRun }) => {
+      using disk = drive.fake('fs')
+      const owner = await library()
+      const first = await setupOwnedImage(owner)
+      const last = await setupOwnedImage(owner)
+      // The upload keeps the original charged while the two fanzines are deleted.
+      assert.equal(await status(owner.upload('png', string.uuid())), 200)
+      assert.equal(await status(owner.destroy(first.id)), 302)
+      timeTravel('1h')
+      assert.equal(await status(owner.destroy(last.id)), 302)
+
+      // Only the last deletion is still within its 24-hour grace period.
+      timeTravel('23.5h')
+      const command = await ace.create(
+        PruneZineAssets,
+        dryRun ? ['--dry-run', '--json'] : ['--json']
+      )
+      await command.exec()
+      command.assertSucceeded()
+      command.assertLog(
+        JSON.stringify({
+          dryRun,
+          graceHours: 24,
+          orphanCount: 1,
+          deletedCount: dryRun ? 0 : 1,
+          reclaimedBytes: first.bytes,
+          failedCount: 0,
+        })
+      )
+      disk.assertExists(last.storageKey)
+      if (dryRun) {
+        disk.assertExists(first.storageKey)
+        return
+      }
+      disk.assertMissing(first.storageKey)
+
+      timeTravel('1h')
+      const expired = await ace.create(PruneZineAssets, ['--json'])
+      await expired.exec()
+      expired.assertSucceeded()
+      expired.assertLog(
+        JSON.stringify({
+          dryRun: false,
+          graceHours: 24,
+          orphanCount: 2,
+          deletedCount: 2,
+          reclaimedBytes: last.bytes * 2,
+          failedCount: 0,
+        })
+      )
+      disk.assertMissing(last.storageKey)
+    })
+
   test('a live reservation keeps an owned file available for a pending save', async ({
     assert,
   }) => {

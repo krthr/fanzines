@@ -23,12 +23,16 @@ const PROJECT_IMAGES = `
 
 // Maintenance spans all owners. The shared asset still carries the charge and upload
 // reservations. Its individual files live only as long as their own fanzine needs them.
+const AGED_FILES = `
+  SELECT * FROM zine_asset_files WHERE COALESCE(updated_at, created_at) < :cutoff
+`
+
 const UNUSED_FILES = `
   SELECT f.id, f.storage_key, a.bytes
   FROM files f
   JOIN zine_assets a ON a.user_id = f.user_id AND a.sha256 = f.sha256
   LEFT JOIN referenced r ON r.user_id = f.user_id AND r.zine_id = f.zine_id AND r.sha256 = f.sha256
-  WHERE r.zine_id IS NULL AND COALESCE(f.updated_at, f.created_at) < :cutoff
+  WHERE r.zine_id IS NULL
     AND (a.released_at IS NULL OR a.released_at < :cutoff)
     AND NOT EXISTS (
       SELECT 1 FROM zine_asset_reservations
@@ -39,7 +43,7 @@ const UNUSED_FILES = `
 // Read each document once per batch, even when hundreds of its files are candidates.
 const UNUSED_FILE_BATCH = `
   WITH files AS MATERIALIZED (
-    SELECT * FROM zine_asset_files WHERE id IN (SELECT value FROM json_each(:ids))
+    ${AGED_FILES} AND id IN (SELECT value FROM json_each(:ids))
   ), referenced AS MATERIALIZED (
     SELECT z.user_id, z.id AS zine_id, image.key AS sha256
     FROM zines z, json_each(z.document, '$.assets') image
@@ -281,7 +285,7 @@ export default class ZineAsset extends ZineAssetSchema {
   static async summarizeOrphansBefore(cutoffs: ImagePruningCutoffs) {
     // Maintenance spans all users. Match both the owner and the hash in either kind of document.
     const [row] = await db.rawQuery(
-      `WITH files AS (SELECT * FROM zine_asset_files), referenced AS MATERIALIZED (
+      `WITH files AS (${AGED_FILES}), referenced AS MATERIALIZED (
         SELECT z.user_id, z.id AS zine_id, image.key AS sha256 FROM zines z, json_each(z.document, '$.assets') image
         UNION ALL
         SELECT p.user_id, p.zine_id, image.key FROM zine_publications p, json_each(p.document, '$.assets') image
@@ -308,18 +312,18 @@ export default class ZineAsset extends ZineAssetSchema {
   }
 
   static async pruneOwnedFiles(cutoffs: ImagePruningCutoffs, limit: number) {
-    let afterId = 0
-    while (true) {
+    let afterId: number | undefined = 0
+    while (afterId !== undefined) {
       // Global maintenance. Bound the reference scan, including batches with no orphans.
       const candidates = await db
         .from('zine_asset_files')
         .select('id')
         .where('id', '>', afterId)
-        .where('created_at', '<', cutoffs.cutoff)
         .orderBy('id')
         .limit(limit)
       if (!candidates.length) return
-      afterId = candidates.at(-1)!.id
+      // Only a full batch can have a successor.
+      afterId = candidates[limit - 1]?.id
       const unused: { id: number }[] = await db.rawQuery(UNUSED_FILE_BATCH, {
         ...cutoffs,
         ids: JSON.stringify(candidates.map(({ id }) => id)),
