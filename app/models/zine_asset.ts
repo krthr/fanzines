@@ -124,6 +124,22 @@ export default class ZineAsset extends ZineAssetSchema {
       .merge(['created_at'])
   }
 
+  static async clearReservations(
+    userId: number,
+    editor: string,
+    client?: TransactionClientContract
+  ) {
+    const query = client
+      ? client.from('zine_asset_reservations')
+      : db.from('zine_asset_reservations')
+    await query
+      .where('editor', editor)
+      .whereIn('asset_id', (subquery) => {
+        subquery.from('zine_assets').select('id').where('user_id', userId)
+      })
+      .delete()
+  }
+
   static async prepareUpload(
     user: User,
     sha256: string,

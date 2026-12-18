@@ -11,7 +11,8 @@ import ZinePublicationTransformer from '#transformers/zine_publication_transform
 export default class ZineTransformer extends BaseTransformer<Zine> {
   constructor(
     resource: Zine,
-    private readonly signedAssetUrls: Record<string, string> = {}
+    private readonly signedAssetUrls: Record<string, string> = {},
+    private readonly created?: boolean
   ) {
     super(resource)
   }
@@ -93,6 +94,7 @@ export default class ZineTransformer extends BaseTransformer<Zine> {
   async forSaveResult({ i18n }: HttpContext) {
     return {
       ...this.pick(this.resource, ['id', 'title', 'version', 'elementCount', 'filledPageCount']),
+      ...(this.created !== undefined ? { created: this.created } : {}),
       coverUrl: this.#coverUrl(),
       hasUnpublishedChanges: this.resource.hasUnpublishedChanges(),
       updatedAt: this.#updatedAt(i18n),

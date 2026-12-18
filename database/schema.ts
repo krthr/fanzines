@@ -239,7 +239,7 @@ export class ZinePublicationSchema extends BaseModel {
 }
 
 export class ZineSchema extends BaseModel {
-  static $columns = ['coverKey', 'createdAt', 'document', 'elementCount', 'filledPageCount', 'format', 'id', 'locale', 'paperSize', 'schemaVersion', 'title', 'updatedAt', 'userId', 'version'] as const
+  static $columns = ['coverKey', 'createdAt', 'document', 'elementCount', 'filledPageCount', 'format', 'handoffKey', 'id', 'locale', 'paperSize', 'schemaVersion', 'title', 'updatedAt', 'userId', 'version'] as const
   $columns = ZineSchema.$columns
   @column()
   declare coverKey: string | null
@@ -253,6 +253,8 @@ export class ZineSchema extends BaseModel {
   declare filledPageCount: number
   @column()
   declare format: string
+  @column()
+  declare handoffKey: string | null
   @column({ isPrimary: true })
   declare id: number
   @column()

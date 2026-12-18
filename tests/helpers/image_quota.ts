@@ -45,9 +45,17 @@ export async function library(email = 'quota@example.com') {
     return uploadBytes(TINY_PNG_BYTES, 'dot.png', 'image/png', editor)
   }
 
-  function save(hash?: string, id?: number, version = 1, editor?: string, cover?: Blob) {
+  function save(
+    hash?: string,
+    id?: number,
+    version = 1,
+    editor?: string,
+    cover?: Blob,
+    handoffKey?: string
+  ) {
     const form = new FormData()
     if (editor) form.append('uploadSession', editor)
+    if (handoffKey && !id) form.append('handoffKey', handoffKey)
     if (cover) form.append('cover', cover, 'cover.png')
     form.append('document', JSON.stringify(createSampleZineDocument({ assetSha256: hash })))
     if (!id) return request(urlFor.post('zines.store').url, 'POST', form)

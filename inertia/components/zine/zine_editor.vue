@@ -87,6 +87,7 @@ const currentUser = computed(() => page.props.user)
 
 const {
   state,
+  documentGeneration,
   hasContent,
   hasDraft,
   currentPageElements,
@@ -113,6 +114,7 @@ const {
   conflictInfo,
   isSaving,
   isStartingHandoff,
+  hasPendingHandoff,
   hydrateCloudZine,
   resetCloudContext,
   setTitle,
@@ -120,6 +122,7 @@ const {
   saveToCloud,
   prepareGuestSignInHandoff,
   consumePendingHandoff,
+  discardPendingHandoff,
 } = useCloudZine()
 const toast = useZineToast()
 const isBlankExportOpen = ref(false)
@@ -417,8 +420,12 @@ const visibleSaveStatus = computed(() => {
   return saveStatus.value
 })
 const hasUnsavedCloudChanges = computed(() => !['idle', 'saved'].includes(visibleSaveStatus.value))
+const hasUnpersistedDraft = computed(
+  () => ready.value && !local.active.value && !isCloudDraft.value && hasDraft.value
+)
 const hasUnsavedChanges = computed(
-  () => local.hasUnsavedLocalChanges.value || hasUnsavedCloudChanges.value
+  () =>
+    local.hasUnsavedLocalChanges.value || hasUnsavedCloudChanges.value || hasUnpersistedDraft.value
 )
 
 const cloudStatusLabel = computed(() => {
@@ -911,15 +918,22 @@ watch(
   () => local.save()
 )
 
-// A confirmed replacement must detach any in-flight cloud creation for the old document.
+// A confirmed replacement must detach any in-flight cloud creation or handoff for the old document.
 watch(
-  () => state.value.elements,
+  documentGeneration,
   () => {
     // Even an empty imported file starts a different undo history.
     forgetDiscardedDraft()
-    if (!local.active.value || isCloudDraft.value) return
+    if (!ready.value || isCloudDraft.value) return
+    if (!local.active.value && !hasPendingHandoff.value) return
+    const wasHandoff = hasPendingHandoff.value
+    const discardHandoff = wasHandoff || !currentUser.value
     resetCloudContext()
-    if (!currentUser.value) void clearPendingCloudDraft()
+    if (discardHandoff) void clearPendingCloudDraft()
+    if (wasHandoff && localStatus.value === 'idle') {
+      local.active.value = true
+      local.save()
+    }
   },
   { flush: 'sync' }
 )
@@ -955,23 +969,33 @@ onMounted(async () => {
     if (disposed) return
     if (hasDraft.value) origin = 'local'
     const action = query.get('draft')
-    const intent =
+    const handoff =
       action || requestedTemplate || query.get('source') === 'pwa-file'
         ? null
-        : await consumePendingHandoff(Boolean(currentUser.value && page.flash?.editorSignIn))
+        : await consumePendingHandoff({
+            editorSignIn: Boolean(currentUser.value && page.flash?.editorSignIn),
+            userId: currentUser.value?.id,
+          })
     if (disposed) return
-    if (intent === 'publish') isShareModalOpen.value = true
     // Finish hydration before observing edits. A sign-in handoff, even one
-    // awaiting a cloud retry, never replaces the account's own local draft.
+    // in flight or awaiting a cloud retry, never replaces the account's own local draft.
     await nextTick()
     if (disposed) return
-    local.active.value = !isCloudDraft.value && !failedSave.value
-    if (intent === 'remix' || intent === 'owner_remix') {
-      origin = intent === 'remix' ? 'remix' : 'local'
+    local.active.value = !isCloudDraft.value && !failedSave.value && !hasPendingHandoff.value
+    if (handoff?.kind === 'remix') {
+      origin = handoff.intent === 'remix' ? 'remix' : 'local'
       local.save()
-      if (intent === 'remix') trackZineEvent('zine_remix_completed')
-    } else if (intent) {
+      if (handoff.intent === 'remix') trackZineEvent('zine_remix_completed')
+    } else if (handoff?.kind === 'cloud') {
       origin = 'handoff'
+      if (handoff.intent === 'publish' && handoff.savePromise) {
+        const expectedGeneration = documentGeneration.value
+        void handoff.savePromise.then((saved) => {
+          if (saved && !disposed && documentGeneration.value === expectedGeneration) {
+            isShareModalOpen.value = true
+          }
+        })
+      }
     } else if (query.get('source') === 'reader') {
       origin = 'reader'
     }
@@ -1056,6 +1080,7 @@ onBeforeUnmount(() => {
   cancelPendingImport()
   clearActiveReplaceUndo()
   resetDrag()
+  discardPendingHandoff()
   resetSession()
 })
 </script>
