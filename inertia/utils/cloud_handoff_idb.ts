@@ -9,6 +9,7 @@ export type PendingCloudDraftFailure = {
   quota: 'images' | 'drafts' | null
   canUpgrade: boolean
   asCopy: boolean
+  accountChanged?: boolean
 }
 
 export type PendingCloudDraft = {

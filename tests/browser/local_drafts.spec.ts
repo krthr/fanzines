@@ -802,7 +802,7 @@ test.group('Local draft recovery', (group) => {
     await page.assertInputValue(title, 'Edited before retry')
   })
 
-  test('detects a conflict when retrying a committed handoff edited in another tab', async ({
+  test('saves the local side of a stale sign-in retry as an independent copy', async ({
     visit,
     route,
     db,
@@ -837,8 +837,15 @@ test.group('Local draft recovery', (group) => {
     await otherTitle.press('Control+s')
     await other.assertText(other.getByTestId('cloud-save-status'), 'Saved')
 
+    await title.fill('My local edits')
     await page.getByRole('button', { name: 'Retry cloud save', exact: true }).click()
     await page.assertVisible(page.getByTestId('cloud-conflict-modal'))
+    await page.getByRole('button', { name: 'Save my edits as a copy', exact: true }).click()
+    await page.assertText(page.getByTestId('cloud-save-status'), 'Saved')
+    await page.reload()
+    await page.assertInputValue(title, 'My local edits')
+    await other.reload()
+    await other.assertInputValue(otherTitle, 'Tab two v2')
   })
 
   test('clears an abandoned sign-in handoff after confirming an in-app navigation', async ({

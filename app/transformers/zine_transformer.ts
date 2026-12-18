@@ -95,6 +95,14 @@ export default class ZineTransformer extends BaseTransformer<Zine> {
     return {
       ...this.pick(this.resource, ['id', 'title', 'version', 'elementCount', 'filledPageCount']),
       ...(this.created !== undefined ? { created: this.created } : {}),
+      ...(this.created === false
+        ? {
+            document: this.resource.document,
+            publication: this.resource.publication
+              ? ZinePublicationTransformer.transform(this.resource.publication)
+              : null,
+          }
+        : {}),
       coverUrl: this.#coverUrl(),
       hasUnpublishedChanges: this.resource.hasUnpublishedChanges(),
       updatedAt: this.#updatedAt(i18n),

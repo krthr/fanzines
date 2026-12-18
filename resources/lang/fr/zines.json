@@ -67,6 +67,7 @@
     "copy": "Copie dans le cloud"
   },
   "recovery": {
+    "accountChanged": "Reconnectez-vous au compte d’origine pour réessayer.",
     "paused": "Enregistrement automatique en pause",
     "imageLimit": "Stockage des images plein. Retirez les nouvelles images ou libérez de la place et réessayez.",
     "draftLimit": "Limite de brouillons atteinte. Libérez de la place et réessayez.",

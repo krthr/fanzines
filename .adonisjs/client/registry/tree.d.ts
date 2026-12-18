@@ -44,6 +44,9 @@ export interface ApiDefinition {
   zineCovers: {
     show: typeof routes['zine_covers.show']
   }
+  zineCreations: {
+    show: typeof routes['zine_creations.show']
+  }
   zineAssets: {
     store: typeof routes['zine_assets.store']
   }

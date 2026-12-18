@@ -6,8 +6,8 @@ import type ZinePublication from '#models/zine_publication'
 import { permissions } from '#start/permissions'
 
 export default class ZinePolicy extends BasePolicy {
-  create(_user: User): AuthorizerResponse {
-    return true
+  create(user: User, expectedUserId?: number): AuthorizerResponse {
+    return expectedUserId === undefined || user.id === expectedUserId
   }
 
   view(user: User, zine: Zine): AuthorizerResponse {

@@ -98,7 +98,7 @@ const {
   addShapeElement,
   selectElement,
   captureSnapshot,
-  restoreSnapshot,
+  restoreProject,
   resetZine,
   resetSession,
 } = useZineStore()
@@ -117,6 +117,7 @@ const {
   isStartingHandoff,
   hasPendingHandoff,
   hydrateCloudZine,
+  detachPendingCopy,
   resetCloudContext,
   setTitle,
   markDirtyAndScheduleAutosave,
@@ -294,7 +295,7 @@ function undo() {
   if (!discarded.value) return undoEdit()
   if (isSaving.value) return
   const { snapshot, previewGuides } = discarded.value
-  restoreSnapshot(snapshot)
+  restoreProject(snapshot)
   state.value.previewGuides = previewGuides
 }
 
@@ -474,6 +475,7 @@ const cloudStatusLabel = computed(() => {
     case 'dirty':
       return t('zines.saveStatus.unsaved')
     case 'error':
+      if (failedSave.value?.accountChanged) return t('zines.recovery.accountChanged')
       if (failedSave.value?.quota === 'drafts') return t('zines.recovery.draftLimit')
       if (failedSave.value?.quota === 'images') return t('zines.recovery.imageLimit')
       return t('zines.saveStatus.error')
@@ -969,8 +971,11 @@ watch(
     downloadRevision.value = undefined
     // Even an empty imported file starts a different undo history.
     forgetDiscardedDraft()
-    if (!ready.value || isCloudDraft.value) return
-    if (!local.active.value && !hasPendingHandoff.value) return
+    if (!ready.value) return
+    if (isCloudDraft.value) {
+      detachPendingCopy()
+      return
+    }
     const wasHandoff = hasPendingHandoff.value
     const discardHandoff = wasHandoff || !currentUser.value
     resetCloudContext()

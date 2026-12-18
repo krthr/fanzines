@@ -82,6 +82,11 @@ router
   .use(middleware.auth())
 
 router
+  .get('/zine-creations/:key', [controllers.ZineCreations, 'show'])
+  .where('key', router.matchers.uuid())
+  .use(middleware.auth())
+
+router
   .post('/zine-assets', [controllers.ZineAssets, 'store'])
   .use([middleware.auth(), zineAssetUploadThrottle])
 

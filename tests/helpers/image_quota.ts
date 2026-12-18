@@ -88,6 +88,7 @@ export async function library(email = 'quota@example.com') {
     quota,
     createImageDraft,
     readPage,
+    request,
     readImage: (id: number, sha256: string) =>
       request(urlFor('zine_draft_assets.show', { zine_id: id, sha256 }), 'GET'),
     destroy: (id: number) => request(urlFor.delete('zines.destroy', { id }).url, 'DELETE'),
