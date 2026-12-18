@@ -113,6 +113,16 @@ export async function prepareCloudEditor(ctx: TestContext) {
   return cloud
 }
 
+export async function evictOfflineFiles(page: Page) {
+  await page.evaluate(async () => {
+    const { caches } = globalThis as unknown as {
+      caches: { keys(): Promise<string[]>; delete(name: string): Promise<boolean> }
+    }
+    const keys = await caches.keys()
+    await Promise.all(keys.map((key) => caches.delete(key)))
+  })
+}
+
 export async function evictStarter(ctx: TestContext) {
   const page = await prepareEnglishEditor(ctx)
   await disconnectEditor(ctx)

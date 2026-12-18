@@ -1,4 +1,4 @@
-/* Only linked by the offline editor. The main stylesheet already provides the UI faces. */
+/* Also used by open editors after preparation. The main stylesheet provides the UI faces. */
 @import '@fontsource/anton/latin-400.css';
 @import '@fontsource/archivo/latin-400.css';
 @import '@fontsource/archivo/latin-700.css';

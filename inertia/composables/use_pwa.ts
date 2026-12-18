@@ -1,4 +1,5 @@
 import { computed, ref } from 'vue'
+import { ensureFontStylesheet } from '~/utils/zine_fonts'
 
 interface BeforeInstallPromptEvent extends Event {
   prompt: () => Promise<void>
@@ -141,7 +142,11 @@ export async function prepareOfflineEditor(checkOnly = false) {
     const worker = registration.waiting ?? registration.active
     if (!worker) return finish(false)
     channel.port1.onmessage = ({ data }) => {
-      if (data !== true) return finish(false)
+      if (data !== true && data?.ready !== true) return finish(false)
+      // An already open editor can lose connectivity before the next font is selected.
+      if (data.fonts && !document.documentElement.hasAttribute('data-offline-launch')) {
+        ensureFontStylesheet(`/assets/${data.fonts}`, 'offline')
+      }
       finish(worker === registration.active ? true : 'waiting')
     }
     worker.postMessage(

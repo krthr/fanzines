@@ -153,7 +153,7 @@
           <span>Fanzines</span>
         </div>
         <h1 id="offline-title">Sin conexión</h1>
-        <p id="offline-body"></p>
+        <p id="offline-body">Esta página no está disponible sin conexión.</p>
         <div class="actions">
           <button id="retry-btn" type="button" class="btn-primary">Reintentar</button>
           <a id="editor-link" href="/editor" class="btn-secondary">Abrir editor</a>
@@ -164,27 +164,26 @@
     <script src="/assets/offline-messages.js"></script>
     <script>
       ;(function () {
+        function retry() {
+          window.location.reload()
+        }
+        document.getElementById('retry-btn').addEventListener('click', retry)
+        window.addEventListener('online', retry)
+
+        var editor = /\/editor\/?$/.test(window.location.pathname)
+        var editorLink = document.getElementById('editor-link')
+        if (editor) editorLink.remove()
+
         var copyByLocale = window.offlineMessages
         if (!copyByLocale) return
 
         var copy = copyByLocale[document.documentElement.lang.toLowerCase()] || copyByLocale.es
         document.title = copy.title + ' | Fanzines'
         document.getElementById('offline-title').textContent = copy.title
-        var editor = /\/editor\/?$/.test(window.location.pathname)
         document.getElementById('offline-body').textContent = editor ? copy.missing : copy.body
         document.getElementById('retry-btn').textContent = copy.retry
-        var editorLink = document.getElementById('editor-link')
-        if (editor) editorLink.remove()
         editorLink.textContent = copy.editor
         editorLink.setAttribute('href', copy.editorHref)
-
-        document.getElementById('retry-btn').addEventListener('click', function () {
-          window.location.reload()
-        })
-
-        window.addEventListener('online', function () {
-          window.location.reload()
-        })
       })()
     </script>
   </body>

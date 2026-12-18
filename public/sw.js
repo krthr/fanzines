@@ -32,6 +32,10 @@ function anonymous(url, integrity = '') {
   return new Request(url, { credentials: 'omit', redirect: 'error', cache: 'no-cache', integrity })
 }
 
+function installedLaunch(url) {
+  return ['pwa', 'pwa-file', 'pwa-shortcut'].includes(url.searchParams.get('source'))
+}
+
 async function clearOldCaches() {
   const keys = await caches.keys()
   await Promise.all(
@@ -50,10 +54,10 @@ async function install() {
   // Finish preparing before this worker waits for the old tabs to close.
   const clients = await self.clients.matchAll({ type: 'window', includeUncontrolled: true })
   for (const client of clients) {
-    const path = new URL(client.url).pathname
-    const editor = /^\/(?:(en|fr|pt-br)\/)?(?:editor|zines\/\d+\/edit)\/?$/.exec(path)
+    const url = new URL(client.url)
+    const editor = /^\/(?:(en|fr|pt-br)\/)?(?:editor|zines\/\d+\/edit)\/?$/.exec(url.pathname)
     if (!editor) continue
-    await prepareEditor(editor[1] || 'es').catch(() => false)
+    await prepareEditor(editor[1] || (installedLaunch(url) ? undefined : 'es')).catch(() => false)
     return
   }
 }
@@ -71,13 +75,19 @@ async function cachedEditor() {
   const saved = await cache.match(MANIFEST)
   const manifest = saved && (await saved.json())
   const available = new Set((await cache.keys()).map((request) => new URL(request.url).pathname))
-  const complete = manifest && Object.keys(manifest.resources).every((url) => available.has(url))
-  return { cache, manifest, available, complete }
+  const shell = await caches.open(STATIC)
+  const stored = new Set((await shell.keys()).map((request) => new URL(request.url).pathname))
+  const missingStatic = STATIC_URLS.filter((url) => !stored.has(url))
+  const canLaunch = manifest && Object.keys(manifest.resources).every((url) => available.has(url))
+  const ready = canLaunch && missingStatic.length === 0
+  return { cache, manifest, available, canLaunch, ready, shell, missingStatic }
 }
 
 async function prepareEditor(locale, checkOnly) {
-  const { cache, manifest, available, complete } = await cachedEditor()
-  if (checkOnly || !self.navigator.onLine) return Boolean(complete)
+  const { cache, manifest, available, ready, shell, missingStatic } = await cachedEditor()
+  if (checkOnly || !self.navigator.onLine) return ready && manifest
+  // Storage pressure can remove these without uninstalling the worker.
+  if (missingStatic.length) await shell.addAll(missingStatic.map((url) => anonymous(url)))
   const response = await fetch(anonymous(MANIFEST))
   if (!response.ok) return false
   const next = await response.json()
@@ -87,7 +97,7 @@ async function prepareEditor(locale, checkOnly) {
     .filter(([url, integrity]) => !available.has(url) || manifest?.resources[url] !== integrity)
     .map(([url, integrity]) => anonymous(url, integrity))
   if (missing.length) await cache.addAll(missing)
-  await cache.put(MANIFEST, Response.json({ ...next, locale }))
+  await cache.put(MANIFEST, Response.json({ ...next, locale: locale || manifest?.locale || 'es' }))
   // Only prune when the release changes. Reopening this release must not
   // remove the previous one while an older tab may still need a lazy export.
   if (manifest && manifest.script !== next.script) {
@@ -96,7 +106,8 @@ async function prepareEditor(locale, checkOnly) {
       await cache.delete(url)
     }
   }
-  return Boolean((await cachedEditor()).complete)
+  const prepared = await cachedEditor()
+  return prepared.ready && prepared.manifest
 }
 
 self.addEventListener('message', (event) => {
@@ -109,7 +120,9 @@ self.addEventListener('message', (event) => {
   event.waitUntil(
     prepareEditor(data.locale, data.checkOnly)
       .catch(() => false)
-      .then((ready) => event.ports[0].postMessage(ready))
+      .then((manifest) =>
+        event.ports[0].postMessage({ ready: Boolean(manifest), fonts: manifest?.fonts })
+      )
   )
 })
 
@@ -194,12 +207,11 @@ async function navigation(request, url) {
     }
   }
   const editor = EDITOR_PATH.exec(url.pathname)
-  let locale = url.pathname.split('/')[1]
+  let locale = url.pathname.split('/')[1].toLowerCase()
   if (editor) {
-    const { manifest, complete } = await cachedEditor()
-    const installed = ['pwa', 'pwa-file', 'pwa-shortcut'].includes(url.searchParams.get('source'))
-    locale = editor[1] || (installed && manifest?.locale) || 'es'
-    if (complete) return editorResponse(manifest, url, locale)
+    const { manifest, canLaunch } = await cachedEditor()
+    locale = editor[1] || (installedLaunch(url) && manifest?.locale) || 'es'
+    if (canLaunch) return editorResponse(manifest, url, locale)
   }
   if (PUBLIC_PATH.test(url.pathname)) {
     const page = await caches.match(url.pathname, { cacheName: PUBLIC })
@@ -215,7 +227,7 @@ async function navigation(request, url) {
     })
   }
   // Storage eviction can remove the fallback page along with the editor.
-  return new Response(copy?.missing || 'Offline', {
+  return new Response((editor ? copy?.missing : copy?.body) || 'Offline', {
     status: 503,
     headers: { 'Content-Type': 'text/plain; charset=utf-8' },
   })
@@ -253,7 +265,8 @@ self.addEventListener('fetch', (event) => {
     return
   }
   if (url.search) return
-  if (url.pathname === MESSAGES && self.offlineMessages) {
+  if (url.pathname === MESSAGES) {
+    if (!self.offlineMessages) return
     event.respondWith(
       new Response(`self.offlineMessages = ${JSON.stringify(self.offlineMessages)}`, {
         headers: { 'Content-Type': 'text/javascript; charset=utf-8' },

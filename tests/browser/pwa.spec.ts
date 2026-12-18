@@ -2,6 +2,7 @@ import { readFileSync } from 'node:fs'
 import { inspectPdf } from '#tests/helpers/pdf_inspect'
 import { inspectZipPngArchive } from '#tests/helpers/zip_inspect'
 import drive from '@adonisjs/drive/services/main'
+import { useFakeDisk } from '#tests/helpers/drive'
 import { setupImageDraft } from '#tests/helpers/r2_images'
 import { chromium } from 'playwright'
 import { test } from '@japa/runner'
@@ -16,6 +17,7 @@ import {
   prepareEnglishEditor,
   prepareCloudEditor,
   disconnectEditor,
+  evictOfflineFiles,
   evictStarter,
   serveOfflineBuild,
   waitForAppServiceWorker,
@@ -45,7 +47,7 @@ test.group('Fanzines PWA and offline support', (group) => {
   test('saves a separate cloud copy on explicit {action} after an offline launch')
     .with([{ action: 'Sign in to save to cloud' }, { action: 'Share' }])
     .run(async (ctx, { action }) => {
-      using disk = drive.fake('fs')
+      useFakeDisk()
       const original = await prepareCloudEditor(ctx)
       const reconnect = await disconnectEditor(ctx)
       const fresh = await ctx.visit(ctx.route('editor', [], { qs: { source: 'pwa' } }))
@@ -152,13 +154,7 @@ test.group('Fanzines PWA and offline support', (group) => {
   test('explains a missing editor in French after the browser evicts all cached files', async (ctx) => {
     const page = await prepareEnglishEditor(ctx)
     await disconnectEditor(ctx)
-    await page.evaluate(async () => {
-      const { caches } = globalThis as unknown as {
-        caches: { keys(): Promise<string[]>; delete(name: string): Promise<boolean> }
-      }
-      const keys = await caches.keys()
-      await Promise.all(keys.map((key) => caches.delete(key)))
-    })
+    await evictOfflineFiles(page)
     const fresh = await ctx.visit(ctx.route('localized.editor', { locale: 'fr' }))
     await fresh.assertVisible(
       fresh.getByText(
@@ -166,6 +162,83 @@ test.group('Fanzines PWA and offline support', (group) => {
         { exact: true }
       )
     )
+  })
+
+  test('restores the offline fold guide when the editor is prepared again after eviction', async (ctx) => {
+    const page = await prepareEnglishEditor(ctx)
+    await evictOfflineFiles(page)
+    const restored = await prepareEnglishEditor(ctx)
+    await disconnectEditor(ctx)
+    const type = await restored.evaluate(async () => {
+      const guide = await fetch('/images/fold-guide-en.webp')
+      return guide.headers.get('content-type')
+    })
+    ctx.assert.equal(type, 'image/webp')
+  })
+
+  test('keeps the installed editor language through an update in an unprefixed tab', async (ctx) => {
+    const initial = await prepareEnglishEditor(ctx)
+    await ctx.browserContext.setOffline(true)
+    const launch = ctx.route('editor', [], { qs: { source: 'pwa' } })
+    const installed = await ctx.visit(launch)
+    await installed.assertVisible(installed.getByLabel('Fanzine title', { exact: true }))
+    await initial.close()
+    await ctx.browserContext.setOffline(false)
+    // Install a new worker while the installed window is the only editor still open.
+    await installed.evaluate(async () => {
+      const { serviceWorker } = globalThis.navigator as unknown as {
+        serviceWorker: {
+          register(url: string): Promise<{ installing: (EventTarget & { state: string }) | null }>
+        }
+      }
+      const { installing } = await serviceWorker.register('/sw.js?update')
+      if (!installing) throw new Error('No worker update started')
+      await new Promise<void>((resolve, reject) => {
+        installing.addEventListener('statechange', () => {
+          if (installing.state === 'installed') resolve()
+          if (installing.state === 'redundant') reject(new Error('Worker installation failed'))
+        })
+      })
+    })
+    await installed.close()
+    await ctx.browserContext.setOffline(true)
+    const updated = await ctx.visit(launch)
+    await updated.assertVisible(updated.getByLabel('Fanzine title', { exact: true }))
+  })
+
+  test('offers a working retry when the offline messages fail to load', async (ctx) => {
+    await ctx.browserContext.route('**/assets/offline-messages.js', (request) => request.abort())
+    const home = await ctx.visit(ctx.route('home'))
+    await waitForAppServiceWorker(home)
+    await disconnectEditor(ctx)
+    const page = await ctx.visit(ctx.route('editor'))
+    await page.assertVisible(
+      page.getByText('Esta página no está disponible sin conexión.', { exact: true })
+    )
+    await Promise.all([
+      page.waitForEvent('load', { timeout: 5000 }),
+      page.getByRole('button', { name: 'Reintentar', exact: true }).click(),
+    ])
+  })
+
+  test('uses the local font when an open editor loses its connection', async (ctx) => {
+    const page = await prepareEnglishEditor(ctx)
+    await disconnectEditor(ctx)
+    await page.getByRole('button', { name: 'Text', exact: true }).first().click()
+    await page.getByLabel('Edit the zine text', { exact: true }).fill('Printed offline')
+    const [font] = await Promise.all([
+      page.waitForResponse(
+        (response) =>
+          response.request().resourceType() === 'font' && response.url().includes('/anton-latin-'),
+        { timeout: 5000 }
+      ),
+      page
+        .getByRole('button', { name: /^Font:/ })
+        .click()
+        .then(() => page.getByRole('option', { name: 'Anton', exact: true }).click()),
+    ])
+    ctx.assert.equal(font.status(), 200)
+    ctx.assert.isTrue(font.fromServiceWorker())
   })
 
   test('withdraws readiness in the open tab after eviction', async (ctx) => {

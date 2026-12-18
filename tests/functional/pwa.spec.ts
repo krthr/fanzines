@@ -1,7 +1,20 @@
 import { test } from '@japa/runner'
 import env from '#start/env'
+import { serveOfflineBuild } from '#tests/helpers/pwa'
 
 const origin = `http://${env.get('HOST')}:${env.get('PORT')}`
+
+test.group('Offline editor updates', (group) => {
+  group.setup(() => serveOfflineBuild())
+
+  test('serves {file} without long-lived asset caching')
+    .with([{ file: 'offline.json' }, { file: 'offline-messages.js' }])
+    .run(async ({ assert }, { file }) => {
+      const response = await fetch(`${origin}/assets/${file}`)
+      assert.equal(response.status, 200)
+      assert.equal(response.headers.get('cache-control'), 'no-store')
+    })
+})
 
 test.group('Installed editor', () => {
   test('serves the service worker with no-cache headers and root scope', async ({ assert }) => {

@@ -47,7 +47,8 @@ export const offlineEditor: Plugin = {
     const notices = await Promise.all([...licenses].map((path) => readFile(path, 'utf8')))
     await writeFile(join(dir, 'font-licenses.txt'), notices.join('\n\n'))
 
-    styles.add(manifest['inertia/css/offline_fonts.css'].file)
+    const fonts = manifest['inertia/css/offline_fonts.css'].file
+    styles.add(fonts)
 
     const translations: Record<string, Record<string, string>> = {}
     for (const { code } of LOCALES) {
@@ -109,6 +110,7 @@ export const offlineEditor: Plugin = {
       join(dir, 'offline.json'),
       JSON.stringify({
         script: manifest[app].file,
+        fonts,
         styles: [...styles],
         resources,
         locales: LOCALES,
