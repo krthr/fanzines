@@ -84,6 +84,40 @@ test.group('Zine handoff idempotency', (group) => {
     assert.equal(await status(lookup(other)), 204)
   })
 
+  test('returns the active published version when recovering a first save via {$self}')
+    .with(['GET', 'POST'])
+    .run(async ({ assert }, method) => {
+      const owner = await library()
+      const key = randomUUID()
+      const form = new FormData()
+      form.append('expectedUserId', String(owner.user.id))
+      form.append('handoffKey', key)
+      form.append('document', JSON.stringify(createSampleZineDocument({ title: 'First issue' })))
+      const create = () => owner.request(urlFor.post('zines.store').url, 'POST', form)
+
+      const saved = await create()
+      assert.equal(saved.status, 200)
+      const { data: draft } = (await saved.json()) as { data: Data.Zine.Variants['forSaveResult'] }
+      const published = await owner.publish(draft.id)
+      assert.equal(published.status, 200)
+      const { data: publication } = (await published.json()) as { data: Data.ZinePublication }
+
+      const recovered =
+        method === 'GET'
+          ? await owner.request(
+              urlFor('zine_creations.show', { key }, { qs: { expectedUserId: owner.user.id } }),
+              'GET'
+            )
+          : await create()
+      assert.equal(recovered.status, 200)
+      const { data } = (await recovered.json()) as { data: Data.Zine.Variants['forSaveResult'] }
+      assert.equal(data.id, draft.id)
+      assert.isFalse(data.created)
+      assert.equal(data.publication?.publicId, publication.publicId)
+      assert.equal(data.publication?.publishedVersion, draft.version)
+      assert.isTrue(data.publication?.isPubliclyReadable)
+    })
+
   test('charges each pending image once across retries and two intended creations', async ({
     assert,
   }) => {
