@@ -210,7 +210,8 @@ async function buildArchive(
 
 export function exportErrorKey(error: unknown) {
   if (!(error instanceof FanzineFileError)) return 'editor.file.errors.exportFailed'
-  if (error.code === 'FILE_TOO_LARGE' || error.code === 'ARCHIVE_LIMIT_EXCEEDED') {
+  if (error.code === 'ARCHIVE_LIMIT_EXCEEDED') return 'editor.file.errors.complexityLimit'
+  if (error.code === 'FILE_TOO_LARGE') {
     return 'editor.file.errors.exportLimit'
   }
   if (error.code === 'INVALID_ASSET' || error.code === 'MISSING_ASSET') {

@@ -59,6 +59,15 @@ export function useCloudNavigation(
   let restoringHistory = false
   let refreshDistance = 0
 
+  function runApprovedVisit(visit: () => void) {
+    approvedVisit = true
+    try {
+      visit()
+    } finally {
+      approvedVisit = false
+    }
+  }
+
   function confirmLeave() {
     const resume = pendingLeave.value
     pendingLeave.value = null
@@ -75,20 +84,18 @@ export function useCloudNavigation(
     if (event.detail.visit.prefetch) return
     // A marked history entry triggers a replacement visit after the popstate guard.
     const { replace, url } = event.detail.visit
-    if (refreshDistance && replace && url.href === window.location.href) return
+    if (refreshDistance && replace && url.href === window.location.href) {
+      // Inertia preserves state for missing history entries by default. Even the
+      // same cloud ID and version must replace changes we just chose to discard.
+      event.detail.visit.preserveState = false
+      return
+    }
     if (approvedVisit || !hasUnsavedChanges.value) return
     const { visit } = event.detail
     // The editor only starts this redirect after storing its validated handoff.
     if (isStartingHandoff.value && visit.method === 'post') return
     event.preventDefault()
-    pendingLeave.value ??= () => {
-      approvedVisit = true
-      try {
-        router.visit({ href: url.href }, visit)
-      } finally {
-        approvedVisit = false
-      }
-    }
+    pendingLeave.value ??= () => runApprovedVisit(() => router.visit({ href: url.href }, visit))
   }
 
   function handleVisitStart(event: DocumentEventMap['inertia:start']) {
@@ -166,13 +173,6 @@ export function useCloudNavigation(
     },
     pendingLeave,
     confirmLeave,
-    reloadConflict(visit: () => void) {
-      approvedVisit = true
-      try {
-        visit()
-      } finally {
-        approvedVisit = false
-      }
-    },
+    reloadConflict: runApprovedVisit,
   }
 }

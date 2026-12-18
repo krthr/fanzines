@@ -80,8 +80,15 @@ registerZineSessionReset(resetPendingImport)
 const getDisplayName = (fileName: string, title: string) => title.trim() || fileName
 
 export function useFanzineFile() {
-  const { state, elementCount, hasDraft, captureSnapshot, loadDocument, revokeSnapshotObjectUrls } =
-    useZineStore()
+  const {
+    state,
+    elementCount,
+    hasDraft,
+    hasPendingImages,
+    captureSnapshot,
+    loadDocument,
+    revokeSnapshotObjectUrls,
+  } = useZineStore()
   const { mode, isPdfReadyOpen, isTemplatesModalOpen } = useZineEditorView()
   const { forgetLayouts } = usePageLayouts()
   const { offerUndo } = useReplaceUndo()
@@ -120,7 +127,10 @@ export function useFanzineFile() {
     const target = state.value.elements
     try {
       const hydrated = await hydrateUnpackedFanzineInBrowser(unpacked)
-      if (target !== state.value.elements || (!hadExistingContent && hasDraft.value)) {
+      if (
+        target !== state.value.elements ||
+        (!hadExistingContent && (hasDraft.value || hasPendingImages.value))
+      ) {
         revokeSnapshotObjectUrls({ ...captureSnapshot(), ...hydrated })
         return false
       }
@@ -198,7 +208,8 @@ export function useFanzineFile() {
     }
 
     if (target !== state.value.elements) return false
-    if (!hasDraft.value) return applyUnpackedFanzine(file.name, unpacked, inputMethod, false)
+    if (!hasDraft.value && !hasPendingImages.value)
+      return applyUnpackedFanzine(file.name, unpacked, inputMethod, false)
 
     revokePendingPreviewUrl(pendingImport.value)
     pendingImport.value = {
@@ -218,10 +229,18 @@ export function useFanzineFile() {
 
   async function confirmPendingImport(): Promise<boolean> {
     const pending = pendingImport.value
-    if (!pending) return false
-    pendingImport.value = null
-    revokePendingPreviewUrl(pending)
-    return applyUnpackedFanzine(pending.fileName, pending.unpacked, pending.inputMethod, true)
+    if (!pending || isImportingFile.value) return false
+    // Keep the original covered until incoming images have decoded or failed.
+    try {
+      return await applyUnpackedFanzine(
+        pending.fileName,
+        pending.unpacked,
+        pending.inputMethod,
+        true
+      )
+    } finally {
+      if (pendingImport.value === pending) resetPendingImport()
+    }
   }
 
   function cancelPendingImport() {
@@ -234,6 +253,11 @@ export function useFanzineFile() {
     options: { beforeDiscard?: boolean; pendingTitle?: string } = {}
   ): Promise<string | null> {
     if (isExportingFile.value) return t('editor.file.errors.exportFailed')
+    if (hasPendingImages.value) {
+      const message = t('editor.file.errors.imagesLoading')
+      if (!options.beforeDiscard) toast.add({ color: 'warning', title: message })
+      return message
+    }
     isExportingFile.value = true
     const startedAt = performance.now()
     let releaseImages: (() => void) | undefined

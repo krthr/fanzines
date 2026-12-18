@@ -104,7 +104,7 @@ test.group('Start a separate fanzine', (group) => {
     await title.fill('Independent issue')
     await page.assertText(page.getByTestId('local-save-status'), 'Saved in this browser')
     await page.goBack()
-    await page.getByRole('button', { name: 'Discard changes', exact: true }).click()
+    await page.getByRole('button', { name: 'Keep browser draft and leave', exact: true }).click()
     await page.assertPath(editorPath)
     await page.assertInputValue(title, 'Final edition')
     await page.reload()

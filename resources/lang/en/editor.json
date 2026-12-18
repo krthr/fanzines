@@ -696,6 +696,8 @@
     },
     "errors": {
       "exportTitle": "Could not save .fanzine",
+      "imagesLoading": "Wait for the images to load, then try again.",
+      "complexityLimit": "This file exceeds an archive limit. Try fewer images or less page content.",
       "originalUnavailable": "An original image is missing or unreadable. Reconnect or replace the image and try again.",
       "exportLimit": "Each image can be up to 30 MiB. The .fanzine file can be up to 100 MiB.",
       "cannotReopen": "This copy couldn’t reopen. Check the text and page content, then try again.",
@@ -712,6 +714,7 @@
       "badge": "Unsaved changes",
       "risk": "Closing or reloading this tab can lose your changes. Your browser may also close it to free memory.",
       "stay": "Stay",
+      "keepDraft": "Keep browser draft and leave",
       "discard": "Discard changes",
       "confirm": "I have the file",
       "again": "Download again",

@@ -60,7 +60,9 @@ test.group('Fanzines .fanzine export and import', () => {
     ])
     .run(async ({ browser, visit, route, assert, cleanup }, { width }) => {
       const editor = route('localized.editor', { locale: 'en' })
-      const page = await visit(`${editor}?template=photo-zine`)
+      const page = await visit(
+        route('localized.editor', { locale: 'en' }, { qs: { template: 'photo-zine' } })
+      )
       const viewport = { width, height: 844 }
       await page.setViewportSize(viewport)
       await page.assertText(page.getByTestId('local-save-status'), 'Saved in this browser')
@@ -102,8 +104,8 @@ test.group('Fanzines .fanzine export and import', () => {
       })
       await reopened.assertVisible(reopened.getByText('Opened Morning light', { exact: true }))
       await reopened.getByRole('button', { name: 'Review', exact: true }).click()
-      assert.isFalse(
-        await reopened.getByRole('switch', { name: 'Cut and fold guides', exact: true }).isChecked()
+      await reopened.assertNotChecked(
+        reopened.getByRole('switch', { name: 'Cut and fold guides', exact: true })
       )
       const [second] = await Promise.all([
         reopened.waitForEvent('download'),
@@ -124,48 +126,61 @@ test.group('Fanzines .fanzine export and import', () => {
       assert.isTrue(archive.allHashesValid)
     })
 
-  test('requires a new file after an edit during export', async ({
-    browserContext,
-    visit,
-    route,
-    assert,
-  }) => {
-    await browserContext.route('**/sw.js*', (request) => request.abort())
-    const page = await visit(`${route('localized.editor', { locale: 'en' })}?template=photo-zine`)
-    const title = page.getByLabel('Fanzine title', { exact: true })
-    await title.fill('First edition')
-    await page.assertText(page.getByTestId('local-save-status'), 'Saved in this browser')
-    const cover = '**/images/templates/photo-sunlit.webp'
-    const release = Promise.withResolvers<void>()
-    await page.route(
-      cover,
-      async (request) => {
-        await release.promise
-        await request.continue()
-      },
-      { times: 1 }
-    )
-    const first = page.waitForEvent('download')
-    try {
-      await Promise.all([page.waitForRequest(cover), title.press('Control+s')])
-      await title.fill('Latest edition')
-    } finally {
-      release.resolve()
-    }
-    const original = await first
-    assert.equal(original.suggestedFilename(), 'first-edition.fanzine')
-    await page.getByRole('link', { name: 'Fanzines home', exact: true }).click()
-    const dialog = page.getByRole('dialog', { name: 'Leave the editor?', exact: true })
-    await page.assertTextContains(dialog, 'The file doesn’t include your latest changes.')
-    await page.assertNotExists(dialog.getByRole('button', { name: 'I have the file', exact: true }))
-    const [latest] = await Promise.all([
-      page.waitForEvent('download'),
-      dialog.getByRole('button', { name: 'Download .fanzine backup', exact: true }).click(),
+  test('requires a new file after an edit during export on {device}')
+    .with([
+      { device: 'desktop', width: 1440 },
+      { device: 'phone', width: 390 },
     ])
-    assert.equal(inspectFanzineArchive(await latest.path()).manifest.title, 'Latest edition')
-    await dialog.getByRole('button', { name: 'I have the file', exact: true }).click()
-    await page.assertPath(route('localized.home', { locale: 'en' }))
-  })
+    .run(async ({ browserContext, visit, route, assert }, { width }) => {
+      await browserContext.route('**/sw.js*', (request) => request.abort())
+      const page = await visit(
+        route('localized.editor', { locale: 'en' }, { qs: { template: 'photo-zine' } })
+      )
+      const title = page.getByLabel('Fanzine title', { exact: true })
+      await title.fill('First edition')
+      await page.assertText(page.getByTestId('local-save-status'), 'Saved in this browser')
+      await page.setViewportSize({ width, height: 844 })
+      const cover = '**/images/templates/photo-sunlit.webp'
+      const release = Promise.withResolvers<void>()
+      await page.route(
+        cover,
+        async (request) => {
+          await release.promise
+          await request.continue()
+        },
+        { times: 1 }
+      )
+      const first = page.waitForEvent('download')
+      try {
+        await Promise.all([page.waitForRequest(cover), page.keyboard.press('Control+s')])
+        if (width === 390) {
+          await page.getByTestId('editor-file-menu').click()
+          await page
+            .getByRole('menuitem', { name: 'Rename fanzine First edition', exact: true })
+            .click()
+        }
+        await title.fill('Latest edition')
+        if (width === 390)
+          await page.getByRole('button', { name: 'Save name', exact: true }).click()
+      } finally {
+        release.resolve()
+      }
+      const original = await first
+      assert.equal(original.suggestedFilename(), 'first-edition.fanzine')
+      await page.getByRole('link', { name: 'Fanzines home', exact: true }).click()
+      const dialog = page.getByRole('dialog', { name: 'Leave the editor?', exact: true })
+      await page.assertTextContains(dialog, 'The file doesn’t include your latest changes.')
+      await page.assertNotExists(
+        dialog.getByRole('button', { name: 'I have the file', exact: true })
+      )
+      const [latest] = await Promise.all([
+        page.waitForEvent('download'),
+        dialog.getByRole('button', { name: 'Download .fanzine backup', exact: true }).click(),
+      ])
+      assert.equal(inspectFanzineArchive(await latest.path()).manifest.title, 'Latest edition')
+      await dialog.getByRole('button', { name: 'I have the file', exact: true }).click()
+      await page.assertPath(route('localized.home', { locale: 'en' }))
+    })
 
   test('can stay after the browser cancels an editable download on {device}')
     .with([
@@ -193,23 +208,34 @@ test.group('Fanzines .fanzine export and import', () => {
       await page.getByRole('link', { name: 'Fanzines home', exact: true }).click()
       const dialog = page.getByRole('dialog', { name: 'Leave the editor?', exact: true })
       await page.assertVisible(dialog.getByRole('button', { name: 'I have the file', exact: true }))
-      await page.assertVisible(dialog.getByRole('button', { name: 'Discard changes', exact: true }))
+      await page.assertVisible(
+        dialog.getByRole('button', { name: 'Keep browser draft and leave', exact: true })
+      )
       await dialog.getByRole('button', { name: 'Stay', exact: true }).click()
       await page.assertPath(route('localized.editor', { locale: 'en' }))
       await page.assertNotExists(dialog)
       await page.assertVisible(page.getByTestId('active-page'))
+      await page.getByRole('link', { name: 'Fanzines home', exact: true }).click()
+      await dialog
+        .getByRole('button', { name: 'Keep browser draft and leave', exact: true })
+        .click()
+      await page.assertPath(route('localized.home', { locale: 'en' }))
     })
 
   test('keeps the photo zine open when an original is {problem}')
     .with([
       { problem: 'missing', status: 404, size: 0 },
+      { problem: 'missing on a phone', status: 404, size: 0, phone: true },
       { problem: 'undecodable', status: 200, size: 24 },
       { problem: 'over 30 MiB', status: 200, size: 30 * 1024 * 1024 + 1 },
     ])
-    .run(async ({ browserContext, visit, route, assert }, { size, status }) => {
+    .run(async ({ browserContext, visit, route, assert }, { size, status, phone }) => {
       await browserContext.route('**/sw.js*', (request) => request.abort())
-      const page = await visit(`${route('localized.editor', { locale: 'en' })}?template=photo-zine`)
+      const page = await visit(
+        route('localized.editor', { locale: 'en' }, { qs: { template: 'photo-zine' } })
+      )
       await page.assertText(page.getByTestId('local-save-status'), 'Saved in this browser')
+      if (phone) await page.setViewportSize({ width: 390, height: 844 })
       const body = Buffer.alloc(size)
       readFileSync(app.makePath('tests/fixtures/blue-600x300.png')).copy(body)
       await page.route('**/images/templates/photo-sunlit.webp', (request) =>
@@ -223,7 +249,7 @@ test.group('Fanzines .fanzine export and import', () => {
           ? 'Each image can be up to 30 MiB. The .fanzine file can be up to 100 MiB.'
           : 'An original image is missing or unreadable. Reconnect or replace the image and try again.'
       await page.assertVisible(page.getByText(reason, { exact: true }))
-      await page.assertVisible(page.getByText('8 of 8 pages', { exact: true }))
+      await page.assertVisible(page.getByTestId('active-page'))
       assert.isEmpty(downloads)
     })
 

@@ -90,6 +90,7 @@ const {
   documentGeneration,
   hasContent,
   hasDraft,
+  hasPendingImages,
   currentPageElements,
   elementCount,
   selectedElement,
@@ -202,10 +203,12 @@ const ready = ref(false)
 const confirmNew = ref(false)
 const downloadRevision = ref<number>()
 const revision = ref(0)
-const currentDownload = computed(() => downloadRevision.value === revision.value)
-const outdatedDownload = computed(
-  () => downloadRevision.value !== undefined && !currentDownload.value
-)
+const downloadState = computed(() => {
+  if (downloadRevision.value === undefined || !hasUnsavedChanges.value) return
+  return downloadRevision.value === revision.value && !hasPendingImages.value
+    ? 'current'
+    : 'outdated'
+})
 let disposed = false
 
 // This choice belongs to the editor session. Clearing the last element should
@@ -428,16 +431,29 @@ const fileMenuItems = computed<DropdownItem[]>(() => {
 })
 
 const visibleSaveStatus = computed(() => {
-  if (saveStatus.value === 'saved' && pageCanvasRef.value?.hasPendingText) return 'dirty'
+  if (
+    saveStatus.value === 'saved' &&
+    (pageCanvasRef.value?.hasPendingText || hasPendingImages.value)
+  )
+    return 'dirty'
   return saveStatus.value
 })
 const hasUnsavedCloudChanges = computed(() => !['idle', 'saved'].includes(visibleSaveStatus.value))
 const hasUnsavedChanges = computed(
   () =>
+    hasPendingImages.value ||
     pendingTitle.value !== undefined ||
     local.hasUnsavedLocalChanges.value ||
     hasUnsavedCloudChanges.value ||
     (ready.value && !isCloudDraft.value && hasDraft.value)
+)
+
+const hasBrowserCopy = computed(
+  () =>
+    local.active.value &&
+    localStatus.value === 'saved' &&
+    !hasPendingImages.value &&
+    pendingTitle.value === undefined
 )
 
 watch(
@@ -976,6 +992,12 @@ watch(visibleSaveStatus, (status) => {
 const { reloadConflict, refreshCloudOnBack, isLeaving, pendingLeave, confirmLeave } =
   useCloudNavigation(hasUnsavedChanges, isStartingHandoff)
 
+watch([saveStatus, isExportingFile], ([status, exporting]) => {
+  // A requested exit can become safe while the creator is deciding.
+  if (status === 'saved' && !hasUnsavedChanges.value && !exporting && pendingLeave.value)
+    confirmLeave()
+})
+
 function handleVisibilityChange() {
   if (document.visibilityState === 'hidden' && isCloudDraft.value && saveStatus.value === 'dirty') {
     void saveToCloud({ silent: true })
@@ -1121,7 +1143,7 @@ onBeforeUnmount(() => {
   <div
     v-else
     class="ed-shell"
-    :inert="isLeaving || isStartingHandoff"
+    :inert="isLeaving || isStartingHandoff || isImportingFile"
     :class="[isDesktopLayout ? 'is-desktop' : 'is-mobile', `is-${mode}`]"
     @dragenter="handleShellDragEnter"
     @dragover="handleShellDragOver"
@@ -1755,16 +1777,17 @@ onBeforeUnmount(() => {
 
     <ReplaceConfirmModal
       :open="pendingLeave !== null"
-      :badge="t('editor.file.leave.badge')"
+      :badge="t(hasBrowserCopy ? 'zines.local.saved' : 'editor.file.leave.badge')"
       :title="t('editor.file.leave.title')"
       :body="t('editor.file.leave.risk')"
       :cancel-label="t('editor.file.leave.stay')"
-      :confirm-label="t('editor.file.leave.discard')"
+      :confirm-label="
+        t(hasBrowserCopy ? 'editor.file.leave.keepDraft' : 'editor.file.leave.discard')
+      "
       :backup="downloadDraftBackup"
-      :current-download="currentDownload"
-      :outdated-download="outdatedDownload"
+      :download-state="downloadState"
       :busy="isExportingFile"
-      destructive
+      :destructive="!hasBrowserCopy"
       @cancel="pendingLeave = null"
       @confirm="confirmLeave"
     />
@@ -1780,8 +1803,7 @@ onBeforeUnmount(() => {
       :destructive="!isCloudDraft"
       :backup="downloadDraftBackup"
       :busy="isExportingFile"
-      :current-download="!isCloudDraft && currentDownload"
-      :outdated-download="!isCloudDraft && outdatedDownload"
+      :download-state="isCloudDraft ? undefined : downloadState"
       @cancel="confirmNew = false"
       @confirm="startNewFanzine"
     />
@@ -1794,8 +1816,7 @@ onBeforeUnmount(() => {
       :cancel-label="t('editor.starters.confirmCancel')"
       :confirm-label="t('editor.starters.confirmReplace')"
       :backup="hasUnsavedChanges ? downloadDraftBackup : undefined"
-      :current-download="hasUnsavedChanges && currentDownload"
-      :outdated-download="hasUnsavedChanges && outdatedDownload"
+      :download-state="downloadState"
       :destructive="hasUnsavedChanges"
       :busy="isExportingFile"
       @cancel="cancelPendingTemplate"
@@ -1812,8 +1833,7 @@ onBeforeUnmount(() => {
       :preview-url="pendingImport?.previewUrl"
       :preview-alt="pendingImportName"
       :backup="hasUnsavedChanges ? downloadDraftBackup : undefined"
-      :current-download="hasUnsavedChanges && currentDownload"
-      :outdated-download="hasUnsavedChanges && outdatedDownload"
+      :download-state="downloadState"
       :destructive="hasUnsavedChanges"
       :busy="isImportingFile || isExportingFile"
       @cancel="cancelPendingImport"

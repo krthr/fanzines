@@ -696,6 +696,8 @@
     },
     "errors": {
       "exportTitle": "Impossible d'enregistrer .fanzine",
+      "imagesLoading": "Attendez que les images soient chargées, puis réessayez.",
+      "complexityLimit": "Ce fichier dépasse une limite du format. Réduisez le nombre d’images ou le contenu des pages.",
       "originalUnavailable": "Une image originale est manquante ou illisible. Reconnectez-vous ou remplacez l’image, puis réessayez.",
       "exportLimit": "La taille maximale est de 30 Mio par image et de 100 Mio pour le fichier .fanzine.",
       "cannotReopen": "Impossible de rouvrir cette copie. Vérifiez le texte et les pages, puis réessayez.",
@@ -712,6 +714,7 @@
       "badge": "Modifications non enregistrées",
       "risk": "Vous risquez de perdre vos modifications en fermant ou en rechargeant cet onglet. Le navigateur peut aussi le fermer pour libérer de la mémoire.",
       "stay": "Rester",
+      "keepDraft": "Garder le brouillon dans le navigateur et quitter",
       "discard": "Ignorer les modifications",
       "confirm": "J’ai le fichier",
       "again": "Télécharger à nouveau",

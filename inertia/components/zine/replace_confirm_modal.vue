@@ -17,8 +17,7 @@ const props = withDefaults(
     previewUrl?: string | null
     previewAlt?: string
     backup?: () => Promise<string | null>
-    currentDownload?: boolean
-    outdatedDownload?: boolean
+    downloadState?: 'current' | 'outdated'
     busy?: boolean
     waitingForSave?: boolean
     destructive?: boolean
@@ -27,8 +26,7 @@ const props = withDefaults(
     previewUrl: null,
     previewAlt: '',
     backup: undefined,
-    currentDownload: false,
-    outdatedDownload: false,
+    downloadState: undefined,
     busy: false,
     waitingForSave: false,
     destructive: false,
@@ -54,7 +52,7 @@ async function downloadBackup() {
 }
 
 function cancel() {
-  if (props.backup && props.busy) return
+  if (props.busy) return
   emit('cancel')
 }
 </script>
@@ -92,8 +90,12 @@ function cancel() {
           <p class="body">
             {{ props.body }}
           </p>
-          <p v-if="props.outdatedDownload" class="body">{{ t('editor.file.leave.outdated') }}</p>
-          <p v-else-if="props.currentDownload" class="body">{{ t('zines.local.checkDownload') }}</p>
+          <p v-if="props.downloadState === 'outdated'" class="body">
+            {{ t('editor.file.leave.outdated') }}
+          </p>
+          <p v-else-if="props.downloadState === 'current'" class="body">
+            {{ t('zines.local.checkDownload') }}
+          </p>
         </div>
       </div>
 
@@ -102,7 +104,9 @@ function cancel() {
         <button
           v-if="props.backup"
           type="button"
-          :class="props.currentDownload ? 'ed-btn-line backup' : 'ed-btn-primary backup'"
+          :class="
+            props.downloadState === 'current' ? 'ed-btn-line backup' : 'ed-btn-primary backup'
+          "
           :aria-busy="props.busy"
           :aria-disabled="props.busy"
           @click="downloadBackup"
@@ -112,7 +116,11 @@ function cancel() {
             :class="{ 'ed-spinning': props.busy }"
             aria-hidden="true"
           />
-          {{ t(props.currentDownload ? 'editor.file.leave.again' : 'zines.local.download') }}
+          {{
+            t(
+              props.downloadState === 'current' ? 'editor.file.leave.again' : 'zines.local.download'
+            )
+          }}
         </button>
         <p
           v-if="props.backup"
@@ -128,7 +136,7 @@ function cancel() {
           </template>
         </p>
         <button
-          v-if="props.currentDownload"
+          v-if="props.downloadState === 'current'"
           type="button"
           class="ed-btn-primary backup"
           :disabled="props.busy || props.waitingForSave"
@@ -152,7 +160,7 @@ function cancel() {
       <button
         type="button"
         class="close"
-        :disabled="Boolean(props.backup && props.busy)"
+        :disabled="props.busy"
         :aria-label="t('editor.ready.close')"
         @click="cancel"
       >

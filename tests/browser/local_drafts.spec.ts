@@ -141,7 +141,7 @@ test.group('Local draft recovery', (group) => {
     await title.fill('Private local edition')
     await page.assertText(page.getByTestId('local-save-status'), 'Saved in this browser')
     await page.getByRole('link', { name: 'Fanzines home', exact: true }).click()
-    await page.getByRole('button', { name: 'Discard changes', exact: true }).click()
+    await page.getByRole('button', { name: 'Keep browser draft and leave', exact: true }).click()
     await page.getByRole('button', { name: 'Account', exact: true }).click()
     await page.getByRole('menuitem', { name: 'Log out', exact: true }).click()
     await page.assertVisible(page.getByRole('link', { name: 'Log in', exact: true }))
@@ -166,7 +166,7 @@ test.group('Local draft recovery', (group) => {
     await page.assertText(page.getByTestId('local-save-status'), 'Saved in this browser')
     const home = page.getByRole('link', { name: 'Fanzines home', exact: true })
     await home.click()
-    await page.getByRole('button', { name: 'Discard changes', exact: true }).click()
+    await page.getByRole('button', { name: 'Keep browser draft and leave', exact: true }).click()
     await page.getByRole('button', { name: 'Account', exact: true }).click()
     await page.getByRole('menuitem', { name: 'Log out', exact: true }).click()
     await page.assertVisible(page.getByRole('link', { name: 'Log in', exact: true }))
@@ -423,7 +423,7 @@ test.group('Local draft recovery', (group) => {
     await title.fill('For my eyes only')
     await page.assertText(page.getByTestId('local-save-status'), 'Saved in this browser')
     await page.getByRole('link', { name: 'Fanzines home', exact: true }).click()
-    await page.getByRole('button', { name: 'Discard changes', exact: true }).click()
+    await page.getByRole('button', { name: 'Keep browser draft and leave', exact: true }).click()
     await page.assertVisible(page.getByRole('link', { name: 'Continue draft', exact: true }))
     const second = await visit(route('localized.home', { locale: 'en' }))
     await second.getByRole('button', { name: 'Account', exact: true }).click()
@@ -478,20 +478,16 @@ test.group('Local draft recovery', (group) => {
     await page.assertInputValue(title, 'New local project')
   })
 
-  test('offers the previous version’s handoff for download without uploading it', async ({
-    visit,
-    route,
-    browserContext,
-    assert,
-    db,
-  }) => {
-    await browserContext.loginAs(await UserFactory.create())
-    const bytes = createMinimalFanzineArchiveBytes({
-      title: 'Before update',
-      coverText: 'Old edition',
-    })
-    // A previous release wrote the fixed pending key before leaving for Google.
-    await browserContext.addInitScript(`
+  test('offers the previous handoff again only when the file is unconfirmed ({decision})')
+    .with([{ decision: 'confirmed' }, { decision: 'dismissed' }])
+    .run(async ({ visit, route, browserContext, assert }, { decision }) => {
+      await browserContext.loginAs(await UserFactory.create())
+      const bytes = createMinimalFanzineArchiveBytes({
+        title: 'Before update',
+        coverText: 'Old edition',
+      })
+      // A previous release wrote the fixed pending key before leaving for Google.
+      await browserContext.addInitScript(`
       const open = indexedDB.open('fanzines-cloud-handoff', 1)
       open.onupgradeneeded = () => {
         open.result.createObjectStore('drafts').put({
@@ -500,17 +496,32 @@ test.group('Local draft recovery', (group) => {
       }
       open.onsuccess = () => open.result.close()
     `)
-    const page = await visit(route('localized.home', { locale: 'en' }))
-    page.once('dialog', (dialog) => dialog.accept())
-    const downloaded = page.waitForEvent('download')
-    await page.getByRole('link', { name: 'Make my zine', exact: true }).click()
-    const file = await downloaded
-    assert.equal(inspectFanzineArchive(await file.path()).manifest.title, 'Before update')
-    await page.assertVisible(page.getByText('Download started · Check your files', { exact: true }))
-    await page.getByRole('button', { name: 'I have the file', exact: true }).click()
-    await page.assertInputValue(page.getByTestId('editor-title-input'), '')
-    await db.assertEmpty('zines')
-  })
+      const page = await visit(route('localized.home', { locale: 'en' }))
+      page.once('dialog', (dialog) => dialog.accept())
+      const downloaded = page.waitForEvent('download')
+      await page.getByRole('link', { name: 'Make my zine', exact: true }).click()
+      const file = await downloaded
+      assert.equal(inspectFanzineArchive(await file.path()).manifest.title, 'Before update')
+      await page.assertVisible(
+        page.getByText('Download started · Check your files', { exact: true })
+      )
+      const confirmed = decision === 'confirmed'
+      await page
+        .getByRole('status')
+        .filter({ hasText: 'Download started' })
+        .getByRole('button', { name: confirmed ? 'I have the file' : 'Close', exact: true })
+        .click()
+      const prompts: string[] = []
+      page.on('dialog', (dialog) => {
+        prompts.push(dialog.message())
+        return dialog.dismiss()
+      })
+      await page.reload()
+      await page.assertVisible(page.getByRole('button', { name: 'Start blank', exact: true }))
+      await page.assertInputValue(page.getByTestId('editor-title-input'), '')
+      assert.lengthOf(prompts, confirmed ? 0 : 1)
+      if (!confirmed) assert.include(prompts[0], 'temporary draft')
+    })
 
   test('recovers a guest sign-in handoff after reloading mid-upload without clobbering the account draft', async ({
     visit,
@@ -529,7 +540,7 @@ test.group('Local draft recovery', (group) => {
     await page.assertText(page.getByTestId('local-save-status'), 'Saved in this browser')
     const home = page.getByRole('link', { name: 'Fanzines home', exact: true })
     await home.click()
-    await page.getByRole('button', { name: 'Discard changes', exact: true }).click()
+    await page.getByRole('button', { name: 'Keep browser draft and leave', exact: true }).click()
     await page.getByRole('button', { name: 'Account', exact: true }).click()
     await page.getByRole('menuitem', { name: 'Log out', exact: true }).click()
     await page.assertVisible(page.getByRole('link', { name: 'Log in', exact: true }))

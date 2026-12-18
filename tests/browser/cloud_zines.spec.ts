@@ -1226,11 +1226,12 @@ test.group('Cloud drafts and shareable digital zines', (group) => {
     const textInput = page.getByLabel('Edit the zine text', { exact: true })
     await textInput.fill('Signed-in Draft')
     await textInput.press('Control+Enter')
+    await page.assertText(page.getByTestId('local-save-status'), 'Saved in this browser')
     await page.assertVisible(page.getByText('1 of 8 pages', { exact: true }))
 
     await page.getByTestId('editor-file-menu').click()
     await page.getByRole('menuitem', { name: 'My fanzines', exact: true }).click()
-    await page.getByRole('button', { name: 'Discard changes', exact: true }).click()
+    await page.getByRole('button', { name: 'Keep browser draft and leave', exact: true }).click()
     await page.assertPath(route('localized.zines.index', { locale: 'en' }))
 
     await page.getByRole('button', { name: 'Account', exact: true }).click()

@@ -276,7 +276,8 @@ function resetCloudContext() {
 registerZineSessionReset(resetCloudContext)
 
 export function useCloudZine() {
-  const { state, hasDraft, loadDocument, captureSnapshot, rewriteImageSrcs } = useZineStore()
+  const { state, hasDraft, hasPendingImages, loadDocument, captureSnapshot, rewriteImageSrcs } =
+    useZineStore()
   const { t, locale, currentLocale } = useI18n()
   const toast = useZineToast()
   const inertiaRouter = useRouter()
@@ -387,7 +388,7 @@ export function useCloudZine() {
       : `/${locale.value}/zines/${zineId}/edit`
     if (window.location.pathname === targetPath) return
     // Clear Inertia's /editor history payload so browser Back fetches the saved draft from the server.
-    window.history.replaceState({}, '', targetPath)
+    window.history.replaceState({ refreshCloudDraft: true }, '', targetPath)
   }
 
   async function saveToCloud(
@@ -609,6 +610,10 @@ export function useCloudZine() {
     savedRevision: () => Promise<number | undefined>
   ) {
     if (typeof window === 'undefined' || isStartingHandoff.value) return
+    if (hasPendingImages.value) {
+      toast.add({ color: 'warning', title: t('editor.file.errors.imagesLoading') })
+      return
+    }
     const contextVersion = cloudContextVersion
     isStartingHandoff.value = true
     trackZineEvent('zine_cloud_save_requested', { intent, mode: 'guest' })

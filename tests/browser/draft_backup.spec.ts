@@ -26,7 +26,8 @@ test.group('New fanzine backup', () => {
       dialog.getByRole('button', { name: 'Download .fanzine backup', exact: true }).click(),
     ])
     assert.equal(inspectFanzineArchive(await download.path()).manifest.title, 'Still naming')
-    await dialog.getByRole('button', { name: 'Stay', exact: true }).click()
+    await page.keyboard.press('Escape')
+    await page.assertNotExists(dialog)
     await page.assertInputValue(title, 'Still naming')
   })
 
@@ -48,7 +49,7 @@ test.group('New fanzine backup', () => {
     await page.assertNotVisible(text)
     await page.assertText(page.getByTestId('local-save-status'), 'Saved in this browser')
     await page.getByRole('link', { name: 'Fanzines home', exact: true }).click()
-    await page.getByRole('button', { name: 'Discard changes', exact: true }).click()
+    await page.getByRole('button', { name: 'Keep browser draft and leave', exact: true }).click()
     await page.getByRole('link', { name: 'New fanzine', exact: true }).click()
 
     const dialog = page.getByRole('dialog', { name: 'New fanzine', exact: true })

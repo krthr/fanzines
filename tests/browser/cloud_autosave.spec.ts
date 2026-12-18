@@ -26,6 +26,57 @@ test.group('Cloud autosave recovery', (group) => {
   })
   group.each.teardown(() => limiter.clear(['memory']))
 
+  test('continues a pending exit once the cloud confirms the latest edits', async (ctx) => {
+    const { page, title, status } = await openSavedDraft(ctx)
+    const release = Promise.withResolvers<void>()
+    await page.route(
+      '**/zines/*',
+      async (request) => {
+        await release.promise
+        await request.continue()
+      },
+      { times: 1 }
+    )
+    try {
+      await title.fill('Leaving after save')
+      await title.press('Control+s')
+      await page.assertText(status, 'Saving…')
+      await page.getByRole('link', { name: 'Fanzines home', exact: true }).click()
+      await page.assertVisible(page.getByRole('dialog', { name: 'Leave the editor?', exact: true }))
+    } finally {
+      release.resolve()
+    }
+    await page.assertPath(ctx.route('localized.home', { locale: 'en' }))
+  })
+
+  test('protects a selected photo while the browser is still reading it', async (ctx) => {
+    const release = Promise.withResolvers<void>()
+    await ctx.browserContext.exposeFunction('allowFileRead', () => release.promise)
+    // Hold the browser's read of the selected file, leaving image decoding and insertion intact.
+    await ctx.browserContext.addInitScript(`
+      const read = File.prototype.arrayBuffer
+      File.prototype.arrayBuffer = async function () {
+        await globalThis.allowFileRead()
+        return read.call(this)
+      }
+    `)
+    const { page, status } = await openSavedDraft(ctx)
+    try {
+      await page
+        .getByTestId('image-file-input')
+        .setInputFiles(app.makePath('tests/fixtures/blue-600x300.png'))
+      await page.assertText(status, 'Unsaved')
+      await page.getByRole('link', { name: 'Fanzines home', exact: true }).click()
+      const dialog = page.getByRole('dialog', { name: 'Leave the editor?', exact: true })
+      await dialog.getByRole('button', { name: 'Download .fanzine backup', exact: true }).click()
+      await page.assertTextContains(dialog.getByRole('status'), 'Wait for the images to load')
+      await dialog.getByRole('button', { name: 'Stay', exact: true }).click()
+    } finally {
+      release.resolve()
+    }
+    await page.assertVisible(page.getByText('blue-600x300.png', { exact: true }))
+  })
+
   test('leaves a fully saved cloud fanzine directly after an editable download', async (ctx) => {
     const { page } = await openSavedDraft(ctx)
     await page.getByTestId('editor-file-menu').click()
