@@ -679,7 +679,7 @@
     "save": "Enregistrer .fanzine",
     "saveEditable": "Enregistrer .fanzine modifiable",
     "help": "Aide et retours",
-    "exportSuccess": "Téléchargement lancé",
+    "exportSuccess": "Téléchargement lancé · Vérifiez vos fichiers",
     "exportSuccessDescription": "Cherchez {filename} dans vos téléchargements. Rouvrez ce fichier pour continuer à le modifier.",
     "importSuccess": "{name} ouvert",
     "importSuccessDescription": "Les 8 pages sont prêtes à être modifiées.",
@@ -696,6 +696,11 @@
     },
     "errors": {
       "exportTitle": "Impossible d'enregistrer .fanzine",
+      "imagesLoading": "Attendez que les images soient chargées, puis réessayez.",
+      "complexityLimit": "Ce fichier dépasse une limite du format. Réduisez le nombre d’images ou le contenu des pages.",
+      "originalUnavailable": "Une image originale est manquante ou illisible. Reconnectez-vous ou remplacez l’image, puis réessayez.",
+      "exportLimit": "La taille maximale est de 30 Mio par image et de 100 Mio pour le fichier .fanzine.",
+      "cannotReopen": "Impossible de rouvrir cette copie. Vérifiez le texte et les pages, puis réessayez.",
       "exportFailed": "Le fichier modifiable n'a pas pu être généré. Vérifiez vos images et réessayez.",
       "importTitle": "Impossible d'ouvrir .fanzine",
       "tooLarge": "Ce fichier dépasse la taille maximale autorisée.",
@@ -703,6 +708,17 @@
       "unsupportedFormat": "Ce format de fanzine ou ce format de papier n'est pas encore pris en charge.",
       "invalidAsset": "Une ou plusieurs images intégrées dans ce fichier sont manquantes ou corrompues.",
       "corrupt": "Ce fichier n'est pas une archive .fanzine valide ou intacte."
+    },
+    "leave": {
+      "title": "Quitter l’éditeur ?",
+      "badge": "Modifications non enregistrées",
+      "risk": "Vous risquez de perdre vos modifications en fermant ou en rechargeant cet onglet. Le navigateur peut aussi le fermer pour libérer de la mémoire.",
+      "stay": "Rester",
+      "keepDraft": "Garder le brouillon dans le navigateur et quitter",
+      "discard": "Ignorer les modifications",
+      "confirm": "J’ai le fichier",
+      "again": "Télécharger à nouveau",
+      "outdated": "Le fichier ne contient pas vos dernières modifications. Téléchargez une nouvelle copie."
     }
   }
 }

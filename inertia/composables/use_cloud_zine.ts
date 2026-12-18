@@ -30,12 +30,15 @@ import {
   type PendingCloudDraftFailure,
 } from '~/utils/cloud_handoff_idb'
 import {
+  exportErrorKey,
   hydrateUnpackedFanzineInBrowser,
+  validateEditableArchive,
   packZineStateToBytes,
   renderCoverPreview,
   resolveBrowserAssetBytes,
 } from '~/utils/fanzine_browser'
 import {
+  FanzineFileError,
   buildZineDocumentFromState,
   getCanonicalAssetExtension,
   sanitizeBasename,
@@ -311,7 +314,8 @@ function resetCloudContext() {
 registerZineSessionReset(resetCloudContext)
 
 export function useCloudZine() {
-  const { state, hasDraft, loadDocument, captureSnapshot, rewriteImageSrcs } = useZineStore()
+  const { state, hasDraft, hasPendingImages, loadDocument, captureSnapshot, rewriteImageSrcs } =
+    useZineStore()
   const editorUserId = usePage().props.user?.id
   const { t, locale, currentLocale } = useI18n()
   const toast = useZineToast()
@@ -435,7 +439,7 @@ export function useCloudZine() {
       : `/${locale.value}/zines/${zineId}/edit`
     if (window.location.pathname === targetPath) return
     // Clear Inertia's /editor history payload so browser Back fetches the saved draft from the server.
-    window.history.replaceState({}, '', targetPath)
+    window.history.replaceState({ refreshCloudDraft: true }, '', targetPath)
   }
 
   async function saveToCloud(
@@ -695,6 +699,10 @@ export function useCloudZine() {
     savedRevision: () => Promise<number | undefined>
   ) {
     if (typeof window === 'undefined' || isStartingHandoff.value) return
+    if (hasPendingImages.value) {
+      toast.add({ color: 'warning', title: t('editor.file.errors.imagesLoading') })
+      return
+    }
     const contextVersion = cloudContextVersion
     isStartingHandoff.value = true
     trackZineEvent('zine_cloud_save_requested', { intent, mode: 'guest' })
@@ -725,7 +733,11 @@ export function useCloudZine() {
     } catch (error) {
       isStartingHandoff.value = false
       trackZineException(error, { error_source: 'guest_handoff_prepare', intent })
-      toast.add({ color: 'error', title: t('zines.errors.handoffFailed') })
+      toast.add({
+        color: 'error',
+        title: t('zines.errors.handoffFailed'),
+        description: error instanceof FanzineFileError ? t(exportErrorKey(error)) : undefined,
+      })
     }
   }
 
@@ -739,12 +751,32 @@ export function useCloudZine() {
 
     // The old fixed key has no originating tab or account. Never auto-upload it.
     if (pending.legacy) {
-      if (window.confirm(t('zines.local.legacy'))) {
+      if (!window.confirm(t('zines.local.legacy'))) return null
+      try {
+        await validateEditableArchive(pending.bytes)
+        if (contextVersion !== cloudContextVersion) return null
         triggerBlobDownload(
           new Blob([pending.bytes], { type: 'application/vnd.fanzines+zip' }),
           'recovery.fanzine'
         )
-        await clearPendingCloudDraft(true)
+        // A canceled download must leave this recovery copy available until expiry.
+        toast.add({
+          title: t('editor.file.exportSuccess'),
+          description: t('zines.local.checkDownload'),
+          duration: 0,
+          actions: [
+            {
+              label: t('editor.file.leave.confirm'),
+              onClick: () => clearPendingCloudDraft(true),
+            },
+          ],
+        })
+      } catch (error) {
+        toast.add({
+          color: 'error',
+          title: t('editor.file.errors.exportTitle'),
+          description: t(exportErrorKey(error)),
+        })
       }
       return null
     }

@@ -22,7 +22,11 @@ import { useReaderViewport } from '~/composables/use_reader_viewport'
 import { savePendingCloudDraft } from '~/utils/cloud_handoff_idb'
 import { firstCoverImageUrl } from '~/utils/cloud_asset_urls'
 import { exportZinePdf } from '~/utils/export_pdf'
-import { exportZineToFanzineFile, packZineStateToBytes } from '~/utils/fanzine_browser'
+import {
+  exportErrorKey,
+  exportZineToFanzineFile,
+  packZineStateToBytes,
+} from '~/utils/fanzine_browser'
 import { buildZineFilename } from '~/utils/fanzine_format'
 
 defineOptions({ layout: FanzinesLayout })
@@ -184,12 +188,20 @@ async function handleDownloadFanzine() {
   if (isExportingFanzine.value || !props.publication.allowDownloadFanzine) return
   isExportingFanzine.value = true
   try {
-    await exportZineToFanzineFile(buildExportState(), {
+    const file = await exportZineToFanzineFile(buildExportState(), {
       locale: props.publication.locale ?? locale.value,
     })
     trackReaderEvent('zine_reader_file_downloaded')
-  } catch {
-    toast.add({ color: 'error', title: t('editor.file.errors.exportFailed') })
+    toast.add({
+      title: t('editor.file.exportSuccess'),
+      description: t('editor.file.exportSuccessDescription', { filename: file.filename }),
+    })
+  } catch (error) {
+    toast.add({
+      color: 'error',
+      title: t('editor.file.errors.exportTitle'),
+      description: t(exportErrorKey(error)),
+    })
   } finally {
     isExportingFanzine.value = false
   }

@@ -7,8 +7,8 @@ import { useZineToast, type ZineToastAction } from '~/composables/use_zine_toast
 const { toasts, remove } = useZineToast()
 const { t } = useI18n()
 
-function runAction(toastId: number, action: ZineToastAction) {
-  action.onClick()
+async function runAction(toastId: number, action: ZineToastAction) {
+  await action.onClick()
   remove(toastId)
 }
 </script>
