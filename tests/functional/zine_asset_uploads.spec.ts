@@ -94,6 +94,13 @@ test.group('Zine asset upload concurrency and throttling', (group) => {
 
     const ready = Promise.withResolvers<void>()
     const finished = Promise.withResolvers<{ writes: number }>()
+    // Prevent unhandled rejection if the test fails before awaiting finished.promise.
+    finished.promise.catch(() => {})
+    const failWorker = (error: Error) => {
+      ready.reject(error)
+      finished.reject(error)
+    }
+
     worker.on('message', (message: 'ready' | { writes: number }) => {
       if (message === 'ready') {
         ready.resolve()
@@ -101,13 +108,14 @@ test.group('Zine asset upload concurrency and throttling', (group) => {
       }
       finished.resolve(message)
     })
-    worker.on('error', (error) => {
-      ready.reject(error)
-      finished.reject(error)
+    worker.on('error', failWorker)
+    worker.on('exit', (code) => {
+      failWorker(new Error(`SQLite contention worker exited unexpectedly with code ${code}`))
     })
 
-    await ready.promise
     try {
+      await ready.promise
+
       const images = Array.from({ length: 8 }, (_, i) =>
         createSolidPngBytes(200 - i * 20, i * 25, 40 + i * 10)
       )
@@ -122,12 +130,15 @@ test.group('Zine asset upload concurrency and throttling', (group) => {
         hashes.add(data.sha256)
       }
       assert.equal(hashes.size, images.length)
-    } finally {
+
       Atomics.store(stopFlag, 0, 1)
       Atomics.notify(stopFlag, 0)
       const result = await finished.promise
-      await worker.terminate()
       assert.isAbove(result.writes, 0)
+    } finally {
+      Atomics.store(stopFlag, 0, 1)
+      Atomics.notify(stopFlag, 0)
+      await worker.terminate()
     }
   })
 

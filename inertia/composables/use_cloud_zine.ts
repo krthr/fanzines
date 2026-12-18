@@ -187,7 +187,6 @@ async function uploadPendingAssets(snapshot: ZineState, contextVersion: number):
     while (nextIndex < pendingSrcs.length) {
       if (hasError || contextVersion !== cloudContextVersion) return
       const src = pendingSrcs[nextIndex++]
-      if (syncedSrcToAsset.has(src)) continue
 
       try {
         const rawBytes = await resolveBrowserAssetBytes(src)
@@ -199,14 +198,7 @@ async function uploadPendingAssets(snapshot: ZineState, contextVersion: number):
         let uploadPromise = hash ? inFlightByHash.get(hash) : undefined
         if (!uploadPromise) {
           uploadPromise = postLocalAsset(rawBytes, activeUploadSession)
-          if (hash) {
-            inFlightByHash.set(hash, uploadPromise)
-            void uploadPromise.catch(() => {
-              if (inFlightByHash.get(hash) === uploadPromise) {
-                inFlightByHash.delete(hash)
-              }
-            })
-          }
+          if (hash) inFlightByHash.set(hash, uploadPromise)
         }
 
         const uploaded = await uploadPromise
