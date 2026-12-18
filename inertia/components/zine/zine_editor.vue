@@ -514,18 +514,17 @@ async function handleShareButton() {
     return
   }
   await nextTick()
+  // Managing an existing reader link must never trigger a private save.
+  if (isCloudDraft.value) {
+    isShareModalOpen.value = true
+    return
+  }
   if (hasPendingImages.value) {
     toast.add({ color: 'warning', title: t('editor.file.errors.imagesLoading') })
     return
   }
-  if (!isCloudDraft.value || saveStatus.value !== 'saved') {
-    const saved = await saveToCloud({
-      mode: isCloudDraft.value ? 'publish' : 'share',
-      silent: true,
-    })
-    if (!saved) return
-  }
-  if (disposed || visibleSaveStatus.value !== 'saved') return
+  const saved = await saveToCloud({ mode: 'share', silent: true })
+  if (!saved || disposed || visibleSaveStatus.value !== 'saved') return
   isShareModalOpen.value = true
 }
 

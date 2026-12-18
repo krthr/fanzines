@@ -1,5 +1,8 @@
 import { belongsTo, column } from '@adonisjs/lucid/orm'
 import { DateTime } from 'luxon'
+import db from '@adonisjs/lucid/services/db'
+import type { Infer } from '@vinejs/vine/types'
+import type { moderateZineValidator } from '#validators/zine_moderation'
 import PublicationConflictException from '#exceptions/publication_conflict_exception'
 import type { BelongsTo } from '@adonisjs/lucid/types/relations'
 import { ZinePublicationSchema } from '#database/schema'
@@ -49,6 +52,23 @@ export default class ZinePublication extends ZinePublicationSchema {
 
     this.merge(changes)
     return true
+  }
+
+  async moderate(moderator: User, payload: Infer<typeof moderateZineValidator>) {
+    const takingDown = payload.action === 'take_down'
+    // Invalidate reviews made before a takedown, including after restoration.
+    const now = DateTime.now().toSQL()
+    await ZinePublication.query()
+      .where('id', this.id)
+      .where('userId', this.userId)
+      .update({
+        status: takingDown ? ZinePublicationStatus.TAKEN_DOWN : ZinePublicationStatus.UNPUBLISHED,
+        moderatedAt: takingDown ? now : null,
+        moderatedByUserId: takingDown ? moderator.id : null,
+        moderationReason: takingDown ? (payload.reason ?? null) : null,
+        revision: db.raw('revision + 1'),
+        updatedAt: now,
+      })
   }
 
   isTakenDown(): boolean {

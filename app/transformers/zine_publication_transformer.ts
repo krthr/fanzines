@@ -40,7 +40,6 @@ export default class ZinePublicationTransformer extends BaseTransformer<ZinePubl
         'status',
         'visibility',
         'publishedVersion',
-        'revision',
         'title',
         'description',
         'authorName',
@@ -60,6 +59,11 @@ export default class ZinePublicationTransformer extends BaseTransformer<ZinePubl
         formatted: i18n.formatDate(this.resource.publishedAt, { dateStyle: 'medium' }),
       },
     }
+  }
+
+  @inject()
+  forSharing(ctx: HttpContext) {
+    return { ...this.toObject(ctx), revision: this.resource.revision }
   }
 
   @inject()

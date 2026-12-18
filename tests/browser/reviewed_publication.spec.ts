@@ -3,6 +3,7 @@ import testUtils from '@adonisjs/core/services/test_utils'
 import limiter from '@adonisjs/limiter/services/main'
 import { openSavedDraft } from '#tests/helpers/cloud_editor'
 import { useFakeDisk } from '#tests/helpers/drive'
+import { readAsGuest } from '#tests/helpers/publication'
 import { setupPublishedZine } from '#tests/helpers/zine_fixtures'
 
 test.group('Reviewed publication', (group) => {
@@ -10,6 +11,52 @@ test.group('Reviewed publication', (group) => {
   group.each.setup(async ({ context }) => {
     await context.browserContext.initiateSession({ domain: process.env.HOST })
     return () => limiter.clear(['memory'])
+  })
+
+  test('opening Share after a failed copy keeps the new edits off the original', async (ctx) => {
+    useFakeDisk()
+    // Keep the simulated network failure in the page, outside the service worker.
+    await ctx.browserContext.route('**/sw.js*', (request) => request.abort())
+    const { page, editorPath, title } = await openSavedDraft(ctx)
+    await page.route('**/zines', (request) => request.abort('connectionfailed'), { times: 1 })
+    await page.getByTestId('editor-file-menu').click()
+    await page.getByRole('menuitem', { name: 'Save as new copy', exact: true }).click()
+    await page.assertVisible(page.getByRole('button', { name: 'Retry copy', exact: true }))
+    await title.fill('For the separate copy only')
+    await page.getByTestId('editor-share-btn').click()
+    await page.assertVisible(
+      page.getByRole('dialog', { name: 'Share digital fanzine', exact: true })
+    )
+    const original = await ctx.visit(editorPath)
+    await original.assertInputValue(original.getByTestId('editor-title-input'), 'Saved draft')
+    await page.assertNotExists(page.getByTestId('publish-zine-btn'))
+  })
+
+  test('the creator can still withdraw a live link while a private save is failing', async ({
+    browserContext,
+    visit,
+    route,
+    assert,
+  }) => {
+    useFakeDisk()
+    await browserContext.route('**/sw.js*', (request) => request.abort())
+    const { author, zine, publication } = await setupPublishedZine()
+    await browserContext.loginAs(author)
+    const page = await visit(route('localized.zines.edit', { locale: 'en', id: zine.id }))
+    await page.route('**/zines/*', (request) => request.abort('connectionfailed'))
+    const title = page.getByTestId('editor-title-input')
+    await title.fill('Still in this tab')
+    await title.press('Control+s')
+    await page.assertText(page.getByTestId('cloud-save-status'), 'Save failed')
+    await page.getByTestId('editor-share-btn').click()
+    await page.assertVisible(page.getByRole('button', { name: 'Unpublish', exact: true }))
+    await page.getByRole('button', { name: 'Unpublish', exact: true }).click()
+    await page.assertVisible(page.getByText('Fanzine unpublished', { exact: true }))
+    const guest = await fetch(
+      new URL(route('published_zines.show', { publicId: publication.publicId }), page.url())
+    )
+    assert.equal(guest.status, 404)
+    await page.assertInputValue(title, 'Still in this tab')
   })
 
   test('a new review and confirmation are required when another tab saves before Publish', async (ctx) => {
@@ -22,6 +69,10 @@ test.group('Reviewed publication', (group) => {
     await page.assertVisible(confirm)
 
     const other = await ctx.visit(editorPath)
+    await other.getByRole('button', { name: 'Text', exact: true }).click()
+    const text = other.getByLabel('Edit the zine text', { exact: true })
+    await text.fill('A new line for readers')
+    await text.press('Control+Enter')
     await other.getByTestId('editor-title-input').fill('Revised in another tab')
     await other.getByTestId('editor-title-input').press('Control+s')
     await other.assertText(other.getByTestId('cloud-save-status'), 'Saved')
@@ -39,9 +90,13 @@ test.group('Reviewed publication', (group) => {
     )
     await confirm.click()
     const link = await page.getByLabel('Shareable fanzine link', { exact: true }).inputValue()
-    const reader = await fetch(link)
-    ctx.assert.equal(reader.status, 200)
-    ctx.assert.include(await reader.text(), 'Revised in another tab')
+    const publication = await readAsGuest(link)
+    ctx.assert.equal(publication.title, 'Revised in another tab')
+    ctx.assert.isTrue(
+      publication.document.pages[0].elements.some(
+        (element) => element.type === 'text' && element.text === 'A new line for readers'
+      )
+    )
   })
 
   test('offers to review new private edits before updating a reader link in {locale}')
@@ -126,9 +181,8 @@ test.group('Reviewed publication', (group) => {
       await first.assertVisible(
         first.getByRole('button', { name: 'Review current version', exact: true })
       )
-      const reader = await fetch(link)
-      assert.equal(reader.status, 200)
-      assert.include(await reader.text(), 'New sharing title')
+      const publication = await readAsGuest(link)
+      assert.equal(publication.title, 'New sharing title')
     })
 
   test('canceling an update leaves the original link and title live', async ({
@@ -147,8 +201,7 @@ test.group('Reviewed publication', (group) => {
     await page.getByRole('button', { name: 'Update published version', exact: true }).click()
     await page.getByRole('button', { name: 'Cancel', exact: true }).click()
     await page.assertInputValue(page.getByLabel('Title', { exact: true }), 'Unconfirmed change')
-    const reader = await fetch(link)
-    assert.equal(reader.status, 200)
-    assert.include(await reader.text(), 'Original issue')
+    const publication = await readAsGuest(link)
+    assert.equal(publication.title, 'Original issue')
   })
 })

@@ -141,6 +141,7 @@
     "linkCopied": "Enlace copiado al portapapeles",
     "copyFailed": "No se pudo copiar el enlace",
     "publishFailed": "No se pudo publicar el fanzine",
+    "resolveSave": "Cierra esta ventana y resuelve el problema de guardado antes de publicar tus cambios.",
     "publishReview": "¿Publicar la versión guardada {version}?",
     "updateReview": "¿Actualizar el enlace con la versión guardada {version}?",
     "publishBody": "Cualquier persona con el enlace podrá leer «{title}» con estas opciones de uso compartido.",

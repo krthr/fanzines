@@ -141,6 +141,7 @@
     "linkCopied": "Link copied to clipboard",
     "copyFailed": "Could not copy link",
     "publishFailed": "Could not publish this fanzine",
+    "resolveSave": "Close this window and resolve the save issue before publishing your edits.",
     "publishReview": "Publish saved version {version}?",
     "updateReview": "Update the link to saved version {version}?",
     "publishBody": "Anyone with the link will be able to read “{title}” with these sharing settings.",

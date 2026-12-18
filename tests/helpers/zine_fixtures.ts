@@ -282,12 +282,3 @@ export async function createDraftZineForUser(
     version: 1,
   })
 }
-
-export function publicationForm(title: string, image: Uint8Array = TINY_PNG_BYTES) {
-  const form = new FormData()
-  form.set('title', title)
-  const png = new Blob([new Uint8Array(image)], { type: 'image/png' })
-  form.set('cover', png, 'cover.png')
-  form.set('ogImage', png, 'og.png')
-  return form
-}

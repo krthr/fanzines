@@ -55,7 +55,7 @@ export default class ZinePublicationsController {
       },
     })
 
-    return serialize(ZinePublicationTransformer.transform(publication))
+    return serialize(ZinePublicationTransformer.transform(publication).useVariant('forSharing'))
   }
 
   async destroy(ctx: HttpContext) {
@@ -80,7 +80,7 @@ export default class ZinePublicationsController {
     }
 
     if (new ClientConnection(ctx).expectsJson()) {
-      return serialize(ZinePublicationTransformer.transform(publication))
+      return serialize(ZinePublicationTransformer.transform(publication).useVariant('forSharing'))
     }
 
     session.flash('success', i18n.t('zines.flash.unpublished'))

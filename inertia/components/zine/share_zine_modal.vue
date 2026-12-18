@@ -26,8 +26,12 @@ const {
   cloudZineId,
   cloudPublication,
   cloudVersion,
+  failedSave,
+  conflictInfo,
   hasUnpublishedChanges,
   saveStatus,
+  saveToCloud,
+  isSaving,
   setPublication,
 } = useCloudZine()
 const { t } = useI18n()
@@ -45,18 +49,17 @@ const isPublishing = ref(false)
 const isUnpublishing = ref(false)
 const errorMessage = ref<string | null>(null)
 const copied = ref(false)
-const confirming = ref(false)
 const staleReview = ref(false)
-const reviewedVersion = ref(0)
+const review = ref<{ id: number; version: number; revision: number } | null>(null)
 
 const isLive = computed(() => Boolean(cloudPublication.value?.isPubliclyReadable))
 const isTakenDown = computed(() => Boolean(cloudPublication.value?.isTakenDown))
+const needsResolution = computed(() => failedSave.value?.asCopy || conflictInfo.value)
 
 watch(open, (isOpen) => {
-  confirming.value = false
+  review.value = null
   if (!isOpen) return
   staleReview.value = false
-  reviewedVersion.value = cloudVersion.value
   trackZineEvent('zine_share_opened', { published: isLive.value })
   errorMessage.value = null
   copied.value = false
@@ -72,18 +75,61 @@ function reviewCurrentVersion() {
   router.visit(localizedZineEditVisit(cloudZineId.value))
 }
 
+async function preparePublication() {
+  const id = cloudZineId.value
+  if (!id || needsResolution.value || isPublishing.value || isUnpublishing.value) return
+  errorMessage.value = null
+  if (hasPendingImages.value) {
+    errorMessage.value = t('editor.file.errors.imagesLoading')
+    return
+  }
+  if (saveStatus.value !== 'saved') {
+    const saved = await saveToCloud({ mode: 'publish', silent: true })
+    if (!saved) {
+      errorMessage.value = t('zines.errors.saveFailed')
+      return
+    }
+  }
+  if (!open.value || cloudZineId.value !== id || saveStatus.value !== 'saved') return
+  review.value = {
+    id,
+    version: cloudVersion.value,
+    revision: cloudPublication.value?.revision ?? 0,
+  }
+}
+
 function reviewIsCurrent() {
   return (
+    review.value?.id === cloudZineId.value &&
     saveStatus.value === 'saved' &&
     !hasPendingImages.value &&
-    cloudVersion.value === reviewedVersion.value
+    cloudVersion.value === review.value.version &&
+    (cloudPublication.value?.revision ?? 0) === review.value.revision
   )
 }
 
-async function handlePublish() {
-  const id = cloudZineId.value
-  if (!id || !confirming.value || isPublishing.value || isUnpublishing.value || isTakenDown.value)
+async function applyPublicationResponse(response: Response, id: number, failureKey: string) {
+  if (cloudZineId.value !== id) return
+  if (response.status === 409) {
+    staleReview.value = true
     return
+  }
+  if (!response.ok) {
+    const error = (await response.json().catch(() => null)) as { code?: string } | null
+    errorMessage.value = t(
+      error?.code === 'E_ZINE_TAKEN_DOWN' ? 'zines.share.takenDownBody' : failureKey
+    )
+    return
+  }
+  const { data } = (await response.json()) as { data: Data.ZinePublication.Variants['forSharing'] }
+  if (cloudZineId.value !== id) return
+  setPublication(data)
+  return data
+}
+
+async function handlePublish() {
+  if (!review.value || isPublishing.value || isUnpublishing.value || isTakenDown.value) return
+  const { id, version, revision } = review.value
   isPublishing.value = true
   errorMessage.value = null
 
@@ -94,8 +140,8 @@ async function handlePublish() {
     }
 
     const form = new FormData()
-    form.append('expectedVersion', String(reviewedVersion.value))
-    form.append('expectedRevision', String(cloudPublication.value?.revision ?? 0))
+    form.append('expectedVersion', String(version))
+    form.append('expectedRevision', String(revision))
     form.append('title', titleInput.value.trim())
     form.append('description', descriptionInput.value.trim())
     form.append('authorName', authorInput.value.trim())
@@ -110,7 +156,7 @@ async function handlePublish() {
       }),
     ])
 
-    if (cloudZineId.value !== id || !reviewIsCurrent()) {
+    if (!reviewIsCurrent()) {
       staleReview.value = true
       return
     }
@@ -129,22 +175,10 @@ async function handlePublish() {
       body: form,
     })
 
-    if (response.status === 409) {
-      staleReview.value = true
-      return
-    }
-    if (!response.ok) {
-      errorMessage.value = t(
-        response.status === 403 ? 'zines.share.takenDownBody' : 'zines.share.publishFailed'
-      )
-      return
-    }
-
     const wasLive = isLive.value
-    const json = (await response.json()) as { data: Data.ZinePublication }
-    if (cloudZineId.value !== id) return
-    setPublication(json.data)
-    if (!wasLive && json.data.isPubliclyReadable) emit('published')
+    const publication = await applyPublicationResponse(response, id, 'zines.share.publishFailed')
+    if (!publication) return
+    if (!wasLive && publication.isPubliclyReadable) emit('published')
     toast.add({
       title: wasLive ? t('zines.share.updatedToast') : t('zines.share.publishedToast'),
     })
@@ -156,7 +190,7 @@ async function handlePublish() {
     errorMessage.value = t('zines.share.publishFailed')
   } finally {
     isPublishing.value = false
-    confirming.value = false
+    review.value = null
   }
 }
 
@@ -175,19 +209,8 @@ async function handleUnpublish() {
       body: JSON.stringify({ expectedRevision: publication.revision }),
     })
 
-    if (response.status === 409) {
-      staleReview.value = true
-      return
-    }
-    if (!response.ok) {
-      errorMessage.value = t('zines.share.unpublishFailed')
-      return
-    }
-
-    const json = (await response.json()) as { data: Data.ZinePublication }
-    if (cloudZineId.value !== id) return
-    setPublication(json.data)
-    if (!json.data.isTakenDown) toast.add({ title: t('zines.share.unpublishedToast') })
+    const result = await applyPublicationResponse(response, id, 'zines.share.unpublishFailed')
+    if (result && !result.isTakenDown) toast.add({ title: t('zines.share.unpublishedToast') })
   } catch (error) {
     trackZineException(error, {
       error_source: 'zine_unpublish',
@@ -301,7 +324,10 @@ async function copyLink() {
         </div>
       </div>
 
-      <div class="share-form">
+      <p v-if="needsResolution" class="share-hint" role="status">
+        {{ t('zines.share.resolveSave') }}
+      </p>
+      <div v-else class="share-form">
         <div class="share-field">
           <label for="share-title-input">{{ t('zines.share.fields.title') }}</label>
           <input
@@ -346,9 +372,8 @@ async function copyLink() {
           <Icon name="i-lucide-eye" aria-hidden="true" />
           <span>{{ t('zines.share.unlistedHint') }}</span>
         </p>
-
-        <p v-if="errorMessage" role="alert" class="share-error">{{ errorMessage }}</p>
       </div>
+      <p v-if="errorMessage" role="alert" class="share-error">{{ errorMessage }}</p>
 
       <div class="share-actions">
         <button
@@ -363,11 +388,12 @@ async function copyLink() {
         </button>
 
         <button
+          v-if="!needsResolution"
           type="button"
           class="ed-btn-primary"
-          :disabled="isPublishing || isUnpublishing"
+          :disabled="isPublishing || isUnpublishing || isSaving"
           data-testid="publish-zine-btn"
-          @click="confirming = true"
+          @click="preparePublication"
         >
           <Icon
             :name="isPublishing ? 'i-lucide-loader-circle' : 'i-lucide-globe'"
@@ -389,11 +415,11 @@ async function copyLink() {
   </Modal>
 
   <ReplaceConfirmModal
-    :open="confirming"
+    :open="Boolean(review)"
     :badge="t('zines.share.unlistedBadge')"
     :title="
       t(isLive ? 'zines.share.updateReview' : 'zines.share.publishReview', {
-        version: reviewedVersion,
+        version: review?.version ?? cloudVersion,
       })
     "
     :body="
@@ -412,7 +438,7 @@ async function copyLink() {
       )
     "
     :busy="isPublishing"
-    @cancel="confirming = false"
+    @cancel="review = null"
     @confirm="handlePublish"
   />
 </template>

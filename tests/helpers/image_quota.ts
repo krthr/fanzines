@@ -92,9 +92,9 @@ export async function library(email = 'quota@example.com') {
     readImage: (id: number, sha256: string) =>
       request(urlFor('zine_draft_assets.show', { zine_id: id, sha256 }), 'GET'),
     destroy: (id: number) => request(urlFor.delete('zines.destroy', { id }).url, 'DELETE'),
-    publish: (id: number, body = new FormData(), expectedVersion = 1, expectedRevision = 0) => {
-      body.set('expectedVersion', String(expectedVersion))
-      body.set('expectedRevision', String(expectedRevision))
+    publish: (id: number, body = new FormData(), { version = 1, revision = 0 } = {}) => {
+      body.set('expectedVersion', String(version))
+      body.set('expectedRevision', String(revision))
       return request(urlFor.post('zine_publications.store', { zine_id: id }).url, 'POST', body)
     },
     unpublish: (id: number, expectedRevision = 1) => {
