@@ -678,7 +678,7 @@ export function useCloudZine() {
           actions: [
             {
               label: t('editor.file.leave.confirm'),
-              onClick: () => void clearPendingCloudDraft(true),
+              onClick: () => clearPendingCloudDraft(true),
             },
           ],
         })
