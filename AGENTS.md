@@ -36,3 +36,17 @@ This folder sends data to PostHog project 809090 on https://us.posthog.com, set 
 - Sending PostHog's browser requests through the app's own domain (reverse proxy): `hog skills read instrument-reverse-proxy`
 - Anything else: `hog skills search <keywords>`
 <!-- posthog:setup:end -->
+
+## Agent skills
+
+### Issue tracker
+
+Track issues and specs in GitHub Issues for `krthr/fanzines`. See [Issue tracker](docs/agents/issue-tracker.md).
+
+### Triage labels
+
+Use the five default triage labels. See [Triage labels](docs/agents/triage-labels.md).
+
+### Domain docs
+
+Fanzines uses a single context with `GLOSSARY.md` and `docs/adr/` at the repository root. See [Domain docs](docs/agents/domain.md).
