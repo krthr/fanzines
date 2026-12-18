@@ -26,19 +26,23 @@ export async function library(email = 'quota@example.com') {
       redirect: 'manual',
     })
 
-  function upload(format: 'png' | 'jpeg' = 'png', editor?: string) {
+  function uploadBytes(
+    bytes: Uint8Array,
+    filename = 'dot.png',
+    mimeType = 'image/png',
+    editor?: string
+  ) {
     const form = new FormData()
     if (editor) form.append('uploadSession', editor)
-    if (format === 'jpeg') {
-      form.append(
-        'file',
-        new Blob([new Uint8Array(createJpegWithExifBytes())], { type: 'image/jpeg' }),
-        'other.jpg'
-      )
-    } else {
-      form.append('file', new Blob([TINY_PNG_BYTES], { type: 'image/png' }), 'dot.png')
-    }
+    form.append('file', new Blob([new Uint8Array(bytes)], { type: mimeType }), filename)
     return request(urlFor.post('zine_assets.store').url, 'POST', form)
+  }
+
+  function upload(format: 'png' | 'jpeg' = 'png', editor?: string) {
+    if (format === 'jpeg') {
+      return uploadBytes(createJpegWithExifBytes(), 'other.jpg', 'image/jpeg', editor)
+    }
+    return uploadBytes(TINY_PNG_BYTES, 'dot.png', 'image/png', editor)
   }
 
   function save(hash?: string, id?: number, version = 1, editor?: string, cover?: Blob) {
@@ -71,6 +75,7 @@ export async function library(email = 'quota@example.com') {
   return {
     user,
     upload,
+    uploadBytes,
     save,
     quota,
     createImageDraft,

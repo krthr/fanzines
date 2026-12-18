@@ -463,7 +463,7 @@ async function handleShareButton() {
     return
   }
   if (!isCloudDraft.value) {
-    const saved = await saveToCloud({ silent: true })
+    const saved = await saveToCloud({ mode: 'share', silent: true })
     if (!saved) return
   }
   isShareModalOpen.value = true

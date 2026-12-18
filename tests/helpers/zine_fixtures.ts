@@ -1,3 +1,4 @@
+import { crc32, deflateSync } from 'node:zlib'
 import string from '@adonisjs/core/helpers/string'
 import { urlFor } from '@adonisjs/core/services/url_builder'
 import { DateTime } from 'luxon'
@@ -26,6 +27,31 @@ export const TINY_PNG_BYTES = Buffer.from(
   'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg==',
   'base64'
 )
+
+function pngChunk(type: string, data: Buffer): Buffer {
+  const typeBuf = Buffer.from(type, 'ascii')
+  const lengthBuf = Buffer.alloc(4)
+  lengthBuf.writeUInt32BE(data.length, 0)
+  const crcBuf = Buffer.alloc(4)
+  crcBuf.writeUInt32BE(crc32(Buffer.concat([typeBuf, data])) >>> 0, 0)
+  return Buffer.concat([lengthBuf, typeBuf, data, crcBuf])
+}
+
+export function createSolidPngBytes(r: number, g: number, b: number): Buffer {
+  const signature = Buffer.from([137, 80, 78, 71, 13, 10, 26, 10])
+  const ihdr = Buffer.alloc(13)
+  ihdr.writeUInt32BE(1, 0)
+  ihdr.writeUInt32BE(1, 4)
+  ihdr[8] = 8
+  ihdr[9] = 2
+  const idat = deflateSync(Buffer.from([0, r & 0xff, g & 0xff, b & 0xff]))
+  return Buffer.concat([
+    signature,
+    pngChunk('IHDR', ihdr),
+    pngChunk('IDAT', idat),
+    pngChunk('IEND', Buffer.alloc(0)),
+  ])
+}
 
 // Minimal valid JPEG containing an APP1 EXIF segment ("Exif\0\0GPS_SECRET") before SOF0 (1x1)
 export function createJpegWithExifBytes(): Uint8Array {

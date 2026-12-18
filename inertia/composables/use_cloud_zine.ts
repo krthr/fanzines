@@ -10,7 +10,7 @@ import {
 } from '~/composables/use_zine_store'
 import { useZineToast } from '~/composables/use_zine_toast'
 import type { ZineAssetRecord, ZineDocumentV1 } from '~/types/fanzine_file'
-import type { ZineState } from '~/types/zine'
+import { PAGE_IDS, getElementImageSrc, type ZineState } from '~/types/zine'
 import {
   hydrateCloudDocument,
   rewriteCloudAssetUrl,
@@ -39,11 +39,13 @@ import {
 } from '~/utils/fanzine_format'
 import { triggerBlobDownload } from '~/utils/download'
 import { writeLocalDraft } from '~/utils/local_draft_idb'
+import { sha256Hex } from '~/utils/sha256'
 import { setSignedImageUrls } from '~/utils/zine_image_cache'
 import { ensureZineFontsLoaded } from '~/utils/zine_fonts'
 import { getPageElements } from '~/utils/zine_layout'
 
 export type CloudSaveStatus = 'idle' | 'dirty' | 'saving' | 'saved' | 'error' | 'conflict'
+export type CloudSaveMode = 'auto' | 'manual' | 'copy' | 'share' | 'publish'
 export type CloudConflictInfo = { currentVersion: number; updatedAt: string }
 export type ConsumedHandoff =
   | { kind: 'remix'; intent: 'remix' | 'owner_remix' }
@@ -64,6 +66,7 @@ type UploadedAssetInfo = {
 }
 
 const AUTOSAVE_DELAY_MS = 2500
+const MAX_CONCURRENT_UPLOADS = 4
 
 const cloudZineId = ref<number | null>(null)
 const cloudVersion = ref<number>(1)
@@ -126,16 +129,22 @@ class CloudRequestError extends Error {
   }
 }
 
-async function uploadLocalAsset(src: string): Promise<UploadedAssetInfo> {
-  const cached = syncedSrcToAsset.get(src)
-  if (cached) return cached
+async function computeAssetHash(bytes: Uint8Array): Promise<string | null> {
+  if (!globalThis.crypto?.subtle) return null
+  try {
+    return await sha256Hex(bytes)
+  } catch {
+    return null
+  }
+}
 
-  const rawBytes = await resolveBrowserAssetBytes(src)
+async function postLocalAsset(
+  rawBytes: Uint8Array<ArrayBuffer>,
+  activeUploadSession?: string
+): Promise<UploadedAssetInfo> {
   const form = new FormData()
   form.append('file', new Blob([rawBytes]), 'image.png')
-  // Each editor can be saving the same image independently in another tab.
-  uploadSession ??= globalThis.crypto?.randomUUID?.()
-  if (uploadSession) form.append('uploadSession', uploadSession)
+  if (activeUploadSession) form.append('uploadSession', activeUploadSession)
 
   const response = await fetch('/zine-assets', {
     method: 'POST',
@@ -154,15 +163,75 @@ async function uploadLocalAsset(src: string): Promise<UploadedAssetInfo> {
       naturalHeight: number | null
     }
   }
-  const uploaded: UploadedAssetInfo = {
+  return {
     sha256: data.sha256,
     mimeType: data.mimeType,
     bytes: data.bytes.raw,
     ...(data.naturalWidth ? { naturalWidth: data.naturalWidth } : {}),
     ...(data.naturalHeight ? { naturalHeight: data.naturalHeight } : {}),
   }
-  syncedSrcToAsset.set(src, uploaded)
-  return uploaded
+}
+
+function collectPendingAssetSrcs(snapshot: ZineState): string[] {
+  const pending = new Set<string>()
+  for (const pageId of PAGE_IDS) {
+    for (const id of snapshot.pageElementIds[pageId] ?? []) {
+      const src = getElementImageSrc(snapshot.elements[id])
+      if (src === null || syncedSrcToAsset.has(src)) continue
+      pending.add(src)
+    }
+  }
+  return [...pending]
+}
+
+async function uploadPendingAssets(snapshot: ZineState, contextVersion: number): Promise<boolean> {
+  const pendingSrcs = collectPendingAssetSrcs(snapshot)
+  if (pendingSrcs.length === 0) return contextVersion === cloudContextVersion
+
+  // Each editor can be saving the same image independently in another tab.
+  const activeUploadSession = (uploadSession ??= globalThis.crypto?.randomUUID?.())
+  const inFlightByHash = new Map<string, Promise<UploadedAssetInfo>>()
+  let nextIndex = 0
+  let hasError = false
+  let firstError: unknown
+
+  const runWorker = async () => {
+    while (nextIndex < pendingSrcs.length) {
+      if (hasError || contextVersion !== cloudContextVersion) return
+      const src = pendingSrcs[nextIndex++]
+
+      try {
+        const rawBytes = await resolveBrowserAssetBytes(src)
+        if (hasError || contextVersion !== cloudContextVersion) return
+
+        const hash = await computeAssetHash(rawBytes)
+        if (hasError || contextVersion !== cloudContextVersion) return
+
+        let uploadPromise = hash ? inFlightByHash.get(hash) : undefined
+        if (!uploadPromise) {
+          uploadPromise = postLocalAsset(rawBytes, activeUploadSession)
+          if (hash) inFlightByHash.set(hash, uploadPromise)
+        }
+
+        const uploaded = await uploadPromise
+        if (contextVersion !== cloudContextVersion) return
+        syncedSrcToAsset.set(src, uploaded)
+      } catch (error) {
+        if (!hasError) {
+          hasError = true
+          firstError = error
+        }
+        return
+      }
+    }
+  }
+
+  const workerCount = Math.min(MAX_CONCURRENT_UPLOADS, pendingSrcs.length)
+  await Promise.all(Array.from({ length: workerCount }, () => runWorker()))
+
+  if (contextVersion !== cloudContextVersion) return false
+  if (hasError) throw firstError
+  return true
 }
 
 function clearAutosaveTimer() {
@@ -268,11 +337,20 @@ export function useCloudZine() {
     }
   }
 
-  async function buildCloudDocumentPayload(snapshot: ZineState): Promise<ZineDocumentV1> {
+  async function buildCloudDocumentPayload(
+    snapshot: ZineState,
+    contextVersion: number
+  ): Promise<ZineDocumentV1 | null> {
+    const ready = await uploadPendingAssets(snapshot, contextVersion)
+    if (!ready || contextVersion !== cloudContextVersion) return null
+
     const { document } = await buildZineDocumentFromState(
       snapshot,
       async (src, meta) => {
-        const uploaded = await uploadLocalAsset(src)
+        const uploaded = syncedSrcToAsset.get(src)
+        if (!uploaded) {
+          throw new Error('Expected asset to be uploaded before serializing cloud document')
+        }
         const fileName = sanitizeBasename(meta.fileName)
         return {
           id: uploaded.sha256,
@@ -300,7 +378,7 @@ export function useCloudZine() {
   }
 
   async function saveToCloud(
-    options: { silent?: boolean; forceNew?: boolean } = {}
+    options: { silent?: boolean; forceNew?: boolean; mode?: CloudSaveMode } = {}
   ): Promise<boolean> {
     const contextVersion = cloudContextVersion
     while (activeSavePromise) {
@@ -315,8 +393,9 @@ export function useCloudZine() {
     if (conflictInfo.value && !asCopy) return false
 
     clearAutosaveTimer()
-    const mode = asCopy ? 'copy' : options.silent ? 'auto' : 'manual'
-    if (!options.silent && !savingHandoff) trackZineEvent('zine_cloud_save_requested', { mode })
+    const mode: CloudSaveMode =
+      options.mode ?? (asCopy ? 'copy' : options.silent ? 'auto' : 'manual')
+    if (mode !== 'auto' && !savingHandoff) trackZineEvent('zine_cloud_save_requested', { mode })
 
     const run = async (): Promise<boolean> => {
       const retryingFailedHandoff = failedSave.value !== null
@@ -343,8 +422,8 @@ export function useCloudZine() {
           if (contextVersion !== cloudContextVersion) return false
         }
 
-        const doc = await buildCloudDocumentPayload(snapshot)
-        if (contextVersion !== cloudContextVersion) return false
+        const doc = await buildCloudDocumentPayload(snapshot, contextVersion)
+        if (!doc || contextVersion !== cloudContextVersion) return false
         const preview = needsCover ? await renderCoverPreview(snapshot) : null
         if (contextVersion !== cloudContextVersion) return false
 
@@ -391,7 +470,7 @@ export function useCloudZine() {
         const json = (await response.json()) as { data: Data.Zine.Variants['forSaveResult'] }
         if (contextVersion !== cloudContextVersion) return false
 
-        if (creatingNew || !options.silent) {
+        if (creatingNew || mode !== 'auto') {
           trackZineEvent('zine_cloud_save_succeeded', {
             mode,
             created: creatingNew,

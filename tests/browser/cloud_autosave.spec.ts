@@ -10,10 +10,11 @@ import {
   seedDraftZinesForUser,
 } from '#tests/helpers/entitlement_fixtures'
 import { openSavedDraft, openFailedDraft } from '#tests/helpers/cloud_editor'
+import { createSolidPngBytes } from '#tests/helpers/zine_fixtures'
 import { captureBrowserAnalytics } from '#tests/helpers/browser_analytics'
 import { useFakeGoogleOAuth } from '#tests/helpers/fake_google_oauth'
 import { inspectFanzineArchive } from '#tests/helpers/fanzine_inspect'
-import { PRO_MAX_ASSET_BYTES_PER_USER } from '#values/zine_limits'
+import { FREE_MAX_ZINES_PER_USER, PRO_MAX_ASSET_BYTES_PER_USER } from '#values/zine_limits'
 
 test.group('Cloud autosave recovery', (group) => {
   group.each.setup(() => testUtils.db().truncate())
@@ -612,5 +613,214 @@ test.group('Cloud autosave recovery', (group) => {
     } finally {
       releaseCreate.resolve()
     }
+  })
+
+  test('tracks share-initiated cloud saves with mode "share" without showing a save toast', async ({
+    visit,
+    route,
+    browserContext,
+    assert,
+  }) => {
+    useFakeDisk()
+    const { events, received } = await captureBrowserAnalytics(browserContext)
+    const user = await UserFactory.create()
+    await browserContext.loginAs(user)
+
+    const page = await visit(route('localized.editor', { locale: 'en' }))
+    await page.setViewportSize({ width: 1280, height: 800 })
+    await page.getByRole('button', { name: 'Text', exact: true }).click()
+    await page.getByLabel('Edit the zine text', { exact: true }).fill('Ready to share')
+    events.length = 0
+
+    await page.getByTestId('editor-share-btn').click()
+    await page.assertVisible(
+      page.getByRole('dialog', { name: 'Share digital fanzine', exact: true })
+    )
+    await page.assertNotExists(page.getByText('Cloud version created', { exact: true }))
+
+    const requested = await received('zine_cloud_save_requested')
+    const succeeded = await received('zine_cloud_save_succeeded')
+    const opened = await received('zine_share_opened')
+    assert.equal(requested.mode, 'share')
+    assert.equal(succeeded.mode, 'share')
+    assert.isTrue(succeeded.created)
+    assert.isFalse(succeeded.handoff)
+    assert.isFalse(opened.published)
+  })
+
+  test('tracks failed share-initiated cloud saves with mode "share"', async ({
+    visit,
+    route,
+    browserContext,
+    assert,
+  }) => {
+    useFakeDisk()
+    const { events, received } = await captureBrowserAnalytics(browserContext)
+    const user = await UserFactory.create()
+    await seedDraftZinesForUser(user, FREE_MAX_ZINES_PER_USER)
+    await browserContext.loginAs(user)
+
+    const page = await visit(route('localized.editor', { locale: 'en' }))
+    await page.setViewportSize({ width: 1280, height: 800 })
+    await page.getByRole('button', { name: 'Text', exact: true }).click()
+    await page.getByLabel('Edit the zine text', { exact: true }).fill('Over draft cap')
+    events.length = 0
+
+    await page.getByTestId('editor-share-btn').click()
+    await page.assertVisible(
+      page.getByRole('status').filter({ hasText: 'Cloud · Draft limit reached' })
+    )
+    await page.assertNotExists(
+      page.getByRole('dialog', { name: 'Share digital fanzine', exact: true })
+    )
+
+    const requested = await received('zine_cloud_save_requested')
+    const failed = await received('zine_cloud_save_failed')
+    assert.equal(requested.mode, 'share')
+    assert.equal(failed.mode, 'share')
+    assert.equal(failed.reason, 'quota')
+    assert.isFalse(events.some((item) => item.event === 'zine_cloud_save_succeeded'))
+  })
+
+  test('tracks publish-initiated cloud saves with mode "publish" without showing a save toast', async (ctx) => {
+    useFakeDisk()
+    const { events, received } = await captureBrowserAnalytics(ctx.browserContext)
+    const { page } = await openFailedDraft(ctx)
+    await Promise.all([received('zine_cloud_save_requested'), received('zine_cloud_save_failed')])
+    events.length = 0
+
+    await page.getByTestId('editor-share-btn').click()
+    await page.assertVisible(
+      page.getByRole('dialog', { name: 'Share digital fanzine', exact: true })
+    )
+    await page.getByTestId('publish-zine-btn').click()
+    await page.assertVisible(page.getByTestId('share-link-box'))
+    await page.assertNotExists(page.getByText('Cloud version updated', { exact: true }))
+
+    const requested = await received('zine_cloud_save_requested')
+    const succeeded = await received('zine_cloud_save_succeeded')
+    ctx.assert.equal(requested.mode, 'publish')
+    ctx.assert.equal(succeeded.mode, 'publish')
+    ctx.assert.isFalse(succeeded.created)
+    ctx.assert.isFalse(succeeded.handoff)
+  })
+
+  test('uploads multiple distinct zine images in parallel with bounded concurrency', async (ctx) => {
+    useFakeDisk()
+    const { page, status, title } = await openSavedDraft(ctx)
+    let inFlight = 0
+    let maxInFlight = 0
+    let totalRequests = 0
+    const firstWaveReached = Promise.withResolvers<void>()
+    const releaseFirstWave = Promise.withResolvers<void>()
+
+    await page.route('**/zine-assets', async (route) => {
+      totalRequests += 1
+      inFlight += 1
+      maxInFlight = Math.max(maxInFlight, inFlight)
+      if (inFlight === 4) firstWaveReached.resolve()
+
+      const shouldHold = totalRequests <= 4
+      if (shouldHold) await releaseFirstWave.promise
+      try {
+        const response = await route.fetch()
+        await route.fulfill({ response })
+      } finally {
+        inFlight -= 1
+      }
+    })
+
+    const [picker] = await Promise.all([
+      page.waitForEvent('filechooser'),
+      page.getByRole('button', { name: 'Image', exact: true }).click(),
+    ])
+    const files = Array.from({ length: 6 }, (_, i) => ({
+      name: `photo-${i + 1}.png`,
+      mimeType: 'image/png',
+      buffer: createSolidPngBytes(20 + i * 35, 60 + i * 25, 220 - i * 30),
+    }))
+    await picker.setFiles(files)
+    await page.assertVisible(page.getByText('6 of 8 pages', { exact: true }))
+    await title.press('Control+s')
+
+    await firstWaveReached.promise
+    releaseFirstWave.resolve()
+
+    await page.assertText(status, 'Saved')
+    ctx.assert.equal(totalRequests, 6)
+    ctx.assert.equal(maxInFlight, 4)
+
+    await page.reload()
+    await page.assertVisible(page.getByText('6 of 8 pages', { exact: true }))
+  })
+
+  test('deduplicates identical SHA-256 images across pages into a single upload request', async (ctx) => {
+    useFakeDisk()
+    const { page, status, title } = await openSavedDraft(ctx)
+    let uploadRequests = 0
+
+    await page.route('**/zine-assets', async (route) => {
+      uploadRequests += 1
+      await route.continue()
+    })
+
+    const sharedBytes = createSolidPngBytes(12, 140, 210)
+    const uniqueBytes = createSolidPngBytes(210, 45, 30)
+    const [picker] = await Promise.all([
+      page.waitForEvent('filechooser'),
+      page.getByRole('button', { name: 'Image', exact: true }).click(),
+    ])
+    await picker.setFiles([
+      { name: 'copy-1.png', mimeType: 'image/png', buffer: sharedBytes },
+      { name: 'copy-2.png', mimeType: 'image/png', buffer: sharedBytes },
+      { name: 'unique.png', mimeType: 'image/png', buffer: uniqueBytes },
+      { name: 'copy-3.png', mimeType: 'image/png', buffer: sharedBytes },
+    ])
+    await page.assertVisible(page.getByText('4 of 8 pages', { exact: true }))
+    await title.press('Control+s')
+    await page.assertText(status, 'Saved')
+
+    ctx.assert.equal(uploadRequests, 2)
+
+    await page.reload()
+    await page.assertVisible(page.getByText('4 of 8 pages', { exact: true }))
+  })
+
+  test('skips already-uploaded images when retrying a partially failed save', async (ctx) => {
+    useFakeDisk()
+    const { page, status, title } = await openSavedDraft(ctx)
+    let uploadRequests = 0
+
+    await page.route('**/zine-assets', async (route) => {
+      uploadRequests += 1
+      if (uploadRequests === 2) {
+        await route.fulfill({
+          status: 500,
+          contentType: 'application/json',
+          body: JSON.stringify({ message: 'Transient upload error' }),
+        })
+        return
+      }
+      await route.continue()
+    })
+
+    const [picker] = await Promise.all([
+      page.waitForEvent('filechooser'),
+      page.getByRole('button', { name: 'Image', exact: true }).click(),
+    ])
+    await picker.setFiles([
+      { name: 'first.png', mimeType: 'image/png', buffer: createSolidPngBytes(10, 20, 30) },
+      { name: 'second.png', mimeType: 'image/png', buffer: createSolidPngBytes(200, 100, 50) },
+    ])
+    await page.assertVisible(page.getByText('2 of 8 pages', { exact: true }))
+    await title.press('Control+s')
+    await page.assertText(status, 'Save failed')
+
+    await page.getByRole('button', { name: 'Retry cloud save', exact: true }).click()
+    await page.assertText(status, 'Saved')
+    ctx.assert.equal(uploadRequests, 3)
+
+    await page.reload()
+    await page.assertVisible(page.getByText('2 of 8 pages', { exact: true }))
   })
 })

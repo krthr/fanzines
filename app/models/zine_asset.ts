@@ -22,6 +22,17 @@ const PROJECT_IMAGES = `
 `
 
 export default class ZineAsset extends ZineAssetSchema {
+  static async writeTransaction<T>(
+    callback: (trx: TransactionClientContract) => Promise<T>
+  ): Promise<T> {
+    return db.transaction(async (trx) => {
+      // Global zero-row write: acquires SQLite's write lock before reads so WAL
+      // read-to-write upgrades honor busy_timeout instead of failing immediately
+      // with SQLITE_BUSY, and concurrent quota sums serialize cleanly.
+      await trx.rawQuery('DELETE FROM zine_asset_reservations WHERE 1 = 0')
+      return callback(trx)
+    })
+  }
   @belongsTo(() => User)
   declare user: BelongsTo<typeof User>
 

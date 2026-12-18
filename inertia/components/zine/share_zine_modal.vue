@@ -63,7 +63,7 @@ async function handlePublish() {
   try {
     // Ensure latest edits are saved to the cloud draft before snapshotting.
     if (!isCloudDraft.value || saveStatus.value !== 'saved') {
-      const saved = await saveToCloud({ silent: true })
+      const saved = await saveToCloud({ mode: 'publish', silent: true })
       if (!saved || !cloudZineId.value || saveStatus.value !== 'saved') {
         errorMessage.value = t('zines.errors.saveFailed')
         return
