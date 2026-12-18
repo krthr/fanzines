@@ -674,6 +674,7 @@ export function useCloudZine() {
         toast.add({
           title: t('editor.file.exportSuccess'),
           description: t('zines.local.checkDownload'),
+          duration: 0,
           actions: [
             {
               label: t('editor.file.leave.confirm'),

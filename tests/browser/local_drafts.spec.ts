@@ -497,6 +497,7 @@ test.group('Local draft recovery', (group) => {
       open.onsuccess = () => open.result.close()
     `)
       const page = await visit(route('localized.home', { locale: 'en' }))
+      await page.clock.install()
       page.once('dialog', (dialog) => dialog.accept())
       const downloaded = page.waitForEvent('download')
       await page.getByRole('link', { name: 'Make my zine', exact: true }).click()
@@ -505,12 +506,15 @@ test.group('Local draft recovery', (group) => {
       await page.assertVisible(
         page.getByText('Download started · Check your files', { exact: true })
       )
+      // The creator may switch to their files to check the download before responding.
+      await page.clock.fastForward(30_000)
+      const notice = page.getByRole('status').filter({ hasText: 'Download started' })
+      await page.assertVisible(notice.getByRole('button', { name: 'I have the file', exact: true }))
       const confirmed = decision === 'confirmed'
-      await page
-        .getByRole('status')
-        .filter({ hasText: 'Download started' })
+      await notice
         .getByRole('button', { name: confirmed ? 'I have the file' : 'Close', exact: true })
         .click()
+      await page.assertNotExists(notice)
       const prompts: string[] = []
       page.on('dialog', (dialog) => {
         prompts.push(dialog.message())
