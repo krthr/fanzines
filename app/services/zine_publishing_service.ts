@@ -92,7 +92,8 @@ export default class ZinePublishingService {
           const removed = Object.keys(current.document.assets).filter(
             (hash) => !draftImages.has(hash)
           )
-          await ZineAsset.releaseUnused(zine, removed, trx)
+          await ZineAsset.startFileGracePeriod(zine, removed, trx)
+          await ZineAsset.releaseUnused(zine.userId, removed, trx)
           publication = await ZinePublication.query({ client: trx })
             .where('id', current.id)
             .firstOrFail()

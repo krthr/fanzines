@@ -121,19 +121,20 @@ export default class ZineAsset extends ZineAssetSchema {
     return rows
   }
 
-  static async releaseUnused(zine: Zine, removed: string[], trx: TransactionClientContract) {
+  static async startFileGracePeriod(zine: Zine, removed: string[], trx: TransactionClientContract) {
     if (!removed.length) return
-    const userId = zine.userId
-    const now = DateTime.now().toSQL()
-
     // Restart this file's undo window on every removal. A sibling may keep the
     // account original charged, and pruning rechecks both versions before deletion.
     await trx
       .from('zine_asset_files')
-      .where('user_id', userId)
+      .where('user_id', zine.userId)
       .where('zine_id', zine.id)
       .whereIn('sha256', removed)
-      .update({ updated_at: now })
+      .update({ updated_at: DateTime.now().toSQL() })
+  }
+
+  static async releaseUnused(userId: number, removed: string[], trx: TransactionClientContract) {
+    if (!removed.length) return
 
     // Only the references just removed can release space. Unrelated pending uploads stay charged.
     await ZineAsset.query({ client: trx })
@@ -143,7 +144,7 @@ export default class ZineAsset extends ZineAssetSchema {
         query.from('zine_asset_reservations').whereColumn('asset_id', 'zine_assets.id')
       )
       .whereRaw(`sha256 NOT IN (SELECT sha256 FROM (${PROJECT_IMAGES}))`, [userId, userId])
-      .update({ releasedAt: now })
+      .update({ releasedAt: DateTime.now().toSQL() })
   }
 
   static async totalBytesForUser(

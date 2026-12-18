@@ -50,6 +50,20 @@ test.group('Image quota recovery', (group) => {
     assert.deepEqual(Buffer.from(await restored.arrayBuffer()), TINY_PNG_BYTES)
   })
 
+  test('deleting an older independent fanzine starts its own file grace period', async ({
+    assert,
+  }) => {
+    using disk = drive.fake('fs')
+    const { owner } = await setupImageDraft(disk)
+    const { id, storageKey } = await setupOwnedImage(owner)
+    timeTravel(new Date(Date.now() + 70 * 60_000))
+    assert.equal(await status(owner.destroy(id)), 302)
+    const prune = await ace.create(PruneZineAssets, ['--grace-hours=1', '--json'])
+    await prune.exec()
+    prune.assertSucceeded()
+    disk.assertExists(storageKey)
+  })
+
   test('a live reservation keeps an owned file available for a pending save', async ({
     assert,
   }) => {

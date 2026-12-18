@@ -349,7 +349,8 @@ export default class ZinesController {
       const removed = Object.keys(zine.document.assets).filter(
         (hash) => !Object.hasOwn(parsed.toValue().assets, hash)
       )
-      await ZineAsset.releaseUnused(zine, removed, trx)
+      await ZineAsset.startFileGracePeriod(zine, removed, trx)
+      await ZineAsset.releaseUnused(user.id, removed, trx)
       // An undo can replace an exclusive image at the cap. Charge only the final document.
       if (reactivated) {
         await ZineAsset.checkSpace(user, 0, activeI18n.t('zines.errors.storageQuotaExceeded'), trx)
@@ -401,8 +402,10 @@ export default class ZinesController {
         ...Object.keys(current.document.assets),
         ...Object.keys(current.publication?.document.assets ?? {}),
       ]
+      // Deletion clears the owned files' zine_id. Update them while the link still exists.
+      await ZineAsset.startFileGracePeriod(current, hashes, trx)
       await current.delete()
-      await ZineAsset.releaseUnused(current, hashes, trx)
+      await ZineAsset.releaseUnused(user.id, hashes, trx)
 
       if (keysToDelete.length > 0) {
         trx.after('commit', async () => {
