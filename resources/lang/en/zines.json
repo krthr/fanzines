@@ -73,6 +73,7 @@
     "locked": "Private tab locked",
     "unlock": "Go online and log in to the original account in another tab to continue.",
     "retry": "Retry",
+    "accountChanged": "Sign back in to the original account to retry.",
     "paused": "Autosave paused",
     "imageLimit": "Image storage full. Remove new images or free up space, then retry.",
     "draftLimit": "Draft limit reached. Free up a slot, then retry.",

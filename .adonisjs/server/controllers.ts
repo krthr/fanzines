@@ -25,6 +25,7 @@ export const controllers = {
   SupportMessages: () => import('#controllers/support_messages_controller'),
   ZineAssets: () => import('#controllers/zine_assets_controller'),
   ZineCovers: () => import('#controllers/zine_covers_controller'),
+  ZineCreations: () => import('#controllers/zine_creations_controller'),
   ZineDraftAssets: () => import('#controllers/zine_draft_assets_controller'),
   ZineDuplicates: () => import('#controllers/zine_duplicates_controller'),
   ZineModerations: () => import('#controllers/zine_moderations_controller'),

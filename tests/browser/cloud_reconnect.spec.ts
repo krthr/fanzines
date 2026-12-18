@@ -407,6 +407,43 @@ test.group('Cloud fanzine reconnect', (group) => {
     await second.assertInputValue(otherTitle, 'From the second tab')
   })
 
+  test('retires the guest draft after verifying a lost update during sign-in', async (ctx) => {
+    useFakeGoogleOAuth()
+    const editor = ctx.route('localized.editor', { locale: 'en' })
+    const page = await ctx.visit(editor)
+    const title = page.getByLabel('Fanzine title', { exact: true })
+    await title.fill('Guest edition')
+    await page.assertText(page.getByTestId('local-save-status'), 'Saved in this browser')
+    const release = Promise.withResolvers<void>()
+    await page.route(
+      '**/zines',
+      async (request) => {
+        await release.promise
+        await request.continue()
+      },
+      { times: 1 }
+    )
+    try {
+      await Promise.all([
+        page.waitForRequest('**/zines'),
+        page.getByTestId('editor-cloud-save-btn').click(),
+      ])
+      await dropCommittedUpdateResponse(page)
+      await title.fill('Edited during sign-in')
+    } finally {
+      release.resolve()
+    }
+    const status = page.getByTestId('cloud-save-status')
+    await page.assertText(status, 'Save failed')
+    await page.getByRole('button', { name: 'Retry cloud save', exact: true }).click()
+    await page.assertText(status, 'Saved')
+    await page.reload()
+    await page.assertInputValue(title, 'Edited during sign-in')
+    await ctx.browserContext.clearCookies()
+    const guest = await ctx.visit(editor)
+    await guest.assertInputValue(guest.getByLabel('Fanzine title', { exact: true }), '')
+  })
+
   test('confirms a matching update without advancing the cloud version again', async (ctx) => {
     const { page, title, status, id } = await openSavedDraft(ctx)
     await dropCommittedUpdateResponse(page)

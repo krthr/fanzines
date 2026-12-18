@@ -9,15 +9,16 @@ const FOCUSABLE_SELECTOR = [
   '[tabindex]:not([tabindex="-1"])',
 ].join(',')
 
-let openDialogCount = 0
+const openDialogs: string[] = []
 let savedBodyOverflow = ''
 
 export function useDialog(open: Ref<boolean>, contentRef: Ref<HTMLElement | null>) {
   const id = useId()
   let previouslyFocused: HTMLElement | null = null
-  let isTrackedOpen = false
 
   function handleKeydown(event: KeyboardEvent) {
+    // A leave prompt can be on top of a rename drawer or a replacement dialog.
+    if (openDialogs.at(-1) !== id) return
     if (event.key === 'Escape') {
       event.preventDefault()
       event.stopPropagation()
@@ -48,20 +49,19 @@ export function useDialog(open: Ref<boolean>, contentRef: Ref<HTMLElement | null
   }
 
   function lockBodyScroll() {
-    if (isTrackedOpen) return
-    isTrackedOpen = true
-    if (openDialogCount === 0) {
+    if (openDialogs.includes(id)) return
+    if (openDialogs.length === 0) {
       savedBodyOverflow = document.body.style.overflow
       document.body.style.overflow = 'hidden'
     }
-    openDialogCount++
+    openDialogs.push(id)
   }
 
   function unlockBodyScroll() {
-    if (!isTrackedOpen) return
-    isTrackedOpen = false
-    openDialogCount = Math.max(0, openDialogCount - 1)
-    if (openDialogCount === 0) {
+    const index = openDialogs.indexOf(id)
+    if (index === -1) return
+    openDialogs.splice(index, 1)
+    if (openDialogs.length === 0) {
       document.body.style.overflow = savedBodyOverflow
     }
   }
@@ -83,7 +83,10 @@ export function useDialog(open: Ref<boolean>, contentRef: Ref<HTMLElement | null
 
       window.removeEventListener('keydown', handleKeydown)
       unlockBodyScroll()
-      if (openDialogCount === 0 && previouslyFocused?.isConnected) {
+      if (
+        previouslyFocused?.isConnected &&
+        (openDialogs.length === 0 || previouslyFocused.closest('[role="dialog"]'))
+      ) {
         previouslyFocused.focus()
       }
       previouslyFocused = null

@@ -3,7 +3,7 @@ import { ref } from 'vue'
 export type ZineToastAction = {
   label: string
   icon?: string
-  onClick: () => void
+  onClick: () => void | Promise<void>
 }
 
 export type ZineToastInput = {

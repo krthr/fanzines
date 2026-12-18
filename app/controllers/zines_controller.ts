@@ -112,12 +112,9 @@ export default class ZinesController {
   async store(ctx: HttpContext) {
     const { auth, bouncer, i18n, request, response, serialize, session } = ctx
     const user = auth.getUserOrFail()
-    await bouncer.with(ZinePolicy).authorize('create')
-
+    // flow-allow authorization.md: the create policy needs the validated account ID to reject a switched session.
     const payload = await request.validateUsing(createZineValidator)
-    if (payload.expectedUserId !== undefined) {
-      await bouncer.with(ZinePolicy).authorize('saveFor', payload.expectedUserId)
-    }
+    await bouncer.with(ZinePolicy).authorize('create', payload.expectedUserId)
 
     let result: { zine: Zine; created: boolean } | null = null
     if (payload.handoffKey) {
@@ -239,6 +236,7 @@ export default class ZinesController {
     const { zine, created } = result
     if (!created) {
       await bouncer.with(ZinePolicy).authorize('view', zine)
+      await zine.load('publication')
     }
 
     if (created) {

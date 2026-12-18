@@ -29,6 +29,7 @@ const safariInstallTarget = ref<SafariInstallTarget | null>(null)
 const isInstallGuideOpen = ref(false)
 const isOffline = ref(false)
 const hasUpdate = ref(false)
+const updateBlocked = ref(false)
 
 let waitingWorker: ServiceWorker | null = null
 let initialized = false
@@ -173,7 +174,8 @@ async function registerServiceWorker() {
       return
     }
     shouldReloadOnControllerChange = false
-    window.location.reload()
+    // Edits can arrive after the reload request while the worker is activating.
+    if (!updateBlocked.value) window.location.reload()
   })
 
   try {
@@ -248,7 +250,7 @@ export function usePwa() {
   }
 
   function applyUpdate() {
-    if (!waitingWorker) return
+    if (!waitingWorker || updateBlocked.value) return
     shouldReloadOnControllerChange = true
     hasUpdate.value = false
     waitingWorker.postMessage({ type: 'SKIP_WAITING' })
@@ -259,7 +261,8 @@ export function usePwa() {
     safariInstallTarget,
     isInstallGuideOpen,
     isOffline,
-    hasUpdate,
+    hasUpdate: computed(() => hasUpdate.value && !updateBlocked.value),
+    updateBlocked,
     promptInstall,
     applyUpdate,
   }

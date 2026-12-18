@@ -176,6 +176,12 @@ const routes = {
     tokens: [[0,"zines"],[1,"id"],[0,"cover"]],
     types: placeholder as Registry['zine_covers.show']['types'],
   },
+  'zine_creations.show': {
+    methods: ["GET","HEAD"],
+    pattern: '/zine-creations/:key',
+    tokens: [[0,"zine-creations"],[1,"key"]],
+    types: placeholder as Registry['zine_creations.show']['types'],
+  },
   'zine_assets.store': {
     methods: ["POST"],
     pattern: '/zine-assets',

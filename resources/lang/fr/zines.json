@@ -73,6 +73,7 @@
     "locked": "Onglet privé verrouillé",
     "unlock": "Pour continuer, connectez-vous à Internet et ouvrez le compte d’origine dans un autre onglet.",
     "retry": "Réessayer",
+    "accountChanged": "Reconnectez-vous au compte d’origine pour réessayer.",
     "paused": "Enregistrement automatique en pause",
     "imageLimit": "Stockage des images plein. Retirez les nouvelles images ou libérez de la place et réessayez.",
     "draftLimit": "Limite de brouillons atteinte. Libérez de la place et réessayez.",

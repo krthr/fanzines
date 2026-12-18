@@ -19,7 +19,7 @@ type ActiveUndoEntry = {
 let activeEntry: ActiveUndoEntry | null = null
 
 export function useReplaceUndo() {
-  const { restoreSnapshot, revokeSnapshotObjectUrls } = useZineStore()
+  const { restoreProject, revokeSnapshotObjectUrls } = useZineStore()
   const { forgetLayouts } = usePageLayouts()
   const { t } = useI18n()
   const toast = useZineToast()
@@ -56,7 +56,7 @@ export function useReplaceUndo() {
             if (activeEntry !== entry) return
             activeEntry = null
             setActiveReplaceUndoCleanup(null)
-            restoreSnapshot(entry.snapshot)
+            restoreProject(entry.snapshot)
             forgetLayouts()
             entry.onUndo()
           },

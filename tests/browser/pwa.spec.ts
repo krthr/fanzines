@@ -66,6 +66,75 @@ test.group('Fanzines PWA and offline support', (group) => {
     await page.assertVisible(page.getByRole('heading', { name: "You're offline", exact: true }))
   })
 
+  test('defers an app update while only the title is edited', async ({
+    browserContext,
+    visit,
+    route,
+  }) => {
+    // The browser reports an installed update waiting for the current tab.
+    await browserContext.addInitScript(() => {
+      const registration = Object.assign(new EventTarget(), { waiting: new EventTarget() })
+      Object.defineProperty(navigator, 'serviceWorker', {
+        value: Object.assign(new EventTarget(), {
+          controller: new EventTarget(),
+          register: async () => registration,
+        }),
+      })
+    })
+    const page = await visit(route('localized.editor', { locale: 'en' }))
+    const reload = page.getByRole('button', { name: 'Reload', exact: true })
+    await page.assertVisible(reload)
+    await page.getByLabel('Fanzine title', { exact: true }).fill('Not yet downloaded')
+    await page.assertNotVisible(reload)
+  })
+
+  test('applies a waiting app update to a {state} editor')
+    .with([{ state: 'clean' }, { state: 'newly edited' }])
+    .run(async ({ browserContext, visit, route, assert }, { state }) => {
+      const activate = Promise.withResolvers<void>()
+      const activated = Promise.withResolvers<void>()
+      await browserContext.exposeFunction('allowActivation', () => activate.promise)
+      await browserContext.exposeFunction('workerActivated', () => activated.resolve())
+      // The browser can take time to switch controllers after SKIP_WAITING.
+      await browserContext.addInitScript(`
+        const container = new EventTarget()
+        const waiting = {
+          async postMessage() {
+            await globalThis.allowActivation()
+            container.dispatchEvent(new Event('controllerchange'))
+            await globalThis.workerActivated()
+          }
+        }
+        Object.defineProperty(navigator, 'serviceWorker', {
+          value: Object.assign(container, {
+            controller: new EventTarget(),
+            register: async () => Object.assign(new EventTarget(), {waiting}),
+          })
+        })
+      `)
+      const page = await visit(route('localized.editor', { locale: 'en' }))
+      const title = page.getByLabel('Fanzine title', { exact: true })
+      await page.assertVisible(title)
+      await page.getByRole('button', { name: 'Reload', exact: true }).click()
+      if (state === 'clean') {
+        const reload = page.waitForEvent('load', { timeout: 10000 })
+        activate.resolve()
+        await reload
+        await page.assertVisible(title)
+        return
+      }
+      const warnings: string[] = []
+      page.on('dialog', (warning) => {
+        warnings.push(warning.type())
+        return warning.dismiss()
+      })
+      await title.fill('After the update request')
+      activate.resolve()
+      await activated.promise
+      await page.assertInputValue(title, 'After the update request')
+      assert.isEmpty(warnings)
+    })
+
   test('serves the service worker with no-cache headers and root scope', async ({
     browserContext,
     assert,

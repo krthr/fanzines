@@ -63,7 +63,12 @@ test('keeps a starter after a reload', async ({ browser, screen }) => {
   await screen.getByRole('button', { name: 'Use a template', exact: true }).click()
   await screen.getByRole('button', { name: 'Start with Mini-comic', exact: true }).click()
   await expect(screen.getByText('Saved in this browser', { exact: true })).toBeVisible()
+  const stop = await browser.onDialog((dialog) => {
+    expect(dialog.type).toBe('beforeunload')
+    return dialog.accept()
+  })
   await browser.reload()
+  await stop()
   await expect(screen.getByText('8 of 8 pages', { exact: true })).toBeVisible()
   const texture = screen.getByRole('radiogroup', { name: 'Page paper texture', exact: true })
   await expect(texture.getByRole('radio', { name: 'Newsprint', exact: true })).toBeChecked()

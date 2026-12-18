@@ -104,6 +104,7 @@ test.group('Start a separate fanzine', (group) => {
     await title.fill('Independent issue')
     await page.assertText(page.getByTestId('local-save-status'), 'Saved in this browser')
     await page.goBack()
+    await page.getByRole('button', { name: 'Keep browser draft and leave', exact: true }).click()
     await page.assertPath(editorPath)
     await page.assertInputValue(title, 'Final edition')
     await page.reload()
@@ -217,6 +218,9 @@ test.group('Start a separate fanzine', (group) => {
     await undo.click()
     await page.assertInputValue(title, 'Keep this issue')
     await page.assertText(page.getByTestId('local-save-status'), 'Saved in this browser')
+    await page.assertNotExists(page.getByTestId('cloud-save-status'))
+    await page.reload()
+    await page.assertInputValue(title, 'Keep this issue')
   })
 
   test('keeps the new draft and URL when Back is canceled or cannot load the original', async (ctx) => {
@@ -229,8 +233,8 @@ test.group('Start a separate fanzine', (group) => {
     await title.fill('Unsaved local draft')
     await page.assertText(page.getByTestId('local-save-status'), 'Couldn’t save in this browser.')
     const localPath = ctx.route('localized.editor', { locale: 'en' })
-    page.once('dialog', (dialog) => dialog.dismiss())
     await page.goBack()
+    await page.getByRole('button', { name: 'Stay', exact: true }).click()
     await page.assertPath(localPath)
     await page.assertInputValue(title, 'Unsaved local draft')
 
@@ -239,21 +243,16 @@ test.group('Start a separate fanzine', (group) => {
       (request) => request.abort(),
       { times: 1 }
     )
-    const prompts: string[] = []
-    page.on('dialog', (dialog) => {
-      prompts.push(dialog.message())
-      return dialog.accept()
-    })
     await page.goBack()
+    await page.getByRole('button', { name: 'Discard changes', exact: true }).click()
     await page.assertVisible(
       page.getByText('Could not open the page. Your draft is still open.', { exact: true })
     )
-    ctx.assert.lengthOf(prompts, 1)
     await page.assertPath(localPath)
     await page.assertInputValue(title, 'Unsaved local draft')
     await page.goBack()
+    await page.getByRole('button', { name: 'Discard changes', exact: true }).click()
     await page.assertInputValue(title, 'Saved draft')
     await page.assertPath(editorPath)
-    ctx.assert.lengthOf(prompts, 2)
   })
 })

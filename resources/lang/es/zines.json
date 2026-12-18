@@ -73,6 +73,7 @@
     "locked": "Pestaña privada bloqueada",
     "unlock": "Conéctate e inicia sesión en la cuenta original en otra pestaña para continuar.",
     "retry": "Reintentar",
+    "accountChanged": "Vuelve a iniciar sesión con la cuenta original para reintentarlo.",
     "paused": "Guardado automático en pausa",
     "imageLimit": "Sin espacio para imágenes. Quita imágenes nuevas o libera espacio y vuelve a intentarlo.",
     "draftLimit": "Límite de borradores alcanzado. Libera espacio y vuelve a intentarlo.",
