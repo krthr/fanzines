@@ -10,6 +10,7 @@ import {
   seedDraftZinesForUser,
 } from '#tests/helpers/entitlement_fixtures'
 import { openSavedDraft, openFailedDraft } from '#tests/helpers/cloud_editor'
+import { createSolidPngBytes } from '#tests/helpers/zine_fixtures'
 import { captureBrowserAnalytics } from '#tests/helpers/browser_analytics'
 import { useFakeGoogleOAuth } from '#tests/helpers/fake_google_oauth'
 import { inspectFanzineArchive } from '#tests/helpers/fanzine_inspect'
@@ -492,5 +493,124 @@ test.group('Cloud autosave recovery', (group) => {
       events.filter((item) => item.event === '$exception'),
       0
     )
+  })
+
+  test('uploads multiple distinct zine images in parallel with bounded concurrency', async (ctx) => {
+    useFakeDisk()
+    const { page, status, title } = await openSavedDraft(ctx)
+    let inFlight = 0
+    let maxInFlight = 0
+    let totalRequests = 0
+    const firstWaveReached = Promise.withResolvers<void>()
+    const releaseFirstWave = Promise.withResolvers<void>()
+
+    await page.route('**/zine-assets', async (route) => {
+      totalRequests += 1
+      inFlight += 1
+      maxInFlight = Math.max(maxInFlight, inFlight)
+      if (inFlight === 4) firstWaveReached.resolve()
+
+      const shouldHold = totalRequests <= 4
+      if (shouldHold) await releaseFirstWave.promise
+      try {
+        const response = await route.fetch()
+        await route.fulfill({ response })
+      } finally {
+        inFlight -= 1
+      }
+    })
+
+    const [picker] = await Promise.all([
+      page.waitForEvent('filechooser'),
+      page.getByRole('button', { name: 'Image', exact: true }).click(),
+    ])
+    const files = Array.from({ length: 6 }, (_, i) => ({
+      name: `photo-${i + 1}.png`,
+      mimeType: 'image/png',
+      buffer: createSolidPngBytes(20 + i * 35, 60 + i * 25, 220 - i * 30),
+    }))
+    await picker.setFiles(files)
+    await page.assertVisible(page.getByText('6 of 8 pages', { exact: true }))
+    await title.press('Control+s')
+
+    await firstWaveReached.promise
+    releaseFirstWave.resolve()
+
+    await page.assertText(status, 'Saved')
+    ctx.assert.equal(totalRequests, 6)
+    ctx.assert.equal(maxInFlight, 4)
+
+    await page.reload()
+    await page.assertVisible(page.getByText('6 of 8 pages', { exact: true }))
+  })
+
+  test('deduplicates identical SHA-256 images across pages into a single upload request', async (ctx) => {
+    useFakeDisk()
+    const { page, status, title } = await openSavedDraft(ctx)
+    let uploadRequests = 0
+
+    await page.route('**/zine-assets', async (route) => {
+      uploadRequests += 1
+      await route.continue()
+    })
+
+    const sharedBytes = createSolidPngBytes(12, 140, 210)
+    const uniqueBytes = createSolidPngBytes(210, 45, 30)
+    const [picker] = await Promise.all([
+      page.waitForEvent('filechooser'),
+      page.getByRole('button', { name: 'Image', exact: true }).click(),
+    ])
+    await picker.setFiles([
+      { name: 'copy-1.png', mimeType: 'image/png', buffer: sharedBytes },
+      { name: 'copy-2.png', mimeType: 'image/png', buffer: sharedBytes },
+      { name: 'unique.png', mimeType: 'image/png', buffer: uniqueBytes },
+      { name: 'copy-3.png', mimeType: 'image/png', buffer: sharedBytes },
+    ])
+    await page.assertVisible(page.getByText('4 of 8 pages', { exact: true }))
+    await title.press('Control+s')
+    await page.assertText(status, 'Saved')
+
+    ctx.assert.equal(uploadRequests, 2)
+
+    await page.reload()
+    await page.assertVisible(page.getByText('4 of 8 pages', { exact: true }))
+  })
+
+  test('skips already-uploaded images when retrying a partially failed save', async (ctx) => {
+    useFakeDisk()
+    const { page, status, title } = await openSavedDraft(ctx)
+    let uploadRequests = 0
+
+    await page.route('**/zine-assets', async (route) => {
+      uploadRequests += 1
+      if (uploadRequests === 2) {
+        await route.fulfill({
+          status: 500,
+          contentType: 'application/json',
+          body: JSON.stringify({ message: 'Transient upload error' }),
+        })
+        return
+      }
+      await route.continue()
+    })
+
+    const [picker] = await Promise.all([
+      page.waitForEvent('filechooser'),
+      page.getByRole('button', { name: 'Image', exact: true }).click(),
+    ])
+    await picker.setFiles([
+      { name: 'first.png', mimeType: 'image/png', buffer: createSolidPngBytes(10, 20, 30) },
+      { name: 'second.png', mimeType: 'image/png', buffer: createSolidPngBytes(200, 100, 50) },
+    ])
+    await page.assertVisible(page.getByText('2 of 8 pages', { exact: true }))
+    await title.press('Control+s')
+    await page.assertText(status, 'Save failed')
+
+    await page.getByRole('button', { name: 'Retry cloud save', exact: true }).click()
+    await page.assertText(status, 'Saved')
+    ctx.assert.equal(uploadRequests, 3)
+
+    await page.reload()
+    await page.assertVisible(page.getByText('2 of 8 pages', { exact: true }))
   })
 })

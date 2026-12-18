@@ -1,3 +1,4 @@
+import { setTimeout as sleep } from 'node:timers/promises'
 import { DateTime } from 'luxon'
 import { belongsTo } from '@adonisjs/lucid/orm'
 import db from '@adonisjs/lucid/services/db'
@@ -21,7 +22,39 @@ const PROJECT_IMAGES = `
   FROM zine_publications p, json_each(p.document, '$.assets') image WHERE p.user_id = ?
 `
 
+const MAX_SQLITE_BUSY_RETRIES = 5
+const SQLITE_BUSY_RETRY_BASE_MS = 25
+
 export default class ZineAsset extends ZineAssetSchema {
+  private static isSqliteBusyError(error: unknown): boolean {
+    if (!error || typeof error !== 'object') return false
+    const code = 'code' in error && typeof error.code === 'string' ? error.code : ''
+    if (code.startsWith('SQLITE_BUSY') || code.startsWith('SQLITE_LOCKED')) return true
+    if ('cause' in error) return ZineAsset.isSqliteBusyError(error.cause)
+    return false
+  }
+
+  static async writeTransaction<T>(
+    callback: (trx: TransactionClientContract) => Promise<T>
+  ): Promise<T> {
+    for (let attempt = 1; ; attempt++) {
+      try {
+        return await db.transaction(async (trx) => {
+          // Global zero-row write: acquires SQLite's write lock before reads so WAL
+          // read-to-write upgrades honor busy_timeout instead of failing immediately
+          // with SQLITE_BUSY, and concurrent quota sums serialize cleanly.
+          await trx.rawQuery('DELETE FROM zine_asset_reservations WHERE 1 = 0')
+          return callback(trx)
+        })
+      } catch (error) {
+        if (!ZineAsset.isSqliteBusyError(error) || attempt >= MAX_SQLITE_BUSY_RETRIES) {
+          throw error
+        }
+        const delayMs = SQLITE_BUSY_RETRY_BASE_MS * attempt + Math.floor(Math.random() * 25)
+        await sleep(delayMs)
+      }
+    }
+  }
   @belongsTo(() => User)
   declare user: BelongsTo<typeof User>
 
