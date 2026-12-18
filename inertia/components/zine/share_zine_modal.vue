@@ -51,12 +51,14 @@ const errorMessage = ref<string | null>(null)
 const copied = ref(false)
 const staleReview = ref(false)
 const review = ref<{ id: number; version: number; revision: number } | null>(null)
+let reviewAfterSave = false
 
 const isLive = computed(() => Boolean(cloudPublication.value?.isPubliclyReadable))
 const isTakenDown = computed(() => Boolean(cloudPublication.value?.isTakenDown))
 const needsResolution = computed(() => failedSave.value?.asCopy || conflictInfo.value)
 
 watch(open, (isOpen) => {
+  reviewAfterSave = false
   review.value = null
   if (!isOpen) return
   staleReview.value = false
@@ -84,7 +86,10 @@ async function preparePublication() {
     return
   }
   if (saveStatus.value !== 'saved') {
+    reviewAfterSave = true
     const saved = await saveToCloud({ mode: 'publish', silent: true })
+    if (!reviewAfterSave) return
+    reviewAfterSave = false
     if (!saved) {
       errorMessage.value = t('zines.errors.saveFailed')
       return
@@ -198,6 +203,7 @@ async function handleUnpublish() {
   const id = cloudZineId.value
   const publication = cloudPublication.value
   if (isPublishing.value || isUnpublishing.value || !id || !publication?.isPubliclyReadable) return
+  reviewAfterSave = false
   isUnpublishing.value = true
   errorMessage.value = null
 

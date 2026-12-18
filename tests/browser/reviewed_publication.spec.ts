@@ -59,6 +59,57 @@ test.group('Reviewed publication', (group) => {
     await page.assertInputValue(title, 'Still in this tab')
   })
 
+  test('{$self} while Update saves the draft cancels the pending review')
+    .with(['Withdrawing', 'Closing and reopening Share'])
+    .run(async ({ browserContext, visit, route, cleanup }, action) => {
+      useFakeDisk()
+      await browserContext.route('**/sw.js*', (request) => request.abort())
+      const { author, zine } = await setupPublishedZine()
+      await browserContext.loginAs(author)
+      const page = await visit(route('localized.zines.edit', { locale: 'en', id: zine.id }))
+      const release = Promise.withResolvers<void>()
+      cleanup(() => release.resolve())
+      await page.route(
+        '**/zines/*',
+        async (request) => {
+          const response = await request.fetch()
+          await release.promise
+          await request.fulfill({ response })
+        },
+        { times: 1 }
+      )
+      await page.getByTestId('editor-title-input').fill('Keep this draft private')
+      await page.getByTestId('editor-share-btn').click()
+      await page.getByRole('button', { name: 'Update published version', exact: true }).click()
+      await page.assertText(page.getByTestId('cloud-save-status'), 'Saving…')
+      const withdraw = action === 'Withdrawing'
+      if (withdraw) {
+        await page.getByRole('button', { name: 'Unpublish', exact: true }).click()
+        await page.assertVisible(page.getByText('Fanzine unpublished', { exact: true }))
+      } else {
+        await page.getByRole('button', { name: 'Close', exact: true }).click()
+        await page.getByTestId('editor-file-menu').click()
+        await page.getByRole('menuitem', { name: 'Share', exact: true }).click()
+        await page.assertVisible(
+          page.getByRole('dialog', { name: 'Share digital fanzine', exact: true })
+        )
+      }
+      release.resolve()
+      await page.assertText(page.getByTestId('cloud-save-status'), 'Saved')
+      await page.assertVisible(
+        page.getByRole('button', {
+          name: withdraw ? 'Publish link' : 'Update published version',
+          exact: true,
+        })
+      )
+      await page.assertNotExists(
+        page.getByRole('button', {
+          name: withdraw ? 'Confirm publication' : 'Confirm update',
+          exact: true,
+        })
+      )
+    })
+
   test('a new review and confirmation are required when another tab saves before Publish', async (ctx) => {
     useFakeDisk()
     const { page, editorPath } = await openSavedDraft(ctx)
@@ -154,7 +205,7 @@ test.group('Reviewed publication', (group) => {
       }
     )
 
-  test('a sharing-only update in another tab blocks a stale {$self}')
+  test('a sharing-only update in another tab blocks {$self} until the creator reviews it again')
     .with(['Update', 'Unpublish'])
     .run(async ({ assert, visit, route, browserContext }, action) => {
       useFakeDisk()
@@ -178,11 +229,31 @@ test.group('Reviewed publication', (group) => {
       await first
         .getByRole('button', action === 'Update' ? confirm : { name: 'Unpublish', exact: true })
         .click()
-      await first.assertVisible(
-        first.getByRole('button', { name: 'Review current version', exact: true })
-      )
+      const review = first.getByRole('button', { name: 'Review current version', exact: true })
+      await first.assertVisible(review)
       const publication = await readAsGuest(link)
       assert.equal(publication.title, 'New sharing title')
+
+      // The URL and the editable version stay the same while the new sharing details load.
+      await Promise.all([first.waitForResponse(new URL(path, first.url()).href), review.click()])
+      await first.getByTestId('editor-share-btn').click()
+      const title = first.getByLabel('Title', { exact: true })
+      await first.assertInputValue(title, 'New sharing title')
+      if (action === 'Unpublish') {
+        await first.getByRole('button', { name: 'Unpublish', exact: true }).click()
+        await first.assertVisible(first.getByText('Fanzine unpublished', { exact: true }))
+        const { pathname } = new URL(link)
+        const reader = await fetch(new URL(pathname, first.url()))
+        assert.equal(reader.status, 404)
+        return
+      }
+
+      await title.fill('Reviewed in the first tab')
+      await first.getByRole('button', update).click()
+      await first.getByRole('button', confirm).click()
+      await first.assertVisible(first.getByText('Published version updated', { exact: true }))
+      const updated = await readAsGuest(link)
+      assert.equal(updated.title, 'Reviewed in the first tab')
     })
 
   test('canceling an update leaves the original link and title live', async ({
