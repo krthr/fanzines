@@ -103,6 +103,31 @@ export default class ZinesController {
     await bouncer.with(ZinePolicy).authorize('create')
 
     const payload = await request.validateUsing(createZineValidator)
+
+    if (payload.handoffKey) {
+      const existing = await user
+        .related('zines')
+        .query()
+        .where('handoffKey', payload.handoffKey)
+        .first()
+      if (existing) {
+        await bouncer.with(ZinePolicy).authorize('view', existing)
+        if (payload.uploadSession) {
+          await ZineAsset.clearReservations(user.id, payload.uploadSession)
+        }
+        if (new ClientConnection(ctx).expectsJson()) {
+          return serialize(ZineTransformer.transform(existing).useVariant('forSaveResult'))
+        }
+        session.flash('success', i18n.t('zines.flash.created'))
+        const locale = RequestLocale.fromContext(ctx)
+        return locale.isDefault()
+          ? response.redirect().toRoute('zines.edit', { id: existing.id })
+          : response
+              .redirect()
+              .toRoute('localized.zines.edit', { locale: locale.code, id: existing.id })
+      }
+    }
+
     const [currentCount, limits] = await Promise.all([Zine.countForUser(user.id), user.limits()])
     if (currentCount >= limits.maxZines) {
       throw new ZineQuotaExceededException(
@@ -122,67 +147,110 @@ export default class ZinesController {
       uploadedCover = await ZineImage.forCover(user.id, cover).store(cover)
     }
 
-    const zine = await db.transaction(async (trx) => {
-      if (uploadedCover) {
-        const coverToClean = uploadedCover
-        trx.after('rollback', () =>
-          coverToClean.deleteQuietly('failed to rollback zine cover upload')
+    let result: { zine: Zine; created: boolean }
+    try {
+      result = await db.transaction(async (trx) => {
+        if (uploadedCover) {
+          const coverToClean = uploadedCover
+          trx.after('rollback', () =>
+            coverToClean.deleteQuietly('failed to rollback zine cover upload')
+          )
+        }
+
+        if (payload.handoffKey) {
+          const existing = await Zine.query({ client: trx })
+            .where('userId', user.id)
+            .where('handoffKey', payload.handoffKey)
+            .first()
+          if (existing) {
+            if (payload.uploadSession) {
+              await ZineAsset.clearReservations(user.id, payload.uploadSession, trx)
+            }
+            if (uploadedCover) {
+              const coverToClean = uploadedCover
+              trx.after('commit', () =>
+                coverToClean.deleteQuietly('failed to clean duplicate handoff zine cover')
+              )
+            }
+            return { zine: existing, created: false }
+          }
+        }
+
+        const trxLimits = await user.limits(trx)
+        if ((await Zine.countForUser(user.id, trx)) >= trxLimits.maxZines) {
+          throw new ZineQuotaExceededException(
+            i18n.t('zines.errors.maxZinesReached', { max: trxLimits.maxZines }),
+            !trxLimits.isPro
+          )
+        }
+
+        const { verified, reactivated } = await ZineAsset.verifyDocument(
+          user,
+          parsed,
+          trx,
+          payload.uploadSession
         )
-      }
+        parsed = verified
+        if (reactivated) {
+          await ZineAsset.checkSpace(user, 0, i18n.t('zines.errors.storageQuotaExceeded'), trx)
+        }
 
-      const trxLimits = await user.limits(trx)
-      if ((await Zine.countForUser(user.id, trx)) >= trxLimits.maxZines) {
-        throw new ZineQuotaExceededException(
-          i18n.t('zines.errors.maxZinesReached', { max: trxLimits.maxZines }),
-          !trxLimits.isPro
+        const docValue = parsed.toValue()
+        const record = await Zine.create(
+          {
+            userId: user.id,
+            handoffKey: payload.handoffKey ?? null,
+            title: parsed.title(),
+            format: docValue.format,
+            paperSize: docValue.paperSize,
+            locale: payload.locale ?? parsed.locale(),
+            schemaVersion: docValue.schemaVersion,
+            version: 1,
+            document: docValue,
+            elementCount: parsed.elementCount(),
+            filledPageCount: parsed.filledPageCount(),
+            coverKey: uploadedCover?.key ?? null,
+          },
+          { client: trx }
         )
+        return { zine: record, created: true }
+      })
+    } catch (error) {
+      if (!payload.handoffKey) throw error
+      const existing = await user
+        .related('zines')
+        .query()
+        .where('handoffKey', payload.handoffKey)
+        .first()
+      if (!existing) throw error
+      if (payload.uploadSession) {
+        await ZineAsset.clearReservations(user.id, payload.uploadSession)
       }
+      result = { zine: existing, created: false }
+    }
 
-      const { verified, reactivated } = await ZineAsset.verifyDocument(
-        user,
-        parsed,
-        trx,
-        payload.uploadSession
-      )
-      parsed = verified
-      if (reactivated) {
-        await ZineAsset.checkSpace(user, 0, i18n.t('zines.errors.storageQuotaExceeded'), trx)
-      }
+    const { zine, created } = result
+    if (!created) {
+      await bouncer.with(ZinePolicy).authorize('view', zine)
+    }
 
-      const docValue = parsed.toValue()
-      return Zine.create(
-        {
-          userId: user.id,
-          title: parsed.title(),
-          format: docValue.format,
-          paperSize: docValue.paperSize,
-          locale: payload.locale ?? parsed.locale(),
-          schemaVersion: docValue.schemaVersion,
-          version: 1,
-          document: docValue,
-          elementCount: parsed.elementCount(),
-          filledPageCount: parsed.filledPageCount(),
-          coverKey: uploadedCover?.key ?? null,
+    if (created) {
+      const posthog = await app.container.make('posthog')
+      posthog?.capture({
+        distinctId: String(user.id),
+        event: 'zine_cloud_created',
+        properties: {
+          app: 'fanzines',
+          surface: 'server',
+          format: zine.format,
+          paper_size: zine.paperSize,
+          locale: zine.locale,
+          element_count: zine.elementCount,
+          filled_page_count: zine.filledPageCount,
+          has_cover: Boolean(zine.coverKey),
         },
-        { client: trx }
-      )
-    })
-
-    const posthog = await app.container.make('posthog')
-    posthog?.capture({
-      distinctId: String(user.id),
-      event: 'zine_cloud_created',
-      properties: {
-        app: 'fanzines',
-        surface: 'server',
-        format: zine.format,
-        paper_size: zine.paperSize,
-        locale: zine.locale,
-        element_count: zine.elementCount,
-        filled_page_count: zine.filledPageCount,
-        has_cover: Boolean(zine.coverKey),
-      },
-    })
+      })
+    }
 
     if (new ClientConnection(ctx).expectsJson()) {
       return serialize(ZineTransformer.transform(zine).useVariant('forSaveResult'))

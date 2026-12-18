@@ -31,6 +31,7 @@ export const zineLocaleValidator = vine.create({
 
 export const createZineValidator = vine.create({
   uploadSession: vine.string().uuid().optional(),
+  handoffKey: vine.string().uuid().optional(),
   title: vine.string().trim().maxLength(MAX_TITLE_LENGTH).nullable().optional(),
   locale: vine.string().trim().maxLength(MAX_LOCALE_LENGTH).nullable().optional(),
   document: vine

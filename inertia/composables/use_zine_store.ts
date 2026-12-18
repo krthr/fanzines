@@ -93,6 +93,7 @@ const createInitialZineState = (): ZineState => ({
 })
 
 const zineState = ref<ZineState>(createInitialZineState())
+const documentGeneration = ref(0)
 const shapeFillVersions = new Map<string, number>()
 const sessionResetCallbacks = new Set<() => void>()
 const imageSrcRewriteCallbacks = new Set<(transform: (src: string) => string) => void>()
@@ -621,6 +622,7 @@ export function useZineStore() {
       selectedPageId: 'front-cover' as PageId,
       selectedElementId: null,
     })
+    documentGeneration.value += 1
   }
 
   function replaceZine(
@@ -651,6 +653,7 @@ export function useZineStore() {
       selectedPageId: 'front-cover' as PageId,
       selectedElementId: null,
     })
+    documentGeneration.value += 1
     return createdIds
   }
 
@@ -683,6 +686,7 @@ export function useZineStore() {
     clearActiveReplaceUndo()
     clearCurrentImages(false)
     state.value = createInitialZineState()
+    documentGeneration.value += 1
   }
 
   function resetSession() {
@@ -692,6 +696,7 @@ export function useZineStore() {
 
   return {
     state,
+    documentGeneration,
     selectedElement,
     currentPageElements,
     currentPageStyle,

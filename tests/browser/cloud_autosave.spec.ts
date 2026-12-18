@@ -493,4 +493,124 @@ test.group('Cloud autosave recovery', (group) => {
       0
     )
   })
+
+  test('renders the editor immediately while a Google sign-in handoff uploads images', async ({
+    visit,
+    route,
+    db,
+  }) => {
+    useFakeDisk()
+    useFakeGoogleOAuth()
+    const page = await visit(route('localized.editor', { locale: 'en' }))
+    await page.setViewportSize({ width: 1440, height: 900 })
+    const title = page.getByLabel('Fanzine title', { exact: true })
+    await title.fill('Photo handoff')
+    await page
+      .getByTestId('image-file-input')
+      .setInputFiles(app.makePath('tests/fixtures/blue-600x300.png'))
+    await page.assertVisible(page.getByText('1 of 8 pages', { exact: true }))
+    await page.assertText(page.getByTestId('local-save-status'), 'Saved in this browser')
+
+    const assetStarted = Promise.withResolvers<void>()
+    const releaseAsset = Promise.withResolvers<void>()
+    const createStarted = Promise.withResolvers<void>()
+    const releaseCreate = Promise.withResolvers<void>()
+
+    await page.route(
+      '**/zine-assets',
+      async (request) => {
+        if (request.request().method() !== 'POST') return request.continue()
+        assetStarted.resolve()
+        await releaseAsset.promise
+        await request.continue().catch(() => {})
+      },
+      { times: 1 }
+    )
+    await page.route(
+      '**/zines',
+      async (request) => {
+        if (request.request().method() !== 'POST') return request.continue()
+        createStarted.resolve()
+        await releaseCreate.promise
+        await request.continue().catch(() => {})
+      },
+      { times: 1 }
+    )
+
+    try {
+      await page.getByTestId('editor-cloud-save-btn').click()
+      await assetStarted.promise
+
+      await page.assertNotVisible(page.getByText('Loading editor...', { exact: true }))
+      await page.assertInputValue(title, 'Photo handoff')
+      await page.assertVisible(page.getByText('1 of 8 pages', { exact: true }))
+      await page.assertText(page.getByTestId('cloud-save-status'), 'Saving…')
+      await page.assertNotExists(page.getByTestId('local-save-status'))
+
+      releaseAsset.resolve()
+      await createStarted.promise
+      await title.fill('Edited during handoff')
+      releaseCreate.resolve()
+
+      await page.assertPathMatches(/^\/en\/zines\/\d+\/edit$/)
+      await page.assertText(page.getByTestId('cloud-save-status'), 'Saved')
+      await db.assertCount('zines', 1)
+
+      await page.reload()
+      await page.assertInputValue(title, 'Edited during handoff')
+      await page.assertVisible(page.getByText('1 of 8 pages', { exact: true }))
+    } finally {
+      releaseAsset.resolve()
+      releaseCreate.resolve()
+    }
+  })
+
+  test('opens the share dialog once a publish sign-in handoff finishes saving', async ({
+    visit,
+    route,
+    db,
+  }) => {
+    useFakeDisk()
+    useFakeGoogleOAuth()
+    const page = await visit(route('localized.editor', { locale: 'en' }))
+    await page.setViewportSize({ width: 1440, height: 900 })
+    await page.getByRole('button', { name: 'Text', exact: true }).click()
+    await page.getByLabel('Edit the zine text', { exact: true }).fill('Share after save')
+
+    const createStarted = Promise.withResolvers<void>()
+    const releaseCreate = Promise.withResolvers<void>()
+    await page.route(
+      '**/zines',
+      async (request) => {
+        if (request.request().method() !== 'POST') return request.continue()
+        createStarted.resolve()
+        await releaseCreate.promise
+        await request.continue().catch(() => {})
+      },
+      { times: 1 }
+    )
+
+    try {
+      await page.getByTestId('editor-file-menu').click()
+      await page.getByRole('menuitem', { name: 'Share', exact: true }).click()
+      await createStarted.promise
+
+      await page.assertNotVisible(page.getByText('Loading editor...', { exact: true }))
+      await page.assertText(page.getByTestId('cloud-save-status'), 'Saving…')
+      await page.assertNotExists(
+        page.getByRole('dialog', { name: 'Share digital fanzine', exact: true })
+      )
+
+      releaseCreate.resolve()
+
+      await page.assertPathMatches(/^\/en\/zines\/\d+\/edit$/)
+      await page.assertText(page.getByTestId('cloud-save-status'), 'Saved')
+      await page.assertVisible(
+        page.getByRole('dialog', { name: 'Share digital fanzine', exact: true })
+      )
+      await db.assertCount('zines', 1)
+    } finally {
+      releaseCreate.resolve()
+    }
+  })
 })

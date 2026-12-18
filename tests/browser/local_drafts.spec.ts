@@ -514,4 +514,241 @@ test.group('Local draft recovery', (group) => {
     await page.assertInputValue(page.getByTestId('editor-title-input'), '')
     await db.assertEmpty('zines')
   })
+
+  test('recovers a guest sign-in handoff after reloading mid-upload without clobbering the account draft', async ({
+    visit,
+    route,
+    db,
+  }) => {
+    useFakeDisk()
+    useFakeGoogleOAuth()
+    const page = await visit(route('localized.sessions.create', { locale: 'en' }))
+    await page.setViewportSize({ width: 1440, height: 900 })
+    await page.getByRole('button', { name: 'Continue with Google', exact: true }).click()
+    const open = page.getByRole('link', { name: 'Make my zine', exact: true })
+    await open.click()
+    const title = page.getByLabel('Fanzine title', { exact: true })
+    await title.fill('Account project')
+    await page.assertText(page.getByTestId('local-save-status'), 'Saved in this browser')
+    const home = page.getByRole('link', { name: 'Fanzines home', exact: true })
+    await home.click()
+    await page.getByRole('button', { name: 'Account', exact: true }).click()
+    await page.getByRole('menuitem', { name: 'Log out', exact: true }).click()
+    await page.assertVisible(page.getByRole('link', { name: 'Log in', exact: true }))
+
+    await open.click()
+    await title.fill('Reloaded handoff')
+    await page
+      .getByTestId('image-file-input')
+      .setInputFiles(app.makePath('tests/fixtures/blue-600x300.png'))
+    await page.assertVisible(page.getByText('1 of 8 pages', { exact: true }))
+    await page.assertText(page.getByTestId('local-save-status'), 'Saved in this browser')
+
+    const started = Promise.withResolvers<void>()
+    const release = Promise.withResolvers<void>()
+    await page.route(
+      '**/zine-assets',
+      async (request) => {
+        if (request.request().method() !== 'POST') return request.continue()
+        started.resolve()
+        await release.promise
+        await request.continue().catch(() => {})
+      },
+      { times: 1 }
+    )
+
+    try {
+      await page.getByTestId('editor-cloud-save-btn').click()
+      await started.promise
+      await page.assertInputValue(title, 'Reloaded handoff')
+      await page.assertText(page.getByTestId('cloud-save-status'), 'Saving…')
+
+      page.once('dialog', (dialog) => dialog.accept())
+      const reloaded = page.reload()
+      release.resolve()
+      await reloaded
+
+      await page.assertPathMatches(/^\/en\/zines\/\d+\/edit$/)
+      await page.assertText(page.getByTestId('cloud-save-status'), 'Saved')
+      await page.assertInputValue(title, 'Reloaded handoff')
+      await page.assertVisible(page.getByText('1 of 8 pages', { exact: true }))
+      await db.assertCount('zines', 1)
+
+      await home.click()
+      await page.getByRole('link', { name: 'Continue draft', exact: true }).click()
+      await page.assertInputValue(title, 'Account project')
+    } finally {
+      release.resolve()
+    }
+  })
+
+  test('does not duplicate a cloud zine when reloading after POST /zines already committed', async ({
+    visit,
+    route,
+    db,
+  }) => {
+    useFakeDisk()
+    useFakeGoogleOAuth()
+    const page = await visit(route('localized.editor', { locale: 'en' }))
+    await page.setViewportSize({ width: 1440, height: 900 })
+    const title = page.getByLabel('Fanzine title', { exact: true })
+    await title.fill('Committed before reload')
+    await page.assertText(page.getByTestId('local-save-status'), 'Saved in this browser')
+
+    const committed = Promise.withResolvers<void>()
+    const release = Promise.withResolvers<void>()
+    await page.route(
+      '**/zines',
+      async (request) => {
+        if (request.request().method() !== 'POST') return request.continue()
+        await request.fetch()
+        committed.resolve()
+        await release.promise
+        await request.abort('aborted').catch(() => {})
+      },
+      { times: 1 }
+    )
+
+    try {
+      await page.getByTestId('editor-cloud-save-btn').click()
+      await committed.promise
+      await db.assertCount('zines', 1)
+      await page.assertText(page.getByTestId('cloud-save-status'), 'Saving…')
+
+      page.once('dialog', (dialog) => dialog.accept())
+      const reloaded = page.reload()
+      release.resolve()
+      await reloaded
+
+      await page.assertPathMatches(/^\/en\/zines\/\d+\/edit$/)
+      await page.assertText(page.getByTestId('cloud-save-status'), 'Saved')
+      await page.assertInputValue(title, 'Committed before reload')
+      await db.assertCount('zines', 1)
+    } finally {
+      release.resolve()
+    }
+  })
+
+  test('keeps a failed sign-in handoff recoverable across reload without auto-retrying', async ({
+    visit,
+    route,
+    db,
+    assert,
+  }) => {
+    useFakeDisk()
+    useFakeGoogleOAuth()
+    const page = await visit(route('localized.editor', { locale: 'en' }))
+    await page.setViewportSize({ width: 1440, height: 900 })
+    const title = page.getByLabel('Fanzine title', { exact: true })
+    await title.fill('Manual retry handoff')
+    await page.assertText(page.getByTestId('local-save-status'), 'Saved in this browser')
+
+    let failFirst = true
+    let postCount = 0
+    await page.route('**/zines', async (request) => {
+      if (request.request().method() !== 'POST') return request.continue()
+      postCount += 1
+      if (failFirst) {
+        failFirst = false
+        await request.fulfill({
+          status: 500,
+          contentType: 'application/json',
+          body: JSON.stringify({ message: 'Temporary failure' }),
+        })
+        return
+      }
+      await request.continue()
+    })
+
+    await page.getByTestId('editor-cloud-save-btn').click()
+    await page.assertText(page.getByTestId('cloud-save-status'), 'Save failed')
+    await page.assertVisible(page.getByRole('button', { name: 'Retry cloud save', exact: true }))
+    assert.equal(postCount, 1)
+
+    page.once('dialog', (dialog) => dialog.accept())
+    await page.reload()
+
+    await page.assertInputValue(title, 'Manual retry handoff')
+    await page.assertText(page.getByTestId('cloud-save-status'), 'Save failed')
+    await page.assertNotExists(page.getByTestId('local-save-status'))
+    await page.assertVisible(page.getByRole('button', { name: 'Retry cloud save', exact: true }))
+    assert.equal(postCount, 1)
+
+    await page.getByRole('button', { name: 'Retry cloud save', exact: true }).click()
+    await page.assertPathMatches(/^\/en\/zines\/\d+\/edit$/)
+    await page.assertText(page.getByTestId('cloud-save-status'), 'Saved')
+    assert.equal(postCount, 2)
+    await db.assertCount('zines', 1)
+  })
+
+  test('does not let another tab consume an in-flight sign-in handoff', async ({
+    visit,
+    route,
+    db,
+  }) => {
+    useFakeDisk()
+    useFakeGoogleOAuth()
+    const editor = route('localized.editor', { locale: 'en' })
+    const page = await visit(editor)
+    await page.setViewportSize({ width: 1440, height: 900 })
+    const title = page.getByLabel('Fanzine title', { exact: true })
+    await title.fill('Tab one handoff')
+    await page.assertText(page.getByTestId('local-save-status'), 'Saved in this browser')
+
+    const started = Promise.withResolvers<void>()
+    const release = Promise.withResolvers<void>()
+    await page.route(
+      '**/zines',
+      async (request) => {
+        if (request.request().method() !== 'POST') return request.continue()
+        started.resolve()
+        await release.promise
+        await request.continue().catch(() => {})
+      },
+      { times: 1 }
+    )
+
+    try {
+      await page.getByTestId('editor-cloud-save-btn').click()
+      await started.promise
+      await page.assertText(page.getByTestId('cloud-save-status'), 'Saving…')
+
+      const other = await visit(editor)
+      await other.setViewportSize({ width: 1440, height: 900 })
+      await other.assertInputValue(other.getByLabel('Fanzine title', { exact: true }), '')
+      await other.assertNotExists(other.getByTestId('cloud-save-status'))
+
+      release.resolve()
+      await page.assertPathMatches(/^\/en\/zines\/\d+\/edit$/)
+      await page.assertText(page.getByTestId('cloud-save-status'), 'Saved')
+      await db.assertCount('zines', 1)
+    } finally {
+      release.resolve()
+    }
+  })
+
+  test('does not upload an unclaimed handoff after canceled sign-in and a later /login', async ({
+    visit,
+    route,
+    db,
+  }) => {
+    const options = { accessDenied: true }
+    useFakeGoogleOAuth(options)
+    const page = await visit(route('localized.editor', { locale: 'en' }))
+    await page.setViewportSize({ width: 1440, height: 900 })
+    await page.getByLabel('Fanzine title', { exact: true }).fill('Canceled sign-in draft')
+    await page.getByTestId('editor-cloud-save-btn').click()
+    await page.assertVisible(page.getByText('You cancelled the Google sign-in.', { exact: true }))
+
+    options.accessDenied = false
+    await page.getByRole('button', { name: 'Continue with Google', exact: true }).click()
+    await page.waitForURL((url) => url.pathname === '/en' || url.pathname === '/en/editor')
+    if (new URL(page.url()).pathname === '/en') {
+      await page.getByRole('link', { name: 'Make my zine', exact: true }).click()
+    }
+
+    await page.assertInputValue(page.getByTestId('editor-title-input'), '')
+    await page.assertNotExists(page.getByTestId('cloud-save-status'))
+    await db.assertEmpty('zines')
+  })
 })
