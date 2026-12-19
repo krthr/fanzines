@@ -10,18 +10,28 @@ import type { CheckoutPlanChoice } from '../../types/billing.js'
 
 // flow-allow flow-cruddy-controllers: social-identity.md prescribes redirect and callback actions on SocialAuthController for the OAuth round-trip
 export default class SocialAuthController {
-  async redirect({ ally, auth, i18n, params, request, response, session }: HttpContext) {
+  async redirect({ ally, auth, i18n, inertia, params, request, response, session }: HttpContext) {
     // A new sign-in replaces any abandoned Google round-trip.
     session.forget('auth_pro_intent')
     session.forget('auth_editor_intent')
-    const locale = new RequestLocale(i18n.locale)
+    const payload = await request.validateUsing(redirectSocialAuthValidator)
+    const targetLocale =
+      RequestLocale.fromOptional(payload.locale) ?? new RequestLocale(i18n.locale)
 
     if (auth.user) {
-      return locale.redirect(response, 'home', { forwardQs: false })
+      // An anonymous offline tab can explicitly save or share after the
+      // browser has signed in. Resume its handoff without a second OAuth trip.
+      if (payload.next === 'editor') {
+        session.flash('editorSignIn', true)
+        // flow-allow response.md: an Inertia redirect from the offline build consumes the handoff flash on an intermediate asset-version reload.
+        if (inertia.requestInfo().isInertiaRequest)
+          return inertia.location(targetLocale.url('editor'))
+        return targetLocale.redirect(response, 'editor', { forwardQs: false })
+      }
+      return targetLocale.redirect(response, payload.next === 'zines' ? 'zines.index' : 'home', {
+        forwardQs: false,
+      })
     }
-
-    const payload = await request.validateUsing(redirectSocialAuthValidator)
-    const targetLocale = RequestLocale.fromOptional(payload.locale) ?? locale
 
     if (payload.next === 'editor' || payload.next === 'zines') {
       if (payload.next === 'editor') session.put('auth_editor_intent', true)

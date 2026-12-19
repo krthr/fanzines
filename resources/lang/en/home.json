@@ -158,7 +158,7 @@
     "items": {
       "need": {
         "question": "What do I need?",
-        "answer": "Just a browser. Fanzines is open source. Editing and exports run 100% client-side. Once loaded, the web app (PWA) works offline. For paper copies, add an A4 printer, paper and scissors."
+        "answer": "Just a browser. Editing and exports run on your device. To work offline, open the editor online first. Check File or More options for “Ready for offline editing”. If your browser clears the files, open the editor online again. For paper copies, add an A4 printer, paper and scissors."
       },
       "formats": {
         "question": "What formats can I export or share?",

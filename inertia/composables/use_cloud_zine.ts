@@ -87,7 +87,7 @@ const MAX_CONCURRENT_UPLOADS = 4
 const cloudZineId = ref<number | null>(null)
 export const isCloudDraft = computed(() => cloudZineId.value !== null)
 const cloudVersion = ref<number>(1)
-const cloudPublication = ref<Data.ZinePublication | null>(null)
+const cloudPublication = ref<Data.ZinePublication.Variants['forSharing'] | null>(null)
 const saveStatus = ref<CloudSaveStatus>('idle')
 const failedSave = ref<(PendingCloudDraftFailure & { expired?: boolean }) | null>(null)
 const conflictInfo = ref<CloudConflictInfo | null>(null)
@@ -987,7 +987,7 @@ export function useCloudZine() {
     prepareGuestSignInHandoff,
     consumePendingHandoff,
     discardPendingHandoff,
-    setPublication: (pub: Data.ZinePublication | null) => {
+    setPublication: (pub: Data.ZinePublication.Variants['forSharing'] | null) => {
       cloudPublication.value = pub
     },
   }

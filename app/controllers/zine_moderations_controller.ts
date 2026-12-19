@@ -1,10 +1,8 @@
-import { DateTime } from 'luxon'
 import type { HttpContext } from '@adonisjs/core/http'
 import logger from '@adonisjs/core/services/logger'
 import ZinePublication from '#models/zine_publication'
 import ZinePolicy from '#policies/zine_policy'
 import { moderateZineValidator } from '#validators/zine_moderation'
-import { ZinePublicationStatus } from '#values/zine_publication_status'
 
 export default class ZineModerationsController {
   async store({ auth, bouncer, i18n, params, request, response, session }: HttpContext) {
@@ -16,13 +14,7 @@ export default class ZineModerationsController {
     const payload = await request.validateUsing(moderateZineValidator)
     const takingDown = payload.action === 'take_down'
 
-    Object.assign(publication, {
-      status: takingDown ? ZinePublicationStatus.TAKEN_DOWN : ZinePublicationStatus.UNPUBLISHED,
-      moderatedAt: takingDown ? DateTime.now() : null,
-      moderatedByUserId: takingDown ? moderator.id : null,
-      moderationReason: takingDown ? (payload.reason ?? null) : null,
-    })
-    await publication.save()
+    await publication.moderate(moderator, payload)
 
     logger.info(
       {

@@ -190,6 +190,8 @@ test.group('PostHog zine and publishing server events', (group) => {
         method: 'POST',
         headers: { ...headers, 'Content-Type': 'application/json' },
         body: JSON.stringify({
+          expectedVersion: zine.version,
+          expectedRevision: 0,
           title: 'Public Zine',
           allowDownloadFanzine: true,
         }),
@@ -224,7 +226,11 @@ test.group('PostHog zine and publishing server events', (group) => {
 
     const res = await fetch(
       `${baseOrigin}${urlFor.delete('zine_publications.destroy', { zine_id: zine.id }).url}`,
-      { method: 'DELETE', headers }
+      {
+        method: 'DELETE',
+        headers: { ...headers, 'Content-Type': 'application/json' },
+        body: JSON.stringify({ expectedRevision: 1 }),
+      }
     )
 
     assert.equal(res.status, 200)
@@ -254,7 +260,11 @@ test.group('PostHog zine and publishing server events', (group) => {
 
     const res = await fetch(
       `${baseOrigin}${urlFor.delete('zine_publications.destroy', { zine_id: zine.id }).url}`,
-      { method: 'DELETE', headers }
+      {
+        method: 'DELETE',
+        headers: { ...headers, 'Content-Type': 'application/json' },
+        body: JSON.stringify({ expectedRevision: 1 }),
+      }
     )
 
     assert.equal(res.status, 200)
@@ -276,7 +286,11 @@ test.group('PostHog zine and publishing server events', (group) => {
 
     const res = await fetch(
       `${baseOrigin}${urlFor.delete('zine_publications.destroy', { zine_id: zine.id }).url}`,
-      { method: 'DELETE', headers }
+      {
+        method: 'DELETE',
+        headers: { ...headers, 'Content-Type': 'application/json' },
+        body: JSON.stringify({ expectedRevision: 1 }),
+      }
     )
 
     assert.equal(res.status, 200)

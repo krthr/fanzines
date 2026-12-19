@@ -1,6 +1,6 @@
 import { DateTime } from 'luxon'
 import string from '@adonisjs/core/helpers/string'
-import db from '@adonisjs/lucid/services/db'
+import PublicationConflictException from '#exceptions/publication_conflict_exception'
 import FanzineDocument from '#fanzine/fanzine_document'
 import type ImagePayload from '#fanzine/image_payload'
 import ZineImage from '#fanzine/zine_image'
@@ -17,6 +17,7 @@ export default class ZinePublishingService {
   async publish(
     zine: Zine,
     input: {
+      expectedRevision: number
       title: string
       description: string | null
       authorName: string | null
@@ -26,8 +27,11 @@ export default class ZinePublishingService {
       ogImage?: ImagePayload
     }
   ): Promise<ZinePublication> {
-    const existing = await zine.related('publication').query().first()
+    const existing = await zine.related('publication').query().where('userId', zine.userId).first()
     if (existing?.isTakenDown()) throw new ZineTakenDownException()
+    // Revision zero means the creator reviewed a fanzine with no publication yet.
+    if ((existing?.revision ?? 0) !== input.expectedRevision)
+      throw new PublicationConflictException()
 
     const draftImages = new Set(FanzineDocument.storedAssetIds(zine.document))
     const publicId = existing?.publicId ?? string.random(22)
@@ -52,13 +56,15 @@ export default class ZinePublishingService {
     }
 
     try {
-      return await db.transaction(async (trx) => {
+      return await ZineAsset.writeTransaction(async (trx) => {
         await zine.assertCurrent(trx)
         const current = await ZinePublication.query({ client: trx })
           .where('userId', zine.userId)
           .where('zineId', zine.id)
           .first()
         if (current?.isTakenDown()) throw new ZineTakenDownException()
+        if ((current?.revision ?? 0) !== input.expectedRevision)
+          throw new PublicationConflictException()
 
         const nextCoverKey = uploadedCoverKey ?? current?.coverKey ?? null
         const nextOgImageKey = uploadedOgImageKey ?? current?.ogImageKey ?? null
@@ -69,11 +75,15 @@ export default class ZinePublishingService {
           const updatedRows = await trx
             .from('zine_publications')
             .where('id', current.id)
+            .where('user_id', zine.userId)
+            .where('zine_id', zine.id)
+            .where('revision', input.expectedRevision)
             .whereNot('status', ZinePublicationStatus.TAKEN_DOWN)
             .update({
               status: ZinePublicationStatus.ACTIVE,
               visibility: input.visibility,
               published_version: zine.version,
+              revision: current.revision + 1,
               title: input.title,
               description: input.description,
               author_name: input.authorName,
@@ -87,7 +97,7 @@ export default class ZinePublishingService {
             })
 
           const affected = Number(Array.isArray(updatedRows) ? (updatedRows[0] ?? 0) : updatedRows)
-          if (affected === 0) throw new ZineTakenDownException()
+          if (affected === 0) throw new PublicationConflictException()
 
           const removed = Object.keys(current.document.assets).filter(
             (hash) => !draftImages.has(hash)
@@ -96,6 +106,8 @@ export default class ZinePublishingService {
           await ZineAsset.releaseUnused(zine.userId, removed, trx)
           publication = await ZinePublication.query({ client: trx })
             .where('id', current.id)
+            .where('userId', zine.userId)
+            .where('zineId', zine.id)
             .firstOrFail()
         } else {
           publication = await ZinePublication.create(
@@ -106,6 +118,7 @@ export default class ZinePublishingService {
               status: ZinePublicationStatus.ACTIVE,
               visibility: input.visibility,
               publishedVersion: zine.version,
+              revision: 1,
               title: input.title,
               description: input.description,
               authorName: input.authorName,

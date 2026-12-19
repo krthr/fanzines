@@ -72,13 +72,18 @@ test.group('Image quota recovery', (group) => {
     const { owner } = shared
     const { id, hash, storageKey } = await setupOwnedImage(owner)
     const published = await owner.publish(id)
-    const { data } = (await published.json()) as { data: Data.ZinePublication }
+    const { data } = (await published.json()) as {
+      data: Data.ZinePublication.Variants['forSharing']
+    }
     const path = urlFor('published_zine_assets.show', { publicId: data.publicId, sha256: hash })
     assert.equal(await status(owner.save(undefined, id)), 200)
 
     timeTravel('70m')
     assert.equal(await status(fetch(origin + path)), 200)
-    assert.equal(await status(owner.publish(id)), 200)
+    assert.equal(
+      await status(owner.publish(id, undefined, { version: 2, revision: data.revision })),
+      200
+    )
     assert.equal(await status(fetch(origin + path)), 404)
     const immediate = await ace.create(PruneZineAssets, ['--grace-hours=1', '--json'])
     await immediate.exec()
@@ -299,7 +304,9 @@ test.group('Image quota recovery', (group) => {
     const owner = await library()
     const { id, bytes, hash } = await owner.createImageDraft()
     const published = await owner.publish(id)
-    const { data: publication } = (await published.json()) as { data: Data.ZinePublication }
+    const { data: publication } = (await published.json()) as {
+      data: Data.ZinePublication.Variants['forSharing']
+    }
     const before = await owner.quota()
     assert.equal(before.projects[id].reclaimable.formatted, before.usedBytes.formatted)
     assert.equal(await status(owner.save(undefined, id)), 200)
@@ -310,7 +317,10 @@ test.group('Image quota recovery', (group) => {
         urlFor('published_zine_assets.show', { publicId: publication.publicId, sha256: hash })
     )
     assert.equal(image.status, 200)
-    assert.equal(await status(owner.publish(id)), 200)
+    assert.equal(
+      await status(owner.publish(id, undefined, { version: 2, revision: publication.revision })),
+      200
+    )
     const republished = await owner.quota()
     assert.equal(republished.usedBytes.raw, 0)
   })
@@ -429,7 +439,7 @@ test.group('Image quota recovery', (group) => {
         }
         const form = new FormData()
         form.append('cover', cover, 'cover.png')
-        assert.equal(await status(owner.publish(id, form)), 409)
+        assert.equal(await status(owner.publish(id, form, { version: 2 })), 409)
       }
       const after = await owner.quota()
       assert.equal(after.usedBytes.raw, 0)

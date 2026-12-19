@@ -38,6 +38,7 @@
     "takenDown": "Retirado"
   },
   "local": {
+    "tab": "Solo en esta pestaña",
     "legacy": "Este navegador tiene un borrador temporal de una versión anterior de Fanzines. ¿Descargarlo como archivo .fanzine? No se subirá a la nube.",
     "download": "Descargar copia .fanzine",
     "continue": "Continuar borrador",
@@ -141,6 +142,15 @@
     "linkCopied": "Enlace copiado al portapapeles",
     "copyFailed": "No se pudo copiar el enlace",
     "publishFailed": "No se pudo publicar el fanzine",
+    "resolveSave": "Cierra esta ventana y resuelve el problema de guardado antes de publicar tus cambios.",
+    "publishReview": "¿Publicar la versión guardada {version}?",
+    "updateReview": "¿Actualizar el enlace con la versión guardada {version}?",
+    "publishBody": "Cualquier persona con el enlace podrá leer «{title}» con estas opciones de uso compartido.",
+    "updateBody": "Estas páginas y opciones de uso compartido sustituirán lo que ven los lectores en el enlace actual de «{title}».",
+    "confirmPublish": "Confirmar publicación",
+    "confirmUpdate": "Confirmar actualización",
+    "reviewCurrent": "Revisar la versión actual",
+    "staleReview": "Las páginas guardadas o los datos para compartir cambiaron en otra pestaña. Revisa la versión actual antes de volver a intentarlo.",
     "unpublishFailed": "No se pudo despublicar el fanzine",
     "takenDownTitle": "Retirado por moderación",
     "takenDownBody": "Este fanzine ya no es accesible públicamente y no puede volver a publicarse.",

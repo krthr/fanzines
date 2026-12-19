@@ -428,13 +428,13 @@ export interface Registry {
     methods: ["DELETE"]
     pattern: '/zines/:zine_id/publication'
     types: {
-      body: {}
+      body: ExtractBody<InferInput<(typeof import('#validators/zine_publication').unpublishZineValidator)>>
       paramsTuple: [ParamValue]
       params: { zine_id: ParamValue }
-      query: {}
+      query: ExtractQuery<InferInput<(typeof import('#validators/zine_publication').unpublishZineValidator)>>
       response: ExtractResponse<Awaited<ReturnType<import('#controllers/zine_publications_controller').default['destroy']>>>
-      errorResponse: ExtractErrorResponse<Awaited<ReturnType<import('#controllers/zine_publications_controller').default['destroy']>>>
-      rawResponse: ExtractRawResponse<Awaited<ReturnType<import('#controllers/zine_publications_controller').default['destroy']>>>
+      errorResponse: ExtractErrorResponse<Awaited<ReturnType<import('#controllers/zine_publications_controller').default['destroy']>>> | { status: 422; response: { errors: SimpleError[] } }
+      rawResponse: ExtractRawResponse<Awaited<ReturnType<import('#controllers/zine_publications_controller').default['destroy']>>> | { status: 422; response: { errors: SimpleError[] } }
     }
   }
   'published_zines.show': {

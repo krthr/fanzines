@@ -15,6 +15,7 @@ export async function publish(browser: Browser, sessions: GoogleSessions, url: s
   await button(author, 'Share a link').click()
   await author.getByRole('switch', { name: 'Allow .fanzine download & remix', exact: true }).check()
   await button(author, 'Publish link').click()
+  await button(author, 'Confirm publication').click()
   const share = author.getByLabel('Shareable fanzine link', { exact: true })
   const link = await share.inputValue()
   assert.equal(new URL(link).origin, url)

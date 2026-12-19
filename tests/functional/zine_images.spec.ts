@@ -192,10 +192,11 @@ test.group('Zine images', (group) => {
         ),
         200
       )
-      const published = await owner.publish(id)
+      const published = await owner.publish(id, undefined, { version: 2 })
+      assert.equal(published.status, 200)
       const {
         data: { publicId },
-      } = (await published.json()) as { data: Data.ZinePublication }
+      } = (await published.json()) as { data: Data.ZinePublication.Variants['forSharing'] }
       useR2ImageSigning()
       const reader = await fetch(origin + urlFor('published_zines.show', { publicId }))
       const { props } = extractInertiaPageFromHtml<{

@@ -58,7 +58,6 @@ import { useZineDragState } from '~/composables/use_zine_drag_state'
 import { useZineEditorView, type InspectorTab } from '~/composables/use_zine_editor_view'
 import { useZineElementActions } from '~/composables/use_zine_element_actions'
 import {
-  loadPdfExporter,
   useZineExport,
   type ExportInputMethod,
   type PdfExportFormat,
@@ -66,19 +65,19 @@ import {
 import { useTrackedZinePageSelection } from '~/composables/use_tracked_zine_page_selection'
 import { useZinePageLabels } from '~/composables/use_zine_page_labels'
 import { usePageLayouts } from '~/composables/use_page_layouts'
-import { subscribePwaLaunchFiles, usePwa, warmLoadedAssets } from '~/composables/use_pwa'
+import { subscribePwaLaunchFiles, usePwa, prepareOfflineEditor } from '~/composables/use_pwa'
 import {
   registerBeforeFanzineExport,
   useFanzineFile,
   type FanzineImportInputMethod,
 } from '~/composables/use_fanzine_file'
-import { HOUSE_ZINE_PDF_IMAGE_SRCS } from '~/utils/house_zine_pdf'
-import { TEMPLATE_PLACEHOLDER_IMAGE_SRCS } from '~/utils/page_layouts'
+import OfflineEditorStatus from '~/components/zine/offline_editor_status.vue'
 import { resolveStarterTemplateId, useZineTemplates } from '~/composables/use_zine_templates'
 
 type AddInputMethod = 'canvas_dock' | 'mobile_bar'
 
 const props = defineProps<{
+  offlineStart?: boolean
   initialZine?: Data.Zine.Variants['forEditor']
 }>()
 
@@ -421,7 +420,11 @@ const fileMenuItems = computed<DropdownItem[]>(() => {
     })
   }
 
-  if (isCloudDraft.value ? !cloudRecovery.value : local.active.value && hasDraft.value) {
+  if (
+    isCloudDraft.value
+      ? !cloudRecovery.value
+      : (props.offlineStart || local.active.value) && hasDraft.value
+  ) {
     items.push({
       label: t('zines.actions.newFanzine'),
       icon: 'i-lucide-plus',
@@ -513,10 +516,18 @@ async function handleShareButton() {
     await prepareGuestSignInHandoff('publish', local.savedRevision)
     return
   }
-  if (!isCloudDraft.value) {
-    const saved = await saveToCloud({ mode: 'share', silent: true })
-    if (!saved) return
+  await nextTick()
+  // Managing an existing reader link must never trigger a private save.
+  if (isCloudDraft.value) {
+    isShareModalOpen.value = true
+    return
   }
+  if (hasPendingImages.value) {
+    toast.add({ color: 'warning', title: t('editor.file.errors.imagesLoading') })
+    return
+  }
+  const saved = await saveToCloud({ mode: 'share', silent: true })
+  if (!saved || disposed || visibleSaveStatus.value !== 'saved') return
   isShareModalOpen.value = true
 }
 
@@ -849,7 +860,7 @@ function startNewFanzine() {
     return
   }
 
-  if (!local.active.value || !hasDraft.value) return
+  if ((!props.offlineStart && !local.active.value) || !hasDraft.value) return
   const previousElementCount = elementCount.value
   const snapshot = captureSnapshot()
   const { previewGuides } = state.value
@@ -983,7 +994,7 @@ watch(
       return
     }
     const wasHandoff = hasPendingHandoff.value
-    const discardHandoff = wasHandoff || !currentUser.value
+    const discardHandoff = wasHandoff || (!props.offlineStart && !currentUser.value)
     resetCloudContext()
     if (discardHandoff) void clearPendingCloudDraft()
     if (wasHandoff && localStatus.value === 'idle') {
@@ -1023,6 +1034,10 @@ onMounted(async () => {
   if (props.initialZine) {
     forgetLayouts()
     hydrateCloudZine(props.initialZine)
+  } else if (props.offlineStart) {
+    // A prepared launch owns only this tab, even after reconnect. Leave both
+    // the browser draft and any unfinished sign-in handoff untouched.
+    resetSession()
   } else {
     resetSession()
     await local.recover()
@@ -1064,7 +1079,9 @@ onMounted(async () => {
       void clearPendingCloudDraft()
     if (action || origin === 'reader')
       window.history.replaceState(window.history.state, '', window.location.pathname)
-    if (requestedTemplate && requestTemplate(requestedTemplate, 'url_param')) origin = 'template'
+  }
+  if (!props.initialZine && requestedTemplate && requestTemplate(requestedTemplate, 'url_param')) {
+    origin = 'template'
   }
   ready.value = true
   desktopMediaQuery = window.matchMedia('(min-width: 1024px)')
@@ -1120,13 +1137,7 @@ onMounted(async () => {
     void openFanzineFile(file, 'pwa_launch')
   })
 
-  if (import.meta.env.PROD && navigator.onLine) {
-    void loadPdfExporter()
-      .then(() =>
-        warmLoadedAssets([...TEMPLATE_PLACEHOLDER_IMAGE_SRCS, ...HOUSE_ZINE_PDF_IMAGE_SRCS])
-      )
-      .catch(() => {})
-  }
+  void prepareOfflineEditor()
 })
 
 onBeforeUnmount(() => {
@@ -1338,6 +1349,7 @@ onBeforeUnmount(() => {
                   aria-hidden="true"
                 />
               </LocalizedLink>
+              <OfflineEditorStatus />
             </template>
           </DropdownMenu>
           <button
@@ -1457,7 +1469,13 @@ onBeforeUnmount(() => {
 
     <CloudSaveStatus
       :cloud="cloudStatusLabel"
-      :local="local.active.value && localStatus !== 'idle' ? localStatus : undefined"
+      :local="
+        props.offlineStart && hasDraft
+          ? 'tab'
+          : local.active.value && localStatus !== 'idle'
+            ? localStatus
+            : undefined
+      "
       :has-toolbar-download="!isDesktopLayout && !currentUser && mode === 'design'"
       @retry="retryCloudSave"
       @retry-local="local.save"
@@ -1807,7 +1825,15 @@ onBeforeUnmount(() => {
       :open="confirmNew"
       :badge="t(isCloudDraft ? 'zines.saveStatus.cloud' : 'editor.starters.confirmBadge')"
       :title="t('zines.actions.newFanzine')"
-      :body="t(isCloudDraft ? 'zines.local.keepCloud' : 'zines.local.discard')"
+      :body="
+        t(
+          isCloudDraft
+            ? 'zines.local.keepCloud'
+            : props.offlineStart
+              ? 'app.pwa.startOver'
+              : 'zines.local.discard'
+        )
+      "
       :cancel-label="t('editor.file.confirmCancel')"
       :confirm-label="t(isCloudDraft ? 'zines.local.startSeparate' : 'zines.local.start')"
       :waiting-for-save="isCloudDraft && hasUnsavedCloudChanges"

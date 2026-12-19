@@ -6,7 +6,7 @@ Canonical Origin: https://fanzines.app/
 
 ## Capabilities
 
-- **8-page A4 zine editor**: Free, open-source, no sign-up or watermarks. Editing and exports run 100% client-side in the browser. The editor works offline as an installable PWA and includes 9 editable starter templates and a blank sheet.
+- **8-page A4 zine editor**: Free, open-source, no sign-up or watermarks. Editing and exports run 100% client-side in the browser. Open the editor online and check File or More options for “Ready for offline editing”. The installable PWA can then open a blank sheet, 9 editable starters or a .fanzine file offline. Reopen online if the browser clears its files. Cloud fanzines require a connection to reopen.
 - **Print-ready A4 PDF**: Landscape A4 (297 × 210 mm) folds to approximately A7 (74 × 105 mm). Automatic 4×2 imposition (top row rotated 180° for single-sheet folding with no staples or glue), optional cut and fold guides, and 5 mm safe margins.
 - **Digital reading PDF**: Upright pages in reading order, exported as 8 single pages or 5 facing spreads.
 - **Social carousel export**: ZIP archive of 5 PNG slides in 4:5, 1:1, or 9:16 ratios with dark, paper, or white backdrops.

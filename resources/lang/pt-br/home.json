@@ -158,7 +158,7 @@
     "items": {
       "need": {
         "question": "Do que eu preciso?",
-        "answer": "Basta um navegador. O Fanzines tem código aberto. A edição e a exportação acontecem inteiramente no seu dispositivo. Depois de carregar, o aplicativo web (PWA) funciona offline. Para imprimir, você precisa de papel A4, impressora e tesoura."
+        "answer": "Basta um navegador. A edição e a exportação acontecem no seu dispositivo. Para trabalhar offline, abra primeiro o editor com internet. Procure “Pronto para editar offline” em Arquivo ou Mais opções. Se o navegador apagar os arquivos, abra o editor com internet novamente. Para imprimir, você precisa de papel A4, impressora e tesoura."
       },
       "formats": {
         "question": "Em quais formatos posso exportar ou compartilhar meu fanzine?",

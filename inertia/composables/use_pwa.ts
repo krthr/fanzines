@@ -1,4 +1,5 @@
 import { computed, ref } from 'vue'
+import { ensureFontStylesheet } from '~/utils/zine_fonts'
 
 interface BeforeInstallPromptEvent extends Event {
   prompt: () => Promise<void>
@@ -94,6 +95,8 @@ function markUpdateReady(worker: ServiceWorker | null) {
   if (!worker) return
   waitingWorker = worker
   hasUpdate.value = true
+  // The old controller may predate offline preparation entirely.
+  if (preparation && editorReady.value === undefined) void prepareOfflineEditor()
 }
 
 function watchRegistration(registration: ServiceWorkerRegistration) {
@@ -116,49 +119,42 @@ const resolveServiceWorkerUrl = (): string | null =>
     ? null
     : document.querySelector<HTMLMetaElement>('meta[name="service-worker"]')?.content || null
 
-async function getActiveServiceWorker(): Promise<ServiceWorker | null> {
-  if (
-    typeof window === 'undefined' ||
-    !('serviceWorker' in navigator) ||
-    !resolveServiceWorkerUrl()
-  ) {
-    return null
+const editorReady = ref<boolean | 'waiting'>()
+let preparation = 0
+
+export async function prepareOfflineEditor(checkOnly = false) {
+  if (!resolveServiceWorkerUrl() || !('serviceWorker' in navigator)) {
+    editorReady.value = false
+    return
   }
-  const ready = await navigator.serviceWorker.ready
-  return ready.active ?? navigator.serviceWorker.controller
-}
-
-export async function warmLoadedAssets(extraUrls: readonly string[] = []) {
+  editorReady.value = undefined
+  const attempt = ++preparation
+  const channel = new MessageChannel()
+  const finish = (ready: boolean | 'waiting') => {
+    clearTimeout(timeout)
+    channel.port1.close()
+    if (attempt === preparation) editorReady.value = ready
+  }
+  // An older worker can still control this tab while an update waits.
+  const timeout = setTimeout(() => finish(false), 30000)
   try {
-    const worker = await getActiveServiceWorker()
-    if (!worker) return
-
-    const assetUrls = new Set<string>()
-    if (typeof performance !== 'undefined' && typeof performance.getEntriesByType === 'function') {
-      for (const entry of performance.getEntriesByType('resource')) {
-        try {
-          const url = new URL(entry.name)
-          if (
-            url.origin === window.location.origin &&
-            (url.pathname.startsWith('/assets/') || url.pathname.startsWith('/images/'))
-          ) {
-            assetUrls.add(url.href)
-          }
-        } catch {
-          continue
-        }
+    const registration = await navigator.serviceWorker.ready
+    const worker = registration.waiting ?? registration.active
+    if (!worker) return finish(false)
+    channel.port1.onmessage = ({ data }) => {
+      if (data !== true && data?.ready !== true) return finish(false)
+      // An already open editor can lose connectivity before the next font is selected.
+      if (data.fonts && !document.documentElement.hasAttribute('data-offline-launch')) {
+        ensureFontStylesheet(`/assets/${data.fonts}`, 'offline')
       }
+      finish(worker === registration.active ? true : 'waiting')
     }
-    for (const rawUrl of extraUrls) {
-      try {
-        assetUrls.add(new URL(rawUrl, window.location.origin).href)
-      } catch {
-        continue
-      }
-    }
-    if (assetUrls.size > 0) worker.postMessage({ type: 'WARM_ASSETS', urls: Array.from(assetUrls) })
+    worker.postMessage(
+      { type: 'PREPARE_EDITOR', checkOnly, locale: document.documentElement.lang.toLowerCase() },
+      [channel.port2]
+    )
   } catch {
-    // Ignore warming failures in restricted contexts.
+    finish(false)
   }
 }
 
@@ -184,13 +180,8 @@ async function registerServiceWorker() {
       updateViaCache: 'none',
     })
     watchRegistration(registration)
-    const worker = await getActiveServiceWorker()
-    if (worker) {
-      worker.postMessage({ type: 'WARM_ROUTE', path: window.location.pathname })
-      void warmLoadedAssets()
-    }
   } catch {
-    // Registration can fail in restricted browsing contexts; the app still runs normally.
+    editorReady.value = false
   }
 }
 
@@ -258,6 +249,7 @@ export function usePwa() {
 
   return {
     canInstall,
+    editorReady,
     safariInstallTarget,
     isInstallGuideOpen,
     isOffline,
