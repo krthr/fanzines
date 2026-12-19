@@ -919,7 +919,7 @@ test.group('Local draft recovery', (group) => {
 
     await page.getByRole('button', { name: 'Templates', exact: true }).click()
     await page.getByRole('button', { name: 'Start with Photo zine', exact: true }).click()
-    await page.getByRole('button', { name: 'Replace zine', exact: true }).click()
+    await page.getByRole('button', { name: 'Discard changes and start', exact: true }).click()
 
     await page.assertNotExists(page.getByTestId('cloud-save-status'))
     await page.assertText(page.getByTestId('local-save-status'), 'Saved in this browser')

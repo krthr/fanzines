@@ -368,7 +368,7 @@ test.group('Cloud fanzine reconnect', (group) => {
         createMinimalFanzineArchiveBytes({ title: 'Separate file', coverText: 'Unlinked' })
       ),
     })
-    await page.getByRole('button', { name: 'Open fanzine', exact: true }).click()
+    await page.getByRole('button', { name: 'Open in this tab', exact: true }).click()
     await page.assertInputValue(title, 'Separate file')
     await page.assertNotVisible(
       page.getByRole('status').getByRole('button', { name: 'Undo', exact: true })

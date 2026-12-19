@@ -46,7 +46,7 @@ export async function loseNextCreationResponse(page: Page) {
   )
 }
 
-export async function openReplacementFile(page: Page) {
+export async function openFileOverBrowserDraft(page: Page) {
   const title = page.getByLabel('Fanzine title', { exact: true })
   await title.fill('First project')
   await page.getByTestId('fanzine-file-input').setInputFiles({
@@ -56,7 +56,7 @@ export async function openReplacementFile(page: Page) {
       createMinimalFanzineArchiveBytes({ title: 'From file', coverText: 'Other pages' })
     ),
   })
-  await page.getByRole('button', { name: 'Open fanzine', exact: true }).click()
+  await page.getByRole('button', { name: 'Open in this tab', exact: true }).click()
   await page.assertInputValue(title, 'From file')
 }
 

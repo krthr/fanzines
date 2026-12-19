@@ -14,7 +14,7 @@ import {
   openSavedDraft,
   openFailedDraft,
   loseNextCreationResponse,
-  openReplacementFile,
+  openFileOverBrowserDraft,
 } from '#tests/helpers/cloud_editor'
 import { createSolidPngBytes, getXsrfHeader } from '#tests/helpers/zine_fixtures'
 import { captureBrowserAnalytics } from '#tests/helpers/browser_analytics'
@@ -464,7 +464,7 @@ test.group('Cloud autosave recovery', (group) => {
         await page.assertText(status, 'Saving…')
         await page.getByRole('button', { name: 'Templates', exact: true }).click()
         await page.getByRole('button', { name: 'Start with Photo zine', exact: true }).click()
-        await page.getByRole('button', { name: 'Replace zine', exact: true }).click()
+        await page.getByRole('button', { name: 'Discard changes and start', exact: true }).click()
         await title.fill('Independent template')
         const created = page.waitForResponse(delayed)
         release.resolve()
@@ -509,7 +509,7 @@ test.group('Cloud autosave recovery', (group) => {
     )
   })
 
-  test('leaves a committed first save alone when Undo restores the previous project', async ({
+  test('keeps a failed file save independent of the previous project on retry', async ({
     browserContext,
     visit,
     route,
@@ -519,24 +519,26 @@ test.group('Cloud autosave recovery', (group) => {
     const page = await visit(route('localized.editor', { locale: 'en' }))
     await page.setViewportSize({ width: 1440, height: 900 })
     const title = page.getByLabel('Fanzine title', { exact: true })
-    await openReplacementFile(page)
+    await openFileOverBrowserDraft(page)
     await loseNextCreationResponse(page)
     const save = page.getByTestId('editor-cloud-save-btn')
     await save.click()
     await page.assertText(page.getByTestId('cloud-save-status'), 'Save failed')
-    await page.getByRole('status').getByRole('button', { name: 'Undo', exact: true }).click()
-    await page.assertInputValue(title, 'First project')
-    await page.assertNotExists(page.getByTestId('cloud-save-status'))
-    await save.click()
+    await page.assertDisabled(page.getByRole('button', { name: 'Undo', exact: true }))
+    await page.assertInputValue(title, 'From file')
+    await page.getByRole('button', { name: 'Retry cloud save', exact: true }).click()
     await page.assertText(page.getByTestId('cloud-save-status'), 'Saved')
     const library = await visit(route('localized.zines.index', { locale: 'en' }))
-    await library.assertVisible(
+    await library.assertNotExists(
       library.getByRole('heading', { name: 'First project', exact: true })
     )
-    await library.assertVisible(library.getByRole('heading', { name: 'From file', exact: true }))
+    await library.assertElementsCount(
+      library.getByRole('heading', { name: 'From file', exact: true }),
+      1
+    )
   })
 
-  test('ends replacement Undo once the new cloud fanzine is confirmed', async ({
+  test('keeps a browser draft separate when an opened file is saved to the cloud', async ({
     browserContext,
     visit,
     route,
@@ -545,12 +547,14 @@ test.group('Cloud autosave recovery', (group) => {
     await browserContext.loginAs(await UserFactory.create())
     const page = await visit(route('localized.editor', { locale: 'en' }))
     await page.setViewportSize({ width: 1440, height: 900 })
-    await openReplacementFile(page)
-    const undo = page.getByRole('status').getByRole('button', { name: 'Undo', exact: true })
-    await page.assertVisible(undo)
+    await openFileOverBrowserDraft(page)
+    await page.assertText(page.getByTestId('local-save-status'), 'Only in this tab')
+    await page.getByLabel('Fanzine title', { exact: true }).fill('Edited file')
     await page.getByTestId('editor-cloud-save-btn').click()
     await page.assertText(page.getByTestId('cloud-save-status'), 'Saved')
-    await page.assertNotExists(undo)
+    await page.assertNotExists(page.getByTestId('local-save-status'))
+    const reopened = await visit(route('localized.editor', { locale: 'en' }))
+    await reopened.assertInputValue(reopened.getByTestId('editor-title-input'), 'First project')
   })
 
   test('claims the pending photo when a conflict is saved as a new copy', async (ctx) => {

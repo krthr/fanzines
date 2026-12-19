@@ -63,8 +63,15 @@ function isPageLayoutId(value: string): value is PageLayoutId {
 }
 
 export function usePageLayouts() {
-  const { state, elementCount, addElementDrafts, setPageStyle, updateElement, deleteElements } =
-    useZineStore()
+  const {
+    state,
+    documentGeneration,
+    elementCount,
+    addElementDrafts,
+    setPageStyle,
+    updateElement,
+    deleteElements,
+  } = useZineStore()
   const { t, locale, currentLocale } = useI18n()
   const toast = useZineToast()
   const { trackZineEvent } = useZineAnalytics()
@@ -129,7 +136,9 @@ export function usePageLayouts() {
     const usesWebFont = drafts.some((draft) => draft.type === 'text' && isWebFont(draft.fontFamily))
     if (!usesWebFont) return
 
+    const generation = documentGeneration.value
     void ensureZineFontsLoaded(drafts).then(() => {
+      if (generation !== documentGeneration.value) return
       for (const id of elementIds) {
         const element = state.value.elements[id]
         if (element?.type !== 'text') continue

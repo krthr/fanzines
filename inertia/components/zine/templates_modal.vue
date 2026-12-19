@@ -1,7 +1,6 @@
 <script setup lang="ts">
 import { nextTick } from 'vue'
 import { useI18n } from '~/composables/use_i18n'
-import { useZineTemplates } from '~/composables/use_zine_templates'
 import type { ZineTemplateId } from '~/utils/zine_templates'
 import ZineStarterPicker from '~/components/zine/zine_starter_picker.vue'
 import Icon from '~/components/ui/icon.vue'
@@ -11,12 +10,12 @@ import Modal from '~/components/ui/modal.vue'
 const open = defineModel<boolean>('open', { required: true })
 
 const { t } = useI18n()
-const { requestTemplate } = useZineTemplates()
+const emit = defineEmits<{ select: [id: ZineTemplateId] }>()
 
 async function handleSelect(templateId: ZineTemplateId) {
   open.value = false
   await nextTick()
-  requestTemplate(templateId)
+  emit('select', templateId)
 }
 </script>
 

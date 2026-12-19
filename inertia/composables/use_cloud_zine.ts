@@ -7,7 +7,6 @@ import type { Data } from '@generated/data'
 import { useZineAnalytics } from '~/composables/use_zine_analytics'
 import { useI18n } from '~/composables/use_i18n'
 import {
-  clearActiveReplaceUndo,
   registerZineSessionReset,
   retainSnapshotObjectUrls,
   useZineStore,
@@ -677,8 +676,6 @@ export function useCloudZine() {
         const remoteContent = result.document && savedContent(result.document)
         const matchesSnapshot = !replay || (doc && savedContent(doc) === remoteContent)
         if (attempt) {
-          // Restoring the previous project here would autosave it over this new copy.
-          clearActiveReplaceUndo()
           attempt.attached = true
           cloudOwnerId = attempt.userId
           needsVerification = false

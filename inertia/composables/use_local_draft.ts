@@ -19,7 +19,7 @@ type TextEdit = { id: string; text: string; height: number }
 export function useLocalDraft(pendingText: () => TextEdit | undefined) {
   const page = usePage()
   const owner = draftOwner(page.props.user?.id)
-  const { state, hasDraft, captureSnapshot, restoreSnapshot } = useZineStore()
+  const { state, hasDraft, captureSnapshot, restoreProject } = useZineStore()
   const { trackZineException } = useZineAnalytics()
   const status = ref<LocalStatus>('idle')
   const dirty = ref(false)
@@ -45,7 +45,7 @@ export function useLocalDraft(pendingText: () => TextEdit | undefined) {
       revision = record.revision
       if (!record.snapshot) return
       images = restoreImages(record.snapshot, record.images)
-      restoreSnapshot(record.snapshot)
+      restoreProject(record.snapshot)
       void ensureZineFontsLoaded(Object.values(state.value.elements))
       status.value = 'saved'
     } catch (error) {
@@ -115,7 +115,7 @@ export function useLocalDraft(pendingText: () => TextEdit | undefined) {
 
   async function savedRevision() {
     await writing
-    return status.value === 'saved' ? revision : undefined
+    return active.value && status.value === 'saved' ? revision : undefined
   }
 
   return { active, status, hasUnsavedLocalChanges, recover, save, promoteToCloud, savedRevision }

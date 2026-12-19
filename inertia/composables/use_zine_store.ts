@@ -99,7 +99,6 @@ const hasPendingImages = computed(() => pendingImages.size > 0)
 const shapeFillVersions = new Map<string, number>()
 const sessionResetCallbacks = new Set<() => void>()
 const imageSrcRewriteCallbacks = new Set<(transform: (src: string) => string) => void>()
-let activeReplaceUndoCleanup: (() => void) | null = null
 
 export function registerZineSessionReset(callback: () => void) {
   sessionResetCallbacks.add(callback)
@@ -112,19 +111,6 @@ export function registerImageSrcRewrite(callback: (transform: (src: string) => s
   }
 }
 
-export function setActiveReplaceUndoCleanup(cleanup: (() => void) | null) {
-  if (activeReplaceUndoCleanup && activeReplaceUndoCleanup !== cleanup) {
-    const previous = activeReplaceUndoCleanup
-    activeReplaceUndoCleanup = null
-    previous()
-  }
-  activeReplaceUndoCleanup = cleanup
-}
-
-export function clearActiveReplaceUndo() {
-  setActiveReplaceUndoCleanup(null)
-}
-
 function bumpShapeFillVersion(id: string) {
   const next = (shapeFillVersions.get(id) ?? 0) + 1
   shapeFillVersions.set(id, next)
@@ -132,7 +118,7 @@ function bumpShapeFillVersion(id: string) {
 }
 
 // A deleted image can still be needed by a toolbar undo or redo. Defer only
-// requested revocations so an import's own undo snapshot keeps its URLs too.
+// requested revocations until all retained snapshots release their URLs.
 const retainedUrls = new Map<string, { count: number; pending: boolean }>()
 
 export function retainSnapshotObjectUrls(snapshot: ZineSnapshot) {
@@ -599,10 +585,9 @@ export function useZineStore() {
     documentMeta: cloneDocumentMeta(state.value.documentMeta),
   })
 
-  function clearCurrentImages(preserveObjectUrls?: boolean) {
+  function clearCurrentImages() {
     pendingImages.clear()
     shapeFillVersions.clear()
-    if (preserveObjectUrls) return
     Object.values(state.value.elements).forEach(revokeIfObjectUrl)
     clearCachedHtmlImages()
   }
@@ -616,12 +601,11 @@ export function useZineStore() {
     }
   }
 
-  function loadDocument(
-    document: HydratedZineDocument,
-    options: { preserveObjectUrls?: boolean } = {}
-  ) {
-    clearCurrentImages(options.preserveObjectUrls)
+  function loadDocument(document: HydratedZineDocument) {
+    documentGeneration.value += 1
+    clearCurrentImages()
     Object.assign(state.value, {
+      previewGuides: true,
       elements: cloneElements(document.elements),
       pageElementIds: clonePageElementIds(document.pageElementIds),
       pageStyles: clonePageStyles(document.pageStyles),
@@ -631,15 +615,12 @@ export function useZineStore() {
       selectedPageId: 'front-cover' as PageId,
       selectedElementId: null,
     })
-    documentGeneration.value += 1
   }
 
   function replaceZine(
     pages: Partial<Record<PageId, ZineElementDraft[]>>,
-    pageStyles?: Partial<Record<PageId, PageStyle>>,
-    options: { preserveObjectUrls?: boolean } = {}
+    pageStyles?: Partial<Record<PageId, PageStyle>>
   ): string[] {
-    clearCurrentImages(options.preserveObjectUrls)
     const nextElements: Record<string, ZineElement> = {}
     const createdIds: string[] = []
     const nextPageElementIds = mapPages((pageId) =>
@@ -654,7 +635,12 @@ export function useZineStore() {
       ...(pageStyles?.[pageId] ?? DEFAULT_PAGE_STYLE),
     }))
 
+    documentGeneration.value += 1
+    clearCurrentImages()
     Object.assign(state.value, {
+      previewGuides: true,
+      exportGuides: true,
+      exportSafeMargins: true,
       elements: nextElements,
       pageElementIds: nextPageElementIds,
       pageStyles: nextPageStyles,
@@ -662,7 +648,6 @@ export function useZineStore() {
       selectedPageId: 'front-cover' as PageId,
       selectedElementId: null,
     })
-    documentGeneration.value += 1
     return createdIds
   }
 
@@ -690,19 +675,19 @@ export function useZineStore() {
 
   // Whole-project Undo changes the save destination. Canvas Undo stays in this project.
   function restoreProject(snapshot: ZineSnapshot) {
+    // Restore retained images before releasing the discarded draft.
     restoreSnapshot(snapshot)
     documentGeneration.value += 1
   }
 
-  function revokeSnapshotObjectUrls(snapshot: ZineSnapshot) {
+  function revokeSnapshotObjectUrls(snapshot: Pick<ZineSnapshot, 'elements'>) {
     revokeUnkeptImages(snapshot.elements, collectImageSrcs(state.value.elements))
   }
 
   function resetZine() {
-    clearActiveReplaceUndo()
-    clearCurrentImages(false)
-    state.value = createInitialZineState()
     documentGeneration.value += 1
+    clearCurrentImages()
+    state.value = createInitialZineState()
   }
 
   function resetSession() {

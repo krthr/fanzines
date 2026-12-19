@@ -44,7 +44,7 @@ test.group('Fanzines .fanzine export and import', () => {
         createMinimalFanzineArchiveBytes({ title: 'Other', coverText: 'Other cover' })
       ),
     })
-    const dialog = page.getByRole('dialog', { name: 'Replace your zine with Other?', exact: true })
+    const dialog = page.getByRole('dialog', { name: 'Open Other in this tab?', exact: true })
     const again = dialog.getByRole('button', { name: 'Download again', exact: true })
     await page.assertVisible(again)
     const [backup] = await Promise.all([page.waitForEvent('download'), again.click()])
@@ -527,12 +527,7 @@ test.group('Fanzines .fanzine export and import', () => {
     assert.equal(pdf.pages[0].orientation, 'landscape')
   })
 
-  test('keeps the current draft when canceling overwrite confirmation for a .fanzine import', async ({
-    visit,
-    route,
-    assert,
-    cleanup,
-  }) => {
+  test('keeps the current draft when canceling Open', async ({ visit, route, assert, cleanup }) => {
     const tempDir = mkdtempSync(join(tmpdir(), 'fanzine-cancel-'))
     cleanup(() => rmSync(tempDir, { recursive: true, force: true }))
 
@@ -562,7 +557,7 @@ test.group('Fanzines .fanzine export and import', () => {
 
     await page.getByTestId('fanzine-file-input').setInputFiles(incomingPath)
     const confirmDialog = page.getByRole('dialog', {
-      name: 'Replace your zine with Incoming Zine?',
+      name: 'Open Incoming Zine in this tab?',
       exact: true,
     })
     await page.assertVisible(confirmDialog)
@@ -577,7 +572,7 @@ test.group('Fanzines .fanzine export and import', () => {
     assert.equal(await keptText.inputValue(), 'Original Draft')
   })
 
-  test('replaces the active draft after confirming a .fanzine import and restores it with Undo', async ({
+  test('keeps Undo inside the file and leaves the source file untouched', async ({
     visit,
     route,
     assert,
@@ -608,11 +603,11 @@ test.group('Fanzines .fanzine export and import', () => {
 
     await page.getByTestId('fanzine-file-input').setInputFiles(incomingPath)
     const confirmDialog = page.getByRole('dialog', {
-      name: 'Replace your zine with Temporary Zine?',
+      name: 'Open Temporary Zine in this tab?',
       exact: true,
     })
     await page.assertVisible(confirmDialog)
-    await confirmDialog.getByRole('button', { name: 'Open fanzine', exact: true }).click()
+    await confirmDialog.getByRole('button', { name: 'Open in this tab', exact: true }).click()
     await page.assertNotVisible(confirmDialog)
     await page.assertVisible(page.getByText('Opened Temporary Zine', { exact: true }))
 
@@ -623,12 +618,26 @@ test.group('Fanzines .fanzine export and import', () => {
     await replacedText.press('Escape')
     await page.assertNotVisible(replacedText)
 
-    await page.getByRole('status').getByRole('button', { name: 'Undo', exact: true }).click()
-
-    await page.getByTestId('active-page').dblclick({ position: { x: 180, y: 125 } })
-    const restoredText = page.getByLabel('Edit the zine text', { exact: true })
-    await page.assertVisible(restoredText)
-    assert.equal(await restoredText.inputValue(), 'Undo Target Copy')
+    const undo = page.getByRole('button', { name: 'Undo', exact: true })
+    await page.assertDisabled(undo)
+    await page.getByRole('button', { name: 'Shape', exact: true }).click()
+    await page.getByRole('menuitem', { name: 'Circle', exact: true }).click()
+    await undo.click()
+    await page.assertDisabled(undo)
+    const [download] = await Promise.all([
+      page.waitForEvent('download'),
+      page.keyboard.press('Control+s'),
+    ])
+    const reopened = inspectFanzineArchive(await download.path())
+    assert.equal(reopened.manifest.title, 'Temporary Zine')
+    assert.deepEqual(
+      reopened.document.pages[0].elements.map((element) => element.text),
+      ['Temporary Cover']
+    )
+    assert.equal(
+      inspectFanzineArchive(incomingPath).document.pages[0].elements[0].text,
+      'Temporary Cover'
+    )
   })
 
   test('rejects a corrupt .fanzine file without losing the active draft', async ({
@@ -791,11 +800,13 @@ test.group('Fanzines .fanzine export and import', () => {
     await page.getByRole('button', { name: 'Templates', exact: true }).click()
     await page.getByRole('button', { name: 'Start with Pocket planner', exact: true }).click()
     const templateDialog = page.getByRole('dialog', {
-      name: 'Replace your zine with Pocket planner?',
+      name: 'Start a new fanzine with Pocket planner?',
       exact: true,
     })
     await page.assertVisible(templateDialog)
-    await templateDialog.getByRole('button', { name: 'Replace zine', exact: true }).click()
+    await templateDialog
+      .getByRole('button', { name: 'Discard changes and start', exact: true })
+      .click()
     await page.assertNotVisible(templateDialog)
 
     await page.getByTestId('editor-file-menu').click()
