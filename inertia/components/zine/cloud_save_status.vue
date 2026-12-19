@@ -8,8 +8,8 @@ import { useFanzineFile } from '~/composables/use_fanzine_file'
 import { useZineAnalytics } from '~/composables/use_zine_analytics'
 import { useI18n } from '~/composables/use_i18n'
 
-const props = defineProps<{ cloud: string; local?: string; hasToolbarDownload: boolean }>()
-defineEmits<{ retry: []; retryLocal: []; resolve: [] }>()
+const props = defineProps<{ cloud: string; local?: string; preview: boolean }>()
+defineEmits<{ retry: []; retryLocal: []; fileOnly: []; resolve: [] }>()
 
 const { t } = useI18n()
 const { trackZineEvent } = useZineAnalytics()
@@ -31,14 +31,12 @@ const needsAttention = computed(() =>
     (conflictInfo.value && !isSaving.value)
   )
 )
-const showActions = computed(
-  () => needsAttention.value && (!props.hasToolbarDownload || props.local === 'error')
-)
+
 const copyFailed = computed(() => failedSave.value?.asCopy && isCloudDraft.value)
 const backupFirst = computed(() => localRecovery.value || failedSave.value?.quota)
 
 watch(
-  () => showActions.value && failedSave.value?.canUpgrade && failedSave.value.quota,
+  () => needsAttention.value && failedSave.value?.canUpgrade && failedSave.value.quota,
   (quota) => {
     if (quota) trackZineEvent('upgrade_prompt_viewed', { source: 'quota', quota })
   },
@@ -47,9 +45,13 @@ watch(
 </script>
 
 <template>
-  <div :class="{ 'cloud-status': cloud || local, 'needs-attention': needsAttention }">
+  <div :class="{ 'cloud-status': cloud || local || preview, 'needs-attention': needsAttention }">
     <div role="status" aria-atomic="true" class="message">
-      <template v-if="cloud || local">
+      <template v-if="preview && !cloud">
+        <Icon name="i-lucide-cloud" aria-hidden="true" />
+        <span>{{ t('zines.saveStatus.firstEdit') }}</span>
+      </template>
+      <template v-else-if="cloud || local">
         <Icon
           :name="
             needsAttention ? 'i-lucide-triangle-alert' : cloud ? 'i-lucide-cloud' : 'i-lucide-save'
@@ -71,9 +73,11 @@ watch(
         </span>
       </template>
     </div>
-    <div v-if="showActions" class="actions">
+    <button v-if="preview" type="button" class="file-only" @click="$emit('fileOnly')">
+      {{ t('zines.actions.fileOnly') }}
+    </button>
+    <div v-if="needsAttention" class="actions">
       <button
-        v-if="!hasToolbarDownload"
         type="button"
         :class="backupFirst ? 'ed-btn-primary' : 'ed-btn-outline'"
         :aria-label="downloadLabel"
@@ -165,6 +169,17 @@ watch(
   background: var(--mc-surface);
   color: var(--mc-muted);
   font-size: 12px;
+}
+
+.file-only {
+  background: none;
+  border: 0;
+  color: var(--mc-ink);
+  text-decoration: underline;
+  text-underline-offset: 3px;
+  font: inherit;
+  font-weight: 600;
+  min-height: 28px;
 }
 
 .message .iconify {

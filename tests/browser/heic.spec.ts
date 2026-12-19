@@ -26,10 +26,10 @@ test.group('HEIC import', () => {
     })
     await page.assertVisible(page.getByText('portrait.HEIC', { exact: true }))
 
-    await page.getByTestId('editor-file-menu').click()
+    await page.getByRole('button', { name: 'Save', exact: true }).click()
     const [archive] = await Promise.all([
       page.waitForEvent('download'),
-      page.getByRole('menuitem', { name: 'Save .fanzine', exact: true }).click(),
+      page.getByRole('menuitem', { name: 'Download .fanzine', exact: true }).click(),
     ])
     const archivePath = await archive.path()
     const { document, allHashesValid } = inspectFanzineArchive(archivePath)

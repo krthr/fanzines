@@ -34,10 +34,10 @@ export async function addPhoto(page: Page) {
 }
 
 export async function backup(page: Page) {
-  await button(page, 'File').click()
+  await button(page, 'Save').click()
   const [file] = await Promise.all([
     page.waitForEvent('download'),
-    page.getByRole('menuitem', { name: 'Save .fanzine', exact: true }).click(),
+    page.getByRole('menuitem', { name: 'Download .fanzine', exact: true }).click(),
   ])
   const archive = inspectFanzineArchive(await file.path())
   assert.ok(archive.allHashesValid && archive.allCrcsValid)

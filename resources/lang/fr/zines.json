@@ -51,14 +51,15 @@
     "backupFailed": "Impossible de créer une copie que vous pourrez rouvrir. Gardez le brouillon et réessayez.",
     "checkDownload": "Avant de continuer, vérifiez que le fichier .fanzine figure dans vos téléchargements.",
     "discard": "Recommencer efface ce brouillon local, son titre et ses images. Téléchargez une copie pour le garder. Vous pouvez annuler avant de modifier, enregistrer ou quitter.",
-    "keepCloud": "Votre fanzine reste dans Mes fanzines. Commencer un autre brouillon dans ce navigateur ?",
+    "keepCloud": "Votre fanzine reste dans Mes fanzines. Commencer un projet distinct ?",
     "startSeparate": "Nouveau brouillon",
     "start": "Supprimer et recommencer",
-    "remix": "Remplacer le brouillon enregistré dans ce navigateur par ce remix ?",
+    "remix": "Ouvrir ce remix dans un projet distinct ? Votre brouillon restera disponible dans ce navigateur.",
     "retry": "Réessayer dans ce navigateur",
     "only": "Modifications enregistrées uniquement dans ce navigateur."
   },
   "saveStatus": {
+    "firstEdit": "Enregistrer dans le cloud dès la première modification",
     "expired": "Session expirée · Modifications dans cet onglet uniquement",
     "offline": "Hors ligne · Modifications dans cet onglet uniquement",
     "saved": "Enregistré",
@@ -86,10 +87,11 @@
     "help": "Demander de l’aide"
   },
   "actions": {
+    "save": "Enregistrer",
+    "fileOnly": "Travailler uniquement dans un fichier",
     "newFanzine": "Nouveau fanzine",
     "browseTemplates": "Voir les modèles",
     "saveToCloud": "Enregistrer dans le cloud",
-    "saveNow": "Enregistrer",
     "saveCopy": "Enregistrer une copie",
     "signInToSave": "Se connecter pour enregistrer",
     "retrySave": "Réessayer dans le cloud",

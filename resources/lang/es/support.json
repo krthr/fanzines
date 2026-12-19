@@ -30,7 +30,7 @@
       },
       "backups": {
         "question": "¿Cómo guardo una copia editable .fanzine sin crear cuenta?",
-        "answer": "Desde Archivo → Guardar .fanzine (o en el panel de revisión) descargas un archivo .fanzine con tus 8 páginas, estilos e imágenes incrustadas. Guárdalo antes de borrar datos del navegador y ábrelo luego en cualquier dispositivo desde Archivo → Abrir .fanzine."
+        "answer": "Desde Guardar → Descargar .fanzine (o en el panel de revisión) descargas un archivo .fanzine con tus 8 páginas, estilos e imágenes incrustadas. Guárdalo antes de borrar datos del navegador y ábrelo luego en cualquier dispositivo desde Archivo → Abrir .fanzine."
       },
       "cloudLimits": {
         "question": "¿Qué límites tienen los borradores en la nube?",

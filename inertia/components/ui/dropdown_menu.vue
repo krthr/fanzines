@@ -6,6 +6,7 @@ import { useFloatingMenu } from '~/composables/use_floating_menu'
 export type DropdownItem = {
   label: string
   icon?: string
+  disabled?: boolean
   onSelect: () => void
 }
 
@@ -98,7 +99,11 @@ function handleMenuKeydown(event: KeyboardEvent) {
   next?.focus()
 }
 
-defineExpose({ close })
+function show() {
+  open.value = true
+}
+
+defineExpose({ close, show })
 </script>
 
 <template>
@@ -120,6 +125,7 @@ defineExpose({ close })
           <button
             v-for="item in items"
             :key="item.label"
+            :disabled="item.disabled"
             type="button"
             role="menuitem"
             class="ui-dropdown-item"
@@ -188,6 +194,11 @@ defineExpose({ close })
   text-align: left;
   cursor: pointer;
   transition: background 140ms ease;
+}
+
+.ui-dropdown-item:disabled {
+  opacity: 0.5;
+  cursor: default;
 }
 
 .ui-dropdown-item:hover:not(:disabled),

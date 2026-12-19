@@ -104,7 +104,7 @@ export function useLocalDraft(pendingText: () => TextEdit | undefined) {
     })
   }
 
-  async function promoteToCloud() {
+  async function retire() {
     if (!active.value) return
     active.value = false
     await writing
@@ -118,5 +118,5 @@ export function useLocalDraft(pendingText: () => TextEdit | undefined) {
     return active.value && status.value === 'saved' ? revision : undefined
   }
 
-  return { active, status, hasUnsavedLocalChanges, recover, save, promoteToCloud, savedRevision }
+  return { active, status, hasUnsavedLocalChanges, recover, save, retire, savedRevision }
 }

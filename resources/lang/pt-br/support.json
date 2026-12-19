@@ -30,7 +30,7 @@
       },
       "backups": {
         "question": "Como manter um backup editável .fanzine sem criar conta?",
-        "answer": "Use Arquivo → Salvar .fanzine (ou o painel de revisão) para baixar um arquivo .fanzine com as 8 páginas, estilos e imagens incorporadas. Salve uma cópia antes de limpar os dados do navegador e reabra em qualquer dispositivo em Arquivo → Abrir .fanzine."
+        "answer": "Use Salvar → Baixar .fanzine (ou o painel de revisão) para baixar um arquivo .fanzine com as 8 páginas, estilos e imagens incorporadas. Salve uma cópia antes de limpar os dados do navegador e reabra em qualquer dispositivo em Arquivo → Abrir .fanzine."
       },
       "cloudLimits": {
         "question": "Quais são os limites dos rascunhos na nuvem?",

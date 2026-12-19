@@ -88,6 +88,7 @@ export const isCloudDraft = computed(() => cloudZineId.value !== null)
 const cloudVersion = ref<number>(1)
 const cloudPublication = ref<Data.ZinePublication.Variants['forSharing'] | null>(null)
 const saveStatus = ref<CloudSaveStatus>('idle')
+const previewSignature = ref<string>()
 const failedSave = ref<(PendingCloudDraftFailure & { expired?: boolean }) | null>(null)
 const conflictInfo = ref<CloudConflictInfo | null>(null)
 const isSaving = ref(false)
@@ -146,14 +147,20 @@ const computeCoverSignature = (state: ZineState): string =>
     elements: getPageElements(state, 'front-cover'),
   })
 
-const computeDocumentSignature = (state: ZineState): string =>
+const computeDocumentSignature = (state: ZineState, preview = false): string =>
   JSON.stringify({
     title: state.documentMeta?.title ?? '',
     exportGuides: state.exportGuides,
     exportSafeMargins: state.exportSafeMargins,
     pageStyles: state.pageStyles,
     pageElementIds: state.pageElementIds,
-    elements: state.elements,
+    // Text boxes grow automatically as web fonts load. Their height alone
+    // must never turn a preview into a cloud project.
+    elements: preview
+      ? Object.values(state.elements).map((element) =>
+          element.type === 'text' ? { ...element, height: undefined } : element
+        )
+      : state.elements,
   })
 
 class CloudRequestError extends Error {
@@ -314,6 +321,7 @@ function finishCreation() {
 
 function resetCloudContext() {
   cloudContextVersion += 1
+  previewSignature.value = undefined
   cloudOwnerId = undefined
   needsVerification = false
   unconfirmedUpdate = null
@@ -393,10 +401,28 @@ export function useCloudZine() {
     }
   }
 
-  function markDirtyAndScheduleAutosave() {
-    if (!isCloudDraft.value || isSaving.value || conflictInfo.value || failedSave.value) return
+  function startCloudPreview() {
+    if (!editorUserId || isCloudDraft.value) return
+    previewSignature.value = computeDocumentSignature(state.value, true)
+  }
+
+  function workInFileOnly() {
+    if (previewSignature.value === undefined) return
     clearAutosaveTimer()
-    if (computeDocumentSignature(state.value) === lastSavedSignature) {
+    previewSignature.value = undefined
+    saveStatus.value = 'idle'
+  }
+
+  function markDirtyAndScheduleAutosave() {
+    if (isSaving.value || conflictInfo.value || failedSave.value) return
+    clearAutosaveTimer()
+    if (!isCloudDraft.value) {
+      if (previewSignature.value === undefined) return
+      if (computeDocumentSignature(state.value, true) === previewSignature.value) {
+        saveStatus.value = 'idle'
+        return
+      }
+    } else if (computeDocumentSignature(state.value) === lastSavedSignature) {
       saveStatus.value = 'saved'
       return
     }
@@ -461,8 +487,12 @@ export function useCloudZine() {
   }
 
   async function connectionChanged(offline: boolean) {
-    if (!isCloudDraft.value) return
     clearAutosaveTimer()
+    if (!isCloudDraft.value) {
+      // Reconnecting may resume an edit, but cannot select a destination.
+      if (!offline && previewSignature.value !== undefined) markDirtyAndScheduleAutosave()
+      return
+    }
     needsVerification = true
     if (offline || privateTabLocked.value) {
       activeUpdate?.abort()
@@ -493,6 +523,7 @@ export function useCloudZine() {
 
     const asCopy = options.forceNew === true
     if (privateTabLocked.value) return false
+    if (!isCloudDraft.value && options.silent && !options.mode && !navigator.onLine) return false
     if (isCloudDraft.value && !navigator.onLine) {
       if (options.silent || asCopy) return false
       // Retry can probe the server even when the browser still reports offline.
@@ -509,6 +540,7 @@ export function useCloudZine() {
       if (isCloudDraft.value) activeUpdate = new AbortController()
       const signal = activeUpdate?.signal
       const retryingFailedHandoff = failedSave.value !== null
+      previewSignature.value = undefined
       isSaving.value = true
       saveStatus.value = 'saving'
       failedSave.value = null
@@ -978,6 +1010,9 @@ export function useCloudZine() {
     detachCloudDraft,
     resetCloudContext,
     setTitle,
+    startCloudPreview,
+    workInFileOnly,
+    isCloudPreview: computed(() => previewSignature.value !== undefined),
     markDirtyAndScheduleAutosave,
     connectionChanged,
     saveToCloud,

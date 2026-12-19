@@ -1,3 +1,4 @@
+import { saveToCloud } from '#tests/helpers/save_menu'
 import { readFileSync } from 'node:fs'
 import { DateTime } from 'luxon'
 import { test } from '@japa/runner'
@@ -48,13 +49,13 @@ test.group('Cloud drafts and shareable digital zines', (group) => {
 
     const page = await visit(route('localized.editor', { locale: 'en' }))
     await page.setViewportSize({ width: 1280, height: 800 })
-    await page.assertVisible(page.getByTestId('editor-cloud-save-btn'))
+    await page.assertVisible(page.getByRole('button', { name: 'Save', exact: true }))
 
     // Add real text content so the guest draft has content before signing in
     await page.getByRole('button', { name: 'Text', exact: true }).first().click()
     await page.locator('textarea').fill('Cloud Handoff Zine')
 
-    await page.getByTestId('editor-cloud-save-btn').click()
+    await saveToCloud(page)
 
     // Returns authenticated to editor and saves draft automatically
     await page.assertPathMatches(/^\/en\/zines\/\d+\/edit$/)
@@ -506,8 +507,7 @@ test.group('Cloud drafts and shareable digital zines', (group) => {
       },
     })
 
-    await page.getByTestId('editor-file-menu').click()
-    await page.getByRole('menuitem', { name: 'Save now', exact: true }).click()
+    await saveToCloud(page)
     await page.assertVisible(
       page.getByRole('button', { name: 'Reload latest version', exact: true })
     )
@@ -1228,7 +1228,7 @@ test.group('Cloud drafts and shareable digital zines', (group) => {
     await textInput.press('Control+Enter')
     await page.assertVisible(page.getByText('1 of 8 pages', { exact: true }))
 
-    await page.getByTestId('editor-cloud-save-btn').click()
+    await saveToCloud(page)
     await page.assertPathMatches(/^\/en\/zines\/\d+\/edit$/)
     await page.assertVisible(page.getByTestId('cloud-save-status'))
 
@@ -1259,12 +1259,11 @@ test.group('Cloud drafts and shareable digital zines', (group) => {
     const textInput = page.getByLabel('Edit the zine text', { exact: true })
     await textInput.fill('Signed-in Draft')
     await textInput.press('Control+Enter')
-    await page.assertText(page.getByTestId('local-save-status'), 'Saved in this browser')
+    await page.assertText(page.getByTestId('cloud-save-status'), 'Saved')
     await page.assertVisible(page.getByText('1 of 8 pages', { exact: true }))
 
     await page.getByTestId('editor-file-menu').click()
     await page.getByRole('menuitem', { name: 'My fanzines', exact: true }).click()
-    await page.getByRole('button', { name: 'Keep browser draft and leave', exact: true }).click()
     await page.assertPath(route('localized.zines.index', { locale: 'en' }))
 
     await page.getByRole('button', { name: 'Account', exact: true }).click()
@@ -1297,7 +1296,7 @@ test.group('Cloud drafts and shareable digital zines', (group) => {
     await textInput.press('Control+Enter')
     await page.assertVisible(page.getByText('1 of 8 pages', { exact: true }))
 
-    await page.getByTestId('editor-cloud-save-btn').click()
+    await saveToCloud(page)
     await page.assertPathMatches(/^\/en\/zines\/\d+\/edit$/)
     await page.assertVisible(page.getByTestId('cloud-save-status'))
 
@@ -1374,8 +1373,7 @@ test.group('Cloud drafts and shareable digital zines', (group) => {
     )
 
     await page.getByTestId('editor-title-input').fill('Slow Save Zine v2')
-    await page.getByTestId('editor-file-menu').click()
-    await page.getByRole('menuitem', { name: 'Save now', exact: true }).click()
+    await saveToCloud(page)
     await patchIntercepted
     await page.assertText(page.getByTestId('cloud-save-status'), 'Saving…')
 
@@ -1403,7 +1401,7 @@ test.group('Cloud drafts and shareable digital zines', (group) => {
       (res) => res.url().endsWith('/zines') && res.request().method() === 'POST'
     )
     await page.getByTestId('editor-title-input').fill('Brand New Zine')
-    await page.getByTestId('editor-cloud-save-btn').click()
+    await saveToCloud(page)
     const createNewResponse = await createNewResponsePromise
     assert.equal(createNewResponse.status(), 200)
     const createdNew = (await createNewResponse.json()) as { data: { id: number } }
@@ -1522,10 +1520,10 @@ test.group('Cloud drafts and shareable digital zines', (group) => {
     assert.isBelow(deleteRes.status(), 400)
     await db.assertMissing('zines', { id: original.data.id })
 
-    await page.getByTestId('editor-file-menu').click()
+    await page.getByRole('button', { name: 'Save', exact: true }).click()
     const [download] = await Promise.all([
       page.waitForEvent('download'),
-      page.getByRole('menuitem', { name: 'Save .fanzine', exact: true }).click(),
+      page.getByRole('menuitem', { name: 'Download .fanzine', exact: true }).click(),
     ])
     const downloadPath = await download.path()
     assert.isNotNull(downloadPath)
@@ -1614,10 +1612,10 @@ test.group('Cloud drafts and shareable digital zines', (group) => {
     await page.assertDisabled(undo)
     await page.assertText(status, 'Saved')
 
-    await page.getByTestId('editor-file-menu').click()
+    await page.getByRole('button', { name: 'Save', exact: true }).click()
     const [download] = await Promise.all([
       page.waitForEvent('download'),
-      page.getByRole('menuitem', { name: 'Save .fanzine', exact: true }).click(),
+      page.getByRole('menuitem', { name: 'Download .fanzine', exact: true }).click(),
     ])
     const downloadPath = await download.path()
     assert.isNotNull(downloadPath)

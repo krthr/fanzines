@@ -1,3 +1,4 @@
+import { saveToCloud } from '#tests/helpers/save_menu'
 import { test } from '@japa/runner'
 import app from '@adonisjs/core/services/app'
 import testUtils from '@adonisjs/core/services/test_utils'
@@ -424,10 +425,7 @@ test.group('Cloud fanzine reconnect', (group) => {
       { times: 1 }
     )
     try {
-      await Promise.all([
-        page.waitForRequest('**/zines'),
-        page.getByTestId('editor-cloud-save-btn').click(),
-      ])
+      await Promise.all([page.waitForRequest('**/zines'), saveToCloud(page)])
       await dropCommittedUpdateResponse(page)
       await title.fill('Edited during sign-in')
     } finally {

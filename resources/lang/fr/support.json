@@ -30,7 +30,7 @@
       },
       "backups": {
         "question": "Comment garder une sauvegarde .fanzine modifiable sans compte ?",
-        "answer": "Ouvrez Fichier → Enregistrer .fanzine (ou le panneau de vérification) pour télécharger un fichier .fanzine avec vos 8 pages, styles et images intégrées. Faites-en une copie avant d’effacer les données du navigateur, puis rouvrez-le sur n’importe quel appareil via Fichier → Ouvrir .fanzine."
+        "answer": "Ouvrez Enregistrer → Télécharger .fanzine (ou le panneau de vérification) pour télécharger un fichier .fanzine avec vos 8 pages, styles et images intégrées. Faites-en une copie avant d’effacer les données du navigateur, puis rouvrez-le sur n’importe quel appareil via Fichier → Ouvrir .fanzine."
       },
       "cloudLimits": {
         "question": "Quelles sont les limites des brouillons dans le cloud ?",

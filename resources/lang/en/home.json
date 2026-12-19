@@ -170,7 +170,7 @@
       },
       "save": {
         "question": "Can I save my zine and keep editing later?",
-        "answer": "Yes. Your current zine auto-saves in your browser, you can download a portable .fanzine file to reopen on any device without an account, or sign in with Google to keep multiple drafts in the cloud."
+        "answer": "Yes. Choose Save → Download .fanzine to reopen your work on any device without an account. If you start a new zine while signed in and online, your first edit saves a private copy in My fanzines. Choose Work in a file only before editing to keep it off the cloud."
       },
       "blackAndWhite": {
         "question": "Can I print it in black and white?",

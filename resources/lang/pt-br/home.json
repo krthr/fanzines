@@ -170,7 +170,7 @@
       },
       "save": {
         "question": "Posso salvar meu fanzine para continuar editando depois?",
-        "answer": "Sim. Seu fanzine é salvo automaticamente no navegador, você pode baixar um arquivo .fanzine para reabrir em qualquer dispositivo sem conta, ou entrar com o Google para manter vários rascunhos na nuvem."
+        "answer": "Sim. Escolha Salvar → Baixar .fanzine para reabrir seu trabalho em qualquer dispositivo sem precisar de uma conta. Se você começar um fanzine com a sessão iniciada e acesso à internet, a primeira edição salva uma cópia privada em Meus fanzines. Para evitar o envio à nuvem, escolha Trabalhar só com um arquivo antes de editar."
       },
       "blackAndWhite": {
         "question": "Posso imprimir em preto e branco?",

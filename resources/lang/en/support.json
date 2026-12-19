@@ -30,7 +30,7 @@
       },
       "backups": {
         "question": "How do I keep an editable .fanzine backup without an account?",
-        "answer": "Choose File → Save .fanzine (or use the review panel) to download a portable .fanzine file with all 8 pages, styles, and embedded images. Save one before clearing browser data, then reopen it on any device via File → Open .fanzine."
+        "answer": "Choose Save → Download .fanzine (or use the review panel) to download a portable .fanzine file with all 8 pages, styles, and embedded images. Save one before clearing browser data, then reopen it on any device via File → Open .fanzine."
       },
       "cloudLimits": {
         "question": "What are the cloud draft and image limits?",

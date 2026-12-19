@@ -51,14 +51,15 @@
     "backupFailed": "Não foi possível criar uma cópia que você possa reabrir. Mantenha o rascunho e tente novamente.",
     "checkDownload": "Confira se o arquivo .fanzine está nos seus downloads antes de continuar.",
     "discard": "Recomeçar apaga este rascunho local, incluindo o título e as imagens. Baixe uma cópia para guardá-lo. Você pode desfazer antes de editar, salvar ou sair.",
-    "keepCloud": "Seu fanzine atual continuará em Meus fanzines. Quer começar outro rascunho neste navegador?",
+    "keepCloud": "Seu fanzine atual continuará em Meus fanzines. Quer começar outro projeto?",
     "startSeparate": "Criar outro rascunho",
     "start": "Descartar e recomeçar",
-    "remix": "Substituir o rascunho salvo neste navegador por este remix?",
+    "remix": "Abrir este remix como um projeto separado? Seu rascunho continuará disponível neste navegador.",
     "retry": "Tentar de novo no navegador",
     "only": "Alterações salvas apenas neste navegador."
   },
   "saveStatus": {
+    "firstEdit": "Salvar na nuvem na primeira edição",
     "expired": "Sessão expirada · Alterações apenas nesta aba",
     "offline": "Offline · Alterações apenas nesta aba",
     "saved": "Salvo",
@@ -86,10 +87,11 @@
     "help": "Pedir ajuda"
   },
   "actions": {
+    "save": "Salvar",
+    "fileOnly": "Trabalhar só com um arquivo",
     "newFanzine": "Novo fanzine",
     "browseTemplates": "Ver modelos",
     "saveToCloud": "Salvar na nuvem",
-    "saveNow": "Salvar agora",
     "saveCopy": "Salvar como cópia",
     "signInToSave": "Entrar para salvar na nuvem",
     "retrySave": "Tentar de novo na nuvem",

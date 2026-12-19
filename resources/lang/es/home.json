@@ -170,7 +170,7 @@
       },
       "save": {
         "question": "¿Puedo guardar mi fanzine y seguir editándolo después?",
-        "answer": "Sí. Tu trabajo se guarda automáticamente en el navegador, puedes descargar un archivo .fanzine para reabrirlo en cualquier equipo sin cuenta, o iniciar sesión con Google para guardar varios borradores en la nube."
+        "answer": "Sí. Elige Guardar → Descargar .fanzine para abrir tu trabajo en cualquier dispositivo sin cuenta. Si empiezas un fanzine con la sesión iniciada y conexión a internet, el primer cambio guarda una copia privada en Mis fanzines. Para no subirlo a la nube, elige Trabajar solo con un archivo antes de editar."
       },
       "blackAndWhite": {
         "question": "¿Se puede imprimir en blanco y negro?",

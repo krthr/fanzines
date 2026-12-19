@@ -1,3 +1,4 @@
+import { saveToCloud } from '#tests/helpers/save_menu'
 import { test } from '@japa/runner'
 import testUtils from '@adonisjs/core/services/test_utils'
 import { useFakeDisk } from '#tests/helpers/drive'
@@ -27,10 +28,9 @@ test.group('Canvas history', (group) => {
     await page.assertNotDisabled(undo)
 
     await page.setViewportSize({ width: 768, height: 1024 })
-    const save = page.getByRole('button', { name: 'Download .fanzine', exact: true })
-    await page.assertNotDisabled(save)
+    await page.assertNotDisabled(undo)
     await redo.click()
-    await page.assertDisabled(save)
+    await page.assertDisabled(redo)
     await page.keyboard.press('Control+z')
     const download = await saveFile(page)
     const archive = inspectFanzineArchive(await download.path())
@@ -133,11 +133,11 @@ test.group('Canvas history', (group) => {
     await page.getByRole('menuitem', { name: 'Circle', exact: true }).click()
     const title = page.getByLabel('Fanzine title', { exact: true })
     await title.fill('First edition')
-    await page.getByRole('button', { name: 'Save to cloud', exact: true }).click()
+    await saveToCloud(page)
     const status = page.getByTestId('cloud-save-status')
     await page.assertText(status, 'Saved')
     await page.getByRole('button', { name: 'Undo', exact: true }).click()
-    await page.assertText(status, 'Unsaved')
+    await page.assertText(status, 'Only in this tab')
     await page.assertText(status, 'Saved')
     await page.reload()
     await page.assertInputValue(title, 'First edition')

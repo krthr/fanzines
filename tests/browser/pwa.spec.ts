@@ -1,3 +1,4 @@
+import { saveToCloud, downloadByShortcut } from '#tests/helpers/save_menu'
 import { readFileSync } from 'node:fs'
 import { inspectPdf } from '#tests/helpers/pdf_inspect'
 import { inspectZipPngArchive } from '#tests/helpers/zip_inspect'
@@ -36,7 +37,7 @@ test.group('Fanzines PWA and offline support', (group) => {
     await fresh.assertInputValue(title, '')
     await title.fill('Independent copy')
     await reconnect()
-    await fresh.getByTestId('editor-file-menu').click()
+    await fresh.getByRole('button', { name: 'Save', exact: true }).click()
     await fresh.assertVisible(
       fresh.getByRole('menuitem', { name: 'Sign in to save to cloud', exact: true })
     )
@@ -56,7 +57,8 @@ test.group('Fanzines PWA and offline support', (group) => {
       await fresh.getByRole('button', { name: 'Text', exact: true }).first().click()
       await fresh.getByLabel('Edit the zine text', { exact: true }).fill('Created offline')
       await reconnect()
-      await fresh.getByTestId('editor-file-menu').click()
+      if (action === 'Share') await fresh.getByTestId('editor-file-menu').click()
+      else await fresh.getByRole('button', { name: 'Save', exact: true }).click()
       await fresh.getByRole('menuitem', { name: action, exact: true }).click()
       await fresh.assertPathMatches(/^\/en\/zines\/\d+\/edit$/)
       ctx.assert.notEqual(fresh.url(), original.url())
@@ -79,10 +81,7 @@ test.group('Fanzines PWA and offline support', (group) => {
     )
     await page.assertVisible(page.getByText('8 of 8 pages', { exact: true }))
     await page.getByTestId('editor-title-input').fill('Offline photos')
-    const [download] = await Promise.all([
-      page.waitForEvent('download'),
-      page.keyboard.press('Control+s'),
-    ])
+    const [download] = await Promise.all([page.waitForEvent('download'), downloadByShortcut(page)])
     const path = await download.path()
     const archive = inspectFanzineArchive(path)
     ctx.assert.isTrue(archive.allHashesValid)
@@ -524,7 +523,7 @@ test.group('Fanzines PWA and offline support', (group) => {
     await page.goto(ctx.route('localized.editor', { locale: 'en' }))
     const title = page.getByTestId('editor-title-input')
     await title.fill('Private in memory')
-    await page.getByTestId('editor-cloud-save-btn').click()
+    await saveToCloud(page)
     await page.getByText('Saved', { exact: true }).waitFor()
     // flow-allow testing.md: a full navigation in this tab is required to exercise bfcache.
     await page.goto('/offline.html')

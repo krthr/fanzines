@@ -1,3 +1,4 @@
+import { saveToCloud } from '#tests/helpers/save_menu'
 import { test } from '@japa/runner'
 import testUtils from '@adonisjs/core/services/test_utils'
 import { useFakeDisk } from '#tests/helpers/drive'
@@ -106,9 +107,8 @@ test.group('Mobile design toolbar', (group) => {
     await page.setViewportSize({ width: 390, height: 844 })
     await page.getByRole('button', { name: '+ Text', exact: true }).click()
     await page.getByLabel('Edit the zine text', { exact: true }).fill('Mobile issue')
-    const save = page.getByRole('button', { name: 'Save to cloud', exact: true })
-    await page.assertVisible(save.getByText('Cloud', { exact: true }))
-    await save.click()
+    const save = page.getByRole('button', { name: 'Save', exact: true })
+    await saveToCloud(page)
     await page.assertPathMatches(/^\/en\/zines\/\d+\/edit$/)
     await page.assertVisible(save)
     await page.assertVisible(page.getByRole('status').filter({ hasText: 'Cloud · Saved' }))

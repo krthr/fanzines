@@ -51,14 +51,15 @@
     "backupFailed": "No se pudo crear una copia que puedas volver a abrir. Conserva el borrador e inténtalo de nuevo.",
     "checkDownload": "Comprueba que el archivo .fanzine esté en tus descargas antes de continuar.",
     "discard": "Empezar de nuevo borra este borrador local, con su título e imágenes. Descarga una copia para conservarlo. Puedes deshacerlo hasta que edites, guardes o salgas.",
-    "keepCloud": "Tu fanzine actual seguirá en Mis fanzines. ¿Quieres empezar otro borrador en este navegador?",
+    "keepCloud": "Tu fanzine actual seguirá en Mis fanzines. ¿Quieres empezar otro proyecto?",
     "startSeparate": "Crear otro borrador",
     "start": "Descartar y empezar de nuevo",
-    "remix": "¿Reemplazar el borrador guardado en este navegador por esta remezcla?",
+    "remix": "¿Abrir esta remezcla como un proyecto independiente? Tu borrador seguirá disponible en este navegador.",
     "retry": "Reintentar en el navegador",
     "only": "Cambios guardados solo en este navegador."
   },
   "saveStatus": {
+    "firstEdit": "Guardar en la nube al hacer el primer cambio",
     "expired": "Sesión caducada · Cambios solo en esta pestaña",
     "offline": "Sin conexión · Cambios solo en esta pestaña",
     "saved": "Guardado",
@@ -86,10 +87,11 @@
     "help": "Pedir ayuda"
   },
   "actions": {
+    "save": "Guardar",
+    "fileOnly": "Trabajar solo con un archivo",
     "newFanzine": "Nuevo fanzine",
     "browseTemplates": "Ver plantillas",
     "saveToCloud": "Guardar en la nube",
-    "saveNow": "Guardar ahora",
     "saveCopy": "Guardar como copia",
     "signInToSave": "Iniciar sesión para guardar",
     "retrySave": "Reintentar en la nube",

@@ -17,12 +17,13 @@ test.beforeEach(async ({ app, browser, screen }) => {
 
 // flow-allow flow-design-tests: verify insertion and undo together so each target proves the same edit is reversible in one session.
 test('inserts a shape and undoes the edit', async ({ app, screen }) => {
-  const download = screen.getByRole('button', { name: 'Download .fanzine', exact: true })
-  const mobile = await download.isVisible()
+  const mobile = await screen
+    .getByRole('button', { name: '+ ' + editor.topbar.addShape, exact: true })
+    .isVisible()
   const undo = screen.getByRole('button', { name: editor.topbar.undo, exact: true })
   await screen.getByRole('button', { name: shape }).click()
   await screen.getByRole('menuitem', { name: editor.shapes.circle, exact: true }).click()
-  if (mobile) await expect(download).toBeEnabled()
+  if (mobile) await expect(undo).toBeEnabled()
   else
     await expect(
       screen.getByText(editor.topbar.progress.replace('{filled}', '1').replace('{total}', '8'), {
@@ -31,7 +32,7 @@ test('inserts a shape and undoes the edit', async ({ app, screen }) => {
     ).toBeVisible()
   await app.screenshot('circle')
   await undo.click()
-  if (mobile) await expect(download).toBeDisabled()
+  if (mobile) await expect(undo).toBeDisabled()
   else
     await expect(
       screen.getByText(editor.topbar.progress.replace('{filled}', '0').replace('{total}', '8'), {
