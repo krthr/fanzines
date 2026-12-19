@@ -229,7 +229,7 @@ test.group('PostHog zine and publishing server events', (group) => {
       {
         method: 'DELETE',
         headers: { ...headers, 'Content-Type': 'application/json' },
-        body: JSON.stringify({ expectedRevision: 1 }),
+        body: JSON.stringify({ expectedRevision: 1, confirmRemoval: true }),
       }
     )
 
@@ -263,11 +263,11 @@ test.group('PostHog zine and publishing server events', (group) => {
       {
         method: 'DELETE',
         headers: { ...headers, 'Content-Type': 'application/json' },
-        body: JSON.stringify({ expectedRevision: 1 }),
+        body: JSON.stringify({ expectedRevision: 1, confirmRemoval: true }),
       }
     )
 
-    assert.equal(res.status, 200)
+    assert.equal(res.status, 409)
     assert.lengthOf(fakePostHog.events, 0)
   })
 
@@ -289,11 +289,11 @@ test.group('PostHog zine and publishing server events', (group) => {
       {
         method: 'DELETE',
         headers: { ...headers, 'Content-Type': 'application/json' },
-        body: JSON.stringify({ expectedRevision: 1 }),
+        body: JSON.stringify({ expectedRevision: 1, confirmRemoval: true }),
       }
     )
 
-    assert.equal(res.status, 200)
+    assert.equal(res.status, 409)
     assert.lengthOf(fakePostHog.events, 0)
   })
 })

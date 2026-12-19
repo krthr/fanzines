@@ -59,7 +59,12 @@ test.group('Zine images', (group) => {
       const {
         data: { publicId },
       } = (await published.json()) as { data: Data.ZinePublication }
-      assert.equal(await responseStatus(owner.unpublish(id)), 200)
+      // flow-allow flow-design-tests: simulate a private copy retained before creator removal shipped.
+      await owner.user
+        .related('zinePublications')
+        .query()
+        .where('zineId', id)
+        .update({ status: ZinePublicationStatus.UNPUBLISHED })
       const visitor = viewer === 'creator' ? owner : await library('visitor@example.com')
       if (viewer === 'second owner') await setupOwnedImage(visitor)
       if (viewer === 'moderator') await visitor.user.assignRole(await Role.ensureAdmin())
@@ -225,7 +230,7 @@ test.group('Zine images', (group) => {
         .firstOrFail()
       const { publicId } = snapshot
       // flow-allow flow-design-tests: only stored legacy data can have stale metadata that current saves strip.
-      const document = structuredClone(snapshot.document)
+      const document = structuredClone(snapshot.document!)
       document.assets[hash].fileName = 'unplaced-photo.png'
       if (scenario === 'mismatched asset ID') {
         document.assets[hash].id = 'a'.repeat(64)

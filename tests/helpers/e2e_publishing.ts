@@ -39,6 +39,7 @@ export async function publish(browser: Browser, sessions: GoogleSessions, url: s
   await visible(reader, '2 of 8 pages')
   await reader.getByLabel('Fanzine title', { exact: true }).fill('My remix')
   await button(author, 'Unpublish').click()
+  await button(author, 'Confirm unpublish').click()
   await button(author, 'Publish link').waitFor()
   await using anonymous = await freshPage(browser, url)
   const denied = await anonymous.goto(link)

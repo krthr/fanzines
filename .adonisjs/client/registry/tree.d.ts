@@ -56,6 +56,7 @@ export interface ApiDefinition {
     show: typeof routes['zine_draft_assets.show']
   }
   zinePublications: {
+    show: typeof routes['zine_publications.show']
     store: typeof routes['zine_publications.store']
     destroy: typeof routes['zine_publications.destroy']
   }

@@ -1,7 +1,6 @@
 import { DateTime } from 'luxon'
 import string from '@adonisjs/core/helpers/string'
 import PublicationConflictException from '#exceptions/publication_conflict_exception'
-import FanzineDocument from '#fanzine/fanzine_document'
 import type ImagePayload from '#fanzine/image_payload'
 import ZineImage from '#fanzine/zine_image'
 import ZineTakenDownException from '#exceptions/zine_taken_down_exception'
@@ -27,13 +26,12 @@ export default class ZinePublishingService {
       ogImage?: ImagePayload
     }
   ): Promise<ZinePublication> {
-    const existing = await zine.related('publication').query().where('userId', zine.userId).first()
+    const existing = zine.publication
     if (existing?.isTakenDown()) throw new ZineTakenDownException()
     // Revision zero means the creator reviewed a fanzine with no publication yet.
     if ((existing?.revision ?? 0) !== input.expectedRevision)
       throw new PublicationConflictException()
 
-    const draftImages = new Set(FanzineDocument.storedAssetIds(zine.document))
     const publicId = existing?.publicId ?? string.random(22)
     const uploaded: ZineImage[] = []
     const upload = async (prefix: 'cover' | 'og', payload?: ImagePayload) => {
@@ -99,9 +97,7 @@ export default class ZinePublishingService {
           const affected = Number(Array.isArray(updatedRows) ? (updatedRows[0] ?? 0) : updatedRows)
           if (affected === 0) throw new PublicationConflictException()
 
-          const removed = Object.keys(current.document.assets).filter(
-            (hash) => !draftImages.has(hash)
-          )
+          const removed = current.snapshotOnlyImages(zine)
           await ZineAsset.startFileGracePeriod(zine, removed, trx)
           await ZineAsset.releaseUnused(zine.userId, removed, trx)
           publication = await ZinePublication.query({ client: trx })

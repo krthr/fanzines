@@ -51,23 +51,44 @@ const errorMessage = ref<string | null>(null)
 const copied = ref(false)
 const staleReview = ref(false)
 const review = ref<{ id: number; version: number; revision: number } | null>(null)
+type Withdrawal = Data.ZinePublication.Variants['forWithdrawal']
+const withdrawal = ref<Withdrawal | null>(null)
+const unverified = ref<Withdrawal | null>(null)
+const checking = ref(false)
+let preparation: AbortController | undefined
 let reviewAfterSave = false
 
 const isLive = computed(() => Boolean(cloudPublication.value?.isPubliclyReadable))
 const isTakenDown = computed(() => Boolean(cloudPublication.value?.isTakenDown))
 const needsResolution = computed(() => failedSave.value?.asCopy || conflictInfo.value)
+const withdrawalMessage = computed(() => {
+  const warning = t('zines.share.removalWarning')
+  const estimate = withdrawal.value?.reclaimable
+  if (!estimate?.raw || saveStatus.value !== 'saved' || hasPendingImages.value) return warning
+  return warning + ' ' + t('zines.share.removalSpace', { size: estimate.formatted })
+})
+
+watch(cloudZineId, () => {
+  preparation?.abort()
+  unverified.value = null
+  withdrawal.value = null
+})
 
 watch(open, (isOpen) => {
+  preparation?.abort()
   reviewAfterSave = false
   review.value = null
+  withdrawal.value = null
   if (!isOpen) return
   staleReview.value = false
   trackZineEvent('zine_share_opened', { published: isLive.value })
   errorMessage.value = null
   copied.value = false
-  titleInput.value = cloudPublication.value?.title || state.value.documentMeta?.title || ''
+  titleInput.value = cloudPublication.value?.title ?? state.value.documentMeta?.title ?? ''
   descriptionInput.value = cloudPublication.value?.description ?? ''
-  authorInput.value = cloudPublication.value?.authorName ?? page.props.user?.fullName ?? ''
+  authorInput.value = cloudPublication.value
+    ? (cloudPublication.value.authorName ?? '')
+    : (page.props.user?.fullName ?? '')
   allowDownload.value = cloudPublication.value?.allowDownloadFanzine ?? false
 })
 
@@ -199,11 +220,105 @@ async function handlePublish() {
   }
 }
 
-async function handleUnpublish() {
+async function readPublication(id: number, signal?: AbortSignal) {
+  const response = await fetch(client.urlFor('zine_publications.show', { zine_id: id }), {
+    headers: buildJsonHeaders(),
+    cache: 'no-store',
+    signal,
+  })
+  if (!response.ok) throw new Error('Could not verify publication')
+  const { data } = (await response.json()) as { data: Withdrawal }
+  return data
+}
+
+async function prepareWithdrawal() {
   const id = cloudZineId.value
   const publication = cloudPublication.value
-  if (isPublishing.value || isUnpublishing.value || !id || !publication?.isPubliclyReadable) return
+  if (
+    checking.value ||
+    isPublishing.value ||
+    isUnpublishing.value ||
+    !id ||
+    !publication?.isPubliclyReadable
+  )
+    return
   reviewAfterSave = false
+  checking.value = true
+  errorMessage.value = null
+  preparation = new AbortController()
+  const { signal } = preparation
+  const savedVersion = saveStatus.value === 'saved' ? cloudVersion.value : null
+
+  try {
+    const current = await readPublication(id, signal)
+    if (signal.aborted) return
+    if (
+      !current.isPubliclyReadable ||
+      current.publicId !== publication.publicId ||
+      current.revision !== publication.revision
+    ) {
+      staleReview.value = true
+      return
+    }
+    withdrawal.value =
+      savedVersion === cloudVersion.value ? current : { ...current, reclaimable: null }
+  } catch {
+    if (!signal.aborted) errorMessage.value = t('zines.share.unpublishFailed')
+  } finally {
+    preparation = undefined
+    checking.value = false
+  }
+}
+
+function resolveWithdrawal(
+  reviewed: Withdrawal,
+  current: Data.ZinePublication.Variants['forSharing']
+) {
+  if (cloudZineId.value !== reviewed.zineId) return
+  unverified.value = null
+  if (current.publicId !== reviewed.publicId || current.zineId !== reviewed.zineId) {
+    staleReview.value = true
+    return
+  }
+  if (current.revision === reviewed.revision && current.isPubliclyReadable) {
+    errorMessage.value = t('zines.share.unpublishFailed')
+    return
+  }
+  if (
+    current.revision !== reviewed.revision + 1 ||
+    current.hasSnapshot !== false ||
+    current.isPubliclyReadable ||
+    current.isTakenDown
+  ) {
+    staleReview.value = true
+    return
+  }
+  setPublication(current)
+  toast.add({ title: t('zines.share.unpublishedToast') })
+}
+
+async function checkWithdrawal(reviewed: Withdrawal) {
+  if (cloudZineId.value !== reviewed.zineId || checking.value) return
+  checking.value = true
+  try {
+    resolveWithdrawal(reviewed, await readPublication(reviewed.zineId))
+  } catch {
+    // Keep retries read-only until we know whether the original removal committed.
+    if (cloudZineId.value === reviewed.zineId) unverified.value = reviewed
+  } finally {
+    checking.value = false
+  }
+}
+
+async function handleUnpublish() {
+  const publication = withdrawal.value
+  if (!publication || isPublishing.value || isUnpublishing.value) return
+  const id = publication.zineId
+  if (cloudZineId.value !== id || cloudPublication.value?.revision !== publication.revision) {
+    withdrawal.value = null
+    staleReview.value = true
+    return
+  }
   isUnpublishing.value = true
   errorMessage.value = null
 
@@ -212,17 +327,30 @@ async function handleUnpublish() {
       method: 'DELETE',
       credentials: 'same-origin',
       headers: { ...buildJsonHeaders(), 'Content-Type': 'application/json' },
-      body: JSON.stringify({ expectedRevision: publication.revision }),
+      body: JSON.stringify({ expectedRevision: publication.revision, confirmRemoval: true }),
     })
 
-    const result = await applyPublicationResponse(response, id, 'zines.share.unpublishFailed')
-    if (result && !result.isTakenDown) toast.add({ title: t('zines.share.unpublishedToast') })
+    if (cloudZineId.value !== id) return
+    if (response.status >= 500) return await checkWithdrawal(publication)
+    if (response.status === 409) {
+      staleReview.value = true
+      return
+    }
+    if (!response.ok) {
+      errorMessage.value = t('zines.share.unpublishFailed')
+      return
+    }
+    const { data } = (await response.json()) as {
+      data: Data.ZinePublication.Variants['forSharing']
+    }
+    resolveWithdrawal(publication, data)
   } catch (error) {
     trackZineException(error, {
       error_source: 'zine_unpublish',
     })
-    errorMessage.value = t('zines.share.unpublishFailed')
+    await checkWithdrawal(publication)
   } finally {
+    withdrawal.value = null
     isUnpublishing.value = false
   }
 }
@@ -230,6 +358,7 @@ async function handleUnpublish() {
 let copiedTimer: number | null = null
 
 onBeforeUnmount(() => {
+  preparation?.abort()
   if (copiedTimer !== null) window.clearTimeout(copiedTimer)
 })
 
@@ -281,6 +410,20 @@ async function copyLink() {
         <p>{{ cloudPublication?.moderationReason || t('zines.share.takenDownBody') }}</p>
       </div>
     </div>
+
+    <template v-else-if="unverified">
+      <p class="share-error" role="alert">{{ t('zines.share.removalUnknown') }}</p>
+      <div class="share-actions">
+        <button
+          type="button"
+          class="ed-btn-primary"
+          :disabled="checking"
+          @click="checkWithdrawal(unverified)"
+        >
+          {{ t('zines.share.checkLink') }}
+        </button>
+      </div>
+    </template>
 
     <template v-else-if="staleReview">
       <p class="share-error" role="alert">{{ t('zines.share.staleReview') }}</p>
@@ -386,9 +529,9 @@ async function copyLink() {
           v-if="isLive"
           type="button"
           class="share-unpublish-btn"
-          :disabled="isUnpublishing || isPublishing"
+          :disabled="checking || isUnpublishing || isPublishing"
           data-testid="unpublish-zine-btn"
-          @click="handleUnpublish"
+          @click="prepareWithdrawal"
         >
           {{ isUnpublishing ? t('zines.share.unpublishing') : t('zines.share.unpublish') }}
         </button>
@@ -397,7 +540,7 @@ async function copyLink() {
           v-if="!needsResolution"
           type="button"
           class="ed-btn-primary"
-          :disabled="isPublishing || isUnpublishing || isSaving"
+          :disabled="checking || isPublishing || isUnpublishing || isSaving"
           data-testid="publish-zine-btn"
           @click="preparePublication"
         >
@@ -419,6 +562,19 @@ async function copyLink() {
       </div>
     </template>
   </Modal>
+
+  <ReplaceConfirmModal
+    :open="Boolean(withdrawal)"
+    :badge="t('zines.share.unpublish')"
+    :title="t('zines.share.removalTitle', { version: withdrawal?.publishedVersion ?? 0 })"
+    :body="withdrawalMessage"
+    :cancel-label="t('zines.actions.cancel')"
+    :confirm-label="t(isUnpublishing ? 'zines.share.unpublishing' : 'zines.share.confirmRemoval')"
+    :busy="isUnpublishing"
+    destructive
+    @cancel="withdrawal = null"
+    @confirm="handleUnpublish"
+  />
 
   <ReplaceConfirmModal
     :open="Boolean(review)"

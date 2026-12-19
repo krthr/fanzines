@@ -413,7 +413,7 @@ export default class ZinesController {
 
       const hashes = [
         ...Object.keys(current.document.assets),
-        ...Object.keys(current.publication?.document.assets ?? {}),
+        ...Object.keys(current.publication?.document?.assets ?? {}),
       ]
       // Deletion clears the owned files' zine_id. Update them while the link still exists.
       await ZineAsset.startFileGracePeriod(current, hashes, trx)

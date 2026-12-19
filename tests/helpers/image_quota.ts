@@ -100,6 +100,7 @@ export async function library(email = 'quota@example.com') {
     unpublish: (id: number, expectedRevision = 1) => {
       const body = new FormData()
       body.set('expectedRevision', String(expectedRevision))
+      body.set('confirmRemoval', 'true')
       return request(
         urlFor.delete('zine_publications.destroy', { zine_id: id }).url,
         'DELETE',

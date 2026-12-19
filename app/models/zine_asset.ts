@@ -12,7 +12,7 @@ import ZineImage from '#fanzine/zine_image'
 import FanzineDocument from '#fanzine/fanzine_document'
 import ZineQuotaExceededException from '#exceptions/zine_quota_exceeded_exception'
 
-// UNION counts a draft and its retained snapshot as one project, even after unpublishing.
+// UNION counts a draft and any retained snapshot as one project.
 const PROJECT_IMAGES = `
   SELECT z.id AS zine_id, image.key AS sha256
   FROM zines z, json_each(z.document, '$.assets') image WHERE z.user_id = ?
@@ -101,7 +101,7 @@ export default class ZineAsset extends ZineAssetSchema {
 
   static async signedUrlsFor(source: Zine | ZinePublication) {
     const urls: Record<string, string> = {}
-    if (!ZineImage.usesR2) return urls
+    if (!ZineImage.usesR2 || !source.document) return urls
 
     const hashes = FanzineDocument.storedAssetIds(source.document)
     if (!hashes.length) return urls
@@ -147,16 +147,39 @@ export default class ZineAsset extends ZineAssetSchema {
       .update({ updated_at: DateTime.now().toSQL() })
   }
 
-  static async releaseUnused(userId: number, removed: string[], trx: TransactionClientContract) {
-    if (!removed.length) return
-
-    // Only the references just removed can release space. Unrelated pending uploads stay charged.
-    await ZineAsset.query({ client: trx })
+  static #unreserved(userId: number, removed: string[], trx: TransactionClientContract) {
+    return ZineAsset.query({ client: trx })
       .where('userId', userId)
       .whereIn('sha256', removed)
       .whereNotExists((query) =>
         query.from('zine_asset_reservations').whereColumn('asset_id', 'zine_assets.id')
       )
+  }
+
+  static async reclaimableOnUnpublish(
+    zine: Zine,
+    removed: string[],
+    trx: TransactionClientContract
+  ) {
+    if (!removed.length) return 0
+    // The draft has already been excluded. Only references from other projects can remain.
+    const row = await ZineAsset.#unreserved(zine.userId, removed, trx)
+      .whereNull('releasedAt')
+      .whereRaw(`sha256 NOT IN (SELECT sha256 FROM (${PROJECT_IMAGES}) WHERE zine_id <> ?)`, [
+        zine.userId,
+        zine.userId,
+        zine.id,
+      ])
+      .sum('bytes as total')
+      .first()
+    return Number(row?.$extras.total ?? 0)
+  }
+
+  static async releaseUnused(userId: number, removed: string[], trx: TransactionClientContract) {
+    if (!removed.length) return
+
+    // Only the references just removed can release space. Unrelated pending uploads stay charged.
+    await ZineAsset.#unreserved(userId, removed, trx)
       .whereRaw(`sha256 NOT IN (SELECT sha256 FROM (${PROJECT_IMAGES}))`, [userId, userId])
       .update({ releasedAt: DateTime.now().toSQL() })
   }

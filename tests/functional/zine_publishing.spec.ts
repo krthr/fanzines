@@ -1,4 +1,5 @@
 import { test } from '@japa/runner'
+import Role from '#models/role'
 import { urlFor } from '@adonisjs/core/services/url_builder'
 import { readAsGuest, publicationForm } from '#tests/helpers/publication'
 import type { Data } from '../../.adonisjs/client/data.js'
@@ -28,7 +29,16 @@ test.group('Zine publishing', (group) => {
         method: 'POST',
         fields: { expectedVersion: '1' },
       },
-      { action: 'Unpublish without a publication revision', method: 'DELETE', fields: {} },
+      {
+        action: 'Unpublish without a publication revision',
+        method: 'DELETE',
+        fields: { confirmRemoval: 'true' },
+      },
+      {
+        action: 'Unpublish from a client that only expects to disable the link',
+        method: 'DELETE',
+        fields: { expectedRevision: '1' },
+      },
     ])
     .run(async ({ assert }, { method, fields }) => {
       const owner = await library()
@@ -36,7 +46,8 @@ test.group('Zine publishing', (group) => {
       const {
         data: { id },
       } = (await saved.json()) as { data: { id: number } }
-      if (fields.expectedRevision === undefined) assert.equal(await status(owner.publish(id)), 200)
+      if (method === 'DELETE' || fields.expectedRevision === undefined)
+        assert.equal(await status(owner.publish(id)), 200)
       const form = new FormData()
       for (const [key, value] of Object.entries(fields)) form.set(key, value)
       const path =
@@ -66,6 +77,7 @@ test.group('Zine publishing', (group) => {
       const form = new FormData()
       form.set('expectedVersion', String(data.publishedVersion))
       form.set('expectedRevision', String(data.revision))
+      if (action === 'unpublish') form.set('confirmRemoval', 'true')
       form.set('title', 'Unauthorized')
       const { url, method } =
         action === 'update'
@@ -128,6 +140,122 @@ test.group('Zine publishing', (group) => {
     assert.equal(await status(owner.unpublish(id, reviewed.revision)), 409)
     const reader = await readAsGuest(reviewed.sharePath)
     assert.equal(reader.title, 'Revised sharing details')
+  })
+
+  test('only the creator can review storage and publication state before removal', async ({
+    assert,
+  }) => {
+    useFakeDisk()
+    const owner = await library()
+    const { id } = await owner.createImageDraft()
+    assert.equal(await status(owner.publish(id)), 200)
+    const path = urlFor('zine_publications.show', { zine_id: id })
+    const other = await library('other@example.com')
+    assert.equal(await status(other.request(path, 'GET')), 404)
+    assert.equal(
+      await status(fetch(origin + path, { headers: { Accept: 'application/json' } })),
+      401
+    )
+  })
+
+  test('takedown and restoration keep the private snapshot and its image charge', async ({
+    assert,
+  }) => {
+    useFakeDisk()
+    const owner = await library()
+    const { id, hash, bytes } = await owner.createImageDraft()
+    const published = await owner.publish(id, publicationForm('Moderated'))
+    const { data } = (await published.json()) as {
+      data: Data.ZinePublication.Variants['forSharing']
+    }
+    assert.equal(await status(owner.save(undefined, id)), 200)
+    const moderator = await library('moderator@example.com')
+    await moderator.user.assignRole(await Role.ensureAdmin())
+    const path = urlFor.post('zine_moderations.store', { id: data.id }).url
+    const image = urlFor('published_zine_assets.show', { publicId: data.publicId, sha256: hash })
+    for (const action of ['take_down', 'restore']) {
+      const form = new FormData()
+      form.set('action', action)
+      assert.equal(await status(moderator.request(path, 'POST', form)), 302)
+      const current = await owner.request(urlFor('zine_publications.show', { zine_id: id }), 'GET')
+      const { data: review } = (await current.json()) as {
+        data: Data.ZinePublication.Variants['forWithdrawal']
+      }
+      assert.equal(await status(owner.unpublish(id, review.revision)), 409)
+      assert.equal(await status(fetch(origin + data.sharePath)), action === 'take_down' ? 410 : 404)
+      assert.equal(await status(owner.readPage(data.sharePath)), 200)
+      assert.equal(await status(moderator.readPage(image)), 200)
+      const usage = await owner.quota()
+      assert.equal(usage.usedBytes.raw, bytes)
+    }
+  })
+
+  test('unpublishing removes even the owner’s reader, images and previews', async ({ assert }) => {
+    useFakeDisk()
+    const owner = await library()
+    const { id, hash } = await owner.createImageDraft()
+    const first = await owner.publish(id, publicationForm('Last edition'))
+    const { data } = (await first.json()) as { data: Data.ZinePublication.Variants['forSharing'] }
+    const reader = await readAsGuest(data.sharePath)
+    const moderator = await library('moderator@example.com')
+    await moderator.user.assignRole(await Role.ensureAdmin())
+    const moderation = urlFor('admin_zine_publications.index')
+    const before = await moderator.readPage(moderation)
+    assert.include(await before.text(), data.publicId)
+    assert.equal(await status(owner.unpublish(id, data.revision)), 200)
+
+    for (const path of [data.sharePath, reader.assetUrls[hash], data.coverUrl!, data.ogImageUrl!]) {
+      const url = new URL(path, origin)
+      assert.equal(await status(owner.readPage(url.pathname + url.search)), 404, path)
+      assert.equal(await status(moderator.readPage(url.pathname + url.search)), 404, path)
+      assert.equal(await status(fetch(url)), 404, path)
+    }
+    const after = await moderator.readPage(moderation)
+    assert.notInclude(await after.text(), data.publicId)
+    assert.equal(await status(owner.readImage(id, hash)), 200)
+  })
+
+  test('republishing after removal reuses the address and preferences with new pages and previews', async ({
+    assert,
+  }) => {
+    useFakeDisk()
+    const owner = await library()
+    const { id } = await owner.createImageDraft()
+    const form = publicationForm('Issue 1')
+    form.set('authorName', 'Studio')
+    form.set('description', 'A little book')
+    form.set('allowDownloadFanzine', 'true')
+    const published = await owner.publish(id, form)
+    const { data: original } = (await published.json()) as {
+      data: Data.ZinePublication.Variants['forSharing']
+    }
+    assert.equal(await status(owner.save(undefined, id)), 200)
+    const removed = await owner.unpublish(id, original.revision)
+    const { data: privateCopy } = (await removed.json()) as {
+      data: Data.ZinePublication.Variants['forSharing']
+    }
+    assert.isFalse(privateCopy.hasSnapshot)
+    assert.isNull(privateCopy.coverUrl)
+    assert.isNull(privateCopy.ogImageUrl)
+    const blue = createSolidPngBytes(0, 0, 255)
+    const previews = publicationForm('', blue)
+    previews.delete('title')
+    assert.equal(
+      await status(owner.publish(id, previews, { version: 2, revision: privateCopy.revision })),
+      200
+    )
+    const reader = await readAsGuest(original.sharePath)
+    assert.equal(reader.title, 'Issue 1')
+    assert.equal(reader.authorName, 'Studio')
+    assert.equal(reader.description, 'A little book')
+    assert.isTrue(reader.allowDownloadFanzine)
+    assert.deepEqual(reader.document.assets, {})
+    assert.notEqual(reader.coverUrl, original.coverUrl)
+    assert.notEqual(reader.ogImageUrl, original.ogImageUrl)
+    for (const path of [reader.coverUrl!, reader.ogImageUrl]) {
+      const image = await fetch(new URL(path, origin))
+      assert.deepEqual(Buffer.from(await image.arrayBuffer()), blue)
+    }
   })
 
   test('keeps the winning previews when concurrent requests race on {scenario}')

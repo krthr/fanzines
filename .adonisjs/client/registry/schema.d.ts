@@ -411,6 +411,19 @@ export interface Registry {
       rawResponse: ExtractRawResponse<Awaited<ReturnType<import('#controllers/zine_draft_assets_controller').default['show']>>>
     }
   }
+  'zine_publications.show': {
+    methods: ["GET","HEAD"]
+    pattern: '/zines/:zine_id/publication'
+    types: {
+      body: {}
+      paramsTuple: [ParamValue]
+      params: { zine_id: ParamValue }
+      query: {}
+      response: ExtractResponse<Awaited<ReturnType<import('#controllers/zine_publications_controller').default['show']>>>
+      errorResponse: ExtractErrorResponse<Awaited<ReturnType<import('#controllers/zine_publications_controller').default['show']>>>
+      rawResponse: ExtractRawResponse<Awaited<ReturnType<import('#controllers/zine_publications_controller').default['show']>>>
+    }
+  }
   'zine_publications.store': {
     methods: ["POST"]
     pattern: '/zines/:zine_id/publication'

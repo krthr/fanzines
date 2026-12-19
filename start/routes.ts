@@ -103,6 +103,7 @@ router
 
 router
   .group(() => {
+    router.get('/zines/:zine_id/publication', [controllers.ZinePublications, 'show'])
     router
       .post('/zines/:zine_id/publication', [controllers.ZinePublications, 'store'])
       .use(zinePublishThrottle)

@@ -224,7 +224,7 @@ export class ZinePublicationSchema extends BaseModel {
   @column()
   declare description: string | null
   @column()
-  declare document: ZineDocumentV1
+  declare document: ZineDocumentV1 | null
   @column({ isPrimary: true })
   declare id: number
   @column()

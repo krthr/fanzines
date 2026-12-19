@@ -768,7 +768,7 @@ test.group('Cloud drafts and shareable digital zines', (group) => {
 
     const unpublishRes = await browserContext.request.delete(
       urlFor.delete('zine_publications.destroy', { zine_id: created.data.id }).url,
-      { headers: authorHeaders, data: { expectedRevision: 1 } }
+      { headers: authorHeaders, data: { expectedRevision: 1, confirmRemoval: true } }
     )
     assert.equal(unpublishRes.status(), 200)
 
