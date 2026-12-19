@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import '~/css/editor.css'
-import { computed, defineAsyncComponent, onMounted } from 'vue'
+import { computed, defineAsyncComponent, onMounted, ref } from 'vue'
 import { Head, usePage } from '@inertiajs/vue3'
 import type { Data } from '@generated/data'
 import { useI18n } from '~/composables/use_i18n'
@@ -20,6 +20,7 @@ const props = defineProps<{
 }>()
 
 const ZineEditor = defineAsyncComponent(() => import('~/components/zine/zine_editor.vue'))
+const detached = ref(false)
 const coverImage = computed(() => props.zine && firstCoverImageUrl(props.zine))
 
 const { t } = useI18n()
@@ -32,7 +33,7 @@ onMounted(() => {
 </script>
 
 <template>
-  <Head v-if="props.zine" :title="props.zine.displayTitle">
+  <Head v-if="props.zine && !detached" :title="props.zine.displayTitle">
     <link v-if="coverImage" rel="preload" as="fetch" crossorigin="anonymous" :href="coverImage" />
     <meta name="robots" content="noindex, nofollow" />
   </Head>
@@ -55,6 +56,7 @@ onMounted(() => {
         "
         :initial-zine="props.zine"
         :offline-start="props.offlineStart"
+        @detach="detached = true"
       />
       <template #fallback>
         <div>

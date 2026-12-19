@@ -35,7 +35,7 @@ test.group('Mobile design toolbar', (group) => {
     assert.isTrue(archive.allHashesValid)
   })
 
-  test('resets toolbar history on import while the import undo retains the previous photo', async ({
+  test('opens a file on a phone without carrying over the previous photo or its history', async ({
     visit,
     route,
     assert,
@@ -62,16 +62,16 @@ test.group('Mobile design toolbar', (group) => {
         createMinimalFanzineArchiveBytes({ title: 'Replacement', coverText: 'New cover' })
       ),
     })
-    await page.getByRole('button', { name: 'Open fanzine', exact: true }).click()
+    await page.getByRole('button', { name: 'Open in this tab', exact: true }).click()
     const restore = page.getByRole('status').getByRole('button', { name: 'Undo', exact: true })
-    await page.assertVisible(restore)
+    await page.assertText(page.getByTestId('local-save-status'), 'Only in this tab')
+    await page.assertNotExists(restore)
     await page.assertDisabled(undo)
     await page.assertDisabled(redo)
-    await restore.click()
     const download = await saveFile(page)
     const archive = inspectFanzineArchive(await download.path())
-    assert.lengthOf(archive.assetPaths, 1)
-    assert.isTrue(archive.allHashesValid)
+    assert.isEmpty(archive.assetPaths)
+    assert.equal(archive.manifest.title, 'Replacement')
   })
 
   test('uses the title from More options for the downloaded file', async ({

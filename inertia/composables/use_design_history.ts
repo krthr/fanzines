@@ -20,7 +20,8 @@ function serializeHistoryState({
 export function useDesignHistory(
   onEdit: (before: ZineSnapshot | undefined, after: ZineSnapshot) => void
 ) {
-  const { state, selectedElement, captureSnapshot, restoreSnapshot } = useZineStore()
+  const { state, documentGeneration, selectedElement, captureSnapshot, restoreSnapshot } =
+    useZineStore()
   const history = shallowReactive<{ snapshot: ZineSnapshot; release: () => void }[]>([])
   const index = ref(-1)
   let restoredElements: ZineSnapshot['elements'] | undefined
@@ -28,6 +29,16 @@ export function useDesignHistory(
   function discardFrom(start: number) {
     for (const entry of history.splice(start)) entry.release()
   }
+
+  watch(
+    documentGeneration,
+    () => {
+      index.value = -1
+      restoredElements = undefined
+      discardFrom(0)
+    },
+    { flush: 'sync' }
+  )
 
   const unregisterImageSrcRewrite = registerImageSrcRewrite((transform) => {
     for (const entry of history) {
@@ -44,15 +55,11 @@ export function useDesignHistory(
   // are independent of the canvas and must neither create nor rewind edits.
   const edits = watch(
     [() => state.value.elements, () => serializeHistoryState(state.value)],
-    ([elements, serialized], [previousElements]) => {
+    ([elements, serialized]) => {
       if (elements === restoredElements) {
         restoredElements = undefined
         return
       }
-
-      // Opening another document, applying a starter or resetting the editor
-      // replaces the entire element collection. Never cross that boundary.
-      if (elements !== previousElements) index.value = -1
 
       // Rewriting an asset URL in place (e.g., saving a cloud copy) updates
       // existing history snapshots first and must not create a bogus undo step.

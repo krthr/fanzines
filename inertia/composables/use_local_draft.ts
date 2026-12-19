@@ -19,13 +19,13 @@ type TextEdit = { id: string; text: string; height: number }
 export function useLocalDraft(pendingText: () => TextEdit | undefined) {
   const page = usePage()
   const owner = draftOwner(page.props.user?.id)
-  const { state, hasDraft, captureSnapshot, restoreSnapshot } = useZineStore()
+  const { state, hasDraft, captureSnapshot, restoreProject } = useZineStore()
   const { trackZineException } = useZineAnalytics()
   const status = ref<LocalStatus>('idle')
   const dirty = ref(false)
   const active = ref(false)
   const hasUnsavedLocalChanges = computed(() => active.value && dirty.value)
-  let revision = 0
+  let revision: number | undefined
   let images: DraftImages = new Map()
   let queued = false
   let writing: Promise<void> | undefined
@@ -45,7 +45,7 @@ export function useLocalDraft(pendingText: () => TextEdit | undefined) {
       revision = record.revision
       if (!record.snapshot) return
       images = restoreImages(record.snapshot, record.images)
-      restoreSnapshot(record.snapshot)
+      restoreProject(record.snapshot)
       void ensureZineFontsLoaded(Object.values(state.value.elements))
       status.value = 'saved'
     } catch (error) {
@@ -64,6 +64,18 @@ export function useLocalDraft(pendingText: () => TextEdit | undefined) {
       if (edit && element?.type === 'text') Object.assign(element, edit)
       const release = snapshot && retainSnapshotObjectUrls(snapshot)
       try {
+        // A Google return skips browser recovery. A starter opened afterwards
+        // can use an empty slot, but must leave an existing account draft alone.
+        if (revision === undefined) {
+          const record = await readLocalDraft(owner)
+          if (!active.value) return
+          if (record.snapshot) {
+            active.value = false
+            status.value = 'idle'
+            return
+          }
+          revision = record.revision
+        }
         const next = snapshot ? await collectImages(snapshot, images) : new Map()
         if (queued || !active.value) continue
         revision = await writeLocalDraft(
@@ -115,7 +127,7 @@ export function useLocalDraft(pendingText: () => TextEdit | undefined) {
 
   // Only for retiring a confirmed browser copy. Sign-in never waits on a local write.
   const savedGuestRevision = () =>
-    owner === 'guest' && status.value === 'saved' ? revision : undefined
+    owner === 'guest' && active.value && status.value === 'saved' ? revision : undefined
   return {
     active,
     status,

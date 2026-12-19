@@ -7,6 +7,7 @@ import { useI18n } from '~/composables/use_i18n'
 import { useLocalizedRoute } from '~/composables/use_localized_route'
 import { useLocalizedImage } from '~/composables/use_localized_image'
 import { isFileDrag } from '~/utils/drag'
+import { isFanzineFile } from '~/utils/fanzine_format'
 import LocaleSwitch from '~/components/locale_switch.vue'
 import LocalizedLink from '~/components/localized_link.vue'
 import CreatorSurvey from '~/components/zine/creator_survey.vue'
@@ -46,11 +47,7 @@ import { getSocialSlideSize } from '~/utils/export_social'
 import { PANEL_SIZE_LABEL, READING_SPREADS } from '~/utils/zine_layout'
 import { useDesignHistory } from '~/composables/use_design_history'
 import { useZineToast } from '~/composables/use_zine_toast'
-import {
-  clearActiveReplaceUndo,
-  retainSnapshotObjectUrls,
-  useZineStore,
-} from '~/composables/use_zine_store'
+import { retainSnapshotObjectUrls, useZineStore } from '~/composables/use_zine_store'
 import { useZineAnalytics, useEditorMilestones } from '~/composables/use_zine_analytics'
 import { useZineImageImport, type ImageInputMethod } from '~/composables/use_zine_image_import'
 import { useZineDragState } from '~/composables/use_zine_drag_state'
@@ -69,9 +66,15 @@ import {
   registerBeforeFanzineExport,
   useFanzineFile,
   type FanzineImportInputMethod,
+  type PreparedFanzineFile,
 } from '~/composables/use_fanzine_file'
 import OfflineEditorStatus from '~/components/zine/offline_editor_status.vue'
-import { resolveStarterTemplateId, useZineTemplates } from '~/composables/use_zine_templates'
+import {
+  resolveStarterTemplateId,
+  useZineTemplates,
+  type StarterTemplateId,
+  type TemplateInputMethod,
+} from '~/composables/use_zine_templates'
 
 type AddInputMethod = 'canvas_dock' | 'mobile_bar'
 
@@ -80,6 +83,7 @@ const props = defineProps<{
   initialZine?: Data.Zine.Variants['forEditor']
 }>()
 
+const emit = defineEmits<{ detach: [] }>()
 const page = usePage()
 const router = useRouter()
 const currentUser = computed(() => page.props.user)
@@ -89,6 +93,7 @@ const {
   documentGeneration,
   hasContent,
   hasDraft,
+  hasProject,
   hasPendingImages,
   currentPageElements,
   elementCount,
@@ -160,22 +165,18 @@ const {
 } = useZineExport()
 const { selectTrackedPage } = useTrackedZinePageSelection()
 const { forgetLayouts } = usePageLayouts()
-const {
-  pendingTemplateId,
-  templateName,
-  requestTemplate,
-  confirmPendingTemplate,
-  cancelPendingTemplate,
-} = useZineTemplates()
+const { templateName, applyTemplate } = useZineTemplates()
+type IncomingProject =
+  | { kind: 'template'; id: StarterTemplateId; inputMethod: TemplateInputMethod }
+  | { kind: 'file'; file: PreparedFanzineFile }
+const pendingProject = shallowRef<IncomingProject>()
 const {
   isExportingFile,
   isImportingFile,
-  pendingImport,
   exportFanzine,
-  openFanzineFile,
-  confirmPendingImport,
-  cancelPendingImport,
-  extractFanzineFile,
+  prepareFanzineFile,
+  openPreparedFile,
+  discardPreparedFile,
 } = useFanzineFile()
 const {
   mode,
@@ -205,7 +206,9 @@ const fanzineFileInput = ref<HTMLInputElement | null>(null)
 const pageCanvasRef = ref<InstanceType<typeof PageCanvas> | null>(null)
 const local = useLocalDraft(() => pageCanvasRef.value?.pendingTextEdit)
 const { status: localStatus } = local
-const tabOnly = ref(props.offlineStart)
+const tabOnly = computed(
+  () => !isCloudDraft.value && !local.active.value && !hasPendingHandoff.value
+)
 const ready = ref(false)
 const confirmNew = ref(false)
 const downloadRevision = ref<number>()
@@ -257,8 +260,7 @@ const hasBlockingDialog = computed(
     isConflictModalOpen.value ||
     pendingLeave.value !== null ||
     confirmNew.value ||
-    pendingTemplateId.value !== null ||
-    pendingImport.value !== null
+    Boolean(pendingProject.value)
 )
 const surveys = useCreatorSurveys(
   () =>
@@ -425,7 +427,7 @@ const fileMenuItems = computed<DropdownItem[]>(() => {
   if (
     isCloudDraft.value
       ? !cloudRecovery.value
-      : (tabOnly.value || local.active.value) && hasDraft.value
+      : (tabOnly.value || local.active.value) && hasProject.value
   ) {
     items.push({
       label: t('zines.actions.newFanzine'),
@@ -456,7 +458,7 @@ const hasUnsavedChanges = computed(
     pendingTitle.value !== undefined ||
     local.hasUnsavedLocalChanges.value ||
     hasUnsavedCloudChanges.value ||
-    (ready.value && !isCloudDraft.value && hasDraft.value)
+    (ready.value && !isCloudDraft.value && hasProject.value)
 )
 
 const hasBrowserCopy = computed(
@@ -559,10 +561,22 @@ async function saveConflictAsCopy() {
   await saveToCloud({ forceNew: true })
 }
 
-const pendingTemplateName = computed(() =>
-  pendingTemplateId.value ? templateName(pendingTemplateId.value) : ''
+const pendingFile = computed(() =>
+  pendingProject.value?.kind === 'file' ? pendingProject.value.file : undefined
 )
-const pendingImportName = computed(() => pendingImport.value?.displayName ?? '')
+const projectTitle = computed(() => {
+  const project = pendingProject.value
+  if (!project) return ''
+  return project.kind === 'template'
+    ? t('editor.starters.confirmTitle', { template: templateName(project.id) })
+    : t('editor.file.confirmTitle', { name: project.file.displayName })
+})
+const discardingChanges = computed(() => hasUnsavedChanges.value && !hasBrowserCopy.value)
+const projectAction = computed(() =>
+  pendingFile.value
+    ? t(discardingChanges.value ? 'editor.file.discardOpen' : 'editor.file.confirmOpen')
+    : t(discardingChanges.value ? 'editor.starters.discardStart' : 'editor.starters.confirmStart')
+)
 
 const pageTitle = computed(() => pageLabel(state.value.selectedPageId))
 const activeReviewExportFormat = computed<PdfExportFormat>(() => {
@@ -706,6 +720,70 @@ async function handleFileChange(event: Event) {
   await processImageFiles(files, { inputMethod: pickerInputMethod })
 }
 
+function canSwitchProject() {
+  return (
+    !disposed &&
+    !isLeaving.value &&
+    !privateTabLocked.value &&
+    !isStartingHandoff.value &&
+    !pendingProject.value &&
+    !pendingLeave.value &&
+    !confirmNew.value &&
+    !confirmPrivateSave.value &&
+    !isShareModalOpen.value
+  )
+}
+
+async function openFanzineFile(file: File, inputMethod: FanzineImportInputMethod) {
+  if (!canSwitchProject()) return
+  const prepared = await prepareFanzineFile(file, inputMethod)
+  if (!prepared) return
+  if (!canSwitchProject()) return discardPreparedFile(prepared)
+  requestProject({ kind: 'file', file: prepared })
+}
+
+function requestTemplate(id: StarterTemplateId, inputMethod: TemplateInputMethod = 'picker') {
+  if (!canSwitchProject() || isImportingFile.value) return false
+  return requestProject({ kind: 'template', id, inputMethod })
+}
+
+function requestProject(project: IncomingProject) {
+  mobileToolsOpen.value = false
+  if (
+    isCloudDraft.value ||
+    hasProject.value ||
+    hasPendingImages.value ||
+    hasUnsavedCloudChanges.value ||
+    pendingTitle.value !== undefined
+  ) {
+    pendingProject.value = project
+    return false
+  }
+  openProject(project)
+  return true
+}
+
+function cancelProjectSwitch() {
+  if (pendingFile.value) discardPreparedFile(pendingFile.value)
+  pendingProject.value = undefined
+}
+
+function openProject(project: IncomingProject) {
+  pendingProject.value = undefined
+  // Direct opens never write to the browser draft. A starter must also leave
+  // an existing draft alone, even if its first cloud save is still running.
+  if (project.kind === 'file') {
+    local.active.value = false
+    openPreparedFile(project.file, hasProject.value || hasPendingImages.value)
+    return
+  }
+  if (isCloudDraft.value || hasProject.value) {
+    local.active.value =
+      hasPendingHandoff.value && !isCloudDraft.value && localStatus.value === 'idle'
+  }
+  applyTemplate(project.id, project.inputMethod)
+}
+
 async function handleFanzineFileChange(event: Event) {
   const input = event.target as HTMLInputElement
   const file = input.files?.[0]
@@ -827,16 +905,21 @@ function handleShellDragLeave(event: DragEvent) {
   markDragLeave()
 }
 
+// Capture project files before the canvas and page tiles handle individual images.
+function handleProjectDrop(event: DragEvent) {
+  const file = Array.from(event.dataTransfer?.files ?? []).find(isFanzineFile)
+  if (!file) return
+  event.preventDefault()
+  event.stopPropagation()
+  resetDrag()
+  void openFanzineFile(file, 'drag_drop')
+}
+
 function handleShellDrop(event: DragEvent) {
   if (!isFileDrag(event)) return
   event.preventDefault()
   resetDrag()
   const files = Array.from(event.dataTransfer?.files ?? [])
-  const fanzineFile = extractFanzineFile(files)
-  if (fanzineFile) {
-    void openFanzineFile(fanzineFile, 'drag_drop')
-    return
-  }
   void processImageFiles(files, { inputMethod: 'drag_drop', dropTarget: 'shell' })
 }
 
@@ -876,16 +959,14 @@ function startNewFanzine() {
     return
   }
 
-  if ((!tabOnly.value && !local.active.value) || !hasDraft.value) return
+  if ((!tabOnly.value && !local.active.value) || !hasProject.value) return
   const previousElementCount = elementCount.value
   const snapshot = captureSnapshot()
   const { previewGuides } = state.value
   const release = retainSnapshotObjectUrls(snapshot)
-  clearActiveReplaceUndo()
   resetZine()
   discarded.value = { snapshot, previewGuides, release }
   introDismissed.value = false
-  forgetLayouts()
   trackZineEvent('zine_reset_confirmed', {
     previous_element_count: previousElementCount,
     element_count: elementCount.value,
@@ -893,7 +974,7 @@ function startNewFanzine() {
 }
 
 function handleKeydown(event: KeyboardEvent) {
-  if (privateTabLocked.value) return
+  if (privateTabLocked.value || isImportingFile.value) return
   if (isLeaving.value || isStartingHandoff.value || event.defaultPrevented || event.isComposing)
     return
   const target = event.target as HTMLElement | null
@@ -957,16 +1038,6 @@ function handleKeydown(event: KeyboardEvent) {
   }
 }
 
-watch(pendingTemplateId, (templateId) => {
-  if (templateId === null) return
-  mobileToolsOpen.value = false
-})
-
-watch(pendingImport, (nextImport) => {
-  if (nextImport === null) return
-  mobileToolsOpen.value = false
-})
-
 watch(isTemplatesModalOpen, (isOpen) => {
   if (!isOpen) return
   mobileToolsOpen.value = false
@@ -997,7 +1068,8 @@ watch(
   }
 )
 
-// A confirmed replacement must detach any in-flight cloud creation or handoff for the old document.
+// The store advances the generation before installing independent pages. Detach synchronously
+// so save watchers and late responses cannot use the old destination.
 watch(
   documentGeneration,
   () => {
@@ -1007,17 +1079,16 @@ watch(
     if (!ready.value || disposed) return
     shareAfterSave = false
     confirmPrivateSave.value = false
+    resetView()
+    forgetLayouts()
+    isRenaming.value = false
     if (isCloudDraft.value) {
       detachCloudDraft()
+      emit('detach')
       return
     }
-    const wasHandoff = hasPendingHandoff.value
     discardPendingHandoff()
     resetCloudContext()
-    if (wasHandoff && localStatus.value === 'idle') {
-      local.active.value = true
-      local.save()
-    }
   },
   { flush: 'sync' }
 )
@@ -1084,8 +1155,7 @@ onMounted(async () => {
     // in flight or awaiting a cloud retry, never replaces the account's own local draft.
     await nextTick()
     if (disposed) return
-    tabOnly.value = handoff?.kind === 'cancelled'
-    local.active.value = !tabOnly.value && !hasPendingHandoff.value
+    local.active.value = handoff?.kind !== 'cancelled' && !hasPendingHandoff.value
     if (handoff?.kind === 'remix') {
       origin = handoff.intent === 'remix' ? 'remix' : 'local'
       local.save()
@@ -1172,9 +1242,7 @@ onBeforeUnmount(() => {
   window.removeEventListener('dragover', preventDefaultFileDragOver)
   window.removeEventListener('drop', preventDefaultFileDrop)
   document.removeEventListener('visibilitychange', handleVisibilityChange)
-  cancelPendingTemplate()
-  cancelPendingImport()
-  clearActiveReplaceUndo()
+  cancelProjectSwitch()
   resetDrag()
   discardPendingHandoff()
   resetSession()
@@ -1191,6 +1259,7 @@ onBeforeUnmount(() => {
     @dragenter="handleShellDragEnter"
     @dragover="handleShellDragOver"
     @dragleave="handleShellDragLeave"
+    @drop.capture="handleProjectDrop"
     @drop="handleShellDrop"
   >
     <input
@@ -1288,7 +1357,7 @@ onBeforeUnmount(() => {
               :aria-label="mobileSaveLabel"
               :title="mobileSaveLabel"
               :aria-busy="mobileSaveBusy"
-              :disabled="mobileSaveBusy || isImportingFile || (!isCloudDraft && !hasDraft)"
+              :disabled="mobileSaveBusy || isImportingFile || (!isCloudDraft && !hasProject)"
               @click="currentUser ? handleCloudSaveButton() : exportFanzine('topbar_menu')"
             >
               <Icon
@@ -1491,7 +1560,7 @@ onBeforeUnmount(() => {
     <CloudSaveStatus
       :cloud="cloudStatusLabel"
       :local="
-        tabOnly && hasDraft
+        tabOnly && hasProject
           ? 'tab'
           : local.active.value && localStatus !== 'idle'
             ? localStatus
@@ -1600,6 +1669,7 @@ onBeforeUnmount(() => {
 
         <div class="stage">
           <PageCanvas
+            :key="documentGeneration"
             ref="pageCanvasRef"
             :spread="isDesktopLayout && showsSpread"
             :compact="!isDesktopLayout"
@@ -1801,7 +1871,7 @@ onBeforeUnmount(() => {
       @back-to-editor="backToDesign"
     />
 
-    <TemplatesModal v-model:open="isTemplatesModalOpen" />
+    <TemplatesModal v-model:open="isTemplatesModalOpen" @select="requestTemplate" />
 
     <ReplaceConfirmModal
       :open="confirmPrivateSave"
@@ -1878,35 +1948,20 @@ onBeforeUnmount(() => {
     />
 
     <ReplaceConfirmModal
-      :open="pendingTemplateId !== null"
-      :badge="t('editor.starters.confirmBadge')"
-      :title="t('editor.starters.confirmTitle', { template: pendingTemplateName })"
-      :body="t('editor.starters.confirmBody', { template: pendingTemplateName })"
-      :cancel-label="t('editor.starters.confirmCancel')"
-      :confirm-label="t('editor.starters.confirmReplace')"
-      :backup="hasUnsavedChanges ? downloadDraftBackup : undefined"
-      :download-state="downloadState"
-      :destructive="hasUnsavedChanges"
-      :busy="isExportingFile"
-      @cancel="cancelPendingTemplate"
-      @confirm="confirmPendingTemplate"
-    />
-
-    <ReplaceConfirmModal
-      :open="pendingImport !== null"
-      :badge="t('editor.file.confirmBadge')"
-      :title="t('editor.file.confirmTitle', { name: pendingImportName })"
-      :body="t('editor.file.confirmBody', { name: pendingImportName })"
+      :open="Boolean(pendingProject)"
+      :badge="t(discardingChanges ? 'editor.file.leave.badge' : 'editor.file.confirmBadge')"
+      :title="projectTitle"
+      :body="t(pendingFile ? 'editor.file.confirmBody' : 'editor.starters.confirmBody')"
       :cancel-label="t('editor.file.confirmCancel')"
-      :confirm-label="t('editor.file.confirmReplace')"
-      :preview-url="pendingImport?.previewUrl"
-      :preview-alt="pendingImportName"
+      :confirm-label="projectAction"
+      :preview-url="pendingFile?.previewUrl"
+      :preview-alt="pendingFile?.displayName"
       :backup="hasUnsavedChanges ? downloadDraftBackup : undefined"
       :download-state="downloadState"
-      :destructive="hasUnsavedChanges"
-      :busy="isImportingFile || isExportingFile"
-      @cancel="cancelPendingImport"
-      @confirm="confirmPendingImport"
+      :destructive="discardingChanges"
+      :busy="isImportingFile || isExportingFile || isLeaving"
+      @cancel="cancelProjectSwitch"
+      @confirm="pendingProject && openProject(pendingProject)"
     />
   </div>
 </template>

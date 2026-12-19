@@ -40,7 +40,6 @@ import {
   type ZineElement,
 } from '~/types/zine'
 import { useZineStore } from '~/composables/use_zine_store'
-import { useFanzineFile } from '~/composables/use_fanzine_file'
 import { useZineImageImport } from '~/composables/use_zine_image_import'
 import { useZineDragState } from '~/composables/use_zine_drag_state'
 import { useZineEditorView } from '~/composables/use_zine_editor_view'
@@ -153,7 +152,6 @@ const {
   deleteElement,
 } = useZineStore()
 
-const { openFanzineFile, extractFanzineFile } = useFanzineFile()
 const { processImageFiles, applyImageFileToShape } = useZineImageImport()
 const { isDragActive, shapeDropTargetId, isShapeImageDrag, resetDrag } = useZineDragState()
 const { isEditingText, facingPageId } = useZineEditorView()
@@ -733,13 +731,6 @@ function handleCanvasDrop(event: DragEvent) {
   event.stopPropagation()
 
   const files = Array.from(event.dataTransfer?.files ?? [])
-  const fanzineFile = extractFanzineFile(files)
-  if (fanzineFile) {
-    resetDrag()
-    void openFanzineFile(fanzineFile, 'drag_drop')
-    return
-  }
-
   const point = files.length === 1 ? pagePointFromDragEvent(event) : null
   const targetShape = point
     ? findFillableShapeAtPoint(currentPageElements.value, point.x, point.y)
