@@ -96,7 +96,7 @@ const zineState = ref<ZineState>(createInitialZineState())
 const documentGeneration = ref(0)
 const pendingImages = shallowReactive(new Set<Promise<unknown>>())
 const hasPendingImages = computed(() => pendingImages.size > 0)
-const shapeFillVersions = new Map<string, number>()
+const shapeFills = new Map<string, Promise<unknown>>()
 const sessionResetCallbacks = new Set<() => void>()
 const imageSrcRewriteCallbacks = new Set<(transform: (src: string) => string) => void>()
 
@@ -109,12 +109,6 @@ export function registerImageSrcRewrite(callback: (transform: (src: string) => s
   return () => {
     imageSrcRewriteCallbacks.delete(callback)
   }
-}
-
-function bumpShapeFillVersion(id: string) {
-  const next = (shapeFillVersions.get(id) ?? 0) + 1
-  shapeFillVersions.set(id, next)
-  return next
 }
 
 // A deleted image can still be needed by a toolbar undo or redo. Defer only
@@ -251,6 +245,10 @@ export function useZineStore() {
       !state.value.exportGuides ||
       !state.value.exportSafeMargins
   )
+
+  // A loaded document has a creation date even after its last page is cleared.
+  // Keep the project and its Undo history protected until the creator leaves.
+  const hasProject = computed(() => hasDraft.value || Boolean(state.value.documentMeta?.createdAt))
 
   function pageHasContent(pageId: PageId) {
     if (!isDefaultPageStyle(state.value.pageStyles[pageId])) return true
@@ -449,10 +447,12 @@ export function useZineStore() {
     const existing = state.value.elements[id]
     if (!existing || !isFillableShapeElement(existing)) return { ok: false, reason: 'not-found' }
 
-    const version = bumpShapeFillVersion(id)
+    // A reopened file can reuse the shape ID. Only this exact read may fill it.
+    const reading = prepareImageFile(file)
+    shapeFills.set(id, reading)
     try {
-      const { src, image } = await prepareImageFile(file)
-      if (shapeFillVersions.get(id) !== version) {
+      const { src, image } = await reading
+      if (shapeFills.get(id) !== reading) {
         revokeObjectUrl(src)
         return { ok: false, reason: 'superseded' }
       }
@@ -482,15 +482,17 @@ export function useZineStore() {
     } catch {
       return {
         ok: false,
-        reason: shapeFillVersions.get(id) !== version ? 'superseded' : 'load-error',
+        reason: shapeFills.get(id) !== reading ? 'superseded' : 'load-error',
       }
+    } finally {
+      if (shapeFills.get(id) === reading) shapeFills.delete(id)
     }
   }
 
   function setShapeColorFill(id: string, fill: string) {
     const current = state.value.elements[id]
     if (!current || !isFillableShapeElement(current)) return
-    bumpShapeFillVersion(id)
+    shapeFills.delete(id)
     const previousSrc = current.fillImage?.src ?? null
     state.value.elements[id] = { ...current, fill, fillImage: undefined }
     releaseUnusedImageSrc(previousSrc, id)
@@ -499,7 +501,7 @@ export function useZineStore() {
   function clearShapeImageFill(id: string) {
     const current = state.value.elements[id]
     if (!current || !isFillableShapeElement(current) || !current.fillImage) return
-    bumpShapeFillVersion(id)
+    shapeFills.delete(id)
     const previousSrc = current.fillImage.src
     const restoreBorder = !hasPaint(current.stroke)
     state.value.elements[id] = {
@@ -541,7 +543,7 @@ export function useZineStore() {
   function deleteElement(id: string) {
     const current = state.value.elements[id]
     if (!current) return
-    shapeFillVersions.delete(id)
+    shapeFills.delete(id)
     const imageSrc = getElementImageSrc(current)
     delete state.value.elements[id]
     state.value.pageElementIds[current.pageId] = state.value.pageElementIds[current.pageId].filter(
@@ -585,9 +587,10 @@ export function useZineStore() {
     documentMeta: cloneDocumentMeta(state.value.documentMeta),
   })
 
-  function clearCurrentImages() {
+  function leaveDocument() {
+    documentGeneration.value += 1
     pendingImages.clear()
-    shapeFillVersions.clear()
+    shapeFills.clear()
     Object.values(state.value.elements).forEach(revokeIfObjectUrl)
     clearCachedHtmlImages()
   }
@@ -602,8 +605,7 @@ export function useZineStore() {
   }
 
   function loadDocument(document: HydratedZineDocument) {
-    documentGeneration.value += 1
-    clearCurrentImages()
+    leaveDocument()
     Object.assign(state.value, {
       previewGuides: true,
       elements: cloneElements(document.elements),
@@ -635,8 +637,7 @@ export function useZineStore() {
       ...(pageStyles?.[pageId] ?? DEFAULT_PAGE_STYLE),
     }))
 
-    documentGeneration.value += 1
-    clearCurrentImages()
+    leaveDocument()
     Object.assign(state.value, {
       previewGuides: true,
       exportGuides: true,
@@ -653,7 +654,7 @@ export function useZineStore() {
 
   function restoreSnapshot(snapshot: ZineSnapshot) {
     pendingImages.clear()
-    shapeFillVersions.clear()
+    shapeFills.clear()
     const keptSrcs = collectImageSrcs(snapshot.elements)
     for (const src of keptSrcs) {
       const retained = retainedUrls.get(src)
@@ -685,8 +686,7 @@ export function useZineStore() {
   }
 
   function resetZine() {
-    documentGeneration.value += 1
-    clearCurrentImages()
+    leaveDocument()
     state.value = createInitialZineState()
   }
 
@@ -704,6 +704,7 @@ export function useZineStore() {
     elementCount,
     hasContent,
     hasDraft,
+    hasProject,
     hasPendingImages,
     pageHasContent,
     selectPage,

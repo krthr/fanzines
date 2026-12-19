@@ -49,6 +49,7 @@ export async function loseNextCreationResponse(page: Page) {
 export async function openFileOverBrowserDraft(page: Page) {
   const title = page.getByLabel('Fanzine title', { exact: true })
   await title.fill('First project')
+  await page.assertText(page.getByTestId('local-save-status'), 'Saved in this browser')
   await page.getByTestId('fanzine-file-input').setInputFiles({
     name: 'other.fanzine',
     mimeType: 'application/vnd.fanzines+zip',

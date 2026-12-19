@@ -94,6 +94,7 @@ const {
   documentGeneration,
   hasContent,
   hasDraft,
+  hasProject,
   hasPendingImages,
   currentPageElements,
   elementCount,
@@ -202,7 +203,9 @@ const fanzineFileInput = ref<HTMLInputElement | null>(null)
 const pageCanvasRef = ref<InstanceType<typeof PageCanvas> | null>(null)
 const local = useLocalDraft(() => pageCanvasRef.value?.pendingTextEdit)
 const { status: localStatus } = local
-const tabOnly = ref(Boolean(props.offlineStart))
+const tabOnly = computed(
+  () => !isCloudDraft.value && !local.active.value && !hasPendingHandoff.value
+)
 const ready = ref(false)
 const confirmNew = ref(false)
 const downloadRevision = ref<number>()
@@ -423,7 +426,7 @@ const fileMenuItems = computed<DropdownItem[]>(() => {
   if (
     isCloudDraft.value
       ? !cloudRecovery.value
-      : (tabOnly.value || local.active.value) && hasDraft.value
+      : (tabOnly.value || local.active.value) && hasProject.value
   ) {
     items.push({
       label: t('zines.actions.newFanzine'),
@@ -452,7 +455,7 @@ const hasUnsavedChanges = computed(
     pendingTitle.value !== undefined ||
     local.hasUnsavedLocalChanges.value ||
     hasUnsavedCloudChanges.value ||
-    (ready.value && !isCloudDraft.value && hasDraft.value)
+    (ready.value && !isCloudDraft.value && hasProject.value)
 )
 
 const hasBrowserCopy = computed(
@@ -732,7 +735,7 @@ function requestProject(project: IncomingProject) {
   mobileToolsOpen.value = false
   if (
     isCloudDraft.value ||
-    hasDraft.value ||
+    hasProject.value ||
     hasPendingImages.value ||
     hasUnsavedCloudChanges.value ||
     pendingTitle.value !== undefined
@@ -753,15 +756,16 @@ function openProject(project: IncomingProject) {
   pendingProject.value = undefined
   // Direct opens never write to the browser draft. A starter must also leave
   // an existing draft alone, even if its first cloud save is still running.
-  if (project.kind === 'file' || isCloudDraft.value || (local.active.value && hasDraft.value)) {
-    tabOnly.value = true
+  if (project.kind === 'file') {
     local.active.value = false
-  }
-  if (project.kind === 'template') {
-    applyTemplate(project.id, project.inputMethod)
+    openPreparedFile(project.file, hasProject.value || hasPendingImages.value)
     return
   }
-  openPreparedFile(project.file, hasDraft.value || hasPendingImages.value)
+  if (isCloudDraft.value || hasProject.value) {
+    local.active.value =
+      hasPendingHandoff.value && !isCloudDraft.value && localStatus.value === 'idle'
+  }
+  applyTemplate(project.id, project.inputMethod)
 }
 
 async function handleFanzineFileChange(event: Event) {
@@ -939,7 +943,7 @@ function startNewFanzine() {
     return
   }
 
-  if ((!tabOnly.value && !local.active.value) || !hasDraft.value) return
+  if ((!tabOnly.value && !local.active.value) || !hasProject.value) return
   const previousElementCount = elementCount.value
   const snapshot = captureSnapshot()
   const { previewGuides } = state.value
@@ -947,7 +951,6 @@ function startNewFanzine() {
   resetZine()
   discarded.value = { snapshot, previewGuides, release }
   introDismissed.value = false
-  forgetLayouts()
   trackZineEvent('zine_reset_confirmed', {
     previous_element_count: previousElementCount,
     element_count: elementCount.value,
@@ -1066,13 +1069,9 @@ watch(
       emit('detach')
       return
     }
-    const wasHandoff = hasPendingHandoff.value
     discardPendingHandoff()
     resetCloudContext()
     if (!tabOnly.value && !currentUser.value) void clearPendingCloudDraft()
-    if (wasHandoff && !tabOnly.value && localStatus.value === 'idle') {
-      local.active.value = true
-    }
   },
   { flush: 'sync' }
 )
@@ -1338,7 +1337,7 @@ onBeforeUnmount(() => {
               :aria-label="mobileSaveLabel"
               :title="mobileSaveLabel"
               :aria-busy="mobileSaveBusy"
-              :disabled="mobileSaveBusy || isImportingFile || (!isCloudDraft && !hasDraft)"
+              :disabled="mobileSaveBusy || isImportingFile || (!isCloudDraft && !hasProject)"
               @click="currentUser ? handleCloudSaveButton() : exportFanzine('topbar_menu')"
             >
               <Icon
@@ -1541,7 +1540,7 @@ onBeforeUnmount(() => {
     <CloudSaveStatus
       :cloud="cloudStatusLabel"
       :local="
-        tabOnly && !isCloudDraft && hasDraft
+        tabOnly && hasProject
           ? 'tab'
           : local.active.value && localStatus !== 'idle'
             ? localStatus
