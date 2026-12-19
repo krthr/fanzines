@@ -24,7 +24,7 @@ import { privateTabLocked, verifyPrivateTab } from '~/utils/draft_session'
 import { buildJsonHeaders } from '~/utils/http'
 import {
   clearPendingCloudDraft,
-  loadPendingCloudDraft,
+  loadHandoffAndClaimRemix,
   savePendingCloudDraft,
   updatePendingCloudDraft,
   type PendingCloudDraftFailure,
@@ -889,8 +889,12 @@ export function useCloudZine() {
       return remix ? openRemix(remix) : { kind: 'remixFailed' }
     }
 
-    const pending = await loadPendingCloudDraft(options.userId).catch(() => null)
+    const pending = await loadHandoffAndClaimRemix(options.userId).catch(() => null)
     if (!pending || contextVersion !== cloudContextVersion) return null
+
+    // A previous reader could pack a private preview without recording the owner.
+    // Only the reader can check access again after an account change.
+    if (pending.intent === 'owner_remix' && !pending.userId) return { kind: 'remixFailed' }
 
     // The old fixed key has no originating tab or account. Never auto-upload it.
     if (pending.legacy) {

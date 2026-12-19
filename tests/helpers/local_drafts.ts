@@ -17,10 +17,8 @@ export async function abortLocalWrites(browserContext: BrowserContext, writes: '
 export async function seedLegacyHandoff(
   page: Page,
   record: {
-    intent: 'remix' | 'owner_remix' | 'save'
+    intent: 'remix' | 'owner_remix'
     bytes: number[]
-    userId?: number
-    status?: 'pending' | 'failed'
   }
 ) {
   await page.evaluate(`new Promise((resolve, reject) => {

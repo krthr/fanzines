@@ -1062,6 +1062,7 @@ watch(
     // Even an empty imported file starts a different undo history.
     forgetDiscardedDraft()
     if (!ready.value || disposed) return
+    if (remixNotice) toast.remove(remixNotice)
     resetView()
     forgetLayouts()
     isRenaming.value = false
@@ -1098,10 +1099,21 @@ function handleVisibilityChange() {
   }
 }
 
+function showRemixRecovery() {
+  remixNotice = toast.add({
+    color: 'error',
+    title: t('reader.remixUnavailable'),
+    description: t('reader.remixRecovery'),
+    duration: 0,
+    actions: [{ label: t('editor.file.open'), onClick: () => openFanzinePicker() }],
+  }).id
+}
+
 onMounted(async () => {
   resetView()
   const query = new URLSearchParams(window.location.search)
   const requestedTemplate = resolveStarterTemplateId(query.get('template'))
+  const requestedRemix = query.get('source') === 'remix'
   let origin = props.initialZine ? 'cloud' : 'blank'
   if (props.initialZine) {
     forgetLayouts()
@@ -1110,6 +1122,7 @@ onMounted(async () => {
     // A prepared launch owns only this tab, even after reconnect. Leave both
     // the browser draft and any unfinished sign-in handoff untouched.
     resetSession()
+    if (requestedRemix) showRemixRecovery()
   } else {
     resetSession()
     await local.recover()
@@ -1120,7 +1133,7 @@ onMounted(async () => {
       action || requestedTemplate || query.get('source') === 'pwa-file'
         ? null
         : await consumePendingHandoff({
-            remix: query.get('source') === 'remix',
+            remix: requestedRemix,
             editorSignIn: Boolean(currentUser.value && page.flash?.editorSignIn),
             userId: currentUser.value?.id,
           })
@@ -1134,14 +1147,9 @@ onMounted(async () => {
       !failedSave.value &&
       !hasPendingHandoff.value &&
       handoff?.kind !== 'remix'
+    if (!local.active.value) local.releaseRecoveredImages()
     if (handoff?.kind === 'remixFailed') {
-      remixNotice = toast.add({
-        color: 'error',
-        title: t('reader.remixUnavailable'),
-        description: t('reader.remixRecovery'),
-        duration: 0,
-        actions: [{ label: t('editor.file.open'), onClick: () => openFanzinePicker() }],
-      }).id
+      showRemixRecovery()
     } else if (handoff?.kind === 'remix') {
       origin = handoff.intent === 'remix' ? 'remix' : 'local'
       if (handoff.intent === 'remix') trackZineEvent('zine_remix_completed')
@@ -1161,7 +1169,7 @@ onMounted(async () => {
     if (action === 'new' && hasDraft.value) confirmNew.value = true
     if (action === 'new' && !hasDraft.value && !currentUser.value && localStatus.value === 'idle')
       void clearPendingCloudDraft()
-    if (action || origin === 'reader' || query.get('source') === 'remix')
+    if (action || origin === 'reader' || requestedRemix)
       window.history.replaceState(window.history.state, '', window.location.pathname)
   }
   if (!props.initialZine && requestedTemplate && requestTemplate(requestedTemplate, 'url_param')) {

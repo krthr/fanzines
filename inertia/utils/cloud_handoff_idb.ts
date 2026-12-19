@@ -47,7 +47,7 @@ export async function savePendingCloudDraft(
   })
 }
 
-export async function loadPendingCloudDraft(userId?: number): Promise<PendingCloudDraft | null> {
+export async function loadHandoffAndClaimRemix(userId?: number): Promise<PendingCloudDraft | null> {
   const key = sessionStorage.getItem(DB_NAME) ?? 'pending'
   return draftTransaction(DB_NAME, 'readwrite', (store) => {
     let pending: PendingCloudDraft | null = null
@@ -67,7 +67,6 @@ export async function loadPendingCloudDraft(userId?: number): Promise<PendingClo
       const isLegacy = key === 'pending'
       if (value.intent === 'remix' || value.intent === 'owner_remix') {
         if (value.userId !== undefined && value.userId !== userId) return
-        if (value.intent === 'owner_remix' && !userId) return
         // Claim tab-keyed Remixes in the same transaction as the read. The
         // older fixed key still follows the download-only recovery path.
         if (!isLegacy) {

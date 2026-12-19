@@ -7,7 +7,7 @@ import { setupImageDraft } from '#tests/helpers/r2_images'
 import { chromium } from 'playwright'
 import { test } from '@japa/runner'
 import testUtils from '@adonisjs/core/services/test_utils'
-import { createDraftZineForUser } from '#tests/helpers/zine_fixtures'
+import { createDraftZineForUser, setupPublishedZine } from '#tests/helpers/zine_fixtures'
 import { UserFactory } from '#database/factories/user_factory'
 import {
   createMinimalFanzineArchiveBytes,
@@ -363,6 +363,29 @@ test.group('Fanzines PWA and offline support', (group) => {
         { exact: true }
       )
     )
+  })
+
+  test('keeps a permitted Remix downloadable when the editor cannot be reached', async (ctx) => {
+    const { publication } = await setupPublishedZine({ allowDownloadFanzine: true })
+    await prepareEnglishEditor(ctx)
+    const reader = ctx.route('published_zines.show', { publicId: publication.publicId })
+    const page = await ctx.visit(reader)
+    await page.assertVisible(page.getByTestId('reader-page-front-cover'))
+    await disconnectEditor(ctx)
+    await page.getByRole('button', { name: 'Remix', exact: true }).click()
+    const alert = page.getByRole('alert')
+    await page.assertVisible(alert.getByRole('button', { name: 'Download .fanzine', exact: true }))
+    await page.assertPath(reader)
+  })
+
+  test('an offline reload during Remix offers to open a downloaded file', async (ctx) => {
+    await prepareEnglishEditor(ctx)
+    await disconnectEditor(ctx)
+    const page = await ctx.visit(
+      ctx.route('localized.editor', { locale: 'en' }, { qs: { source: 'remix' } })
+    )
+    const recovery = page.getByRole('alert').filter({ hasText: 'Remix' })
+    await page.assertVisible(recovery.getByRole('button', { name: 'Open .fanzine…', exact: true }))
   })
 
   test('launches an offline starter link from an open signed-in page as a guest', async (ctx) => {

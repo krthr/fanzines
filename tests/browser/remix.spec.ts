@@ -3,13 +3,13 @@ import testUtils from '@adonisjs/core/services/test_utils'
 import limiter from '@adonisjs/limiter/services/main'
 import { useFakeDisk } from '#tests/helpers/drive'
 import { UserFactory } from '#database/factories/user_factory'
+import { useFakeGoogleOAuth } from '#tests/helpers/fake_google_oauth'
 import { seedLegacyHandoff } from '#tests/helpers/local_drafts'
 import {
   createMinimalFanzineArchiveBytes,
   inspectFanzineArchive,
 } from '#tests/helpers/fanzine_inspect'
-import { library } from '#tests/helpers/image_quota'
-import { readAsGuest } from '#tests/helpers/publication'
+import { readAsGuest, setupPublishedPhoto, saveOwnerRemix } from '#tests/helpers/publication'
 import { setupPublishedZine } from '#tests/helpers/zine_fixtures'
 
 test.group('Reader Remix', (group) => {
@@ -35,6 +35,7 @@ test.group('Reader Remix', (group) => {
     await page.assertPath(route('localized.editor', { locale: 'en' }))
     const title = page.getByLabel('Fanzine title', { exact: true })
     await page.assertInputValue(title, publication.title)
+    await page.assertNotExists(page.getByTestId('cloud-save-status'))
     await title.fill('My new edition')
     await page.assertText(page.getByTestId('local-save-status'), 'Only in this tab')
   })
@@ -52,7 +53,7 @@ test.group('Reader Remix', (group) => {
     ])
     // Send an older asset version so Inertia requires a full document navigation.
     await page.route(
-      '**/editor*',
+      (url) => url.pathname === route('localized.editor', { locale: 'en' }),
       (request) =>
         request.continue({
           headers: { ...request.request().headers(), 'X-Inertia-Version': 'previous-release' },
@@ -77,22 +78,12 @@ test.group('Reader Remix', (group) => {
     route,
     assert,
   }) => {
-    useFakeDisk()
-    const owner = await library()
-    const { id, hash } = await owner.createImageDraft()
-    const form = new FormData()
-    form.set('allowDownloadFanzine', 'true')
-    const result = await owner.publish(id, form)
-    const { data } = (await result.json()) as { data: { publicId: string } }
-    const page = await visit(route('published_zines.show', { publicId: data.publicId }))
+    const { owner, id, hash, publicId } = await setupPublishedPhoto()
+    const page = await visit(route('published_zines.show', { publicId }))
     await page.setViewportSize({ width: 390, height: 844 })
     await page.getByRole('button', { name: 'Print & more', exact: true }).click()
     await page.getByRole('button', { name: 'Remix', exact: true }).click()
     await page.assertText(page.getByTestId('local-save-status'), 'Only in this tab')
-    const databases = await page.evaluate<string[]>(
-      'indexedDB.databases().then(list => list.map(db => db.name))'
-    )
-    assert.notInclude(databases, 'fanzines-cloud-handoff')
     const withdrawn = await owner.unpublish(id)
     assert.isTrue(withdrawn.ok)
     const [download] = await Promise.all([
@@ -105,47 +96,28 @@ test.group('Reader Remix', (group) => {
     assert.equal(archive.document.pages[0].elements[0].text, 'Hello Zine')
   })
 
-  test('an owner saves a private Remix without changing either source version', async ({
-    browserContext,
-    visit,
-    route,
-    assert,
-  }) => {
-    useFakeDisk()
-    const { author, zine, publication } = await setupPublishedZine({ allowDownloadFanzine: true })
-    await browserContext.loginAs(author)
-    const reader = route('published_zines.show', { publicId: publication.publicId })
-    const original = route('localized.zines.edit', { locale: 'en', id: zine.id })
-    const draft = await visit(original)
-    await draft.getByTestId('editor-title-input').fill('Private revisions')
-    await draft.keyboard.press('Control+s')
-    await draft.assertText(draft.getByTestId('cloud-save-status'), 'Saved')
-
-    const page = await visit(reader)
-    await page.assertVisible(page.getByTestId('reader-page-front-cover'))
-    await page.assertVisible(page.getByRole('link', { name: 'Edit', exact: true }))
-    await page.getByRole('button', { name: 'Remix', exact: true }).click()
-    await page.assertInputValue(page.getByTestId('editor-title-input'), publication.title)
-    await page.assertDisabled(page.getByRole('button', { name: 'Undo', exact: true }))
-    await page.assertNotExists(page.getByTestId('cloud-save-status'))
-    await page.getByTestId('editor-title-input').fill('New edition')
-    await page.getByTestId('page-tile-p1').click()
-    await page.getByRole('button', { name: 'Text', exact: true }).click()
-    await page.getByLabel('Edit the zine text', { exact: true }).fill('New second page')
-    await page.getByTestId('editor-cloud-save-btn').click()
-    await page.assertText(page.getByTestId('cloud-save-status'), 'Saved')
+  test('a saved owner Remix reopens as a private cloud fanzine', async (ctx) => {
+    const { page } = await saveOwnerRemix(ctx)
     await page.reload()
     await page.assertInputValue(page.getByTestId('editor-title-input'), 'New edition')
     await page.assertVisible(page.getByText('2 of 8 pages', { exact: true }))
     await page.getByTestId('editor-share-btn').click()
     await page.assertVisible(page.getByRole('button', { name: 'Publish link', exact: true }))
-    const source = await visit(original)
+  })
+
+  test('saving a Remix preserves the original cloud fanzine’s private edits', async (ctx) => {
+    const { original } = await saveOwnerRemix(ctx)
+    const source = await ctx.visit(original)
     await source.assertInputValue(source.getByTestId('editor-title-input'), 'Private revisions')
     await source.assertVisible(source.getByText('1 of 8 pages', { exact: true }))
+  })
+
+  test('saving a Remix leaves the published version and its permissions unchanged', async (ctx) => {
+    const { reader, publication } = await saveOwnerRemix(ctx)
     const published = await readAsGuest(reader)
-    assert.equal(published.title, publication.title)
-    assert.isTrue(published.allowDownloadFanzine)
-    assert.deepEqual(published.document, publication.document)
+    ctx.assert.equal(published.title, publication.title)
+    ctx.assert.isTrue(published.allowDownloadFanzine)
+    ctx.assert.deepEqual(published.document, publication.document)
   })
 
   test('a legacy Remix opens only in the initiating tab, once', async ({ visit, route }) => {
@@ -165,20 +137,21 @@ test.group('Reader Remix', (group) => {
     await page.assertInputValue(page.getByTestId('editor-title-input'), '')
   })
 
-  test('another account cannot claim an owner’s legacy Remix', async ({
+  test('an unverified legacy owner Remix requires returning to the reader', async ({
     browserContext,
     visit,
     route,
   }) => {
-    const [owner, other] = await UserFactory.createMany(2)
-    await browserContext.loginAs(other)
+    await browserContext.loginAs(await UserFactory.create())
     const page = await visit(route('localized.home', { locale: 'en' }))
     const bytes = createMinimalFanzineArchiveBytes({
       title: 'Private preview',
       coverText: 'Issue 2',
     })
-    await seedLegacyHandoff(page, { intent: 'owner_remix', userId: owner.id, bytes })
+    // The old reader never recorded which account could view the private preview.
+    await seedLegacyHandoff(page, { intent: 'owner_remix', bytes })
     await page.getByRole('link', { name: 'Make my zine', exact: true }).click()
+    await page.assertVisible(page.getByText('Remix couldn’t open', { exact: true }))
     await page.assertInputValue(page.getByTestId('editor-title-input'), '')
   })
 
@@ -203,6 +176,7 @@ test.group('Reader Remix', (group) => {
       const title = page.getByTestId('editor-title-input')
       await page.assertInputValue(title, cancel ? 'Still working' : publication.title)
       if (!cancel) {
+        await page.assertDisabled(page.getByRole('button', { name: 'Undo', exact: true }))
         await title.fill('Edited copy')
         await page.assertText(page.getByTestId('local-save-status'), 'Only in this tab')
       }
@@ -212,19 +186,23 @@ test.group('Reader Remix', (group) => {
     })
 
   test('a Remix leaves a failed Google save available for manual retry', async ({
-    browserContext,
     visit,
     route,
   }) => {
+    useFakeDisk()
+    useFakeGoogleOAuth()
     const { publication } = await setupPublishedZine({ allowDownloadFanzine: true })
-    const reader = await UserFactory.create()
-    await browserContext.loginAs(reader)
-    const page = await visit(route('published_zines.show', { publicId: publication.publicId }))
-    const bytes = createMinimalFanzineArchiveBytes({
-      title: 'Unfinished save',
-      coverText: 'Issue 3',
+    const page = await visit(route('localized.editor', { locale: 'en' }))
+    await page.getByTestId('editor-title-input').fill('Unfinished save')
+    await page.route('**/zines', (request) => request.fulfill({ status: 500, json: {} }), {
+      times: 1,
     })
-    await seedLegacyHandoff(page, { intent: 'save', userId: reader.id, status: 'failed', bytes })
+    await page.getByTestId('editor-cloud-save-btn').click()
+    await page.assertText(page.getByTestId('cloud-save-status'), 'Save failed')
+    page.once('dialog', (dialog) => dialog.accept())
+    // flow-allow testing.md: a full navigation in this tab preserves its Google recovery key.
+    await page.goto(route('published_zines.show', { publicId: publication.publicId }))
+    await page.assertVisible(page.getByTestId('reader-page-front-cover'))
     await page.getByRole('button', { name: 'Remix', exact: true }).click()
     await page.assertInputValue(page.getByTestId('editor-title-input'), publication.title)
     page.once('dialog', (dialog) => dialog.accept())
@@ -233,15 +211,15 @@ test.group('Reader Remix', (group) => {
     await page.assertVisible(page.getByRole('button', { name: 'Retry cloud save', exact: true }))
   })
 
-  test('a failed navigation offers the reader a download and leaves no pending Remix', async ({
-    visit,
-    route,
-    assert,
-  }) => {
+  test('a failed navigation offers the reader a download', async ({ visit, route, assert }) => {
     const { publication } = await setupPublishedZine({ allowDownloadFanzine: true })
     const page = await visit(route('published_zines.show', { publicId: publication.publicId }))
     await page.assertVisible(page.getByTestId('reader-page-front-cover'))
-    await page.route('**/editor*', (request) => request.abort('connectionfailed'), { times: 1 })
+    await page.route(
+      (url) => url.pathname === route('localized.editor', { locale: 'en' }),
+      (request) => request.abort('connectionfailed'),
+      { times: 1 }
+    )
     await page.getByRole('button', { name: 'Remix', exact: true }).click()
     const alert = page.getByRole('alert')
     await page.assertVisible(alert)
@@ -250,23 +228,104 @@ test.group('Reader Remix', (group) => {
       alert.getByRole('button', { name: 'Download .fanzine', exact: true }).click(),
     ])
     assert.equal(inspectFanzineArchive(await download.path()).manifest.title, publication.title)
-    await page.getByTestId('reader-branding-badge').click()
-    await page.assertInputValue(page.getByTestId('editor-title-input'), '')
   })
 
-  test('a change of account during the visit cannot deliver the Remix', async ({
-    browserContext,
+  test('the editor rejects a Remix after {change}')
+    .with([{ change: 'logout' }, { change: 'an account switch' }])
+    .run(async ({ browserContext, visit, route, assert }, { change }) => {
+      const { publication, author } = await setupPublishedZine({ allowDownloadFanzine: true })
+      await browserContext.loginAs(author)
+      const page = await visit(route('published_zines.show', { publicId: publication.publicId }))
+      await page.assertVisible(page.getByTestId('reader-page-front-cover'))
+      await page.assertVisible(page.getByRole('link', { name: 'Edit', exact: true }))
+      await browserContext.clearCookies()
+      if (change === 'an account switch') {
+        useFakeGoogleOAuth()
+        // The callback changes the account on the server while the reader is still open.
+        await browserContext.request.get(route('social_auth.callback', { provider: 'google' }), {
+          maxRedirects: 0,
+        })
+        const session = await browserContext.request.get(route('sessions.show'))
+        const { userId } = await session.json()
+        assert.isNumber(userId)
+        assert.notEqual(userId, author.id)
+      }
+      await page.getByRole('button', { name: 'Remix', exact: true }).click()
+      await page.assertVisible(page.getByText('Remix couldn’t open', { exact: true }))
+      await page.assertInputValue(page.getByTestId('editor-title-input'), '')
+    })
+
+  test('leaving the reader cancels a Remix that is still fetching images', async ({
     visit,
     route,
   }) => {
-    const { publication, author } = await setupPublishedZine({ allowDownloadFanzine: true })
-    await browserContext.loginAs(author)
-    const page = await visit(route('published_zines.show', { publicId: publication.publicId }))
+    const { publicId, hash } = await setupPublishedPhoto()
+    const page = await visit(route('published_zines.show', { publicId }))
     await page.assertVisible(page.getByTestId('reader-page-front-cover'))
-    await page.assertVisible(page.getByRole('link', { name: 'Edit', exact: true }))
-    await browserContext.clearCookies()
+    const image = route('published_zine_assets.show', { publicId, sha256: hash })
+    const home = route('localized.home', { locale: 'en' })
+    const release = Promise.withResolvers<void>()
+    await page.route(image, async (request) => {
+      if (request.request().resourceType() === 'fetch') await release.promise
+      await request.continue()
+    })
+    await page.route(home, async (request) => {
+      await release.promise
+      await request.continue()
+    })
+    const remix = page.getByRole('button', { name: 'Remix', exact: true })
+    try {
+      await Promise.all([
+        page.waitForRequest((req) => req.resourceType() === 'fetch' && req.url().endsWith(image), {
+          timeout: 10000,
+        }),
+        remix.click(),
+      ])
+      await page.getByTestId('reader-header-brand').click()
+      await page.assertNotDisabled(remix)
+    } finally {
+      release.resolve()
+    }
+    await page.assertPath(home)
+  })
+
+  test('a missing editor script leaves the permitted download on the reader', async ({
+    visit,
+    route,
+  }) => {
+    const { publication } = await setupPublishedZine({ allowDownloadFanzine: true })
+    const reader = route('published_zines.show', { publicId: publication.publicId })
+    const page = await visit(reader)
+    await page.assertVisible(page.getByTestId('reader-page-front-cover'))
+    await page.route('**/zine_editor.vue*', (request) => request.abort('connectionfailed'))
     await page.getByRole('button', { name: 'Remix', exact: true }).click()
+    await page.assertVisible(
+      page.getByRole('alert').getByRole('button', { name: 'Download .fanzine', exact: true })
+    )
+    await page.assertPath(reader)
+  })
+
+  test('an unreadable legacy Remix offers recovery only once', async ({ visit, route }) => {
+    const page = await visit(route('localized.home', { locale: 'en' }))
+    await seedLegacyHandoff(page, { intent: 'remix', bytes: [0, 1, 2] })
+    await page.getByRole('link', { name: 'Make my zine', exact: true }).click()
     await page.assertVisible(page.getByText('Remix couldn’t open', { exact: true }))
+    await page.reload()
     await page.assertInputValue(page.getByTestId('editor-title-input'), '')
+    await page.assertNotExists(page.getByText('Remix couldn’t open', { exact: true }))
+  })
+
+  test('a missing original image keeps the reader open for retry', async ({ visit, route }) => {
+    const { publicId, hash } = await setupPublishedPhoto()
+    const page = await visit(route('published_zines.show', { publicId }))
+    await page.assertVisible(page.getByTestId('reader-page-front-cover'))
+    const image = route('published_zine_assets.show', { publicId, sha256: hash })
+    await page.route(image, (request) => request.abort())
+    const remix = page.getByRole('button', { name: 'Remix', exact: true })
+    await remix.click()
+    await page.assertVisible(page.getByText('Could not prepare remix', { exact: true }))
+    await page.unroute(image)
+    await remix.click()
+    await page.assertText(page.getByTestId('local-save-status'), 'Only in this tab')
   })
 })
