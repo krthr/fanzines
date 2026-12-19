@@ -1,5 +1,8 @@
+import type { TestContext } from '@japa/runner/core'
+import { useFakeDisk } from '#tests/helpers/drive'
+import { library } from '#tests/helpers/image_quota'
 import { extractInertiaPageFromHtml } from '#tests/helpers/entitlement_fixtures'
-import { TINY_PNG_BYTES } from '#tests/helpers/zine_fixtures'
+import { TINY_PNG_BYTES, setupPublishedZine } from '#tests/helpers/zine_fixtures'
 import type { Data } from '../../.adonisjs/client/data.js'
 
 export async function readAsGuest(link: string) {
@@ -20,4 +23,40 @@ export function publicationForm(title: string, image: Uint8Array = TINY_PNG_BYTE
   form.set('cover', png, 'cover.png')
   form.set('ogImage', png, 'og.png')
   return form
+}
+
+export async function setupPublishedPhoto() {
+  useFakeDisk()
+  const owner = await library()
+  const { id, hash } = await owner.createImageDraft()
+  const form = new FormData()
+  form.set('allowDownloadFanzine', 'true')
+  const result = await owner.publish(id, form)
+  const { data } = (await result.json()) as { data: { publicId: string } }
+  return { owner, id, hash, publicId: data.publicId }
+}
+
+export async function saveOwnerRemix({ browserContext, visit, route }: TestContext) {
+  useFakeDisk()
+  const { author, zine, publication } = await setupPublishedZine({ allowDownloadFanzine: true })
+  await browserContext.loginAs(author)
+  const reader = route('published_zines.show', { publicId: publication.publicId })
+  const original = route('localized.zines.edit', { locale: 'en', id: zine.id })
+  const draft = await visit(original)
+  await draft.getByTestId('editor-title-input').fill('Private revisions')
+  await draft.keyboard.press('Control+s')
+  await draft.assertText(draft.getByTestId('cloud-save-status'), 'Saved')
+
+  const page = await visit(reader)
+  await page.assertVisible(page.getByTestId('reader-page-front-cover'))
+  await page.assertVisible(page.getByRole('link', { name: 'Edit', exact: true }))
+  await page.getByRole('button', { name: 'Remix', exact: true }).click()
+  await page.assertInputValue(page.getByTestId('editor-title-input'), publication.title)
+  await page.getByTestId('editor-title-input').fill('New edition')
+  await page.getByTestId('page-tile-p1').click()
+  await page.getByRole('button', { name: 'Text', exact: true }).click()
+  await page.getByLabel('Edit the zine text', { exact: true }).fill('New second page')
+  await page.getByTestId('editor-cloud-save-btn').click()
+  await page.assertText(page.getByTestId('cloud-save-status'), 'Saved')
+  return { page, reader, original, publication }
 }

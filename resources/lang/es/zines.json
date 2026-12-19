@@ -54,7 +54,7 @@
     "keepCloud": "Tu fanzine actual seguirá en Mis fanzines. ¿Quieres empezar otro borrador en este navegador?",
     "startSeparate": "Crear otro borrador",
     "start": "Descartar y empezar de nuevo",
-    "remix": "¿Reemplazar el borrador guardado en este navegador por esta remezcla?",
+    "remix": "¿Abrir la remezcla en esta pestaña? El borrador del navegador seguirá guardado por separado.",
     "retry": "Reintentar en el navegador",
     "only": "Cambios guardados solo en este navegador."
   },

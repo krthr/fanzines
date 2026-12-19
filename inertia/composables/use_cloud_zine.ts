@@ -24,7 +24,7 @@ import { privateTabLocked, verifyPrivateTab } from '~/utils/draft_session'
 import { buildJsonHeaders } from '~/utils/http'
 import {
   clearPendingCloudDraft,
-  loadPendingCloudDraft,
+  loadHandoffAndClaimRemix,
   savePendingCloudDraft,
   updatePendingCloudDraft,
   type EditorIntent,
@@ -45,6 +45,7 @@ import {
   sanitizeBasename,
   unpackFanzineArchive,
 } from '~/utils/fanzine_format'
+import { takeRemix, type Remix } from '~/utils/remix'
 import { triggerBlobDownload } from '~/utils/download'
 import { writeLocalDraft } from '~/utils/local_draft_idb'
 import { sha256Hex } from '~/utils/sha256'
@@ -57,7 +58,8 @@ export type CloudSaveMode = 'auto' | 'manual' | 'copy' | 'share' | 'publish'
 export type CloudConflictInfo = { currentVersion: number; updatedAt: string }
 export type ConsumedHandoff =
   | { kind: 'cancelled' }
-  | { kind: 'remix'; intent: 'remix' | 'owner_remix' }
+  | { kind: 'remixFailed' }
+  | { kind: 'remix'; intent: Remix['intent'] }
   | { kind: 'cloud'; intent: EditorIntent }
 
 type ActiveHandoff = {
@@ -344,9 +346,17 @@ function resetCloudContext() {
 registerZineSessionReset(resetCloudContext)
 
 export function useCloudZine() {
-  const { state, hasProject, hasPendingImages, loadDocument, captureSnapshot, rewriteImageSrcs } =
-    useZineStore()
-  const editorUserId = usePage().props.user?.id
+  const {
+    state,
+    hasProject,
+    hasPendingImages,
+    loadDocument,
+    captureSnapshot,
+    rewriteImageSrcs,
+    revokeSnapshotObjectUrls,
+  } = useZineStore()
+  const page = usePage()
+  const editorUserId = page.props.user?.id
   const { t, locale, currentLocale } = useI18n()
   const toast = useZineToast()
   const inertiaRouter = useRouter()
@@ -843,14 +853,40 @@ export function useCloudZine() {
     }
   }
 
+  async function openRemix({ bytes, intent }: Remix): Promise<ConsumedHandoff | null> {
+    if (hasProject.value && !window.confirm(t('zines.local.remix'))) return null
+
+    const contextVersion = cloudContextVersion
+    try {
+      const hydrated = await hydrateUnpackedFanzineInBrowser(await unpackFanzineArchive(bytes))
+      if (contextVersion !== cloudContextVersion) {
+        revokeSnapshotObjectUrls(hydrated)
+        return null
+      }
+      loadDocument(hydrated)
+      void ensureZineFontsLoaded(Object.values(state.value.elements))
+      toast.add({ title: t('reader.remixLoaded') })
+      return { kind: 'remix', intent }
+    } catch (error) {
+      trackZineException(error, { error_source: 'guest_handoff_consume', intent })
+      return { kind: 'remixFailed' }
+    }
+  }
+
   async function consumePendingHandoff(options: {
     editorSignIn: Data.FlashMessages['editorSignIn']
+    remix: boolean
     userId?: number
   }): Promise<ConsumedHandoff | null> {
     const contextVersion = cloudContextVersion
+    if (options.remix) {
+      const remix = takeRemix(page.props)
+      return remix ? openRemix(remix) : { kind: 'remixFailed' }
+    }
+
     const signIn = options.editorSignIn
     const returning = signIn === true ? { key: undefined, userId: options.userId } : signIn
-    const pending = await loadPendingCloudDraft(returning?.key).catch(() => null)
+    const pending = await loadHandoffAndClaimRemix(options.userId, returning).catch(() => null)
     if (contextVersion !== cloudContextVersion) return null
     if (pending === 'expired') {
       toast.add({ color: 'warning', title: t('zines.errors.handoffExpired') })
@@ -860,6 +896,10 @@ export function useCloudZine() {
       if (returning) toast.add({ color: 'warning', title: t('zines.errors.handoffUnavailable') })
       return null
     }
+
+    // A previous reader could pack a private preview without recording the owner.
+    // Only the reader can check access again after an account change.
+    if (pending.intent === 'owner_remix' && !pending.userId) return { kind: 'remixFailed' }
 
     // The old fixed key has no originating tab or account. Never auto-upload it.
     if (pending.legacy) {
@@ -894,26 +934,7 @@ export function useCloudZine() {
     }
 
     if (pending.intent === 'remix' || pending.intent === 'owner_remix') {
-      if (hasProject.value && !window.confirm(t('zines.local.remix'))) {
-        await clearPendingCloudDraft(false, pending.key)
-        return null
-      }
-
-      try {
-        const hydrated = await hydrateUnpackedFanzineInBrowser(
-          await unpackFanzineArchive(pending.bytes)
-        )
-        if (contextVersion !== cloudContextVersion) return null
-        loadDocument(hydrated)
-        void ensureZineFontsLoaded(Object.values(state.value.elements))
-        await clearPendingCloudDraft(false, pending.key)
-        toast.add({ title: t('reader.remixLoaded') })
-        return { kind: 'remix', intent: pending.intent }
-      } catch (error) {
-        trackZineException(error, { error_source: 'guest_handoff_consume', intent: pending.intent })
-        await clearPendingCloudDraft(false, pending.key)
-        return null
-      }
+      return openRemix({ bytes: pending.bytes, intent: pending.intent })
     }
 
     if (!pending.key) return null

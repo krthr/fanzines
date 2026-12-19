@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import '~/css/editor.css'
-import { computed, onMounted, ref, watch } from 'vue'
-import { Head } from '@inertiajs/vue3'
+import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue'
+import { Head, usePage } from '@inertiajs/vue3'
 import { useRouter } from '@adonisjs/inertia/vue'
 import type { Data } from '@generated/data'
 import FanzinesLayout from '~/layouts/fanzines.vue'
@@ -19,7 +19,7 @@ import type { ZineState } from '~/types/zine'
 import { useLocalizedRoute } from '~/composables/use_localized_route'
 import { useReaderDocument } from '~/composables/use_reader_document'
 import { useReaderViewport } from '~/composables/use_reader_viewport'
-import { savePendingCloudDraft } from '~/utils/cloud_handoff_idb'
+import { transferRemix } from '~/utils/remix'
 import { firstCoverImageUrl } from '~/utils/cloud_asset_urls'
 import { exportZinePdf } from '~/utils/export_pdf'
 import {
@@ -39,6 +39,7 @@ const props = defineProps<{
 const { t, locale } = useI18n()
 const { localizedVisit } = useLocalizedRoute()
 const router = useRouter()
+const page = usePage()
 const { trackZineEvent } = useZineAnalytics('reader')
 const toast = useZineToast()
 
@@ -207,20 +208,96 @@ async function handleDownloadFanzine() {
   }
 }
 
+let disposed = false
+let preparing: AbortController | undefined
+let remixNotice: number | undefined
+onBeforeUnmount(() => {
+  disposed = true
+  preparing?.abort()
+  if (remixNotice) toast.remove(remixNotice)
+})
+
+function remixNavigationFailed() {
+  if (disposed) return false
+  remixNotice = toast.add({
+    color: 'error',
+    title: t('reader.remixUnavailable'),
+    actions: [{ label: t('reader.actions.downloadFanzine'), onClick: handleDownloadFanzine }],
+    duration: 0,
+  }).id
+  return false
+}
+
 async function handleRemix() {
   if (isRemixing.value || !props.publication.allowDownloadFanzine) return
+  if (remixNotice) toast.remove(remixNotice)
   isRemixing.value = true
+  const userId = page.props.user?.id
   trackReaderEvent('zine_remix_started')
-  try {
-    const packed = await packZineStateToBytes(buildExportState(), {
-      locale: props.publication.locale ?? locale.value,
-    })
-    await savePendingCloudDraft(packed.bytes, props.publication.canManage ? 'owner_remix' : 'remix')
-    router.visit(localizedVisit('editor'))
-  } catch {
-    toast.add({ color: 'error', title: t('reader.remixFailed') })
+  const controller = new AbortController()
+  preparing = controller
+  const { signal } = controller
+  // A later navigation wins even if its response is slower than the image reads.
+  const cancel = () => {
+    controller.abort()
     isRemixing.value = false
   }
+  document.addEventListener(
+    'inertia:start',
+    (event) => {
+      if (!event.detail.visit.prefetch) cancel()
+    },
+    { signal }
+  )
+  window.addEventListener('pagehide', cancel, { signal })
+  let bytes: Uint8Array<ArrayBuffer>
+  try {
+    // Resolve the lazy editor before handing it the archive. If its script
+    // is unavailable the reader can still offer the permitted download.
+    const editor = await import('~/components/zine/zine_editor.vue').catch(() => null)
+    if (signal.aborted) return
+    if (!editor) {
+      isRemixing.value = false
+      return remixNavigationFailed()
+    }
+    const packed = await packZineStateToBytes(buildExportState(), {
+      locale: props.publication.locale ?? locale.value,
+      signal,
+    })
+    if (signal.aborted) return
+    bytes = packed.bytes
+  } catch (error) {
+    if (signal.aborted) return
+    isRemixing.value = false
+    toast.add({
+      color: 'error',
+      title: t('reader.remixFailed'),
+      description: t(exportErrorKey(error)),
+    })
+    return
+  } finally {
+    controller.abort()
+    if (preparing === controller) preparing = undefined
+  }
+
+  let discardTransfer: (() => void) | undefined
+  router.visit(localizedVisit('editor', { source: 'remix' }), {
+    onBeforeUpdate(destination) {
+      if (disposed || destination.component !== 'editor' || destination.props.user?.id !== userId)
+        return
+      discardTransfer = transferRemix(destination.props, {
+        bytes,
+        intent: props.publication.canManage ? 'owner_remix' : 'remix',
+      })
+    },
+    onNetworkError: remixNavigationFailed,
+    onHttpException: remixNavigationFailed,
+    onFinish() {
+      // A successful visit unmounts the reader before the lazy editor takes the copy.
+      if (!disposed) discardTransfer?.()
+      isRemixing.value = false
+    },
+  })
 }
 
 onMounted(() => {

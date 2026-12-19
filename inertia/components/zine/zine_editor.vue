@@ -220,6 +220,7 @@ const downloadState = computed(() => {
     : 'outdated'
 })
 let disposed = false
+let remixNotice: number | undefined
 
 // This choice belongs to the editor session. Clearing the last element should
 // leave a clean sheet, just like choosing to start blank.
@@ -1077,6 +1078,7 @@ watch(
     // Even an empty imported file starts a different undo history.
     forgetDiscardedDraft()
     if (!ready.value || disposed) return
+    if (remixNotice) toast.remove(remixNotice)
     shareAfterSave = false
     confirmPrivateSave.value = false
     resetView()
@@ -1124,10 +1126,21 @@ function handleVisibilityChange() {
   }
 }
 
+function showRemixRecovery() {
+  remixNotice = toast.add({
+    color: 'error',
+    title: t('reader.remixUnavailable'),
+    description: t('reader.remixRecovery'),
+    duration: 0,
+    actions: [{ label: t('editor.file.open'), onClick: () => openFanzinePicker() }],
+  }).id
+}
+
 onMounted(async () => {
   resetView()
   const query = new URLSearchParams(window.location.search)
   const requestedTemplate = resolveStarterTemplateId(query.get('template'))
+  const requestedRemix = query.get('source') === 'remix'
   let origin = props.initialZine ? 'cloud' : 'blank'
   if (props.initialZine) {
     forgetLayouts()
@@ -1136,6 +1149,7 @@ onMounted(async () => {
     // A prepared launch owns only this tab, even after reconnect. Leave both
     // the browser draft and any unfinished sign-in handoff untouched.
     resetSession()
+    if (requestedRemix) showRemixRecovery()
   } else {
     resetSession()
     // A Google return carries its own canvas, independent of any shared browser draft.
@@ -1147,6 +1161,7 @@ onMounted(async () => {
       action || requestedTemplate || query.get('source') === 'pwa-file'
         ? null
         : await consumePendingHandoff({
+            remix: requestedRemix,
             editorSignIn: page.flash?.editorSignIn,
             userId: currentUser.value?.id,
           })
@@ -1155,10 +1170,13 @@ onMounted(async () => {
     // in flight or awaiting a cloud retry, never replaces the account's own local draft.
     await nextTick()
     if (disposed) return
-    local.active.value = handoff?.kind !== 'cancelled' && !hasPendingHandoff.value
-    if (handoff?.kind === 'remix') {
+    local.active.value =
+      handoff?.kind !== 'cancelled' && handoff?.kind !== 'remix' && !hasPendingHandoff.value
+    if (!local.active.value) local.releaseRecoveredImages()
+    if (handoff?.kind === 'remixFailed') {
+      showRemixRecovery()
+    } else if (handoff?.kind === 'remix') {
       origin = handoff.intent === 'remix' ? 'remix' : 'local'
-      local.save()
       if (handoff.intent === 'remix') trackZineEvent('zine_remix_completed')
     } else if (handoff?.kind === 'cloud') {
       origin = 'handoff'
@@ -1168,7 +1186,7 @@ onMounted(async () => {
       origin = 'reader'
     }
     if (action === 'new' && hasDraft.value) confirmNew.value = true
-    if (action || query.has('signIn') || origin === 'reader')
+    if (action || query.has('signIn') || origin === 'reader' || requestedRemix)
       window.history.replaceState(window.history.state, '', window.location.pathname)
   }
   if (!props.initialZine && requestedTemplate && requestTemplate(requestedTemplate, 'url_param')) {
@@ -1233,6 +1251,7 @@ onMounted(async () => {
 
 onBeforeUnmount(() => {
   disposed = true
+  if (remixNotice) toast.remove(remixNotice)
   resetExportFeedback()
   removeDesktopMediaQueryListener?.()
   unsubscribeLaunchFiles?.()

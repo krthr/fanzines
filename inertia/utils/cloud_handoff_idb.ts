@@ -1,3 +1,4 @@
+import type { Remix } from '~/utils/remix'
 import { draftTransaction } from '~/utils/draft_transaction'
 
 const DB_NAME = 'fanzines-cloud-handoff'
@@ -5,7 +6,6 @@ const MANUAL_RETRY = 'fanzines-cloud-retry'
 const HANDOFF_TTL_MS = 2 * 60 * 60 * 1000
 
 export type EditorIntent = 'save' | 'publish'
-export type PendingDraftIntent = EditorIntent | 'remix' | 'owner_remix'
 export type PendingCloudDraftStatus = 'pending' | 'signing-in' | 'uploading' | 'failed'
 export type PendingCloudDraftFailure = {
   quota: 'images' | 'drafts' | null
@@ -17,7 +17,7 @@ export type PendingCloudDraftFailure = {
 export type PendingCloudDraft = {
   key?: string
   bytes: Uint8Array<ArrayBuffer>
-  intent: PendingDraftIntent
+  intent: EditorIntent | Remix['intent']
   savedAt: number
   // Optional cleanup of the old guest slot. Never used to authorize or resume a save.
   guestRevision?: number
@@ -43,7 +43,7 @@ function expired(record: PendingCloudDraft) {
 
 export async function savePendingCloudDraft(
   bytes: Uint8Array<ArrayBuffer>,
-  intent: PendingDraftIntent,
+  intent: EditorIntent,
   guestRevision?: number
 ): Promise<string> {
   // Only the tab that initiated this redirect should consume its handoff.
@@ -59,8 +59,7 @@ export async function savePendingCloudDraft(
       if (expired(row.value)) row.delete()
       row.continue()
     }
-    const status = intent === 'save' || intent === 'publish' ? 'signing-in' : 'pending'
-    store.add({ bytes, intent, savedAt, status, guestRevision }, key)
+    store.add({ bytes, intent, savedAt, status: 'signing-in', guestRevision }, key)
     return () => undefined
   })
   try {
@@ -76,13 +75,15 @@ export async function savePendingCloudDraft(
   return key
 }
 
-export async function loadPendingCloudDraft(
-  expectedKey?: string
+export async function loadHandoffAndClaimRemix(
+  userId?: number,
+  signIn?: { key?: string }
 ): Promise<PendingCloudDraft | 'expired' | null> {
   const key = tabKey() ?? 'pending'
-  if (expectedKey && expectedKey !== key) return null
+  if (signIn?.key && signIn.key !== key) return null
   return draftTransaction(DB_NAME, 'readwrite', (store) => {
     let pending: PendingCloudDraft | 'expired' | null = null
+    let claimedRemix = false
     const request = store.get(key)
     request.onsuccess = () => {
       const value = request.result as PendingCloudDraft | undefined
@@ -95,10 +96,23 @@ export async function loadPendingCloudDraft(
         return
       }
       const isLegacy = key === 'pending'
+      if (value.intent === 'remix' || value.intent === 'owner_remix') {
+        if (signIn) return
+        if (value.userId !== undefined && value.userId !== userId) return
+        // Claim tab-keyed Remixes in the same transaction as the read. The
+        // older fixed key still follows the download-only recovery path.
+        if (!isLegacy) {
+          store.delete(key)
+          claimedRemix = true
+        }
+      }
       pending = { ...value, key: isLegacy ? undefined : key, legacy: isLegacy }
       if (sessionStorage.getItem(MANUAL_RETRY) === key) pending.status = 'failed'
     }
-    return () => pending
+    return () => {
+      if (claimedRemix) forgetTabKey(key)
+      return pending
+    }
   })
 }
 

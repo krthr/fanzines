@@ -54,7 +54,7 @@
     "keepCloud": "Seu fanzine atual continuará em Meus fanzines. Quer começar outro rascunho neste navegador?",
     "startSeparate": "Criar outro rascunho",
     "start": "Descartar e recomeçar",
-    "remix": "Substituir o rascunho salvo neste navegador por este remix?",
+    "remix": "Abrir o remix nesta aba? O rascunho do navegador continuará salvo separadamente.",
     "retry": "Tentar de novo no navegador",
     "only": "Alterações salvas apenas neste navegador."
   },

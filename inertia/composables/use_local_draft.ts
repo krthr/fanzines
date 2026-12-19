@@ -55,6 +55,12 @@ export function useLocalDraft(pendingText: () => TextEdit | undefined) {
     }
   }
 
+  // The editor can open a different project after recovery. Keep the saved
+  // draft intact without retaining a second project's photos in this tab.
+  function releaseRecoveredImages() {
+    images.clear()
+  }
+
   async function drain() {
     while (queued && active.value) {
       queued = false
@@ -133,6 +139,7 @@ export function useLocalDraft(pendingText: () => TextEdit | undefined) {
     status,
     hasUnsavedLocalChanges,
     recover,
+    releaseRecoveredImages,
     save,
     promoteToCloud,
     savedGuestRevision,
