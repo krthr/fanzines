@@ -217,6 +217,7 @@ const downloadState = computed(() => {
     : 'outdated'
 })
 let disposed = false
+let remixNotice: number | undefined
 
 // This choice belongs to the editor session. Clearing the last element should
 // leave a clean sheet, just like choosing to start blank.
@@ -1119,6 +1120,7 @@ onMounted(async () => {
       action || requestedTemplate || query.get('source') === 'pwa-file'
         ? null
         : await consumePendingHandoff({
+            remix: query.get('source') === 'remix',
             editorSignIn: Boolean(currentUser.value && page.flash?.editorSignIn),
             userId: currentUser.value?.id,
           })
@@ -1127,10 +1129,21 @@ onMounted(async () => {
     // in flight or awaiting a cloud retry, never replaces the account's own local draft.
     await nextTick()
     if (disposed) return
-    local.active.value = !isCloudDraft.value && !failedSave.value && !hasPendingHandoff.value
-    if (handoff?.kind === 'remix') {
+    local.active.value =
+      !isCloudDraft.value &&
+      !failedSave.value &&
+      !hasPendingHandoff.value &&
+      handoff?.kind !== 'remix'
+    if (handoff?.kind === 'remixFailed') {
+      remixNotice = toast.add({
+        color: 'error',
+        title: t('reader.remixUnavailable'),
+        description: t('reader.remixRecovery'),
+        duration: 0,
+        actions: [{ label: t('editor.file.open'), onClick: () => openFanzinePicker() }],
+      }).id
+    } else if (handoff?.kind === 'remix') {
       origin = handoff.intent === 'remix' ? 'remix' : 'local'
-      local.save()
       if (handoff.intent === 'remix') trackZineEvent('zine_remix_completed')
     } else if (handoff?.kind === 'cloud') {
       origin = 'handoff'
@@ -1148,7 +1161,7 @@ onMounted(async () => {
     if (action === 'new' && hasDraft.value) confirmNew.value = true
     if (action === 'new' && !hasDraft.value && !currentUser.value && localStatus.value === 'idle')
       void clearPendingCloudDraft()
-    if (action || origin === 'reader')
+    if (action || origin === 'reader' || query.get('source') === 'remix')
       window.history.replaceState(window.history.state, '', window.location.pathname)
   }
   if (!props.initialZine && requestedTemplate && requestTemplate(requestedTemplate, 'url_param')) {
@@ -1213,6 +1226,7 @@ onMounted(async () => {
 
 onBeforeUnmount(() => {
   disposed = true
+  if (remixNotice) toast.remove(remixNotice)
   resetExportFeedback()
   removeDesktopMediaQueryListener?.()
   unsubscribeLaunchFiles?.()

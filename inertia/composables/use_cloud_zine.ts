@@ -44,6 +44,7 @@ import {
   sanitizeBasename,
   unpackFanzineArchive,
 } from '~/utils/fanzine_format'
+import { takeRemix, type Remix } from '~/utils/remix'
 import { triggerBlobDownload } from '~/utils/download'
 import { writeLocalDraft } from '~/utils/local_draft_idb'
 import { sha256Hex } from '~/utils/sha256'
@@ -55,7 +56,8 @@ export type CloudSaveStatus = 'idle' | 'dirty' | 'saving' | 'saved' | 'error' | 
 export type CloudSaveMode = 'auto' | 'manual' | 'copy' | 'share' | 'publish'
 export type CloudConflictInfo = { currentVersion: number; updatedAt: string }
 export type ConsumedHandoff =
-  | { kind: 'remix'; intent: 'remix' | 'owner_remix' }
+  | { kind: 'remixFailed' }
+  | { kind: 'remix'; intent: Remix['intent'] }
   | { kind: 'cloud'; intent: 'save' | 'publish'; savePromise: Promise<boolean> | null }
 
 type ActiveHandoff = {
@@ -340,9 +342,17 @@ function resetCloudContext() {
 registerZineSessionReset(resetCloudContext)
 
 export function useCloudZine() {
-  const { state, hasProject, hasPendingImages, loadDocument, captureSnapshot, rewriteImageSrcs } =
-    useZineStore()
-  const editorUserId = usePage().props.user?.id
+  const {
+    state,
+    hasProject,
+    hasPendingImages,
+    loadDocument,
+    captureSnapshot,
+    rewriteImageSrcs,
+    revokeSnapshotObjectUrls,
+  } = useZineStore()
+  const page = usePage()
+  const editorUserId = page.props.user?.id
   const { t, locale, currentLocale } = useI18n()
   const toast = useZineToast()
   const inertiaRouter = useRouter()
@@ -848,12 +858,38 @@ export function useCloudZine() {
     }
   }
 
+  async function openRemix({ bytes, intent }: Remix): Promise<ConsumedHandoff | null> {
+    if (hasProject.value && !window.confirm(t('zines.local.remix'))) return null
+
+    const contextVersion = cloudContextVersion
+    try {
+      const hydrated = await hydrateUnpackedFanzineInBrowser(await unpackFanzineArchive(bytes))
+      if (contextVersion !== cloudContextVersion) {
+        revokeSnapshotObjectUrls(hydrated)
+        return null
+      }
+      loadDocument(hydrated)
+      void ensureZineFontsLoaded(Object.values(state.value.elements))
+      toast.add({ title: t('reader.remixLoaded') })
+      return { kind: 'remix', intent }
+    } catch (error) {
+      trackZineException(error, { error_source: 'guest_handoff_consume', intent })
+      return { kind: 'remixFailed' }
+    }
+  }
+
   async function consumePendingHandoff(options: {
     editorSignIn: boolean
+    remix: boolean
     userId?: number
   }): Promise<ConsumedHandoff | null> {
     const contextVersion = cloudContextVersion
-    const pending = await loadPendingCloudDraft().catch(() => null)
+    if (options.remix) {
+      const remix = takeRemix(page.props)
+      return remix ? openRemix(remix) : { kind: 'remixFailed' }
+    }
+
+    const pending = await loadPendingCloudDraft(options.userId).catch(() => null)
     if (!pending || contextVersion !== cloudContextVersion) return null
 
     // The old fixed key has no originating tab or account. Never auto-upload it.
@@ -889,26 +925,7 @@ export function useCloudZine() {
     }
 
     if (pending.intent === 'remix' || pending.intent === 'owner_remix') {
-      if (hasProject.value && !window.confirm(t('zines.local.remix'))) {
-        await clearPendingCloudDraft(false, pending.key)
-        return null
-      }
-
-      try {
-        const hydrated = await hydrateUnpackedFanzineInBrowser(
-          await unpackFanzineArchive(pending.bytes)
-        )
-        if (contextVersion !== cloudContextVersion) return null
-        loadDocument(hydrated)
-        void ensureZineFontsLoaded(Object.values(state.value.elements))
-        await clearPendingCloudDraft(false, pending.key)
-        toast.add({ title: t('reader.remixLoaded') })
-        return { kind: 'remix', intent: pending.intent }
-      } catch (error) {
-        trackZineException(error, { error_source: 'guest_handoff_consume', intent: pending.intent })
-        await clearPendingCloudDraft(false, pending.key)
-        return null
-      }
+      return openRemix({ bytes: pending.bytes, intent: pending.intent })
     }
 
     if (!options.userId) return null

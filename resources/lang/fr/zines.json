@@ -54,7 +54,7 @@
     "keepCloud": "Votre fanzine reste dans Mes fanzines. Commencer un autre brouillon dans ce navigateur ?",
     "startSeparate": "Nouveau brouillon",
     "start": "Supprimer et recommencer",
-    "remix": "Remplacer le brouillon enregistré dans ce navigateur par ce remix ?",
+    "remix": "Ouvrir le remix dans cet onglet ? Le brouillon du navigateur restera enregistré séparément.",
     "retry": "Réessayer dans ce navigateur",
     "only": "Modifications enregistrées uniquement dans ce navigateur."
   },

@@ -8,6 +8,8 @@
   "pdfFailed": "Impossible de générer le PDF",
   "remixLoaded": "Copie chargée dans l'éditeur",
   "remixFailed": "Impossible de préparer le remix",
+  "remixUnavailable": "Impossible d’ouvrir le remix",
+  "remixRecovery": "Retournez au lecteur et choisissez « Télécharger .fanzine » si cette option est disponible. Ouvrez ensuite le fichier dans l’éditeur.",
   "seo": {
     "defaultDescription": "Lisez et imprimez « {title} », un mini fanzine de 8 pages créé sur fanzines.app."
   },

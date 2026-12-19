@@ -54,7 +54,7 @@
     "keepCloud": "Your current fanzine stays in My fanzines. Start a separate draft in this browser?",
     "startSeparate": "Start a new draft",
     "start": "Discard and start over",
-    "remix": "Replace the draft saved in this browser with this remix?",
+    "remix": "Open the Remix in this tab? Your browser draft will stay saved separately.",
     "retry": "Retry in browser",
     "only": "Changes saved only in this browser."
   },

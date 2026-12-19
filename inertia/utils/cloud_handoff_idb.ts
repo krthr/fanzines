@@ -1,9 +1,10 @@
+import type { Remix } from '~/utils/remix'
 import { draftTransaction } from '~/utils/draft_transaction'
 
 const DB_NAME = 'fanzines-cloud-handoff'
 const HANDOFF_TTL_MS = 2 * 60 * 60 * 1000
 
-export type PendingDraftIntent = 'save' | 'publish' | 'remix' | 'owner_remix'
+type SignInIntent = 'save' | 'publish'
 export type PendingCloudDraftStatus = 'pending' | 'uploading' | 'failed'
 export type PendingCloudDraftFailure = {
   quota: 'images' | 'drafts' | null
@@ -15,7 +16,7 @@ export type PendingCloudDraftFailure = {
 export type PendingCloudDraft = {
   key?: string
   bytes: Uint8Array<ArrayBuffer>
-  intent: PendingDraftIntent
+  intent: SignInIntent | Remix['intent']
   savedAt: number
   guestRevision?: number
   userId?: number
@@ -26,7 +27,7 @@ export type PendingCloudDraft = {
 
 export async function savePendingCloudDraft(
   bytes: Uint8Array<ArrayBuffer>,
-  intent: PendingDraftIntent,
+  intent: SignInIntent,
   guestRevision?: number
 ): Promise<void> {
   // Only the tab that initiated this redirect should consume its handoff.
@@ -46,10 +47,11 @@ export async function savePendingCloudDraft(
   })
 }
 
-export async function loadPendingCloudDraft(): Promise<PendingCloudDraft | null> {
+export async function loadPendingCloudDraft(userId?: number): Promise<PendingCloudDraft | null> {
   const key = sessionStorage.getItem(DB_NAME) ?? 'pending'
   return draftTransaction(DB_NAME, 'readwrite', (store) => {
     let pending: PendingCloudDraft | null = null
+    let claimedRemix = false
     const request = store.get(key)
     request.onsuccess = () => {
       const value = request.result as PendingCloudDraft | undefined
@@ -63,9 +65,23 @@ export async function loadPendingCloudDraft(): Promise<PendingCloudDraft | null>
         return
       }
       const isLegacy = key === 'pending'
+      if (value.intent === 'remix' || value.intent === 'owner_remix') {
+        if (value.userId !== undefined && value.userId !== userId) return
+        if (value.intent === 'owner_remix' && !userId) return
+        // Claim tab-keyed Remixes in the same transaction as the read. The
+        // older fixed key still follows the download-only recovery path.
+        if (!isLegacy) {
+          store.delete(key)
+          claimedRemix = true
+        }
+      }
       pending = { ...value, key: isLegacy ? undefined : key, legacy: isLegacy }
     }
-    return () => pending
+    return () => {
+      if (claimedRemix && sessionStorage.getItem(DB_NAME) === key)
+        sessionStorage.removeItem(DB_NAME)
+      return pending
+    }
   })
 }
 
