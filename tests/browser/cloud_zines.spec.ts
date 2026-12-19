@@ -1,6 +1,6 @@
 import { readFileSync } from 'node:fs'
-import { DateTime } from 'luxon'
-import { test } from '@japa/runner'
+import string from '@adonisjs/core/helpers/string'
+import { test, timeTravel } from '@japa/runner'
 import ace from '@adonisjs/core/services/ace'
 import app from '@adonisjs/core/services/app'
 import testUtils from '@adonisjs/core/services/test_utils'
@@ -12,7 +12,6 @@ import PruneZineAssets from '#commands/prune_zine_assets'
 import { UserFactory } from '#database/factories/user_factory'
 import Role from '#models/role'
 import Zine from '#models/zine'
-import ZineAsset from '#models/zine_asset'
 import ZinePublication from '#models/zine_publication'
 import { Roles } from '#values/roles'
 import { useFakeGoogleOAuth } from '#tests/helpers/fake_google_oauth'
@@ -126,7 +125,7 @@ test.group('Cloud drafts and shareable digital zines', (group) => {
     browserContext,
     assert,
   }) => {
-    using fakeDisk = drive.fake('fs')
+    useFakeDisk()
     const owner = await UserFactory.create()
     const otherUser = await UserFactory.create()
 
@@ -135,9 +134,11 @@ test.group('Cloud drafts and shareable digital zines', (group) => {
     const ownerHeaders = await getXsrfHeader(browserContext)
 
     // Upload the same image twice -> deduplicated with same sha256
+    const uploadSession = string.uuid()
     const upload1 = await browserContext.request.post(urlFor.post('zine_assets.store').url, {
       headers: ownerHeaders,
       multipart: {
+        uploadSession,
         file: { name: 'pixel.png', mimeType: 'image/png', buffer: TINY_PNG_BYTES },
       },
     })
@@ -147,19 +148,19 @@ test.group('Cloud drafts and shareable digital zines', (group) => {
     const upload2 = await browserContext.request.post(urlFor.post('zine_assets.store').url, {
       headers: ownerHeaders,
       multipart: {
+        uploadSession,
         file: { name: 'pixel-copy.png', mimeType: 'image/png', buffer: TINY_PNG_BYTES },
       },
     })
     assert.equal(upload2.status(), 200)
     const asset2 = (await upload2.json()) as { data: { id: number; sha256: string } }
     assert.equal(asset1.data.id, asset2.data.id)
-    const stored = await ZineAsset.findOrFail(asset1.data.id)
-    fakeDisk.assertExists(stored.storageKey)
 
     // Save draft referencing uploaded asset
     const createRes = await browserContext.request.post(urlFor.post('zines.store').url, {
       headers: ownerHeaders,
       data: {
+        uploadSession,
         title: 'Private Zine',
         document: JSON.stringify(
           createSampleZineDocument({ title: 'Private Zine', assetSha256: asset1.data.sha256 })
@@ -220,6 +221,7 @@ test.group('Cloud drafts and shareable digital zines', (group) => {
     const stolenRef = await browserContext.request.post(urlFor.post('zines.store').url, {
       headers: otherHeaders,
       data: {
+        uploadSession,
         title: 'Stolen Ref',
         document: JSON.stringify(
           createSampleZineDocument({ title: 'Stolen Ref', assetSha256: asset1.data.sha256 })
@@ -587,7 +589,7 @@ test.group('Cloud drafts and shareable digital zines', (group) => {
           naturalWidth: 1,
           naturalHeight: 1,
         })
-        await disk.put(asset.storageKey, TINY_PNG_BYTES)
+        await disk.put(asset.storageKey!, TINY_PNG_BYTES)
       }
 
       const { publicId } = publication
@@ -638,9 +640,11 @@ test.group('Cloud drafts and shareable digital zines', (group) => {
     const headers = await getXsrfHeader(browserContext)
     const secondPng = readFileSync(app.makePath('tests/fixtures/blue-600x300.png'))
 
+    const uploadSession = string.uuid()
     const attachedUpload = await browserContext.request.post(urlFor.post('zine_assets.store').url, {
       headers,
       multipart: {
+        uploadSession,
         file: { name: 'attached.png', mimeType: 'image/png', buffer: TINY_PNG_BYTES },
       },
     })
@@ -651,6 +655,7 @@ test.group('Cloud drafts and shareable digital zines', (group) => {
       {
         headers,
         multipart: {
+          uploadSession,
           file: { name: 'unattached.png', mimeType: 'image/png', buffer: secondPng },
         },
       }
@@ -660,6 +665,7 @@ test.group('Cloud drafts and shareable digital zines', (group) => {
     const createRes = await browserContext.request.post(urlFor.post('zines.store').url, {
       headers,
       data: {
+        uploadSession,
         title: 'Asset Scoped Zine',
         locale: 'en',
         document: JSON.stringify(
@@ -835,9 +841,11 @@ test.group('Cloud drafts and shareable digital zines', (group) => {
     const baseOrigin = new URL(page.url()).origin
     const secondPng = readFileSync(app.makePath('tests/fixtures/blue-600x300.png'))
 
+    const uploadSession = string.uuid()
     const asset1Res = await browserContext.request.post(urlFor.post('zine_assets.store').url, {
       headers,
       multipart: {
+        uploadSession,
         file: { name: 'a.png', mimeType: 'image/png', buffer: TINY_PNG_BYTES },
       },
     })
@@ -846,6 +854,7 @@ test.group('Cloud drafts and shareable digital zines', (group) => {
     const asset2Res = await browserContext.request.post(urlFor.post('zine_assets.store').url, {
       headers,
       multipart: {
+        uploadSession,
         file: { name: 'b.png', mimeType: 'image/png', buffer: secondPng },
       },
     })
@@ -854,6 +863,7 @@ test.group('Cloud drafts and shareable digital zines', (group) => {
     const createRes = await browserContext.request.post(urlFor.post('zines.store').url, {
       headers,
       data: {
+        uploadSession,
         title: 'Republish Zine v1',
         locale: 'en',
         document: JSON.stringify(
@@ -994,9 +1004,11 @@ test.group('Cloud drafts and shareable digital zines', (group) => {
     await visit(route('localized.zines.index', { locale: 'en' }))
     const headers = await getXsrfHeader(browserContext)
 
+    const uploadSession = string.uuid()
     const uploadRes = await browserContext.request.post(urlFor.post('zine_assets.store').url, {
       headers,
       multipart: {
+        uploadSession,
         file: {
           name: 'sample.avif',
           mimeType: 'image/avif',
@@ -1028,9 +1040,11 @@ test.group('Cloud drafts and shareable digital zines', (group) => {
     await visit(route('localized.zines.index', { locale: 'en' }))
     const headers = await getXsrfHeader(browserContext)
 
+    const uploadSession = string.uuid()
     const uploadRes = await browserContext.request.post(urlFor.post('zine_assets.store').url, {
       headers,
       multipart: {
+        uploadSession,
         file: {
           name: 'bomb.avif',
           mimeType: 'image/avif',
@@ -1118,9 +1132,11 @@ test.group('Cloud drafts and shareable digital zines', (group) => {
     const headers = await getXsrfHeader(browserContext)
     const bluePng = readFileSync(app.makePath('tests/fixtures/blue-600x300.png'))
 
+    const uploadSession = string.uuid()
     const uploadRes = await browserContext.request.post(urlFor.post('zine_assets.store').url, {
       headers,
       multipart: {
+        uploadSession,
         file: { name: 'blue-600x300.png', mimeType: 'image/png', buffer: bluePng },
       },
     })
@@ -1145,6 +1161,7 @@ test.group('Cloud drafts and shareable digital zines', (group) => {
     const createRes = await browserContext.request.post(urlFor.post('zines.store').url, {
       headers,
       data: {
+        uploadSession,
         title: 'Metadata Check',
         document: JSON.stringify(doc),
       },
@@ -1166,30 +1183,30 @@ test.group('Cloud drafts and shareable digital zines', (group) => {
     route,
     browserContext,
     assert,
-    db,
   }) => {
-    using fakeDisk = drive.fake('fs')
+    useFakeDisk()
     const author = await UserFactory.create()
     await browserContext.loginAs(author)
     await visit(route('localized.zines.index', { locale: 'en' }))
     const headers = await getXsrfHeader(browserContext)
 
     // Upload once, then age the asset to 48 hours old while unreferenced
+    const uploadSession = string.uuid()
     const firstUpload = await browserContext.request.post(urlFor.post('zine_assets.store').url, {
       headers,
       multipart: {
+        uploadSession,
         file: { name: 'pixel.png', mimeType: 'image/png', buffer: TINY_PNG_BYTES },
       },
     })
     const assetJson = (await firstUpload.json()) as { data: { id: number; sha256: string } }
-    await ZineAsset.query()
-      .where('id', assetJson.data.id)
-      .update({ created_at: DateTime.now().minus({ hours: 48 }).toSQL() })
+    timeTravel('48h')
 
     // Re-upload identical bytes -> refreshes grace window
     const reupload = await browserContext.request.post(urlFor.post('zine_assets.store').url, {
       headers,
       multipart: {
+        uploadSession,
         file: { name: 'pixel.png', mimeType: 'image/png', buffer: TINY_PNG_BYTES },
       },
     })
@@ -1204,9 +1221,18 @@ test.group('Cloud drafts and shareable digital zines', (group) => {
       ace.ui.switchMode('normal')
     }
 
-    const asset = await ZineAsset.findOrFail(assetJson.data.id)
-    await db.assertModelExists(asset)
-    fakeDisk.assertExists(asset.storageKey)
+    const saved = await browserContext.request.post(urlFor.post('zines.store').url, {
+      headers,
+      data: {
+        uploadSession,
+        document: createSampleZineDocument({ assetSha256: assetJson.data.sha256 }),
+      },
+    })
+    const { data } = await saved.json()
+    const image = await browserContext.request.get(
+      route('zine_draft_assets.show', { zine_id: data.id, sha256: assetJson.data.sha256 })
+    )
+    assert.deepEqual(await image.body(), TINY_PNG_BYTES)
   })
 
   test('starts a blank editor when clicking New fanzine after saving a newly created fanzine', async ({
@@ -1467,9 +1493,11 @@ test.group('Cloud drafts and shareable digital zines', (group) => {
     await visit(route('localized.zines.index', { locale: 'en' }))
     const headers = await getXsrfHeader(browserContext)
 
+    const uploadSession = string.uuid()
     const uploadRes = await browserContext.request.post(urlFor.post('zine_assets.store').url, {
       headers,
       multipart: {
+        uploadSession,
         file: { name: 'cover.png', mimeType: 'image/png', buffer: TINY_PNG_BYTES },
       },
     })
@@ -1479,6 +1507,7 @@ test.group('Cloud drafts and shareable digital zines', (group) => {
     const createRes = await browserContext.request.post(urlFor.post('zines.store').url, {
       headers,
       data: {
+        uploadSession,
         title: 'Original Photo Zine',
         locale: 'en',
         document: JSON.stringify(
@@ -1552,9 +1581,11 @@ test.group('Cloud drafts and shareable digital zines', (group) => {
     await visit(route('localized.zines.index', { locale: 'en' }))
     const headers = await getXsrfHeader(browserContext)
 
+    const uploadSession = string.uuid()
     const uploadRes = await browserContext.request.post(urlFor.post('zine_assets.store').url, {
       headers,
       multipart: {
+        uploadSession,
         file: { name: 'cover.png', mimeType: 'image/png', buffer: TINY_PNG_BYTES },
       },
     })
@@ -1564,6 +1595,7 @@ test.group('Cloud drafts and shareable digital zines', (group) => {
     const createRes = await browserContext.request.post(urlFor.post('zines.store').url, {
       headers,
       data: {
+        uploadSession,
         title: 'Original History Zine',
         locale: 'en',
         document: JSON.stringify(

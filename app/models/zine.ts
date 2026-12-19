@@ -6,6 +6,7 @@ import { ZineSchema } from '#database/schema'
 import ZineConflictException from '#exceptions/zine_conflict_exception'
 import FanzineDocument from '#fanzine/fanzine_document'
 import User from '#models/user'
+import ZineAsset from '#models/zine_asset'
 import ZinePublication from '#models/zine_publication'
 import { ZinePublicationStatus } from '#values/zine_publication_status'
 import type { ZineDocumentV1 } from '../../types/fanzine.js'
@@ -59,6 +60,26 @@ export default class Zine extends ZineSchema {
     if (latest.version !== this.version) {
       throw new ZineConflictException(latest.version, latest.updatedAt.toISO()!)
     }
+  }
+
+  async legacyImageReferences(editor?: string, client?: TransactionClientContract) {
+    if (this.ownedImagesAt) return []
+    const publication = await ZinePublication.query({ client })
+      .where('userId', this.userId)
+      .where('zineId', this.id)
+      .first()
+    const reserved = editor
+      ? await ZineAsset.query({ client })
+          .join('zine_asset_reservations as r', 'r.asset_id', 'zine_assets.id')
+          .where('zine_assets.user_id', this.userId)
+          .where('r.editor', `${this.id}:${editor}`)
+          .select('zine_assets.sha256')
+      : []
+    return [
+      ...FanzineDocument.storedAssetIds(this.document),
+      ...(publication ? FanzineDocument.storedAssetIds(publication.document) : []),
+      ...reserved.map((asset) => asset.sha256),
+    ]
   }
 
   isPublished(): boolean {

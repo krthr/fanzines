@@ -75,6 +75,12 @@ export default class ZineImage {
     return this
   }
 
+  async copyForFanzine(userId: number) {
+    const key = `zine-assets/${userId}/${string.uuid()}${parse(this.key).ext}`
+    await drive.use().copy(this.key, key)
+    return new ZineImage(key)
+  }
+
   async copyForCover(userId: number): Promise<string | null> {
     if (!(await drive.use().exists(this.key))) return null
     const ext = parse(this.key).ext.slice(1) || 'webp'

@@ -379,6 +379,10 @@ All UI strings live in `resources/lang/<locale>/*.json`. The unit test in [`iner
 
 Set `DRIVE_DISK=fs` for local uploads, tests and previews.
 
+New cloud fanzines own their image files. A draft and its retained publication share one charge per image. Uploads reserve space until the editor saves or the reservation expires. Existing shared originals keep their previous charge during the transition.
+
+**Deploying the per-fanzine storage migration** requires a coordinated cutover. Back up SQLite and image storage together. Drain older application instances and stop their pruning jobs before enabling new uploads. The previous release expects every metadata record to have a shared file and cannot protect the new reservations. Use the SQLite version bundled with the locked `better-sqlite3` dependency for the native column change. Once independent uploads begin, fix forward or restore the matching backups. Reverting the migration alone cannot reconstruct shared originals.
+
 For production, set `DRIVE_DISK=r2` and all four `R2_*` variables. Use an HTTPS endpoint and a private bucket with [R2 credentials](https://developers.cloudflare.com/r2/api/tokens/) scoped to **Object Read & Write** on that bucket. Adonis checks access to the draft or published snapshot and issues [Drive signed URLs](https://docs.adonisjs.com/guides/digging-deeper/drive#signed-urls). The editor, library, reader and admin preview load images directly from R2. Page links use the same signature within each five-minute window, so repeat visits can reuse the browser’s private cache. They expire 10–15 minutes after issue. Anyone holding a link can read the image until expiry, even after unpublishing or moderation. Keep signed URLs out of logs, analytics and saved documents.
 
 Stable image paths remain available for social cards, older clients and retries after a link expires. Adonis checks access again and redirects to an R2 URL valid for one minute. Keep these redirects and pages containing signed URLs out of shared caches. Only the local filesystem disk streams images through Adonis.

@@ -145,6 +145,7 @@
     "unpublishedToast": "Fanzine unpublished",
     "linkCopied": "Link copied to clipboard",
     "copyFailed": "Could not copy link",
+    "missingImage": "An image is unavailable. Check your images before publishing again.",
     "publishFailed": "Could not publish this fanzine",
     "resolveSave": "Close this window and resolve the save issue before publishing your edits.",
     "publishReview": "Publish saved version {version}?",

@@ -139,7 +139,7 @@ export default class FanzineDocument {
     for (const sha256 of this.assetIds) {
       const owned = ownedByHash.get(sha256)
       if (!owned || !ALLOWED_MIME_SET.has(owned.mimeType)) {
-        throw new InvalidZinePayloadException(missingImageMessage)
+        throw new InvalidZinePayloadException(missingImageMessage, 'missingImage')
       }
       const mimeType = owned.mimeType as AllowedAssetMimeType
       const fileName = this.value.assets[sha256]?.fileName

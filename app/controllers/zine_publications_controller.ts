@@ -13,7 +13,7 @@ import { ZineVisibility } from '#values/zine_visibility'
 export default class ZinePublicationsController {
   @inject()
   async store(
-    { auth, bouncer, params, request, serialize }: HttpContext,
+    { auth, bouncer, i18n, params, request, serialize }: HttpContext,
     publishing: ZinePublishingService
   ) {
     const user = auth.getUserOrFail()
@@ -30,7 +30,9 @@ export default class ZinePublicationsController {
       payload.ogImage?.tmpPath ? ImagePayload.fromOgFile(payload.ogImage.tmpPath) : undefined,
     ])
 
-    const publication = await publishing.publish(zine, {
+    const publication = await publishing.publish(user, zine, {
+      missingImage: i18n.t('zines.errors.missingImage'),
+      storageQuotaExceeded: i18n.t('zines.errors.storageQuotaExceeded'),
       expectedRevision: payload.expectedRevision,
       title: payload.title !== undefined ? (payload.title ?? '') : zine.title,
       description: payload.description ?? null,

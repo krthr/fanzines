@@ -4,6 +4,9 @@ import testUtils from '@adonisjs/core/services/test_utils'
 import { urlFor } from '@adonisjs/core/services/url_builder'
 import drive from '@adonisjs/drive/services/main'
 import { UserFactory } from '#database/factories/user_factory'
+import { library } from '#tests/helpers/image_quota'
+import { useFakeDisk } from '#tests/helpers/drive'
+import { setupLegacyImage } from '#tests/helpers/r2_images'
 import Role from '#models/role'
 import Zine from '#models/zine'
 import ZineAsset from '#models/zine_asset'
@@ -71,6 +74,27 @@ test.group('Read-only administration', (group) => {
     await row.getByRole('link', { name: 'Ver fanzines de ana@example.org', exact: true }).click()
     await page.assertVisible(page.getByText('Riso Club', { exact: true }))
     await page.assertNotExists(page.getByText('Other author', { exact: true }))
+  })
+
+  test('the directory counts independent copies alongside a shared original', async ({
+    visit,
+    route,
+    browserContext,
+  }) => {
+    useFakeDisk()
+    const admin = await UserFactory.create()
+    await admin.assignRole(await Role.ensureAdmin())
+    const owner = await library()
+    await setupLegacyImage(owner)
+    await owner.createImageDraft()
+    await owner.createImageDraft()
+    await browserContext.loginAs(admin)
+    const page = await visit(route('admin_users.index'))
+    const row = page.getByRole('row').filter({ hasText: owner.user.email })
+    await page.assertTextContains(
+      row.getByRole('meter', { name: 'Espacio', exact: true }),
+      `${3 * TINY_PNG_BYTES.length}B / 50MB`
+    )
   })
 
   test('shows each account’s current limits and excludes released images from storage', async ({
@@ -201,7 +225,7 @@ test.group('Read-only administration', (group) => {
         naturalWidth: 1,
         naturalHeight: 1,
       })
-      await disk.put(asset.storageKey, TINY_PNG_BYTES)
+      await disk.put(asset.storageKey!, TINY_PNG_BYTES)
       const title = 'Night garden'
       const document = createSampleZineDocument({ assetSha256: sha256, title, coverText: title })
       const zine = shared

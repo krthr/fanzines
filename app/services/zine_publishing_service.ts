@@ -1,7 +1,7 @@
 import { DateTime } from 'luxon'
 import string from '@adonisjs/core/helpers/string'
 import PublicationConflictException from '#exceptions/publication_conflict_exception'
-import FanzineDocument from '#fanzine/fanzine_document'
+import type User from '#models/user'
 import type ImagePayload from '#fanzine/image_payload'
 import ZineImage from '#fanzine/zine_image'
 import ZineTakenDownException from '#exceptions/zine_taken_down_exception'
@@ -15,8 +15,11 @@ const CLEANUP_LOG = 'failed to clean up zine publication drive object'
 
 export default class ZinePublishingService {
   async publish(
+    user: User,
     zine: Zine,
     input: {
+      missingImage: string
+      storageQuotaExceeded: string
       expectedRevision: number
       title: string
       description: string | null
@@ -33,7 +36,8 @@ export default class ZinePublishingService {
     if ((existing?.revision ?? 0) !== input.expectedRevision)
       throw new PublicationConflictException()
 
-    const draftImages = new Set(FanzineDocument.storedAssetIds(zine.document))
+    const files = await ZineAsset.draftFiles(zine, input.missingImage)
+    const draftImages = new Set(files.map(({ sha256 }) => sha256))
     const publicId = existing?.publicId ?? string.random(22)
     const uploaded: ZineImage[] = []
     const upload = async (prefix: 'cover' | 'og', payload?: ImagePayload) => {
@@ -66,6 +70,7 @@ export default class ZinePublishingService {
         if ((current?.revision ?? 0) !== input.expectedRevision)
           throw new PublicationConflictException()
 
+        const before = await ZineAsset.totalBytesForUser(user.id, trx)
         const nextCoverKey = uploadedCoverKey ?? current?.coverKey ?? null
         const nextOgImageKey = uploadedOgImageKey ?? current?.ogImageKey ?? null
         const now = DateTime.now()
@@ -102,8 +107,8 @@ export default class ZinePublishingService {
           const removed = Object.keys(current.document.assets).filter(
             (hash) => !draftImages.has(hash)
           )
-          await ZineAsset.startFileGracePeriod(zine, removed, trx)
-          await ZineAsset.releaseUnused(zine.userId, removed, trx)
+          const shared = await ZineAsset.startFileGracePeriod(zine, removed, trx)
+          await ZineAsset.releaseUnused(zine.userId, shared, trx)
           publication = await ZinePublication.query({ client: trx })
             .where('id', current.id)
             .where('userId', zine.userId)
@@ -133,6 +138,7 @@ export default class ZinePublishingService {
           )
         }
 
+        await ZineAsset.checkSpace(user, before, input.storageQuotaExceeded, trx)
         const staleKeys = [
           current?.coverKey !== nextCoverKey ? current?.coverKey : null,
           current?.ogImageKey !== nextOgImageKey ? current?.ogImageKey : null,

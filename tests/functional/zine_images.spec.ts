@@ -5,6 +5,7 @@ import testUtils from '@adonisjs/core/services/test_utils'
 import { urlFor } from '@adonisjs/core/services/url_builder'
 import drive from '@adonisjs/drive/services/main'
 import limiter from '@adonisjs/limiter/services/main'
+import db from '@adonisjs/lucid/services/db'
 import Role from '#models/role'
 import { extractInertiaPageFromHtml } from '#tests/helpers/entitlement_fixtures'
 import type { Data } from '../../.adonisjs/client/data.js'
@@ -14,7 +15,12 @@ import {
   TINY_PNG_BYTES,
 } from '#tests/helpers/zine_fixtures'
 import { ZinePublicationStatus } from '#values/zine_publication_status'
-import { setupImageDraft, setupOwnedImage, useR2ImageSigning } from '#tests/helpers/r2_images'
+import {
+  setupImageDraft,
+  setupLegacyImage,
+  setupOwnedImage,
+  useR2ImageSigning,
+} from '#tests/helpers/r2_images'
 import { library, status as responseStatus } from '#tests/helpers/image_quota'
 
 const origin = `http://${process.env.HOST}:${process.env.PORT}`
@@ -80,6 +86,56 @@ test.group('Zine images', (group) => {
       )
     })
 
+  test('a file switched before independent accounting keeps its charge through removal and retry', async ({
+    assert,
+  }) => {
+    using disk = drive.fake('fs')
+    const { owner, hash, id, bytes } = await setupImageDraft(disk)
+    // flow-allow flow-design-tests: seed an ownership switch from before the independent charging migration.
+    await db.table('zine_asset_files').insert({
+      user_id: owner.user.id,
+      zine_id: id,
+      sha256: hash,
+      storage_key: 'switched.png',
+      created_at: DateTime.now().toSQL(),
+    })
+    await disk.put('switched.png', TINY_PNG_BYTES)
+    await owner.user
+      .related('zines')
+      .query()
+      .where('id', id)
+      .update({ ownedImagesAt: DateTime.now().toSQL() })
+    assert.equal(await responseStatus(owner.upload('png', undefined, id)), 200)
+    assert.equal(await responseStatus(owner.save(undefined, id)), 200)
+    const pending = await owner.quota()
+    assert.equal(pending.pending?.raw, bytes)
+    assert.equal(await responseStatus(owner.save(hash, id, 2)), 200)
+    const restored = await owner.quota()
+    assert.isNull(restored.pending)
+    assert.equal(restored.usedBytes.raw, bytes)
+    assert.equal(restored.projects[id].reclaimable.raw, bytes)
+  })
+
+  test('a staged file cannot replace the shared original before the ownership switch', async ({
+    assert,
+  }) => {
+    using disk = drive.fake('fs')
+    const { owner, hash, id } = await setupImageDraft(disk)
+    // flow-allow flow-design-tests: only the migration stages an unverified file before switching reads.
+    await db.table('zine_asset_files').insert({
+      user_id: owner.user.id,
+      zine_id: id,
+      sha256: hash,
+      storage_key: 'staged.png',
+      created_at: DateTime.now().toSQL(),
+    })
+    const response = await owner.readImage(id, hash)
+    assert.equal(response.status, 200)
+    assert.deepEqual(Buffer.from(await response.arrayBuffer()), TINY_PNG_BYTES)
+    assert.equal(await responseStatus(owner.upload('png', undefined, id)), 200)
+    disk.assertMissing('staged.png')
+  })
+
   test('a missing stored object never falls back to the shared original', async ({ assert }) => {
     using disk = drive.fake('fs')
     const { owner } = await setupImageDraft(disk)
@@ -94,7 +150,7 @@ test.group('Zine images', (group) => {
     using disk = drive.fake('fs')
     const { owner, hash } = await setupImageDraft(disk)
     await setupOwnedImage(owner)
-    const { id } = await owner.createImageDraft()
+    const { id } = await setupLegacyImage(owner)
     const published = await owner.publish(id)
     const {
       data: { publicId },
@@ -125,6 +181,7 @@ test.group('Zine images', (group) => {
       using disk = drive.fake('fs')
       const { owner, hash } = await setupImageDraft(disk)
       const cover = new Blob([TINY_PNG_BYTES], { type: 'image/png' })
+      await owner.upload()
       const saved = await owner.save(hash, undefined, 1, undefined, cover)
       const {
         data: { id, coverUrl },
@@ -316,13 +373,16 @@ test.group('Zine images', (group) => {
     assert.equal(await signedPath(other, foreign.id), '/test-images/' + foreign.storageKey)
   })
 
-  test('adding independent files keeps the existing account charge', async ({ assert }) => {
+  test('an independent file adds its own charge alongside a shared original', async ({
+    assert,
+  }) => {
     using disk = drive.fake('fs')
-    const { owner } = await setupImageDraft(disk)
+    const { owner, bytes } = await setupImageDraft(disk)
     const before = await owner.quota()
-    await setupOwnedImage(owner)
+    assert.equal(before.usedBytes.raw, bytes)
+    const independent = await setupOwnedImage(owner)
     const after = await owner.quota()
-    assert.deepEqual(after.usedBytes, before.usedBytes)
+    assert.equal(after.usedBytes.raw, bytes + independent.bytes)
   })
 
   test('preloads the first cover image in the initial {surface} HTML on {storage}')
@@ -498,7 +558,7 @@ test.group('Zine images', (group) => {
     const {
       data: { publicId },
     } = (await publication.json()) as { data: Data.ZinePublication }
-    const replacement = await owner.upload('jpeg')
+    const replacement = await owner.upload('jpeg', undefined, id)
     const { data: next } = (await replacement.json()) as { data: Data.ZineAsset }
     const saved = await owner.save(next.sha256, id)
     assert.equal(saved.status, 200)
@@ -527,7 +587,7 @@ test.group('Zine images', (group) => {
     const {
       data: { publicId },
     } = (await published.json()) as { data: Data.ZinePublication }
-    const replacement = await owner.upload('jpeg')
+    const replacement = await owner.upload('jpeg', undefined, id)
     const { data: next } = (await replacement.json()) as { data: Data.ZineAsset }
     useR2ImageSigning()
     const absent = await fetch(

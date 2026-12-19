@@ -233,6 +233,7 @@ test.group('User entitlements and per-user zine quotas', (group) => {
     await seedAssetsSummingToBytes(user, seededBytes)
 
     const form = new FormData()
+    form.append('uploadSession', string.uuid())
     form.append('file', new Blob([TINY_PNG_BYTES], { type: 'image/png' }), 'dot.png')
 
     const res = await fetch(`${baseOrigin}${urlFor.post('zine_assets.store').url}`, {
@@ -255,6 +256,7 @@ test.group('User entitlements and per-user zine quotas', (group) => {
     await seedAssetsSummingToBytes(user, FREE_BYTES_LIMIT)
 
     const form = new FormData()
+    form.append('uploadSession', string.uuid())
     form.append('file', new Blob([TINY_PNG_BYTES], { type: 'image/png' }), 'dot.png')
 
     const res = await fetch(`${baseOrigin}${urlFor.post('zine_assets.store').url}`, {
@@ -277,6 +279,7 @@ test.group('User entitlements and per-user zine quotas', (group) => {
     await seedAssetsSummingToBytes(user, seededBytes)
 
     const form = new FormData()
+    form.append('uploadSession', string.uuid())
     form.append('file', new Blob([TINY_PNG_BYTES], { type: 'image/png' }), 'dot.png')
 
     const res = await fetch(`${baseOrigin}${urlFor.post('zine_assets.store').url}`, {

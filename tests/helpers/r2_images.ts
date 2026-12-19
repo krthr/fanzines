@@ -1,3 +1,4 @@
+import ImagePayload from '#fanzine/image_payload'
 import { once } from 'node:events'
 import { DateTime } from 'luxon'
 import db from '@adonisjs/lucid/services/db'
@@ -7,7 +8,11 @@ import drive from '@adonisjs/drive/services/main'
 import { library } from '#tests/helpers/image_quota'
 import { getActiveTest } from '@japa/runner'
 import env from '#start/env'
-import { TINY_PNG_BYTES } from '#tests/helpers/zine_fixtures'
+import {
+  createDraftZineForUser,
+  createSampleZineDocument,
+  TINY_PNG_BYTES,
+} from '#tests/helpers/zine_fixtures'
 import { seedDraftZinesForUser } from '#tests/helpers/entitlement_fixtures'
 
 // Drive's default disk stays on the test filesystem. Enable only the offline R2 signer.
@@ -17,38 +22,50 @@ export function useR2ImageSigning() {
   env.set('DRIVE_DISK', 'r2')
 }
 
-export async function setupImageDraft(disk: ReturnType<typeof drive.fake>) {
-  const owner = await library()
-  const { id, hash, bytes } = await owner.createImageDraft()
-  const image = await owner.user.related('zineAssets').query().where('sha256', hash).firstOrFail()
-  disk.assertExists(image.storageKey)
-  return { owner, id, hash, bytes, storageKey: image.storageKey }
+// flow-allow flow-design-tests: existing shared originals predate scoped uploads.
+export async function setupLegacyImage(owner: Awaited<ReturnType<typeof library>>) {
+  const hash = ImagePayload.fromBytes(TINY_PNG_BYTES).sha256()
+  const storageKey = `zine-assets/${owner.user.id}/legacy.png`
+  const bytes = TINY_PNG_BYTES.length
+  await owner.user.related('zineAssets').firstOrCreate(
+    { sha256: hash },
+    {
+      storageKey,
+      mimeType: 'image/png',
+      bytes,
+      naturalWidth: 1,
+      naturalHeight: 1,
+    }
+  )
+  await drive.use().put(storageKey, TINY_PNG_BYTES)
+  const draft = await createDraftZineForUser(owner.user, 'Test Zine')
+  await draft
+    .merge({ document: createSampleZineDocument({ assetSha256: hash }), elementCount: 2 })
+    .save()
+  return { owner, id: draft.id, hash, bytes, storageKey }
 }
 
-// flow-allow flow-design-tests: migration fixtures must supply owned files before the new uploader is enabled.
+export async function setupImageDraft(disk: ReturnType<typeof drive.fake>) {
+  const shared = await setupLegacyImage(await library())
+  disk.assertExists(shared.storageKey)
+  return shared
+}
+
 export async function setupOwnedImage(owner: Awaited<ReturnType<typeof library>>) {
   const { id, hash, bytes } = await owner.createImageDraft()
-  const storageKey = `zine-assets/${owner.user.id}/owned-${id}.png`
-  await drive.use().put(storageKey, TINY_PNG_BYTES)
-  await db.table('zine_asset_files').insert({
-    user_id: owner.user.id,
-    zine_id: id,
-    sha256: hash,
-    storage_key: storageKey,
-    created_at: DateTime.now().toSQL(),
-  })
-  await owner.user
-    .related('zines')
-    .query()
-    .where('id', id)
-    .update({ ownedImagesAt: DateTime.now().toSQL() })
-  return { id, hash, bytes, storageKey }
+  const file = await db
+    .from('zine_asset_files')
+    .where('user_id', owner.user.id)
+    .where('zine_id', id)
+    .where('sha256', hash)
+    .firstOrFail()
+  return { id, hash, bytes, storageKey: String(file.storage_key) }
 }
 
 // flow-allow flow-design-tests: seed a migrated library spanning the cleanup batch boundary.
 export async function setupOwnedFileBatch() {
   const owner = await library()
-  const { id, hash } = await owner.createImageDraft()
+  const { id, hash } = await setupLegacyImage(owner)
   const zines = owner.user.related('zines')
   const draft = await zines.query().where('id', id).firstOrFail()
   await seedDraftZinesForUser(owner.user, 99)

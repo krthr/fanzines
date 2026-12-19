@@ -1,4 +1,5 @@
 import type { HttpContext } from '@adonisjs/core/http'
+import ZineAsset from '#models/zine_asset'
 import User from '#models/user'
 import UserTransformer from '#transformers/user_transformer'
 import { listAdminUsersValidator } from '#validators/user'
@@ -23,9 +24,7 @@ export default class AdminUsersController {
             ])
           })
           .withCount('zines')
-          .withAggregate('zineAssets', (assets) => {
-            assets.whereNull('releasedAt').sum('bytes').as('usedBytes')
-          })
+          .select('users.*', ZineAsset.adminStorageTotal())
           .preload('entitlement')
           .orderBy('createdAt', 'desc')
           .orderBy('id', 'desc')

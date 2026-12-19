@@ -12,6 +12,7 @@ export type PendingCloudDraftFailure = {
   canUpgrade: boolean
   asCopy: boolean
   accountChanged?: boolean
+  imageFailure?: boolean
 }
 
 export type PendingCloudDraft = {

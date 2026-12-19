@@ -6,7 +6,10 @@ export default class InvalidZinePayloadException extends Exception {
   static status = 422
   static code = 'E_INVALID_ZINE_PAYLOAD'
 
-  constructor(message = 'The zine payload is invalid') {
+  constructor(
+    message = 'The zine payload is invalid',
+    readonly reason?: 'missingImage'
+  ) {
     super(message)
   }
 
@@ -16,6 +19,7 @@ export default class InvalidZinePayloadException extends Exception {
       return ctx.response.status(InvalidZinePayloadException.status).send({
         code: InvalidZinePayloadException.code,
         message: this.message,
+        reason: this.reason,
       })
     }
 

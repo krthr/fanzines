@@ -13,6 +13,31 @@ test.group('Reviewed publication', (group) => {
     return () => limiter.clear(['memory'])
   })
 
+  test('a storage error in Share offers recovery and retries through review', async (ctx) => {
+    useFakeDisk()
+    await ctx.browserContext.route('**/sw.js*', (request) => request.abort())
+    const { page } = await openSavedDraft(ctx)
+    await page.route(
+      '**/zines/*/publication',
+      (request) =>
+        request.fulfill({
+          status: 422,
+          contentType: 'application/json',
+          body: JSON.stringify({ code: 'E_INVALID_ZINE_PAYLOAD', reason: 'missingImage' }),
+        }),
+      { times: 1 }
+    )
+    await page.getByTestId('editor-share-btn').click()
+    await page.getByRole('button', { name: 'Publish link', exact: true }).click()
+    const confirm = page.getByRole('button', { name: 'Confirm publication', exact: true })
+    await confirm.click()
+    const dialog = page.getByRole('dialog', { name: 'Share digital fanzine', exact: true })
+    await page.assertVisible(dialog.getByRole('link', { name: 'Manage storage', exact: true }))
+    await page.assertVisible(dialog.getByRole('button', { name: 'Download .fanzine', exact: true }))
+    await dialog.getByRole('button', { name: 'Retry', exact: true }).click()
+    await page.assertVisible(confirm)
+  })
+
   test('opening Share after a failed copy keeps the new edits off the original', async (ctx) => {
     useFakeDisk()
     // Keep the simulated network failure in the page, outside the service worker.
