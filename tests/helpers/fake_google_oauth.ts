@@ -13,6 +13,7 @@ export function useFakeGoogleOAuth(
     accessDenied?: boolean
     stateMisMatch?: boolean
     hasError?: boolean
+    userFetchFailed?: boolean
     callbackQuery?: string
     user?: Partial<AllyUserContract<GoogleToken>>
   } = {}
@@ -78,6 +79,7 @@ export function useFakeGoogleOAuth(
               return options.hasError ? 'server_error' : null
             },
             async user() {
+              if (options.userFetchFailed) throw new Error('Google profile unavailable')
               return fakeUser
             },
           }

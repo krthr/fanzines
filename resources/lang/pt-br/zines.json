@@ -182,6 +182,7 @@
   "errors": {
     "saveTitle": "Não foi possível salvar",
     "saveFailed": "Não foi possível salvar seu rascunho agora. Tente novamente.",
+    "handoffUnavailable": "Esta aba não conseguiu recuperar a cópia do login. Verifique o armazenamento do navegador e tente novamente.",
     "handoffExpired": "O prazo de duas horas para recuperar seu trabalho ao entrar terminou.",
     "handoffFailed": "Não foi possível preparar seu rascunho antes do login.",
     "missingImage": "Uma imagem não está disponível para este fanzine. Suas alterações não foram salvas.",

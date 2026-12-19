@@ -11,3 +11,7 @@ export const redirectSocialAuthValidator = vine.create({
 export const editorCallbackValidator = vine.create({
   state: vine.string().optional(),
 })
+
+export const editorReturnValidator = vine.create({
+  signIn: vine.string().uuid().optional(),
+})

@@ -80,10 +80,10 @@ export interface Registry {
       body: {}
       paramsTuple: []
       params: {}
-      query: {}
+      query: ExtractQueryForGet<InferInput<(typeof import('#validators/social_auth').editorReturnValidator)>>
       response: ExtractResponse<Awaited<ReturnType<import('#controllers/zines_controller').default['create']>>>
-      errorResponse: ExtractErrorResponse<Awaited<ReturnType<import('#controllers/zines_controller').default['create']>>>
-      rawResponse: ExtractRawResponse<Awaited<ReturnType<import('#controllers/zines_controller').default['create']>>>
+      errorResponse: ExtractErrorResponse<Awaited<ReturnType<import('#controllers/zines_controller').default['create']>>> | { status: 422; response: { errors: SimpleError[] } }
+      rawResponse: ExtractRawResponse<Awaited<ReturnType<import('#controllers/zines_controller').default['create']>>> | { status: 422; response: { errors: SimpleError[] } }
     }
   }
   'templates': {
@@ -626,10 +626,10 @@ export interface Registry {
       body: {}
       paramsTuple: [ParamValue]
       params: { locale: ParamValue }
-      query: {}
+      query: ExtractQueryForGet<InferInput<(typeof import('#validators/social_auth').editorReturnValidator)>>
       response: ExtractResponse<Awaited<ReturnType<import('#controllers/zines_controller').default['create']>>>
-      errorResponse: ExtractErrorResponse<Awaited<ReturnType<import('#controllers/zines_controller').default['create']>>>
-      rawResponse: ExtractRawResponse<Awaited<ReturnType<import('#controllers/zines_controller').default['create']>>>
+      errorResponse: ExtractErrorResponse<Awaited<ReturnType<import('#controllers/zines_controller').default['create']>>> | { status: 422; response: { errors: SimpleError[] } }
+      rawResponse: ExtractRawResponse<Awaited<ReturnType<import('#controllers/zines_controller').default['create']>>> | { status: 422; response: { errors: SimpleError[] } }
     }
   }
   'localized.templates': {

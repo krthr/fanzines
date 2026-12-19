@@ -113,5 +113,16 @@ export function useLocalDraft(pendingText: () => TextEdit | undefined) {
     await writeLocalDraft(owner, revision).catch(() => {})
   }
 
-  return { active, status, hasUnsavedLocalChanges, recover, save, promoteToCloud }
+  // Only for retiring a confirmed browser copy. Sign-in never waits on a local write.
+  const savedGuestRevision = () =>
+    owner === 'guest' && status.value === 'saved' ? revision : undefined
+  return {
+    active,
+    status,
+    hasUnsavedLocalChanges,
+    recover,
+    save,
+    promoteToCloud,
+    savedGuestRevision,
+  }
 }

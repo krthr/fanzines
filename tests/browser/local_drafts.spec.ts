@@ -630,9 +630,9 @@ test.group('Local draft recovery', (group) => {
       await page.assertText(page.getByTestId('cloud-save-status'), 'Saving…')
 
       page.once('dialog', (dialog) => dialog.accept())
-      const reloaded = page.reload()
+      // Keep the response in flight until the old document has actually unloaded.
+      await page.reload()
       release.resolve()
-      await reloaded
 
       await page.assertPathMatches(/^\/en\/zines\/\d+\/edit$/)
       await page.assertText(page.getByTestId('cloud-save-status'), 'Saved')
@@ -759,6 +759,7 @@ test.group('Local draft recovery', (group) => {
     await page.assertNotExists(page.getByTestId('cloud-save-status'))
     options.accessDenied = false
     page.once('dialog', (dialog) => dialog.accept())
+    // flow-allow testing.md: visit would open a new tab and miss a leftover key in this tab.
     await page.goto(route('localized.sessions.create', { locale: 'en' }))
     await page.getByRole('button', { name: 'Continue with Google', exact: true }).click()
     await page.waitForURL((url) => url.pathname === '/en' || url.pathname === '/en/editor')

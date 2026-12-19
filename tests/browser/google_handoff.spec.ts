@@ -1,7 +1,6 @@
 import { UserFactory } from '#database/factories/user_factory'
 import { seedAssetsSummingToBytes } from '#tests/helpers/entitlement_fixtures'
 import { FREE_MAX_ASSET_BYTES_PER_USER } from '#values/zine_limits'
-import { loseNextCreationResponse } from '#tests/helpers/cloud_editor'
 import { test } from '@japa/runner'
 import app from '@adonisjs/core/services/app'
 import testUtils from '@adonisjs/core/services/test_utils'
@@ -16,7 +15,6 @@ import {
 test.group('Google editor sign-in', (group) => {
   group.each.setup(() => testUtils.db().truncate())
   group.each.setup(async ({ context }) => {
-    await context.browserContext.route('**/sw.js*', (request) => request.abort())
     await context.browserContext.initiateSession({ domain: process.env.HOST })
     return () => limiter.clear(['memory'])
   })
@@ -69,10 +67,31 @@ test.group('Google editor sign-in', (group) => {
     const page = await visit(route('localized.editor', { locale: 'en' }))
     const title = page.getByTestId('editor-title-input')
     await title.fill('Original pages')
-    await loseNextCreationResponse(page)
+    // WebKit can drop multipart data when replaying an intercepted POST.
+    // Send it unchanged and simulate losing only the first successful response.
+    let dropped = false
+    await page.exposeFunction('loseFirstSave', () => {
+      if (dropped) return false
+      dropped = true
+      return true
+    })
+    await page.addInitScript(`
+      const send = window.fetch
+      window.fetch = async (...args) => {
+        const response = await send(...args)
+        if (response.ok && new URL(response.url).pathname === '/zines' &&
+            args[1]?.method === 'POST' && await window.loseFirstSave()) {
+          throw new TypeError('Connection lost')
+        }
+        return response
+      }
+    `)
     await page.getByTestId('editor-cloud-save-btn').click()
     const status = page.getByTestId('cloud-save-status')
     await page.assertText(status, 'Save failed')
+    const library = await visit(route('localized.zines.index', { locale: 'en' }))
+    const saved = library.getByRole('heading', { name: 'Original pages', exact: true })
+    await library.assertVisible(saved)
     await title.fill('Only in memory')
     page.once('dialog', (dialog) => dialog.accept())
     await page.reload()
@@ -80,10 +99,9 @@ test.group('Google editor sign-in', (group) => {
     await page.assertText(status, 'Save failed')
     await page.getByRole('button', { name: 'Retry cloud save', exact: true }).click()
     await page.assertText(status, 'Saved')
-    const library = await visit(route('localized.zines.index', { locale: 'en' }))
-    await library.assertVisible(
-      library.getByRole('heading', { name: 'Original pages', exact: true })
-    )
+    await library.reload()
+    await library.assertVisible(saved)
+    await library.assertElementsCount('article', 1)
   })
 
   test('retry does not extend the two-hour recovery window', async ({
@@ -91,6 +109,7 @@ test.group('Google editor sign-in', (group) => {
     route,
     browserContext,
   }) => {
+    await browserContext.route('**/sw.js*', (request) => request.abort())
     useFakeDisk()
     useFakeGoogleOAuth()
     const start = Date.now()
@@ -103,7 +122,10 @@ test.group('Google editor sign-in', (group) => {
     const status = page.getByTestId('cloud-save-status')
     await page.assertText(status, 'Save failed')
     await browserContext.clock.setFixedTime(start + 60 * 60 * 1000)
-    await page.getByRole('button', { name: 'Retry cloud save', exact: true }).click()
+    await Promise.all([
+      page.waitForRequest('**/zines', { timeout: 5000 }),
+      page.getByRole('button', { name: 'Retry cloud save', exact: true }).click(),
+    ])
     await page.assertText(status, 'Save failed')
     await browserContext.clock.setFixedTime(start + 2 * 60 * 60 * 1000)
     page.once('dialog', (dialog) => dialog.accept())
@@ -165,7 +187,9 @@ test.group('Google editor sign-in', (group) => {
   test('a Google return in another tab cannot claim that tab’s earlier Save', async ({
     visit,
     route,
+    browserContext,
   }) => {
+    await browserContext.route('**/sw.js*', (request) => request.abort())
     useFakeDisk()
     useFakeGoogleOAuth()
     const editor = route('localized.editor', { locale: 'en' })
@@ -185,6 +209,7 @@ test.group('Google editor sign-in', (group) => {
       await page.getByTestId('editor-cloud-save-btn').click()
       await page.assertPath(callback)
     }
+    // flow-allow testing.md: visit would create a third tab without the first tab's key.
     await first.goto(second.url())
     await first.assertPath(editor)
     await first.assertInputValue(first.getByTestId('editor-title-input'), '')
@@ -198,6 +223,7 @@ test.group('Google editor sign-in', (group) => {
     route,
     browserContext,
   }) => {
+    await browserContext.route('**/sw.js*', (request) => request.abort())
     useFakeDisk()
     useFakeGoogleOAuth()
     const page = await visit(route('localized.editor', { locale: 'en' }))
@@ -250,6 +276,8 @@ test.group('Google editor sign-in', (group) => {
   test('a rejected Google sign-in restores text even without a browser draft ({reason})')
     .with([
       { reason: 'state mismatch', google: { stateMisMatch: true } },
+      { reason: 'profile unavailable', google: { userFetchFailed: true } },
+      { reason: 'missing email', google: { user: { email: null } } },
       { reason: 'provider error', google: { hasError: true } },
       { reason: 'cancellation', google: { accessDenied: true } },
     ])
@@ -289,6 +317,8 @@ test.group('Google editor sign-in', (group) => {
   }) => {
     useFakeDisk()
     useFakeGoogleOAuth()
+    // The old editor had already received a session and CSRF cookie before OAuth.
+    await browserContext.request.get(route('localized.sessions.create', { locale: 'en' }))
     await browserContext.setSession({ auth_editor_intent: true, auth_locale: 'en' })
     const bytes = createMinimalFanzineArchiveBytes({
       title: 'Before release',
@@ -310,5 +340,144 @@ test.group('Google editor sign-in', (group) => {
     await page.assertText(page.getByTestId('cloud-save-status'), 'Saved')
     await page.reload()
     await page.assertInputValue(page.getByTestId('editor-title-input'), 'Before release')
+  })
+
+  test('another login page cannot change the language of a canceled editor sign-in', async ({
+    visit,
+    route,
+    browserContext,
+  }) => {
+    await browserContext.route('**/sw.js*', (request) => request.abort())
+    useFakeGoogleOAuth({ accessDenied: true })
+    const editor = route('localized.editor', { locale: 'fr' })
+    const page = await visit(editor)
+    const callback = route('social_auth.callback', { provider: 'google' })
+    await page.route(
+      `**${callback}*`,
+      (request) => request.fulfill({ contentType: 'text/html', body: 'Google consent' }),
+      { times: 1 }
+    )
+    await page.getByTestId('editor-title-input').fill('Édition privée')
+    await page.getByTestId('editor-cloud-save-btn').click()
+    await page.assertPath(callback)
+    await visit(route('localized.sessions.create', { locale: 'en' }))
+    await page.reload()
+    await page.assertPath(editor)
+    await page.assertVisible(
+      page.getByText('Vous avez annulé la connexion avec Google.', { exact: true })
+    )
+    await page.assertInputValue(page.getByTestId('editor-title-input'), 'Édition privée')
+  })
+
+  test('declining the private copy leaves the {creator} in the editor')
+    .with([{ creator: 'guest' }, { creator: 'signed-in creator' }])
+    .run(async ({ visit, route, browserContext }, { creator }) => {
+      useFakeGoogleOAuth()
+      if (creator !== 'guest') await browserContext.loginAs(await UserFactory.create())
+      const editor = route('localized.editor', { locale: 'en' })
+      const page = await visit(editor)
+      await page.getByRole('button', { name: 'Text', exact: true }).first().click()
+      await page.getByLabel('Edit the zine text', { exact: true }).fill('Keep private')
+      await page.getByTestId('editor-file-menu').click()
+      await page.getByRole('menuitem', { name: 'Share', exact: true }).click()
+      await page.getByRole('button', { name: 'Cancel', exact: true }).click()
+      await page.assertPath(editor)
+      await page.assertNotExists(page.getByTestId('cloud-save-status'))
+      await page.assertVisible(page.getByText('1 of 8 pages', { exact: true }))
+      if (creator === 'guest') return
+      const library = await visit(route('localized.zines.index', { locale: 'en' }))
+      await library.assertVisible(library.getByText('No saved fanzines yet', { exact: true }))
+    })
+
+  test('a rejected write of failure details cannot trigger a new upload on reload', async ({
+    visit,
+    route,
+    browserContext,
+  }) => {
+    await browserContext.route('**/sw.js*', (request) => request.abort())
+    useFakeDisk()
+    useFakeGoogleOAuth()
+    await browserContext.addInitScript(`
+      const put = IDBObjectStore.prototype.put
+      IDBObjectStore.prototype.put = function (record, ...args) {
+        const request = put.call(this, record, ...args)
+        if (record?.status === 'failed') {
+          request.onsuccess = () => this.transaction.abort()
+        }
+        return request
+      }
+    `)
+    const page = await visit(route('localized.editor', { locale: 'en' }))
+    const title = page.getByTestId('editor-title-input')
+    await title.fill('Still recoverable')
+    await page.route('**/zines', (request) => request.abort('connectionfailed'), { times: 1 })
+    await page.getByTestId('editor-cloud-save-btn').click()
+    await page.assertText(page.getByTestId('cloud-save-status'), 'Save failed')
+    page.once('dialog', (dialog) => dialog.accept())
+    await page.reload()
+    await page.assertInputValue(title, 'Still recoverable')
+    await page.assertText(page.getByTestId('cloud-save-status'), 'Save failed')
+    const library = await visit(route('localized.zines.index', { locale: 'en' }))
+    await library.assertVisible(library.getByText('No saved fanzines yet', { exact: true }))
+  })
+
+  test('Share waits for a new photo still decoding when the private copy is created', async ({
+    visit,
+    route,
+    browserContext,
+    cleanup,
+    assert,
+  }) => {
+    await browserContext.route('**/sw.js*', (request) => request.abort())
+    useFakeDisk()
+    useFakeGoogleOAuth()
+    const releaseRead = Promise.withResolvers<void>()
+    const releaseSave = Promise.withResolvers<void>()
+    cleanup(() => {
+      releaseRead.resolve()
+      releaseSave.resolve()
+    })
+    await browserContext.exposeFunction('allowFileRead', () => releaseRead.promise)
+    await browserContext.addInitScript(`
+      const read = File.prototype.arrayBuffer
+      File.prototype.arrayBuffer = async function () {
+        await globalThis.allowFileRead()
+        return read.call(this)
+      }
+    `)
+    const page = await visit(route('localized.editor', { locale: 'en' }))
+    await page.getByRole('button', { name: 'Text', exact: true }).first().click()
+    await page.getByLabel('Edit the zine text', { exact: true }).fill('Photo to follow')
+    await page.route(
+      '**/zines',
+      async (request) => {
+        await releaseSave.promise
+        await request.continue()
+      },
+      { times: 1 }
+    )
+    await page.getByTestId('editor-file-menu').click()
+    await page.getByRole('menuitem', { name: 'Share', exact: true }).click()
+    await Promise.all([
+      page.waitForRequest('**/zines', { timeout: 5000 }),
+      page.getByRole('button', { name: 'Sign in to save and share', exact: true }).click(),
+    ])
+    await page
+      .getByTestId('image-file-input')
+      .setInputFiles(app.makePath('tests/fixtures/blue-600x300.png'))
+    releaseSave.resolve()
+    const status = page.getByTestId('cloud-save-status')
+    await page.assertText(status, 'Unsaved')
+    releaseRead.resolve()
+    await page.assertVisible(page.getByTestId('publish-zine-btn'))
+    assert.equal(await status.innerText(), 'Saved')
+    await page.reload()
+    await page.assertText(status, 'Saved')
+    await page.getByTestId('editor-file-menu').click()
+    const [download] = await Promise.all([
+      page.waitForEvent('download', { timeout: 10000 }),
+      page.getByRole('menuitem', { name: 'Save .fanzine', exact: true }).click(),
+    ])
+    assert.lengthOf(inspectFanzineArchive(await download.path()).assetPaths, 1)
   })
 })

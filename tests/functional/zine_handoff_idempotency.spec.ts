@@ -1,4 +1,5 @@
 import { randomUUID } from 'node:crypto'
+import string from '@adonisjs/core/helpers/string'
 import { urlFor } from '@adonisjs/core/services/url_builder'
 import { createSampleZineDocument, TINY_PNG_BYTES } from '#tests/helpers/zine_fixtures'
 import { test } from '@japa/runner'
@@ -21,13 +22,13 @@ test.group('Zine handoff idempotency', (group) => {
   group.each.setup(() => testUtils.db().truncate())
   group.each.setup(() => () => limiter.clear(['memory']))
 
-  test('binds the editor return to the {attempt} Google redirect')
-    .with([{ attempt: 'matching' }, { attempt: 'unrelated' }])
+  test('delivers the matching Google return only once ({attempt})')
+    .with([{ attempt: 'normal' }, { attempt: 'unrelated' }])
     .run(async ({ assert }, { attempt }) => {
       const origin = `http://${process.env.HOST}:${process.env.PORT}`
       const editor = urlFor('localized.editor', { locale: 'en' })
       const { cookieHeader, xsrfToken } = extractSessionCookies(await fetch(origin + editor))
-      const handoffKey = randomUUID()
+      const handoffKey = string.uuid()
       const redirect = await fetch(
         origin + urlFor.post('social_auth.redirect', { provider: 'google' }).url,
         {
@@ -47,29 +48,43 @@ test.group('Zine handoff idempotency', (group) => {
       assert.isOk(state)
       // Ally accepts this Google response. The editor must also match its own round-trip.
       useFakeGoogleOAuth()
-      const callback = urlFor(
-        'social_auth.callback',
-        { provider: 'google' },
-        {
-          qs: { state: attempt === 'matching' ? state : randomUUID() },
-        }
-      )
-      const result = await fetch(origin + callback, {
-        redirect: 'manual',
-        headers: { Cookie: extractSessionCookies(redirect).cookieHeader },
-      })
-      assert.equal(result.headers.get('location'), editor)
-      const page = await fetch(origin + editor, {
-        headers: { Cookie: extractSessionCookies(result).cookieHeader },
-      })
+      const callback = (returned: string) =>
+        fetch(
+          origin +
+            urlFor(
+              'social_auth.callback',
+              { provider: 'google' },
+              { qs: { state: returned, code: 'google-test-code' } }
+            ),
+          { redirect: 'manual', headers: { Cookie: extractSessionCookies(redirect).cookieHeader } }
+        )
+      if (attempt === 'unrelated') {
+        const rejected = await callback(string.uuid())
+        assert.equal(
+          rejected.headers.get('location'),
+          urlFor('localized.sessions.create', { locale: 'en' })
+        )
+      }
+      const result = await callback(state!)
+      const location = result.headers.get('location')!
+      const target = new URL(location, origin)
+      assert.equal(target.pathname, editor)
+      assert.deepEqual([...target.searchParams.keys()], ['signIn'])
+      assert.notInclude(location, handoffKey)
+      const headers = { Cookie: extractSessionCookies(result).cookieHeader }
+      // A background request from another tab must not take the editor's sign-in result.
+      const home = await fetch(origin + urlFor('home'), { headers })
+      assert.notInclude(await home.text(), handoffKey)
+      const page = await fetch(origin + location, { headers })
       const { flash, props } = extractInertiaPageFromHtml<{ user?: { id: number } }>(
         await page.text()
       )
-      if (attempt === 'matching') assert.isNumber(props.user?.id)
-      else assert.isUndefined(props.user)
+      assert.isNumber(props.user?.id)
       assert.deepInclude(flash, {
-        editorSignIn: { key: handoffKey, userId: props.user?.id ?? null },
+        editorSignIn: { key: handoffKey, userId: props.user!.id },
       })
+      const again = await fetch(origin + location, { headers })
+      assert.notInclude(await again.text(), handoffKey)
     })
 
   test('rejects a first save after the signed-in account changes', async ({ assert }) => {

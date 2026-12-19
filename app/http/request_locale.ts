@@ -72,10 +72,11 @@ export default class RequestLocale {
       | 'support_messages.create'
       | 'zines.index'
       | 'editor',
-    options: { forwardQs?: boolean } = {}
+    options: { forwardQs?: boolean; qs?: Record<string, string> } = {}
   ) {
     const redirect =
       options.forwardQs === false ? response.redirect().withQs(false) : response.redirect()
+    if (options.qs) redirect.withQs(options.qs)
     if (this.isDefault()) {
       return redirect.toRoute(route)
     }

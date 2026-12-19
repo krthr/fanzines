@@ -126,6 +126,7 @@ const {
   prepareGuestSignInHandoff,
   consumePendingHandoff,
   discardPendingHandoff,
+  finishHandoff,
 } = useCloudZine()
 const toast = useZineToast()
 const isBlankExportOpen = ref(false)
@@ -503,7 +504,7 @@ const cloudStatusLabel = computed(() => {
 async function handleCloudSaveButton() {
   pageCanvasRef.value?.commitTextEdit()
   if (!currentUser.value) {
-    await prepareGuestSignInHandoff('save')
+    await prepareGuestSignInHandoff('save', local.savedGuestRevision)
     return
   }
   await saveToCloud()
@@ -511,7 +512,8 @@ async function handleCloudSaveButton() {
 
 function retryCloudSave() {
   pageCanvasRef.value?.commitTextEdit()
-  if (failedPreparation.value) return prepareGuestSignInHandoff(failedPreparation.value)
+  if (failedPreparation.value)
+    return prepareGuestSignInHandoff(failedPreparation.value, local.savedGuestRevision)
   void saveToCloud({ forceNew: failedSave.value?.asCopy })
 }
 
@@ -534,7 +536,7 @@ async function handleShareButton() {
 async function saveForSharing() {
   confirmPrivateSave.value = false
   if (!currentUser.value) {
-    await prepareGuestSignInHandoff('publish')
+    await prepareGuestSignInHandoff('publish', local.savedGuestRevision)
     return
   }
   if (hasPendingImages.value) {
@@ -1026,7 +1028,7 @@ watch(
   visibleSaveStatus,
   (status) => {
     if (!isCloudDraft.value || status !== 'saved') return
-    discardPendingHandoff()
+    finishHandoff()
     void local.promoteToCloud()
     if (shareAfterSave) {
       shareAfterSave = false
@@ -1096,7 +1098,7 @@ onMounted(async () => {
       origin = 'reader'
     }
     if (action === 'new' && hasDraft.value) confirmNew.value = true
-    if (action || origin === 'reader')
+    if (action || query.has('signIn') || origin === 'reader')
       window.history.replaceState(window.history.state, '', window.location.pathname)
   }
   if (!props.initialZine && requestedTemplate && requestTemplate(requestedTemplate, 'url_param')) {

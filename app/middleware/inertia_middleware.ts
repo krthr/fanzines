@@ -9,6 +9,7 @@ import ProPricing from '#pricing/pro_pricing'
 import RequestLocale from '#http/request_locale'
 import { permissions, type PermissionKey } from '#start/permissions'
 import { LOCALES } from '#values/locales'
+import type { EditorSignIn } from '../../types/editor_sign_in.js'
 import type { CheckoutPlanChoice } from '../../types/billing.js'
 
 const SCOPED_TRANSLATIONS: ReadonlyArray<[string, ReadonlySet<string>]> = [
@@ -87,8 +88,7 @@ export default class InertiaMiddleware extends BaseInertiaMiddleware {
       success: flash?.get('success') as string | undefined,
       error: flash?.get('error') as string | undefined,
       selectedProPlan: flash?.get('selectedProPlan') as CheckoutPlanChoice | undefined,
-      editorSignIn: flash?.get('editorSignIn') as
-        true | { key?: string; userId: number | null } | undefined,
+      editorSignIn: flash?.get('editorSignIn') as true | EditorSignIn | undefined,
       supportSubmitted: flash?.get('supportSubmitted') as true | undefined,
       supportUnavailable: flash?.get('supportUnavailable') as true | undefined,
     }

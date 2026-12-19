@@ -16,6 +16,8 @@ import ZinePolicy from '#policies/zine_policy'
 import LibraryQuotaTransformer from '#transformers/library_quota_transformer'
 import UserPlanTransformer from '#transformers/user_plan_transformer'
 import ZineTransformer from '#transformers/zine_transformer'
+import { editorReturnValidator } from '#validators/social_auth'
+import type { EditorReturn } from '../../types/editor_sign_in.js'
 import {
   createZineValidator,
   listZinesValidator,
@@ -68,7 +70,18 @@ export default class ZinesController {
     })
   }
 
-  async create({ auth, inertia }: HttpContext) {
+  async create({ auth, inertia, request, response, session }: HttpContext) {
+    const { signIn } = await request.validateUsing(editorReturnValidator)
+    const result: EditorReturn | undefined = session.get('auth_editor_return')
+    if (signIn && result?.token === signIn) {
+      session.forget('auth_editor_return')
+      response.header('Cache-Control', 'private, no-store')
+      if ((auth.user?.id ?? null) === result.signIn.userId) {
+        session.flashMessages.set('editorSignIn', result.signIn)
+        if (result.error) session.flashMessages.set('error', result.error)
+      }
+    }
+
     // Logout clears the history key. Back must not restore a signed-in local draft.
     if (auth.user) inertia.encryptHistory()
     return inertia.render('editor', {})
