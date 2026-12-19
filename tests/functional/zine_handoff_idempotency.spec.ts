@@ -1,4 +1,5 @@
 import { randomUUID } from 'node:crypto'
+import string from '@adonisjs/core/helpers/string'
 import { urlFor } from '@adonisjs/core/services/url_builder'
 import { createSampleZineDocument, TINY_PNG_BYTES } from '#tests/helpers/zine_fixtures'
 import { test } from '@japa/runner'
@@ -7,7 +8,12 @@ import testUtils from '@adonisjs/core/services/test_utils'
 import limiter from '@adonisjs/limiter/services/main'
 import { FREE_MAX_ZINES_PER_USER } from '#values/zine_limits'
 import { useFakeDisk } from '#tests/helpers/drive'
-import { seedDraftZinesForUser } from '#tests/helpers/entitlement_fixtures'
+import { useFakeGoogleOAuth } from '#tests/helpers/fake_google_oauth'
+import { extractSessionCookies } from '#tests/helpers/posthog_support'
+import {
+  extractInertiaPageFromHtml,
+  seedDraftZinesForUser,
+} from '#tests/helpers/entitlement_fixtures'
 import { useFakePostHog } from '#tests/helpers/fake_posthog'
 import { library, status } from '#tests/helpers/image_quota'
 import type { Data } from '../../.adonisjs/client/data.js'
@@ -15,6 +21,71 @@ import type { Data } from '../../.adonisjs/client/data.js'
 test.group('Zine handoff idempotency', (group) => {
   group.each.setup(() => testUtils.db().truncate())
   group.each.setup(() => () => limiter.clear(['memory']))
+
+  test('delivers the matching Google return only once ({attempt})')
+    .with([{ attempt: 'normal' }, { attempt: 'unrelated' }])
+    .run(async ({ assert }, { attempt }) => {
+      const origin = `http://${process.env.HOST}:${process.env.PORT}`
+      const editor = urlFor('localized.editor', { locale: 'en' })
+      const { cookieHeader, xsrfToken } = extractSessionCookies(await fetch(origin + editor))
+      const handoffKey = string.uuid()
+      const redirect = await fetch(
+        origin + urlFor.post('social_auth.redirect', { provider: 'google' }).url,
+        {
+          method: 'POST',
+          redirect: 'manual',
+          headers: {
+            'Cookie': cookieHeader,
+            'X-XSRF-TOKEN': xsrfToken,
+            'Content-Type': 'application/json',
+          },
+          body: JSON.stringify({ next: 'editor', locale: 'en', handoffKey }),
+        }
+      )
+      const google = new URL(redirect.headers.get('location')!)
+      assert.notInclude(google.href, handoffKey)
+      const state = google.searchParams.get('state')
+      assert.isOk(state)
+      // Ally accepts this Google response. The editor must also match its own round-trip.
+      useFakeGoogleOAuth()
+      const callback = (returned: string) =>
+        fetch(
+          origin +
+            urlFor(
+              'social_auth.callback',
+              { provider: 'google' },
+              { qs: { state: returned, code: 'google-test-code' } }
+            ),
+          { redirect: 'manual', headers: { Cookie: extractSessionCookies(redirect).cookieHeader } }
+        )
+      if (attempt === 'unrelated') {
+        const rejected = await callback(string.uuid())
+        assert.equal(
+          rejected.headers.get('location'),
+          urlFor('localized.sessions.create', { locale: 'en' })
+        )
+      }
+      const result = await callback(state!)
+      const location = result.headers.get('location')!
+      const target = new URL(location, origin)
+      assert.equal(target.pathname, editor)
+      assert.deepEqual([...target.searchParams.keys()], ['signIn'])
+      assert.notInclude(location, handoffKey)
+      const headers = { Cookie: extractSessionCookies(result).cookieHeader }
+      // A background request from another tab must not take the editor's sign-in result.
+      const home = await fetch(origin + urlFor('home'), { headers })
+      assert.notInclude(await home.text(), handoffKey)
+      const page = await fetch(origin + location, { headers })
+      const { flash, props } = extractInertiaPageFromHtml<{ user?: { id: number } }>(
+        await page.text()
+      )
+      assert.isNumber(props.user?.id)
+      assert.deepInclude(flash, {
+        editorSignIn: { key: handoffKey, userId: props.user!.id },
+      })
+      const again = await fetch(origin + location, { headers })
+      assert.notInclude(await again.text(), handoffKey)
+    })
 
   test('rejects a first save after the signed-in account changes', async ({ assert }) => {
     const original = await library('original@example.com')

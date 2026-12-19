@@ -13,7 +13,7 @@ defineEmits<{ retry: []; retryLocal: []; resolve: [] }>()
 
 const { t } = useI18n()
 const { trackZineEvent } = useZineAnalytics()
-const { failedSave, conflictInfo, isCloudDraft, isSaving } = useCloudZine()
+const { failedPreparation, failedSave, conflictInfo, isCloudDraft, isSaving } = useCloudZine()
 const { exportFanzine, isExportingFile } = useFanzineFile()
 const { isOffline } = usePwa()
 const offline = computed(() => isCloudDraft.value && isOffline.value)
@@ -27,12 +27,15 @@ const needsAttention = computed(() =>
   Boolean(
     offline.value ||
     localRecovery.value ||
+    failedPreparation.value ||
     failedSave.value ||
     (conflictInfo.value && !isSaving.value)
   )
 )
 const showActions = computed(
-  () => needsAttention.value && (!props.hasToolbarDownload || props.local === 'error')
+  () =>
+    needsAttention.value &&
+    (failedPreparation.value || !props.hasToolbarDownload || props.local === 'error')
 )
 const copyFailed = computed(() => failedSave.value?.asCopy && isCloudDraft.value)
 const backupFirst = computed(() => localRecovery.value || failedSave.value?.quota)
@@ -113,7 +116,7 @@ watch(
         {{ t('zines.local.retry') }}
       </button>
       <button
-        v-if="failedSave || (offline && !conflictInfo)"
+        v-if="failedPreparation || failedSave || (offline && !conflictInfo)"
         :disabled="isSaving"
         :class="backupFirst ? 'ed-btn-outline' : 'ed-btn-primary'"
         type="button"
@@ -121,7 +124,7 @@ watch(
       >
         {{
           t(
-            offline
+            failedPreparation || offline
               ? 'zines.recovery.retry'
               : copyFailed
                 ? 'zines.actions.retryCopy'
