@@ -1,3 +1,4 @@
+import { saveToCloud, saveFile } from '#tests/helpers/save_menu'
 import { test } from '@japa/runner'
 import app from '@adonisjs/core/services/app'
 import testUtils from '@adonisjs/core/services/test_utils'
@@ -10,8 +11,8 @@ import {
   createMinimalFanzineArchiveBytes,
   inspectFanzineArchive,
 } from '#tests/helpers/fanzine_inspect'
-import { abortLocalWrites } from '#tests/helpers/local_drafts'
-import { addPhoto, saveFile } from '#tests/helpers/mobile_design_toolbar'
+import { abortLocalWrites, recoverAccountDraft } from '#tests/helpers/local_drafts'
+import { addPhoto } from '#tests/helpers/mobile_design_toolbar'
 
 test.group('Local draft recovery', (group) => {
   group.each.setup(() => testUtils.db().truncate())
@@ -138,6 +139,7 @@ test.group('Local draft recovery', (group) => {
     await browserContext.loginAs(await UserFactory.create())
     const page = await visit(route('localized.editor', { locale: 'en' }))
     const title = page.getByLabel('Fanzine title', { exact: true })
+    await recoverAccountDraft(page)
     await title.fill('Private local edition')
     await page.assertText(page.getByTestId('local-save-status'), 'Saved in this browser')
     await page.getByRole('link', { name: 'Fanzines home', exact: true }).click()
@@ -162,6 +164,7 @@ test.group('Local draft recovery', (group) => {
     const open = page.getByRole('link', { name: 'Make my zine', exact: true })
     await open.click()
     const title = page.getByLabel('Fanzine title', { exact: true })
+    await recoverAccountDraft(page)
     await title.fill('Account project')
     await page.assertText(page.getByTestId('local-save-status'), 'Saved in this browser')
     const home = page.getByRole('link', { name: 'Fanzines home', exact: true })
@@ -174,7 +177,7 @@ test.group('Local draft recovery', (group) => {
     await page.assertInputValue(title, '')
     await title.fill('Guest project')
     await page.assertText(page.getByTestId('local-save-status'), 'Saved in this browser')
-    await page.getByTestId('editor-cloud-save-btn').click()
+    await saveToCloud(page, 'Sign in to save to cloud')
     await page.assertText(page.getByTestId('cloud-save-status'), 'Saved')
     await page.assertInputValue(title, 'Guest project')
     await home.click()
@@ -237,7 +240,7 @@ test.group('Local draft recovery', (group) => {
     try {
       await Promise.all([
         page.waitForRequest(cover, { timeout: 10000 }),
-        page.getByTestId('editor-cloud-save-btn').click(),
+        saveToCloud(page, 'Sign in to save to cloud'),
       ])
       await page.keyboard.press('Control+z')
       await page.assertVisible(page.getByText('blue-600x300.png', { exact: true }))
@@ -247,11 +250,7 @@ test.group('Local draft recovery', (group) => {
 
     await page.assertPathMatches(/^\/en\/zines\/\d+\/edit$/)
     await page.assertText(page.getByTestId('cloud-save-status'), 'Saved')
-    await page.getByTestId('editor-file-menu').click()
-    const [download] = await Promise.all([
-      page.waitForEvent('download', { timeout: 10000 }),
-      page.getByRole('menuitem', { name: 'Save .fanzine', exact: true }).click(),
-    ])
+    const download = await saveFile(page, 10000)
     const archive = inspectFanzineArchive(await download.path())
     assert.include(JSON.stringify(archive.document.pages[1]), 'blue-600x300.png')
     assert.isTrue(archive.allHashesValid)
@@ -267,7 +266,7 @@ test.group('Local draft recovery', (group) => {
     })
     const page = await visit(route('localized.editor', { locale: 'en' }))
     await page.getByLabel('Fanzine title', { exact: true }).fill('Preserve this')
-    await page.getByTestId('editor-cloud-save-btn').click()
+    await saveToCloud(page, 'Sign in to save to cloud')
     await page.assertVisible(
       page.getByText('Could not prepare your draft before signing in.', { exact: true })
     )
@@ -298,6 +297,7 @@ test.group('Local draft recovery', (group) => {
     const editor = route('localized.editor', { locale: 'en' })
     const page = await visit(editor)
     const title = page.getByLabel('Fanzine title', { exact: true })
+    await recoverAccountDraft(page)
     await title.fill('First version')
     const started = page.waitForRequest(
       (request) => request.method() === 'POST' && request.url().endsWith('/zines')
@@ -312,7 +312,7 @@ test.group('Local draft recovery', (group) => {
       { times: 1 }
     )
     await page.route('**/zines/*', (request) => request.abort('connectionfailed'), { times: 1 })
-    await page.getByTestId('editor-cloud-save-btn').click()
+    await saveToCloud(page)
     await started
     await title.fill('Keep this revision')
     await page.assertText(page.getByTestId('local-save-status'), 'Saved in this browser')
@@ -331,14 +331,15 @@ test.group('Local draft recovery', (group) => {
     useFakeGoogleOAuth(options)
     const page = await visit(route('localized.editor', { locale: 'en' }))
     await page.getByLabel('Fanzine title', { exact: true }).fill('Abandoned issue')
-    await page.getByTestId('editor-cloud-save-btn').click()
+    await saveToCloud(page, 'Sign in to save to cloud')
     await page.assertVisible(page.getByText('You cancelled the Google sign-in.', { exact: true }))
     await page.assertPath('/en/editor')
     await page.assertInputValue(page.getByTestId('editor-title-input'), 'Abandoned issue')
     await page.getByTestId('editor-file-menu').click()
     await page.getByRole('menuitem', { name: 'New fanzine', exact: true }).click()
     await page.getByRole('button', { name: 'Discard and start over', exact: true }).click()
-    await page.assertNotExists(page.getByTestId('local-save-status'))
+    await page.assertInputValue(page.getByTestId('editor-title-input'), '')
+    await page.assertText(page.getByTestId('local-save-status'), 'Only in this tab')
     await page.getByRole('link', { name: 'Fanzines home', exact: true }).click()
     options.accessDenied = false
     await page.getByRole('link', { name: 'Log in', exact: true }).click()
@@ -358,12 +359,14 @@ test.group('Local draft recovery', (group) => {
     const user = await UserFactory.create()
     await seedDraftZinesForUser(user, 10)
     await browserContext.loginAs(user)
-    await abortLocalWrites(browserContext, 'first')
     const page = await visit(route('localized.editor', { locale: 'en' }))
+    await recoverAccountDraft(page)
+    await abortLocalWrites(browserContext, 'first')
+    await page.reload()
     await page.setViewportSize({ width: 1024, height: 768 })
     await page.getByLabel('Fanzine title', { exact: true }).fill('Only in memory')
     await page.assertText(page.getByTestId('local-save-status'), 'Couldn’t save in this browser.')
-    await page.getByTestId('editor-cloud-save-btn').click()
+    await saveToCloud(page)
     const status = page.getByRole('status').filter({ hasText: 'Cloud · Draft limit reached' })
     await page.assertTextContains(status, 'Couldn’t save in this browser.')
     await page.setViewportSize({ width: 320, height: 568 })
@@ -420,6 +423,7 @@ test.group('Local draft recovery', (group) => {
     await browserContext.loginAs(await UserFactory.create())
     const page = await visit(route('localized.editor', { locale: 'en' }))
     const title = page.getByLabel('Fanzine title', { exact: true })
+    await recoverAccountDraft(page)
     await title.fill('For my eyes only')
     await page.assertText(page.getByTestId('local-save-status'), 'Saved in this browser')
     await page.getByRole('link', { name: 'Fanzines home', exact: true }).click()
@@ -438,7 +442,7 @@ test.group('Local draft recovery', (group) => {
     await page.assertInputValue(title, '')
   })
 
-  test('starts a new local document while the old cloud creation is in flight', async ({
+  test('keeps a new file-only document separate while the old cloud creation is in flight', async ({
     visit,
     route,
     browserContext,
@@ -447,7 +451,6 @@ test.group('Local draft recovery', (group) => {
     const editor = route('localized.editor', { locale: 'en' })
     const page = await visit(editor)
     const title = page.getByLabel('Fanzine title', { exact: true })
-    await title.fill('Old cloud project')
     const started = page.waitForRequest(
       (request) => request.method() === 'POST' && request.url().endsWith('/zines')
     )
@@ -460,11 +463,12 @@ test.group('Local draft recovery', (group) => {
       },
       { times: 1 }
     )
-    await page.getByTestId('editor-cloud-save-btn').click()
+    await title.fill('Old cloud project')
     await started
     await page.getByTestId('editor-file-menu').click()
     await page.getByRole('menuitem', { name: 'New fanzine', exact: true }).click()
     await page.getByRole('button', { name: 'Discard and start over', exact: true }).click()
+    await page.getByRole('button', { name: 'Work in a file only', exact: true }).click()
     await title.fill('New local project')
     const created = page.waitForResponse(
       (response) => response.request().method() === 'POST' && response.url().endsWith('/zines')
@@ -472,11 +476,12 @@ test.group('Local draft recovery', (group) => {
     release.resolve()
     const response = await created
     await response.finished()
-    await page.assertText(page.getByTestId('local-save-status'), 'Saved in this browser')
+    await page.assertText(page.getByTestId('local-save-status'), 'Only in this tab')
     await page.assertPath(editor)
     await page.assertNotExists(page.getByTestId('cloud-save-status'))
-    await page.reload()
     await page.assertInputValue(title, 'New local project')
+    await page.reload()
+    await page.assertInputValue(title, '')
   })
 
   test('offers the previous handoff again only when the file is unconfirmed ({decision})')
@@ -541,6 +546,7 @@ test.group('Local draft recovery', (group) => {
     const open = page.getByRole('link', { name: 'Make my zine', exact: true })
     await open.click()
     const title = page.getByLabel('Fanzine title', { exact: true })
+    await recoverAccountDraft(page)
     await title.fill('Account project')
     await page.assertText(page.getByTestId('local-save-status'), 'Saved in this browser')
     const home = page.getByRole('link', { name: 'Fanzines home', exact: true })
@@ -572,7 +578,7 @@ test.group('Local draft recovery', (group) => {
     )
 
     try {
-      await page.getByTestId('editor-cloud-save-btn').click()
+      await saveToCloud(page, 'Sign in to save to cloud')
       await started.promise
       await page.assertInputValue(title, 'Reloaded handoff')
       await page.assertText(page.getByTestId('cloud-save-status'), 'Saving…')
@@ -624,7 +630,7 @@ test.group('Local draft recovery', (group) => {
     )
 
     try {
-      await page.getByTestId('editor-cloud-save-btn').click()
+      await saveToCloud(page, 'Sign in to save to cloud')
       await committed.promise
       await db.assertCount('zines', 1)
       await page.assertText(page.getByTestId('cloud-save-status'), 'Saving…')
@@ -674,7 +680,7 @@ test.group('Local draft recovery', (group) => {
       await request.continue()
     })
 
-    await page.getByTestId('editor-cloud-save-btn').click()
+    await saveToCloud(page, 'Sign in to save to cloud')
     await page.assertText(page.getByTestId('cloud-save-status'), 'Save failed')
     await page.assertVisible(page.getByRole('button', { name: 'Retry cloud save', exact: true }))
     assert.equal(postCount, 1)
@@ -723,7 +729,7 @@ test.group('Local draft recovery', (group) => {
     )
 
     try {
-      await page.getByTestId('editor-cloud-save-btn').click()
+      await saveToCloud(page, 'Sign in to save to cloud')
       await started.promise
       await page.assertText(page.getByTestId('cloud-save-status'), 'Saving…')
 
@@ -751,7 +757,7 @@ test.group('Local draft recovery', (group) => {
     const page = await visit(route('localized.editor', { locale: 'en' }))
     await page.setViewportSize({ width: 1440, height: 900 })
     await page.getByLabel('Fanzine title', { exact: true }).fill('Canceled sign-in draft')
-    await page.getByTestId('editor-cloud-save-btn').click()
+    await saveToCloud(page, 'Sign in to save to cloud')
     await page.assertVisible(page.getByText('You cancelled the Google sign-in.', { exact: true }))
 
     await page.assertPath('/en/editor')
@@ -795,7 +801,7 @@ test.group('Local draft recovery', (group) => {
       { times: 1 }
     )
 
-    await page.getByTestId('editor-cloud-save-btn').click()
+    await saveToCloud(page, 'Sign in to save to cloud')
     await page.assertText(page.getByTestId('cloud-save-status'), 'Save failed')
     await db.assertCount('zines', 1)
 
@@ -832,7 +838,7 @@ test.group('Local draft recovery', (group) => {
       { times: 1 }
     )
 
-    await page.getByTestId('editor-cloud-save-btn').click()
+    await saveToCloud(page, 'Sign in to save to cloud')
     await page.assertText(page.getByTestId('cloud-save-status'), 'Save failed')
     await db.assertCount('zines', 1)
 
@@ -881,7 +887,7 @@ test.group('Local draft recovery', (group) => {
       { times: 1 }
     )
 
-    await page.getByTestId('editor-cloud-save-btn').click()
+    await saveToCloud(page, 'Sign in to save to cloud')
     await page.assertText(page.getByTestId('cloud-save-status'), 'Save failed')
 
     await page.getByRole('link', { name: 'Fanzines home', exact: true }).click()
@@ -893,10 +899,9 @@ test.group('Local draft recovery', (group) => {
     await db.assertEmpty('zines')
   })
 
-  test('re-enables local saving when replacing a pending handoff with a template', async ({
+  test('starts a separate cloud project when replacing a failed handoff with a template', async ({
     visit,
     route,
-    db,
   }) => {
     useFakeDisk()
     useFakeGoogleOAuth()
@@ -919,7 +924,7 @@ test.group('Local draft recovery', (group) => {
       { times: 1 }
     )
 
-    await page.getByTestId('editor-cloud-save-btn').click()
+    await saveToCloud(page, 'Sign in to save to cloud')
     await page.assertText(page.getByTestId('cloud-save-status'), 'Save failed')
     await page.assertNotExists(page.getByTestId('local-save-status'))
 
@@ -928,12 +933,16 @@ test.group('Local draft recovery', (group) => {
     await page.getByRole('button', { name: 'Discard changes and start', exact: true }).click()
 
     await page.assertNotExists(page.getByTestId('cloud-save-status'))
-    await page.assertText(page.getByTestId('local-save-status'), 'Saved in this browser')
+    await page.assertVisible(page.getByText('Save to cloud on first edit', { exact: true }))
     await title.fill('New template draft')
-    await page.assertText(page.getByTestId('local-save-status'), 'Saved in this browser')
+    await page.assertText(page.getByTestId('cloud-save-status'), 'Saved')
 
-    await page.reload()
-    await page.assertInputValue(title, 'New template draft')
-    await db.assertEmpty('zines')
+    const library = await visit(route('localized.zines.index', { locale: 'en' }))
+    await library.assertElementsCount(library.getByRole('article'), 1)
+    await library
+      .getByRole('heading', { name: 'New template draft', exact: true })
+      .getByRole('link')
+      .click()
+    await library.assertVisible(library.getByText('8 of 8 pages', { exact: true }))
   })
 })

@@ -69,7 +69,7 @@ export function usePageLayouts() {
     elementCount,
     addElementDrafts,
     setPageStyle,
-    updateElement,
+    growTextBox,
     deleteElements,
   } = useZineStore()
   const { t, locale, currentLocale } = useI18n()
@@ -143,8 +143,7 @@ export function usePageLayouts() {
         const element = state.value.elements[id]
         if (element?.type !== 'text') continue
 
-        const height = fitTextHeight(element)
-        if (height > element.height) updateElement(id, { height })
+        growTextBox(element, fitTextHeight(element))
       }
     })
   }

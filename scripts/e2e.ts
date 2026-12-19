@@ -250,10 +250,13 @@ class Processes {
           await page.goto(url + '/en/editor')
           await page.getByRole('button', { name: /^(?:\+ )?Shape$/ }).tap()
           await page.getByRole('menuitem', { name: 'Circle', exact: true }).tap()
-          const download = { name: 'Download .fanzine', exact: true }
-          await page.getByRole('button', { ...download, disabled: false }).waitFor()
+          await page.getByRole('button', { name: 'Save', exact: true }).tap()
+          await Promise.all([
+            page.waitForEvent('download'),
+            page.getByRole('menuitem', { name: 'Download .fanzine', exact: true }).tap(),
+          ])
           await page.getByRole('button', { name: 'Undo', exact: true }).tap()
-          await page.getByRole('button', { ...download, disabled: true }).waitFor()
+          await page.getByRole('button', { name: 'Undo', exact: true, disabled: true }).waitFor()
           await page.getByRole('button', { name: 'Redo', exact: true, disabled: false }).waitFor()
           await page.close()
           console.log('Touch passed', name, device)

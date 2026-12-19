@@ -1,3 +1,4 @@
+import { downloadByShortcut, saveToCloud } from '#tests/helpers/save_menu'
 import { test } from '@japa/runner'
 import testUtils from '@adonisjs/core/services/test_utils'
 import limiter from '@adonisjs/limiter/services/main'
@@ -88,7 +89,7 @@ test.group('Reader Remix', (group) => {
     assert.isTrue(withdrawn.ok)
     const [download] = await Promise.all([
       page.waitForEvent('download', { timeout: 15000 }),
-      page.keyboard.press('Control+s'),
+      downloadByShortcut(page),
     ])
     const archive = inspectFanzineArchive(await download.path())
     assert.deepEqual(archive.assetPaths, [`assets/${hash}.png`])
@@ -197,7 +198,7 @@ test.group('Reader Remix', (group) => {
     await page.route('**/zines', (request) => request.fulfill({ status: 500, json: {} }), {
       times: 1,
     })
-    await page.getByTestId('editor-cloud-save-btn').click()
+    await saveToCloud(page, 'Sign in to save to cloud')
     await page.assertText(page.getByTestId('cloud-save-status'), 'Save failed')
     page.once('dialog', (dialog) => dialog.accept())
     // flow-allow testing.md: a full navigation in this tab preserves its Google recovery key.

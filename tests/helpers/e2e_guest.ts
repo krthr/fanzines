@@ -20,9 +20,10 @@ export async function rotate(browser: Browser, url: string) {
   assert.equal(await text.inputValue(), 'Coast road')
   await visible(page, 'Saved in this browser')
   await page.reload()
+  await button(page, 'Save').tap()
   const [file] = await Promise.all([
     page.waitForEvent('download'),
-    button(page, 'Download .fanzine').tap(),
+    page.getByRole('menuitem', { name: 'Download .fanzine', exact: true }).tap(),
   ])
   assert.equal(
     inspectFanzineArchive(await file.path()).document.pages[0].elements[0].text,

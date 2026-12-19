@@ -1,3 +1,4 @@
+import { saveToCloud } from '#tests/helpers/save_menu'
 import { test } from '@japa/runner'
 import testUtils from '@adonisjs/core/services/test_utils'
 import { useFakeDisk } from '#tests/helpers/drive'
@@ -235,7 +236,7 @@ test.group('Pro page, checkout return, and unbranded reader UI', (group) => {
 
     const page = await visit(route('localized.editor', { locale: 'en' }))
     await page.setViewportSize({ width: 1280, height: 800 })
-    await page.getByTestId('editor-cloud-save-btn').click()
+    await saveToCloud(page)
 
     await page.assertTextContains(page.getByTestId('cloud-save-status'), 'Draft limit reached')
     const [library] = await Promise.all([

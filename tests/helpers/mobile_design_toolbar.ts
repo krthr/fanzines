@@ -8,11 +8,3 @@ export async function addPhoto(page: Page, button: 'Choose photos' | '+ Photo' =
   ])
   await chooser.setFiles(app.makePath('tests/fixtures/blue-600x300.png'))
 }
-
-export async function saveFile(page: Page) {
-  const [download] = await Promise.all([
-    page.waitForEvent('download'),
-    page.getByRole('button', { name: 'Download .fanzine', exact: true }).click(),
-  ])
-  return download
-}

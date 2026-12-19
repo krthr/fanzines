@@ -149,6 +149,7 @@ const {
   currentPageStyle,
   selectElement,
   updateElement,
+  growTextBox,
   deleteElement,
 } = useZineStore()
 
@@ -1216,16 +1217,14 @@ function fitSelectedTextHeight() {
   const element = selectedElement.value
   if (element?.type !== 'text') return
 
-  const height = fitTextHeight(element)
-  if (height > element.height) updateElement(element.id, { height })
+  growTextBox(element, fitTextHeight(element))
 }
 
 function fitPageWebFontTextHeights() {
   for (const element of currentPageElements.value) {
     if (element.type !== 'text' || !isWebFont(element.fontFamily)) continue
 
-    const height = fitTextHeight(element)
-    if (height > element.height) updateElement(element.id, { height })
+    growTextBox(element, fitTextHeight(element))
   }
 }
 

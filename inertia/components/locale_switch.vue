@@ -10,6 +10,7 @@ import Icon from '~/components/ui/icon.vue'
 
 const props = withDefaults(
   defineProps<{
+    preserveEditor?: boolean
     short?: boolean
     zineId?: number
     disabled?: boolean
@@ -80,7 +81,9 @@ const triggerAriaLabel = computed(() => {
 
 function linkAttrs(item: { code: string; language: string }) {
   return {
-    'preserveState': currentTarget.value === 'templates',
+    'preserveState':
+      currentTarget.value === 'templates' ||
+      (currentTarget.value === 'editor' && props.preserveEditor),
     'role': props.variant === 'inline' ? undefined : 'menuitem',
     'hreflang': item.language,
     'lang': item.language,

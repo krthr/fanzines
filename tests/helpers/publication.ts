@@ -55,8 +55,10 @@ export async function saveOwnerRemix({ browserContext, visit, route }: TestConte
   await page.getByTestId('editor-title-input').fill('New edition')
   await page.getByTestId('page-tile-p1').click()
   await page.getByRole('button', { name: 'Text', exact: true }).click()
-  await page.getByLabel('Edit the zine text', { exact: true }).fill('New second page')
-  await page.getByTestId('editor-cloud-save-btn').click()
+  const text = page.getByLabel('Edit the zine text', { exact: true })
+  await text.fill('New second page')
+  await text.press('Control+Enter')
+  await page.assertPathMatches(/^\/en\/zines\/\d+\/edit$/)
   await page.assertText(page.getByTestId('cloud-save-status'), 'Saved')
   return { page, reader, original, publication }
 }

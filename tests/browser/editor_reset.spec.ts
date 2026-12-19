@@ -1,11 +1,12 @@
+import { saveToCloud, saveFile } from '#tests/helpers/save_menu'
 import { test } from '@japa/runner'
 import testUtils from '@adonisjs/core/services/test_utils'
 import { UserFactory } from '#database/factories/user_factory'
 import { openSavedDraft } from '#tests/helpers/cloud_editor'
 import { discardLocalDraft } from '#tests/helpers/draft_backup'
 import { inspectFanzineArchive } from '#tests/helpers/fanzine_inspect'
-import { abortLocalWrites } from '#tests/helpers/local_drafts'
-import { addPhoto, saveFile } from '#tests/helpers/mobile_design_toolbar'
+import { recoverAccountDraft } from '#tests/helpers/local_drafts'
+import { addPhoto } from '#tests/helpers/mobile_design_toolbar'
 
 test.group('Start a separate fanzine', (group) => {
   group.each.setup(() => testUtils.db().truncate())
@@ -58,6 +59,7 @@ test.group('Start a separate fanzine', (group) => {
   test('asks separately before discarding an existing browser draft', async (ctx) => {
     const { page, title } = await openSavedDraft(ctx)
     const local = await ctx.visit(ctx.route('localized.editor', { locale: 'en' }))
+    await recoverAccountDraft(local)
     await local.getByLabel('Fanzine title', { exact: true }).fill('Browser draft')
     await local.assertText(local.getByTestId('local-save-status'), 'Saved in this browser')
     await local.close()
@@ -101,10 +103,11 @@ test.group('Start a separate fanzine', (group) => {
     await page.assertVisible(page.getByRole('button', { name: 'Start blank', exact: true }))
     await page.assertPath(ctx.route('localized.editor', { locale: 'en' }))
     await page.assertNotExists(page.getByTestId('cloud-save-status'))
+    await page.getByRole('button', { name: 'Work in a file only', exact: true }).click()
     await title.fill('Independent issue')
-    await page.assertText(page.getByTestId('local-save-status'), 'Saved in this browser')
+    await page.assertText(page.getByTestId('local-save-status'), 'Only in this tab')
     await page.goBack()
-    await page.getByRole('button', { name: 'Keep browser draft and leave', exact: true }).click()
+    await page.getByRole('button', { name: 'Discard changes', exact: true }).click()
     await page.assertPath(editorPath)
     await page.assertInputValue(title, 'Final edition')
     await page.reload()
@@ -120,7 +123,6 @@ test.group('Start a separate fanzine', (group) => {
     await browserContext.loginAs(await UserFactory.create())
     const page = await visit(route('localized.editor', { locale: 'en' }))
     const title = page.getByLabel('Fanzine title', { exact: true })
-    await title.fill('Saved while deciding')
     const release = Promise.withResolvers<void>()
     await page.route(
       '**/zines',
@@ -131,10 +133,7 @@ test.group('Start a separate fanzine', (group) => {
       { times: 1 }
     )
     try {
-      await Promise.all([
-        page.waitForRequest('**/zines'),
-        page.getByTestId('editor-cloud-save-btn').click(),
-      ])
+      await Promise.all([page.waitForRequest('**/zines'), title.fill('Saved while deciding')])
       await page.getByTestId('editor-file-menu').click()
       await page.getByRole('menuitem', { name: 'New fanzine', exact: true }).click()
       await page.assertVisible(
@@ -187,20 +186,17 @@ test.group('Start a separate fanzine', (group) => {
       await page.assertNotDisabled(undo)
       const file = page.getByRole('button', { name: 'File', exact: true })
       if (method === 'cloud') {
-        await page.getByTestId('editor-cloud-save-btn').click()
+        await saveToCloud(page)
         await page.assertText(page.getByTestId('cloud-save-status'), 'Saved')
       } else {
-        const download = page.waitForEvent('download')
-        await file.click()
-        await page.getByRole('menuitem', { name: 'Save .fanzine', exact: true }).click()
-        await download
+        await saveFile(page)
       }
       await page.assertDisabled(undo)
       await file.press('Control+z')
       await page.assertInputValue(title, '')
     })
 
-  test('keeps Undo after a blank cloud creation fails', async ({
+  test('restores file-only work with Undo after a blank cloud creation fails', async ({
     browserContext,
     visit,
     route,
@@ -208,30 +204,29 @@ test.group('Start a separate fanzine', (group) => {
     await browserContext.loginAs(await UserFactory.create())
     const page = await visit(route('localized.editor', { locale: 'en' }))
     const title = page.getByLabel('Fanzine title', { exact: true })
+    await page.getByRole('button', { name: 'Work in a file only', exact: true }).click()
     await title.fill('Keep this issue')
     await discardLocalDraft(page)
     await page.route('**/zines', (request) => request.abort('connectionfailed'), { times: 1 })
-    await page.getByTestId('editor-cloud-save-btn').click()
+    await saveToCloud(page)
     await page.assertText(page.getByTestId('cloud-save-status'), 'Save failed')
     const undo = page.getByRole('button', { name: 'Undo', exact: true })
     await page.assertNotDisabled(undo)
     await undo.click()
     await page.assertInputValue(title, 'Keep this issue')
-    await page.assertText(page.getByTestId('local-save-status'), 'Saved in this browser')
+    await page.assertText(page.getByTestId('local-save-status'), 'Only in this tab')
     await page.assertNotExists(page.getByTestId('cloud-save-status'))
-    await page.reload()
-    await page.assertInputValue(title, 'Keep this issue')
   })
 
   test('keeps the new draft and URL when Back is canceled or cannot load the original', async (ctx) => {
-    await abortLocalWrites(ctx.browserContext, 'all')
     const { page, title, editorPath } = await openSavedDraft(ctx)
     await page.getByTestId('editor-file-menu').click()
     await page.getByRole('menuitem', { name: 'New fanzine', exact: true }).click()
     await page.getByRole('button', { name: 'Start a new draft', exact: true }).click()
     await page.assertVisible(page.getByRole('button', { name: 'Start blank', exact: true }))
+    await page.getByRole('button', { name: 'Work in a file only', exact: true }).click()
     await title.fill('Unsaved local draft')
-    await page.assertText(page.getByTestId('local-save-status'), 'Couldn’t save in this browser.')
+    await page.assertText(page.getByTestId('local-save-status'), 'Only in this tab')
     const localPath = ctx.route('localized.editor', { locale: 'en' })
     await page.goBack()
     await page.getByRole('button', { name: 'Stay', exact: true }).click()

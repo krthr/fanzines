@@ -51,7 +51,7 @@
     "backupFailed": "Could not create a backup you can reopen. Keep your draft and try again.",
     "checkDownload": "Check that the .fanzine file is in your downloads before continuing.",
     "discard": "Starting over deletes this local draft, including its title and images. Download a copy to keep it. You can undo until you edit, save or leave.",
-    "keepCloud": "Your current fanzine stays in My fanzines. Start a separate draft in this browser?",
+    "keepCloud": "Your current fanzine stays in My fanzines. Start a separate project?",
     "startSeparate": "Start a new draft",
     "start": "Discard and start over",
     "remix": "Open the Remix in this tab? Your browser draft will stay saved separately.",
@@ -59,6 +59,7 @@
     "only": "Changes saved only in this browser."
   },
   "saveStatus": {
+    "firstEdit": "Save to cloud on first edit",
     "expired": "Session expired · Changes only in this tab",
     "offline": "Offline · Changes only in this tab",
     "saved": "Saved",
@@ -86,10 +87,11 @@
     "help": "Get help"
   },
   "actions": {
+    "save": "Save",
+    "fileOnly": "Work in a file only",
     "newFanzine": "New fanzine",
     "browseTemplates": "Browse templates",
     "saveToCloud": "Save to cloud",
-    "saveNow": "Save now",
     "saveCopy": "Save as new copy",
     "signInToSave": "Sign in to save to cloud",
     "retrySave": "Retry cloud save",

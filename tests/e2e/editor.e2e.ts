@@ -1,6 +1,6 @@
 import { test } from '@e2e-dev/web'
 import { expect } from 'e2e'
-import { editor, prefix } from '../helpers/e2e_locale.ts'
+import { editor, prefix, saved } from '../helpers/e2e_locale.ts'
 
 const shape = new RegExp('^(?:\\+ )?' + editor.topbar.addShape + '$')
 
@@ -17,12 +17,14 @@ test.beforeEach(async ({ app, browser, screen }) => {
 
 // flow-allow flow-design-tests: verify insertion and undo together so each target proves the same edit is reversible in one session.
 test('inserts a shape and undoes the edit', async ({ app, screen }) => {
-  const download = screen.getByRole('button', { name: 'Download .fanzine', exact: true })
-  const mobile = await download.isVisible()
+  const mobile = await screen
+    .getByRole('button', { name: '+ ' + editor.topbar.addShape, exact: true })
+    .isVisible()
+  const savedDraft = screen.getByText(saved, { exact: true })
   const undo = screen.getByRole('button', { name: editor.topbar.undo, exact: true })
   await screen.getByRole('button', { name: shape }).click()
   await screen.getByRole('menuitem', { name: editor.shapes.circle, exact: true }).click()
-  if (mobile) await expect(download).toBeEnabled()
+  if (mobile) await expect(savedDraft).toBeVisible()
   else
     await expect(
       screen.getByText(editor.topbar.progress.replace('{filled}', '1').replace('{total}', '8'), {
@@ -31,7 +33,7 @@ test('inserts a shape and undoes the edit', async ({ app, screen }) => {
     ).toBeVisible()
   await app.screenshot('circle')
   await undo.click()
-  if (mobile) await expect(download).toBeDisabled()
+  if (mobile) await expect(savedDraft).toBeHidden()
   else
     await expect(
       screen.getByText(editor.topbar.progress.replace('{filled}', '0').replace('{total}', '8'), {

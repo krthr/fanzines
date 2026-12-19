@@ -1,3 +1,9 @@
+import {
+  downloadByShortcut,
+  recordProjectWrites,
+  saveFile,
+  saveToCloud,
+} from '#tests/helpers/save_menu'
 import { UserFactory } from '#database/factories/user_factory'
 import { seedAssetsSummingToBytes } from '#tests/helpers/entitlement_fixtures'
 import { FREE_MAX_ASSET_BYTES_PER_USER } from '#values/zine_limits'
@@ -39,7 +45,7 @@ test.group('Google editor sign-in', (group) => {
         throw new DOMException('Storage full', 'QuotaExceededError')
       }
     })
-    await page.getByTestId('editor-cloud-save-btn').click()
+    await saveToCloud(page, 'Sign in to save to cloud')
     await page.assertVisible(
       page.getByText('Could not prepare your draft before signing in.', { exact: true })
     )
@@ -86,7 +92,7 @@ test.group('Google editor sign-in', (group) => {
         return response
       }
     `)
-    await page.getByTestId('editor-cloud-save-btn').click()
+    await saveToCloud(page, 'Sign in to save to cloud')
     const status = page.getByTestId('cloud-save-status')
     await page.assertText(status, 'Save failed')
     const library = await visit(route('localized.zines.index', { locale: 'en' }))
@@ -118,7 +124,7 @@ test.group('Google editor sign-in', (group) => {
     const title = page.getByTestId('editor-title-input')
     await title.fill('Time-limited snapshot')
     await page.route('**/zines', (request) => request.abort('connectionfailed'))
-    await page.getByTestId('editor-cloud-save-btn').click()
+    await saveToCloud(page, 'Sign in to save to cloud')
     const status = page.getByTestId('cloud-save-status')
     await page.assertText(status, 'Save failed')
     await browserContext.clock.setFixedTime(start + 60 * 60 * 1000)
@@ -173,11 +179,7 @@ test.group('Google editor sign-in', (group) => {
       .getByRole('link')
       .click()
     await page.assertText(page.getByTestId('cloud-save-status'), 'Saved')
-    await page.getByTestId('editor-file-menu').click()
-    const [download] = await Promise.all([
-      page.waitForEvent('download', { timeout: 10000 }),
-      page.getByRole('menuitem', { name: 'Save .fanzine', exact: true }).click(),
-    ])
+    const download = await saveFile(page, 10000)
     const archive = inspectFanzineArchive(await download.path())
     assert.include(JSON.stringify(archive.document.pages), 'Unfinished text')
     assert.lengthOf(archive.assetPaths, 1)
@@ -206,7 +208,7 @@ test.group('Google editor sign-in', (group) => {
         (request) => request.fulfill({ contentType: 'text/html', body: 'Google consent' }),
         { times: 1 }
       )
-      await page.getByTestId('editor-cloud-save-btn').click()
+      await saveToCloud(page, 'Sign in to save to cloud')
       await page.assertPath(callback)
     }
     // flow-allow testing.md: visit would create a third tab without the first tab's key.
@@ -230,7 +232,7 @@ test.group('Google editor sign-in', (group) => {
     const title = page.getByTestId('editor-title-input')
     await title.fill('First account only')
     await page.route('**/zines', (request) => request.abort('connectionfailed'), { times: 1 })
-    await page.getByTestId('editor-cloud-save-btn').click()
+    await saveToCloud(page, 'Sign in to save to cloud')
     await page.assertText(page.getByTestId('cloud-save-status'), 'Save failed')
     await browserContext.loginAs(await UserFactory.create())
     page.once('dialog', (dialog) => dialog.accept())
@@ -295,14 +297,14 @@ test.group('Google editor sign-in', (group) => {
       const page = await visit(editor)
       await page.getByRole('button', { name: 'Text', exact: true }).first().click()
       await page.getByLabel('Edit the zine text', { exact: true }).fill('Unsent words')
-      await page.getByTestId('editor-cloud-save-btn').click()
+      await saveToCloud(page, 'Sign in to save to cloud')
       await page.assertVisible(page.getByRole('alert'))
       await page.assertPath(editor)
       await page.assertNotExists(page.getByTestId('cloud-save-status'))
       await page.assertText(page.getByTestId('local-save-status'), 'Only in this tab')
       const [download] = await Promise.all([
         page.waitForEvent('download', { timeout: 5000 }),
-        page.keyboard.press('Control+s'),
+        downloadByShortcut(page),
       ])
       assert.include(
         JSON.stringify(inspectFanzineArchive(await download.path()).document.pages),
@@ -358,7 +360,8 @@ test.group('Google editor sign-in', (group) => {
       { times: 1 }
     )
     await page.getByTestId('editor-title-input').fill('Édition privée')
-    await page.getByTestId('editor-cloud-save-btn').click()
+    await page.getByRole('button', { name: 'Enregistrer', exact: true }).click()
+    await page.getByRole('menuitem', { name: 'Se connecter pour enregistrer', exact: true }).click()
     await page.assertPath(callback)
     await visit(route('localized.sessions.create', { locale: 'en' }))
     await page.reload()
@@ -371,16 +374,23 @@ test.group('Google editor sign-in', (group) => {
 
   test('declining the private copy leaves the {creator} in the editor')
     .with([{ creator: 'guest' }, { creator: 'signed-in creator' }])
-    .run(async ({ visit, route, browserContext }, { creator }) => {
+    .run(async ({ visit, route, browserContext, assert }, { creator }) => {
       useFakeGoogleOAuth()
       if (creator !== 'guest') await browserContext.loginAs(await UserFactory.create())
       const editor = route('localized.editor', { locale: 'en' })
       const page = await visit(editor)
+      const writes = recordProjectWrites(page)
+      await page.clock.install()
       await page.getByRole('button', { name: 'Text', exact: true }).first().click()
       await page.getByLabel('Edit the zine text', { exact: true }).fill('Keep private')
       await page.getByTestId('editor-file-menu').click()
       await page.getByRole('menuitem', { name: 'Share', exact: true }).click()
-      await page.getByRole('button', { name: 'Cancel', exact: true }).click()
+      const cancel = page.getByRole('button', { name: 'Cancel', exact: true })
+      await page.assertVisible(cancel)
+      await page.clock.fastForward('01:00')
+      await cancel.click()
+      await page.clock.fastForward('01:00')
+      assert.isEmpty(writes)
       await page.assertPath(editor)
       await page.assertNotExists(page.getByTestId('cloud-save-status'))
       await page.assertVisible(page.getByText('1 of 8 pages', { exact: true }))
@@ -411,7 +421,7 @@ test.group('Google editor sign-in', (group) => {
     const title = page.getByTestId('editor-title-input')
     await title.fill('Still recoverable')
     await page.route('**/zines', (request) => request.abort('connectionfailed'), { times: 1 })
-    await page.getByTestId('editor-cloud-save-btn').click()
+    await saveToCloud(page, 'Sign in to save to cloud')
     await page.assertText(page.getByTestId('cloud-save-status'), 'Save failed')
     page.once('dialog', (dialog) => dialog.accept())
     await page.reload()
@@ -467,17 +477,13 @@ test.group('Google editor sign-in', (group) => {
       .setInputFiles(app.makePath('tests/fixtures/blue-600x300.png'))
     releaseSave.resolve()
     const status = page.getByTestId('cloud-save-status')
-    await page.assertText(status, 'Unsaved')
+    await page.assertText(status, 'Only in this tab')
     releaseRead.resolve()
     await page.assertVisible(page.getByTestId('publish-zine-btn'))
     assert.equal(await status.innerText(), 'Saved')
     await page.reload()
     await page.assertText(status, 'Saved')
-    await page.getByTestId('editor-file-menu').click()
-    const [download] = await Promise.all([
-      page.waitForEvent('download', { timeout: 10000 }),
-      page.getByRole('menuitem', { name: 'Save .fanzine', exact: true }).click(),
-    ])
+    const download = await saveFile(page, 10000)
     assert.lengthOf(inspectFanzineArchive(await download.path()).assetPaths, 1)
   })
 })

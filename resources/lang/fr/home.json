@@ -170,7 +170,7 @@
       },
       "save": {
         "question": "Puis-je enregistrer mon fanzine pour le modifier plus tard ?",
-        "answer": "Oui. Votre fanzine s'enregistre automatiquement dans le navigateur, vous pouvez télécharger un fichier .fanzine pour le rouvrir sur n'importe quel appareil sans compte, ou vous connecter avec Google pour conserver plusieurs brouillons dans le cloud."
+        "answer": "Oui. Choisissez Enregistrer → Télécharger .fanzine pour rouvrir votre travail sur n’importe quel appareil sans compte. Si vous commencez un fanzine en ligne avec votre compte, la première modification enregistre une copie privée dans Mes fanzines. Pour éviter l’envoi dans le cloud, choisissez Travailler uniquement dans un fichier avant de modifier le fanzine."
       },
       "blackAndWhite": {
         "question": "Puis-je l'imprimer en noir et blanc ?",

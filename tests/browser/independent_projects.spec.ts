@@ -1,3 +1,5 @@
+import { recoverAccountDraft } from '#tests/helpers/local_drafts'
+import { saveToCloud, downloadByShortcut } from '#tests/helpers/save_menu'
 import { test } from '@japa/runner'
 import testUtils from '@adonisjs/core/services/test_utils'
 import limiter from '@adonisjs/limiter/services/main'
@@ -83,10 +85,7 @@ test.group('Independent editor projects', (group) => {
       await page.assertPath(route('localized.editor', { locale: 'en' }))
       await page.assertText(page.getByTestId('local-save-status'), 'Only in this tab')
       await page.getByTestId('editor-title-input').fill('Edited on this device')
-      const [copy] = await Promise.all([
-        page.waitForEvent('download'),
-        page.keyboard.press('Control+s'),
-      ])
+      const [copy] = await Promise.all([page.waitForEvent('download'), downloadByShortcut(page)])
       const opened = inspectFanzineArchive(await copy.path())
       assert.equal(opened.manifest.title, 'Edited on this device')
       assert.equal(opened.document.pages[0].elements[0].text, 'From disk')
@@ -146,7 +145,6 @@ test.group('Independent editor projects', (group) => {
     await page.getByRole('button', { name: 'Start new fanzine', exact: true }).click()
     await page.assertVisible(page.getByText('8 of 8 pages', { exact: true }))
     await title.fill('Photo book')
-    await page.getByTestId('editor-cloud-save-btn').click()
     await page.assertText(page.getByTestId('cloud-save-status'), 'Saved')
     const library = await ctx.visit(ctx.route('localized.zines.index', { locale: 'en' }))
     await library
@@ -181,7 +179,7 @@ test.group('Independent editor projects', (group) => {
     useFakeDisk()
     await browserContext.loginAs(await UserFactory.create())
     const page = await visit(route('localized.editor', { locale: 'en' }))
-    await page.getByTestId('editor-cloud-save-btn').click()
+    await saveToCloud(page)
     await page.assertText(page.getByTestId('cloud-save-status'), 'Saved')
     await page.getByTestId('fanzine-file-input').setInputFiles({
       name: 'archive.fanzine',
@@ -277,10 +275,7 @@ test.group('Independent editor projects', (group) => {
     await page.getByTestId('fanzine-file-input').setInputFiles(createPhotoFanzine(photo))
     await page.getByRole('button', { name: 'Open in this tab', exact: true }).click()
     await page.assertText(page.getByTestId('local-save-status'), 'Only in this tab')
-    const [download] = await Promise.all([
-      page.waitForEvent('download'),
-      page.keyboard.press('Control+s'),
-    ])
+    const [download] = await Promise.all([page.waitForEvent('download'), downloadByShortcut(page)])
     const archive = inspectFanzineArchive(await download.path())
     ctx.assert.equal(Object.values(archive.document.assets)[0].bytes, photo.length)
     ctx.assert.isTrue(archive.allHashesValid)
@@ -318,11 +313,8 @@ test.group('Independent editor projects', (group) => {
     const page = await visit(route('localized.editor', { locale: 'en' }))
     await page.getByRole('button', { name: 'Shape', exact: true }).click()
     await page.getByRole('menuitem', { name: 'Rectangle', exact: true }).click()
-    const [backup] = await Promise.all([
-      page.waitForEvent('download'),
-      page.keyboard.press('Control+s'),
-    ])
-    await page.getByTestId('editor-cloud-save-btn').click()
+    const [backup] = await Promise.all([page.waitForEvent('download'), downloadByShortcut(page)])
+    await saveToCloud(page)
     await page.assertText(page.getByTestId('cloud-save-status'), 'Saved')
     const fill = page.getByRole('button', { name: 'Fill with image', exact: true })
     const [first] = await Promise.all([page.waitForEvent('filechooser'), fill.click()])
@@ -345,10 +337,7 @@ test.group('Independent editor projects', (group) => {
     await page.assertVisible(page.getByText('new.png', { exact: true }))
     release.resolve()
     await finished.promise
-    const [copy] = await Promise.all([
-      page.waitForEvent('download'),
-      page.keyboard.press('Control+s'),
-    ])
+    const [copy] = await Promise.all([page.waitForEvent('download'), downloadByShortcut(page)])
     const opened = inspectFanzineArchive(await copy.path())
     assert.include(opened.document.pages[0].elements[0].fillImage, { fileName: 'new.png' })
   })
@@ -361,7 +350,7 @@ test.group('Independent editor projects', (group) => {
     useFakeGoogleOAuth()
     const page = await visit(route('localized.editor', { locale: 'en' }))
     await openFileOverBrowserDraft(page)
-    await page.getByTestId('editor-cloud-save-btn').click()
+    await saveToCloud(page, 'Sign in to save to cloud')
     await page.assertText(page.getByTestId('cloud-save-status'), 'Saved')
     await page.assertInputValue(page.getByTestId('editor-title-input'), 'From file')
     await page.getByRole('link', { name: 'Fanzines home', exact: true }).click()
@@ -411,6 +400,7 @@ test.group('Independent editor projects', (group) => {
     const open = page.getByRole('link', { name: 'Make my zine', exact: true })
     await open.click()
     const title = page.getByTestId('editor-title-input')
+    await recoverAccountDraft(page)
     await title.fill('Account project')
     await page.assertText(page.getByTestId('local-save-status'), 'Saved in this browser')
     await page.getByRole('link', { name: 'Fanzines home', exact: true }).click()
@@ -421,11 +411,12 @@ test.group('Independent editor projects', (group) => {
     await open.click()
     await title.fill('Other work')
     await page.route('**/zines', (request) => request.abort('connectionfailed'), { times: 1 })
-    await page.getByTestId('editor-cloud-save-btn').click()
+    await saveToCloud(page, 'Sign in to save to cloud')
     await page.assertText(page.getByTestId('cloud-save-status'), 'Save failed')
     await page.getByRole('button', { name: 'Templates', exact: true }).click()
     await page.getByRole('button', { name: 'Start with Photo zine', exact: true }).click()
     await page.getByRole('button', { name: 'Discard changes and start', exact: true }).click()
+    await page.getByRole('button', { name: 'Work in a file only', exact: true }).click()
     await title.fill('A new project')
     await page.assertVisible(page.getByText('Only in this tab', { exact: true }))
     const restored = await visit(editor)

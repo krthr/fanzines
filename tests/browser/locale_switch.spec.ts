@@ -1,3 +1,4 @@
+import { downloadByShortcut, saveToCloud } from '#tests/helpers/save_menu'
 import { test } from '@japa/runner'
 import testUtils from '@adonisjs/core/services/test_utils'
 import { useFakeDisk } from '#tests/helpers/drive'
@@ -21,7 +22,7 @@ test.group('Language switching', (group) => {
     const title = page.getByTestId('editor-title-input')
     const status = page.getByTestId('cloud-save-status')
     await title.fill('First edition')
-    await page.getByTestId('editor-cloud-save-btn').click()
+    await saveToCloud(page)
     await page.assertText(status, 'Saved')
     const original = new URL(page.url()).pathname
     await page.getByRole('button', { name: 'Language: English', exact: true }).click()
@@ -45,7 +46,7 @@ test.group('Language switching', (group) => {
     const page = await visit(route('localized.editor', { locale: 'en' }))
     const title = page.getByLabel('Fanzine title', { exact: true })
     await title.fill('Fold lines')
-    await Promise.all([page.waitForEvent('download'), title.press('Control+s')])
+    await Promise.all([page.waitForEvent('download'), downloadByShortcut(page)])
     await page.getByRole('button', { name: 'Review', exact: true }).click()
     const guides = page.getByRole('switch', { name: 'Cut and fold guides', exact: true })
     await guides.click()
@@ -88,7 +89,6 @@ test.group('Language switching', (group) => {
     await browserContext.loginAs(await UserFactory.create())
     const page = await visit(route('localized.editor', { locale: 'en' }))
     const title = page.getByTestId('editor-title-input')
-    await title.fill('First save')
     await page.setViewportSize({ width: 1280, height: 844 })
     const trigger = page.getByRole('button', { name: 'Language: English', exact: true })
     const spanish = page.getByRole('menuitem', { name: 'Español', exact: true })
@@ -102,10 +102,7 @@ test.group('Language switching', (group) => {
       { times: 1 }
     )
     try {
-      await Promise.all([
-        page.waitForRequest('**/zines'),
-        page.getByRole('button', { name: 'Save to cloud', exact: true }).click(),
-      ])
+      await Promise.all([page.waitForRequest('**/zines'), title.fill('First save')])
       await page.assertDisabled(trigger)
     } finally {
       resume.resolve()
@@ -127,7 +124,7 @@ test.group('Language switching', (group) => {
     const text = page.getByLabel('Edit the zine text', { exact: true })
     await text.fill('Original text')
     await text.press('Control+Enter')
-    await page.assertText(status, 'Unsaved')
+    await page.assertText(status, 'Only in this tab')
     await page.assertText(status, 'Saved')
     await page.keyboard.press('Enter')
     await text.fill('Still typing')
