@@ -40,7 +40,6 @@ export type ZineAnalyticsEvent =
   | 'zine_page_layout_added'
   | 'zine_page_layout_removed'
   | 'zine_template_applied'
-  | 'zine_template_undone'
   | 'zine_images_uploaded'
   | 'zine_element_deleted'
   | 'zine_pdf_export_started'
@@ -50,7 +49,6 @@ export type ZineAnalyticsEvent =
   | 'zine_file_export_failed'
   | 'zine_file_imported'
   | 'zine_file_import_failed'
-  | 'zine_file_import_undone'
   | 'zine_reset_confirmed'
 
 export function useZineAnalytics(

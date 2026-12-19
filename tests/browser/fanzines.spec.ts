@@ -268,7 +268,7 @@ test.group('Fanzines editor', () => {
     )
   })
 
-  test('applies a whole-zine starter on an empty zine and restores content and texture on Undo', async ({
+  test('opens a whole-zine starter with its own texture and a fresh history', async ({
     visit,
     route,
     assert,
@@ -295,9 +295,9 @@ test.group('Fanzines editor', () => {
       await textureGroup.getByRole('radio', { name: 'Newsprint', exact: true }).isChecked()
     )
 
-    await page.getByRole('status').getByRole('button', { name: 'Undo', exact: true }).click()
-    await page.assertVisible(page.getByText('0 of 8 pages', { exact: true }))
-    assert.isTrue(await textureGroup.getByRole('radio', { name: 'Clean', exact: true }).isChecked())
+    await page.assertDisabled(page.getByRole('button', { name: 'Undo', exact: true }))
+    await page.keyboard.press('Control+z')
+    await page.assertVisible(page.getByText('8 of 8 pages', { exact: true }))
   })
 
   test('keeps existing zine content when starter confirmation is canceled', async ({
@@ -324,7 +324,7 @@ test.group('Fanzines editor', () => {
       .click()
 
     const confirmDialog = page.getByRole('dialog', {
-      name: 'Replace your zine with Photo zine?',
+      name: 'Start a new fanzine with Photo zine?',
       exact: true,
     })
     await confirmDialog.getByRole('button', { name: 'Keep my zine', exact: true }).click()
@@ -335,7 +335,7 @@ test.group('Fanzines editor', () => {
     await page.assertInputValue(textInput, 'Existing cover note')
   })
 
-  test('restores existing zine content when undoing a confirmed starter replacement', async ({
+  test('starts from the new cover without the old page selection or Undo history', async ({
     visit,
     route,
   }) => {
@@ -360,19 +360,15 @@ test.group('Fanzines editor', () => {
       .click()
 
     const confirmDialog = page.getByRole('dialog', {
-      name: 'Replace your zine with Photo zine?',
+      name: 'Start a new fanzine with Photo zine?',
       exact: true,
     })
-    await confirmDialog.getByRole('button', { name: 'Replace zine', exact: true }).click()
+    await confirmDialog.getByRole('button', { name: 'Start new fanzine', exact: true }).click()
     await page.assertNotVisible(confirmDialog)
     await page.assertVisible(page.getByText('8 of 8 pages', { exact: true }))
     await page.assertVisible(page.getByText('Starter applied: Photo zine', { exact: true }))
-    await page.getByRole('status').getByRole('button', { name: 'Undo', exact: true }).click()
-
-    await page.assertVisible(page.getByRole('heading', { name: 'Page 1', exact: true }))
-    await page.getByTestId('active-page').dblclick({ position: { x: 180, y: 125 } })
-    await page.assertVisible(textInput)
-    await page.assertInputValue(textInput, 'Keep page one')
+    await page.assertDisabled(page.getByRole('button', { name: 'Undo', exact: true }))
+    await page.assertVisible(page.getByRole('heading', { name: 'Front cover', exact: true }))
   })
 
   test('steps through review reader spreads with buttons, keyboard, and opens a clicked page for editing', async ({
@@ -1404,7 +1400,7 @@ test.group('Fanzines templates landing page', () => {
     await page.assertQueryString({ template: 'photo-zine' })
 
     const confirmDialog = page.getByRole('dialog', {
-      name: 'Replace your zine with Photo zine?',
+      name: 'Start a new fanzine with Photo zine?',
       exact: true,
     })
     await page.assertVisible(confirmDialog)

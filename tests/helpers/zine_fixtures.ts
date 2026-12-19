@@ -1,3 +1,4 @@
+import { createHash } from 'node:crypto'
 import { crc32, deflateSync } from 'node:zlib'
 import string from '@adonisjs/core/helpers/string'
 import { urlFor } from '@adonisjs/core/services/url_builder'
@@ -9,6 +10,7 @@ import ZinePublication from '#models/zine_publication'
 import { ZinePublicationStatus } from '#values/zine_publication_status'
 import { ZineVisibility } from '#values/zine_visibility'
 import { useFakeGoogleOAuth } from '#tests/helpers/fake_google_oauth'
+import { createZipArchive } from '../../inertia/utils/zip.js'
 import type { ZineDocumentV1 } from '../../types/fanzine.js'
 
 export async function getXsrfHeader(browserContext: {
@@ -281,4 +283,28 @@ export async function createDraftZineForUser(
     filledPageCount: 1,
     version: 1,
   })
+}
+
+export function createPhotoFanzine(png: Buffer) {
+  const assetSha256 = createHash('sha256').update(png).digest('hex')
+  const document = createSampleZineDocument({ title: 'Photos', assetSha256 })
+  const asset = document.assets[assetSha256]
+  asset.bytes = png.length
+  const manifest = {
+    containerVersion: 1,
+    schemaVersion: 1,
+    title: 'Photos',
+    assetCount: 1,
+    elementCount: 2,
+  }
+  const bytes = createZipArchive([
+    { name: 'manifest.json', data: Buffer.from(JSON.stringify(manifest)) },
+    { name: 'zine.json', data: Buffer.from(JSON.stringify(document)) },
+    { name: asset.path, data: png },
+  ])
+  return {
+    name: 'photos.fanzine',
+    mimeType: 'application/vnd.fanzines+zip',
+    buffer: Buffer.from(bytes),
+  }
 }

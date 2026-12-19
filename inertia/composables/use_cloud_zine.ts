@@ -7,7 +7,6 @@ import type { Data } from '@generated/data'
 import { useZineAnalytics } from '~/composables/use_zine_analytics'
 import { useI18n } from '~/composables/use_i18n'
 import {
-  clearActiveReplaceUndo,
   registerZineSessionReset,
   retainSnapshotObjectUrls,
   useZineStore,
@@ -341,7 +340,7 @@ function resetCloudContext() {
 registerZineSessionReset(resetCloudContext)
 
 export function useCloudZine() {
-  const { state, hasDraft, hasPendingImages, loadDocument, captureSnapshot, rewriteImageSrcs } =
+  const { state, hasProject, hasPendingImages, loadDocument, captureSnapshot, rewriteImageSrcs } =
     useZineStore()
   const editorUserId = usePage().props.user?.id
   const { t, locale, currentLocale } = useI18n()
@@ -677,8 +676,6 @@ export function useCloudZine() {
         const remoteContent = result.document && savedContent(result.document)
         const matchesSnapshot = !replay || (doc && savedContent(doc) === remoteContent)
         if (attempt) {
-          // Restoring the previous project here would autosave it over this new copy.
-          clearActiveReplaceUndo()
           attempt.attached = true
           cloudOwnerId = attempt.userId
           needsVerification = false
@@ -818,7 +815,7 @@ export function useCloudZine() {
     trackZineEvent('zine_cloud_save_requested', { intent, mode: 'guest' })
 
     try {
-      if (hasDraft.value) {
+      if (hasProject.value) {
         const snapshot = { ...state.value, ...captureSnapshot() }
         const packed = await packZineStateToBytes(snapshot, { locale: locale.value }).finally(
           retainSnapshotObjectUrls(snapshot)
@@ -892,7 +889,7 @@ export function useCloudZine() {
     }
 
     if (pending.intent === 'remix' || pending.intent === 'owner_remix') {
-      if (hasDraft.value && !window.confirm(t('zines.local.remix'))) {
+      if (hasProject.value && !window.confirm(t('zines.local.remix'))) {
         await clearPendingCloudDraft(false, pending.key)
         return null
       }
