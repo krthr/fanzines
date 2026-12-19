@@ -6,6 +6,7 @@ import { HttpContext } from '@adonisjs/core/http'
 import { BaseTransformer } from '@adonisjs/core/transformers'
 import type Zine from '#models/zine'
 import ZineImage from '#fanzine/zine_image'
+import FanzineDocument from '#fanzine/fanzine_document'
 import ZinePublicationTransformer from '#transformers/zine_publication_transformer'
 
 export default class ZineTransformer extends BaseTransformer<Zine> {
@@ -39,7 +40,7 @@ export default class ZineTransformer extends BaseTransformer<Zine> {
 
   #assetUrls(route: 'zine_draft_assets.show' | 'admin_zine_assets.show') {
     return Object.fromEntries(
-      Object.keys(this.resource.document?.assets ?? {}).map((sha256) => [
+      FanzineDocument.storedAssetIds(this.resource.document).map((sha256) => [
         sha256,
         urlFor(route, { zine_id: this.resource.id, sha256 }),
       ])

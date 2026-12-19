@@ -3,7 +3,7 @@ import { useFakePostHog } from '#tests/helpers/fake_posthog'
 import { DateTime } from 'luxon'
 import ace from '@adonisjs/core/services/ace'
 import PruneZineAssets from '#commands/prune_zine_assets'
-import { test } from '@japa/runner'
+import { test, timeTravel } from '@japa/runner'
 import { urlFor } from '@adonisjs/core/services/url_builder'
 import testUtils from '@adonisjs/core/services/test_utils'
 import drive from '@adonisjs/drive/services/main'
@@ -14,11 +14,13 @@ import {
   FREE_MAX_ZINES_PER_USER,
 } from '#values/zine_limits'
 import {
+  extractInertiaPageFromHtml,
   seedAssetsSummingToBytes,
   seedDraftZinesForUser,
 } from '#tests/helpers/entitlement_fixtures'
 import { TINY_PNG_BYTES } from '#tests/helpers/zine_fixtures'
 import { library, status } from '#tests/helpers/image_quota'
+import { setupImageDraft, setupOwnedImage, useR2ImageSigning } from '#tests/helpers/r2_images'
 import type { Data } from '../../.adonisjs/client/data.js'
 
 const origin = `http://${process.env.HOST}:${process.env.PORT}`
@@ -26,9 +28,247 @@ const origin = `http://${process.env.HOST}:${process.env.PORT}`
 test.group('Image quota recovery', (group) => {
   group.each.setup(() => testUtils.db().truncate())
   group.each.setup(() => () => limiter.clear(['memory']))
+
   group.setup(() => {
     ace.ui.switchMode('raw')
     return () => ace.ui.switchMode('normal')
+  })
+
+  test('undo can restore an old owned image after pruning while a sibling still uses the shared original', async ({
+    assert,
+  }) => {
+    using disk = drive.fake('fs')
+    const { owner } = await setupImageDraft(disk)
+    const { id, hash } = await setupOwnedImage(owner)
+    timeTravel(new Date(Date.now() + 70 * 60_000))
+    assert.equal(await status(owner.save(undefined, id)), 200)
+    const prune = await ace.create(PruneZineAssets, ['--grace-hours=1', '--json'])
+    await prune.exec()
+    prune.assertSucceeded()
+    assert.equal(await status(owner.save(hash, id, 2)), 200)
+    const restored = await owner.readImage(id, hash)
+    assert.deepEqual(Buffer.from(await restored.arrayBuffer()), TINY_PNG_BYTES)
+  })
+
+  test('deleting an older independent fanzine starts its own file grace period', async ({
+    assert,
+  }) => {
+    using disk = drive.fake('fs')
+    const { owner } = await setupImageDraft(disk)
+    const { id, storageKey } = await setupOwnedImage(owner)
+    timeTravel(new Date(Date.now() + 70 * 60_000))
+    assert.equal(await status(owner.destroy(id)), 302)
+    const prune = await ace.create(PruneZineAssets, ['--grace-hours=1', '--json'])
+    await prune.exec()
+    prune.assertSucceeded()
+    disk.assertExists(storageKey)
+  })
+
+  test('republishing restarts the grace period for the image removed from the reader', async ({
+    assert,
+  }) => {
+    using disk = drive.fake('fs')
+    const shared = await setupImageDraft(disk)
+    const { owner } = shared
+    const { id, hash, storageKey } = await setupOwnedImage(owner)
+    const published = await owner.publish(id)
+    const { data } = (await published.json()) as {
+      data: Data.ZinePublication.Variants['forSharing']
+    }
+    const path = urlFor('published_zine_assets.show', { publicId: data.publicId, sha256: hash })
+    assert.equal(await status(owner.save(undefined, id)), 200)
+
+    timeTravel('70m')
+    assert.equal(await status(fetch(origin + path)), 200)
+    assert.equal(
+      await status(owner.publish(id, undefined, { version: 2, revision: data.revision })),
+      200
+    )
+    assert.equal(await status(fetch(origin + path)), 404)
+    const immediate = await ace.create(PruneZineAssets, ['--grace-hours=1', '--json'])
+    await immediate.exec()
+    immediate.assertSucceeded()
+    disk.assertExists(storageKey)
+
+    timeTravel('70m')
+    const later = await ace.create(PruneZineAssets, ['--grace-hours=1', '--json'])
+    await later.exec()
+    later.assertSucceeded()
+    disk.assertMissing(storageKey)
+    disk.assertExists(shared.storageKey)
+  })
+
+  test('a {mode} protects the last independent file and its original until grace expires')
+    .with([
+      { mode: 'dry run', dryRun: true },
+      { mode: 'cleanup', dryRun: false },
+    ])
+    .run(async ({ assert }, { dryRun }) => {
+      using disk = drive.fake('fs')
+      const owner = await library()
+      const first = await setupOwnedImage(owner)
+      const last = await setupOwnedImage(owner)
+      // The upload keeps the original charged while the two fanzines are deleted.
+      assert.equal(await status(owner.upload('png', string.uuid())), 200)
+      assert.equal(await status(owner.destroy(first.id)), 302)
+      timeTravel('1h')
+      assert.equal(await status(owner.destroy(last.id)), 302)
+
+      // Only the last deletion is still within its 24-hour grace period.
+      timeTravel('23.5h')
+      const command = await ace.create(
+        PruneZineAssets,
+        dryRun ? ['--dry-run', '--json'] : ['--json']
+      )
+      await command.exec()
+      command.assertSucceeded()
+      command.assertLog(
+        JSON.stringify({
+          dryRun,
+          graceHours: 24,
+          orphanCount: 1,
+          deletedCount: dryRun ? 0 : 1,
+          reclaimedBytes: first.bytes,
+          failedCount: 0,
+        })
+      )
+      disk.assertExists(last.storageKey)
+      if (dryRun) {
+        disk.assertExists(first.storageKey)
+        return
+      }
+      disk.assertMissing(first.storageKey)
+
+      timeTravel('1h')
+      const expired = await ace.create(PruneZineAssets, ['--json'])
+      await expired.exec()
+      expired.assertSucceeded()
+      expired.assertLog(
+        JSON.stringify({
+          dryRun: false,
+          graceHours: 24,
+          orphanCount: 2,
+          deletedCount: 2,
+          reclaimedBytes: last.bytes * 2,
+          failedCount: 0,
+        })
+      )
+      disk.assertMissing(last.storageKey)
+    })
+
+  test('a live reservation keeps an owned file available for a pending save', async ({
+    assert,
+  }) => {
+    using disk = drive.fake('fs')
+    const { owner } = await setupImageDraft(disk)
+    const { id, hash } = await setupOwnedImage(owner)
+    const editor = string.uuid()
+    assert.equal(await status(owner.upload('png', editor)), 200)
+    assert.equal(await status(owner.save(undefined, id)), 200)
+    timeTravel(new Date(Date.now() + 60_000))
+    const prune = await ace.create(PruneZineAssets, ['--grace-hours=0', '--json'])
+    await prune.exec()
+    prune.assertSucceeded()
+    assert.equal(await status(owner.save(hash, id, 2, editor)), 200)
+    const image = await owner.readImage(id, hash)
+    assert.deepEqual(Buffer.from(await image.arrayBuffer()), TINY_PNG_BYTES)
+  })
+
+  test('a dry run excludes live reservations even with zero file grace', async () => {
+    using disk = drive.fake('fs')
+    const { owner, id } = await setupImageDraft(disk)
+    await owner.upload('png', string.uuid())
+    await owner.destroy(id)
+    timeTravel(new Date(Date.now() + 60_000))
+    const preview = await ace.create(PruneZineAssets, ['--grace-hours=0', '--dry-run', '--json'])
+    await preview.exec()
+    preview.assertSucceeded()
+    preview.assertLog(
+      JSON.stringify({
+        dryRun: true,
+        graceHours: 0,
+        orphanCount: 0,
+        deletedCount: 0,
+        reclaimedBytes: 0,
+        failedCount: 0,
+      })
+    )
+  })
+
+  test('a live upload still saves after deleting the matching fanzine and pruning immediately', async ({
+    assert,
+  }) => {
+    using disk = drive.fake('fs')
+    const { owner, id, hash, bytes } = await setupImageDraft(disk)
+    const editor = string.uuid()
+    assert.equal(await status(owner.upload('png', editor)), 200)
+    assert.equal(await status(owner.destroy(id)), 302)
+    timeTravel(new Date(Date.now() + 60_000))
+    const prune = await ace.create(PruneZineAssets, ['--grace-hours=0', '--json'])
+    await prune.exec()
+    prune.assertSucceeded()
+    const quota = await owner.quota()
+    assert.equal(quota.pending?.raw, bytes)
+    const retry = await owner.save(hash, undefined, 1, editor)
+    assert.equal(retry.status, 200)
+    const { data: saved } = (await retry.json()) as { data: { id: number } }
+    const image = await owner.readImage(saved.id, hash)
+    assert.deepEqual(Buffer.from(await image.arrayBuffer()), TINY_PNG_BYTES)
+  })
+
+  test('pruning a deleted independent file leaves each matching original readable at its own link', async ({
+    assert,
+  }) => {
+    using disk = drive.fake('fs')
+    const shared = await setupImageDraft(disk)
+    const { owner, hash } = shared
+    const deleted = await setupOwnedImage(owner)
+    const sibling = await setupOwnedImage(owner)
+    const other = await library('other@example.com')
+    const foreign = await setupOwnedImage(other)
+    const published = await owner.publish(sibling.id)
+    const {
+      data: { publicId },
+    } = (await published.json()) as { data: Data.ZinePublication }
+    const link = urlFor('published_zines.show', { publicId })
+    assert.equal(await status(owner.save(undefined, sibling.id)), 200)
+    assert.equal(await status(owner.destroy(deleted.id)), 302)
+    timeTravel(new Date(Date.now() + 70 * 60_000))
+    const prune = await ace.create(PruneZineAssets, ['--grace-hours=1', '--json'])
+    await prune.exec()
+    prune.assertSucceeded()
+    disk.assertMissing(deleted.storageKey)
+    assert.equal(await status(owner.readImage(deleted.id, hash)), 404)
+    assert.equal(await status(owner.readImage(sibling.id, hash)), 404)
+    const page = await fetch(origin + link)
+    const {
+      props: { publication },
+    } = extractInertiaPageFromHtml<{
+      publication: Data.ZinePublication.Variants['forReader']
+    }>(await page.text())
+    assert.include(publication.document.pages[0].elements[1], { src: 'asset://' + hash })
+    const reader = await fetch(origin + publication.assetUrls[hash])
+    assert.deepEqual(Buffer.from(await reader.arrayBuffer()), TINY_PNG_BYTES)
+
+    const reopen = async (viewer: typeof owner, id: number) => {
+      const response = await viewer.readPage(urlFor('zines.edit', { id }))
+      const {
+        props: { zine },
+      } = extractInertiaPageFromHtml<{ zine: Data.Zine.Variants['forEditor'] }>(
+        await response.text()
+      )
+      assert.include(zine.document.pages[0].elements[1], { src: 'asset://' + hash })
+      const original = await viewer.request(zine.assetUrls[hash], 'GET')
+      assert.deepEqual(Buffer.from(await original.arrayBuffer()), TINY_PNG_BYTES)
+    }
+    await reopen(owner, shared.id)
+    await reopen(other, foreign.id)
+    useR2ImageSigning()
+    const renewed = await fetch(origin + publication.assetUrls[hash], { redirect: 'manual' })
+    assert.equal(
+      new URL(renewed.headers.get('location')!).pathname,
+      '/test-images/' + sibling.storageKey
+    )
   })
 
   test('only the final project frees shared images, independently of other owners', async ({

@@ -17,18 +17,9 @@ export default class PublishedZineAssetsController {
       return response.status(publication.isTakenDown() ? 410 : 404)
     }
 
-    if (!publication.referencesAsset(params.sha256)) {
-      return response.status(404)
-    }
+    const asset = await ZineAsset.referencedFile(publication, params.sha256)
+    if (!asset) return response.status(404)
 
-    const asset = await ZineAsset.query()
-      .where('userId', publication.userId)
-      .where('sha256', params.sha256)
-      .firstOrFail()
-
-    return new ZineImage(asset.storageKey, asset.mimeType).serveAsset(
-      response,
-      publication.isPubliclyReadable() ? 'public, max-age=31536000, immutable' : 'private, no-store'
-    )
+    return new ZineImage(asset.storageKey, asset.mimeType).serveAsset(response)
   }
 }

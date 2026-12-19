@@ -105,17 +105,17 @@ export default class ZineImage {
     })
   }
 
-  async serveAsset(response: HttpContext['response'], localCacheControl: string) {
+  async serveAsset(response: HttpContext['response']) {
     response.header('X-Content-Type-Options', 'nosniff')
     response.header('Content-Security-Policy', "default-src 'none'; sandbox")
     response.header('Cross-Origin-Resource-Policy', 'same-origin')
-    return this.serve(response, localCacheControl)
+    return this.serve(response, 'private, no-store')
   }
 
-  async servePrivateCover(response: HttpContext['response'], localCacheControl: string) {
+  async servePrivateCover(response: HttpContext['response']) {
     response.header('X-Content-Type-Options', 'nosniff')
     response.header('Cross-Origin-Resource-Policy', 'same-origin')
-    return this.serve(response, localCacheControl)
+    return this.serve(response, 'private, no-store')
   }
 
   async servePublishedCover(response: HttpContext['response'], localCacheControl: string) {

@@ -1,4 +1,4 @@
-import { setupImageDraft, serveTestImage } from '#tests/helpers/r2_images'
+import { setupImageDraft, setupOwnedImage, serveTestImage } from '#tests/helpers/r2_images'
 import { UserFactory } from '#database/factories/user_factory'
 import Role from '#models/role'
 import { test } from '@japa/runner'
@@ -60,13 +60,21 @@ test.group('R2 images', (group) => {
       'works',
       'expires before export',
       'fails during image loading',
+      'expires for a fanzine with its own image',
       'is reused after Save as new copy',
     ] as const)
     .run(async ({ browserContext, visit, route, assert }, scenario) => {
       using disk = drive.fake('fs')
-      const { owner, id, hash, storageKey } = await setupImageDraft(disk)
+      const shared = await setupImageDraft(disk)
+      const { owner } = shared
+      const independent = scenario === 'expires for a fanzine with its own image'
+      const { id, hash, storageKey } = independent ? await setupOwnedImage(owner) : shared
       using r2 = drive.fake('r2')
-      const bucket = await serveTestImage(r2, storageKey, scenario === 'fails during image loading')
+      const bucket = await serveTestImage(
+        r2,
+        storageKey,
+        independent || scenario === 'fails during image loading'
+      )
       await browserContext.initiateSession({ domain: process.env.HOST })
       await browserContext.loginAs(owner.user)
       const path = route('zine_draft_assets.show', { zine_id: id, sha256: hash })
@@ -112,6 +120,8 @@ test.group('R2 images', (group) => {
   }) => {
     using disk = drive.fake('fs')
     const { owner, id, hash, storageKey } = await setupImageDraft(disk)
+    using r2 = drive.fake('r2')
+    const bucket = await serveTestImage(r2, storageKey, true)
     await browserContext.initiateSession({ domain: process.env.HOST })
     await browserContext.loginAs(owner.user)
     const { received } = await captureBrowserAnalytics(browserContext)
@@ -123,23 +133,24 @@ test.group('R2 images', (group) => {
     const page = await visit(route('localized.zines.index', { locale: 'en' }))
     await page.setViewportSize({ width: 1280, height: 800 })
     await received('$pageview')
-    using r2 = drive.fake('r2')
-    await serveTestImage(r2, storageKey, true)
     const path = route('zine_draft_assets.show', { zine_id: id, sha256: hash })
     const [navigation, renewal] = await Promise.all([
       page.waitForRequest(route('localized.zines.edit', { locale: 'en', id }), { timeout: 10000 }),
-      page.waitForResponse(path, { timeout: 10000 }),
+      page.waitForRequest(path, { timeout: 10000 }),
       page.getByTestId(`zine-card-${id}`).getByRole('heading').getByRole('link').click(),
     ])
     assert.isNotEmpty(navigation.headers()['x-posthog-session-id'])
-    assert.equal(renewal.status(), 302)
-    assert.notExists(renewal.request().headers()['x-posthog-session-id'])
+    assert.notExists(renewal.headers()['x-posthog-session-id'])
     await page.getByTestId('editor-file-menu').click()
     const [download] = await Promise.all([
       page.waitForEvent('download', { timeout: 10000 }),
       page.getByRole('menuitem', { name: 'Save .fanzine', exact: true }).click(),
     ])
     const archive = inspectFanzineArchive(await download.path())
+    // The browser follows the redirect. Check both reads at the bucket, including CORS failures.
+    assert.equal(bucket.reads[0]?.status, 403)
+    assert.equal(bucket.reads.at(-1)?.status, 200)
+    assert.isFalse(bucket.reads.some((read) => read.traced))
     assert.deepEqual(archive.assetPaths, [`assets/${hash}.png`])
     assert.isTrue(archive.allHashesValid)
   })
@@ -221,7 +232,8 @@ test.group('R2 images', (group) => {
     .with(['preview', 'image redirect'] as const)
     .run(async ({ visit, browserContext, route, assert }, surface) => {
       using disk = drive.fake('fs')
-      const { id, hash, storageKey } = await setupImageDraft(disk)
+      const { owner } = await setupImageDraft(disk)
+      const { id, hash, storageKey } = await setupOwnedImage(owner)
       const admin = await UserFactory.create()
       await admin.assignRole(await Role.ensureAdmin())
       await browserContext.initiateSession({ domain: process.env.HOST })

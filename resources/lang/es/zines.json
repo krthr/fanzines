@@ -179,6 +179,7 @@
     "saveTitle": "No se pudo guardar el borrador",
     "saveFailed": "No se pudo guardar tu borrador en este momento. Inténtalo de nuevo.",
     "handoffFailed": "No se pudo preparar tu borrador antes de iniciar sesión.",
+    "missingImage": "Una imagen no está disponible para este fanzine. No se han guardado los cambios.",
     "uploadFailed": "No se pudo subir la imagen.",
     "maxZinesReached": "Alcanzaste el límite de {max} fanzines guardados.",
     "storageQuotaExceeded": "Alcanzaste tu límite de almacenamiento de imágenes en la nube."

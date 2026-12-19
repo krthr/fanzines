@@ -70,6 +70,6 @@ export default class Zine extends ZineSchema {
   }
 
   referencesAsset(sha256: string): boolean {
-    return Object.hasOwn(this.document?.assets ?? {}, sha256)
+    return FanzineDocument.storedAssetIds(this.document).includes(sha256)
   }
 }

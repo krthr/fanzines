@@ -11,6 +11,7 @@ import ZinePublication from '#models/zine_publication'
 import { ZinePublicationStatus } from '#values/zine_publication_status'
 import { ZineVisibility } from '#values/zine_visibility'
 import { TINY_PNG_BYTES, createSampleZineDocument } from '#tests/helpers/zine_fixtures'
+import { setupOwnedFileBatch } from '#tests/helpers/r2_images'
 
 test.group('Command zines:prune-assets', (group) => {
   group.each.setup(() => testUtils.db().truncate())
@@ -18,6 +19,39 @@ test.group('Command zines:prune-assets', (group) => {
     ace.ui.switchMode('raw')
     return () => ace.ui.switchMode('normal')
   })
+
+  test('a {mode} finds an orphan after a full batch of referenced copies')
+    .with([
+      { mode: 'dry run', dryRun: true },
+      { mode: 'cleanup', dryRun: false },
+    ])
+    .run(async ({ assert }, { dryRun }) => {
+      using disk = drive.fake('fs')
+      const { orphanKey, owner, hash, id } = await setupOwnedFileBatch()
+      const command = await ace.create(
+        PruneZineAssets,
+        dryRun ? ['--dry-run', '--json'] : ['--json']
+      )
+      await command.exec()
+      command.assertSucceeded()
+      command.assertLog(
+        JSON.stringify({
+          dryRun,
+          graceHours: 24,
+          orphanCount: 1,
+          deletedCount: dryRun ? 0 : 1,
+          reclaimedBytes: TINY_PNG_BYTES.length,
+          failedCount: 0,
+        })
+      )
+      if (dryRun) {
+        disk.assertExists(orphanKey)
+        return
+      }
+      disk.assertMissing(orphanKey)
+      const response = await owner.readImage(id, hash)
+      assert.deepEqual(Buffer.from(await response.arrayBuffer()), TINY_PNG_BYTES)
+    })
 
   test('prunes only unreferenced assets older than the grace window and emits JSON summaries', async ({
     db,

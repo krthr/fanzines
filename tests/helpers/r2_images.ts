@@ -1,11 +1,14 @@
 import { once } from 'node:events'
+import { DateTime } from 'luxon'
+import db from '@adonisjs/lucid/services/db'
 import { createServer } from 'node:http'
 import type { Disk } from '@adonisjs/drive'
-import type drive from '@adonisjs/drive/services/main'
+import drive from '@adonisjs/drive/services/main'
 import { library } from '#tests/helpers/image_quota'
 import { getActiveTest } from '@japa/runner'
 import env from '#start/env'
 import { TINY_PNG_BYTES } from '#tests/helpers/zine_fixtures'
+import { seedDraftZinesForUser } from '#tests/helpers/entitlement_fixtures'
 
 // Drive's default disk stays on the test filesystem. Enable only the offline R2 signer.
 export function useR2ImageSigning() {
@@ -16,22 +19,68 @@ export function useR2ImageSigning() {
 
 export async function setupImageDraft(disk: ReturnType<typeof drive.fake>) {
   const owner = await library()
-  const { id, hash } = await owner.createImageDraft()
+  const { id, hash, bytes } = await owner.createImageDraft()
   const image = await owner.user.related('zineAssets').query().where('sha256', hash).firstOrFail()
   disk.assertExists(image.storageKey)
-  return { owner, id, hash, storageKey: image.storageKey }
+  return { owner, id, hash, bytes, storageKey: image.storageKey }
+}
+
+// flow-allow flow-design-tests: migration fixtures must supply owned files before the new uploader is enabled.
+export async function setupOwnedImage(owner: Awaited<ReturnType<typeof library>>) {
+  const { id, hash, bytes } = await owner.createImageDraft()
+  const storageKey = `zine-assets/${owner.user.id}/owned-${id}.png`
+  await drive.use().put(storageKey, TINY_PNG_BYTES)
+  await db.table('zine_asset_files').insert({
+    user_id: owner.user.id,
+    zine_id: id,
+    sha256: hash,
+    storage_key: storageKey,
+    created_at: DateTime.now().toSQL(),
+  })
+  await owner.user
+    .related('zines')
+    .query()
+    .where('id', id)
+    .update({ ownedImagesAt: DateTime.now().toSQL() })
+  return { id, hash, bytes, storageKey }
+}
+
+// flow-allow flow-design-tests: seed a migrated library spanning the cleanup batch boundary.
+export async function setupOwnedFileBatch() {
+  const owner = await library()
+  const { id, hash } = await owner.createImageDraft()
+  const zines = owner.user.related('zines')
+  const draft = await zines.query().where('id', id).firstOrFail()
+  await seedDraftZinesForUser(owner.user, 99)
+  const old = DateTime.now().minus({ hours: 48 }).toSQL()
+  await zines.query().update({ document: JSON.stringify(draft.document), ownedImagesAt: old })
+  const drafts = await zines.query().select('id')
+  const files = drafts.map((zine) => ({
+    user_id: owner.user.id,
+    zine_id: zine.id,
+    sha256: hash,
+    storage_key: `zine-assets/${owner.user.id}/owned-${zine.id}.png`,
+    created_at: old,
+  }))
+  const orphanKey = `zine-assets/${owner.user.id}/orphan.png`
+  await db
+    .table('zine_asset_files')
+    .multiInsert([...files, { ...files[0], zine_id: null, storage_key: orphanKey }])
+  await drive.use().put(orphanKey, TINY_PNG_BYTES)
+  await drive.use().put(`zine-assets/${owner.user.id}/owned-${id}.png`, TINY_PNG_BYTES)
+  return { owner, hash, id, orphanKey }
 }
 
 // A separate origin exercises browser CORS, including redirects after expiration.
 export async function serveTestImage(disk: Disk, key: string, expireFirst = false) {
   useR2ImageSigning()
   const grants = new Map<string, boolean>()
+  const reads: { status: number; traced: boolean }[] = []
   const server = createServer((request, response) => {
     response.setHeader('Cache-Control', 'private, no-store')
-    if (!grants.get(request.url ?? '')) {
-      response.writeHead(403).end()
-      return
-    }
+    const status = grants.get(request.url ?? '') ? 200 : 403
+    reads.push({ status, traced: 'x-posthog-session-id' in request.headers })
+    if (status === 403) return response.writeHead(status).end()
     response.setHeader(
       'Access-Control-Allow-Origin',
       `http://${process.env.HOST}:${process.env.PORT}`
@@ -56,6 +105,7 @@ export async function serveTestImage(disk: Disk, key: string, expireFirst = fals
   }
   return {
     origin,
+    reads,
     expire() {
       for (const url of grants.keys()) grants.set(url, false)
     },
