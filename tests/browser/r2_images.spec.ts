@@ -120,6 +120,8 @@ test.group('R2 images', (group) => {
   }) => {
     using disk = drive.fake('fs')
     const { owner, id, hash, storageKey } = await setupImageDraft(disk)
+    using r2 = drive.fake('r2')
+    const bucket = await serveTestImage(r2, storageKey, true)
     await browserContext.initiateSession({ domain: process.env.HOST })
     await browserContext.loginAs(owner.user)
     const { received } = await captureBrowserAnalytics(browserContext)
@@ -131,23 +133,24 @@ test.group('R2 images', (group) => {
     const page = await visit(route('localized.zines.index', { locale: 'en' }))
     await page.setViewportSize({ width: 1280, height: 800 })
     await received('$pageview')
-    using r2 = drive.fake('r2')
-    await serveTestImage(r2, storageKey, true)
     const path = route('zine_draft_assets.show', { zine_id: id, sha256: hash })
     const [navigation, renewal] = await Promise.all([
       page.waitForRequest(route('localized.zines.edit', { locale: 'en', id }), { timeout: 10000 }),
-      page.waitForResponse(path, { timeout: 10000 }),
+      page.waitForRequest(path, { timeout: 10000 }),
       page.getByTestId(`zine-card-${id}`).getByRole('heading').getByRole('link').click(),
     ])
     assert.isNotEmpty(navigation.headers()['x-posthog-session-id'])
-    assert.equal(renewal.status(), 302)
-    assert.notExists(renewal.request().headers()['x-posthog-session-id'])
+    assert.notExists(renewal.headers()['x-posthog-session-id'])
     await page.getByTestId('editor-file-menu').click()
     const [download] = await Promise.all([
       page.waitForEvent('download', { timeout: 10000 }),
       page.getByRole('menuitem', { name: 'Save .fanzine', exact: true }).click(),
     ])
     const archive = inspectFanzineArchive(await download.path())
+    // The browser follows the redirect. Check both reads at the bucket, including CORS failures.
+    assert.equal(bucket.reads[0]?.status, 403)
+    assert.equal(bucket.reads.at(-1)?.status, 200)
+    assert.isFalse(bucket.reads.some((read) => read.traced))
     assert.deepEqual(archive.assetPaths, [`assets/${hash}.png`])
     assert.isTrue(archive.allHashesValid)
   })

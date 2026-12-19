@@ -75,12 +75,12 @@ export async function setupOwnedFileBatch() {
 export async function serveTestImage(disk: Disk, key: string, expireFirst = false) {
   useR2ImageSigning()
   const grants = new Map<string, boolean>()
+  const reads: { status: number; traced: boolean }[] = []
   const server = createServer((request, response) => {
     response.setHeader('Cache-Control', 'private, no-store')
-    if (!grants.get(request.url ?? '')) {
-      response.writeHead(403).end()
-      return
-    }
+    const status = grants.get(request.url ?? '') ? 200 : 403
+    reads.push({ status, traced: 'x-posthog-session-id' in request.headers })
+    if (status === 403) return response.writeHead(status).end()
     response.setHeader(
       'Access-Control-Allow-Origin',
       `http://${process.env.HOST}:${process.env.PORT}`
@@ -105,6 +105,7 @@ export async function serveTestImage(disk: Disk, key: string, expireFirst = fals
   }
   return {
     origin,
+    reads,
     expire() {
       for (const url of grants.keys()) grants.set(url, false)
     },
