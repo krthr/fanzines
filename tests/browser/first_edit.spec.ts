@@ -1,3 +1,5 @@
+import { recordProjectWrites, saveFile } from '#tests/helpers/save_menu'
+import { inspectFanzineArchive } from '#tests/helpers/fanzine_inspect'
 import { loseNextCreationResponse, openSavedDraft } from '#tests/helpers/cloud_editor'
 import { setupPublishedZine } from '#tests/helpers/zine_fixtures'
 import { addPhoto } from '#tests/helpers/mobile_design_toolbar'
@@ -72,11 +74,7 @@ test.group('First edit', (group) => {
     const page = await visit(library)
     await page.setViewportSize({ width: 390, height: 844 })
     await page.clock.install()
-    const writes: string[] = []
-    page.on('request', (request) => {
-      if (request.method() === 'POST' && /\/(zines|zine-assets)$/.test(request.url()))
-        writes.push(request.url())
-    })
+    const writes = recordProjectWrites(page)
     await page.getByRole('link', { name: 'New fanzine', exact: true }).click()
     await page.assertVisible(page.getByText('Save to cloud on first edit', { exact: true }))
     await page.getByRole('button', { name: 'Save', exact: true }).click()
@@ -90,6 +88,9 @@ test.group('First edit', (group) => {
     await browserContext.setOffline(false)
     await page.clock.fastForward('01:00')
     await page.assertText(page.getByTestId('local-save-status'), 'Only in this tab')
+    await page.keyboard.press('Control+s')
+    await page.assertVisible(page.getByRole('menuitem', { name: 'Download .fanzine', exact: true }))
+    await page.keyboard.press('Escape')
     const reopened = await visit(library)
     await reopened.assertVisible(reopened.getByTestId('zines-empty'))
     assert.isEmpty(writes)
@@ -107,11 +108,7 @@ test.group('First edit', (group) => {
           : route('localized.home', { locale: 'en' })
       )
       await page.clock.install()
-      const writes: string[] = []
-      page.on('request', (request) => {
-        if (request.method() === 'POST' && /\/(zines|zine-assets)$/.test(request.url()))
-          writes.push(request.url())
-      })
+      const writes = recordProjectWrites(page)
       if (source === 'Remix') await page.getByTestId('reader-remix-btn').click()
       else await page.getByRole('link', { name: 'Photo zine', exact: false }).click()
       await page.assertVisible(page.getByText('Save to cloud on first edit', { exact: true }))
@@ -129,6 +126,7 @@ test.group('First edit', (group) => {
     })
 
   test('an online start keeps its cloud destination when the first edit happens offline', async ({
+    assert,
     browserContext,
     visit,
     route,
@@ -138,9 +136,13 @@ test.group('First edit', (group) => {
     const page = await visit(route('localized.zines.index', { locale: 'en' }))
     await page.getByRole('link', { name: 'New fanzine', exact: true }).click()
     await page.assertVisible(page.getByText('Save to cloud on first edit', { exact: true }))
+    const writes = recordProjectWrites(page)
+    await page.clock.install()
     await browserContext.setOffline(true)
     const title = page.getByTestId('editor-title-input')
     await title.fill('Offline first edit')
+    await page.clock.fastForward('01:00')
+    assert.isEmpty(writes)
     await page.assertVisible(page.getByText('Only in this tab', { exact: true }))
     await browserContext.setOffline(false)
     await page.assertText(page.getByTestId('cloud-save-status'), 'Saved')
@@ -203,9 +205,6 @@ test.group('First edit', (group) => {
     const status = page.getByTestId('cloud-save-status')
     await page.assertText(status, 'Save failed')
     await page.assertPath(ctx.route('localized.editor', { locale: 'en' }))
-    await page.keyboard.press('Control+s')
-    await page.assertVisible(page.getByRole('menuitem', { name: 'Download .fanzine', exact: true }))
-    await page.keyboard.press('Escape')
     await page.getByRole('button', { name: 'Retry cloud save', exact: true }).click()
     await page.assertText(status, 'Saved')
     const list = await ctx.visit(library)
@@ -214,5 +213,129 @@ test.group('First edit', (group) => {
     await list.getByRole('article').getByRole('heading').getByRole('link').click()
     await list.assertUrl(page.url())
     await list.assertVisible(list.getByText('1 of 8 pages', { exact: true }))
+  })
+
+  test('changing only the text height creates a private Remix', async ({
+    browserContext,
+    visit,
+    route,
+  }) => {
+    useFakeDisk()
+    const { publication } = await setupPublishedZine({ allowDownloadFanzine: true })
+    await browserContext.loginAs(await UserFactory.create())
+    const page = await visit(route('published_zines.show', { publicId: publication.publicId }))
+    await page.setViewportSize({ width: 1440, height: 900 })
+    await page.getByTestId('reader-remix-btn').click()
+    await page.assertVisible(page.getByText('Save to cloud on first edit', { exact: true }))
+    await page.getByTestId('active-page').click({ position: { x: 70, y: 40 } })
+    await page.getByRole('button', { name: 'Exact measurements', exact: false }).click()
+    const height = page.getByRole('spinbutton', { name: 'Height', exact: false })
+    await height.fill('50')
+    await height.press('Tab')
+    await page.assertInputValue(height, '50')
+    await page.assertPathMatches(/^\/en\/zines\/\d+\/edit$/)
+    await page.reload()
+    await page.assertText(page.getByTestId('cloud-save-status'), 'Saved')
+    await page.getByTestId('active-page').click({ position: { x: 70, y: 40 } })
+    await page.getByRole('button', { name: 'Exact measurements', exact: false }).click()
+    await page.assertInputValue(height, '50')
+  })
+
+  test('changing language before the first edit keeps the file-only choice', async ({
+    browserContext,
+    visit,
+    route,
+    assert,
+  }) => {
+    await browserContext.loginAs(await UserFactory.create())
+    const page = await visit(route('localized.editor', { locale: 'en' }))
+    await page.getByRole('button', { name: 'Work in a file only', exact: true }).click()
+    const writes = recordProjectWrites(page)
+    await page.getByRole('button', { name: 'Language: English', exact: true }).click()
+    await page.getByRole('menuitem', { name: 'Français', exact: true }).click()
+    await page.assertPath(route('localized.editor', { locale: 'fr' }))
+    await page.clock.install()
+    await page.getByTestId('editor-title-input').fill('Reste ici')
+    await page.clock.fastForward('01:00')
+    await page.assertVisible(page.getByTestId('local-save-status'))
+    await page.assertText(page.getByTestId('local-save-status'), 'Uniquement dans cet onglet')
+    assert.isEmpty(writes)
+  })
+
+  test('Undo after New retries the original creation when its response was lost', async (ctx) => {
+    useFakeDisk()
+    await ctx.browserContext.loginAs(await UserFactory.create())
+    const page = await ctx.visit(ctx.route('localized.editor', { locale: 'en' }))
+    const title = page.getByTestId('editor-title-input')
+    await loseNextCreationResponse(page)
+    await title.fill('Unconfirmed')
+    await page.assertVisible(page.getByText('Save failed', { exact: true }))
+    await title.fill('Updated')
+    await page.getByTestId('editor-file-menu').click()
+    await page.getByRole('menuitem', { name: 'New fanzine', exact: true }).click()
+    await page.getByRole('button', { name: 'Discard and start over', exact: true }).click()
+    await page.getByRole('button', { name: 'Undo', exact: true }).click()
+    await page.assertInputValue(title, 'Updated')
+    const retry = page.getByRole('button', { name: 'Retry cloud save', exact: true })
+    await page.assertVisible(retry)
+    await retry.click()
+    await page.assertVisible(page.getByText('Saved', { exact: true }))
+    const list = await ctx.visit(ctx.route('localized.zines.index', { locale: 'en' }))
+    await list.assertElementsCount(list.getByRole('article'), 1)
+    await list.assertVisible(list.getByRole('heading', { name: 'Updated', exact: true }))
+  })
+
+  test('the first autosave waits for the text being typed instead of uploading the placeholder', async ({
+    browserContext,
+    visit,
+    route,
+    assert,
+  }) => {
+    useFakeDisk()
+    await browserContext.loginAs(await UserFactory.create())
+    const page = await visit(route('localized.editor', { locale: 'en' }))
+    const writes = recordProjectWrites(page)
+    await page.clock.install()
+    await page.getByRole('button', { name: 'Text', exact: true }).click()
+    const text = page.getByLabel('Edit the zine text', { exact: true })
+    await text.fill('Cover in progress')
+    await page.clock.fastForward('01:00')
+    await page.assertVisible(page.getByText('Only in this tab', { exact: true }))
+    assert.isEmpty(writes)
+    await text.press('Control+Enter')
+    await page.assertPathMatches(/^\/en\/zines\/\d+\/edit$/)
+    await page.reload()
+    const file = await saveFile(page)
+    assert.equal(
+      inspectFanzineArchive(await file.path()).document.pages[0].elements[0].text,
+      'Cover in progress'
+    )
+  })
+
+  test('a template keeps the file-only choice until an explicit cloud save', async ({
+    browserContext,
+    visit,
+    route,
+    assert,
+  }) => {
+    useFakeDisk()
+    await browserContext.loginAs(await UserFactory.create())
+    const page = await visit(route('localized.editor', { locale: 'en' }))
+    const writes = recordProjectWrites(page)
+    await page.clock.install()
+    await page.getByRole('button', { name: 'Work in a file only', exact: true }).click()
+    await page.getByRole('button', { name: 'Use a template', exact: true }).click()
+    await page.getByRole('button', { name: 'Start with Photo zine', exact: true }).click()
+    const title = page.getByTestId('editor-title-input')
+    await title.fill('File first')
+    await page.clock.fastForward('01:00')
+    await page.assertVisible(page.getByText('Only in this tab', { exact: true }))
+    assert.isEmpty(writes)
+    await title.press('Control+s')
+    await page.getByRole('menuitem', { name: 'Save to cloud', exact: true }).click()
+    await page.assertPathMatches(/^\/en\/zines\/\d+\/edit$/)
+    await page.reload()
+    await page.assertInputValue(title, 'File first')
+    await page.assertVisible(page.getByText('8 of 8 pages', { exact: true }))
   })
 })

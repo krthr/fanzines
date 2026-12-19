@@ -425,7 +425,10 @@ test.group('Cloud fanzine reconnect', (group) => {
       { times: 1 }
     )
     try {
-      await Promise.all([page.waitForRequest('**/zines'), saveToCloud(page)])
+      await Promise.all([
+        page.waitForRequest('**/zines'),
+        saveToCloud(page, 'Sign in to save to cloud'),
+      ])
       await dropCommittedUpdateResponse(page)
       await title.fill('Edited during sign-in')
     } finally {

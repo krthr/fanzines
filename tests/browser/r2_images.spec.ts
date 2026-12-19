@@ -1,3 +1,4 @@
+import { saveFile } from '#tests/helpers/save_menu'
 import { setupImageDraft, setupOwnedImage, serveTestImage } from '#tests/helpers/r2_images'
 import { UserFactory } from '#database/factories/user_factory'
 import Role from '#models/role'
@@ -100,11 +101,7 @@ test.group('R2 images', (group) => {
         await page.getByRole('menuitem', { name: 'Save as new copy', exact: true }).click()
         await page.assertVisible(page.getByText('Cloud version created', { exact: true }))
       }
-      await page.getByRole('button', { name: 'Save', exact: true }).click()
-      const [download] = await Promise.all([
-        page.waitForEvent('download', { timeout: 15000 }),
-        page.getByRole('menuitem', { name: 'Download .fanzine', exact: true }).click(),
-      ])
+      const download = await saveFile(page, 15000)
       const archive = inspectFanzineArchive(await download.path())
       assert.deepEqual(archive.assetPaths, [`assets/${hash}.png`])
       assert.isTrue(archive.allHashesValid)
@@ -141,11 +138,7 @@ test.group('R2 images', (group) => {
     ])
     assert.isNotEmpty(navigation.headers()['x-posthog-session-id'])
     assert.notExists(renewal.headers()['x-posthog-session-id'])
-    await page.getByRole('button', { name: 'Save', exact: true }).click()
-    const [download] = await Promise.all([
-      page.waitForEvent('download', { timeout: 10000 }),
-      page.getByRole('menuitem', { name: 'Download .fanzine', exact: true }).click(),
-    ])
+    const download = await saveFile(page, 10000)
     const archive = inspectFanzineArchive(await download.path())
     // The browser follows the redirect. Check both reads at the bucket, including CORS failures.
     assert.equal(bucket.reads[0]?.status, 403)

@@ -8,7 +8,12 @@ import DropdownMenu, { type DropdownItem } from '~/components/ui/dropdown_menu.v
 import Icon from '~/components/ui/icon.vue'
 import { useI18n } from '~/composables/use_i18n'
 
-defineProps<{ items: DropdownItem[]; cloudZineId: number | null; canChangeLanguage: boolean }>()
+defineProps<{
+  items: DropdownItem[]
+  cloudZineId: number | null
+  preserveEditor: boolean
+  canChangeLanguage: boolean
+}>()
 const title = defineModel<string>('title', { required: true })
 const renaming = defineModel<boolean>('renaming', { required: true })
 const draft = defineModel<string>('draft', { required: true })
@@ -80,6 +85,7 @@ function saveName() {
         <LocaleSwitch
           variant="menu"
           :zine-id="cloudZineId ?? undefined"
+          :preserve-editor="preserveEditor"
           :disabled="!canChangeLanguage"
           @select="close"
         />

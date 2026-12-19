@@ -7,11 +7,13 @@ import type { Data } from '@generated/data'
 import { useZineAnalytics } from '~/composables/use_zine_analytics'
 import { useI18n } from '~/composables/use_i18n'
 import {
+  beforeTextFit,
   registerZineSessionReset,
   retainSnapshotObjectUrls,
   useZineStore,
 } from '~/composables/use_zine_store'
 import { useZineToast } from '~/composables/use_zine_toast'
+import { useZineEditorView } from '~/composables/use_zine_editor_view'
 import type { ZineAssetRecord, ZineDocumentV1 } from '~/types/fanzine_file'
 import { PAGE_IDS, getElementImageSrc, type ZineState } from '~/types/zine'
 import {
@@ -154,13 +156,7 @@ const computeDocumentSignature = (state: ZineState, preview = false): string =>
     exportSafeMargins: state.exportSafeMargins,
     pageStyles: state.pageStyles,
     pageElementIds: state.pageElementIds,
-    // Text boxes grow automatically as web fonts load. Their height alone
-    // must never turn a preview into a cloud project.
-    elements: preview
-      ? Object.values(state.elements).map((element) =>
-          element.type === 'text' ? { ...element, height: undefined } : element
-        )
-      : state.elements,
+    elements: preview ? Object.values(state.elements).map(beforeTextFit) : state.elements,
   })
 
 class CloudRequestError extends Error {
@@ -348,6 +344,7 @@ function resetCloudContext() {
 registerZineSessionReset(resetCloudContext)
 
 export function useCloudZine() {
+  const { isEditingText } = useZineEditorView()
   const { state, hasProject, hasPendingImages, loadDocument, captureSnapshot, rewriteImageSrcs } =
     useZineStore()
   const editorUserId = usePage().props.user?.id
@@ -404,6 +401,24 @@ export function useCloudZine() {
   function startCloudPreview() {
     if (!editorUserId || isCloudDraft.value) return
     previewSignature.value = computeDocumentSignature(state.value, true)
+  }
+
+  // Whole-project Undo must reuse the key even when the server committed
+  // the first save but the response never reached this tab.
+  function captureFirstSave() {
+    const preview = previewSignature.value
+    const attempt = creation
+    const failure = failedSave.value
+    const assets = new Map(syncedSrcToAsset)
+    return () => {
+      previewSignature.value = preview
+      if (!attempt) return
+      creation = attempt
+      uploadSession = attempt.key
+      for (const [src, asset] of assets) syncedSrcToAsset.set(src, asset)
+      failedSave.value = failure ?? { quota: null, canUpgrade: false, asCopy: false }
+      saveStatus.value = 'error'
+    }
   }
 
   function workInFileOnly() {
@@ -523,7 +538,14 @@ export function useCloudZine() {
 
     const asCopy = options.forceNew === true
     if (privateTabLocked.value) return false
-    if (!isCloudDraft.value && options.silent && !options.mode && !navigator.onLine) return false
+    // The canvas contains placeholder text until the inline editor commits.
+    if (
+      !isCloudDraft.value &&
+      options.silent &&
+      !options.mode &&
+      (!navigator.onLine || isEditingText.value)
+    )
+      return false
     if (isCloudDraft.value && !navigator.onLine) {
       if (options.silent || asCopy) return false
       // Retry can probe the server even when the browser still reports offline.
@@ -825,6 +847,7 @@ export function useCloudZine() {
     if (contextVersion !== cloudContextVersion) return false
     if (
       ok &&
+      !isEditingText.value &&
       computeDocumentSignature(state.value) !== lastSavedSignature &&
       saveStatus.value !== 'conflict'
     ) {
@@ -1011,6 +1034,7 @@ export function useCloudZine() {
     resetCloudContext,
     setTitle,
     startCloudPreview,
+    captureFirstSave,
     workInFileOnly,
     isCloudPreview: computed(() => previewSignature.value !== undefined),
     markDirtyAndScheduleAutosave,

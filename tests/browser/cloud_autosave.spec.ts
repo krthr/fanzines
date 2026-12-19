@@ -1,5 +1,5 @@
 import { recoverAccountDraft } from '#tests/helpers/local_drafts'
-import { saveToCloud } from '#tests/helpers/save_menu'
+import { saveToCloud, saveFile } from '#tests/helpers/save_menu'
 import { test } from '@japa/runner'
 import app from '@adonisjs/core/services/app'
 import { urlFor } from '@adonisjs/core/services/url_builder'
@@ -87,11 +87,7 @@ test.group('Cloud autosave recovery', (group) => {
 
   test('leaves a fully saved cloud fanzine directly after an editable download', async (ctx) => {
     const { page } = await openSavedDraft(ctx)
-    await page.getByRole('button', { name: 'Save', exact: true }).click()
-    await Promise.all([
-      page.waitForEvent('download'),
-      page.getByRole('menuitem', { name: 'Download .fanzine', exact: true }).click(),
-    ])
+    await saveFile(page)
     await page.getByRole('link', { name: 'Fanzines home', exact: true }).click()
     await page.assertPath(ctx.route('localized.home', { locale: 'en' }))
   })
@@ -152,7 +148,9 @@ test.group('Cloud autosave recovery', (group) => {
     const { page, title, status } = await openFailedDraft(ctx)
     await title.fill('Edited after failure')
     await page.setViewportSize({ width: 320, height: 568 })
-    await page.assertNotExists(page.getByRole('button', { name: 'Save to cloud', exact: true }))
+    await page.getByRole('button', { name: 'Save', exact: true }).click()
+    await page.assertDisabled(page.getByRole('menuitem', { name: 'Save to cloud', exact: true }))
+    await page.keyboard.press('Escape')
     await page.getByRole('button', { name: 'Retry cloud save', exact: true }).click()
     await page.assertText(status, 'Saved')
     await page.setViewportSize({ width: 1280, height: 800 })
@@ -339,6 +337,7 @@ test.group('Cloud autosave recovery', (group) => {
     await page.setViewportSize({ width: 1440, height: 900 })
     const title = page.getByLabel('Fanzine title', { exact: true })
     const status = page.getByTestId('cloud-save-status')
+    await page.getByRole('button', { name: 'Work in a file only', exact: true }).click()
     await title.fill('First edition')
     await page
       .getByTestId('image-file-input')
@@ -398,6 +397,7 @@ test.group('Cloud autosave recovery', (group) => {
     const page = await visit(route('localized.editor', { locale: 'en' }))
     await page.setViewportSize({ width: 1440, height: 900 })
     const title = page.getByLabel('Fanzine title', { exact: true })
+    await page.getByRole('button', { name: 'Work in a file only', exact: true }).click()
     await title.fill('Private photo')
     await page
       .getByTestId('image-file-input')
@@ -664,7 +664,7 @@ test.group('Cloud autosave recovery', (group) => {
     await page.getByRole('button', { name: 'Text', exact: true }).click()
     await page.getByLabel('Edit the zine text', { exact: true }).fill('Sign-in draft')
     await page.route('**/zines', (request) => request.abort('connectionfailed'), { times: 1 })
-    await saveToCloud(page)
+    await saveToCloud(page, 'Sign in to save to cloud')
     await page.assertVisible(page.getByText('Download a backup before leaving.', { exact: true }))
     await page.assertNotExists(page.getByTestId('local-save-status'))
     await page.getByRole('button', { name: 'Retry cloud save', exact: true }).click()
@@ -879,7 +879,7 @@ test.group('Cloud autosave recovery', (group) => {
     )
 
     try {
-      await saveToCloud(page)
+      await saveToCloud(page, 'Sign in to save to cloud')
       await assetStarted.promise
 
       await page.assertNotVisible(page.getByText('Loading editor...', { exact: true }))

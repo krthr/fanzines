@@ -89,7 +89,6 @@ test.group('Language switching', (group) => {
     await browserContext.loginAs(await UserFactory.create())
     const page = await visit(route('localized.editor', { locale: 'en' }))
     const title = page.getByTestId('editor-title-input')
-    await title.fill('First save')
     await page.setViewportSize({ width: 1280, height: 844 })
     const trigger = page.getByRole('button', { name: 'Language: English', exact: true })
     const spanish = page.getByRole('menuitem', { name: 'Español', exact: true })
@@ -103,7 +102,7 @@ test.group('Language switching', (group) => {
       { times: 1 }
     )
     try {
-      await Promise.all([page.waitForRequest('**/zines'), saveToCloud(page)])
+      await Promise.all([page.waitForRequest('**/zines'), title.fill('First save')])
       await page.assertDisabled(trigger)
     } finally {
       resume.resolve()

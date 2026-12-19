@@ -1,10 +1,10 @@
-import { saveToCloud } from '#tests/helpers/save_menu'
+import { saveToCloud, saveFile } from '#tests/helpers/save_menu'
 import { test } from '@japa/runner'
 import testUtils from '@adonisjs/core/services/test_utils'
 import { useFakeDisk } from '#tests/helpers/drive'
 import env from '#start/env'
 import { UserFactory } from '#database/factories/user_factory'
-import { addPhoto, saveFile } from '#tests/helpers/mobile_design_toolbar'
+import { addPhoto } from '#tests/helpers/mobile_design_toolbar'
 import {
   createMinimalFanzineArchiveBytes,
   inspectFanzineArchive,

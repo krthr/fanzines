@@ -1,4 +1,3 @@
-import { DEFAULT_ZINE_PAGE_STYLE, ZINE_PAGE_IDS } from '../../shared/fanzine/document.js'
 import type { BrowserContext, Page } from 'playwright'
 
 // Simulate browser storage rejecting a write at commit, even if put succeeded.
@@ -17,15 +16,18 @@ export async function abortLocalWrites(browserContext: BrowserContext, writes: '
 // A signed-in creator may still have an account draft from before first-edit autosave.
 export async function recoverAccountDraft(page: Page) {
   await page.getByLabel('Fanzine title', { exact: true }).waitFor()
+  const pageIds = ['front-cover', 'p1', 'p2', 'p3', 'p4', 'p5', 'p6', 'back-cover']
+  const style = { backgroundColor: '#ffffff', texture: 'none' }
   const snapshot = {
     elements: {},
-    pageElementIds: Object.fromEntries(ZINE_PAGE_IDS.map((id) => [id, []])),
-    pageStyles: Object.fromEntries(ZINE_PAGE_IDS.map((id) => [id, DEFAULT_ZINE_PAGE_STYLE])),
+    pageElementIds: Object.fromEntries(pageIds.map((id) => [id, []])),
+    pageStyles: Object.fromEntries(pageIds.map((id) => [id, style])),
     selectedPageId: 'front-cover',
     exportGuides: true,
     exportSafeMargins: true,
     documentMeta: { title: 'Earlier draft', createdAt: null },
   }
+  // flow-allow flow-design-tests: only an older release can create this account draft, so seed the old IndexedDB record before reopening it through the editor.
   await page.evaluate(`new Promise((resolve, reject) => {
     const owner = localStorage.getItem('fanzines-draft-owner')
     if (!owner?.startsWith('user:')) throw new Error('Expected a signed-in editor')
@@ -35,7 +37,9 @@ export async function recoverAccountDraft(page: Page) {
     open.onsuccess = () => {
       const db = open.result
       const tx = db.transaction('drafts', 'readwrite')
-      tx.objectStore('drafts').put(${JSON.stringify(snapshot)}, owner)
+      const drafts = tx.objectStore('drafts')
+      drafts.put(${JSON.stringify(snapshot)}, owner)
+      drafts.put(1, [owner, 'revision'])
       tx.oncomplete = () => resolve()
       tx.onabort = () => reject(tx.error)
       db.close()

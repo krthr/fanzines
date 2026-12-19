@@ -126,6 +126,7 @@ const {
   resetCloudContext,
   setTitle,
   startCloudPreview,
+  captureFirstSave,
   workInFileOnly,
   isCloudPreview,
   markDirtyAndScheduleAutosave,
@@ -288,6 +289,7 @@ const {
 const discarded = shallowRef<{
   snapshot: ZineSnapshot
   previewGuides: boolean
+  restoreSave: () => void
   release: () => void
 }>()
 function forgetDiscardedDraft() {
@@ -302,8 +304,9 @@ onBeforeUnmount(forgetDiscardedDraft)
 function undo() {
   if (!discarded.value) return undoEdit()
   if (isSaving.value) return
-  const { snapshot, previewGuides } = discarded.value
+  const { snapshot, previewGuides, restoreSave } = discarded.value
   restoreProject(snapshot)
+  restoreSave()
   state.value.previewGuides = previewGuides
 }
 
@@ -430,7 +433,7 @@ const fileMenuItems = computed<DropdownItem[]>(() => {
 
 const visibleSaveStatus = computed(() => {
   if (
-    saveStatus.value === 'saved' &&
+    (saveStatus.value === 'saved' || isCloudPreview.value) &&
     (pageCanvasRef.value?.hasPendingText ||
       hasPendingImages.value ||
       pendingTitle.value !== undefined)
@@ -938,12 +941,13 @@ function startNewFanzine() {
   if ((!tabOnly.value && !local.active.value) || !hasProject.value) return
   const previousElementCount = elementCount.value
   const snapshot = captureSnapshot()
+  const restoreSave = captureFirstSave()
   const { previewGuides } = state.value
   const release = retainSnapshotObjectUrls(snapshot)
   if (currentUser.value && local.active.value) void local.retire()
   resetZine()
   if (navigator.onLine) startCloudPreview()
-  discarded.value = { snapshot, previewGuides, release }
+  discarded.value = { snapshot, previewGuides, restoreSave, release }
   introDismissed.value = false
   trackZineEvent('zine_reset_confirmed', {
     previous_element_count: previousElementCount,
@@ -1038,6 +1042,11 @@ watch(
   { deep: true }
 )
 
+watch(isEditingText, (editing) => {
+  if (editing || saveStatus.value !== 'dirty') return
+  markDirtyAndScheduleAutosave()
+})
+
 watch(
   () => pageCanvasRef.value?.pendingTextEdit,
   () => {
@@ -1073,7 +1082,8 @@ watch(
 // An initial create can acknowledge an older snapshot. Keep the local copy
 // until the follow-up save, including any text still being typed, succeeds.
 watch(visibleSaveStatus, (status) => {
-  if (isCloudDraft.value && status === 'saved') void local.retire()
+  if (!isCloudDraft.value || status !== 'saved') return
+  void local.retire()
 })
 
 const { reloadConflict, refreshCloudOnBack, isLeaving, pendingLeave, confirmLeave } =
@@ -1086,9 +1096,8 @@ watch([saveStatus, isExportingFile], ([status, exporting]) => {
 })
 
 function handleVisibilityChange() {
-  if (document.visibilityState === 'hidden' && saveStatus.value === 'dirty') {
-    void saveToCloud({ silent: true })
-  }
+  if (document.visibilityState !== 'hidden' || saveStatus.value !== 'dirty') return
+  void saveToCloud({ silent: true })
 }
 
 onMounted(async () => {
@@ -1331,6 +1340,7 @@ onBeforeUnmount(() => {
               v-model:draft="renameDraft"
               v-model:renaming="isRenaming"
               :items="fileMenuItems"
+              :preserve-editor="tabOnly && !hasUnsavedChanges"
               :can-change-language="!hasUnsavedCloudChanges"
               :cloud-zine-id="cloudZineId"
             />
@@ -1339,6 +1349,7 @@ onBeforeUnmount(() => {
             v-if="isDesktopLayout"
             class="lang"
             short
+            :preserve-editor="tabOnly && !hasUnsavedChanges"
             :zine-id="cloudZineId ?? undefined"
             :disabled="hasUnsavedCloudChanges"
           />

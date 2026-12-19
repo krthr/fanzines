@@ -1,4 +1,4 @@
-import { saveToCloud } from '#tests/helpers/save_menu'
+import { saveToCloud, saveFile } from '#tests/helpers/save_menu'
 import { readFileSync } from 'node:fs'
 import { DateTime } from 'luxon'
 import { test } from '@japa/runner'
@@ -55,7 +55,7 @@ test.group('Cloud drafts and shareable digital zines', (group) => {
     await page.getByRole('button', { name: 'Text', exact: true }).first().click()
     await page.locator('textarea').fill('Cloud Handoff Zine')
 
-    await saveToCloud(page)
+    await saveToCloud(page, 'Sign in to save to cloud')
 
     // Returns authenticated to editor and saves draft automatically
     await page.assertPathMatches(/^\/en\/zines\/\d+\/edit$/)
@@ -1249,6 +1249,7 @@ test.group('Cloud drafts and shareable digital zines', (group) => {
     route,
     browserContext,
   }) => {
+    useFakeDisk()
     const author = await UserFactory.create()
     await browserContext.loginAs(author)
 
@@ -1520,11 +1521,7 @@ test.group('Cloud drafts and shareable digital zines', (group) => {
     assert.isBelow(deleteRes.status(), 400)
     await db.assertMissing('zines', { id: original.data.id })
 
-    await page.getByRole('button', { name: 'Save', exact: true }).click()
-    const [download] = await Promise.all([
-      page.waitForEvent('download'),
-      page.getByRole('menuitem', { name: 'Download .fanzine', exact: true }).click(),
-    ])
+    const download = await saveFile(page)
     const downloadPath = await download.path()
     assert.isNotNull(downloadPath)
     const archive = inspectFanzineArchive(downloadPath!)
@@ -1612,11 +1609,7 @@ test.group('Cloud drafts and shareable digital zines', (group) => {
     await page.assertDisabled(undo)
     await page.assertText(status, 'Saved')
 
-    await page.getByRole('button', { name: 'Save', exact: true }).click()
-    const [download] = await Promise.all([
-      page.waitForEvent('download'),
-      page.getByRole('menuitem', { name: 'Download .fanzine', exact: true }).click(),
-    ])
+    const download = await saveFile(page)
     const downloadPath = await download.path()
     assert.isNotNull(downloadPath)
     const archive = inspectFanzineArchive(downloadPath!)

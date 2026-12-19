@@ -1,9 +1,9 @@
+import { saveFile } from '#tests/helpers/save_menu'
 import { readFileSync } from 'node:fs'
 import { test } from '@japa/runner'
 import app from '@adonisjs/core/services/app'
 import { discardLocalDraft } from '#tests/helpers/draft_backup'
 import { inspectFanzineArchive } from '#tests/helpers/fanzine_inspect'
-import { saveFile } from '#tests/helpers/mobile_design_toolbar'
 import { inspectPdf } from '#tests/helpers/pdf_inspect'
 
 test.group('HEIC import', () => {
@@ -26,11 +26,7 @@ test.group('HEIC import', () => {
     })
     await page.assertVisible(page.getByText('portrait.HEIC', { exact: true }))
 
-    await page.getByRole('button', { name: 'Save', exact: true }).click()
-    const [archive] = await Promise.all([
-      page.waitForEvent('download'),
-      page.getByRole('menuitem', { name: 'Download .fanzine', exact: true }).click(),
-    ])
+    const archive = await saveFile(page)
     const archivePath = await archive.path()
     const { document, allHashesValid } = inspectFanzineArchive(archivePath)
     assert.isTrue(allHashesValid)

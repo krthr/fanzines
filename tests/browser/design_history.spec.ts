@@ -1,10 +1,10 @@
-import { saveToCloud } from '#tests/helpers/save_menu'
+import { saveToCloud, saveFile } from '#tests/helpers/save_menu'
 import { test } from '@japa/runner'
 import testUtils from '@adonisjs/core/services/test_utils'
 import { useFakeDisk } from '#tests/helpers/drive'
 import env from '#start/env'
 import { UserFactory } from '#database/factories/user_factory'
-import { addPhoto, saveFile } from '#tests/helpers/mobile_design_toolbar'
+import { addPhoto } from '#tests/helpers/mobile_design_toolbar'
 import { inspectFanzineArchive } from '#tests/helpers/fanzine_inspect'
 
 test.group('Canvas history', (group) => {
@@ -31,6 +31,8 @@ test.group('Canvas history', (group) => {
     await page.assertNotDisabled(undo)
     await redo.click()
     await page.assertDisabled(redo)
+    const empty = await saveFile(page)
+    assert.isEmpty(inspectFanzineArchive(await empty.path()).assetPaths)
     await page.keyboard.press('Control+z')
     const download = await saveFile(page)
     const archive = inspectFanzineArchive(await download.path())

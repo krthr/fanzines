@@ -1,4 +1,4 @@
-import { downloadByShortcut } from '#tests/helpers/save_menu'
+import { downloadByShortcut, saveFile } from '#tests/helpers/save_menu'
 import { createHash } from 'node:crypto'
 import { mkdtempSync, readFileSync, rmSync, truncateSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
@@ -303,11 +303,7 @@ test.group('Fanzines .fanzine export and import', () => {
     await page.assertText(page.getByTestId('local-save-status'), 'Saved in this browser')
     rmSync(file)
 
-    await page.getByRole('button', { name: 'Save', exact: true }).click()
-    const [download] = await Promise.all([
-      page.waitForEvent('download', { timeout: 10000 }),
-      page.getByRole('menuitem', { name: 'Download .fanzine', exact: true }).click(),
-    ])
+    const download = await saveFile(page, 10000)
     const archive = inspectFanzineArchive(await download.path())
     assert.isTrue(archive.allHashesValid)
     assert.deepEqual(archive.assetPaths, [
@@ -388,10 +384,7 @@ test.group('Fanzines .fanzine export and import', () => {
       .getByTestId('image-file-input')
       .setInputFiles(app.makePath('tests/fixtures/blue-600x300.png'))
 
-    await page.getByRole('button', { name: 'Save', exact: true }).click()
-    const downloadPromise = page.waitForEvent('download')
-    await page.getByRole('menuitem', { name: 'Download .fanzine', exact: true }).click()
-    const download = await downloadPromise
+    const download = await saveFile(page)
 
     assert.equal(download.suggestedFilename(), 'fanzine.fanzine')
     const savedPath = join(tempDir, download.suggestedFilename())
@@ -451,10 +444,7 @@ test.group('Fanzines .fanzine export and import', () => {
       .click({ force: true })
 
     // Export .fanzine and reset the editor to an empty state.
-    await page.getByRole('button', { name: 'Save', exact: true }).click()
-    const downloadPromise = page.waitForEvent('download')
-    await page.getByRole('menuitem', { name: 'Download .fanzine', exact: true }).click()
-    const download = await downloadPromise
+    const download = await saveFile(page)
     const savedPath = join(tempDir, download.suggestedFilename())
     await download.saveAs(savedPath)
 
@@ -678,10 +668,7 @@ test.group('Fanzines .fanzine export and import', () => {
     await page.getByTestId('image-file-input').setInputFiles(svgPath)
     await page.assertVisible(page.getByText('1 of 8 pages', { exact: true }))
 
-    await page.getByRole('button', { name: 'Save', exact: true }).click()
-    const downloadPromise = page.waitForEvent('download')
-    await page.getByRole('menuitem', { name: 'Download .fanzine', exact: true }).click()
-    const download = await downloadPromise
+    const download = await saveFile(page)
     const archivePath = join(tempDir, 'with-svg.fanzine')
     await download.saveAs(archivePath)
 
@@ -725,10 +712,7 @@ test.group('Fanzines .fanzine export and import', () => {
     await page.assertVisible(page.getByText('1 file was skipped: empty.svg.', { exact: true }))
     await page.assertVisible(page.getByText('1 of 8 pages', { exact: true }))
 
-    await page.getByRole('button', { name: 'Save', exact: true }).click()
-    const downloadPromise = page.waitForEvent('download')
-    await page.getByRole('menuitem', { name: 'Download .fanzine', exact: true }).click()
-    const download = await downloadPromise
+    const download = await saveFile(page)
     const archivePath = join(tempDir, 'after-zero-svg.fanzine')
     await download.saveAs(archivePath)
 
@@ -799,10 +783,7 @@ test.group('Fanzines .fanzine export and import', () => {
       .click()
     await page.assertNotVisible(templateDialog)
 
-    await page.getByRole('button', { name: 'Save', exact: true }).click()
-    const downloadPromise = page.waitForEvent('download')
-    await page.getByRole('menuitem', { name: 'Download .fanzine', exact: true }).click()
-    const download = await downloadPromise
+    const download = await saveFile(page)
     assert.equal(download.suggestedFilename(), 'fanzine.fanzine')
   })
 })

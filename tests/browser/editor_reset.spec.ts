@@ -1,4 +1,4 @@
-import { saveToCloud } from '#tests/helpers/save_menu'
+import { saveToCloud, saveFile } from '#tests/helpers/save_menu'
 import { test } from '@japa/runner'
 import testUtils from '@adonisjs/core/services/test_utils'
 import { UserFactory } from '#database/factories/user_factory'
@@ -6,7 +6,7 @@ import { openSavedDraft } from '#tests/helpers/cloud_editor'
 import { discardLocalDraft } from '#tests/helpers/draft_backup'
 import { inspectFanzineArchive } from '#tests/helpers/fanzine_inspect'
 import { recoverAccountDraft } from '#tests/helpers/local_drafts'
-import { addPhoto, saveFile } from '#tests/helpers/mobile_design_toolbar'
+import { addPhoto } from '#tests/helpers/mobile_design_toolbar'
 
 test.group('Start a separate fanzine', (group) => {
   group.each.setup(() => testUtils.db().truncate())
@@ -123,7 +123,6 @@ test.group('Start a separate fanzine', (group) => {
     await browserContext.loginAs(await UserFactory.create())
     const page = await visit(route('localized.editor', { locale: 'en' }))
     const title = page.getByLabel('Fanzine title', { exact: true })
-    await title.fill('Saved while deciding')
     const release = Promise.withResolvers<void>()
     await page.route(
       '**/zines',
@@ -134,7 +133,7 @@ test.group('Start a separate fanzine', (group) => {
       { times: 1 }
     )
     try {
-      await Promise.all([page.waitForRequest('**/zines'), saveToCloud(page)])
+      await Promise.all([page.waitForRequest('**/zines'), title.fill('Saved while deciding')])
       await page.getByTestId('editor-file-menu').click()
       await page.getByRole('menuitem', { name: 'New fanzine', exact: true }).click()
       await page.assertVisible(
@@ -190,17 +189,14 @@ test.group('Start a separate fanzine', (group) => {
         await saveToCloud(page)
         await page.assertText(page.getByTestId('cloud-save-status'), 'Saved')
       } else {
-        const download = page.waitForEvent('download')
-        await page.getByRole('button', { name: 'Save', exact: true }).click()
-        await page.getByRole('menuitem', { name: 'Download .fanzine', exact: true }).click()
-        await download
+        await saveFile(page)
       }
       await page.assertDisabled(undo)
       await file.press('Control+z')
       await page.assertInputValue(title, '')
     })
 
-  test('keeps Undo after a blank cloud creation fails', async ({
+  test('restores file-only work with Undo after a blank cloud creation fails', async ({
     browserContext,
     visit,
     route,
@@ -208,6 +204,7 @@ test.group('Start a separate fanzine', (group) => {
     await browserContext.loginAs(await UserFactory.create())
     const page = await visit(route('localized.editor', { locale: 'en' }))
     const title = page.getByLabel('Fanzine title', { exact: true })
+    await page.getByRole('button', { name: 'Work in a file only', exact: true }).click()
     await title.fill('Keep this issue')
     await discardLocalDraft(page)
     await page.route('**/zines', (request) => request.abort('connectionfailed'), { times: 1 })

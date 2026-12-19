@@ -92,6 +92,15 @@ const createInitialZineState = (): ZineState => ({
   documentMeta: cloneDocumentMeta(),
 })
 
+// Font loading can grow a box without a creator edit. Keep its original
+// height for preview comparisons only, never in the saved document.
+const fittedText = new Map<string, { initial: number; fitted: number }>()
+export function beforeTextFit(element: ZineElement) {
+  const fit = fittedText.get(element.id)
+  if (!fit || element.height !== fit.fitted) return element
+  return { ...element, height: fit.initial }
+}
+
 const zineState = ref<ZineState>(createInitialZineState())
 const documentGeneration = ref(0)
 const pendingImages = shallowReactive(new Set<Promise<unknown>>())
@@ -529,6 +538,12 @@ export function useZineStore() {
     if (current) state.value.elements[id] = { ...current, ...patch } as ZineElement
   }
 
+  function growTextBox(element: TextElement, height: number) {
+    if (height <= element.height) return
+    fittedText.set(element.id, { initial: beforeTextFit(element).height, fitted: height })
+    updateElement(element.id, { height })
+  }
+
   function rewriteImageSrcs(transform: (src: string) => string) {
     const replacedSrcs = rewriteElementsImageSrcs(state.value.elements, transform)
     rewriteCachedImageUrls(transform)
@@ -588,6 +603,7 @@ export function useZineStore() {
   })
 
   function leaveDocument() {
+    fittedText.clear()
     documentGeneration.value += 1
     pendingImages.clear()
     shapeFills.clear()
@@ -676,6 +692,7 @@ export function useZineStore() {
 
   // Whole-project Undo changes the save destination. Canvas Undo stays in this project.
   function restoreProject(snapshot: ZineSnapshot) {
+    fittedText.clear()
     // Restore retained images before releasing the discarded draft.
     restoreSnapshot(snapshot)
     documentGeneration.value += 1
@@ -721,6 +738,7 @@ export function useZineStore() {
     updateShapeFillImage,
     addElementDrafts,
     updateElement,
+    growTextBox,
     rewriteImageSrcs,
     deleteElement,
     deleteElements,
