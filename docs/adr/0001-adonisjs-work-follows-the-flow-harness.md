@@ -17,5 +17,6 @@ Each skill below must use the Flow part of its row before it works on the app.
 | `flow-design-tests` | Which tests to write, through which surface | `tdd` (its seams are the surfaces of this skill), `to-spec` (Testing Decisions), `to-tickets`, `diagnosing-bugs` (the regression test), `implement` |
 | `flow-code-placement` and `flow-pattern-object-design` | Where code goes, and when an abstraction is allowed | `codebase-design`, `improve-codebase-architecture`, `to-tickets` (prefactoring), `implement`, `tdd` |
 | `flow-apply` | Feature packs, such as auth, passkeys and two-factor | `to-spec`, `to-tickets`, `implement` |
+| `flow-code-review` and `ponytail-review` | Independent reviews of the same diff for AdonisJS conventions, correctness and simplicity | `code-review` |
 
 In a grilling session, a decision that a Flow skill settles is not a question for the user. State the answer of the Flow skill instead.
