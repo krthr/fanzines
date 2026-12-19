@@ -96,6 +96,17 @@ test.group('Fanzines PWA and offline support', (group) => {
     })
     await reopened.assertVisible(reopened.getByText('Opened Offline photos', { exact: true }))
     await reopened.assertVisible(reopened.getByText('8 of 8 pages', { exact: true }))
+
+    await reopened.getByTestId('active-page').click()
+    const cover = reopened.getByRole('img', { name: 'photo-sunlit.webp', exact: true })
+    await reopened.assertVisible(cover)
+    await cover.evaluate((img) => (img as { decode(): Promise<void> }).decode())
+
+    await reopened.getByRole('button', { name: 'Page 1', exact: true }).click()
+    await reopened.getByTestId('active-page').click()
+    const street = reopened.getByRole('img', { name: 'photo-street.webp', exact: true })
+    await reopened.assertVisible(street)
+    await street.evaluate((img) => (img as { decode(): Promise<void> }).decode())
   })
 
   test('keeps Spanish starter links in Spanish after preparing in English', async (ctx) => {

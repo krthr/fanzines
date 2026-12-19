@@ -7,7 +7,8 @@ const { editorReady } = usePwa()
 const { t } = useI18n()
 
 onMounted(() => {
-  if (editorReady.value !== undefined) void prepareOfflineEditor(editorReady.value !== false)
+  if (editorReady.value === undefined) return
+  void prepareOfflineEditor(editorReady.value !== false)
 })
 </script>
 

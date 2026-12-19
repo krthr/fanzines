@@ -427,13 +427,14 @@ test.group('Local draft recovery', (group) => {
     await page.assertVisible(page.getByRole('link', { name: 'Continue draft', exact: true }))
     const second = await visit(route('localized.home', { locale: 'en' }))
     await second.getByRole('button', { name: 'Account', exact: true }).click()
-    await second.getByRole('menuitem', { name: 'Log out', exact: true }).click()
+    // The first tab can show the server-rendered Log in link before its reload finishes.
+    await Promise.all([
+      page.waitForEvent('load'),
+      second.getByRole('menuitem', { name: 'Log out', exact: true }).click(),
+    ])
     await page.assertVisible(page.getByRole('link', { name: 'Log in', exact: true }))
     await page.goBack()
-    // WebKit can stay on Home when the old encrypted history entry expires.
-    if (new URL(page.url()).pathname === route('localized.home', { locale: 'en' })) {
-      await page.getByRole('link', { name: 'Make my zine', exact: true }).click()
-    }
+    await page.assertPath(route('localized.editor', { locale: 'en' }))
     await page.assertInputValue(title, '')
   })
 
