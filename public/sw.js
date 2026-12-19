@@ -244,6 +244,8 @@ self.addEventListener('fetch', (event) => {
   if (request.method !== 'GET') return
   if (request.headers.has('X-Inertia')) {
     if (EDITOR_PATH.test(url.pathname) && !request.headers.has('X-Inertia-Partial-Data')) {
+      // A full launch loses the in-memory Remix. Let the reader offer a download.
+      if (url.searchParams.get('source') === 'remix') return
       // A full document launch keeps the guest editor out of the signed-in Vue session.
       event.respondWith(
         fetch(request).catch(

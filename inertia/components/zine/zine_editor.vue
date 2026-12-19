@@ -43,7 +43,6 @@ import { useCloudNavigation } from '~/composables/use_cloud_navigation'
 import { useCloudZine } from '~/composables/use_cloud_zine'
 import { PAGE_IDS, isFillableShapeElement, type ShapeKind, type ZineSnapshot } from '~/types/zine'
 import { privateTabLocked } from '~/utils/draft_session'
-import { clearPendingCloudDraft } from '~/utils/cloud_handoff_idb'
 import { getSocialSlideSize } from '~/utils/export_social'
 import { PANEL_SIZE_LABEL, READING_SPREADS } from '~/utils/zine_layout'
 import { useDesignHistory } from '~/composables/use_design_history'
@@ -120,6 +119,7 @@ const {
   conflictInfo,
   isSaving,
   isStartingHandoff,
+  failedPreparation,
   hasPendingHandoff,
   hydrateCloudZine,
   detachCloudDraft,
@@ -135,10 +135,13 @@ const {
   prepareGuestSignInHandoff,
   consumePendingHandoff,
   discardPendingHandoff,
+  finishHandoff,
 } = useCloudZine()
 const toast = useZineToast()
 const isBlankExportOpen = ref(false)
+const confirmPrivateSave = ref(false)
 const isShareModalOpen = ref(false)
+let shareAfterSave = false
 const isConflictModalOpen = ref(false)
 watch(conflictInfo, (conflict) => {
   isConflictModalOpen.value = Boolean(conflict)
@@ -221,6 +224,7 @@ const downloadState = computed(() => {
     : 'outdated'
 })
 let disposed = false
+let remixNotice: number | undefined
 
 // This choice belongs to the editor session. Clearing the last element should
 // leave a clean sheet, just like choosing to start blank.
@@ -256,6 +260,7 @@ const hasBlockingDialog = computed(
     isTemplatesModalOpen.value ||
     isPdfReadyOpen.value ||
     isBlankExportOpen.value ||
+    confirmPrivateSave.value ||
     isShareModalOpen.value ||
     isConflictModalOpen.value ||
     pendingLeave.value !== null ||
@@ -471,6 +476,7 @@ onBeforeUnmount(() => {
 })
 
 const cloudStatusLabel = computed(() => {
+  if (failedPreparation.value) return t('zines.errors.handoffFailed')
   if (isCloudDraft.value && isOffline.value) return t('zines.saveStatus.offline')
   switch (visibleSaveStatus.value) {
     case 'saving':
@@ -495,7 +501,7 @@ const cloudStatusLabel = computed(() => {
 async function handleCloudSaveButton() {
   pageCanvasRef.value?.commitTextEdit()
   if (!currentUser.value) {
-    await prepareGuestSignInHandoff('save', local.savedRevision)
+    await prepareGuestSignInHandoff('save', local.savedGuestRevision)
     return
   }
   await saveToCloud()
@@ -503,28 +509,46 @@ async function handleCloudSaveButton() {
 
 function retryCloudSave() {
   pageCanvasRef.value?.commitTextEdit()
+  if (failedPreparation.value)
+    return prepareGuestSignInHandoff(failedPreparation.value, local.savedGuestRevision)
   void saveToCloud({ forceNew: failedSave.value?.asCopy })
 }
 
 async function handleShareButton() {
   pageCanvasRef.value?.commitTextEdit()
-  if (!currentUser.value) {
-    await prepareGuestSignInHandoff('publish', local.savedRevision)
+  await nextTick()
+  if (!isCloudDraft.value) {
+    if (isSaving.value) {
+      shareAfterSave = true
+      return
+    }
+    // A queued first save must not create the copy while the creator decides
+    // or after they decline it. Confirmation starts the save explicitly.
+    if (visibleSaveStatus.value === 'dirty') workInFileOnly()
+    confirmPrivateSave.value = true
     return
   }
-  await nextTick()
-  // Managing an existing reader link must never trigger a private save.
-  if (isCloudDraft.value) {
+  // Existing reader links must remain manageable even if a private save fails.
+  // Never send the edits for a failed copy to its original.
+  if (cloudPublication.value || failedSave.value?.asCopy || visibleSaveStatus.value === 'saved') {
     isShareModalOpen.value = true
+    return
+  }
+  await saveForSharing()
+}
+
+async function saveForSharing() {
+  confirmPrivateSave.value = false
+  if (!currentUser.value) {
+    await prepareGuestSignInHandoff('publish', local.savedGuestRevision)
     return
   }
   if (hasPendingImages.value) {
     toast.add({ color: 'warning', title: t('editor.file.errors.imagesLoading') })
     return
   }
-  const saved = await saveToCloud({ mode: 'share', silent: true })
-  if (!saved || disposed || visibleSaveStatus.value !== 'saved') return
-  isShareModalOpen.value = true
+  shareAfterSave = true
+  await saveToCloud({ mode: 'share', silent: true })
 }
 
 function reloadLatestCloudVersion() {
@@ -591,7 +615,7 @@ const reviewShare = computed(() => {
     ? t('zines.share.updateShort')
     : t('editor.review.shareLink')
   return {
-    label: currentUser.value ? label : t('editor.review.signInToShare'),
+    label,
     disabled: isSaving.value || isStartingHandoff.value || isExporting.value,
   }
 })
@@ -707,6 +731,7 @@ function canSwitchProject() {
     !pendingProject.value &&
     !pendingLeave.value &&
     !confirmNew.value &&
+    !confirmPrivateSave.value &&
     !isShareModalOpen.value
   )
 }
@@ -1064,6 +1089,9 @@ watch(
     // Even an empty imported file starts a different undo history.
     forgetDiscardedDraft()
     if (!ready.value || disposed) return
+    if (remixNotice) toast.remove(remixNotice)
+    shareAfterSave = false
+    confirmPrivateSave.value = false
     resetView()
     forgetLayouts()
     isRenaming.value = false
@@ -1074,17 +1102,25 @@ watch(
     }
     discardPendingHandoff()
     resetCloudContext()
-    if (!tabOnly.value && !currentUser.value) void clearPendingCloudDraft()
   },
   { flush: 'sync' }
 )
 
 // An initial create can acknowledge an older snapshot. Keep the local copy
 // until the follow-up save, including any text still being typed, succeeds.
-watch(visibleSaveStatus, (status) => {
-  if (!isCloudDraft.value || status !== 'saved') return
-  void local.retire()
-})
+watch(
+  visibleSaveStatus,
+  (status) => {
+    if (!isCloudDraft.value || status !== 'saved') return
+    finishHandoff()
+    void local.retire()
+    if (shareAfterSave) {
+      shareAfterSave = false
+      isShareModalOpen.value = true
+    }
+  },
+  { flush: 'post' }
+)
 
 const { reloadConflict, refreshCloudOnBack, isLeaving, pendingLeave, confirmLeave } =
   useCloudNavigation(hasUnsavedChanges, isStartingHandoff)
@@ -1100,11 +1136,22 @@ function handleVisibilityChange() {
   void saveToCloud({ silent: true })
 }
 
+function showRemixRecovery() {
+  remixNotice = toast.add({
+    color: 'error',
+    title: t('reader.remixUnavailable'),
+    description: t('reader.remixRecovery'),
+    duration: 0,
+    actions: [{ label: t('editor.file.open'), onClick: () => openFanzinePicker() }],
+  }).id
+}
+
 onMounted(async () => {
   const onlineStart = !props.offlineStart && navigator.onLine
   resetView()
   const query = new URLSearchParams(window.location.search)
   const requestedTemplate = resolveStarterTemplateId(query.get('template'))
+  const requestedRemix = query.get('source') === 'remix'
   let origin = props.initialZine ? 'cloud' : 'blank'
   if (props.initialZine) {
     forgetLayouts()
@@ -1113,9 +1160,11 @@ onMounted(async () => {
     // A prepared launch owns only this tab, even after reconnect. Leave both
     // the browser draft and any unfinished sign-in handoff untouched.
     resetSession()
+    if (requestedRemix) showRemixRecovery()
   } else {
     resetSession()
-    await local.recover()
+    // A Google return carries its own canvas, independent of any shared browser draft.
+    if (!page.flash?.editorSignIn) await local.recover()
     if (disposed) return
     if (hasDraft.value) origin = 'local'
     const action = query.get('draft')
@@ -1123,7 +1172,8 @@ onMounted(async () => {
       action || requestedTemplate || query.get('source') === 'pwa-file'
         ? null
         : await consumePendingHandoff({
-            editorSignIn: Boolean(currentUser.value && page.flash?.editorSignIn),
+            remix: requestedRemix,
+            editorSignIn: page.flash?.editorSignIn,
             userId: currentUser.value?.id,
           })
     if (disposed) return
@@ -1131,29 +1181,25 @@ onMounted(async () => {
     // in flight or awaiting a cloud retry, never replaces the account's own local draft.
     await nextTick()
     if (disposed) return
-    local.active.value = !handoff && (hasDraft.value || (!currentUser.value && onlineStart))
-    if (onlineStart && !handoff && !hasDraft.value) startCloudPreview()
-    if (handoff?.kind === 'remix') {
+    const keptOriginal = !handoff || handoff.kind === 'remixFailed'
+    local.active.value = keptOriginal && (hasDraft.value || (!currentUser.value && onlineStart))
+    if (!local.active.value) local.releaseRecoveredImages()
+    if (onlineStart && keptOriginal && !hasDraft.value) startCloudPreview()
+    if (handoff?.kind === 'remixFailed') {
+      showRemixRecovery()
+    } else if (handoff?.kind === 'remix') {
       origin = handoff.intent === 'remix' ? 'remix' : 'local'
       if (onlineStart) startCloudPreview()
       if (handoff.intent === 'remix') trackZineEvent('zine_remix_completed')
     } else if (handoff?.kind === 'cloud') {
       origin = 'handoff'
-      if (handoff.intent === 'publish' && handoff.savePromise) {
-        const expectedGeneration = documentGeneration.value
-        void handoff.savePromise.then((saved) => {
-          if (saved && !disposed && documentGeneration.value === expectedGeneration) {
-            isShareModalOpen.value = true
-          }
-        })
-      }
+      shareAfterSave = handoff.intent === 'publish'
+      if (!failedSave.value) void saveToCloud({ silent: shareAfterSave })
     } else if (query.get('source') === 'reader') {
       origin = 'reader'
     }
     if (action === 'new' && hasDraft.value) confirmNew.value = true
-    if (action === 'new' && !hasDraft.value && !currentUser.value && localStatus.value === 'idle')
-      void clearPendingCloudDraft()
-    if (action || origin === 'reader')
+    if (action || query.has('signIn') || origin === 'reader' || requestedRemix)
       window.history.replaceState(window.history.state, '', window.location.pathname)
   }
   if (!props.initialZine && requestedTemplate && requestTemplate(requestedTemplate, 'url_param')) {
@@ -1218,6 +1264,7 @@ onMounted(async () => {
 
 onBeforeUnmount(() => {
   disposed = true
+  if (remixNotice) toast.remove(remixNotice)
   resetExportFeedback()
   removeDesktopMediaQueryListener?.()
   unsubscribeLaunchFiles?.()
@@ -1833,6 +1880,17 @@ onBeforeUnmount(() => {
     />
 
     <TemplatesModal v-model:open="isTemplatesModalOpen" @select="requestTemplate" />
+
+    <ReplaceConfirmModal
+      :open="confirmPrivateSave"
+      :badge="t('zines.actions.share')"
+      :title="t('zines.share.saveFirst')"
+      :body="t(currentUser ? 'zines.share.privateCopy' : 'zines.share.guestCopy')"
+      :cancel-label="t('zines.actions.cancel')"
+      :confirm-label="t(currentUser ? 'zines.share.saveAndShare' : 'editor.review.signInToShare')"
+      @cancel="confirmPrivateSave = false"
+      @confirm="saveForSharing"
+    />
 
     <ShareZineModal v-model:open="isShareModalOpen" @published="surveys.published" />
 

@@ -333,12 +333,13 @@ test.group('Local draft recovery', (group) => {
     await page.getByLabel('Fanzine title', { exact: true }).fill('Abandoned issue')
     await saveToCloud(page, 'Sign in to save to cloud')
     await page.assertVisible(page.getByText('You cancelled the Google sign-in.', { exact: true }))
-    await page.goBack()
+    await page.assertPath('/en/editor')
     await page.assertInputValue(page.getByTestId('editor-title-input'), 'Abandoned issue')
     await page.getByTestId('editor-file-menu').click()
     await page.getByRole('menuitem', { name: 'New fanzine', exact: true }).click()
     await page.getByRole('button', { name: 'Discard and start over', exact: true }).click()
-    await page.assertNotExists(page.getByTestId('local-save-status'))
+    await page.assertInputValue(page.getByTestId('editor-title-input'), '')
+    await page.assertText(page.getByTestId('local-save-status'), 'Only in this tab')
     await page.getByRole('link', { name: 'Fanzines home', exact: true }).click()
     options.accessDenied = false
     await page.getByRole('link', { name: 'Log in', exact: true }).click()
@@ -635,9 +636,9 @@ test.group('Local draft recovery', (group) => {
       await page.assertText(page.getByTestId('cloud-save-status'), 'Saving…')
 
       page.once('dialog', (dialog) => dialog.accept())
-      const reloaded = page.reload()
+      // Keep the response in flight until the old document has actually unloaded.
+      await page.reload()
       release.resolve()
-      await reloaded
 
       await page.assertPathMatches(/^\/en\/zines\/\d+\/edit$/)
       await page.assertText(page.getByTestId('cloud-save-status'), 'Saved')
@@ -759,7 +760,13 @@ test.group('Local draft recovery', (group) => {
     await saveToCloud(page, 'Sign in to save to cloud')
     await page.assertVisible(page.getByText('You cancelled the Google sign-in.', { exact: true }))
 
+    await page.assertPath('/en/editor')
+    await page.assertInputValue(page.getByTestId('editor-title-input'), 'Canceled sign-in draft')
+    await page.assertNotExists(page.getByTestId('cloud-save-status'))
     options.accessDenied = false
+    page.once('dialog', (dialog) => dialog.accept())
+    // flow-allow testing.md: visit would open a new tab and miss a leftover key in this tab.
+    await page.goto(route('localized.sessions.create', { locale: 'en' }))
     await page.getByRole('button', { name: 'Continue with Google', exact: true }).click()
     await page.waitForURL((url) => url.pathname === '/en' || url.pathname === '/en/editor')
     if (new URL(page.url()).pathname === '/en') {

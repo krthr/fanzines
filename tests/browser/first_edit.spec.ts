@@ -63,6 +63,40 @@ test.group('First edit', (group) => {
     await before.assertUrl(page.url())
   })
 
+  test('Share on a phone waits for the first autosave already in progress', async ({
+    browserContext,
+    visit,
+    route,
+  }) => {
+    useFakeDisk()
+    await browserContext.loginAs(await UserFactory.create())
+    const page = await visit(route('localized.editor', { locale: 'en' }))
+    await page.setViewportSize({ width: 390, height: 844 })
+    const release = Promise.withResolvers<void>()
+    await page.route('**/zines', async (request) => {
+      await release.promise
+      await request.continue()
+    })
+    const share = page.getByRole('dialog', { name: 'Share digital fanzine', exact: true })
+    try {
+      await page.getByRole('button', { name: '+ Text', exact: true }).click()
+      const text = page.getByLabel('Edit the zine text', { exact: true })
+      await text.fill('Ready for review')
+      await Promise.all([page.waitForRequest('**/zines'), text.press('Control+Enter')])
+      await page.getByTestId('editor-file-menu').click()
+      await page.getByRole('menuitem', { name: 'Share', exact: true }).click()
+      await page.assertText(page.getByTestId('cloud-save-status'), 'Saving…')
+      await page.assertNotExists(share)
+    } finally {
+      release.resolve()
+    }
+    await page.assertVisible(share)
+    await page.assertText(page.getByTestId('cloud-save-status'), 'Saved')
+    const library = await visit(route('localized.zines.index', { locale: 'en' }))
+    await library.assertElementsCount(library.getByRole('article'), 1)
+    await library.assertVisible(library.getByText('Private draft', { exact: true }))
+  })
+
   test('file-only work from My fanzines stays off the network on a phone after reconnect', async ({
     browserContext,
     visit,

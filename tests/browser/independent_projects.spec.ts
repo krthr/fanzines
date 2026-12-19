@@ -113,6 +113,7 @@ test.group('Independent editor projects', (group) => {
     })
     await page.getByRole('button', { name: 'Open in this tab', exact: true }).click()
     await page.getByTestId('editor-share-btn').click()
+    await page.getByRole('button', { name: 'Save and share', exact: true }).click()
     await page.assertVisible(page.getByRole('button', { name: 'Publish link', exact: true }))
     const reader = await readAsGuest(
       route('published_zines.show', { publicId: publication.publicId })
@@ -190,6 +191,7 @@ test.group('Independent editor projects', (group) => {
     await page.getByRole('button', { name: 'Open in this tab', exact: true }).click()
     await page.getByTestId('editor-title-input').fill('A new project')
     await page.getByTestId('editor-share-btn').click()
+    await page.getByRole('button', { name: 'Save and share', exact: true }).click()
     await page.assertVisible(page.getByRole('button', { name: 'Publish link', exact: true }))
     const library = route('localized.zines.index', { locale: 'en' })
     const opened = await visit(library)

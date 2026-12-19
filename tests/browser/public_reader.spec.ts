@@ -122,6 +122,7 @@ test.group('Public reader', (group) => {
   test('shows permitted phone actions for {role}')
     .with([
       { role: 'guest when downloads allowed', allow: true, owner: false },
+      { role: 'guest when downloads disabled', allow: false, owner: false },
       { role: 'owner when downloads disabled', allow: false, owner: true },
     ])
     .run(async ({ visit, route, browserContext, assert }, { allow, owner }) => {

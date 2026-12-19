@@ -235,8 +235,14 @@ export async function validateEditableArchive(bytes: Uint8Array, signal?: AbortS
   }
 }
 
-export async function packZineStateToBytes(state: ZineState, options: { locale?: string } = {}) {
+export async function packZineStateToBytes(
+  state: ZineState,
+  options: { locale?: string; signal?: AbortSignal } = {}
+) {
   const controller = new AbortController()
+  const signal = options.signal
+    ? AbortSignal.any([options.signal, controller.signal])
+    : controller.signal
   let timer: number | undefined
   const timeout = new Promise<never>((_, reject) => {
     timer = window.setTimeout(() => {
@@ -246,10 +252,10 @@ export async function packZineStateToBytes(state: ZineState, options: { locale?:
   })
   try {
     const packed = await Promise.race([
-      buildArchive(state, { locale: options.locale, signal: controller.signal }),
+      buildArchive(state, { locale: options.locale, signal }),
       timeout,
     ])
-    await Promise.race([validateEditableArchive(packed.bytes, controller.signal), timeout])
+    await Promise.race([validateEditableArchive(packed.bytes, signal), timeout])
     return packed
   } finally {
     window.clearTimeout(timer)

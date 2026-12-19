@@ -181,10 +181,11 @@ async function loadLocalImage(blob: Blob) {
   }
 }
 
-function prepareImageFile(file: File) {
-  const reading = readImageFile(file)
-  pendingImages.add(reading)
-  return reading.finally(() => pendingImages.delete(reading))
+// Decoding finishes before the element is inserted. Keep the whole edit
+// pending until every selected image has been applied to the canvas.
+function trackImageEdit<T>(edit: Promise<T>) {
+  pendingImages.add(edit)
+  return edit.finally(() => pendingImages.delete(edit))
 }
 
 async function readImageFile(file: File) {
@@ -300,7 +301,7 @@ export function useZineStore() {
 
     try {
       const target = state.value.elements
-      const { src, image } = await prepareImageFile(file)
+      const { src, image } = await readImageFile(file)
       if (target !== state.value.elements) {
         revokeObjectUrl(src)
         return false
@@ -457,7 +458,7 @@ export function useZineStore() {
     if (!existing || !isFillableShapeElement(existing)) return { ok: false, reason: 'not-found' }
 
     // A reopened file can reuse the shape ID. Only this exact read may fill it.
-    const reading = prepareImageFile(file)
+    const reading = readImageFile(file)
     shapeFills.set(id, reading)
     try {
       const { src, image } = await reading
@@ -728,11 +729,12 @@ export function useZineStore() {
     selectElement,
     setPageStyle,
     applyPageStyleToAll,
-    addImageElement,
-    addImageElements,
+    addImageElement: (file: File, pageId?: PageId) => trackImageEdit(addImageElement(file, pageId)),
+    addImageElements: (files: File[], pageId?: PageId) =>
+      trackImageEdit(addImageElements(files, pageId)),
     addTextElement,
     addShapeElement,
-    setShapeImageFill,
+    setShapeImageFill: (id: string, file: File) => trackImageEdit(setShapeImageFill(id, file)),
     setShapeColorFill,
     clearShapeImageFill,
     updateShapeFillImage,

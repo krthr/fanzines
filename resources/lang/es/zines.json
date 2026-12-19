@@ -54,7 +54,7 @@
     "keepCloud": "Tu fanzine actual seguirá en Mis fanzines. ¿Quieres empezar otro proyecto?",
     "startSeparate": "Crear otro borrador",
     "start": "Descartar y empezar de nuevo",
-    "remix": "¿Abrir esta remezcla como un proyecto independiente? Tu borrador seguirá disponible en este navegador.",
+    "remix": "¿Abrir la remezcla en esta pestaña? El borrador del navegador seguirá guardado por separado.",
     "retry": "Reintentar en el navegador",
     "only": "Cambios guardados solo en este navegador."
   },
@@ -124,6 +124,10 @@
     "saveAsCopy": "Guardar mis cambios como copia"
   },
   "share": {
+    "saveFirst": "¿Guardar primero una copia privada?",
+    "privateCopy": "Guardaremos una copia privada en Mis fanzines. Seguirá ahí aunque decidas no publicar.",
+    "guestCopy": "Cuando inicies sesión con Google, guardaremos una copia privada en Mis fanzines. Seguirá ahí aunque decidas no publicar. Esta pestaña puede recuperar tu trabajo durante un máximo de dos horas desde que inicias el proceso.",
+    "saveAndShare": "Guardar y compartir",
     "title": "Compartir fanzine digital",
     "subtitle": "Publica una copia de tu fanzine en un enlace no listado. Tus lectores solo verán los cambios posteriores cuando actualices el enlace.",
     "unlistedBadge": "Enlace oculto",
@@ -180,6 +184,8 @@
   "errors": {
     "saveTitle": "No se pudo guardar el borrador",
     "saveFailed": "No se pudo guardar tu borrador en este momento. Inténtalo de nuevo.",
+    "handoffUnavailable": "Esta pestaña no pudo recuperar la copia del inicio de sesión. Comprueba el almacenamiento del navegador y vuelve a intentarlo.",
+    "handoffExpired": "El plazo de dos horas para recuperar tu trabajo al iniciar sesión ha terminado.",
     "handoffFailed": "No se pudo preparar tu borrador antes de iniciar sesión.",
     "missingImage": "Una imagen no está disponible para este fanzine. No se han guardado los cambios.",
     "uploadFailed": "No se pudo subir la imagen.",

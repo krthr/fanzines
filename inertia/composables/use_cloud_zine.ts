@@ -26,9 +26,10 @@ import { privateTabLocked, verifyPrivateTab } from '~/utils/draft_session'
 import { buildJsonHeaders } from '~/utils/http'
 import {
   clearPendingCloudDraft,
-  loadPendingCloudDraft,
+  loadHandoffAndClaimRemix,
   savePendingCloudDraft,
   updatePendingCloudDraft,
+  type EditorIntent,
   type PendingCloudDraftFailure,
 } from '~/utils/cloud_handoff_idb'
 import {
@@ -46,6 +47,7 @@ import {
   sanitizeBasename,
   unpackFanzineArchive,
 } from '~/utils/fanzine_format'
+import { takeRemix, type Remix } from '~/utils/remix'
 import { triggerBlobDownload } from '~/utils/download'
 import { writeLocalDraft } from '~/utils/local_draft_idb'
 import { sha256Hex } from '~/utils/sha256'
@@ -57,11 +59,13 @@ export type CloudSaveStatus = 'idle' | 'dirty' | 'saving' | 'saved' | 'error' | 
 export type CloudSaveMode = 'auto' | 'manual' | 'copy' | 'share' | 'publish'
 export type CloudConflictInfo = { currentVersion: number; updatedAt: string }
 export type ConsumedHandoff =
-  | { kind: 'remix'; intent: 'remix' | 'owner_remix' }
-  | { kind: 'cloud'; intent: 'save' | 'publish'; savePromise: Promise<boolean> | null }
+  | { kind: 'cancelled' }
+  | { kind: 'remixFailed' }
+  | { kind: 'remix'; intent: Remix['intent'] }
+  | { kind: 'cloud'; intent: EditorIntent }
 
 type ActiveHandoff = {
-  key?: string
+  key: string
   guestRevision?: number
   userId: number
 }
@@ -95,6 +99,7 @@ const failedSave = ref<(PendingCloudDraftFailure & { expired?: boolean }) | null
 const conflictInfo = ref<CloudConflictInfo | null>(null)
 const isSaving = ref(false)
 const isStartingHandoff = ref(false)
+const failedPreparation = ref<EditorIntent | null>(null)
 const hasPendingHandoff = ref(false)
 
 const syncedSrcToAsset = new Map<string, UploadedAssetInfo>()
@@ -307,11 +312,11 @@ function discardPendingHandoff() {
   void clearPendingCloudDraft(false, key)
 }
 
-// A verified follow-up PATCH completes the first save even if its response was lost.
-function finishCreation() {
-  creation = null
+function finishHandoff() {
   const guestRevision = savingHandoff?.guestRevision
   discardPendingHandoff()
+  // The earlier browser draft may have changed in another tab. The revision
+  // check only protects cleanup, never the handoff or the cloud save.
   if (guestRevision) void writeLocalDraft('guest', guestRevision).catch(() => {})
 }
 
@@ -325,6 +330,7 @@ function resetCloudContext() {
   savingHandoff = null
   hasPendingHandoff.value = false
   isStartingHandoff.value = false
+  failedPreparation.value = null
   clearAutosaveTimer()
   activeUpdate = undefined
   activeSavePromise = null
@@ -345,9 +351,17 @@ registerZineSessionReset(resetCloudContext)
 
 export function useCloudZine() {
   const { isEditingText } = useZineEditorView()
-  const { state, hasProject, hasPendingImages, loadDocument, captureSnapshot, rewriteImageSrcs } =
-    useZineStore()
-  const editorUserId = usePage().props.user?.id
+  const {
+    state,
+    hasProject,
+    hasPendingImages,
+    loadDocument,
+    captureSnapshot,
+    rewriteImageSrcs,
+    revokeSnapshotObjectUrls,
+  } = useZineStore()
+  const page = usePage()
+  const editorUserId = page.props.user?.id
   const { t, locale, currentLocale } = useI18n()
   const toast = useZineToast()
   const inertiaRouter = useRouter()
@@ -516,7 +530,12 @@ export function useCloudZine() {
     const context = cloudContextVersion
     if (activeSavePromise) await activeSavePromise
     if (context !== cloudContextVersion) return
-    if (failedSave.value?.asCopy || failedSave.value?.quota || conflictInfo.value) {
+    if (
+      (savingHandoff && failedSave.value) ||
+      failedSave.value?.asCopy ||
+      failedSave.value?.quota ||
+      conflictInfo.value
+    ) {
       // Recheck identity without replaying a creation or a rejected save.
       await verifyPrivateTab()
       return
@@ -540,7 +559,7 @@ export function useCloudZine() {
     if (privateTabLocked.value) return false
     // The canvas contains placeholder text until the inline editor commits.
     if (
-      !isCloudDraft.value &&
+      previewSignature.value !== undefined &&
       options.silent &&
       !options.mode &&
       (!navigator.onLine || isEditingText.value)
@@ -561,7 +580,6 @@ export function useCloudZine() {
     const run = async (): Promise<boolean> => {
       if (isCloudDraft.value) activeUpdate = new AbortController()
       const signal = activeUpdate?.signal
-      const retryingFailedHandoff = failedSave.value !== null
       previewSignature.value = undefined
       isSaving.value = true
       saveStatus.value = 'saving'
@@ -611,7 +629,7 @@ export function useCloudZine() {
           // A delayed PATCH may still reach the unchanged base. Save Undo with
           // the original version guard so the delayed write cannot overwrite it.
           if (!unconfirmedUpdate && computeDocumentSignature(state.value) === lastSavedSignature) {
-            finishCreation()
+            creation = null
             saveStatus.value = 'saved'
             return true
           }
@@ -638,14 +656,6 @@ export function useCloudZine() {
         // still belongs to the creation until it confirms the latest edits.
         if (!creatingNew && !creation?.attached) creation = null
         const attempt = creatingNew ? creation : null
-
-        if (creatingNew && savingHandoff?.key && retryingFailedHandoff) {
-          await updatePendingCloudDraft(savingHandoff.key, {
-            userId: savingHandoff.userId,
-            status: 'uploading',
-          })
-          if (contextVersion !== cloudContextVersion) return false
-        }
 
         const committed = attempt ? await lookupCreation(attempt, signal) : null
         if (contextVersion !== cloudContextVersion) return false
@@ -778,7 +788,7 @@ export function useCloudZine() {
         }
 
         const editedDuringSave = computeDocumentSignature(state.value) !== lastSavedSignature
-        if (!editedDuringSave) finishCreation()
+        if (!editedDuringSave) creation = null
         saveStatus.value = editedDuringSave ? 'dirty' : 'saved'
         if (!options.silent && !editedDuringSave) {
           toast.add({ title: creatingNew ? t('zines.toast.savedNew') : t('zines.toast.saved') })
@@ -792,14 +802,14 @@ export function useCloudZine() {
           creation && error instanceof CloudRequestError && [401, 403].includes(error.status)
         )
         const nextFailure: PendingCloudDraftFailure = { quota, canUpgrade, asCopy, accountChanged }
-        // Persist server/quota failures before showing recovery UI so fast reloads
-        // do not race ahead of IDB and re-trigger automatic uploads.
-        if (savingHandoff?.key && error instanceof CloudRequestError) {
+        // A dropped response is also a known failure. Even during a manual
+        // retry, reload must not start another upload.
+        if (savingHandoff?.key) {
           await updatePendingCloudDraft(savingHandoff.key, {
             userId: savingHandoff.userId,
             status: 'failed',
             failedSave: nextFailure,
-          })
+          }).catch(() => false)
           if (contextVersion !== cloudContextVersion) return false
         }
         if (isCloudDraft.value) needsVerification = true
@@ -857,8 +867,8 @@ export function useCloudZine() {
   }
 
   async function prepareGuestSignInHandoff(
-    intent: 'save' | 'publish',
-    savedRevision: () => Promise<number | undefined>
+    intent: EditorIntent,
+    savedGuestRevision: () => number | undefined
   ) {
     if (typeof window === 'undefined' || isStartingHandoff.value) return
     if (hasPendingImages.value) {
@@ -866,22 +876,17 @@ export function useCloudZine() {
       return
     }
     const contextVersion = cloudContextVersion
+    failedPreparation.value = null
     isStartingHandoff.value = true
     trackZineEvent('zine_cloud_save_requested', { intent, mode: 'guest' })
 
     try {
-      if (hasProject.value) {
-        const snapshot = { ...state.value, ...captureSnapshot() }
-        const packed = await packZineStateToBytes(snapshot, { locale: locale.value }).finally(
-          retainSnapshotObjectUrls(snapshot)
-        )
-        const revision = await savedRevision()
-        if (contextVersion !== cloudContextVersion) return
-        await savePendingCloudDraft(packed.bytes, intent, revision)
-      } else {
-        await clearPendingCloudDraft()
-      }
-
+      const snapshot = { ...state.value, ...captureSnapshot() }
+      const packed = await packZineStateToBytes(snapshot, { locale: locale.value }).finally(
+        retainSnapshotObjectUrls(snapshot)
+      )
+      if (contextVersion !== cloudContextVersion) return
+      const handoffKey = await savePendingCloudDraft(packed.bytes, intent, savedGuestRevision())
       if (contextVersion !== cloudContextVersion) return
       trackZineEvent('sign_in_started', { intent })
       const stopHandoff = () => {
@@ -889,27 +894,67 @@ export function useCloudZine() {
       }
       inertiaRouter.post(
         { route: 'social_auth.redirect', routeParams: { provider: 'google' } },
-        { next: 'editor', locale: locale.value },
+        { next: 'editor', locale: locale.value, handoffKey },
         { onFinish: stopHandoff, onCancel: stopHandoff }
       )
     } catch (error) {
+      if (contextVersion !== cloudContextVersion) return
       isStartingHandoff.value = false
+      failedPreparation.value = intent
       trackZineException(error, { error_source: 'guest_handoff_prepare', intent })
-      toast.add({
-        color: 'error',
-        title: t('zines.errors.handoffFailed'),
-        description: error instanceof FanzineFileError ? t(exportErrorKey(error)) : undefined,
-      })
+      if (error instanceof FanzineFileError) {
+        toast.add({ color: 'error', title: t(exportErrorKey(error)) })
+      }
+    }
+  }
+
+  async function openRemix({ bytes, intent }: Remix): Promise<ConsumedHandoff | null> {
+    if (hasProject.value && !window.confirm(t('zines.local.remix'))) return null
+
+    const contextVersion = cloudContextVersion
+    try {
+      const hydrated = await hydrateUnpackedFanzineInBrowser(await unpackFanzineArchive(bytes))
+      if (contextVersion !== cloudContextVersion) {
+        revokeSnapshotObjectUrls(hydrated)
+        return null
+      }
+      loadDocument(hydrated)
+      void ensureZineFontsLoaded(Object.values(state.value.elements))
+      toast.add({ title: t('reader.remixLoaded') })
+      return { kind: 'remix', intent }
+    } catch (error) {
+      trackZineException(error, { error_source: 'guest_handoff_consume', intent })
+      return { kind: 'remixFailed' }
     }
   }
 
   async function consumePendingHandoff(options: {
-    editorSignIn: boolean
+    editorSignIn: Data.FlashMessages['editorSignIn']
+    remix: boolean
     userId?: number
   }): Promise<ConsumedHandoff | null> {
     const contextVersion = cloudContextVersion
-    const pending = await loadPendingCloudDraft().catch(() => null)
-    if (!pending || contextVersion !== cloudContextVersion) return null
+    if (options.remix) {
+      const remix = takeRemix(page.props)
+      return remix ? openRemix(remix) : { kind: 'remixFailed' }
+    }
+
+    const signIn = options.editorSignIn
+    const returning = signIn === true ? { key: undefined, userId: options.userId } : signIn
+    const pending = await loadHandoffAndClaimRemix(options.userId, returning).catch(() => null)
+    if (contextVersion !== cloudContextVersion) return null
+    if (pending === 'expired') {
+      toast.add({ color: 'warning', title: t('zines.errors.handoffExpired') })
+      return null
+    }
+    if (!pending) {
+      if (returning) toast.add({ color: 'warning', title: t('zines.errors.handoffUnavailable') })
+      return null
+    }
+
+    // A previous reader could pack a private preview without recording the owner.
+    // Only the reader can check access again after an account change.
+    if (pending.intent === 'owner_remix' && !pending.userId) return { kind: 'remixFailed' }
 
     // The old fixed key has no originating tab or account. Never auto-upload it.
     if (pending.legacy) {
@@ -944,39 +989,20 @@ export function useCloudZine() {
     }
 
     if (pending.intent === 'remix' || pending.intent === 'owner_remix') {
-      if (hasProject.value && !window.confirm(t('zines.local.remix'))) {
-        await clearPendingCloudDraft(false, pending.key)
-        return null
-      }
-
-      try {
-        const hydrated = await hydrateUnpackedFanzineInBrowser(
-          await unpackFanzineArchive(pending.bytes)
-        )
-        if (contextVersion !== cloudContextVersion) return null
-        loadDocument(hydrated)
-        void ensureZineFontsLoaded(Object.values(state.value.elements))
-        await clearPendingCloudDraft(false, pending.key)
-        toast.add({ title: t('reader.remixLoaded') })
-        return { kind: 'remix', intent: pending.intent }
-      } catch (error) {
-        trackZineException(error, { error_source: 'guest_handoff_consume', intent: pending.intent })
-        await clearPendingCloudDraft(false, pending.key)
-        return null
-      }
+      return openRemix({ bytes: pending.bytes, intent: pending.intent })
     }
 
-    if (!options.userId) return null
-
-    const sameUser = pending.userId === options.userId
-    const canClaimFresh = options.editorSignIn && (pending.userId === undefined || sameUser)
-    const canResumeReload =
-      !options.editorSignIn &&
-      sameUser &&
-      (pending.status === 'uploading' || pending.status === 'failed')
-    if (!canClaimFresh && !canResumeReload) return null
-
-    const restoreFailed = !options.editorSignIn && pending.status === 'failed'
+    if (!pending.key) return null
+    const sameUser = options.userId !== undefined && pending.userId === options.userId
+    if (returning) {
+      // Only a snapshot from the previous editor may use an unkeyed callback.
+      if (!returning.key && pending.status === 'signing-in') return null
+      if (pending.userId !== undefined || (returning.userId ?? undefined) !== options.userId)
+        return null
+    } else if (!sameUser || (pending.status !== 'uploading' && pending.status !== 'failed')) {
+      return null
+    }
+    const restoreFailed = pending.status === 'failed'
 
     try {
       const hydrated = await hydrateUnpackedFanzineInBrowser(
@@ -984,35 +1010,40 @@ export function useCloudZine() {
       )
       if (contextVersion !== cloudContextVersion) return null
 
-      if (!restoreFailed && pending.key && (!sameUser || pending.status !== 'uploading')) {
-        await updatePendingCloudDraft(pending.key, {
+      if (returning && options.userId) {
+        const claimed = await updatePendingCloudDraft(pending.key, {
           userId: options.userId,
           status: 'uploading',
         })
         if (contextVersion !== cloudContextVersion) return null
+        if (!claimed) {
+          toast.add({ color: 'warning', title: t('zines.errors.handoffUnavailable') })
+          return null
+        }
       }
 
       loadDocument(hydrated)
       void ensureZineFontsLoaded(Object.values(state.value.elements))
+      if (!options.userId) {
+        await clearPendingCloudDraft(false, pending.key)
+        return { kind: 'cancelled' }
+      }
 
       savingHandoff = {
         key: pending.key,
-        guestRevision: pending.guestRevision,
         userId: options.userId,
+        guestRevision: pending.guestRevision,
       }
       hasPendingHandoff.value = true
 
       if (restoreFailed) {
         failedSave.value = pending.failedSave ?? { quota: null, canUpgrade: false, asCopy: true }
         saveStatus.value = 'error'
-        return { kind: 'cloud', intent: pending.intent, savePromise: null }
       }
-
-      const savePromise = saveToCloud({ forceNew: true })
-      return { kind: 'cloud', intent: pending.intent, savePromise }
+      return { kind: 'cloud', intent: pending.intent }
     } catch (error) {
       trackZineException(error, { error_source: 'guest_handoff_consume', intent: pending.intent })
-      await clearPendingCloudDraft(false, pending.key)
+      toast.add({ color: 'error', title: t('zines.errors.handoffUnavailable') })
       return null
     }
   }
@@ -1028,6 +1059,7 @@ export function useCloudZine() {
     conflictInfo,
     isSaving,
     isStartingHandoff,
+    failedPreparation,
     hasPendingHandoff,
     hydrateCloudZine,
     detachCloudDraft,
@@ -1043,6 +1075,7 @@ export function useCloudZine() {
     prepareGuestSignInHandoff,
     consumePendingHandoff,
     discardPendingHandoff,
+    finishHandoff,
     setPublication: (pub: Data.ZinePublication.Variants['forSharing'] | null) => {
       cloudPublication.value = pub
     },
