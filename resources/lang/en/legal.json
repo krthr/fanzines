@@ -15,7 +15,7 @@
       "description": "How Fanzines handles local drafts, cloud saves, published links, Google sign-in, analytics and Pro billing.",
       "imageAlt": "Fanzines Privacy Policy"
     },
-    "tag": "Updated · December 16, 2026",
+    "tag": "Updated · December 19, 2026",
     "title": "Privacy\npolicy.",
     "lede": "You can make and export a zine without an account. Here’s what stays on your device, what we store when you save online and what readers can see.",
     "summaryTitle": "At a glance",
@@ -38,7 +38,7 @@
       "publishing": {
         "title": "Who can see a shared zine",
         "p1": "Publishing creates an unlisted link to a copy of your zine. Anyone with the link can open and forward it without signing in. We ask search engines not to index it. Messaging and social apps may show the title, description, author name and preview image.",
-        "p2": "Readers see later edits only when you update the publication. Unpublishing disables the link but keeps the saved copy. Republishing can reactivate the same link. We cannot recall copies or previews others have saved."
+        "p2": "Readers see later edits only when you update the publication. Unpublishing disables the link and permanently removes the published version and its previews. We keep your editable cloud fanzine, address and sharing settings so you can publish your current saved pages at the same link. Private copies retained under the previous rules stay private. We cannot recall downloaded copies or previews saved by others."
       },
       "account": {
         "title": "Account data (optional Google sign-in)",
@@ -107,7 +107,7 @@
       "description": "Terms for creating, saving and sharing zines, reader permissions, Pro billing and cancellation.",
       "imageAlt": "Fanzines Terms of Use"
     },
-    "tag": "Updated · December 12, 2026",
+    "tag": "Updated · December 19, 2026",
     "title": "Terms\nof use.",
     "lede": "Use Fanzines to design, print and share zines. These terms explain your rights, what publishing allows readers to do and how the optional Pro plans work.",
     "summaryTitle": "At a glance",
@@ -148,7 +148,7 @@
       "publishing": {
         "title": "Publishing and remixing",
         "p1": "Anyone with the unlisted link can read, print, save a PDF and forward the link. If you enable download and remix, you also allow readers to download the editable .fanzine file and adapt it in the editor.",
-        "p2": "Check permissions before sharing or republishing someone else’s work. Unpublishing stops access through the link, but readers may keep copies they already made."
+        "p2": "Check permissions before sharing or republishing someone else’s work. Unpublishing permanently removes the published version. Readers can keep copies they already downloaded."
       },
       "conduct": {
         "title": "Acceptable use",

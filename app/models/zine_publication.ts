@@ -1,4 +1,4 @@
-import { belongsTo, column } from '@adonisjs/lucid/orm'
+import { belongsTo, column, scope } from '@adonisjs/lucid/orm'
 import { DateTime } from 'luxon'
 import db from '@adonisjs/lucid/services/db'
 import type { Infer } from '@vinejs/vine/types'
@@ -7,6 +7,7 @@ import PublicationConflictException from '#exceptions/publication_conflict_excep
 import type { BelongsTo } from '@adonisjs/lucid/types/relations'
 import { ZinePublicationSchema } from '#database/schema'
 import FanzineDocument from '#fanzine/fanzine_document'
+import type { TransactionClientContract } from '@adonisjs/lucid/types/database'
 import User from '#models/user'
 import Zine from '#models/zine'
 import { ZinePublicationStatus } from '#values/zine_publication_status'
@@ -15,7 +16,7 @@ import type { ZineDocumentV1 } from '../../types/fanzine.js'
 
 export default class ZinePublication extends ZinePublicationSchema {
   @column(FanzineDocument.columnCodec)
-  declare document: ZineDocumentV1
+  declare document: ZineDocumentV1 | null
 
   @column({
     consume: (value: unknown): boolean => Boolean(value),
@@ -28,20 +29,40 @@ export default class ZinePublication extends ZinePublicationSchema {
   @belongsTo(() => User)
   declare user: BelongsTo<typeof User>
 
-  isPubliclyReadable(): boolean {
-    return this.status === ZinePublicationStatus.ACTIVE
+  static withSnapshot = scope((query) => query.whereNotNull('document'))
+
+  hasSnapshot(): boolean {
+    return Boolean(this.document)
   }
 
-  async unpublish(this: ZinePublication, expectedRevision: number) {
-    if (this.revision !== expectedRevision) throw new PublicationConflictException()
-    if (!this.isPubliclyReadable()) return false
+  isPubliclyReadable(): boolean {
+    return this.status === ZinePublicationStatus.ACTIVE && this.hasSnapshot()
+  }
+
+  snapshotOnlyImages(zine: Zine) {
+    return Object.keys(this.document?.assets ?? {}).filter(
+      (hash) => !Object.hasOwn(zine.document.assets, hash)
+    )
+  }
+
+  async removeSnapshot(
+    this: ZinePublication,
+    expectedRevision: number,
+    trx: TransactionClientContract
+  ) {
+    if (this.revision !== expectedRevision || !this.isPubliclyReadable()) {
+      throw new PublicationConflictException()
+    }
 
     const changes = {
       status: ZinePublicationStatus.UNPUBLISHED,
       revision: expectedRevision + 1,
+      document: null,
+      coverKey: null,
+      ogImageKey: null,
       updatedAt: DateTime.now(),
     }
-    const [affected] = await ZinePublication.query()
+    const [affected] = await ZinePublication.query({ client: trx })
       .where('userId', this.userId)
       .where('zineId', this.zineId)
       .where('id', this.id)
@@ -51,16 +72,17 @@ export default class ZinePublication extends ZinePublicationSchema {
     if (!affected) throw new PublicationConflictException()
 
     this.merge(changes)
-    return true
   }
 
   async moderate(moderator: User, payload: Infer<typeof moderateZineValidator>) {
     const takingDown = payload.action === 'take_down'
     // Invalidate reviews made before a takedown, including after restoration.
     const now = DateTime.now().toSQL()
-    await ZinePublication.query()
+    const [affected] = await ZinePublication.query()
       .where('id', this.id)
       .where('userId', this.userId)
+      .where('revision', this.revision)
+      .withScopes((scopes) => scopes.withSnapshot())
       .update({
         status: takingDown ? ZinePublicationStatus.TAKEN_DOWN : ZinePublicationStatus.UNPUBLISHED,
         moderatedAt: takingDown ? now : null,
@@ -69,6 +91,7 @@ export default class ZinePublication extends ZinePublicationSchema {
         revision: db.raw('revision + 1'),
         updatedAt: now,
       })
+    if (!affected) throw new PublicationConflictException()
   }
 
   isTakenDown(): boolean {
@@ -80,6 +103,6 @@ export default class ZinePublication extends ZinePublicationSchema {
   }
 
   referencesAsset(sha256: string): boolean {
-    return FanzineDocument.storedAssetIds(this.document).includes(sha256)
+    return this.document !== null && FanzineDocument.storedAssetIds(this.document).includes(sha256)
   }
 }

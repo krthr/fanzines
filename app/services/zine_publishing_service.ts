@@ -1,7 +1,10 @@
 import { DateTime } from 'luxon'
+import type { TransactionClientContract } from '@adonisjs/lucid/types/database'
+import drive from '@adonisjs/drive/services/main'
+import logger from '@adonisjs/core/services/logger'
 import string from '@adonisjs/core/helpers/string'
 import PublicationConflictException from '#exceptions/publication_conflict_exception'
-import FanzineDocument from '#fanzine/fanzine_document'
+import InvalidZinePayloadException from '#exceptions/invalid_zine_payload_exception'
 import type ImagePayload from '#fanzine/image_payload'
 import ZineImage from '#fanzine/zine_image'
 import ZineTakenDownException from '#exceptions/zine_taken_down_exception'
@@ -14,6 +17,50 @@ import { type ZineVisibility } from '#values/zine_visibility'
 const CLEANUP_LOG = 'failed to clean up zine publication drive object'
 
 export default class ZinePublishingService {
+  async unpublish(publication: ZinePublication, expectedRevision: number) {
+    await ZineAsset.writeTransaction(async (trx) => {
+      const zine = await publication
+        .useTransaction(trx)
+        .related('zine')
+        .query()
+        .where('userId', publication.userId)
+        .firstOrFail()
+      const previews = [publication.coverKey, publication.ogImageKey]
+      const removed = publication.snapshotOnlyImages(zine)
+      await publication.removeSnapshot(expectedRevision, trx)
+      await this.#releaseImages(zine, removed, previews, trx)
+    })
+  }
+
+  async #releaseImages(
+    zine: Zine,
+    removed: string[],
+    previews: (string | null)[],
+    trx: TransactionClientContract
+  ) {
+    await ZineAsset.startFileGracePeriod(zine, removed, trx)
+    await ZineAsset.releaseUnused(zine.userId, removed, trx)
+
+    const keys = previews.filter((key): key is string => Boolean(key))
+    if (!keys.length) return
+    // Keep failed or interrupted deletes available to the pruner. Generated previews are unmetered.
+    await trx
+      .table('zine_asset_deletions')
+      .multiInsert(keys.map((key) => ({ storage_key: key, bytes: 0 })))
+    trx.after('commit', async () => {
+      await Promise.all(
+        keys.map(async (key) => {
+          try {
+            await drive.use().delete(key)
+            await ZineAsset.completeDeletions([key])
+          } catch (error) {
+            logger.error({ err: error, key }, CLEANUP_LOG)
+          }
+        })
+      )
+    })
+  }
+
   async publish(
     zine: Zine,
     input: {
@@ -27,13 +74,15 @@ export default class ZinePublishingService {
       ogImage?: ImagePayload
     }
   ): Promise<ZinePublication> {
-    const existing = await zine.related('publication').query().where('userId', zine.userId).first()
+    const existing = zine.publication
     if (existing?.isTakenDown()) throw new ZineTakenDownException()
     // Revision zero means the creator reviewed a fanzine with no publication yet.
     if ((existing?.revision ?? 0) !== input.expectedRevision)
       throw new PublicationConflictException()
+    if (existing && !existing.isPubliclyReadable() && (!input.cover || !input.ogImage)) {
+      throw new InvalidZinePayloadException('Republishing requires a new cover and social preview')
+    }
 
-    const draftImages = new Set(FanzineDocument.storedAssetIds(zine.document))
     const publicId = existing?.publicId ?? string.random(22)
     const uploaded: ZineImage[] = []
     const upload = async (prefix: 'cover' | 'og', payload?: ImagePayload) => {
@@ -99,11 +148,15 @@ export default class ZinePublishingService {
           const affected = Number(Array.isArray(updatedRows) ? (updatedRows[0] ?? 0) : updatedRows)
           if (affected === 0) throw new PublicationConflictException()
 
-          const removed = Object.keys(current.document.assets).filter(
-            (hash) => !draftImages.has(hash)
+          await this.#releaseImages(
+            zine,
+            current.snapshotOnlyImages(zine),
+            [
+              current.coverKey !== nextCoverKey ? current.coverKey : null,
+              current.ogImageKey !== nextOgImageKey ? current.ogImageKey : null,
+            ],
+            trx
           )
-          await ZineAsset.startFileGracePeriod(zine, removed, trx)
-          await ZineAsset.releaseUnused(zine.userId, removed, trx)
           publication = await ZinePublication.query({ client: trx })
             .where('id', current.id)
             .where('userId', zine.userId)
@@ -131,17 +184,6 @@ export default class ZinePublishingService {
             },
             { client: trx }
           )
-        }
-
-        const staleKeys = [
-          current?.coverKey !== nextCoverKey ? current?.coverKey : null,
-          current?.ogImageKey !== nextOgImageKey ? current?.ogImageKey : null,
-        ].filter((key): key is string => Boolean(key))
-
-        if (staleKeys.length > 0) {
-          trx.after('commit', async () => {
-            await Promise.all(staleKeys.map((key) => new ZineImage(key).deleteQuietly(CLEANUP_LOG)))
-          })
         }
 
         return publication

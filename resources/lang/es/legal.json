@@ -15,7 +15,7 @@
       "description": "Cómo trata Fanzines tus borradores locales, archivos en la nube, enlaces publicados, acceso con Google, datos de uso y pagos de Pro.",
       "imageAlt": "Política de privacidad de Fanzines"
     },
-    "tag": "Actualizada · 16 de diciembre de 2026",
+    "tag": "Actualizada · 19 de diciembre de 2026",
     "title": "Política de\nprivacidad.",
     "lede": "Puedes crear y exportar un fanzine sin cuenta. Aquí te contamos qué se queda en tu dispositivo, qué guardamos en la nube y qué pueden ver tus lectores.",
     "summaryTitle": "En resumen",
@@ -38,7 +38,7 @@
       "publishing": {
         "title": "Quién puede ver un fanzine compartido",
         "p1": "Al publicar creas un enlace no listado a una copia del fanzine. Cualquiera puede abrirlo y reenviarlo sin iniciar sesión. Pedimos a los buscadores que no lo indexen. Las redes sociales y las aplicaciones de mensajería pueden mostrar el título, la descripción, la autoría y la imagen de vista previa.",
-        "p2": "Tus lectores solo verán los cambios posteriores cuando actualices la publicación. Al retirarla se desactiva el enlace y se conserva la copia guardada. Si vuelves a publicar, el mismo enlace puede volver a funcionar. No podemos retirar las copias ni las vistas previas que otros hayan guardado."
+        "p2": "Tus lectores solo verán los cambios cuando actualices la publicación. Al despublicar, desactivas el enlace y eliminas para siempre la versión publicada y sus vistas previas. Conservamos tu fanzine editable en la nube, la dirección y los ajustes para que puedas volver a publicar las páginas guardadas en el mismo enlace. Las copias privadas conservadas con las reglas anteriores siguen siendo privadas. No podemos retirar las copias descargadas ni las vistas previas que otros hayan guardado."
       },
       "account": {
         "title": "Datos de cuenta (acceso opcional con Google)",
@@ -107,7 +107,7 @@
       "description": "Condiciones para crear, guardar y compartir fanzines, permisos de lectura, pagos y cancelación de Pro.",
       "imageAlt": "Condiciones de uso de Fanzines"
     },
-    "tag": "Actualizadas · 12 de diciembre de 2026",
+    "tag": "Actualizadas · 19 de diciembre de 2026",
     "title": "Condiciones\nde uso.",
     "lede": "Con Fanzines puedes diseñar, imprimir y compartir fanzines. Estas condiciones explican tus derechos, qué pueden hacer los lectores cuando publicas y cómo funcionan los planes Pro opcionales.",
     "summaryTitle": "En resumen",
@@ -148,7 +148,7 @@
       "publishing": {
         "title": "Publicación y remezcla",
         "p1": "Cualquiera con el enlace no listado puede leer, imprimir, guardar un PDF y reenviar el enlace. Si habilitas la descarga y la remezcla, también permites descargar el archivo .fanzine editable y adaptarlo en el editor.",
-        "p2": "Comprueba los permisos antes de compartir o volver a publicar obras ajenas. Retirar la publicación desactiva el enlace, pero los lectores pueden conservar copias previas."
+        "p2": "Comprueba los permisos antes de compartir o volver a publicar obras ajenas. Al despublicar, eliminas para siempre la versión publicada. Los lectores pueden conservar las copias que ya hayan descargado."
       },
       "conduct": {
         "title": "Uso aceptable",

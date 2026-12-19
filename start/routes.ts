@@ -103,13 +103,11 @@ router
 
 router
   .group(() => {
-    router
-      .post('/zines/:zine_id/publication', [controllers.ZinePublications, 'store'])
-      .use(zinePublishThrottle)
-    router
-      .delete('/zines/:zine_id/publication', [controllers.ZinePublications, 'destroy'])
-      .use(zineWriteThrottle)
+    router.get('/publication', [controllers.ZinePublications, 'show'])
+    router.post('/publication', [controllers.ZinePublications, 'store']).use(zinePublishThrottle)
+    router.delete('/publication', [controllers.ZinePublications, 'destroy']).use(zineWriteThrottle)
   })
+  .prefix('/zines/:zine_id')
   .where('zine_id', router.matchers.number())
   .use(middleware.auth())
 

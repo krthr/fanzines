@@ -331,11 +331,15 @@ function cancel() {
 }
 
 .backup-status.is-error,
-.has-backup .is-danger {
+.actions .is-danger {
+  max-width: 100%;
+  height: auto;
+  min-height: 36px;
+  white-space: normal;
   color: #b42318;
 }
 
-.has-backup .is-danger:hover:not(:disabled) {
+.actions .is-danger:hover:not(:disabled) {
   border-color: #b42318;
   background: #b42318;
   color: white;

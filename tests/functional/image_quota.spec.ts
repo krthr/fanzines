@@ -18,8 +18,9 @@ import {
   seedAssetsSummingToBytes,
   seedDraftZinesForUser,
 } from '#tests/helpers/entitlement_fixtures'
-import { TINY_PNG_BYTES } from '#tests/helpers/zine_fixtures'
+import { sizedPngBytes, TINY_PNG_BYTES } from '#tests/helpers/zine_fixtures'
 import { library, status } from '#tests/helpers/image_quota'
+import { publicationForm } from '#tests/helpers/publication'
 import { setupImageDraft, setupOwnedImage, useR2ImageSigning } from '#tests/helpers/r2_images'
 import type { Data } from '../../.adonisjs/client/data.js'
 
@@ -64,39 +65,40 @@ test.group('Image quota recovery', (group) => {
     disk.assertExists(storageKey)
   })
 
-  test('republishing restarts the grace period for the image removed from the reader', async ({
-    assert,
-  }) => {
-    using disk = drive.fake('fs')
-    const shared = await setupImageDraft(disk)
-    const { owner } = shared
-    const { id, hash, storageKey } = await setupOwnedImage(owner)
-    const published = await owner.publish(id)
-    const { data } = (await published.json()) as {
-      data: Data.ZinePublication.Variants['forSharing']
-    }
-    const path = urlFor('published_zine_assets.show', { publicId: data.publicId, sha256: hash })
-    assert.equal(await status(owner.save(undefined, id)), 200)
+  test('{$self} restarts the grace period for the image removed from the reader')
+    .with(['republishing', 'unpublishing'])
+    .run(async ({ assert }, action) => {
+      using disk = drive.fake('fs')
+      const shared = await setupImageDraft(disk)
+      const { owner } = shared
+      const { id, hash, storageKey } = await setupOwnedImage(owner)
+      const published = await owner.publish(id)
+      const { data } = (await published.json()) as {
+        data: Data.ZinePublication.Variants['forSharing']
+      }
+      const path = urlFor('published_zine_assets.show', { publicId: data.publicId, sha256: hash })
+      assert.equal(await status(owner.save(undefined, id)), 200)
 
-    timeTravel('70m')
-    assert.equal(await status(fetch(origin + path)), 200)
-    assert.equal(
-      await status(owner.publish(id, undefined, { version: 2, revision: data.revision })),
-      200
-    )
-    assert.equal(await status(fetch(origin + path)), 404)
-    const immediate = await ace.create(PruneZineAssets, ['--grace-hours=1', '--json'])
-    await immediate.exec()
-    immediate.assertSucceeded()
-    disk.assertExists(storageKey)
+      timeTravel('70m')
+      assert.equal(await status(fetch(origin + path)), 200)
+      const change =
+        action === 'republishing'
+          ? owner.publish(id, undefined, { version: 2, revision: data.revision })
+          : owner.unpublish(id, data.revision)
+      assert.equal(await status(change), 200)
+      assert.equal(await status(fetch(origin + path)), 404)
+      const immediate = await ace.create(PruneZineAssets, ['--grace-hours=1', '--json'])
+      await immediate.exec()
+      immediate.assertSucceeded()
+      disk.assertExists(storageKey)
 
-    timeTravel('70m')
-    const later = await ace.create(PruneZineAssets, ['--grace-hours=1', '--json'])
-    await later.exec()
-    later.assertSucceeded()
-    disk.assertMissing(storageKey)
-    disk.assertExists(shared.storageKey)
-  })
+      timeTravel('70m')
+      const later = await ace.create(PruneZineAssets, ['--grace-hours=1', '--json'])
+      await later.exec()
+      later.assertSucceeded()
+      disk.assertMissing(storageKey)
+      disk.assertExists(shared.storageKey)
+    })
 
   test('a {mode} protects the last independent file and its original until grace expires')
     .with([
@@ -372,13 +374,157 @@ test.group('Image quota recovery', (group) => {
     assert.equal(after.projects[data.id].reclaimable.raw, bytes)
   })
 
-  test('releases snapshot-only bytes when deleting an unpublished project', async ({ assert }) => {
+  test('a failed preview deletion after unpublishing is retried by pruning', async ({ assert }) => {
+    using disk = drive.fake('fs')
+    const owner = await library()
+    const { id } = await owner.createImageDraft()
+    const storage = drive.use()
+    const put = storage.put.bind(storage)
+    const previews: string[] = []
+    storage.put = async (key, ...args) => {
+      previews.push(key)
+      return put(key, ...args)
+    }
+    assert.equal(await status(owner.publish(id, publicationForm('Last issue'))), 200)
+    assert.lengthOf(previews, 2)
+    const remove = storage.delete.bind(storage)
+    storage.delete = async (key) => {
+      if (key === previews[0]) throw new Error('Temporary storage failure')
+      return remove(key)
+    }
+    assert.equal(await status(owner.unpublish(id)), 200)
+    disk.assertExists(previews[0])
+    disk.assertMissing(previews[1])
+    storage.delete = remove
+    const prune = await ace.create(PruneZineAssets, ['--json'])
+    await prune.exec()
+    prune.assertSucceeded()
+    disk.assertMissing(previews[0])
+  })
+
+  test('unpublishing a 2 MB image leaves just the editable 3 MB of the original 5 MB', async ({
+    assert,
+  }) => {
+    useFakeDisk()
+    const owner = await library()
+    const mb = 1024 * 1024
+    const first = await owner.uploadBytes(sizedPngBytes(2 * mb))
+    const { data: original } = (await first.json()) as { data: Data.ZineAsset }
+    const saved = await owner.save(original.sha256)
+    const {
+      data: { id },
+    } = (await saved.json()) as { data: Data.Zine }
+    const published = await owner.publish(id, publicationForm('Image issue'))
+    const { data: live } = (await published.json()) as { data: Data.ZinePublication }
+    const second = await owner.uploadBytes(sizedPngBytes(3 * mb))
+    const { data: replacement } = (await second.json()) as { data: Data.ZineAsset }
+    assert.equal(await status(owner.save(replacement.sha256, id)), 200)
+    const before = await owner.quota()
+    assert.equal(before.usedBytes.raw, 5 * mb)
+
+    const review = await owner.request(urlFor('zine_publications.show', { zine_id: id }), 'GET')
+    assert.include(review.headers.get('cache-control') ?? '', 'no-store')
+    const { data } = (await review.json()) as {
+      data: Data.ZinePublication.Variants['forWithdrawal']
+    }
+    assert.equal(data.reclaimable?.raw, 2 * mb)
+    assert.equal(await status(owner.unpublish(id)), 200)
+    const afterRemoval = await owner.quota()
+    assert.equal(afterRemoval.usedBytes.raw, 3 * mb)
+    assert.equal(await status(owner.readPage(live.sharePath)), 404)
+    assert.equal(await status(owner.readPage(live.coverUrl!)), 404)
+    assert.equal(await status(owner.readPage(urlFor('zines.edit', { id }))), 200)
+    assert.equal(await status(owner.readImage(id, replacement.sha256)), 200)
+  })
+
+  test('deleting a cloud fanzine still releases its draft after creator removal', async ({
+    assert,
+  }) => {
+    useFakeDisk()
+    const owner = await library()
+    const { id } = await owner.createImageDraft()
+    assert.equal(await status(owner.publish(id)), 200)
+    assert.equal(await status(owner.unpublish(id)), 200)
+    assert.equal(await status(owner.destroy(id)), 302)
+    const afterDeletion = await owner.quota()
+    assert.equal(afterDeletion.usedBytes.raw, 0)
+  })
+
+  test('unpublishing during an Undo save keeps the returning photo reserved until the cover lands', async ({
+    assert,
+  }) => {
+    useFakeDisk()
+    const owner = await library()
+    const { id, hash, bytes } = await owner.createImageDraft()
+    assert.equal(await status(owner.publish(id)), 200)
+    assert.equal(await status(owner.save(undefined, id)), 200)
+    await seedAssetsSummingToBytes(owner.user, limit - bytes + 1)
+
+    const disk = drive.use()
+    const put = disk.put.bind(disk)
+    disk.put = async (...args) => {
+      disk.put = put
+      assert.equal(await status(owner.unpublish(id)), 200)
+      const during = await owner.quota()
+      assert.equal(during.usedBytes.raw, limit + 1)
+      return put(...args)
+    }
+    const cover = new Blob([TINY_PNG_BYTES], { type: 'image/png' })
+    assert.equal(await status(owner.save(hash, id, 2, string.uuid(), cover)), 200)
+    assert.equal(await status(owner.readImage(id, hash)), 200)
+    const final = await owner.quota()
+    assert.equal(final.projects[id].reclaimable.raw, bytes)
+  })
+
+  test('unpublishing protects an image still needed by {$self}')
+    .with(['the draft', 'another private preview', 'a pending save'])
+    .run(async ({ assert }, reference) => {
+      useFakeDisk()
+      const owner = await library()
+      const { id, hash, bytes } = await owner.createImageDraft()
+      assert.equal(await status(owner.publish(id)), 200)
+      const editor = string.uuid()
+      let retainedPath: string | undefined
+      if (reference !== 'the draft') assert.equal(await status(owner.save(undefined, id)), 200)
+      if (reference === 'another private preview') {
+        const other = await owner.createImageDraft()
+        const published = await owner.publish(other.id)
+        const { data } = (await published.json()) as { data: Data.ZinePublication }
+        assert.equal(await status(owner.save(undefined, other.id)), 200)
+        await owner.retainPreviousPublication(other.id)
+        assert.equal(await status(owner.unpublish(other.id)), 409)
+        retainedPath = urlFor('published_zine_assets.show', {
+          publicId: data.publicId,
+          sha256: hash,
+        })
+      }
+      if (reference === 'a pending save')
+        assert.equal(await status(owner.upload('png', editor)), 200)
+
+      const review = await owner.request(urlFor('zine_publications.show', { zine_id: id }), 'GET')
+      const { data } = (await review.json()) as {
+        data: Data.ZinePublication.Variants['forWithdrawal']
+      }
+      assert.equal(data.reclaimable?.raw, 0)
+      assert.equal(await status(owner.unpublish(id, data.revision)), 200)
+      const usage = await owner.quota()
+      assert.equal(usage.usedBytes.raw, bytes)
+      if (retainedPath) assert.equal(await status(owner.readPage(retainedPath)), 200)
+      if (reference === 'a pending save') {
+        assert.equal(usage.pending?.raw, bytes)
+        assert.equal(await status(owner.save(hash, undefined, 1, editor)), 200)
+      }
+    })
+
+  test('releases snapshot-only bytes when deleting a previously unpublished project', async ({
+    assert,
+  }) => {
     useFakeDisk()
     const owner = await library()
     const { id, bytes } = await owner.createImageDraft()
     assert.equal(await status(owner.publish(id)), 200)
     assert.equal(await status(owner.save(undefined, id)), 200)
-    assert.equal(await status(owner.unpublish(id)), 200)
+    await owner.retainPreviousPublication(id)
     const before = await owner.quota()
     assert.equal(before.usedBytes.raw, bytes)
     assert.equal(await status(owner.destroy(id)), 302)

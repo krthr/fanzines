@@ -3,6 +3,7 @@ import FanzineDocument from '#fanzine/fanzine_document'
 import RequestLocale from '#http/request_locale'
 import { urlFor } from '@adonisjs/core/services/url_builder'
 import { inject } from '@adonisjs/core'
+import string from '@adonisjs/core/helpers/string'
 import { HttpContext } from '@adonisjs/core/http'
 import { BaseTransformer } from '@adonisjs/core/transformers'
 import type ZinePublication from '#models/zine_publication'
@@ -12,7 +13,8 @@ import UserTransformer from '#transformers/user_transformer'
 export default class ZinePublicationTransformer extends BaseTransformer<ZinePublication> {
   constructor(
     resource: ZinePublication,
-    private readonly signedAssetUrls: Record<string, string> = {}
+    private readonly signedAssetUrls: Record<string, string> = {},
+    private readonly reclaimableBytes: number | null = null
   ) {
     super(resource)
   }
@@ -64,14 +66,28 @@ export default class ZinePublicationTransformer extends BaseTransformer<ZinePubl
 
   @inject()
   forSharing(ctx: HttpContext) {
-    return { ...this.toObject(ctx), revision: this.resource.revision }
+    return {
+      ...this.toObject(ctx),
+      revision: this.resource.revision,
+      hasSnapshot: this.resource.hasSnapshot(),
+    }
+  }
+
+  @inject()
+  forWithdrawal(ctx: HttpContext) {
+    const raw = this.reclaimableBytes
+    return {
+      ...this.forSharing(ctx),
+      reclaimable: raw === null ? null : { raw, formatted: string.bytes.format(raw) ?? '0 B' },
+    }
   }
 
   @inject()
   async forReader(ctx: HttpContext) {
     const { baseUrl, shareUrl, coverUrl, ogImageUrl } = this.#sharedUrls()
     const publicId = this.resource.publicId
-    const document = this.resource.document
+    // ZinePolicy.viewPublished requires a retained snapshot.
+    const document = this.resource.document!
     const hashes = FanzineDocument.storedAssetIds(document)
     const assetUrls = Object.fromEntries(
       hashes.map((sha256) => [sha256, urlFor('published_zine_assets.show', { publicId, sha256 })])

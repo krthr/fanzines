@@ -1,3 +1,4 @@
+import { ZinePublicationStatus } from '#values/zine_publication_status'
 import { urlFor } from '@adonisjs/core/services/url_builder'
 import { extractInertiaPageFromHtml } from '#tests/helpers/entitlement_fixtures'
 import {
@@ -97,9 +98,17 @@ export async function library(email = 'quota@example.com') {
       body.set('expectedRevision', String(revision))
       return request(urlFor.post('zine_publications.store', { zine_id: id }).url, 'POST', body)
     },
+    // flow-allow flow-design-tests: only the previous release could create a retained private copy.
+    retainPreviousPublication: (id: number) =>
+      user
+        .related('zinePublications')
+        .query()
+        .where('zineId', id)
+        .update({ status: ZinePublicationStatus.UNPUBLISHED }),
     unpublish: (id: number, expectedRevision = 1) => {
       const body = new FormData()
       body.set('expectedRevision', String(expectedRevision))
+      body.set('confirmRemoval', 'true')
       return request(
         urlFor.delete('zine_publications.destroy', { zine_id: id }).url,
         'DELETE',

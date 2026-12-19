@@ -39,6 +39,15 @@ function pngChunk(type: string, data: Buffer): Buffer {
   return Buffer.concat([lengthBuf, typeBuf, data, crcBuf])
 }
 
+// A private ancillary chunk gives the uploaded PNG an exact size after metadata stripping.
+export function sizedPngBytes(bytes: number) {
+  return Buffer.concat([
+    TINY_PNG_BYTES.subarray(0, -12),
+    pngChunk('fzIn', Buffer.alloc(bytes - TINY_PNG_BYTES.length - 12)),
+    TINY_PNG_BYTES.subarray(-12),
+  ])
+}
+
 export function createSolidPngBytes(r: number, g: number, b: number): Buffer {
   const signature = Buffer.from([137, 80, 78, 71, 13, 10, 26, 10])
   const ihdr = Buffer.alloc(13)

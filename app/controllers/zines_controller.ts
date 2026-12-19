@@ -304,6 +304,7 @@ export default class ZinesController {
     let parsed = payload.document ?? FanzineDocument.parse(zine.document)
     if (payload.title !== undefined) parsed = parsed.withTitle(payload.title ?? '')
 
+    await ZineAsset.reserveReturningImages(zine, parsed, payload.uploadSession)
     const previousCoverKey = zine.coverKey
     let uploadedCover: ZineImage | null = null
     if (payload.cover?.tmpPath) {
@@ -413,7 +414,7 @@ export default class ZinesController {
 
       const hashes = [
         ...Object.keys(current.document.assets),
-        ...Object.keys(current.publication?.document.assets ?? {}),
+        ...Object.keys(current.publication?.document?.assets ?? {}),
       ]
       // Deletion clears the owned files' zine_id. Update them while the link still exists.
       await ZineAsset.startFileGracePeriod(current, hashes, trx)

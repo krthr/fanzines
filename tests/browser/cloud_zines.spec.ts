@@ -768,7 +768,7 @@ test.group('Cloud drafts and shareable digital zines', (group) => {
 
     const unpublishRes = await browserContext.request.delete(
       urlFor.delete('zine_publications.destroy', { zine_id: created.data.id }).url,
-      { headers: authorHeaders, data: { expectedRevision: 1 } }
+      { headers: authorHeaders, data: { expectedRevision: 1, confirmRemoval: true } }
     )
     assert.equal(unpublishRes.status(), 200)
 
@@ -782,7 +782,13 @@ test.group('Cloud drafts and shareable digital zines', (group) => {
       urlFor.post('zine_publications.store', { zine_id: created.data.id }).url,
       {
         headers: authorHeaders,
-        data: { expectedVersion: 1, expectedRevision: 2, title: 'Toggle Live Zine' },
+        multipart: {
+          expectedVersion: 1,
+          expectedRevision: 2,
+          title: 'Toggle Live Zine',
+          cover: { name: 'cover.png', mimeType: 'image/png', buffer: TINY_PNG_BYTES },
+          ogImage: { name: 'card.png', mimeType: 'image/png', buffer: TINY_PNG_BYTES },
+        },
       }
     )
     assert.equal(republished.status(), 200)

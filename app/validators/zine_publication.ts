@@ -10,6 +10,8 @@ import {
 } from '#values/zine_limits'
 
 export const unpublishZineValidator = vine.create({
+  // Older clients only offered to disable the link. They cannot consent to removing the pages.
+  confirmRemoval: vine.accepted(),
   expectedRevision: vine.number().positive().withoutDecimals(),
 })
 
