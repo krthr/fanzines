@@ -39,6 +39,13 @@ function pngChunk(type: string, data: Buffer): Buffer {
   return Buffer.concat([lengthBuf, typeBuf, data, crcBuf])
 }
 
+// A valid private ancillary chunk keeps the fixture at an exact size after metadata removal.
+export function sizedPng(mebibytes: number) {
+  const png = createSolidPngBytes(25, 50, 75)
+  const padding = pngChunk('paDd', Buffer.alloc(mebibytes * 1024 * 1024 - png.length - 12))
+  return Buffer.concat([png.subarray(0, -12), padding, png.subarray(-12)])
+}
+
 export function createSolidPngBytes(r: number, g: number, b: number): Buffer {
   const signature = Buffer.from([137, 80, 78, 71, 13, 10, 26, 10])
   const ihdr = Buffer.alloc(13)

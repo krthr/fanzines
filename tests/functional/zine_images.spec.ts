@@ -14,7 +14,12 @@ import {
   TINY_PNG_BYTES,
 } from '#tests/helpers/zine_fixtures'
 import { ZinePublicationStatus } from '#values/zine_publication_status'
-import { setupImageDraft, setupOwnedImage, useR2ImageSigning } from '#tests/helpers/r2_images'
+import {
+  setupImageDraft,
+  setupLegacyImage,
+  setupOwnedImage,
+  useR2ImageSigning,
+} from '#tests/helpers/r2_images'
 import { library, status as responseStatus } from '#tests/helpers/image_quota'
 
 const origin = `http://${process.env.HOST}:${process.env.PORT}`
@@ -94,7 +99,7 @@ test.group('Zine images', (group) => {
     using disk = drive.fake('fs')
     const { owner, hash } = await setupImageDraft(disk)
     await setupOwnedImage(owner)
-    const { id } = await owner.createImageDraft()
+    const { id } = await setupLegacyImage(owner)
     const published = await owner.publish(id)
     const {
       data: { publicId },
@@ -125,6 +130,7 @@ test.group('Zine images', (group) => {
       using disk = drive.fake('fs')
       const { owner, hash } = await setupImageDraft(disk)
       const cover = new Blob([TINY_PNG_BYTES], { type: 'image/png' })
+      await owner.upload()
       const saved = await owner.save(hash, undefined, 1, undefined, cover)
       const {
         data: { id, coverUrl },
@@ -316,13 +322,15 @@ test.group('Zine images', (group) => {
     assert.equal(await signedPath(other, foreign.id), '/test-images/' + foreign.storageKey)
   })
 
-  test('adding independent files keeps the existing account charge', async ({ assert }) => {
+  test('an independent file adds its own charge alongside a shared original', async ({
+    assert,
+  }) => {
     using disk = drive.fake('fs')
     const { owner } = await setupImageDraft(disk)
     const before = await owner.quota()
     await setupOwnedImage(owner)
     const after = await owner.quota()
-    assert.deepEqual(after.usedBytes, before.usedBytes)
+    assert.equal(after.usedBytes.raw, before.usedBytes.raw * 2)
   })
 
   test('preloads the first cover image in the initial {surface} HTML on {storage}')
@@ -498,7 +506,7 @@ test.group('Zine images', (group) => {
     const {
       data: { publicId },
     } = (await publication.json()) as { data: Data.ZinePublication }
-    const replacement = await owner.upload('jpeg')
+    const replacement = await owner.upload('jpeg', undefined, id)
     const { data: next } = (await replacement.json()) as { data: Data.ZineAsset }
     const saved = await owner.save(next.sha256, id)
     assert.equal(saved.status, 200)
@@ -527,7 +535,7 @@ test.group('Zine images', (group) => {
     const {
       data: { publicId },
     } = (await published.json()) as { data: Data.ZinePublication }
-    const replacement = await owner.upload('jpeg')
+    const replacement = await owner.upload('jpeg', undefined, id)
     const { data: next } = (await replacement.json()) as { data: Data.ZineAsset }
     useR2ImageSigning()
     const absent = await fetch(

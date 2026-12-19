@@ -1,6 +1,7 @@
 import type { HttpContext } from '@adonisjs/core/http'
 import app from '@adonisjs/core/services/app'
-import db from '@adonisjs/lucid/services/db'
+import { DateTime } from 'luxon'
+import ZineAsset from '#models/zine_asset'
 import FanzineDocument from '#fanzine/fanzine_document'
 import ZineImage from '#fanzine/zine_image'
 import RequestLocale from '#http/request_locale'
@@ -37,44 +38,66 @@ export default class ZineDuplicatesController {
       .slice(0, MAX_TITLE_LENGTH)
     const clonedDoc = FanzineDocument.parse(source.document).withTitle(copyTitle)
 
+    const files = await ZineAsset.draftFiles(source, uiI18n.t('zines.errors.missingImage'))
+    const copies: { sha256: string; image: ZineImage }[] = []
     const copiedCoverKey = source.coverKey
       ? await new ZineImage(source.coverKey).copyForCover(user.id)
       : null
 
-    await db.transaction(async (trx) => {
-      if (copiedCoverKey) {
-        const keyToClean = copiedCoverKey
-        trx.after('rollback', () =>
-          new ZineImage(keyToClean).deleteQuietly('failed to rollback duplicated cover')
-        )
+    try {
+      for (const file of files) {
+        const image = await new ZineImage(file.storageKey).copyForFanzine(user.id)
+        copies.push({ sha256: file.sha256, image })
       }
+      await ZineAsset.writeTransaction(async (trx) => {
+        await source.assertCurrent(trx)
+        const trxLimits = await user.limits(trx)
+        if ((await Zine.countForUser(user.id, trx)) >= trxLimits.maxZines) {
+          throw new ZineQuotaExceededException(
+            uiI18n.t('zines.errors.maxZinesReached', { max: trxLimits.maxZines }),
+            !trxLimits.isPro
+          )
+        }
 
-      await source.assertCurrent(trx)
-      const trxLimits = await user.limits(trx)
-      if ((await Zine.countForUser(user.id, trx)) >= trxLimits.maxZines) {
-        throw new ZineQuotaExceededException(
-          uiI18n.t('zines.errors.maxZinesReached', { max: trxLimits.maxZines }),
-          !trxLimits.isPro
+        const before = await ZineAsset.totalBytesForUser(user.id, trx)
+        const copy = await Zine.create(
+          {
+            userId: user.id,
+            ownedImagesAt: DateTime.now(),
+            title: copyTitle,
+            format: source.format,
+            paperSize: source.paperSize,
+            locale: source.locale,
+            schemaVersion: source.schemaVersion,
+            version: 1,
+            document: clonedDoc.toValue(),
+            elementCount: clonedDoc.elementCount(),
+            filledPageCount: clonedDoc.filledPageCount(),
+            coverKey: copiedCoverKey,
+          },
+          { client: trx }
         )
-      }
-
-      await Zine.create(
-        {
-          userId: user.id,
-          title: copyTitle,
-          format: source.format,
-          paperSize: source.paperSize,
-          locale: source.locale,
-          schemaVersion: source.schemaVersion,
-          version: 1,
-          document: clonedDoc.toValue(),
-          elementCount: clonedDoc.elementCount(),
-          filledPageCount: clonedDoc.filledPageCount(),
-          coverKey: copiedCoverKey,
-        },
-        { client: trx }
+        if (copies.length) {
+          await trx.table('zine_asset_files').multiInsert(
+            copies.map(({ sha256, image }) => ({
+              user_id: user.id,
+              zine_id: copy.id,
+              sha256,
+              storage_key: image.key,
+              created_at: DateTime.now().toSQL(),
+            }))
+          )
+        }
+        await ZineAsset.checkSpace(user, before, uiI18n.t('zines.errors.storageQuotaExceeded'), trx)
+      })
+    } catch (error) {
+      if (copiedCoverKey)
+        await new ZineImage(copiedCoverKey).deleteQuietly('failed to rollback duplicated cover')
+      await Promise.all(
+        copies.map(({ image }) => image.deleteQuietly('failed to rollback duplicated image'))
       )
-    })
+      throw error
+    }
 
     const posthog = await app.container.make('posthog')
     posthog?.capture({

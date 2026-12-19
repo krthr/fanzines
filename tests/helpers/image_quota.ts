@@ -1,3 +1,4 @@
+import string from '@adonisjs/core/helpers/string'
 import { urlFor } from '@adonisjs/core/services/url_builder'
 import { extractInertiaPageFromHtml } from '#tests/helpers/entitlement_fixtures'
 import {
@@ -26,23 +27,26 @@ export async function library(email = 'quota@example.com') {
       redirect: 'manual',
     })
 
+  const session = string.uuid()
   function uploadBytes(
     bytes: Uint8Array,
     filename = 'dot.png',
     mimeType = 'image/png',
-    editor?: string
+    editor = session,
+    zineId?: number
   ) {
     const form = new FormData()
-    if (editor) form.append('uploadSession', editor)
+    form.append('uploadSession', editor)
+    if (zineId) form.append('zineId', String(zineId))
     form.append('file', new Blob([new Uint8Array(bytes)], { type: mimeType }), filename)
     return request(urlFor.post('zine_assets.store').url, 'POST', form)
   }
 
-  function upload(format: 'png' | 'jpeg' = 'png', editor?: string) {
+  function upload(format: 'png' | 'jpeg' = 'png', editor = session, zineId?: number) {
     if (format === 'jpeg') {
-      return uploadBytes(createJpegWithExifBytes(), 'other.jpg', 'image/jpeg', editor)
+      return uploadBytes(createJpegWithExifBytes(), 'other.jpg', 'image/jpeg', editor, zineId)
     }
-    return uploadBytes(TINY_PNG_BYTES, 'dot.png', 'image/png', editor)
+    return uploadBytes(TINY_PNG_BYTES, 'dot.png', 'image/png', editor, zineId)
   }
 
   function save(
@@ -54,7 +58,7 @@ export async function library(email = 'quota@example.com') {
     handoffKey?: string
   ) {
     const form = new FormData()
-    if (editor) form.append('uploadSession', editor)
+    if (editor || hash) form.append('uploadSession', editor ?? handoffKey ?? session)
     if (handoffKey && !id) form.append('handoffKey', handoffKey)
     if (cover) form.append('cover', cover, 'cover.png')
     form.append('document', JSON.stringify(createSampleZineDocument({ assetSha256: hash })))
@@ -69,9 +73,10 @@ export async function library(email = 'quota@example.com') {
   }
 
   async function createImageDraft() {
-    const uploadResult = await upload()
+    const key = string.uuid()
+    const uploadResult = await upload('png', key)
     const { data: image } = (await uploadResult.json()) as { data: Data.ZineAsset }
-    const saved = await save(image.sha256)
+    const saved = await save(image.sha256, undefined, 1, key)
     const { data: draft } = (await saved.json()) as { data: { id: number } }
     return {
       hash: image.sha256,

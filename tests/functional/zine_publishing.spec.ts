@@ -8,7 +8,7 @@ import limiter from '@adonisjs/limiter/services/main'
 import { useFakeDisk } from '#tests/helpers/drive'
 import { extractSessionCookies } from '#tests/helpers/posthog_support'
 import { library, status } from '#tests/helpers/image_quota'
-import { createSolidPngBytes, TINY_PNG_BYTES } from '#tests/helpers/zine_fixtures'
+import { createSolidPngBytes, sizedPng, TINY_PNG_BYTES } from '#tests/helpers/zine_fixtures'
 
 const origin = `http://${process.env.HOST}:${process.env.PORT}`
 
@@ -208,6 +208,58 @@ test.group('Zine publishing', (group) => {
     assert.equal(data.coverUrl, initial.coverUrl)
     assert.notEqual(data.ogImageUrl, initial.ogImageUrl)
     assert.equal(await status(fetch(origin + data.coverUrl)), 200)
+  })
+
+  test('keeps the 2 MB reader version and 5 MB charge until the 3 MB replacement can publish', async ({
+    assert,
+  }) => {
+    using disk = drive.fake('fs')
+    const owner = await library()
+    const original = sizedPng(2)
+    const replacement = sizedPng(3)
+    const first = await owner.uploadBytes(original)
+    const { data: photo } = (await first.json()) as { data: Data.ZineAsset }
+    const saved = await owner.save(photo.sha256)
+    const {
+      data: { id },
+    } = (await saved.json()) as { data: { id: number } }
+    const published = await owner.publish(id)
+    const {
+      data: { sharePath },
+    } = (await published.json()) as { data: Data.ZinePublication.Variants['forSharing'] }
+    const publishedUsage = await owner.quota()
+    assert.equal(publishedUsage.usedBytes.raw, original.length)
+
+    const store = drive.use()
+    const put = store.put.bind(store)
+    let key = ''
+    store.put = async (path, ...args) => {
+      key = path
+      return put(path, ...args)
+    }
+    const next = await owner.uploadBytes(replacement, 'dot.png', 'image/png', undefined, id)
+    store.put = put
+    const { data: newer } = (await next.json()) as { data: Data.ZineAsset }
+    assert.equal(await status(owner.save(newer.sha256, id)), 200)
+    const privateUsage = await owner.quota()
+    assert.equal(privateUsage.usedBytes.raw, 5 * 1024 * 1024)
+
+    const update = () => owner.publish(id, undefined, { version: 2, revision: 1 })
+    await disk.delete(key)
+    assert.equal(await status(update()), 422)
+    const unchanged = await readAsGuest(sharePath)
+    const reader = await fetch(new URL(unchanged.assetUrls[photo.sha256], origin))
+    assert.deepEqual(Buffer.from(await reader.arrayBuffer()), original)
+    const rejectedUsage = await owner.quota()
+    assert.equal(rejectedUsage.usedBytes.raw, 5 * 1024 * 1024)
+
+    await disk.put(key, replacement)
+    assert.equal(await status(update()), 200)
+    const updatedUsage = await owner.quota()
+    assert.equal(updatedUsage.usedBytes.raw, replacement.length)
+    const current = await readAsGuest(sharePath)
+    const image = await fetch(new URL(current.assetUrls[newer.sha256], origin))
+    assert.deepEqual(Buffer.from(await image.arrayBuffer()), replacement)
   })
 
   test('keeps the previous reader pages, image and previews if a private save wins during upload', async ({

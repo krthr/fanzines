@@ -36,7 +36,15 @@ export const showZineCreationValidator = vine.create({
 export const createZineValidator = vine.create({
   expectedUserId: vine.number().positive().withoutDecimals().optional(),
   uploadSession: vine.string().uuid().optional(),
-  handoffKey: vine.string().uuid().optional(),
+  handoffKey: vine
+    .union([
+      vine.union.if(
+        (_value, field) => field.parent.uploadSession !== undefined,
+        vine.string().sameAs('uploadSession')
+      ),
+      vine.union.else(vine.string().uuid()),
+    ])
+    .optional(),
   title: vine.string().trim().maxLength(MAX_TITLE_LENGTH).nullable().optional(),
   locale: vine.string().trim().maxLength(MAX_LOCALE_LENGTH).nullable().optional(),
   document: vine

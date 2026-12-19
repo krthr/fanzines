@@ -1,3 +1,4 @@
+import string from '@adonisjs/core/helpers/string'
 import { test } from '@japa/runner'
 import testUtils from '@adonisjs/core/services/test_utils'
 import { urlFor } from '@adonisjs/core/services/url_builder'
@@ -146,6 +147,8 @@ test.group('PostHog zine and publishing server events', (group) => {
     fakePostHog.events = []
 
     const firstForm = new FormData()
+    const session = string.uuid()
+    firstForm.append('uploadSession', session)
     firstForm.append('file', new Blob([TINY_PNG_BYTES], { type: 'image/png' }), 'pixel.png')
 
     const firstRes = await fetch(`${baseOrigin}${urlFor.post('zine_assets.store').url}`, {
@@ -156,6 +159,7 @@ test.group('PostHog zine and publishing server events', (group) => {
     assert.equal(firstRes.status, 200)
 
     const secondForm = new FormData()
+    secondForm.append('uploadSession', session)
     secondForm.append('file', new Blob([TINY_PNG_BYTES], { type: 'image/png' }), 'pixel-copy.png')
 
     const secondRes = await fetch(`${baseOrigin}${urlFor.post('zine_assets.store').url}`, {

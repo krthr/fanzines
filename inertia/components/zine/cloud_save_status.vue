@@ -91,7 +91,7 @@ watch(
         {{ t('auth.nav.login') }}
         <Icon name="i-lucide-external-link" aria-hidden="true" />
       </LocalizedLink>
-      <template v-if="failedSave?.quota">
+      <template v-if="failedSave?.quota || failedSave?.imageFailure">
         <LocalizedLink to="zines" target="_blank" rel="noopener">
           {{ t('zines.recovery.manage') }}
           <Icon name="i-lucide-external-link" aria-hidden="true" />

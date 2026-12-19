@@ -101,7 +101,7 @@ test.group('Command zines:prune-assets', (group) => {
     })
 
     for (const asset of [orphanOld, orphanRecent, usedInDraft, usedInPub]) {
-      await drive.use().put(asset.storageKey, TINY_PNG_BYTES)
+      await drive.use().put(asset.storageKey!, TINY_PNG_BYTES)
     }
 
     const zine = await Zine.create({
@@ -178,7 +178,7 @@ test.group('Command zines:prune-assets', (group) => {
       bytes: TINY_PNG_BYTES.byteLength,
       createdAt: DateTime.now().minus({ hours: 48 }),
     })
-    await drive.use().put(orphan.storageKey, TINY_PNG_BYTES)
+    await drive.use().put(orphan.storageKey!, TINY_PNG_BYTES)
 
     const disk = drive.use()
     const originalDelete = disk.delete.bind(disk)
@@ -218,6 +218,6 @@ test.group('Command zines:prune-assets', (group) => {
         failedCount: 0,
       })
     )
-    fake.assertMissing(orphan.storageKey)
+    fake.assertMissing(orphan.storageKey!)
   })
 })

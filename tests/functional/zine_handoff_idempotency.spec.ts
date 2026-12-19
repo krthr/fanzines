@@ -3,7 +3,6 @@ import string from '@adonisjs/core/helpers/string'
 import { urlFor } from '@adonisjs/core/services/url_builder'
 import { createSampleZineDocument, TINY_PNG_BYTES } from '#tests/helpers/zine_fixtures'
 import { test } from '@japa/runner'
-import db from '@adonisjs/lucid/services/db'
 import testUtils from '@adonisjs/core/services/test_utils'
 import limiter from '@adonisjs/limiter/services/main'
 import { FREE_MAX_ZINES_PER_USER } from '#values/zine_limits'
@@ -245,10 +244,8 @@ test.group('Zine handoff idempotency', (group) => {
     const analytics = useFakePostHog()
     const owner = await library('handoff@example.com')
     const handoffKey = randomUUID()
-    const initialSession = randomUUID()
-    const retrySession = randomUUID()
 
-    const firstUpload = await owner.upload('png', initialSession)
+    const firstUpload = await owner.upload('png', handoffKey)
     assert.equal(firstUpload.status, 200)
     const { data: asset } = (await firstUpload.json()) as { data: Data.ZineAsset }
 
@@ -256,7 +253,7 @@ test.group('Zine handoff idempotency', (group) => {
       asset.sha256,
       undefined,
       1,
-      initialSession,
+      handoffKey,
       undefined,
       handoffKey
     )
@@ -266,18 +263,16 @@ test.group('Zine handoff idempotency', (group) => {
     }
     assert.isTrue(firstZine.created)
 
-    const retryUpload = await owner.upload('png', retrySession)
+    const retryUpload = await owner.upload('png', handoffKey)
     assert.equal(retryUpload.status, 200)
-    const reservationsBefore = await db
-      .from('zine_asset_reservations')
-      .where('editor', retrySession)
-    assert.lengthOf(reservationsBefore, 1)
+    const usage = await owner.quota()
+    assert.equal(usage.usedBytes.raw, asset.bytes.raw)
 
     const retrySave = await owner.save(
       asset.sha256,
       undefined,
       1,
-      retrySession,
+      handoffKey,
       undefined,
       handoffKey
     )
@@ -289,8 +284,8 @@ test.group('Zine handoff idempotency', (group) => {
     assert.isFalse(retriedZine.created)
     await dbAssert.assertCount('zines', 1)
 
-    const reservationsAfter = await db.from('zine_asset_reservations').where('editor', retrySession)
-    assert.lengthOf(reservationsAfter, 0)
+    const afterRetry = await owner.quota()
+    assert.isNull(afterRetry.pending)
     assert.lengthOf(
       analytics.events.filter((event) => event.event === 'zine_cloud_created'),
       1

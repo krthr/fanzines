@@ -201,7 +201,7 @@ test.group('Read-only administration', (group) => {
         naturalWidth: 1,
         naturalHeight: 1,
       })
-      await disk.put(asset.storageKey, TINY_PNG_BYTES)
+      await disk.put(asset.storageKey!, TINY_PNG_BYTES)
       const title = 'Night garden'
       const document = createSampleZineDocument({ assetSha256: sha256, title, coverText: title })
       const zine = shared

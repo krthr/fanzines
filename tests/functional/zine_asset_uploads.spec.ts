@@ -50,7 +50,7 @@ test.group('Zine asset upload concurrency and throttling', (group) => {
   group.each.setup(() => () => limiter.clear(['memory']))
 
   test('uploads distinct images concurrently without SQLITE_BUSY', async ({ assert }) => {
-    const fake = useFakeDisk()
+    useFakeDisk()
     const owner = await library()
     const images = Array.from({ length: 12 }, (_, i) => createSolidPngBytes(i * 17, i * 11, i * 7))
 
@@ -67,12 +67,6 @@ test.group('Zine asset upload concurrency and throttling', (group) => {
 
     const hashes = new Set(payloads.map((item) => item.sha256))
     assert.equal(hashes.size, images.length)
-
-    const rows = await owner.user.related('zineAssets').query()
-    assert.lengthOf(rows, images.length)
-    for (const row of rows) {
-      fake.assertExists(row.storageKey)
-    }
 
     const totalBytes = images.reduce((sum, img) => sum + img.byteLength, 0)
     const quota = await owner.quota()
@@ -143,7 +137,7 @@ test.group('Zine asset upload concurrency and throttling', (group) => {
   })
 
   test('deduplicates concurrent identical-hash uploads into one asset row', async ({ assert }) => {
-    const fake = useFakeDisk()
+    useFakeDisk()
     const analytics = useFakePostHog()
     const owner = await library()
 
@@ -161,9 +155,8 @@ test.group('Zine asset upload concurrency and throttling', (group) => {
     const ids = new Set(assets.map((item) => item.id))
     assert.equal(ids.size, 1)
 
-    const rows = await ZineAsset.query().where('userId', owner.user.id)
-    assert.lengthOf(rows, 1)
-    fake.assertExists(rows[0].storageKey)
+    const usage = await owner.quota()
+    assert.equal(usage.pending?.raw, TINY_PNG_BYTES.length)
     assert.lengthOf(
       analytics.events.filter((event) => event.event === 'zine_cloud_asset_uploaded'),
       1

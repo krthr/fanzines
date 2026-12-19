@@ -1166,6 +1166,10 @@ test.group('Cloud autosave recovery', (group) => {
     await page.assertVisible(page.getByText('2 of 8 pages', { exact: true }))
     await title.press('Control+s')
     await page.assertText(status, 'Save failed')
+    await page.assertVisible(page.getByRole('link', { name: 'Manage storage', exact: true }))
+    await page.assertVisible(
+      page.getByRole('button', { name: 'Download .fanzine backup', exact: true })
+    )
 
     await page.getByRole('button', { name: 'Retry cloud save', exact: true }).click()
     await page.assertText(status, 'Saved')

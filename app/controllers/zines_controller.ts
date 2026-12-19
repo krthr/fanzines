@@ -1,7 +1,6 @@
 import { DateTime } from 'luxon'
 import type { HttpContext } from '@adonisjs/core/http'
 import app from '@adonisjs/core/services/app'
-import db from '@adonisjs/lucid/services/db'
 import FanzineDocument from '#fanzine/fanzine_document'
 import ImagePayload from '#fanzine/image_payload'
 import ZineImage from '#fanzine/zine_image'
@@ -60,12 +59,15 @@ export default class ZinesController {
         return UserPlanTransformer.transform(entitlement)
       },
       quota: async () => {
-        const [usedZines, usedBytes, storage] = await Promise.all([
+        const [usedZines, storage] = await Promise.all([
           Zine.countForUser(user.id),
-          ZineAsset.totalBytesForUser(user.id),
           ZineAsset.storageForUser(user.id),
         ])
-        return LibraryQuotaTransformer.transform({ usedZines, usedBytes, storage })
+        return LibraryQuotaTransformer.transform({
+          usedZines,
+          usedBytes: storage.reduce((sum, row) => sum + row.charged, 0),
+          storage,
+        })
       },
     })
   }
@@ -129,17 +131,11 @@ export default class ZinesController {
     const payload = await request.validateUsing(createZineValidator)
     await bouncer.with(ZinePolicy).authorize('create', payload.expectedUserId)
 
+    const creationKey = payload.handoffKey ?? payload.uploadSession
     let result: { zine: Zine; created: boolean } | null = null
-    if (payload.handoffKey) {
-      const existing = await user
-        .related('zines')
-        .query()
-        .where('handoffKey', payload.handoffKey)
-        .first()
+    if (creationKey) {
+      const existing = await user.related('zines').query().where('handoffKey', creationKey).first()
       if (existing) {
-        if (payload.uploadSession) {
-          await ZineAsset.clearReservations(user.id, payload.uploadSession)
-        }
         result = { zine: existing, created: false }
       }
     }
@@ -153,11 +149,17 @@ export default class ZinesController {
         )
       }
 
-      let parsed =
+      const parsed =
         payload.title !== undefined
           ? payload.document.withTitle(payload.title ?? '')
           : payload.document
 
+      await ZineAsset.checkUploads(
+        user.id,
+        parsed,
+        i18n.t('zines.errors.missingImage'),
+        creationKey
+      )
       let uploadedCover: ZineImage | null = null
       if (payload.cover?.tmpPath) {
         const cover = await ImagePayload.fromCoverFile(payload.cover.tmpPath)
@@ -165,7 +167,7 @@ export default class ZinesController {
       }
 
       try {
-        result = await db.transaction(async (trx) => {
+        result = await ZineAsset.writeTransaction(async (trx) => {
           if (uploadedCover) {
             const coverToClean = uploadedCover
             trx.after('rollback', () =>
@@ -173,15 +175,12 @@ export default class ZinesController {
             )
           }
 
-          if (payload.handoffKey) {
+          if (creationKey) {
             const existing = await Zine.query({ client: trx })
               .where('userId', user.id)
-              .where('handoffKey', payload.handoffKey)
+              .where('handoffKey', creationKey)
               .first()
             if (existing) {
-              if (payload.uploadSession) {
-                await ZineAsset.clearReservations(user.id, payload.uploadSession, trx)
-              }
               if (uploadedCover) {
                 const coverToClean = uploadedCover
                 trx.after('commit', () =>
@@ -200,23 +199,13 @@ export default class ZinesController {
             )
           }
 
-          const { verified, reactivated } = await ZineAsset.verifyDocument(
-            user,
-            parsed,
-            trx,
-            i18n.t('zines.errors.missingImage'),
-            payload.uploadSession
-          )
-          parsed = verified
-          if (reactivated) {
-            await ZineAsset.checkSpace(user, 0, i18n.t('zines.errors.storageQuotaExceeded'), trx)
-          }
-
+          const before = await ZineAsset.totalBytesForUser(user.id, trx)
           const docValue = parsed.toValue()
           const record = await Zine.create(
             {
               userId: user.id,
-              handoffKey: payload.handoffKey ?? null,
+              handoffKey: creationKey ?? null,
+              ownedImagesAt: DateTime.now(),
               title: parsed.title(),
               format: docValue.format,
               paperSize: docValue.paperSize,
@@ -230,19 +219,26 @@ export default class ZinesController {
             },
             { client: trx }
           )
+          const verified = await ZineAsset.verifyDocument(
+            record,
+            parsed,
+            trx,
+            i18n.t('zines.errors.missingImage'),
+            creationKey
+          )
+          record.document = verified.toValue()
+          await record.save()
+          await ZineAsset.checkSpace(user, before, i18n.t('zines.errors.storageQuotaExceeded'), trx)
           return { zine: record, created: true }
         })
       } catch (error) {
-        if (!payload.handoffKey) throw error
+        if (!creationKey) throw error
         const existing = await user
           .related('zines')
           .query()
-          .where('handoffKey', payload.handoffKey)
+          .where('handoffKey', creationKey)
           .first()
         if (!existing) throw error
-        if (payload.uploadSession) {
-          await ZineAsset.clearReservations(user.id, payload.uploadSession)
-        }
         result = { zine: existing, created: false }
       }
     }
@@ -304,6 +300,13 @@ export default class ZinesController {
     let parsed = payload.document ?? FanzineDocument.parse(zine.document)
     if (payload.title !== undefined) parsed = parsed.withTitle(payload.title ?? '')
 
+    await ZineAsset.checkUploads(
+      user.id,
+      parsed,
+      activeI18n.t('zines.errors.missingImage'),
+      undefined,
+      zine
+    )
     const previousCoverKey = zine.coverKey
     let uploadedCover: ZineImage | null = null
     if (payload.cover?.tmpPath) {
@@ -316,7 +319,7 @@ export default class ZinesController {
     const nextVersion = expectedVersion + 1
     const now = DateTime.now()
 
-    await db.transaction(async (trx) => {
+    await ZineAsset.writeTransaction(async (trx) => {
       if (uploadedCover) {
         const coverToClean = uploadedCover
         trx.after('rollback', () =>
@@ -324,15 +327,15 @@ export default class ZinesController {
         )
       }
 
-      const { verified, reactivated } = await ZineAsset.verifyDocument(
-        user,
+      await zine.assertCurrent(trx)
+      const before = await ZineAsset.totalBytesForUser(user.id, trx)
+      parsed = await ZineAsset.verifyDocument(
+        zine,
         parsed,
         trx,
         activeI18n.t('zines.errors.missingImage'),
-        payload.uploadSession,
-        zine
+        payload.uploadSession
       )
-      parsed = verified
 
       const updatedRows = await trx
         .from('zines')
@@ -365,9 +368,12 @@ export default class ZinesController {
       await ZineAsset.startFileGracePeriod(zine, removed, trx)
       await ZineAsset.releaseUnused(user.id, removed, trx)
       // An undo can replace an exclusive image at the cap. Charge only the final document.
-      if (reactivated) {
-        await ZineAsset.checkSpace(user, 0, activeI18n.t('zines.errors.storageQuotaExceeded'), trx)
-      }
+      await ZineAsset.checkSpace(
+        user,
+        before,
+        activeI18n.t('zines.errors.storageQuotaExceeded'),
+        trx
+      )
 
       if (uploadedCover && previousCoverKey && previousCoverKey !== uploadedCover.key) {
         trx.after('commit', () =>
@@ -397,7 +403,7 @@ export default class ZinesController {
     const { locale: requestedLocale } = await request.validateUsing(zineLocaleValidator)
     const locale = new RequestLocale(requestedLocale)
     const user = auth.getUserOrFail()
-    const zine = await db.transaction(async (trx) => {
+    const zine = await ZineAsset.writeTransaction(async (trx) => {
       const current = await Zine.query({ client: trx })
         .where('userId', user.id)
         .where('id', params.id)

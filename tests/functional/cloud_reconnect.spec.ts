@@ -1,3 +1,4 @@
+import string from '@adonisjs/core/helpers/string'
 import { urlFor } from '@adonisjs/core/services/url_builder'
 import type { Data } from '../../.adonisjs/client/data.js'
 import { test } from '@japa/runner'
@@ -43,6 +44,7 @@ test.group('Cloud fanzine verification', (group) => {
       const body = new FormData()
       body.append('expectedUserId', String(original.user.id))
       if (resource === 'image') {
+        body.set('uploadSession', string.uuid())
         body.append(
           'file',
           new Blob([new Uint8Array(TINY_PNG_BYTES)], { type: 'image/png' }),
