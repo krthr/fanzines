@@ -122,6 +122,10 @@
     "saveAsCopy": "Enregistrer mes modifications en copie"
   },
   "share": {
+    "saveFirst": "Enregistrer d’abord une copie privée ?",
+    "privateCopy": "Nous enregistrerons une copie privée dans Mes fanzines. Elle y restera même si vous décidez de ne pas publier.",
+    "guestCopy": "À la connexion avec Google, nous enregistrerons une copie privée dans Mes fanzines. Elle y restera même si vous décidez de ne pas publier. Cet onglet peut récupérer votre travail pendant deux heures à compter du début de la connexion.",
+    "saveAndShare": "Enregistrer et partager",
     "title": "Partager le fanzine numérique",
     "subtitle": "Publiez une copie de votre fanzine via un lien non répertorié. Vos lecteurs ne verront les modifications suivantes que lorsque vous mettrez à jour le lien.",
     "unlistedBadge": "Lien non répertorié",
@@ -178,6 +182,8 @@
   "errors": {
     "saveTitle": "Impossible d'enregistrer",
     "saveFailed": "Impossible d'enregistrer votre brouillon pour le moment.",
+    "handoffUnavailable": "Cet onglet n’a pas pu récupérer la copie de connexion. Vérifiez le stockage du navigateur et réessayez.",
+    "handoffExpired": "Le délai de deux heures pour récupérer votre travail après la connexion a expiré.",
     "handoffFailed": "Impossible de préparer votre brouillon avant la connexion.",
     "missingImage": "Une image est indisponible pour ce fanzine. Vos modifications n’ont pas été enregistrées.",
     "uploadFailed": "Impossible d'envoyer l'image.",

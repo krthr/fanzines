@@ -204,7 +204,8 @@ test.group('Review exports', () => {
     await page.getByRole('button', { name: 'Text', exact: true }).first().click()
     await page.getByLabel('Edit the zine text', { exact: true }).fill('Review link')
     await page.getByRole('button', { name: 'Review', exact: true }).click()
-    await page.getByRole('button', { name: 'Sign in to share a link', exact: true }).click()
+    await page.getByRole('button', { name: 'Share a link', exact: true }).click()
+    await page.getByRole('button', { name: 'Sign in to save and share', exact: true }).click()
     await page.assertVisible(
       page
         .getByRole('dialog', { name: 'Share digital fanzine', exact: true })

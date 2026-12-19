@@ -58,6 +58,9 @@ test.group('Fanzines PWA and offline support', (group) => {
       await reconnect()
       await fresh.getByTestId('editor-file-menu').click()
       await fresh.getByRole('menuitem', { name: action, exact: true }).click()
+      if (action === 'Share') {
+        await fresh.getByRole('button', { name: 'Sign in to save and share', exact: true }).click()
+      }
       await fresh.assertPathMatches(/^\/en\/zines\/\d+\/edit$/)
       ctx.assert.notEqual(fresh.url(), original.url())
       if (action === 'Share') {
