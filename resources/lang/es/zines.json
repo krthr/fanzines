@@ -38,6 +38,7 @@
     "takenDown": "Retirado"
   },
   "local": {
+    "tab": "Solo en esta pestaña",
     "legacy": "Este navegador tiene un borrador temporal de una versión anterior de Fanzines. ¿Descargarlo como archivo .fanzine? No se subirá a la nube.",
     "download": "Descargar copia .fanzine",
     "continue": "Continuar borrador",

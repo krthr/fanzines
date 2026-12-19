@@ -158,7 +158,7 @@
     "items": {
       "need": {
         "question": "¿Qué necesito?",
-        "answer": "Un navegador. Fanzines es de código abierto y la edición y las exportaciones se realizan al 100 % en tu dispositivo. Una vez cargada, la aplicación web (PWA) funciona sin conexión. Para imprimir necesitas papel A4, impresora y tijeras."
+        "answer": "Un navegador. La edición y las exportaciones se realizan en tu dispositivo. Para trabajar sin conexión, abre primero el editor con internet. Busca «Listo para editar sin conexión» en Archivo o Más opciones. Si el navegador borra los archivos, vuelve a abrir el editor con internet. Para imprimir necesitas papel A4, impresora y tijeras."
       },
       "formats": {
         "question": "¿En qué formatos puedo exportar o compartir mi fanzine?",

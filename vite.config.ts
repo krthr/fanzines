@@ -1,3 +1,4 @@
+import { offlineEditor } from './scripts/offline_editor.js'
 import { defineConfig, loadEnv } from 'vite'
 import vue from '@vitejs/plugin-vue'
 import adonisjs from '@adonisjs/vite/client'
@@ -12,10 +13,12 @@ export default defineConfig(({ command, mode }) => {
   const posthogHost = env.POSTHOG_HOST?.trim() || undefined
   const releaseVersion =
     env.APP_VERSION?.trim() || env.SOURCE_COMMIT?.trim() || env.GIT_SHA?.trim() || undefined
-  const uploadSourcemaps = command === 'build' && Boolean(posthogApiKey && posthogProjectId)
+  const uploadSourcemaps =
+    command === 'build' && mode !== 'test' && Boolean(posthogApiKey && posthogProjectId)
 
   return {
     plugins: [
+      offlineEditor,
       vue({
         template: {
           transformAssetUrls: {
@@ -24,7 +27,7 @@ export default defineConfig(({ command, mode }) => {
         },
       }),
       adonisjs({
-        entryPoints: ['inertia/app.ts'],
+        entryPoints: ['inertia/app.ts', 'inertia/css/offline_fonts.css'],
         serverEntryPoints: ['inertia/ssr.ts'],
         reload: ['resources/views/**/*.edge'],
       }),

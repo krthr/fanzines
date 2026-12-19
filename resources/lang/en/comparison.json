@@ -10,7 +10,7 @@
   "devices": {
     "label": "Where you work",
     "electric": "Download the app for Windows or macOS and work offline.",
-    "fanzines": "Use a phone, Chromebook or computer without installing anything. The PWA also works offline after the editor loads."
+    "fanzines": "Use a phone, Chromebook or computer without installing anything. For offline use, open the editor online first and wait for “Ready for offline editing”."
   },
   "art": {
     "label": "Making a page",

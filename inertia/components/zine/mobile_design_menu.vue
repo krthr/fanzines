@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { ref } from 'vue'
+import OfflineEditorStatus from '~/components/zine/offline_editor_status.vue'
 import LocaleSwitch from '~/components/locale_switch.vue'
 import LocalizedLink from '~/components/localized_link.vue'
 import Drawer from '~/components/ui/drawer.vue'
@@ -82,6 +83,7 @@ function saveName() {
           :disabled="!canChangeLanguage"
           @select="close"
         />
+        <OfflineEditorStatus />
       </div>
     </template>
   </DropdownMenu>

@@ -68,7 +68,11 @@ export function ensureFontStylesheet(href: string, key: string): void {
   link.dataset.zineFonts = key
   link.addEventListener('error', () => link.remove(), { once: true })
 
-  // Insert before local stylesheets so self-hosted @font-face rules win for Latin UI text.
+  // Keep the self-hosted Latin faces after Google Fonts so they win when both are available.
+  if (key === 'offline') {
+    document.head.append(link)
+    return
+  }
   const firstSheet = document.head.querySelector('link[rel="stylesheet"], style')
   document.head.insertBefore(link, firstSheet)
 }
