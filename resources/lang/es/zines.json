@@ -122,6 +122,10 @@
     "saveAsCopy": "Guardar mis cambios como copia"
   },
   "share": {
+    "saveFirst": "¿Guardar primero una copia privada?",
+    "privateCopy": "Guardaremos una copia privada en Mis fanzines. Seguirá ahí aunque decidas no publicar.",
+    "guestCopy": "Cuando inicies sesión con Google, guardaremos una copia privada en Mis fanzines. Seguirá ahí aunque decidas no publicar. Esta pestaña puede recuperar tu trabajo durante un máximo de dos horas desde que inicias el proceso.",
+    "saveAndShare": "Guardar y compartir",
     "title": "Compartir fanzine digital",
     "subtitle": "Publica una copia de tu fanzine en un enlace no listado. Tus lectores solo verán los cambios posteriores cuando actualices el enlace.",
     "unlistedBadge": "Enlace oculto",
@@ -178,6 +182,7 @@
   "errors": {
     "saveTitle": "No se pudo guardar el borrador",
     "saveFailed": "No se pudo guardar tu borrador en este momento. Inténtalo de nuevo.",
+    "handoffExpired": "El plazo de dos horas para recuperar tu trabajo al iniciar sesión ha terminado.",
     "handoffFailed": "No se pudo preparar tu borrador antes de iniciar sesión.",
     "missingImage": "Una imagen no está disponible para este fanzine. No se han guardado los cambios.",
     "uploadFailed": "No se pudo subir la imagen.",

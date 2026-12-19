@@ -7,7 +7,12 @@ import testUtils from '@adonisjs/core/services/test_utils'
 import limiter from '@adonisjs/limiter/services/main'
 import { FREE_MAX_ZINES_PER_USER } from '#values/zine_limits'
 import { useFakeDisk } from '#tests/helpers/drive'
-import { seedDraftZinesForUser } from '#tests/helpers/entitlement_fixtures'
+import { useFakeGoogleOAuth } from '#tests/helpers/fake_google_oauth'
+import { extractSessionCookies } from '#tests/helpers/posthog_support'
+import {
+  extractInertiaPageFromHtml,
+  seedDraftZinesForUser,
+} from '#tests/helpers/entitlement_fixtures'
 import { useFakePostHog } from '#tests/helpers/fake_posthog'
 import { library, status } from '#tests/helpers/image_quota'
 import type { Data } from '../../.adonisjs/client/data.js'
@@ -15,6 +20,57 @@ import type { Data } from '../../.adonisjs/client/data.js'
 test.group('Zine handoff idempotency', (group) => {
   group.each.setup(() => testUtils.db().truncate())
   group.each.setup(() => () => limiter.clear(['memory']))
+
+  test('binds the editor return to the {attempt} Google redirect')
+    .with([{ attempt: 'matching' }, { attempt: 'unrelated' }])
+    .run(async ({ assert }, { attempt }) => {
+      const origin = `http://${process.env.HOST}:${process.env.PORT}`
+      const editor = urlFor('localized.editor', { locale: 'en' })
+      const { cookieHeader, xsrfToken } = extractSessionCookies(await fetch(origin + editor))
+      const handoffKey = randomUUID()
+      const redirect = await fetch(
+        origin + urlFor.post('social_auth.redirect', { provider: 'google' }).url,
+        {
+          method: 'POST',
+          redirect: 'manual',
+          headers: {
+            'Cookie': cookieHeader,
+            'X-XSRF-TOKEN': xsrfToken,
+            'Content-Type': 'application/json',
+          },
+          body: JSON.stringify({ next: 'editor', locale: 'en', handoffKey }),
+        }
+      )
+      const google = new URL(redirect.headers.get('location')!)
+      assert.notInclude(google.href, handoffKey)
+      const state = google.searchParams.get('state')
+      assert.isOk(state)
+      // Ally accepts this Google response. The editor must also match its own round-trip.
+      useFakeGoogleOAuth()
+      const callback = urlFor(
+        'social_auth.callback',
+        { provider: 'google' },
+        {
+          qs: { state: attempt === 'matching' ? state : randomUUID() },
+        }
+      )
+      const result = await fetch(origin + callback, {
+        redirect: 'manual',
+        headers: { Cookie: extractSessionCookies(redirect).cookieHeader },
+      })
+      assert.equal(result.headers.get('location'), editor)
+      const page = await fetch(origin + editor, {
+        headers: { Cookie: extractSessionCookies(result).cookieHeader },
+      })
+      const { flash, props } = extractInertiaPageFromHtml<{ user?: { id: number } }>(
+        await page.text()
+      )
+      if (attempt === 'matching') assert.isNumber(props.user?.id)
+      else assert.isUndefined(props.user)
+      assert.deepInclude(flash, {
+        editorSignIn: { key: handoffKey, userId: props.user?.id ?? null },
+      })
+    })
 
   test('rejects a first save after the signed-in account changes', async ({ assert }) => {
     const original = await library('original@example.com')

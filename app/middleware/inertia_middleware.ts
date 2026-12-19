@@ -87,7 +87,8 @@ export default class InertiaMiddleware extends BaseInertiaMiddleware {
       success: flash?.get('success') as string | undefined,
       error: flash?.get('error') as string | undefined,
       selectedProPlan: flash?.get('selectedProPlan') as CheckoutPlanChoice | undefined,
-      editorSignIn: flash?.get('editorSignIn') as true | undefined,
+      editorSignIn: flash?.get('editorSignIn') as
+        true | { key?: string; userId: number | null } | undefined,
       supportSubmitted: flash?.get('supportSubmitted') as true | undefined,
       supportUnavailable: flash?.get('supportUnavailable') as true | undefined,
     }

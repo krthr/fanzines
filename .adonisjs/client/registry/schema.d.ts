@@ -262,10 +262,10 @@ export interface Registry {
       body: {}
       paramsTuple: [ParamValue]
       params: { provider: ParamValue }
-      query: {}
+      query: ExtractQueryForGet<InferInput<(typeof import('#validators/social_auth').editorCallbackValidator)>>
       response: ExtractResponse<Awaited<ReturnType<import('#controllers/social_auth_controller').default['callback']>>>
-      errorResponse: ExtractErrorResponse<Awaited<ReturnType<import('#controllers/social_auth_controller').default['callback']>>>
-      rawResponse: ExtractRawResponse<Awaited<ReturnType<import('#controllers/social_auth_controller').default['callback']>>>
+      errorResponse: ExtractErrorResponse<Awaited<ReturnType<import('#controllers/social_auth_controller').default['callback']>>> | { status: 422; response: { errors: SimpleError[] } }
+      rawResponse: ExtractRawResponse<Awaited<ReturnType<import('#controllers/social_auth_controller').default['callback']>>> | { status: 422; response: { errors: SimpleError[] } }
     }
   }
   'zines.index': {

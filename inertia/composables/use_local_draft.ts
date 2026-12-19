@@ -113,10 +113,5 @@ export function useLocalDraft(pendingText: () => TextEdit | undefined) {
     await writeLocalDraft(owner, revision).catch(() => {})
   }
 
-  async function savedRevision() {
-    await writing
-    return status.value === 'saved' ? revision : undefined
-  }
-
-  return { active, status, hasUnsavedLocalChanges, recover, save, promoteToCloud, savedRevision }
+  return { active, status, hasUnsavedLocalChanges, recover, save, promoteToCloud }
 }

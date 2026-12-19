@@ -3,7 +3,7 @@ import logger from '@adonisjs/core/services/logger'
 import type { HttpContext } from '@adonisjs/core/http'
 import RequestLocale from '#http/request_locale'
 import User from '#models/user'
-import { redirectSocialAuthValidator } from '#validators/social_auth'
+import { editorCallbackValidator, redirectSocialAuthValidator } from '#validators/social_auth'
 import type { AppLocale } from '#values/locales'
 import type { SocialProvider } from '#values/social_providers'
 import type { CheckoutPlanChoice } from '../../types/billing.js'
@@ -22,7 +22,7 @@ export default class SocialAuthController {
       // An anonymous offline tab can explicitly save or share after the
       // browser has signed in. Resume its handoff without a second OAuth trip.
       if (payload.next === 'editor') {
-        session.flash('editorSignIn', true)
+        session.flash('editorSignIn', { key: payload.handoffKey, userId: auth.user.id })
         // flow-allow response.md: an Inertia redirect from the offline build consumes the handoff flash on an intermediate asset-version reload.
         if (inertia.requestInfo().isInertiaRequest)
           return inertia.location(targetLocale.url('editor'))
@@ -33,10 +33,11 @@ export default class SocialAuthController {
       })
     }
 
-    if (payload.next === 'editor' || payload.next === 'zines') {
-      if (payload.next === 'editor') session.put('auth_editor_intent', true)
+    if (payload.next === 'editor') {
+      session.clearIntendedUrl()
+    } else if (payload.next === 'zines') {
       session.put('auth_locale', targetLocale.code)
-      session.setIntendedUrl(targetLocale.url(payload.next === 'editor' ? 'editor' : 'zines.index'))
+      session.setIntendedUrl(targetLocale.url('zines.index'))
     } else if (payload.plan) {
       session.clearIntendedUrl()
       session.put('auth_pro_intent', { plan: payload.plan, locale: targetLocale.code })
@@ -44,23 +45,41 @@ export default class SocialAuthController {
 
     const provider = params.provider as SocialProvider
     session.put('redirect.previousUrl', request.getPreviousUrl([]))
-    return ally.use(provider).redirect()
+    const social = ally.use(provider)
+    if (payload.next !== 'editor') return social.redirect()
+
+    return social.redirect((redirect) => {
+      session.put('auth_editor_intent', {
+        key: payload.handoffKey,
+        locale: targetLocale.code,
+        state: redirect.getParams().state,
+      })
+    })
   }
 
-  async callback({ ally, auth, params, response, session }: HttpContext) {
+  async callback({ ally, auth, params, request, response, session }: HttpContext) {
     const provider = params.provider as SocialProvider
-    const editorIntent = session.pull('auth_editor_intent')
+    // Earlier editors stored a boolean and used the session's intended URL.
+    const intent: true | { key?: string; locale: AppLocale; state: string } | undefined =
+      session.pull('auth_editor_intent')
+    const editorIntent =
+      intent === true ? { key: undefined, locale: undefined, state: undefined } : intent
     const proIntent: { plan: CheckoutPlanChoice; locale: AppLocale } | undefined =
       session.pull('auth_pro_intent')
     // Login and signup pages in other tabs can change the default auth locale.
     const fallbackLocale = session.pull('auth_locale')
-    const storedLocale = proIntent?.locale ?? fallbackLocale
+    const storedLocale = editorIntent?.locale ?? proIntent?.locale ?? fallbackLocale
     const authLocale = new RequestLocale(typeof storedLocale === 'string' ? storedLocale : null)
     const activeI18n = authLocale.i18n()
 
     const failLogin = (errorKey: string) => {
       session.forget('redirect.previousUrl')
       session.flash('error', activeI18n.t(errorKey))
+      if (editorIntent) {
+        session.clearIntendedUrl()
+        session.flash('editorSignIn', { key: editorIntent.key, userId: null })
+        return authLocale.redirect(response, 'editor', { forwardQs: false })
+      }
       return authLocale.redirect(response, 'sessions.create', { forwardQs: false })
     }
 
@@ -70,13 +89,17 @@ export default class SocialAuthController {
     }
 
     const social = ally.use(provider)
-    if (social.accessDenied()) {
-      logger.info({ provider }, 'Social sign-in cancelled by user')
-      return failLogin('auth.errors.accessDenied')
-    }
     if (social.stateMisMatch()) {
       logger.warn({ provider }, 'Social sign-in rejected due to OAuth state mismatch')
       return failLogin('auth.errors.stateMismatch')
+    }
+    if (editorIntent && intent !== true) {
+      const { state } = await request.validateUsing(editorCallbackValidator)
+      if (!state || state !== editorIntent.state) return failLogin('auth.errors.stateMismatch')
+    }
+    if (social.accessDenied()) {
+      logger.info({ provider }, 'Social sign-in cancelled by user')
+      return failLogin('auth.errors.accessDenied')
     }
     if (social.hasError()) {
       logger.warn(
@@ -86,7 +109,12 @@ export default class SocialAuthController {
       return failLogin('auth.errors.providerError')
     }
 
-    const socialUser = await social.user()
+    const socialUser = await social.user().catch((error) => {
+      if (!editorIntent) throw error
+      logger.warn({ provider }, 'Google could not complete editor sign-in')
+      return null
+    })
+    if (!socialUser) return failLogin('auth.errors.providerError')
     const result = await User.resolveSocialIdentity(provider, socialUser, {
       onNewUser: async (trx) => {
         if (socialUser.emailVerificationState !== 'verified') {
@@ -116,7 +144,6 @@ export default class SocialAuthController {
     // Only callback errors need the pre-OAuth referrer. Leaving it overrides the next redirect().back().
     session.forget('redirect.previousUrl')
     await auth.use('web').login(result.user)
-    if (editorIntent) session.flash('editorSignIn', true)
     response.cookie('last_login_method', provider, { maxAge: '90d' })
     const posthog = await app.container.make('posthog')
     posthog?.capture({
@@ -125,6 +152,12 @@ export default class SocialAuthController {
       properties: { app: 'fanzines', surface: 'server', provider, locale: authLocale.code },
       options: { process_person_profile: true },
     })
+
+    if (editorIntent) {
+      session.clearIntendedUrl()
+      session.flash('editorSignIn', { key: editorIntent.key, userId: result.user.id })
+      return authLocale.redirect(response, 'editor', { forwardQs: false })
+    }
 
     if (proIntent) {
       session.flash('selectedProPlan', proIntent.plan)

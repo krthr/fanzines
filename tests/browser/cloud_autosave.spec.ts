@@ -930,6 +930,7 @@ test.group('Cloud autosave recovery', (group) => {
     try {
       await page.getByTestId('editor-file-menu').click()
       await page.getByRole('menuitem', { name: 'Share', exact: true }).click()
+      await page.getByRole('button', { name: 'Sign in to save and share', exact: true }).click()
       await createStarted.promise
 
       await page.assertNotVisible(page.getByText('Loading editor...', { exact: true }))
@@ -938,8 +939,14 @@ test.group('Cloud autosave recovery', (group) => {
         page.getByRole('dialog', { name: 'Share digital fanzine', exact: true })
       )
 
+      await page.getByRole('button', { name: 'Text', exact: true }).click()
+      const text = page.getByLabel('Edit the zine text', { exact: true })
+      await text.fill('Still typing')
       releaseCreate.resolve()
 
+      await page.assertText(page.getByTestId('cloud-save-status'), 'Unsaved')
+      await page.assertNotExists(page.getByTestId('publish-zine-btn'))
+      await text.press('Control+Enter')
       await page.assertPathMatches(/^\/en\/zines\/\d+\/edit$/)
       await page.assertText(page.getByTestId('cloud-save-status'), 'Saved')
       await page.assertVisible(
@@ -969,6 +976,7 @@ test.group('Cloud autosave recovery', (group) => {
     events.length = 0
 
     await page.getByTestId('editor-share-btn').click()
+    await page.getByRole('button', { name: 'Save and share', exact: true }).click()
     await page.assertVisible(
       page.getByRole('dialog', { name: 'Share digital fanzine', exact: true })
     )
@@ -1003,6 +1011,7 @@ test.group('Cloud autosave recovery', (group) => {
     events.length = 0
 
     await page.getByTestId('editor-share-btn').click()
+    await page.getByRole('button', { name: 'Save and share', exact: true }).click()
     await page.assertVisible(
       page.getByRole('status').filter({ hasText: 'Cloud · Draft limit reached' })
     )
@@ -1018,7 +1027,7 @@ test.group('Cloud autosave recovery', (group) => {
     assert.isFalse(events.some((item) => item.event === 'zine_cloud_save_succeeded'))
   })
 
-  test('tracks publish-initiated cloud saves with mode "publish" without showing a save toast', async (ctx) => {
+  test('saves a failed private edit before opening Share without showing a save toast', async (ctx) => {
     useFakeDisk()
     const { events, received } = await captureBrowserAnalytics(ctx.browserContext)
     const { page } = await openFailedDraft(ctx)
@@ -1036,8 +1045,8 @@ test.group('Cloud autosave recovery', (group) => {
 
     const requested = await received('zine_cloud_save_requested')
     const succeeded = await received('zine_cloud_save_succeeded')
-    ctx.assert.equal(requested.mode, 'publish')
-    ctx.assert.equal(succeeded.mode, 'publish')
+    ctx.assert.equal(requested.mode, 'share')
+    ctx.assert.equal(succeeded.mode, 'share')
     ctx.assert.isFalse(succeeded.created)
     ctx.assert.isFalse(succeeded.handoff)
   })

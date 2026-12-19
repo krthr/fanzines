@@ -122,6 +122,10 @@
     "saveAsCopy": "Salvar minhas edições como cópia"
   },
   "share": {
+    "saveFirst": "Salvar uma cópia privada primeiro?",
+    "privateCopy": "Vamos salvar uma cópia privada em Meus fanzines. Ela ficará lá mesmo se você decidir não publicar.",
+    "guestCopy": "Ao entrar com o Google, você salva uma cópia privada em Meus fanzines. Ela ficará lá mesmo se você decidir não publicar. Esta aba pode recuperar seu trabalho por até duas horas a partir do início do login.",
+    "saveAndShare": "Salvar e compartilhar",
     "title": "Compartilhar fanzine digital",
     "subtitle": "Publique uma cópia do seu fanzine em um link não listado. Os leitores só verão as alterações posteriores quando você atualizar o link.",
     "unlistedBadge": "Link não listado",
@@ -178,6 +182,7 @@
   "errors": {
     "saveTitle": "Não foi possível salvar",
     "saveFailed": "Não foi possível salvar seu rascunho agora. Tente novamente.",
+    "handoffExpired": "O prazo de duas horas para recuperar seu trabalho ao entrar terminou.",
     "handoffFailed": "Não foi possível preparar seu rascunho antes do login.",
     "missingImage": "Uma imagem não está disponível para este fanzine. Suas alterações não foram salvas.",
     "uploadFailed": "Não foi possível enviar a imagem.",

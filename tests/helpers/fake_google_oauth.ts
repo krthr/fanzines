@@ -1,4 +1,5 @@
 import { getActiveTest } from '@japa/runner'
+import string from '@adonisjs/core/helpers/string'
 import { HttpContext } from '@adonisjs/core/http'
 import { urlFor } from '@adonisjs/core/services/url_builder'
 import type { AllyUserContract, GoogleToken } from '@adonisjs/ally/types'
@@ -50,11 +51,12 @@ export function useFakeGoogleOAuth(
       return {
         use() {
           return {
-            async redirect() {
+            async redirect(configure?: (request: { getParams(): { state: string } }) => void) {
+              const state = string.uuid()
+              configure?.({ getParams: () => ({ state }) })
               const baseUrl = urlFor('social_auth.callback', { provider: 'google' })
-              const callbackUrl = options.callbackQuery
-                ? `${baseUrl}?${options.callbackQuery}`
-                : baseUrl
+              const query = options.callbackQuery ?? (configure ? `state=${state}` : '')
+              const callbackUrl = query ? `${baseUrl}?${query}` : baseUrl
               if ('inertia' in ctx && ctx.inertia.requestInfo().isInertiaRequest) {
                 ctx.inertia.location(callbackUrl)
                 return
