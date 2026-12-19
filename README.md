@@ -410,6 +410,8 @@ Use the **Dockerfile** build pack with base directory `/`, file `/Dockerfile` an
 
 The [startup script](scripts/docker-start.sh) runs migrations before listening and passes termination signals directly to Node. The image probes `/health` every five seconds. Leave the dashboard health check disabled to use the image check. Keep one replica on the same host and make migrations compatible with the previous release during rolling updates. Check the deployment log for a healthy replacement before the old container stops. If startup fails, check the volume names and database path before retrying.
 
+For the first deployment of permanent unpublishing, drain the previous container before sending traffic to the new one. The migration keeps every existing snapshot. Once a creator unpublishes, the older release cannot read the empty publication document when deleting or republishing. Keep the nullable column and use a forward fix if rollback would require restoring discarded pages.
+
 ## Contributing
 
 Contributions — including translations, bug fixes, editor improvements, tests, and documentation — are welcome! Read [`CONTRIBUTING.md`](CONTRIBUTING.md) for development guidelines, testing instructions, and PR conventions.

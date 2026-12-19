@@ -22,7 +22,7 @@ export default class AdminZinePublicationsController {
         // Global touch: administrative moderation listing across all users' published zines,
         // protected at the route layer by middleware.authorize('admin.moderateZines').
         const query = ZinePublication.query()
-          .whereNotNull('document')
+          .withScopes((scopes) => scopes.withSnapshot())
           .preload('user')
           .if(q.length > 0, (builder) => {
             const escapedPrefix = q.replace(/[\\%_]/g, '\\$&')

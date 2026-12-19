@@ -59,12 +59,7 @@ test.group('Zine images', (group) => {
       const {
         data: { publicId },
       } = (await published.json()) as { data: Data.ZinePublication }
-      // flow-allow flow-design-tests: simulate a private copy retained before creator removal shipped.
-      await owner.user
-        .related('zinePublications')
-        .query()
-        .where('zineId', id)
-        .update({ status: ZinePublicationStatus.UNPUBLISHED })
+      await owner.retainPreviousPublication(id)
       const visitor = viewer === 'creator' ? owner : await library('visitor@example.com')
       if (viewer === 'second owner') await setupOwnedImage(visitor)
       if (viewer === 'moderator') await visitor.user.assignRole(await Role.ensureAdmin())

@@ -69,7 +69,7 @@ export default class ZinePublicationTransformer extends BaseTransformer<ZinePubl
     return {
       ...this.toObject(ctx),
       revision: this.resource.revision,
-      hasSnapshot: Boolean(this.resource.document),
+      hasSnapshot: this.resource.hasSnapshot(),
     }
   }
 

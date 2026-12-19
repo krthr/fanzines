@@ -782,7 +782,13 @@ test.group('Cloud drafts and shareable digital zines', (group) => {
       urlFor.post('zine_publications.store', { zine_id: created.data.id }).url,
       {
         headers: authorHeaders,
-        data: { expectedVersion: 1, expectedRevision: 2, title: 'Toggle Live Zine' },
+        multipart: {
+          expectedVersion: 1,
+          expectedRevision: 2,
+          title: 'Toggle Live Zine',
+          cover: { name: 'cover.png', mimeType: 'image/png', buffer: TINY_PNG_BYTES },
+          ogImage: { name: 'card.png', mimeType: 'image/png', buffer: TINY_PNG_BYTES },
+        },
       }
     )
     assert.equal(republished.status(), 200)

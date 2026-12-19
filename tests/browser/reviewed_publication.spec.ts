@@ -4,7 +4,9 @@ import limiter from '@adonisjs/limiter/services/main'
 import { openSavedDraft } from '#tests/helpers/cloud_editor'
 import { useFakeDisk } from '#tests/helpers/drive'
 import { readAsGuest } from '#tests/helpers/publication'
-import { setupPublishedZine } from '#tests/helpers/zine_fixtures'
+import { setupPublishedZine, sizedPngBytes } from '#tests/helpers/zine_fixtures'
+import { library, status } from '#tests/helpers/image_quota'
+import type { Data } from '../../.adonisjs/client/data.js'
 
 test.group('Reviewed publication', (group) => {
   group.each.setup(() => testUtils.db().truncate())
@@ -58,11 +60,40 @@ test.group('Reviewed publication', (group) => {
     await page.assertTextContains(warning, 'downloaded')
     await warning.getByRole('button', { name: 'Cancel', exact: true }).click()
     await page.assertInputValue(page.getByTestId('share-url-input'), link)
-    const reader = await readAsGuest(link)
-    assert.notInclude(JSON.stringify(reader.document), 'A new line just for me')
+    assert.equal(await status(fetch(new URL(new URL(link).pathname, page.url()))), 200)
   })
 
-  test('checks the server after a lost removal response before republishing at the same address', async ({
+  test('shows only the published image storage that unpublishing could free', async ({
+    assert,
+    browserContext,
+    visit,
+    route,
+  }) => {
+    useFakeDisk()
+    const owner = await library()
+    const file = await owner.uploadBytes(sizedPngBytes(2 * 1024 * 1024))
+    const { data: original } = (await file.json()) as { data: Data.ZineAsset }
+    const saved = await owner.save(original.sha256)
+    const {
+      data: { id },
+    } = (await saved.json()) as { data: Data.Zine }
+    assert.equal(await status(owner.publish(id)), 200)
+    assert.equal(await status(owner.save(undefined, id)), 200)
+    await browserContext.loginAs(owner.user)
+    const page = await visit(route('localized.zines.edit', { locale: 'en', id }))
+    await page.getByTestId('editor-share-btn').click()
+    await page.getByTestId('unpublish-zine-btn').click()
+    const warning = page.getByRole('dialog', { name: 'Unpublish version 1?', exact: true })
+    await page.assertVisible(warning)
+    await page.assertTextContains(warning, 'This could free 2MB of image storage.')
+    await warning.getByRole('button', { name: 'Cancel', exact: true }).click()
+    assert.equal(await status(owner.uploadBytes(sizedPngBytes(2 * 1024 * 1024))), 200)
+    await page.getByTestId('unpublish-zine-btn').click()
+    await page.assertVisible(warning)
+    assert.notInclude(await warning.innerText(), 'This could free')
+  })
+
+  test('checks the server after losing a committed removal response', async ({
     assert,
     browserContext,
     visit,
@@ -91,16 +122,61 @@ test.group('Reviewed publication', (group) => {
     await page.assertVisible(page.getByText('Fanzine unpublished', { exact: true }))
     const guest = await fetch(new URL(new URL(address).pathname, page.url()))
     assert.equal(guest.status, 404)
+    await page.assertVisible(page.getByRole('button', { name: 'Publish link', exact: true }))
+  })
+
+  test('republishing after reopening uses the same link and download preference', async ({
+    browserContext,
+    visit,
+    route,
+  }) => {
+    useFakeDisk()
+    const { author, zine } = await setupPublishedZine({ allowDownloadFanzine: true })
+    await browserContext.loginAs(author)
+    const path = route('localized.zines.edit', { locale: 'en', id: zine.id })
+    const first = await visit(path)
+    await first.getByTestId('editor-share-btn').click()
+    const address = await first.getByTestId('share-url-input').inputValue()
+    await first.getByTestId('unpublish-zine-btn').click()
+    await first.getByRole('button', { name: 'Confirm unpublish', exact: true }).click()
+    await first.assertVisible(first.getByText('Fanzine unpublished', { exact: true }))
+    const page = await visit(path)
+    await page.getByTestId('editor-share-btn').click()
     await page.getByRole('button', { name: 'Publish link', exact: true }).click()
     await page.getByRole('button', { name: 'Confirm publication', exact: true }).click()
-    await page.assertInputValue(link, address)
-    const reader = await readAsGuest(address)
-    assert.isTrue(reader.allowDownloadFanzine)
-    assert.isNotNull(reader.coverUrl)
+    await page.assertInputValue(page.getByTestId('share-url-input'), address)
+    const reader = await visit(new URL(address).pathname)
+    await reader.assertVisible(reader.getByTestId('reader-remix-btn'))
+  })
+
+  test('checking an undelivered removal leaves the link live and requires a new confirmation', async ({
+    assert,
+    browserContext,
+    visit,
+    route,
+  }) => {
+    useFakeDisk()
+    await browserContext.route('**/sw.js*', (request) => request.abort())
+    const { author, zine } = await setupPublishedZine()
+    await browserContext.loginAs(author)
+    const page = await visit(route('localized.zines.edit', { locale: 'en', id: zine.id }))
+    await page.getByTestId('editor-share-btn').click()
+    const link = await page.getByTestId('share-url-input').inputValue()
+    await page.getByTestId('unpublish-zine-btn').click()
+    const confirm = page.getByRole('button', { name: 'Confirm unpublish', exact: true })
+    await page.assertVisible(confirm)
+    await page.route('**/zines/*/publication', (request) => request.abort('connectionreset'), {
+      times: 2,
+    })
+    await confirm.click()
+    await page.getByRole('button', { name: 'Check link status', exact: true }).click()
+    await page.assertVisible(page.getByText('Could not unpublish this fanzine', { exact: true }))
+    await page.getByTestId('unpublish-zine-btn').click()
+    await page.assertVisible(confirm)
+    assert.equal(await status(fetch(new URL(new URL(link).pathname, page.url()))), 200)
   })
 
   test('a failed status check offers a read-only retry and catches a newer publication', async ({
-    assert,
     browserContext,
     visit,
     route,
@@ -141,8 +217,8 @@ test.group('Reviewed publication', (group) => {
       page.getByRole('button', { name: 'Review current version', exact: true })
     )
     await page.assertNotExists(page.getByText('Fanzine unpublished', { exact: true }))
-    const reader = await readAsGuest(link)
-    assert.equal(reader.title, 'Second edition')
+    const reader = await visit(new URL(link).pathname)
+    await reader.assertVisible(reader.getByRole('heading', { name: 'Second edition', exact: true }))
   })
 
   test('the creator can still withdraw a live link while a private save is failing', async ({

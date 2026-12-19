@@ -59,6 +59,7 @@ let preparation: AbortController | undefined
 let reviewAfterSave = false
 
 const isLive = computed(() => Boolean(cloudPublication.value?.isPubliclyReadable))
+const readerTitle = computed(() => titleInput.value.trim() || t('zines.untitled'))
 const isTakenDown = computed(() => Boolean(cloudPublication.value?.isTakenDown))
 const needsResolution = computed(() => failedSave.value?.asCopy || conflictInfo.value)
 const withdrawalMessage = computed(() => {
@@ -176,7 +177,7 @@ async function handlePublish() {
     const [cover, ogPng] = await Promise.all([
       renderCoverPreview(snapshot),
       renderOgCardPng(snapshot, {
-        title: titleInput.value.trim() || state.value.documentMeta?.title || t('zines.untitled'),
+        title: readerTitle.value,
         authorName: authorInput.value.trim() || null,
         badgeText: t('reader.ogBadge'),
       }),
@@ -221,6 +222,7 @@ async function handlePublish() {
 }
 
 async function readPublication(id: number, signal?: AbortSignal) {
+  // flow-allow frontend.md: use fetch to bypass caches and abort a closed review without canceling a pending status check.
   const response = await fetch(client.urlFor('zine_publications.show', { zine_id: id }), {
     headers: buildJsonHeaders(),
     cache: 'no-store',
@@ -323,6 +325,7 @@ async function handleUnpublish() {
   errorMessage.value = null
 
   try {
+    // flow-allow frontend.md: inspect raw HTTP status and body failures to reconcile an ambiguous DELETE before any retry.
     const response = await fetch(client.urlFor('zine_publications.destroy', { zine_id: id }), {
       method: 'DELETE',
       credentials: 'same-origin',
@@ -586,7 +589,7 @@ async function copyLink() {
     "
     :body="
       t(isLive ? 'zines.share.updateBody' : 'zines.share.publishBody', {
-        title: titleInput.trim() || t('zines.untitled'),
+        title: readerTitle,
       })
     "
     :cancel-label="t('zines.actions.cancel')"

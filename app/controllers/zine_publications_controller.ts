@@ -5,7 +5,6 @@ import db from '@adonisjs/lucid/services/db'
 import ZineConflictException from '#exceptions/zine_conflict_exception'
 import ImagePayload from '#fanzine/image_payload'
 import ClientConnection from '#http/client_connection'
-import Zine from '#models/zine'
 import ZineAsset from '#models/zine_asset'
 import ZinePolicy from '#policies/zine_policy'
 import ZinePublishingService from '#services/zine_publishing_service'
@@ -13,14 +12,19 @@ import ZinePublicationTransformer from '#transformers/zine_publication_transform
 import { publishZineValidator, unpublishZineValidator } from '#validators/zine_publication'
 import { ZineVisibility } from '#values/zine_visibility'
 
+@inject()
 export default class ZinePublicationsController {
+  constructor(private readonly publishing: ZinePublishingService) {}
+
   async show({ auth, bouncer, params, response, serialize }: HttpContext) {
     response.header('Cache-Control', 'private, no-store')
     const user = auth.getUserOrFail()
     // Review the publication, current draft and pending uploads at the same instant.
     return db.transaction(async (trx) => {
-      const zine = await Zine.query({ client: trx })
-        .where('userId', user.id)
+      const zine = await user
+        .useTransaction(trx)
+        .related('zines')
+        .query()
         .where('id', params.zine_id)
         .firstOrFail()
       await bouncer.with(ZinePolicy).authorize('publish', zine)
@@ -38,11 +42,7 @@ export default class ZinePublicationsController {
     })
   }
 
-  @inject()
-  async store(
-    { auth, bouncer, params, request, serialize }: HttpContext,
-    publishing: ZinePublishingService
-  ) {
+  async store({ auth, bouncer, params, request, serialize }: HttpContext) {
     const user = auth.getUserOrFail()
     const zine = await user.related('zines').query().where('id', params.zine_id).firstOrFail()
     await bouncer.with(ZinePolicy).authorize('publish', zine)
@@ -59,7 +59,7 @@ export default class ZinePublicationsController {
 
     await zine.load('publication', (query) => query.where('userId', user.id))
     const saved = zine.publication
-    const publication = await publishing.publish(zine, {
+    const publication = await this.publishing.publish(zine, {
       expectedRevision: payload.expectedRevision,
       title: payload.title !== undefined ? (payload.title ?? '') : (saved?.title ?? zine.title),
       description:
@@ -105,7 +105,7 @@ export default class ZinePublicationsController {
       .query()
       .where('userId', user.id)
       .firstOrFail()
-    await publication.unpublish(expectedRevision)
+    await this.publishing.unpublish(publication, expectedRevision)
     const posthog = await app.container.make('posthog')
     posthog?.capture({
       distinctId: String(user.id),

@@ -190,30 +190,71 @@ test.group('Zine publishing', (group) => {
     }
   })
 
-  test('unpublishing removes even the owner’s reader, images and previews', async ({ assert }) => {
+  test('unpublishing removes access to the {$self} for everyone')
+    .with(['reader', 'image', 'cover', 'card'] as const)
+    .run(async ({ assert }, resource) => {
+      useFakeDisk()
+      const owner = await library()
+      const { id, hash } = await owner.createImageDraft()
+      const first = await owner.publish(id, publicationForm('Last edition'))
+      const { data } = (await first.json()) as { data: Data.ZinePublication.Variants['forSharing'] }
+      const reader = await readAsGuest(data.sharePath)
+      const moderator = await library('moderator@example.com')
+      await moderator.user.assignRole(await Role.ensureAdmin())
+      assert.equal(await status(owner.unpublish(id, data.revision)), 200)
+
+      const path = {
+        reader: data.sharePath,
+        image: reader.assetUrls[hash],
+        cover: data.coverUrl!,
+        card: data.ogImageUrl!,
+      }[resource]
+      const url = new URL(path, origin)
+      assert.equal(await status(owner.readPage(url.pathname + url.search)), 404, path)
+      assert.equal(await status(moderator.readPage(url.pathname + url.search)), 404, path)
+      assert.equal(await status(fetch(url)), 404, path)
+    })
+
+  test('a removed snapshot cannot be moderated even from a previously opened list', async ({
+    assert,
+  }) => {
     useFakeDisk()
     const owner = await library()
-    const { id, hash } = await owner.createImageDraft()
-    const first = await owner.publish(id, publicationForm('Last edition'))
+    const { id } = await owner.createImageDraft()
+    const first = await owner.publish(id, publicationForm('Original'))
     const { data } = (await first.json()) as { data: Data.ZinePublication.Variants['forSharing'] }
-    const reader = await readAsGuest(data.sharePath)
     const moderator = await library('moderator@example.com')
     await moderator.user.assignRole(await Role.ensureAdmin())
     const moderation = urlFor('admin_zine_publications.index')
     const before = await moderator.readPage(moderation)
     assert.include(await before.text(), data.publicId)
     assert.equal(await status(owner.unpublish(id, data.revision)), 200)
-
-    for (const path of [data.sharePath, reader.assetUrls[hash], data.coverUrl!, data.ogImageUrl!]) {
-      const url = new URL(path, origin)
-      assert.equal(await status(owner.readPage(url.pathname + url.search)), 404, path)
-      assert.equal(await status(moderator.readPage(url.pathname + url.search)), 404, path)
-      assert.equal(await status(fetch(url)), 404, path)
-    }
     const after = await moderator.readPage(moderation)
     assert.notInclude(await after.text(), data.publicId)
-    assert.equal(await status(owner.readImage(id, hash)), 200)
+    const action = new FormData()
+    action.set('action', 'take_down')
+    const url = urlFor.post('zine_moderations.store', { id: data.id }).url
+    assert.equal(await status(moderator.request(url, 'POST', action)), 403)
+    assert.equal(
+      await status(owner.publish(id, publicationForm('New'), { revision: data.revision + 1 })),
+      200
+    )
   })
+
+  test('keeps the link disabled when republishing without a fresh {$self}')
+    .with(['cover', 'ogImage'])
+    .run(async ({ assert }, missing) => {
+      useFakeDisk()
+      const owner = await library()
+      const { id } = await owner.createImageDraft()
+      const first = await owner.publish(id, publicationForm('Original'))
+      const { data } = (await first.json()) as { data: Data.ZinePublication.Variants['forSharing'] }
+      assert.equal(await status(owner.unpublish(id, data.revision)), 200)
+      const form = publicationForm('Republished')
+      form.delete(missing)
+      assert.equal(await status(owner.publish(id, form, { revision: data.revision + 1 })), 422)
+      assert.equal(await status(owner.readPage(data.sharePath)), 404)
+    })
 
   test('republishing after removal reuses the address and preferences with new pages and previews', async ({
     assert,
@@ -231,17 +272,19 @@ test.group('Zine publishing', (group) => {
     }
     assert.equal(await status(owner.save(undefined, id)), 200)
     const removed = await owner.unpublish(id, original.revision)
-    const { data: privateCopy } = (await removed.json()) as {
+    const { data: removedPublication } = (await removed.json()) as {
       data: Data.ZinePublication.Variants['forSharing']
     }
-    assert.isFalse(privateCopy.hasSnapshot)
-    assert.isNull(privateCopy.coverUrl)
-    assert.isNull(privateCopy.ogImageUrl)
+    assert.isFalse(removedPublication.hasSnapshot)
+    assert.isNull(removedPublication.coverUrl)
+    assert.isNull(removedPublication.ogImageUrl)
     const blue = createSolidPngBytes(0, 0, 255)
     const previews = publicationForm('', blue)
     previews.delete('title')
     assert.equal(
-      await status(owner.publish(id, previews, { version: 2, revision: privateCopy.revision })),
+      await status(
+        owner.publish(id, previews, { version: 2, revision: removedPublication.revision })
+      ),
       200
     )
     const reader = await readAsGuest(original.sharePath)
@@ -252,10 +295,30 @@ test.group('Zine publishing', (group) => {
     assert.deepEqual(reader.document.assets, {})
     assert.notEqual(reader.coverUrl, original.coverUrl)
     assert.notEqual(reader.ogImageUrl, original.ogImageUrl)
-    for (const path of [reader.coverUrl!, reader.ogImageUrl]) {
-      const image = await fetch(new URL(path, origin))
-      assert.deepEqual(Buffer.from(await image.arrayBuffer()), blue)
-    }
+    const cover = await fetch(new URL(reader.coverUrl!, origin))
+    const card = await fetch(new URL(reader.ogImageUrl, origin))
+    assert.deepEqual(Buffer.from(await cover.arrayBuffer()), blue)
+    assert.deepEqual(Buffer.from(await card.arrayBuffer()), blue)
+  })
+
+  test('republishing lets the creator clear attribution and turn off downloads', async ({
+    assert,
+  }) => {
+    useFakeDisk()
+    const owner = await library()
+    const { id } = await owner.createImageDraft()
+    const form = publicationForm('Original')
+    form.set('authorName', 'Studio')
+    form.set('allowDownloadFanzine', 'true')
+    const first = await owner.publish(id, form)
+    const { data } = (await first.json()) as { data: Data.ZinePublication.Variants['forSharing'] }
+    assert.equal(await status(owner.unpublish(id, data.revision)), 200)
+    form.set('authorName', '')
+    form.set('allowDownloadFanzine', 'false')
+    assert.equal(await status(owner.publish(id, form, { revision: data.revision + 1 })), 200)
+    const reader = await readAsGuest(data.sharePath)
+    assert.isFalse(reader.allowDownloadFanzine)
+    assert.isNotOk(reader.authorName)
   })
 
   test('keeps the winning previews when concurrent requests race on {scenario}')

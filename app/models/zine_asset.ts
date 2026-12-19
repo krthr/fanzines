@@ -258,6 +258,28 @@ export default class ZineAsset extends ZineAssetSchema {
     return asset
   }
 
+  static async reserveReturningImages(zine: Zine, document: FanzineDocument, editor = 'legacy') {
+    if (!zine.publication?.document) return
+    // Undo reuses the saved asset URL, so these images have no new upload reservation.
+    const incoming = new Set(document.referencedAssetIds())
+    const returning = zine.publication.snapshotOnlyImages(zine).filter((hash) => incoming.has(hash))
+    if (!returning.length) return
+
+    await ZineAsset.writeTransaction(async (trx) => {
+      const assets = await ZineAsset.#filesFor(zine, trx)
+        .select('zine_assets.id')
+        .whereIn('zine_assets.sha256', returning)
+        .whereNull('zine_assets.released_at')
+      if (!assets.length) return
+      const now = DateTime.now().toSQL()
+      await trx
+        .table('zine_asset_reservations')
+        .multiInsert(assets.map(({ id }) => ({ asset_id: id, editor, created_at: now })))
+        .onConflict(['asset_id', 'editor'])
+        .merge(['created_at'])
+    })
+  }
+
   static async verifyDocument(
     user: User,
     document: FanzineDocument,

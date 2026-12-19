@@ -304,6 +304,7 @@ export default class ZinesController {
     let parsed = payload.document ?? FanzineDocument.parse(zine.document)
     if (payload.title !== undefined) parsed = parsed.withTitle(payload.title ?? '')
 
+    await ZineAsset.reserveReturningImages(zine, parsed, payload.uploadSession)
     const previousCoverKey = zine.coverKey
     let uploadedCover: ZineImage | null = null
     if (payload.cover?.tmpPath) {
