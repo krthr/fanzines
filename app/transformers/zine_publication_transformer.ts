@@ -62,6 +62,11 @@ export default class ZinePublicationTransformer extends BaseTransformer<ZinePubl
   }
 
   @inject()
+  forSharing(ctx: HttpContext) {
+    return { ...this.toObject(ctx), revision: this.resource.revision }
+  }
+
+  @inject()
   async forReader(ctx: HttpContext) {
     const { baseUrl, shareUrl, coverUrl, ogImageUrl } = this.#sharedUrls()
     const publicId = this.resource.publicId

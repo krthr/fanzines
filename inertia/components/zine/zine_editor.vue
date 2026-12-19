@@ -516,10 +516,18 @@ async function handleShareButton() {
     await prepareGuestSignInHandoff('publish', local.savedRevision)
     return
   }
-  if (!isCloudDraft.value) {
-    const saved = await saveToCloud({ mode: 'share', silent: true })
-    if (!saved) return
+  await nextTick()
+  // Managing an existing reader link must never trigger a private save.
+  if (isCloudDraft.value) {
+    isShareModalOpen.value = true
+    return
   }
+  if (hasPendingImages.value) {
+    toast.add({ color: 'warning', title: t('editor.file.errors.imagesLoading') })
+    return
+  }
+  const saved = await saveToCloud({ mode: 'share', silent: true })
+  if (!saved || disposed || visibleSaveStatus.value !== 'saved') return
   isShareModalOpen.value = true
 }
 

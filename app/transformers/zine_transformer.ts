@@ -91,6 +91,9 @@ export default class ZineTransformer extends BaseTransformer<Zine> {
     return {
       ...this.toObject(ctx),
       displayTitle: this.#displayTitle(ctx.i18n),
+      publication: this.resource.publication
+        ? ZinePublicationTransformer.transform(this.resource.publication).useVariant('forSharing')
+        : null,
       document: this.resource.document,
       assetUrls: this.#assetUrls('zine_draft_assets.show'),
       signedAssetUrls: this.signedAssetUrls,
@@ -106,7 +109,9 @@ export default class ZineTransformer extends BaseTransformer<Zine> {
         ? {
             document: this.resource.document,
             publication: this.resource.publication
-              ? ZinePublicationTransformer.transform(this.resource.publication)
+              ? ZinePublicationTransformer.transform(this.resource.publication).useVariant(
+                  'forSharing'
+                )
               : null,
           }
         : {}),

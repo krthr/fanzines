@@ -1,13 +1,13 @@
 import { inject } from '@adonisjs/core'
 import type { HttpContext } from '@adonisjs/core/http'
 import app from '@adonisjs/core/services/app'
+import ZineConflictException from '#exceptions/zine_conflict_exception'
 import ImagePayload from '#fanzine/image_payload'
 import ClientConnection from '#http/client_connection'
 import ZinePolicy from '#policies/zine_policy'
 import ZinePublishingService from '#services/zine_publishing_service'
 import ZinePublicationTransformer from '#transformers/zine_publication_transformer'
-import { publishZineValidator } from '#validators/zine_publication'
-import { ZinePublicationStatus } from '#values/zine_publication_status'
+import { publishZineValidator, unpublishZineValidator } from '#validators/zine_publication'
 import { ZineVisibility } from '#values/zine_visibility'
 
 export default class ZinePublicationsController {
@@ -21,12 +21,17 @@ export default class ZinePublicationsController {
     await bouncer.with(ZinePolicy).authorize('publish', zine)
 
     const payload = await request.validateUsing(publishZineValidator)
+    if (payload.expectedVersion !== zine.version) {
+      throw new ZineConflictException(zine.version, zine.updatedAt.toISO()!)
+    }
+
     const [cover, ogImage] = await Promise.all([
       payload.cover?.tmpPath ? ImagePayload.fromCoverFile(payload.cover.tmpPath) : undefined,
       payload.ogImage?.tmpPath ? ImagePayload.fromOgFile(payload.ogImage.tmpPath) : undefined,
     ])
 
     const publication = await publishing.publish(zine, {
+      expectedRevision: payload.expectedRevision,
       title: payload.title !== undefined ? (payload.title ?? '') : zine.title,
       description: payload.description ?? null,
       authorName: payload.authorName !== undefined ? payload.authorName : user.fullName,
@@ -50,7 +55,7 @@ export default class ZinePublicationsController {
       },
     })
 
-    return serialize(ZinePublicationTransformer.transform(publication))
+    return serialize(ZinePublicationTransformer.transform(publication).useVariant('forSharing'))
   }
 
   async destroy(ctx: HttpContext) {
@@ -59,24 +64,23 @@ export default class ZinePublicationsController {
     const zine = await user.related('zines').query().where('id', params.zine_id).firstOrFail()
     await bouncer.with(ZinePolicy).authorize('publish', zine)
 
-    const publication = await zine.related('publication').query().firstOrFail()
-    if (!publication.isTakenDown()) {
-      const wasPublished = publication.status !== ZinePublicationStatus.UNPUBLISHED
-      publication.status = ZinePublicationStatus.UNPUBLISHED
-      await publication.save()
-
-      if (wasPublished) {
-        const posthog = await app.container.make('posthog')
-        posthog?.capture({
-          distinctId: String(user.id),
-          event: 'zine_unpublished',
-          properties: { app: 'fanzines', surface: 'server' },
-        })
-      }
+    const { expectedRevision } = await ctx.request.validateUsing(unpublishZineValidator)
+    const publication = await zine
+      .related('publication')
+      .query()
+      .where('userId', user.id)
+      .firstOrFail()
+    if (await publication.unpublish(expectedRevision)) {
+      const posthog = await app.container.make('posthog')
+      posthog?.capture({
+        distinctId: String(user.id),
+        event: 'zine_unpublished',
+        properties: { app: 'fanzines', surface: 'server' },
+      })
     }
 
     if (new ClientConnection(ctx).expectsJson()) {
-      return serialize(ZinePublicationTransformer.transform(publication))
+      return serialize(ZinePublicationTransformer.transform(publication).useVariant('forSharing'))
     }
 
     session.flash('success', i18n.t('zines.flash.unpublished'))
