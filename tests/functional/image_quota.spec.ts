@@ -6,7 +6,7 @@ import { test, timeTravel } from '@japa/runner'
 import { urlFor } from '@adonisjs/core/services/url_builder'
 import testUtils from '@adonisjs/core/services/test_utils'
 import drive from '@adonisjs/drive/services/main'
-import { useFakeDisk } from '#tests/helpers/drive'
+import { uploadWithKey, useFakeDisk } from '#tests/helpers/drive'
 import limiter from '@adonisjs/limiter/services/main'
 import {
   FREE_MAX_ASSET_BYTES_PER_USER as limit,
@@ -89,31 +89,85 @@ test.group('Image quota recovery', (group) => {
     assert.deepEqual(Buffer.from(await response.arrayBuffer()), photo)
   })
 
-  test('a creation cannot borrow another upload session or claim an unrelated image', async ({
-    assert,
-  }) => {
+  test('rejects uploads with {invalid} before reserving space')
+    .with([
+      { invalid: 'no editor', editor: undefined, destination: undefined },
+      { invalid: 'a malformed editor', editor: 'invalid', destination: undefined },
+      { invalid: 'a malformed destination', editor: string.uuid(), destination: '1.2' },
+    ])
+    .run(async ({ assert }, { editor, destination }) => {
+      useFakeDisk()
+      const owner = await library()
+      const form = new FormData()
+      if (editor) form.set('uploadSession', editor)
+      if (destination) form.set('zineId', destination)
+      form.set('file', new Blob([TINY_PNG_BYTES], { type: 'image/png' }), 'photo.png')
+      const response = await owner.request(urlFor.post('zine_assets.store').url, 'POST', form)
+      assert.equal(response.status, 422)
+      const usage = await owner.quota()
+      assert.equal(usage.usedBytes.raw, 0)
+    })
+
+  test('an image on first save needs a creation attempt', async ({ assert }) => {
     useFakeDisk()
     const owner = await library()
-    const key = string.uuid()
-    const other = string.uuid()
-    const uploaded = await owner.upload('png', key)
-    const { data: image } = (await uploaded.json()) as { data: Data.ZineAsset }
-    for (const [editor, creation] of [
-      [other, other],
-      [key, other],
-      [other, key],
-    ]) {
+    const { hash } = await owner.createImageDraft()
+    const form = new FormData()
+    form.set('document', JSON.stringify(createSampleZineDocument({ assetSha256: hash })))
+    const response = await owner.request(urlFor.post('zines.store').url, 'POST', form)
+    assert.equal(response.status, 422)
+    const usage = await owner.quota()
+    assert.equal(usage.usedZines, 1)
+  })
+
+  test('unused foreign metadata cannot be silently dropped on save', async ({ assert }) => {
+    useFakeDisk()
+    const owner = await library()
+    const { hash } = await owner.createImageDraft()
+    const other = await library('other@example.com')
+    const doc = createSampleZineDocument({ assetSha256: hash })
+    doc.pages[0].elements.pop()
+    const form = new FormData()
+    form.set('document', JSON.stringify(doc))
+    form.set('uploadSession', string.uuid())
+    const response = await other.request(urlFor.post('zines.store').url, 'POST', form)
+    assert.equal(response.status, 422)
+    const usage = await other.quota()
+    assert.equal(usage.usedZines, 0)
+  })
+
+  test('a creation rejects {mismatch} without consuming an unrelated upload')
+    .with([
+      { mismatch: 'another attempt', editor: false, creation: false },
+      { mismatch: 'a mismatched creation key', editor: true, creation: false },
+      { mismatch: 'a mismatched upload session', editor: false, creation: true },
+    ])
+    .run(async ({ assert }, { editor, creation }) => {
+      useFakeDisk()
+      const owner = await library()
+      const key = string.uuid()
+      const other = string.uuid()
+      const uploaded = await owner.upload('png', key)
+      const { data: image } = (await uploaded.json()) as { data: Data.ZineAsset }
       assert.equal(
-        await status(owner.save(image.sha256, undefined, 1, editor, undefined, creation)),
+        await status(
+          owner.save(
+            image.sha256,
+            undefined,
+            1,
+            editor ? key : other,
+            undefined,
+            creation ? key : other
+          )
+        ),
         422
       )
-    }
-    const before = await owner.quota()
-    assert.equal(before.usedZines, 0)
-    assert.equal(before.pending?.raw, image.bytes.raw)
-    assert.equal(await status(owner.save(image.sha256, undefined, 1, key)), 200)
-    assert.equal(await status(owner.save(image.sha256, undefined, 1, other)), 422)
-  })
+      const before = await owner.quota()
+      assert.equal(before.usedZines, 0)
+      assert.equal(before.pending?.raw, image.bytes.raw)
+      assert.equal(await status(owner.save(image.sha256, undefined, 1, key)), 200)
+      assert.equal(await status(owner.save(image.sha256, undefined, 1, other)), 422)
+    })
 
   test('a duplicate cannot lose the only file of a newly saved fanzine', async ({ assert }) => {
     useFakeDisk()
@@ -125,6 +179,20 @@ test.group('Image quota recovery', (group) => {
     assert.equal(await status(owner.destroy(id)), 302)
     const after = await owner.quota()
     const copy = Number(Object.keys(after.projects)[0])
+    timeTravel('25h')
+    const prune = await ace.create(PruneZineAssets, ['--json'])
+    await prune.exec()
+    prune.assertSucceeded()
+    prune.assertLog(
+      JSON.stringify({
+        dryRun: false,
+        graceHours: 24,
+        orphanCount: 1,
+        deletedCount: 1,
+        reclaimedBytes: bytes,
+        failedCount: 0,
+      })
+    )
     const response = await owner.readImage(copy, hash)
     assert.deepEqual(Buffer.from(await response.arrayBuffer()), TINY_PNG_BYTES)
   })
@@ -133,12 +201,85 @@ test.group('Image quota recovery', (group) => {
     assert,
   }) => {
     using disk = drive.fake('fs')
-    const { owner, id, bytes, hash } = await setupImageDraft(disk)
-    assert.equal(await status(owner.publish(id)), 200)
+    const { owner, id, hash, bytes } = await setupImageDraft(disk)
+    const published = await owner.publish(id)
+    const {
+      data: { publicId },
+    } = (await published.json()) as { data: Data.ZinePublication.Variants['forSharing'] }
     assert.equal(await status(owner.upload('png', undefined, id)), 200)
     assert.equal(await status(owner.save(hash, id)), 200)
     const usage = await owner.quota()
     assert.equal(usage.usedBytes.raw, bytes)
+    assert.equal(usage.projects[id].reclaimable.raw, bytes)
+    const image = await fetch(
+      origin + urlFor('published_zine_assets.show', { publicId, sha256: hash })
+    )
+    assert.deepEqual(Buffer.from(await image.arrayBuffer()), TINY_PNG_BYTES)
+  })
+
+  test('an expired creation releases pending bytes and permits a fresh upload', async ({
+    assert,
+  }) => {
+    useFakeDisk()
+    const owner = await library()
+    const editor = string.uuid()
+    assert.equal(await status(owner.upload('png', editor)), 200)
+    timeTravel('25h')
+    const prune = await ace.create(PruneZineAssets, ['--json'])
+    await prune.exec()
+    prune.assertSucceeded()
+    const after = await owner.quota()
+    assert.equal(after.usedBytes.raw, 0)
+    assert.isNull(after.pending)
+    assert.equal(await status(owner.upload('png', editor)), 200)
+    const retry = await owner.quota()
+    assert.equal(retry.pending?.raw, TINY_PNG_BYTES.length)
+  })
+
+  test('a committed creation key cannot reserve a new image', async ({ assert }) => {
+    useFakeDisk()
+    const owner = await library()
+    const key = string.uuid()
+    assert.equal(await status(owner.save(undefined, undefined, 1, key)), 200)
+    assert.equal(await status(owner.upload('png', key)), 422)
+    const usage = await owner.quota()
+    assert.equal(usage.usedBytes.raw, 0)
+  })
+
+  test('a failed source read cannot create an empty duplicate', async ({ assert }) => {
+    using disk = drive.fake('fs')
+    const owner = await library()
+    const original = await setupOwnedImage(owner)
+    await disk.delete(original.storageKey)
+    assert.equal(await status(owner.duplicate(original.id)), 422)
+    const usage = await owner.quota()
+    assert.equal(usage.usedZines, 1)
+    assert.equal(usage.usedBytes.raw, original.bytes)
+  })
+
+  test('an interrupted duplicate removes its copied cover and preserves the source', async ({
+    assert,
+  }) => {
+    const fake = useFakeDisk()
+    const owner = await library()
+    const { id, hash, bytes } = await owner.createImageDraft()
+    const cover = new Blob([TINY_PNG_BYTES], { type: 'image/png' })
+    assert.equal(await status(owner.save(hash, id, 1, undefined, cover)), 200)
+    const disk = drive.use()
+    const copy = disk.copy.bind(disk)
+    let copiedCover = ''
+    disk.copy = async (from, to, ...options) => {
+      if (copiedCover) throw new Error('Simulated storage interruption')
+      copiedCover = to
+      return copy(from, to, ...options)
+    }
+    assert.equal(await status(owner.duplicate(id)), 500)
+    assert.isNotEmpty(copiedCover)
+    fake.assertMissing(copiedCover)
+    const usage = await owner.quota()
+    assert.equal(usage.usedZines, 1)
+    assert.equal(usage.usedBytes.raw, bytes)
+    assert.equal(await status(owner.readImage(id, hash)), 200)
   })
 
   test('a foreign upload destination cannot be used even with a valid editor session', async ({
@@ -173,15 +314,9 @@ test.group('Image quota recovery', (group) => {
     using disk = drive.fake('fs')
     const owner = await library()
     const { id, hash } = await owner.createImageDraft()
-    const store = drive.use()
-    const put = store.put.bind(store)
-    let key = ''
-    store.put = async (path, ...args) => {
-      key = path
-      return put(path, ...args)
-    }
-    const uploaded = await owner.upload('jpeg', undefined, id)
-    store.put = put
+    const { key, response: uploaded } = await uploadWithKey(() =>
+      owner.upload('jpeg', undefined, id)
+    )
     const { data: image } = (await uploaded.json()) as { data: Data.ZineAsset }
     await disk.delete(key)
     assert.equal(await status(owner.save(image.sha256, id)), 422)
@@ -189,6 +324,115 @@ test.group('Image quota recovery', (group) => {
     assert.equal(await status(owner.upload('jpeg', undefined, id)), 200)
     assert.equal(await status(owner.save(image.sha256, id)), 200)
     assert.equal(await status(owner.readImage(id, image.sha256)), 200)
+  })
+
+  test('a conflict copy at capacity cannot spend another editor’s pending space', async ({
+    assert,
+  }) => {
+    useFakeDisk()
+    const owner = await library()
+    const saved = await owner.save()
+    const { data: draft } = (await saved.json()) as { data: { id: number } }
+    const original = string.uuid()
+    const second = string.uuid()
+    const uploaded = await owner.upload('png', original, draft.id)
+    const { data: image } = (await uploaded.json()) as { data: Data.ZineAsset }
+    assert.equal(await status(owner.upload('png', second, draft.id)), 200)
+    await seedAssetsSummingToBytes(owner.user, limit - image.bytes.raw)
+
+    const copy = string.uuid()
+    const form = new FormData()
+    form.set('uploadSession', copy)
+    form.set('source[id]', String(draft.id))
+    form.set('source[editor]', original)
+    form.set('file', new Blob([TINY_PNG_BYTES], { type: 'image/png' }), 'photo.png')
+    const transfer = () => owner.request(urlFor.post('zine_assets.store').url, 'POST', form)
+    assert.equal(await status(transfer()), 422)
+
+    // Once the other tab drops the photo, only the copying editor still reserves it.
+    assert.equal(await status(owner.save(undefined, draft.id, 1, second)), 200)
+    const beforeRetry = await owner.quota()
+    assert.equal(beforeRetry.usedBytes.raw, limit)
+    assert.equal(await status(transfer()), 200)
+    assert.equal(await status(owner.save(image.sha256, undefined, 1, copy)), 200)
+    const afterRetry = await owner.quota()
+    assert.equal(afterRetry.usedBytes.raw, limit)
+    assert.equal(afterRetry.usedZines, 2)
+  })
+
+  test('a reservation that will survive deletion is excluded from reclaimable storage', async ({
+    assert,
+  }) => {
+    useFakeDisk()
+    const owner = await library()
+    const { id, bytes } = await owner.createImageDraft()
+    assert.equal(await status(owner.upload('png', string.uuid(), id)), 200)
+    const usage = await owner.quota()
+    assert.equal(usage.projects[id].reclaimable.raw, 0)
+    assert.equal(usage.usedBytes.raw, bytes)
+    await owner.destroy(id)
+    const after = await owner.quota()
+    assert.equal(after.pending?.raw, bytes)
+  })
+
+  test('retrying a legacy reservation after another tab removes the photo does not need extra space', async ({
+    assert,
+  }) => {
+    using disk = drive.fake('fs')
+    const { owner, id, hash, bytes } = await setupImageDraft(disk)
+    await seedAssetsSummingToBytes(owner.user, limit - bytes)
+    const key = string.uuid()
+    assert.equal(await status(owner.upload('png', key, id)), 200)
+    assert.equal(await status(owner.save(undefined, id)), 200)
+    assert.equal(await status(owner.upload('png', key, id)), 200)
+    assert.equal(await status(owner.save(hash, id, 2, key)), 200)
+    const usage = await owner.quota()
+    assert.equal(usage.usedBytes.raw, limit)
+    assert.equal(usage.projects[id].reclaimable.raw, bytes)
+  })
+
+  test('an expired legacy reservation releases its charge even when another fanzine owns a copy', async ({
+    assert,
+  }) => {
+    using disk = drive.fake('fs')
+    const { owner, id, bytes } = await setupImageDraft(disk)
+    const copy = await owner.createImageDraft()
+    await owner.upload('png', string.uuid(), id)
+    await owner.destroy(id)
+    const pending = await owner.quota()
+    assert.equal(pending.pending?.raw, bytes)
+    timeTravel('25h')
+    const prune = await ace.create(PruneZineAssets, ['--json'])
+    await prune.exec()
+    prune.assertSucceeded()
+    const final = await owner.quota()
+    assert.equal(final.usedBytes.raw, bytes)
+    assert.isNull(final.pending)
+    assert.equal(await status(owner.readImage(copy.id, copy.hash)), 200)
+  })
+
+  test('a lost legacy reader image cannot overwrite an intact private edit', async ({ assert }) => {
+    using disk = drive.fake('fs')
+    const { owner, id, hash, storageKey } = await setupImageDraft(disk)
+    assert.equal(await status(owner.publish(id)), 200)
+    const uploaded = await owner.upload('jpeg', undefined, id)
+    const { data: image } = (await uploaded.json()) as { data: Data.ZineAsset }
+    assert.equal(await status(owner.save(image.sha256, id)), 200)
+    await disk.delete(storageKey)
+    assert.equal(await status(owner.save(hash, id, 2)), 422)
+    assert.equal(await status(owner.readImage(id, image.sha256)), 200)
+  })
+
+  test('duplicating an image at capacity leaves only the readable original', async ({ assert }) => {
+    useFakeDisk()
+    const owner = await library()
+    const { id, hash, bytes } = await owner.createImageDraft()
+    await seedAssetsSummingToBytes(owner.user, limit - bytes)
+    assert.equal(await status(owner.duplicate(id)), 422)
+    const usage = await owner.quota()
+    assert.equal(usage.usedZines, 1)
+    assert.equal(usage.usedBytes.raw, limit)
+    assert.equal(await status(owner.readImage(id, hash)), 200)
   })
 
   test('undo can restore an old owned image after pruning while a sibling still uses the shared original', async ({
@@ -330,12 +574,12 @@ test.group('Image quota recovery', (group) => {
     assert.deepEqual(Buffer.from(await image.arrayBuffer()), TINY_PNG_BYTES)
   })
 
-  test('a dry run excludes live reservations even with zero file grace', async () => {
+  test('a dry run excludes live reservations even with zero file grace', async ({ assert }) => {
     useFakeDisk()
     const owner = await library()
     const { id } = await owner.createImageDraft()
-    await owner.upload('png', string.uuid(), id)
-    await owner.destroy(id)
+    assert.equal(await status(owner.upload('png', string.uuid(), id)), 200)
+    assert.equal(await status(owner.destroy(id)), 302)
     timeTravel(new Date(Date.now() + 60_000))
     const preview = await ace.create(PruneZineAssets, ['--grace-hours=0', '--dry-run', '--json'])
     await preview.exec()

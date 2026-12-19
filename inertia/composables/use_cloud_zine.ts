@@ -61,6 +61,7 @@ export type ConsumedHandoff =
   | { kind: 'cloud'; intent: EditorIntent }
 
 type ActiveHandoff = {
+  original: string
   key: string
   guestRevision?: number
   userId: number
@@ -68,6 +69,7 @@ type ActiveHandoff = {
 
 type SaveResult = Data.Zine.Variants['forSaveResult']
 type Creation = {
+  source?: { id: number; editor: string }
   key: string
   userId: number
   submitted?: string
@@ -183,7 +185,7 @@ class CloudRequestError extends Error {
       body?.canUpgrade === true,
       response.status,
       resource,
-      body?.code === 'E_INVALID_ZINE_PAYLOAD' && resource === 'drafts'
+      body?.reason === 'missingImage'
     )
   }
 }
@@ -208,6 +210,10 @@ async function postLocalAsset(
   form.append('file', new Blob([rawBytes]), 'image.png')
   form.append('uploadSession', activeUploadSession)
   if (zineId !== null) form.append('zineId', String(zineId))
+  if (zineId === null && creation?.source) {
+    form.append('source[id]', String(creation.source.id))
+    form.append('source[editor]', creation.source.editor)
+  }
 
   // flow-allow frontend.md: parallel binary uploads share the save's abort signal and return canonical image metadata.
   const response = await fetch(client.urlFor('zine_assets.store'), {
@@ -596,7 +602,11 @@ export function useCloudZine() {
         if (creatingNew && (!creation || creation.attached)) {
           // flow-allow cryptography.md: browser UUIDs must be available before the first network request.
           const key = (targetZineId === null && savingHandoff?.key) || crypto.randomUUID()
-          creation = { key, userId: savingHandoff?.userId ?? ownerId, attached: false }
+          const source =
+            targetZineId && uploadSession && conflictInfo.value
+              ? { id: targetZineId, editor: uploadSession }
+              : undefined
+          creation = { key, userId: savingHandoff?.userId ?? ownerId, attached: false, source }
           // The source's verified hashes cannot authorize files in a new destination.
           uploadSession = key
           syncedSrcToAsset.clear()
@@ -613,19 +623,18 @@ export function useCloudZine() {
         const committed = attempt ? await lookupCreation(attempt, signal) : null
         if (contextVersion !== cloudContextVersion) return false
         signal?.throwIfAborted()
-        const priorContent = attempt?.submitted
+        // On a Google reload the validated sign-in snapshot is the only known
+        // base. Never send new uploads under an already committed creation key.
+        const priorContent = attempt?.submitted ?? savingHandoff?.original
         // New images belong in the version-checked follow-up, never in a stale retry.
-        const deferUploads =
-          committed && priorContent && collectPendingAssetSrcs(snapshot).length > 0
+        const deferUploads = committed && collectPendingAssetSrcs(snapshot).length > 0
         const doc = deferUploads
           ? null
           : await buildCloudDocumentPayload(snapshot, contextVersion, attempt?.userId ?? ownerId)
         if (contextVersion !== cloudContextVersion) return false
 
         let result = committed
-        // On a Google reload we have no in-memory upload map. Replay the keyed
-        // request to claim the restored snapshot's image reservations.
-        if (!result || !priorContent) {
+        if (!result) {
           if (!doc) return false
           const preview = needsCover ? await renderCoverPreview(snapshot) : null
           if (contextVersion !== cloudContextVersion) return false
@@ -958,9 +967,8 @@ export function useCloudZine() {
     const restoreFailed = pending.status === 'failed'
 
     try {
-      const hydrated = await hydrateUnpackedFanzineInBrowser(
-        await unpackFanzineArchive(pending.bytes)
-      )
+      const unpacked = await unpackFanzineArchive(pending.bytes)
+      const hydrated = await hydrateUnpackedFanzineInBrowser(unpacked)
       if (contextVersion !== cloudContextVersion) return null
 
       if (returning && options.userId) {
@@ -983,6 +991,7 @@ export function useCloudZine() {
       }
 
       savingHandoff = {
+        original: savedContent(unpacked.document),
         key: pending.key,
         userId: options.userId,
         guestRevision: pending.guestRevision,

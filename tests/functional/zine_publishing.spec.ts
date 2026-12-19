@@ -5,7 +5,7 @@ import type { Data } from '../../.adonisjs/client/data.js'
 import testUtils from '@adonisjs/core/services/test_utils'
 import drive from '@adonisjs/drive/services/main'
 import limiter from '@adonisjs/limiter/services/main'
-import { useFakeDisk } from '#tests/helpers/drive'
+import { uploadWithKey, useFakeDisk } from '#tests/helpers/drive'
 import { extractSessionCookies } from '#tests/helpers/posthog_support'
 import { library, status } from '#tests/helpers/image_quota'
 import { createSolidPngBytes, sizedPng, TINY_PNG_BYTES } from '#tests/helpers/zine_fixtures'
@@ -230,15 +230,9 @@ test.group('Zine publishing', (group) => {
     const publishedUsage = await owner.quota()
     assert.equal(publishedUsage.usedBytes.raw, original.length)
 
-    const store = drive.use()
-    const put = store.put.bind(store)
-    let key = ''
-    store.put = async (path, ...args) => {
-      key = path
-      return put(path, ...args)
-    }
-    const next = await owner.uploadBytes(replacement, 'dot.png', 'image/png', undefined, id)
-    store.put = put
+    const { key, response: next } = await uploadWithKey(() =>
+      owner.uploadBytes(replacement, 'dot.png', 'image/png', undefined, id)
+    )
     const { data: newer } = (await next.json()) as { data: Data.ZineAsset }
     assert.equal(await status(owner.save(newer.sha256, id)), 200)
     const privateUsage = await owner.quota()

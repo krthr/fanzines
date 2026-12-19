@@ -284,7 +284,9 @@ test.group('Zine handoff idempotency', (group) => {
     assert.isFalse(retriedZine.created)
     await dbAssert.assertCount('zines', 1)
 
+    assert.equal(await status(owner.destroy(firstZine.id)), 302)
     const afterRetry = await owner.quota()
+    assert.equal(afterRetry.usedBytes.raw, 0)
     assert.isNull(afterRetry.pending)
     assert.lengthOf(
       analytics.events.filter((event) => event.event === 'zine_cloud_created'),

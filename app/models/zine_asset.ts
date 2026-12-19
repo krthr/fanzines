@@ -12,6 +12,7 @@ import ZinePublication from '#models/zine_publication'
 import ZineImage from '#fanzine/zine_image'
 import FanzineDocument from '#fanzine/fanzine_document'
 import InvalidZinePayloadException from '#exceptions/invalid_zine_payload_exception'
+import type { ImageUpload } from '#validators/zine_asset'
 import type ImagePayload from '#fanzine/image_payload'
 import ZineQuotaExceededException from '#exceptions/zine_quota_exceeded_exception'
 
@@ -25,39 +26,57 @@ const PROJECT_IMAGES = `
 `
 
 const SHARED_IMAGES = `
-  SELECT p.* FROM projects p JOIN zines z ON z.id = p.zine_id
-  WHERE z.owned_images_at IS NULL AND NOT EXISTS (
+  SELECT p.* FROM projects p
+  WHERE NOT EXISTS (
     SELECT 1 FROM zine_asset_files f
-    WHERE f.user_id = z.user_id AND f.zine_id = p.zine_id AND f.sha256 = p.sha256
+    WHERE f.user_id = (SELECT id FROM owner) AND f.zine_id = p.zine_id
+      AND f.sha256 = p.sha256 AND f.is_referenced IS NOT NULL
   )
 `
 
-// Each file contributes once, whether committed, reserved by several editors, or both.
-// Only legacy references without a file share an account original during transition.
-const IMAGE_USAGE = `
-  projects AS MATERIALIZED (${PROJECT_IMAGES}),
-  shared AS (${SHARED_IMAGES}),
+// A reservation protects the file after the last placement disappears. Sum
+// each physical file once, regardless of how many editors have reserved it.
+const CHARGES = `
   originals AS (
-    SELECT s.zine_id, a.bytes,
-      COUNT(s.zine_id) OVER (PARTITION BY a.id)
-        + EXISTS (SELECT 1 FROM zine_asset_reservations r WHERE r.asset_id = a.id) AS projects,
-      ROW_NUMBER() OVER (PARTITION BY a.id) AS position
-    FROM zine_assets a LEFT JOIN shared s ON s.sha256 = a.sha256
-    WHERE a.user_id = (SELECT id FROM owner) AND a.storage_key IS NOT NULL AND a.released_at IS NULL
-  ), usage AS (
-    SELECT zine_id, bytes, projects, position FROM originals
-    UNION ALL
-    SELECT p.zine_id, a.bytes, 1, 1
+    SELECT a.id, a.sha256, a.bytes, a.released_at,
+      EXISTS (SELECT 1 FROM zine_asset_reservations r WHERE r.asset_id = a.id)
+      OR EXISTS (
+        SELECT 1 FROM zine_asset_files f
+        JOIN zine_asset_file_reservations r ON r.file_id = f.id
+        WHERE f.user_id = a.user_id AND f.sha256 = a.sha256 AND f.is_referenced IS NULL
+      ) AS reserved
+    FROM zine_assets a WHERE a.user_id = (SELECT id FROM owner) AND a.storage_key IS NOT NULL
+  ), shared_charges AS (
+    SELECT * FROM originals WHERE released_at IS NULL OR reserved
+  ), files AS (
+    SELECT CASE WHEN f.is_referenced THEN f.zine_id END AS zine_id, a.bytes,
+      EXISTS (SELECT 1 FROM zine_asset_file_reservations r WHERE r.file_id = f.id) AS reserved
     FROM zine_asset_files f
     JOIN zine_assets a ON a.user_id = f.user_id AND a.sha256 = f.sha256
-    LEFT JOIN projects p ON p.zine_id = f.zine_id AND p.sha256 = f.sha256
-    WHERE f.user_id = (SELECT id FROM owner) AND (p.zine_id IS NOT NULL OR EXISTS (
-      SELECT 1 FROM zine_asset_file_reservations r WHERE r.file_id = f.id
-    ))
+    WHERE f.user_id = (SELECT id FROM owner) AND f.is_referenced IS NOT NULL
+  ), file_charges AS (
+    SELECT * FROM files WHERE zine_id IS NOT NULL OR reserved
   )
 `
 
-const TOTAL_BYTES = `${IMAGE_USAGE} SELECT COALESCE(SUM(bytes), 0) AS total FROM usage WHERE position = 1`
+// Only the library breakdown needs to read legacy document references.
+const IMAGE_USAGE = `
+  ${CHARGES},
+  projects AS MATERIALIZED (${PROJECT_IMAGES}),
+  shared AS (${SHARED_IMAGES}),
+  usage AS (
+    SELECT s.zine_id, a.bytes, COUNT(s.zine_id) OVER (PARTITION BY a.id) + a.reserved AS projects,
+      ROW_NUMBER() OVER (PARTITION BY a.id) AS position
+    FROM shared_charges a LEFT JOIN shared s ON s.sha256 = a.sha256
+    UNION ALL
+    SELECT zine_id, bytes, (zine_id IS NOT NULL) + reserved, 1 FROM file_charges
+  )
+`
+
+const TOTAL_BYTES = `${CHARGES}
+  SELECT COALESCE(SUM(bytes), 0) AS total FROM (
+    SELECT bytes FROM shared_charges UNION ALL SELECT bytes FROM file_charges
+  )`
 
 // Global maintenance. Each file has its own grace period and reservations.
 const AGED_FILES = `
@@ -70,6 +89,13 @@ const UNUSED_FILES = `
   JOIN zine_assets a ON a.user_id = f.user_id AND a.sha256 = f.sha256
   LEFT JOIN referenced r ON r.user_id = f.user_id AND r.zine_id = f.zine_id AND r.sha256 = f.sha256
   WHERE r.zine_id IS NULL
+    AND (f.is_referenced IS NOT NULL OR (
+      (a.released_at IS NULL OR a.released_at < :cutoff)
+      AND NOT EXISTS (
+        SELECT 1 FROM zine_asset_reservations
+        WHERE asset_id = a.id AND created_at >= :reservationCutoff
+      )
+    ))
     AND NOT EXISTS (
       SELECT 1 FROM zine_asset_file_reservations
       WHERE file_id = f.id AND created_at >= :reservationCutoff
@@ -118,6 +144,10 @@ export default class ZineAsset extends ZineAssetSchema {
           .on('f.zine_id', 'z.id')
           .on('f.user_id', 'zine_assets.user_id')
           .on('f.sha256', 'zine_assets.sha256')
+          // A staged migration file only becomes readable when both versions switch.
+          .on(function () {
+            this.onNotNull('z.owned_images_at').orOnNotNull('f.is_referenced')
+          })
       })
       .where('z.id', zineId)
       .where('zine_assets.user_id', source.userId)
@@ -143,15 +173,31 @@ export default class ZineAsset extends ZineAssetSchema {
     const hashes = FanzineDocument.parse(zine.document).referencedAssetIds()
     if (!hashes.length) return []
     const assets = await ZineAsset.#filesFor(zine).whereIn('zine_assets.sha256', [...hashes])
-    if (assets.length !== hashes.length) throw new InvalidZinePayloadException(missingImageMessage)
-    return Promise.all(
-      assets.map(async ({ storageKey, sha256 }) => {
-        if (!storageKey || !(await drive.use().exists(storageKey))) {
-          throw new InvalidZinePayloadException(missingImageMessage)
-        }
-        return { storageKey, sha256 }
-      })
-    )
+    if (assets.length !== hashes.length)
+      throw new InvalidZinePayloadException(missingImageMessage, 'missingImage')
+    await ZineAsset.#checkOriginals(assets, missingImageMessage)
+    return assets.map((asset) => ({ storageKey: asset.storageKey!, sha256: asset.sha256 }))
+  }
+
+  static async attachCopies(
+    copy: Zine,
+    files: { sha256: string; image: ZineImage }[],
+    client: TransactionClientContract
+  ) {
+    // SQLite limits a compound SELECT (used by Knex for multi-row inserts) to 500 terms.
+    const now = DateTime.now().toSQL()
+    for (let offset = 0; offset < files.length; offset += 500) {
+      await client.table('zine_asset_files').multiInsert(
+        files.slice(offset, offset + 500).map(({ sha256, image }) => ({
+          user_id: copy.userId,
+          zine_id: copy.id,
+          sha256,
+          storage_key: image.key,
+          created_at: now,
+          is_referenced: true,
+        }))
+      )
+    }
   }
 
   static async signedUrlsFor(source: Zine | ZinePublication) {
@@ -187,15 +233,32 @@ export default class ZineAsset extends ZineAssetSchema {
   }
 
   static async startFileGracePeriod(zine: Zine, removed: string[], trx: TransactionClientContract) {
-    if (!removed.length) return
-    // Restart this file's undo window on every removal. A sibling may keep the
-    // account original charged, and pruning rechecks both versions before deletion.
-    await trx
-      .from('zine_asset_files')
-      .where('user_id', zine.userId)
-      .where('zine_id', zine.id)
-      .whereIn('sha256', removed)
-      .update({ updated_at: DateTime.now().toSQL() })
+    if (!removed.length) return []
+    // A snapshot can retain a removed draft image and vice versa. Check only
+    // this destination while the write lock protects both versions.
+    const owned: { sha256: string; is_referenced: number | null }[] = await trx.rawQuery(
+      `UPDATE zine_asset_files
+       SET updated_at = :now,
+           is_referenced = CASE WHEN is_referenced IS NULL THEN NULL ELSE sha256 IN (
+             SELECT image.key FROM zines z, json_each(z.document,'$.assets') image
+             WHERE z.user_id = :userId AND z.id = :id
+             UNION ALL
+             SELECT image.key FROM zine_publications p, json_each(p.document,'$.assets') image
+             WHERE p.user_id = :userId AND p.zine_id = :id
+           ) END
+       WHERE user_id = :userId AND zine_id = :id AND sha256 IN (SELECT value FROM json_each(:removed))
+       RETURNING sha256, is_referenced`,
+      {
+        userId: zine.userId,
+        id: zine.id,
+        now: DateTime.now().toSQL()!,
+        removed: JSON.stringify(removed),
+      }
+    )
+    const independent = new Set(
+      owned.filter((file) => file.is_referenced !== null).map((file) => file.sha256)
+    )
+    return removed.filter((hash) => !independent.has(hash))
   }
 
   static async releaseUnused(userId: number, removed: string[], trx: TransactionClientContract) {
@@ -206,9 +269,6 @@ export default class ZineAsset extends ZineAssetSchema {
       .where('userId', userId)
       .whereNotNull('storageKey')
       .whereIn('sha256', removed)
-      .whereNotExists((query) =>
-        query.from('zine_asset_reservations').whereColumn('asset_id', 'zine_assets.id')
-      )
       .whereRaw(
         `sha256 NOT IN (
         WITH owner(id) AS (SELECT ?), projects AS (${PROJECT_IMAGES}), shared AS (${SHARED_IMAGES})
@@ -248,23 +308,10 @@ export default class ZineAsset extends ZineAssetSchema {
     }
   }
 
-  static async #legacyReferences(zine: Zine, client: TransactionClientContract) {
-    if (zine.ownedImagesAt) return []
-    const publication = await ZinePublication.query({ client })
-      .where('userId', zine.userId)
-      .where('zineId', zine.id)
-      .first()
-    return [
-      ...FanzineDocument.storedAssetIds(zine.document),
-      ...(publication ? FanzineDocument.storedAssetIds(publication.document) : []),
-    ]
-  }
-
   static async reserveUpload(
     user: User,
     image: ImagePayload,
-    editor: string,
-    zineId: number | undefined,
+    { uploadSession: editor, zineId, source }: ImageUpload,
     message: string,
     client: TransactionClientContract,
     uploaded?: ZineImage
@@ -287,9 +334,10 @@ export default class ZineAsset extends ZineAssetSchema {
         .where('userId', user.id)
         .where('sha256', sha256)
         .firstOrFail()
-      return { asset, created: false, key: file.storage_key as string }
+      return { asset, created: false, key: null, replay: zine }
     }
-    const legacy = !file && zine ? await ZineAsset.#legacyReferences(zine, client) : []
+    const staged = file?.is_referenced === null && !zine?.ownedImagesAt
+    const legacy = (!file || staged) && zine ? await zine.legacyImageReferences(editor, client) : []
     if (zine && legacy.includes(sha256)) {
       const original = await ZineAsset.query({ client })
         .where('userId', user.id)
@@ -309,10 +357,11 @@ export default class ZineAsset extends ZineAssetSchema {
         return { asset: original, created: false, key: original.storageKey }
       }
     }
+    if (staged) throw new InvalidZinePayloadException()
     const before = await ZineAsset.totalBytesForUser(user.id, client)
     if (!file && !uploaded) {
       const limits = await user.limits(client)
-      if (before + image.byteLength() > limits.maxAssetBytes) {
+      if (!source && before + image.byteLength() > limits.maxAssetBytes) {
         throw new ZineQuotaExceededException(message, !limits.isPro, 'images')
       }
       return null
@@ -331,13 +380,18 @@ export default class ZineAsset extends ZineAssetSchema {
       { client }
     )
     const now = DateTime.now().toSQL()
-    let fileId: number = file?.id
-    const key: string = file?.storage_key ?? uploaded!.key
-    if (!file) {
+    let fileId: number
+    let key: string
+    if (file) {
+      fileId = file.id
+      key = file.storage_key
+    } else {
+      key = uploaded!.key
       const [id] = await client.table('zine_asset_files').insert({
         user_id: user.id,
         zine_id: zine?.id ?? null,
         creation_key: zine ? null : editor,
+        is_referenced: false,
         sha256,
         storage_key: key,
         created_at: now,
@@ -349,6 +403,23 @@ export default class ZineAsset extends ZineAssetSchema {
       .insert({ file_id: fileId, editor, created_at: now })
       .onConflict(['file_id', 'editor'])
       .merge(['created_at'])
+    if (source && !zine) {
+      // A conflict copy replaces this editor's pending charge, never a saved
+      // placement, another tab's reservation or the source file itself.
+      await client
+        .from('zine_asset_file_reservations')
+        .where('editor', source.editor)
+        .whereIn(
+          'file_id',
+          client
+            .from('zine_asset_files')
+            .select('id')
+            .where('user_id', user.id)
+            .where('zine_id', source.id)
+            .where('sha256', sha256)
+        )
+        .delete()
+    }
     await ZineAsset.checkSpace(user, before, message, client)
     return { asset, created: !file, key }
   }
@@ -359,24 +430,56 @@ export default class ZineAsset extends ZineAssetSchema {
     userId: number,
     document: FanzineDocument,
     missingImageMessage: string,
-    creationKey?: string,
+    editor?: string,
     previous?: Zine
   ) {
     const hashes = document
       .referencedAssetIds()
       .filter((hash) => !Object.hasOwn(previous?.document.assets ?? {}, hash))
     if (!hashes.length) return
-    const query = db.from('zine_asset_files').where('user_id', userId).whereIn('sha256', hashes)
-    if (previous) query.where('zine_id', previous.id)
-    else if (creationKey) query.where('creation_key', creationKey)
-    else throw new InvalidZinePayloadException(missingImageMessage)
-    const files = await query.select('storage_key')
-    await Promise.all(
-      files.map(async ({ storage_key }) => {
-        if (!(await drive.use().exists(storage_key)))
-          throw new InvalidZinePayloadException(missingImageMessage)
-      })
-    )
+    if (previous) {
+      const assets = await ZineAsset.#authorizedFiles(previous, hashes, editor)
+      await ZineAsset.#checkOriginals(assets, missingImageMessage)
+      return
+    }
+    const files = await db
+      .from('zine_asset_files')
+      .where('user_id', userId)
+      .where('creation_key', editor!)
+      .whereIn('sha256', hashes)
+      .select('storage_key as storageKey')
+    await ZineAsset.#checkOriginals(files, missingImageMessage)
+  }
+
+  static async #checkOriginals(files: { storageKey: string | null }[], message: string) {
+    // Limit simultaneous Drive requests even for a document with hundreds of images.
+    for (let offset = 0; offset < files.length; offset += 8) {
+      await Promise.all(
+        files.slice(offset, offset + 8).map(async ({ storageKey }) => {
+          if (!storageKey || !(await drive.use().exists(storageKey)))
+            throw new InvalidZinePayloadException(message, 'missingImage')
+        })
+      )
+    }
+  }
+
+  static async #authorizedFiles(
+    zine: Zine,
+    hashes: string[],
+    editor?: string,
+    client?: TransactionClientContract
+  ) {
+    if (!hashes.length) return []
+    const legacy = await zine.legacyImageReferences(editor, client)
+    return ZineAsset.#filesFor(zine, client)
+      .select(
+        'zine_assets.bytes',
+        'zine_assets.natural_width',
+        'zine_assets.natural_height',
+        'f.is_referenced'
+      )
+      .whereIn('zine_assets.sha256', hashes)
+      .where((scope) => scope.whereNotNull('f.id').orWhereIn('zine_assets.sha256', legacy))
   }
 
   static async verifyDocument(
@@ -394,37 +497,32 @@ export default class ZineAsset extends ZineAssetSchema {
         .where('creation_key', editor)
         .update({ zine_id: zine.id, creation_key: null })
     }
-    const previous = await ZineAsset.#legacyReferences(zine, client)
-    const legacyEditor = `${zine.id}:${editor}`
-    const assets = hashes.length
-      ? await ZineAsset.#filesFor(zine, client)
-          .select('zine_assets.bytes', 'zine_assets.natural_width', 'zine_assets.natural_height')
-          .whereIn('zine_assets.sha256', hashes)
-          .where((scope) =>
-            scope
-              .whereNotNull('f.id')
-              .orWhereIn('zine_assets.sha256', previous)
-              .orWhereExists((reservation) =>
-                reservation
-                  .from('zine_asset_reservations')
-                  .whereColumn('asset_id', 'zine_assets.id')
-                  .where('editor', legacyEditor)
-              )
-          )
-      : []
+    const assets = await ZineAsset.#authorizedFiles(zine, hashes, editor, client)
     const verified = document.withVerifiedAssets(assets, missingImageMessage)
+    if (hashes.length) {
+      await client
+        .from('zine_asset_files')
+        .where('user_id', zine.userId)
+        .where('zine_id', zine.id)
+        .whereIn('sha256', hashes)
+        .where('is_referenced', false)
+        .update({ is_referenced: true })
+    }
+    const legacy = assets
+      .filter((asset) => asset.$extras.is_referenced === null)
+      .map((asset) => asset.sha256)
+    if (legacy.length) {
+      await ZineAsset.query({ client })
+        .where('userId', zine.userId)
+        .whereIn('sha256', legacy)
+        .whereNotNull('releasedAt')
+        .update({ releasedAt: null })
+    }
     if (editor && !zine.ownedImagesAt) {
       await client
         .from('zine_asset_reservations')
-        .where('editor', legacyEditor)
-        .whereIn(
-          'asset_id',
-          client
-            .from('zine_assets')
-            .select('id')
-            .where('user_id', zine.userId)
-            .whereIn('sha256', hashes)
-        )
+        .where('editor', `${zine.id}:${editor}`)
+        .whereIn('asset_id', client.from('zine_assets').select('id').where('user_id', zine.userId))
         .delete()
     }
     if (editor) {

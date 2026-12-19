@@ -4,6 +4,8 @@ import { usePage } from '@inertiajs/vue3'
 import { useRouter } from '@adonisjs/inertia/vue'
 import { client } from '~/client'
 import type { Data } from '@generated/data'
+import LocalizedLink from '~/components/localized_link.vue'
+import { useFanzineFile } from '~/composables/use_fanzine_file'
 import Icon from '~/components/ui/icon.vue'
 import Modal from '~/components/ui/modal.vue'
 import ReplaceConfirmModal from '~/components/zine/replace_confirm_modal.vue'
@@ -35,6 +37,8 @@ const {
   setPublication,
 } = useCloudZine()
 const { t } = useI18n()
+const { exportFanzine, isExportingFile } = useFanzineFile()
+const storageFailure = ref(false)
 const router = useRouter()
 const { localizedZineEditVisit } = useLocalizedRoute()
 const toast = useZineToast()
@@ -63,6 +67,7 @@ watch(open, (isOpen) => {
   if (!isOpen) return
   staleReview.value = false
   trackZineEvent('zine_share_opened', { published: isLive.value })
+  storageFailure.value = false
   errorMessage.value = null
   copied.value = false
   titleInput.value = cloudPublication.value?.title || state.value.documentMeta?.title || ''
@@ -80,6 +85,7 @@ function reviewCurrentVersion() {
 async function preparePublication() {
   const id = cloudZineId.value
   if (!id || needsResolution.value || isPublishing.value || isUnpublishing.value) return
+  storageFailure.value = false
   errorMessage.value = null
   if (hasPendingImages.value) {
     errorMessage.value = t('editor.file.errors.imagesLoading')
@@ -91,7 +97,14 @@ async function preparePublication() {
     if (!reviewAfterSave) return
     reviewAfterSave = false
     if (!saved) {
-      errorMessage.value = t('zines.errors.saveFailed')
+      storageFailure.value = Boolean(
+        failedSave.value?.imageFailure || failedSave.value?.quota === 'images'
+      )
+      errorMessage.value = t(
+        failedSave.value?.quota === 'images'
+          ? 'zines.recovery.imageLimit'
+          : 'zines.errors.saveFailed'
+      )
       return
     }
   }
@@ -120,7 +133,18 @@ async function applyPublicationResponse(response: Response, id: number, failureK
     return
   }
   if (!response.ok) {
-    const error = (await response.json().catch(() => null)) as { code?: string } | null
+    const error = (await response.json().catch(() => null)) as {
+      code?: string
+      reason?: string
+      quota?: string
+    } | null
+    storageFailure.value = error?.reason === 'missingImage' || error?.quota === 'images'
+    if (storageFailure.value) {
+      errorMessage.value = t(
+        error?.quota === 'images' ? 'zines.recovery.imageLimit' : 'zines.share.missingImage'
+      )
+      return
+    }
     errorMessage.value = t(
       error?.code === 'E_ZINE_TAKEN_DOWN' ? 'zines.share.takenDownBody' : failureKey
     )
@@ -136,6 +160,7 @@ async function handlePublish() {
   if (!review.value || isPublishing.value || isUnpublishing.value || isTakenDown.value) return
   const { id, version, revision } = review.value
   isPublishing.value = true
+  storageFailure.value = false
   errorMessage.value = null
 
   try {
@@ -205,6 +230,7 @@ async function handleUnpublish() {
   if (isPublishing.value || isUnpublishing.value || !id || !publication?.isPubliclyReadable) return
   reviewAfterSave = false
   isUnpublishing.value = true
+  storageFailure.value = false
   errorMessage.value = null
 
   try {
@@ -382,6 +408,19 @@ async function copyLink() {
       <p v-if="errorMessage" role="alert" class="share-error">{{ errorMessage }}</p>
 
       <div class="share-actions">
+        <template v-if="storageFailure">
+          <LocalizedLink to="zines" target="_blank" rel="noopener">{{
+            t('zines.recovery.manage')
+          }}</LocalizedLink>
+          <button
+            type="button"
+            class="ed-btn-outline"
+            :disabled="isExportingFile"
+            @click="exportFanzine('cloud_recovery')"
+          >
+            {{ t('reader.actions.downloadFanzine') }}
+          </button>
+        </template>
         <button
           v-if="isLive"
           type="button"
@@ -410,9 +449,11 @@ async function copyLink() {
             {{
               isPublishing
                 ? t('zines.share.publishing')
-                : isLive
-                  ? t('zines.share.updateSnapshot')
-                  : t('zines.share.publish')
+                : storageFailure
+                  ? t('zines.recovery.retry')
+                  : isLive
+                    ? t('zines.share.updateSnapshot')
+                    : t('zines.share.publish')
             }}
           </span>
         </button>

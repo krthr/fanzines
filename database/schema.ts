@@ -167,7 +167,7 @@ export class ZineAssetFileReservationSchema extends BaseModel {
 }
 
 export class ZineAssetFileSchema extends BaseModel {
-  static $columns = ['createdAt', 'creationKey', 'id', 'sha256', 'storageKey', 'updatedAt', 'userId', 'zineId'] as const
+  static $columns = ['createdAt', 'creationKey', 'id', 'isReferenced', 'sha256', 'storageKey', 'updatedAt', 'userId', 'zineId'] as const
   $columns = ZineAssetFileSchema.$columns
   @column.dateTime({ autoCreate: true })
   declare createdAt: DateTime
@@ -175,6 +175,8 @@ export class ZineAssetFileSchema extends BaseModel {
   declare creationKey: string | null
   @column({ isPrimary: true })
   declare id: number
+  @column()
+  declare isReferenced: boolean | null
   @column({ columnName: 'sha256' })
   declare sha256: string
   @column()

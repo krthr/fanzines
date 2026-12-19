@@ -4,13 +4,17 @@ export default class extends BaseSchema {
   protected tableName = 'zine_asset_files'
 
   async up() {
-    // Metadata can exist without a shared original. SQLite's native ALTER preserves
-    // both child tables, which would cascade on a table rebuild.
+    // flow-allow migrations.md: Knex setNullable rebuilds the parent table and cascades to its children on SQLite.
     this.schema.raw('ALTER TABLE zine_assets ALTER COLUMN storage_key DROP NOT NULL')
     this.schema.alterTable(this.tableName, (table) => {
       table.string('creation_key', 36).nullable()
-      table.unique(['user_id', 'creation_key', 'sha256'])
+      // Null identifies files staged before independent accounting. They retain
+      // the original account charge until the library migration.
+      table.boolean('is_referenced').nullable()
     })
+    // Existing files have no creation key. Keep them out of the index.
+    this.schema.raw(`CREATE UNIQUE INDEX zine_asset_creation_unique
+      ON zine_asset_files(user_id, creation_key, sha256) WHERE creation_key IS NOT NULL`)
     this.schema.createTable('zine_asset_file_reservations', (table) => {
       table.increments('id')
       table
@@ -26,12 +30,12 @@ export default class extends BaseSchema {
   }
 
   async down() {
-    // The old application requires a shared original for every metadata row.
-    // Refuse to roll back over independent uploads without restoring those originals.
+    // flow-allow migrations.md: native ALTER avoids a cascading rebuild and refuses to discard metadata-only rows.
     this.schema.raw('ALTER TABLE zine_assets ALTER COLUMN storage_key SET NOT NULL')
     this.schema.dropTable('zine_asset_file_reservations')
+    this.schema.raw('DROP INDEX zine_asset_creation_unique')
     this.schema.alterTable(this.tableName, (table) => {
-      table.dropUnique(['user_id', 'creation_key', 'sha256'])
+      table.dropColumn('is_referenced')
       table.dropColumn('creation_key')
     })
   }

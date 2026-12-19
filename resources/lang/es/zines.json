@@ -145,6 +145,7 @@
     "unpublishedToast": "Fanzine despublicado",
     "linkCopied": "Enlace copiado al portapapeles",
     "copyFailed": "No se pudo copiar el enlace",
+    "missingImage": "Una imagen no está disponible. Revisa las imágenes antes de volver a publicar.",
     "publishFailed": "No se pudo publicar el fanzine",
     "resolveSave": "Cierra esta ventana y resuelve el problema de guardado antes de publicar tus cambios.",
     "publishReview": "¿Publicar la versión guardada {version}?",

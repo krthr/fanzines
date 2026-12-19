@@ -10,10 +10,27 @@ import {
 
 const fanzineDocumentRule = vine.createRule((value, _options, field) => {
   try {
-    field.mutate(FanzineDocument.parse(value), field)
+    const parsed = FanzineDocument.parse(value)
+    const placed = new Set(parsed.referencedAssetIds())
+    if (Object.keys(parsed.toValue().assets).some((hash) => !placed.has(hash))) {
+      field.report('The document contains an unused image reference', 'fanzineDocument', field)
+      return
+    }
+    field.mutate(parsed, field)
   } catch (error) {
     const message = error instanceof Error ? error.message : 'The zine document is invalid'
     field.report(message, 'fanzineDocument', field)
+  }
+})
+
+const creationImagesRule = vine.createRule((value, _options, field) => {
+  if (
+    value instanceof FanzineDocument &&
+    value.referencedAssetIds().length &&
+    !field.parent.handoffKey &&
+    !field.parent.uploadSession
+  ) {
+    field.report('Image uploads require a creation key', 'creationImages', field)
   }
 })
 
@@ -50,6 +67,7 @@ export const createZineValidator = vine.create({
   document: vine
     .any()
     .use(fanzineDocumentRule())
+    .use(creationImagesRule())
     .transform((value) => value as FanzineDocument),
   cover: vine
     .file({
